@@ -31,6 +31,11 @@ import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.aiReview.AiReviewRule
 import io.tolgee.model.aiReview.TranslationAiReview
+import io.tolgee.model.apps.App
+import io.tolgee.model.apps.AppAvailability
+import io.tolgee.model.apps.AppEnabledForProject
+import io.tolgee.model.apps.AppInstall
+import io.tolgee.model.apps.AppSecret
 import io.tolgee.model.automations.Automation
 import io.tolgee.model.automations.AutomationAction
 import io.tolgee.model.automations.AutomationTrigger
@@ -200,6 +205,11 @@ object ProjectExportImportPolicyRegistry {
         NotificationSetting::class,
         UploadedImage::class,
         TranslationAgency::class,
+        App::class,
+        AppSecret::class,
+        AppInstall::class,
+        AppAvailability::class,
+        AppEnabledForProject::class,
         InstanceId::class,
         ForcedServerDateTime::class,
       )
