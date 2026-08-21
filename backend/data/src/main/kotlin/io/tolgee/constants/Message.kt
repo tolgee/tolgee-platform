@@ -361,6 +361,9 @@ enum class Message : MessageInterface {
   PASSKEY_NOT_FOUND,
   TOO_MANY_PASSKEYS,
   OTP_CODE_ALREADY_USED,
+  APP_MANIFEST_FETCH_FAILED,
+  APP_MANIFEST_INVALID,
+  APP_MANIFEST_SAME_ORIGIN_AS_TOLGEE,
   ;
 
   override val code: String
