@@ -148,6 +148,8 @@ class TolgeeProperties(
   @NestedConfigurationProperty
   var webhook: WebhookProperties = WebhookProperties(),
   @NestedConfigurationProperty
+  var apps: AppsProperties = AppsProperties(),
+  @NestedConfigurationProperty
   var slack: SlackProperties = SlackProperties(),
   @DocProperty(hidden = true)
   @NestedConfigurationProperty
