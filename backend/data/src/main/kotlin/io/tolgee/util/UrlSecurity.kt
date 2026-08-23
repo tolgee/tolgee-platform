@@ -129,6 +129,9 @@ class UrlSecurity(
     val first = bytes[0].toInt() and 0xFF
     val second = bytes[1].toInt() and 0xFF
     val third = bytes[2].toInt() and 0xFF
+    // isAnyLocalAddress only matches 0.0.0.0 itself, but all of 0.0.0.0/8 is a loopback alias on
+    // Linux (0.1.2.3 reaches 127.0.0.1), so the whole block is a reachable SSRF bypass.
+    if (first == 0) return true
     if (first == 100 && second in 64..127) return true // RFC 6598 shared address space
     if (first == 192 && second == 0 && third == 0) return true // RFC 6890 IETF protocol
     if (first == 198 && second in 18..19) return true // RFC 2544 benchmarking
