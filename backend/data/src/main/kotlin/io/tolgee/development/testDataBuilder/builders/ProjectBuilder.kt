@@ -14,6 +14,7 @@ import io.tolgee.model.Screenshot
 import io.tolgee.model.UserAccount
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.aiReview.AiReviewRule
+import io.tolgee.model.apps.AppEnabledForProject
 import io.tolgee.model.automations.Automation
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.branching.Branch
@@ -103,6 +104,7 @@ class ProjectBuilder(
     val keySnapshots = mutableListOf<KeySnapshotBuilder>()
     val tags = mutableListOf<TagBuilder>()
     val aiReviewRules = mutableListOf<AiReviewRuleBuilder>()
+    val enabledApps = mutableListOf<AppEnabledForProjectBuilder>()
   }
 
   var data = DATA()
@@ -279,6 +281,9 @@ class ProjectBuilder(
     data.qaConfig = builder
     return builder
   }
+
+  fun addEnabledApp(ft: FT<AppEnabledForProject>) =
+    addOperation(data.enabledApps, AppEnabledForProjectBuilder(this), ft)
 
   fun addPrompt(ft: FT<Prompt>) = addOperation(data.prompts, ft)
 
