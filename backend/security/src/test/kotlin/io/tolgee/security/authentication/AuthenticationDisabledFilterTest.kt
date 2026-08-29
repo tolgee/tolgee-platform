@@ -57,6 +57,7 @@ class AuthenticationDisabledFilterTest {
       rateLimitService = mock(),
       jwtService = mock(),
       oauth2AccessTokenResolver = mock(),
+      appTokenAuthenticator = mock(),
       userAccountService = userAccountService,
       apiKeyService = mock(),
       patService = mock(),
