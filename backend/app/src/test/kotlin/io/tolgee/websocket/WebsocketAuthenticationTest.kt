@@ -10,6 +10,7 @@ import io.tolgee.fixtures.waitFor
 import io.tolgee.model.Pat
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.oauth2.OAuth2GrantRepository

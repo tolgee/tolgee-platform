@@ -16,6 +16,7 @@ declare namespace DataCy {
         "account-security-new-password-input": true;
         "account-security-provider-connect": true;
         "account-security-provider-disconnect": true;
+        "account-security-sessions": true;
         "account-security-set-password-instructions-sent": true;
         "active-plan-license-key-input": true;
         "active-plan-license-key-open-button": true;
@@ -1057,6 +1058,16 @@ declare namespace DataCy {
         "sensitive-dialog-use-code": true;
         "sensitive-dialog-use-passkey": true;
         "sensitive-protection-dialog": true;
+        "session-list-item": true;
+        "session-list-item-created": true;
+        "session-list-item-current-badge": true;
+        "session-list-item-device": true;
+        "session-list-item-last-used": true;
+        "session-list-item-location": true;
+        "session-list-item-revoke-button": true;
+        "sessions-list-header": true;
+        "sessions-reveal-button": true;
+        "sessions-revoke-all-others-button": true;
         "settings-menu-item": true;
         "sign-up-submit-button": true;
         "signup-error-free-seat-limit": true;

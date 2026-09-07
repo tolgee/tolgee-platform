@@ -187,6 +187,8 @@ class AuthenticationProperties(
   )
   var allowedEmailDomains: MutableList<String> = mutableListOf(),
   @NestedConfigurationProperty
+  var sessionAudit: SessionAuditProperties = SessionAuditProperties(),
+  @NestedConfigurationProperty
   var github: GithubAuthenticationProperties = GithubAuthenticationProperties(),
   @NestedConfigurationProperty
   var google: GoogleAuthenticationProperties = GoogleAuthenticationProperties(),

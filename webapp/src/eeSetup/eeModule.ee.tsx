@@ -15,6 +15,7 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
+import { SessionsSection } from '../ee/sessions/SessionsSection';
 import {
   useConfig,
   useEnabledFeatures,
@@ -131,6 +132,7 @@ export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
 export const apps = [SlackApp] as React.FC<React.PropsWithChildren<unknown>>[];
+export const AccountSessions = SessionsSection;
 
 export const routes = {
   Root: () => {

@@ -67,6 +67,8 @@ export function getRedirectUrl(userId?: number) {
   }
 }
 
+const LOGOUT_REVOKE_TIMEOUT_MS = 3000;
+
 export const useAuthService = (
   initialData: ReturnType<typeof useInitialDataService>
 ) => {
@@ -92,6 +94,20 @@ export const useAuthService = (
     url: '/api/public/authorize_oauth/sso/authentication-url',
     method: 'post',
     fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
+  });
+
+  const revokeCurrentSessionLoadable = useApiMutation({
+    url: '/v2/user/sessions/current',
+    method: 'delete',
+    fetchOptions: {
+      disableAuthRedirect: true,
+      disableErrorNotification: true,
+      disable404Redirect: true,
+      disableAutoErrorHandle: true,
+    },
+    options: {
+      noGlobalLoading: true,
+    },
   });
 
   const acceptInvitationLoadable = useApiMutation({
@@ -421,7 +437,21 @@ export const useAuthService = (
         securityService.saveAfterLoginLink({ url: location, userId });
       }
     },
-    logout() {
+    async logout() {
+      if (tokenService.getToken()) {
+        try {
+          // Revoking needs the token, so it has to happen before the token is dropped - but a
+          // hung request must never leave the user looking signed in. Local sign-out wins the race.
+          await Promise.race([
+            revokeCurrentSessionLoadable.mutateAsync({}),
+            new Promise((resolve) =>
+              setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS)
+            ),
+          ]);
+        } catch (e) {
+          // the session may already be gone, log out regardless
+        }
+      }
       setPasskeyPromptEvent(undefined);
       setAdminToken(undefined);
       return setJwtToken(undefined);
