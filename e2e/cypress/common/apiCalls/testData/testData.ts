@@ -89,6 +89,8 @@ export const oauth2ConsentTestData = generateTestDataObject('oauth2-consent');
 export const goToProjectTestData = generateTestDataObject('go-to-project');
 export const sessionsTestData = generateTestDataObject('sessions');
 
+export const connectedAppsTestData = generateTestDataObject('connected-apps');
+
 export const languagePermissionsData = generateTestDataObject(
   'language-permissions'
 );

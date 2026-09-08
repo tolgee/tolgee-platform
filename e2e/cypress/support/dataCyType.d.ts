@@ -12,6 +12,7 @@ declare namespace DataCy {
         "accept-invitation-info-text": true;
         "account-security-change-password": true;
         "account-security-current-password-input": true;
+        "account-security-connected-apps": true;
         "account-security-initial-password-set": true;
         "account-security-new-password-input": true;
         "account-security-provider-connect": true;
@@ -362,6 +363,10 @@ declare namespace DataCy {
         "community-top-contributors-period": true;
         "community-translation-banner": true;
         "community-translation-item": true;
+        "connected-app-list-item": true;
+        "connected-app-projects": true;
+        "connected-app-revoke-button": true;
+        "connected-apps-list-header": true;
         "content-delivery-add-button": true;
         "content-delivery-auto-publish-checkbox": true;
         "content-delivery-delete-button": true;
