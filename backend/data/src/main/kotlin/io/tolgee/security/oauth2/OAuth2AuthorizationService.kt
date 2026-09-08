@@ -25,6 +25,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isTokenInvalidated
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
+import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
@@ -34,6 +35,7 @@ import io.tolgee.security.OAUTH_REFRESH_TOKEN_PREFIX
 import io.tolgee.security.oauth2.cimd.CimdClientLifecycleService
 import io.tolgee.security.oauth2.cimd.CimdDocumentCheck
 import io.tolgee.security.oauth2.cimd.CimdMetadataFetcher
+import io.tolgee.service.security.AuthAuditService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
@@ -61,6 +63,7 @@ class OAuth2AuthorizationService(
   private val cimdDocumentCheck: CimdDocumentCheck,
   private val oauth2Resources: OAuth2Resources,
   private val metrics: Metrics,
+  private val authAuditService: AuthAuditService,
 ) : Logging {
   private val properties get() = tolgeeProperties.oauth2
 
@@ -316,6 +319,7 @@ class OAuth2AuthorizationService(
         ?: oauth2SupersededRefreshTokenRepository.findAndLockByTokenHash(hash)?.grant
         ?: return
     if (grant.clientId != client.clientId) throw OAuth2Error(OAuth2Error.INVALID_GRANT)
+    recordRevocation(grant, "CLIENT")
     repository.delete(grant)
   }
 
@@ -441,6 +445,17 @@ class OAuth2AuthorizationService(
     grant.codeHash = keyGenerator.hash(code)
     grant.codeExpiresAt = nowPlus(Duration.ofSeconds(properties.authorizationCodeValiditySeconds))
     repository.save(grant)
+    authAuditService.record(
+      type = AuthAuditEventType.OAUTH_GRANT_AUTHORIZED,
+      userAccountId = grant.userAccount.id,
+      targetId = grant.id,
+      data =
+        mutableMapOf(
+          "clientId" to grant.clientId,
+          "scopes" to granted,
+          "projectSelection" to grant.projectSelection,
+        ),
+    )
     return code
   }
 
@@ -625,6 +640,18 @@ class OAuth2AuthorizationService(
   private fun nowPlus(duration: Duration): Date = Date.from(currentDateProvider.date.toInstant().plus(duration))
 
   private fun isExpiredOrUnset(deadline: Date?): Boolean = deadline == null || !deadline.after(currentDateProvider.date)
+
+  private fun recordRevocation(
+    grant: OAuth2Grant,
+    initiator: String,
+  ) {
+    authAuditService.record(
+      type = AuthAuditEventType.OAUTH_GRANT_REVOKED,
+      userAccountId = grant.userAccount.id,
+      targetId = grant.id,
+      data = mutableMapOf("clientId" to grant.clientId, "initiator" to initiator),
+    )
+  }
 
   companion object {
     /** Matches the `client_state` column width; a longer state cannot be stored, so it must be refused up front. */
