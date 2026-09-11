@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, styled, Typography } from '@mui/material';
+import { Box, styled, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 import { Link } from 'react-router-dom';
 
@@ -48,9 +48,6 @@ const StyledHeading = styled(Box)`
 
 export const SessionsSection = () => {
   const [page, setPage] = useState(0);
-  // Listing requires super authentication, and fetching on mount would put a password prompt in
-  // front of anyone who opened Account Security to do something else entirely.
-  const [revealed, setRevealed] = useState(false);
 
   const list = useApiQuery({
     url: '/v2/user/sessions',
@@ -58,9 +55,6 @@ export const SessionsSection = () => {
     query: {
       size: 20,
       page,
-    },
-    options: {
-      enabled: revealed,
     },
   });
 
@@ -70,7 +64,7 @@ export const SessionsSection = () => {
         <Typography variant="h6">
           <T keyName="sessions-title" defaultValue="Active sessions" />
         </Typography>
-        {revealed && <RevokeAllOtherSessionsButton />}
+        <RevokeAllOtherSessionsButton />
       </StyledHeading>
 
       <Box sx={{ mt: 1, mb: 2 }}>
@@ -84,42 +78,27 @@ export const SessionsSection = () => {
         />
       </Box>
 
-      {!revealed ? (
-        <Button
-          data-cy="sessions-reveal-button"
-          variant="outlined"
-          onClick={() => setRevealed(true)}
-        >
-          <T
-            keyName="sessions-reveal-button"
-            defaultValue="Show active sessions"
-          />
-        </Button>
-      ) : (
-        <StyledContainer>
-          <PaginatedHateoasList
-            wrapperComponentProps={{ className: 'listWrapper' }}
-            onPageChange={setPage}
-            loadable={list}
-            listComponentProps={{ subheader: <SessionsListHeader /> }}
-            renderItem={(session) => <SessionListItem session={session} />}
-          />
-        </StyledContainer>
-      )}
+      <StyledContainer>
+        <PaginatedHateoasList
+          wrapperComponentProps={{ className: 'listWrapper' }}
+          onPageChange={setPage}
+          loadable={list}
+          listComponentProps={{ subheader: <SessionsListHeader /> }}
+          renderItem={(session) => <SessionListItem session={session} />}
+        />
+      </StyledContainer>
 
-      {revealed && (
-        <StyledAttribution>
-          <T
-            keyName="sessions-geoip-attribution"
-            defaultValue="IP geolocation by <link>DB-IP</link>"
-            params={{
-              link: (
-                <a href="https://db-ip.com" target="_blank" rel="noreferrer" />
-              ),
-            }}
-          />
-        </StyledAttribution>
-      )}
+      <StyledAttribution>
+        <T
+          keyName="sessions-geoip-attribution"
+          defaultValue="IP geolocation by <link>DB-IP</link>"
+          params={{
+            link: (
+              <a href="https://db-ip.com" target="_blank" rel="noreferrer" />
+            ),
+          }}
+        />
+      </StyledAttribution>
     </Box>
   );
 };

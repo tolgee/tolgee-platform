@@ -26,7 +26,9 @@ describe('Connected apps', () => {
     gcy('connected-app-list-item').should('have.length', 2);
     cliRow().should('exist');
     // the CLI grant is bound to the fixture's own project, not left resolving to a literal "0"
-    cliRow().findDcy('connected-app-projects').should('contain', 'test_project');
+    cliRow()
+      .findDcy('connected-app-projects')
+      .should('contain', 'test_project');
   });
 
   it('disconnects an app', () => {

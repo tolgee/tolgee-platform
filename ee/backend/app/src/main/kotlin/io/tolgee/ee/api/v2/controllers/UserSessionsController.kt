@@ -12,7 +12,6 @@ import io.tolgee.model.enums.UserSessionType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
-import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.service.security.UserSessionService
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -37,17 +36,10 @@ class UserSessionsController(
   private val authenticationFacade: AuthenticationFacade,
   private val accountRevocationService: AccountRevocationService,
 ) : IController {
-  /**
-   * Unlike the revoke endpoints, this one is gated: it is the only place in the API that discloses
-   * the approximate physical location a person signs in from, as a history across their devices, so
-   * a stolen token must not be enough to harvest it. Revoking stays ungated on purpose - a password
-   * prompt does not belong between someone and ejecting an intruder.
-   */
   @GetMapping(value = [""])
   @Operation(summary = "Get active sessions of the current user")
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
-  @RequiresSuperAuthentication
   fun getAll(
     @ParameterObject pageable: Pageable,
   ): PagedModel<UserSessionModel> {

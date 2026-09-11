@@ -2,7 +2,6 @@ package io.tolgee.ee.api.v2.controllers
 
 import io.tolgee.development.testDataBuilder.data.ConnectedAppsTestData
 import io.tolgee.fixtures.andAssertThatJson
-import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
@@ -171,13 +170,11 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `revoking stays reachable without a super token, listing does not`() {
+  fun `listing and revoking both work without a super token`() {
     val token = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE, isSuper = false)
     val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
 
-    // the listing is the only endpoint that discloses where the account signs in from
-    performWithToken(org.springframework.http.HttpMethod.GET, "/v2/user/sessions", token)
-      .andIsForbidden
+    performWithToken(org.springframework.http.HttpMethod.GET, "/v2/user/sessions", token).andIsOk
 
     // ordered so that revoking the caller's own session comes last
     performWithToken(
