@@ -211,7 +211,9 @@ export const useAuthService = (
 
   async function setJwtToken(token: string | undefined) {
     // Elevating to a super token keeps the same user.
-    if (tokenService.getUserId(token) !== tokenService.getUserId(jwtToken)) {
+    const userChanged =
+      tokenService.getUserId(token) !== tokenService.getUserId(jwtToken);
+    if (userChanged) {
       queryClient.clear();
     }
     _setJwtToken(token);
@@ -220,7 +222,7 @@ export const useAuthService = (
     } else {
       tokenService.disposeToken();
     }
-    if (Boolean(token) !== Boolean(jwtToken)) {
+    if (userChanged) {
       return initialData.actions.invalidateInitialData();
     } else {
       return initialData.actions.refetchInitialData();
