@@ -23,6 +23,7 @@ class PermissionsTestData {
   var organizationBuilder: OrganizationBuilder
   var admin: UserAccountBuilder
   var serverAdmin: UserAccountBuilder
+  var orgMember: UserAccountBuilder
   lateinit var addedProject: Project
   lateinit var englishLanguage: Language
   lateinit var keys: List<Key>
@@ -43,11 +44,11 @@ class PermissionsTestData {
       val member = addUserAccount { username = "member@member.com" }
       addUserAccount { username = "no@no.no" }
 
-      val orgOnly = addUserAccount { username = "org@org.org" }
+      orgMember = addUserAccount { username = "org@org.org" }
 
       organizationBuilder.build {
         addRole {
-          user = orgOnly.self
+          user = orgMember.self
           type = OrganizationRoleType.MEMBER
         }
       }

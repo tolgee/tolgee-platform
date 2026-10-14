@@ -222,7 +222,7 @@ export interface paths {
     get: operations["getAllProjects_1"];
   };
   "/v2/organizations/{id}/users": {
-    /** Returns all users in organization. The result also contains users who are only members of projects in the organization. */
+    /** Returns all users in organization. Callers who can manage organization members, and server administrators or supporters, also get users who are only members of projects in the organization, each user's MFA status and the projects they have direct permission to. For other callers, mfaEnabled and projectsWithDirectPermission are null. */
     get: operations["getAllUsers_1"];
   };
   "/v2/organizations/{organizationId}/base-languages": {
@@ -9011,11 +9011,11 @@ export interface components {
       /** Format: int64 */
       id: number;
       managed: boolean;
-      mfaEnabled: boolean;
+      mfaEnabled?: boolean;
       name: string;
       /** @enum {string} */
       organizationRole?: "MEMBER" | "OWNER" | "MAINTAINER";
-      projectsWithDirectPermission: components["schemas"]["SimpleProjectModel"][];
+      projectsWithDirectPermission?: components["schemas"]["SimpleProjectModel"][];
       username: string;
     };
     UserEntityJson: {
@@ -12343,7 +12343,7 @@ export interface operations {
       };
     };
   };
-  /** Returns all users in organization. The result also contains users who are only members of projects in the organization. */
+  /** Returns all users in organization. Callers who can manage organization members, and server administrators or supporters, also get users who are only members of projects in the organization, each user's MFA status and the projects they have direct permission to. For other callers, mfaEnabled and projectsWithDirectPermission are null. */
   getAllUsers_1: {
     parameters: {
       path: {
