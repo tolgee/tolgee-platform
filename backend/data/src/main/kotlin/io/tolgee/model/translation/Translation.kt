@@ -263,11 +263,15 @@ class Translation(
     snapshot: TranslationSnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ) {
-    this.text = chooseThreeWay(source.text, this.text, snapshot?.value, resolution)
-    this.state = chooseThreeWay(source.state, this.state, snapshot?.state, resolution) ?: this.state
-    this.outdated = chooseThreeWay(source.outdated, this.outdated, null, resolution) ?: false
-    this.auto = chooseThreeWay(source.auto, this.auto, null, resolution) ?: false
-    this.mtProvider = chooseThreeWay(source.mtProvider, this.mtProvider, null, resolution)
+    val (text, state) = mergeTextAndState(source, snapshot, resolution)
+    val moved = text != this.text || state != this.state
+    this.text = text
+    this.state = state
+    if (moved && text.orEmpty() == source.text.orEmpty()) {
+      this.outdated = source.outdated
+      this.auto = source.auto
+      this.mtProvider = source.mtProvider
+    }
 
     val snapshotLabels = snapshot?.labels?.toSet() ?: emptySet()
     val sourceByName = source.labels.associateBy { it.name }
@@ -279,5 +283,25 @@ class Translation(
 
     this.labels.clear()
     this.labels.addAll(finalLabels)
+  }
+
+  private fun mergeTextAndState(
+    source: Translation,
+    snapshot: TranslationSnapshot?,
+    resolution: BranchKeyMergeResolutionType,
+  ): Pair<String?, TranslationState> {
+    if (source.state != TranslationState.DISABLED && this.state != TranslationState.DISABLED) {
+      val text = chooseThreeWay(source.text, this.text, snapshot?.value, resolution)
+      return text to (chooseThreeWay(source.state, this.state, snapshot?.state, resolution) ?: this.state)
+    }
+    // A disabled translation has no text, so mixing the text of one side with the state of the other would lose it.
+    val chosen =
+      chooseThreeWay(
+        source.text.orEmpty() to source.state,
+        this.text.orEmpty() to this.state,
+        snapshot?.let { it.value to it.state },
+        resolution,
+      ) ?: (this.text.orEmpty() to this.state)
+    return chosen.first.ifEmpty { null } to chosen.second
   }
 }

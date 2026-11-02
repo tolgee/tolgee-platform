@@ -259,6 +259,8 @@ class Key(
 
     val snapshotTranslations = snapshot?.translations?.associateBy { it.language } ?: emptyMap()
     val targetTranslations = this.translations.associateBy { it.language.tag }
+    val textMovedLanguageTags = mutableSetOf<String>()
+    val outdatedBefore = this.translations.filter { it.outdated }.map { it.language.tag }
 
     source.translations.forEach { sourceTranslation ->
       val languageTag = sourceTranslation.language.tag
@@ -267,7 +269,11 @@ class Key(
 
       if (targetTranslation != null) {
         // Both have it - merge
+        val textBefore = targetTranslation.text
         targetTranslation.merge(sourceTranslation, translationSnapshot, resolution)
+        if (targetTranslation.text != textBefore) {
+          textMovedLanguageTags.add(languageTag)
+        }
       } else {
         // Source has it, target doesn't - add if new in source or source wins
         val shouldAdd = translationSnapshot == null || resolution == BranchKeyMergeResolutionType.SOURCE
@@ -283,9 +289,13 @@ class Key(
             }
           newTranslation.labels.addAll(sourceTranslation.labels)
           this.translations.add(newTranslation)
+          if (!newTranslation.text.isNullOrEmpty()) {
+            textMovedLanguageTags.add(languageTag)
+          }
         }
       }
     }
+    mergeOutdated(source, textMovedLanguageTags, outdatedBefore)
 
     this.keyMeta?.let { meta ->
       source.keyMeta?.let { sourceMeta ->
@@ -295,6 +305,35 @@ class Key(
 
     mergeScreenshots(source, snapshot, resolution)
   }
+
+  /** A translation is up to date only together with the base text it was written or checked for. */
+  private fun mergeOutdated(
+    source: Key,
+    textMovedLanguageTags: Set<String>,
+    outdatedBefore: Collection<String>,
+  ) {
+    val baseTag = project.baseLanguage?.tag ?: return
+    val hasBaseTextOfSource = this.textOf(baseTag) == source.textOf(baseTag)
+    val checkedOnSource =
+      source.translations
+        .filter { !it.outdated }
+        .associate { it.language.tag to it.text }
+    translations
+      .filter { it.language.tag != baseTag && !it.text.isNullOrEmpty() }
+      .forEach {
+        val tag = it.language.tag
+        val textMoved = tag in textMovedLanguageTags
+        if (!hasBaseTextOfSource) {
+          it.outdated = textMoved || tag in outdatedBefore
+          return@forEach
+        }
+        if (!textMoved && baseTag in textMovedLanguageTags) {
+          it.outdated = checkedOnSource[tag] != it.text
+        }
+      }
+  }
+
+  private fun textOf(languageTag: String) = translations.find { it.language.tag == languageTag }?.text.orEmpty()
 
   private fun mergeScreenshots(
     source: Key,
