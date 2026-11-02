@@ -3,9 +3,12 @@ package io.tolgee.ee.service.branching.merging
 import io.tolgee.ee.data.branching.KeySignature
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
+import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.key.Key
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -197,7 +200,26 @@ class BranchMergeAnalyzer(
       }
     }
 
+    val snapshotByRecreatedSourceKeyId =
+      fallbackBySourceKeyId.entries.associate { (oldId, key) -> key.id to snapshotBySourceKeyId[oldId] }
+    changes.keepExcludedOf(merge)
     return changes
+      .filter {
+        val sourceKeyId = it.sourceKey?.id
+        val snapshot = snapshotBySourceKeyId[sourceKeyId] ?: snapshotByRecreatedSourceKeyId[sourceKeyId]
+        it.excluded || merge.filters.accepts(it, snapshot)
+      }.toMutableList()
+  }
+
+  /**
+   * On a refresh the merge still has its previous changes. An excluded key stays listed even when the filters
+   * hide it, otherwise it would come back as included once they offer it again.
+   */
+  private fun List<BranchMergeChange>.keepExcludedOf(merge: BranchMerge) {
+    val excluded = merge.changes.filter { it.excluded }
+    val sourceIds = excluded.mapNotNull { it.sourceKey?.id }.toSet()
+    val targetIds = excluded.mapNotNull { it.targetKey?.id }.toSet()
+    filter { it.sourceKey?.id in sourceIds || it.targetKey?.id in targetIds }.forEach { it.excluded = true }
   }
 
   /**
@@ -214,4 +236,35 @@ class BranchMergeAnalyzer(
       rows.firstOrNull { it.originalKeyId in originIds } ?: rows.first()
     }
   }
+}
+
+// A disabled translation cannot be reviewed, so waiting for a review would hold its key back forever.
+private val READY_TO_PROMOTE = setOf(TranslationState.REVIEWED, TranslationState.DISABLED)
+
+private fun BranchMergeFilters.accepts(
+  change: BranchMergeChange,
+  snapshot: KeySnapshot?,
+): Boolean {
+  if (change.change == BranchKeyMergeChangeType.DELETE) return acceptsTags(change.targetKey)
+  if (existingKeysOnly && change.change == BranchKeyMergeChangeType.ADD) return false
+  val sourceKey = change.sourceKey ?: return true
+  if (!acceptsTags(sourceKey)) return false
+  if (!reviewedOnly) return true
+  return sourceKey.translations.all { translation ->
+    val snapshotTranslation = snapshot?.translations?.find { it.language == translation.language.tag }
+    if (translation.text.isNullOrEmpty() && snapshotTranslation?.value.isNullOrEmpty()) return@all true
+    val changed = snapshotTranslation == null || translation.hasChanged(snapshotTranslation)
+    !changed || translation.state in READY_TO_PROMOTE
+  }
+}
+
+private fun BranchMergeFilters.acceptsTags(key: Key?): Boolean {
+  val tagNames =
+    key
+      ?.keyMeta
+      ?.tags
+      ?.map { it.name }
+      .orEmpty()
+  if (tag != null && tag !in tagNames) return false
+  return withoutTag == null || withoutTag !in tagNames
 }

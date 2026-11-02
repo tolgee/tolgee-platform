@@ -188,7 +188,7 @@ class BranchController(
   @RequiresProjectPermissions([Scope.BRANCH_MANAGEMENT])
   @OpenApiOrderExtension(5)
   fun dryRunMerge(
-    @RequestBody request: DryRunMergeBranchRequest,
+    @RequestBody @Valid request: DryRunMergeBranchRequest,
   ): BranchMergeRefModel {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
     val merge = branchService.dryRunMerge(projectHolder.project.id, request)
@@ -298,7 +298,7 @@ class BranchController(
   @OpenApiOrderExtension(10)
   fun setChangesExcluded(
     @PathVariable mergeId: Long,
-    @RequestBody request: SetBranchMergeChangesExcludedRequest,
+    @RequestBody @Valid request: SetBranchMergeChangesExcludedRequest,
   ) {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
     branchService.setChangesExcluded(projectHolder.project.id, mergeId, request)
@@ -329,6 +329,6 @@ class BranchController(
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
     val merge = branchService.getBranchMergeView(projectHolder.project.id, mergeId)
     securityService.checkBranchModify(merge.targetBranch, projectHolder.project.id)
-    branchService.applyMerge(projectHolder.project.id, mergeId, request?.deleteBranch ?: true)
+    branchService.applyMerge(projectHolder.project.id, mergeId, request?.deleteBranch)
   }
 }

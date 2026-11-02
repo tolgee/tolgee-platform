@@ -1832,7 +1832,8 @@ export interface components {
       username?: string;
     };
     ApplyBranchMergeRequest: {
-      deleteBranch: boolean;
+      /** @description Delete the source branch after the merge. When omitted, the branch is deleted unless the merge was selective (filters or excluded changes), in which case it is kept so the held-back changes stay pending. */
+      deleteBranch?: boolean;
     };
     AssignSharedTranslationMemoryRequest: {
       /**
@@ -2041,6 +2042,17 @@ export interface components {
       sourceKey: components["schemas"]["BranchMergeKeyModel"];
       targetKey: components["schemas"]["BranchMergeKeyModel"];
     };
+    /** @description Filters this merge session was created with */
+    BranchMergeFilters: {
+      /** @description Offer only keys that already exist in the target. New keys are left for a later merge. */
+      existingKeysOnly: boolean;
+      /** @description Offer a key only when every translation that changed on it is in the Reviewed state. Deletions are always offered. Translations that were empty before too are ignored. */
+      reviewedOnly: boolean;
+      /** @description Offer only keys carrying this tag. */
+      tag?: string;
+      /** @description Offer only keys not carrying this tag. */
+      withoutTag?: string;
+    };
     /** @description Target branch key */
     BranchMergeKeyModel: {
       /** @description Key description */
@@ -2062,6 +2074,7 @@ export interface components {
       };
     };
     BranchMergeModel: {
+      filters: components["schemas"]["BranchMergeFilters"];
       /**
        * Format: int64
        * @description Branch merge id
@@ -3340,6 +3353,7 @@ export interface components {
       state: string;
     };
     DryRunMergeBranchRequest: {
+      filters?: components["schemas"]["BranchMergeFilters"];
       /**
        * Format: int64
        * @description Source branch id

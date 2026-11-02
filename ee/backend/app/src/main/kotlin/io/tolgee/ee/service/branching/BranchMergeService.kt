@@ -20,6 +20,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
@@ -64,6 +65,7 @@ class BranchMergeService(
   fun dryRun(
     sourceBranch: Branch,
     targetBranch: Branch,
+    filters: BranchMergeFilters = BranchMergeFilters(),
   ): BranchMerge {
     return metrics.branchMergePreviewTimer.recordCallable {
       val branchMerge =
@@ -72,6 +74,7 @@ class BranchMergeService(
           this.targetBranch = targetBranch
           this.sourceRevision = sourceBranch.revision
           this.targetRevision = targetBranch.revision
+          this.filters = filters
         }
       dryRun(branchMerge)
       branchMergeRepository.save(branchMerge)
@@ -85,15 +88,8 @@ class BranchMergeService(
       branchMerge.changes
         .filter { it.change == BranchKeyMergeChangeType.CONFLICT && it.resolution != null }
         .associateBy { ConflictKey(it.sourceKey?.id, it.targetKey?.id) }
-    val excluded = branchMerge.changes.filter { it.excluded }
-    val excludedSourceIds = excluded.mapNotNull { it.sourceKey?.id }.toSet()
-    val excludedTargetIds = excluded.mapNotNull { it.targetKey?.id }.toSet()
 
     dryRun(branchMerge)
-
-    branchMerge.changes
-      .filter { it.sourceKey?.id in excludedSourceIds || it.targetKey?.id in excludedTargetIds }
-      .forEach { it.excluded = true }
 
     branchMerge.changes
       .filter { it.change == BranchKeyMergeChangeType.CONFLICT }
@@ -276,6 +272,7 @@ class BranchMergeService(
     mergeId: Long,
     request: SetBranchMergeChangesExcludedRequest,
   ) {
+    if (request.changeIds?.isEmpty() == true) return
     findActiveMerge(projectId, mergeId) ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
     val excluded = request.excluded ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR)
     val changeIds = request.changeIds?.distinct()

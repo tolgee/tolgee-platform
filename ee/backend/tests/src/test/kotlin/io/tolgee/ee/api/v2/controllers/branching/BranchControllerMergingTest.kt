@@ -335,6 +335,36 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `exclude request without the excluded flag is rejected`() {
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "ADD")).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview rejects a tag filter longer than a tag can be`() {
+    previewWithTagFilter("a".repeat(256)).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview ignores an empty tag filter`() {
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+    updateKeyTranslation(testData.featureKeyToUpdate, "Updated text")
+    val mergeId = previewWithTagFilter("").andIsOk.andReturn().mapResponseTo<Map<String, Any>>()["id"]
+    performProjectAuthGet("branches/merge/$mergeId/preview").andAssertThatJson {
+      node("keyModificationsCount").isEqualTo(1)
+    }
+  }
+
+  private fun previewWithTagFilter(tag: String) =
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.featureBranch.id, "filters" to mapOf("tag" to tag)),
+    )
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `conflicts expose merged key after resolve`() {
     initConflicts()
     val mergeId = createMergePreview(testData.featureBranch.id)
@@ -521,6 +551,46 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     }
   }
 
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview stores the filters and refresh keeps them`() {
+    val mergeId =
+      createMergePreview(
+        testData.featureBranch.id,
+        filters = mapOf("reviewedOnly" to true, "tag" to "release"),
+      )
+    performProjectAuthPost("branches/merge/$mergeId/refresh").andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/preview").andIsOk.andAssertThatJson {
+      node("filters.reviewedOnly").isEqualTo(true)
+      node("filters.existingKeysOnly").isEqualTo(false)
+      node("filters.tag").isEqualTo("release")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `apply without deleteBranch keeps the source branch of a selective merge`() {
+    val mergeId = createUpdatePreview()
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "UPDATE", "excluded" to true)).andIsOk
+    performProjectAuthPost("branches/merge/$mergeId/apply").andIsOk
+    testData.featureBranch
+      .refresh()
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `apply with deleteBranch deletes the source branch of a selective merge`() {
+    val mergeId = createUpdatePreview()
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "UPDATE", "excluded" to true)).andIsOk
+    performProjectAuthPost("branches/merge/$mergeId/apply", mapOf("deleteBranch" to true)).andIsOk
+    testData.featureBranch
+      .refresh()
+      .deletedAt.assert
+      .isNotNull()
+  }
+
   private fun createUpdatePreview(): Long {
     branchSnapshotService.createInitialSnapshot(
       testData.project.id,
@@ -632,13 +702,19 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     return branchRepository.findByIdOrNull(this.id)!!
   }
 
-  private fun createMergePreview(sourceBranchId: Long): Long {
+  private fun createMergePreview(
+    sourceBranchId: Long,
+    targetBranchId: Long? = null,
+    filters: Map<String, Any>? = null,
+  ): Long {
     val response =
       performProjectAuthPost(
         "branches/merge/preview",
         mapOf(
           "sourceBranchId" to sourceBranchId,
-        ),
+          "targetBranchId" to targetBranchId,
+          "filters" to filters,
+        ).filterValues { it != null },
       ).andIsOk
         .andReturn()
         .mapResponseTo<Map<String, Any>>()
