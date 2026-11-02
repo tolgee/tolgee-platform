@@ -92,7 +92,7 @@ class BranchController(
   fun create(
     @RequestBody @Valid branch: CreateBranchModel,
   ): BranchModel {
-    val created = branchesFacade.createBranch(branch.name, branch.originBranchId)
+    val created = branchesFacade.createBranch(branch.name, branch.originBranchId, branch.protected)
     return branchModelAssembler.toModel(created)
   }
 
