@@ -5,6 +5,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.queryResults.branching.BranchMergeChangeView
 import io.tolgee.dtos.queryResults.branching.BranchMergeConflictView
 import io.tolgee.dtos.queryResults.branching.BranchMergeView
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.ee.exceptions.BranchMergeConflictNotResolvedException
 import io.tolgee.ee.repository.branching.BranchMergeChangeRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
@@ -84,8 +85,15 @@ class BranchMergeService(
       branchMerge.changes
         .filter { it.change == BranchKeyMergeChangeType.CONFLICT && it.resolution != null }
         .associateBy { ConflictKey(it.sourceKey?.id, it.targetKey?.id) }
+    val excluded = branchMerge.changes.filter { it.excluded }
+    val excludedSourceIds = excluded.mapNotNull { it.sourceKey?.id }.toSet()
+    val excludedTargetIds = excluded.mapNotNull { it.targetKey?.id }.toSet()
 
     dryRun(branchMerge)
+
+    branchMerge.changes
+      .filter { it.sourceKey?.id in excludedSourceIds || it.targetKey?.id in excludedTargetIds }
+      .forEach { it.excluded = true }
 
     branchMerge.changes
       .filter { it.change == BranchKeyMergeChangeType.CONFLICT }
@@ -262,6 +270,29 @@ class BranchMergeService(
     branchMergeChangeRepository.resolveAllConflicts(mergeId, resolution)
   }
 
+  @Transactional
+  fun setChangesExcluded(
+    projectId: Long,
+    mergeId: Long,
+    request: SetBranchMergeChangesExcludedRequest,
+  ) {
+    findActiveMerge(projectId, mergeId) ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
+    val excluded = request.excluded ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR)
+    val changeIds = request.changeIds?.distinct()
+    if (changeIds == null) {
+      branchMergeChangeRepository.setExcluded(mergeId, null, request.type, excluded)
+      return
+    }
+    val updated =
+      changeIds.chunked(CHANGE_IDS_CHUNK_SIZE).sumOf {
+        branchMergeChangeRepository.setExcluded(mergeId, it, request.type, excluded)
+      }
+    // A refresh gives every change a new id, so ids of an older preview no longer match anything.
+    if (updated < changeIds.size) {
+      throw NotFoundException(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
+    }
+  }
+
   fun findActiveMerge(
     projectId: Long,
     mergeId: Long,
@@ -362,5 +393,9 @@ class BranchMergeService(
       .filter { language ->
         Translation.differ(sourceByLang[language], targetByLang[language])
       }.sorted()
+  }
+
+  companion object {
+    private const val CHANGE_IDS_CHUNK_SIZE = 10_000
   }
 }

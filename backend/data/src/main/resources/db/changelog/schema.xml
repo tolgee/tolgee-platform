@@ -6737,4 +6737,11 @@
             <column name="organization_id" type="BIGINT"/>
         </addColumn>
     </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-1">
+        <addColumn tableName="branch_merge_change">
+            <column name="excluded" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

@@ -2,12 +2,12 @@ package io.tolgee.ee.service.branching.merging
 
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
-import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.ee.data.branching.AppliedChange
 import io.tolgee.ee.data.branching.KeySignature
 import io.tolgee.ee.data.branching.signature
 import io.tolgee.ee.exceptions.BranchMergeConflictNotResolvedException
 import io.tolgee.ee.service.branching.BranchSnapshotService
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
@@ -40,7 +40,10 @@ class BranchMergeExecutor(
   @Transactional
   fun execute(merge: BranchMerge): BranchMerge {
     attachKeysForMerge(merge)
-    val applied = applyChanges(merge, branchSnapshotService.getMergeSnapshots(merge))
+    val snapshots = branchSnapshotService.getMergeSnapshots(merge)
+    val renames = merge.changes.mapNotNull { renameOf(it, snapshots) }
+    checkKeyNamesDoNotCollide(merge, renames)
+    val applied = applyChanges(merge, renames, snapshots)
     entityManager.flush()
     branchSnapshotService.advanceSnapshot(merge, applied)
     return finalizeMerge(merge)
@@ -48,6 +51,7 @@ class BranchMergeExecutor(
 
   private fun applyChanges(
     merge: BranchMerge,
+    renames: List<Rename>,
     snapshots: MergeSnapshots,
   ): List<AppliedChange> {
     val apply = { change: BranchMergeChange ->
@@ -56,7 +60,6 @@ class BranchMergeExecutor(
     }
     val (deletions, rest) = merge.changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
     val (additions, edits) = rest.partition { it.change == BranchKeyMergeChangeType.ADD }
-    val renames = edits.mapNotNull { renameOf(it, snapshots) }
     val deleted = deletions.mapNotNull { apply(it) }
     keyService.softDeleteMultiple(deleted.map { it.targetKey.id })
     val edited = edits.mapNotNull { apply(it) }
@@ -72,6 +75,7 @@ class BranchMergeExecutor(
     merge: BranchMerge,
     snapshots: MergeSnapshots,
   ): AppliedChange? {
+    if (change.excluded) return null
     return when (change.change) {
       BranchKeyMergeChangeType.ADD -> applyAddition(change, merge.targetBranch)
       BranchKeyMergeChangeType.UPDATE -> applyUpdate(change, snapshots.find(change.sourceKey, change.targetKey))
@@ -79,6 +83,37 @@ class BranchMergeExecutor(
       BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshots.find(change.sourceKey, change.targetKey))
     }
   }
+
+  private fun checkKeyNamesDoNotCollide(
+    merge: BranchMerge,
+    renames: List<Rename>,
+  ) {
+    val fromSource = merge.changes.filter { !it.excluded && it.resolution == BranchKeyMergeResolutionType.SOURCE }
+    val added = fromSource.filter { it.targetKey == null }.mapNotNull { it.sourceKey?.signature }
+    val deleted =
+      fromSource
+        .filter { it.change == BranchKeyMergeChangeType.DELETE }
+        .mapNotNull { it.targetKey?.signature }
+    val wanted = added + renames.map { it.to }
+    if (wanted.isEmpty()) return
+    val freed = deleted + renames.map { it.key.signature }
+    val kept = getLiveSignatures(merge.targetBranch, wanted) - freed.toSet()
+    if (wanted.any { it in kept } || wanted.toSet().size < wanted.size) {
+      throw BadRequestException(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+    }
+  }
+
+  private fun getLiveSignatures(
+    branch: Branch,
+    signatures: List<KeySignature>,
+  ): Set<KeySignature> =
+    signatures
+      .map { it.name }
+      .chunked(KEY_NAME_LOOKUP_CHUNK_SIZE)
+      .flatMap { keyRepository.findActiveByProjectIdAndNames(branch.project.id, it) }
+      .filter { it.branch?.id == branch.id || (it.branch == null && branch.isDefault) }
+      .map { it.signature }
+      .toSet()
 
   private class Rename(
     val key: Key,
@@ -89,6 +124,7 @@ class BranchMergeExecutor(
     change: BranchMergeChange,
     snapshots: MergeSnapshots,
   ): Rename? {
+    if (change.excluded) return null
     val sourceKey = change.sourceKey ?: return null
     val targetKey = change.targetKey ?: return null
     val resolution = change.resolution ?: BranchKeyMergeResolutionType.SOURCE
@@ -107,9 +143,6 @@ class BranchMergeExecutor(
     renames: List<Rename>,
     targetBranch: Branch,
   ) {
-    if (renames.distinctBy { it.to }.size < renames.size) {
-      throw ValidationException(Message.KEY_EXISTS)
-    }
     val branchName = targetBranch.name.takeUnless { targetBranch.isDefault }
     var waiting = renames
     while (waiting.isNotEmpty()) {
@@ -246,5 +279,9 @@ class BranchMergeExecutor(
         translationService.save(it)
       }
     }
+  }
+
+  companion object {
+    private const val KEY_NAME_LOOKUP_CHUNK_SIZE = 10_000
   }
 }
