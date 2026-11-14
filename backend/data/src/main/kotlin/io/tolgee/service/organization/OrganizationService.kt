@@ -244,13 +244,13 @@ class OrganizationService(
   }
 
   @Transactional(readOnly = true)
-  @Cacheable(cacheNames = [Caches.ORGANIZATIONS], key = "{'id', #id}")
+  @Cacheable(cacheNames = [Caches.ORGANIZATIONS], key = "{'id', #id}", unless = "#result == null")
   fun findDto(id: Long): CachedOrganizationDto? {
     return find(id)?.let { CachedOrganizationDto.fromEntity(it) }
   }
 
   @Transactional(readOnly = true)
-  @Cacheable(cacheNames = [Caches.ORGANIZATIONS], key = "{'slug', #slug}")
+  @Cacheable(cacheNames = [Caches.ORGANIZATIONS], key = "{'slug', #slug}", unless = "#result == null")
   fun findDto(slug: String): CachedOrganizationDto? {
     return find(slug)?.let { CachedOrganizationDto.fromEntity(it) }
   }

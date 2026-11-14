@@ -154,7 +154,6 @@ class ProjectAuthorizationInterceptorTest {
 
   @Test
   fun `it has no effect on endpoints not specific to a single project`() {
-    Mockito.`when`(requestContextService.getTargetProject(any())).thenReturn(null)
     mockMvc.perform(MockMvcRequestBuilders.get("/v2/projects")).andIsOk
   }
 

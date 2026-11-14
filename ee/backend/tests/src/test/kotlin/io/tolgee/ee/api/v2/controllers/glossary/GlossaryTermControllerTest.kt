@@ -190,8 +190,8 @@ class GlossaryTermControllerTest : AuthorizedControllerTest() {
   fun `does not create glossary term in a non-existent organization`() {
     val request = CreateGlossaryTermWithTranslationRequest().apply { text = "New Term" }
     performAuthPost("/v2/organizations/999999999/glossaries/${testData.glossary.id}/terms", request)
-      .andIsBadRequest
-      .andHasErrorMessage(Message.ORGANIZATION_NOT_SELECTED)
+      .andIsNotFound
+      .andHasErrorMessage(Message.ORGANIZATION_NOT_FOUND)
   }
 
   @Test

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.tolgee.development.testDataBuilder.data.CommunityGuestTestData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
-import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
@@ -237,7 +236,7 @@ class CommunityGuestAccessTest : AuthorizedControllerTest() {
 
     userAccount = testData.bob
     performAuthGet(privateProject).andIsNotFound
-    performAuthGet("/v2/projects/999999999").andIsBadRequest
+    performAuthGet("/v2/projects/999999999").andIsNotFound
   }
 
   @Test
@@ -261,10 +260,10 @@ class CommunityGuestAccessTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `a soft-deleted project id is a sign-in prompt for a guest and a bad request for a member`() {
+  fun `a soft-deleted project id is a sign-in prompt for a guest and not found for a member`() {
     performGet(url(testData.deletedPublicProject)).andIsUnauthorized
     userAccount = testData.bob
-    performAuthGet(url(testData.deletedPublicProject)).andIsBadRequest
+    performAuthGet(url(testData.deletedPublicProject)).andIsNotFound
   }
 
   @Test

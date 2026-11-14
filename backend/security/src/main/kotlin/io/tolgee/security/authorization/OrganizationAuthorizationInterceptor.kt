@@ -66,12 +66,7 @@ class OrganizationAuthorizationInterceptor(
 
     val userId = authenticationFacade.authenticatedUser.id
 
-    val organization =
-      requestContextService.getTargetOrganization(request)
-        // Two possible scenarios: we're on `GET/POST /v2/organization`, or the organization was not found.
-        // In both cases, there is no authorization to perform, and we simply continue.
-        // It is not the job of the interceptor to return a 404 error.
-        ?: return true
+    val organization = requestContextService.getTargetOrganization(request)
 
     var bypassed = false
     val requiredScopes = getRequiredScopes(request, handler)
@@ -93,7 +88,7 @@ class OrganizationAuthorizationInterceptor(
 
         if (!canBypassForReadOnly()) {
           // Security consideration: if the user cannot see the organization, pretend it does not exist.
-          throw NotFoundException()
+          throw NotFoundException(Message.ORGANIZATION_NOT_FOUND)
         }
 
         // Admin access for read-only operations is allowed, but it's not enough for the current operation.
