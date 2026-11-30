@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectPasskeyDevice } from './passkeyDevice';
+import { detectPasskeyDevice } from 'tg.component/security/passkeys/passkeyDevice';
 
 const UA = {
   chromeMac:
