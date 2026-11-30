@@ -1,3 +1,10 @@
+## [3.248.4](https://github.com/tolgee/tolgee-platform/compare/v3.248.3...v3.248.4) (2026-11-30)
+
+
+### Performance Improvements
+
+* make batch operations scale to millions of keys ([#3983](https://github.com/tolgee/tolgee-platform/issues/3983)) ([f43e1b3](https://github.com/tolgee/tolgee-platform/commit/f43e1b38883c5aca0d2061b09d24c8e83ba50b17))
+
 ## [3.248.3](https://github.com/tolgee/tolgee-platform/compare/v3.248.2...v3.248.3) (2026-11-30)
 
 
