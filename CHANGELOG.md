@@ -1,3 +1,178 @@
+## [3.248.5](https://github.com/tolgee/tolgee-platform/compare/v3.248.4...v3.248.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* speed up translation memory lookup for long texts ([#4105](https://github.com/tolgee/tolgee-platform/issues/4105)) ([98c812b](https://github.com/tolgee/tolgee-platform/commit/98c812b740d7aa13de1ea47bfe77b08013ae664e)), closes [#4099](https://github.com/tolgee/tolgee-platform/issues/4099) [#4098](https://github.com/tolgee/tolgee-platform/issues/4098) [#4099](https://github.com/tolgee/tolgee-platform/issues/4099)
+
+## [3.248.4](https://github.com/tolgee/tolgee-platform/compare/v3.248.3...v3.248.4) (2026-11-30)
+
+
+### Performance Improvements
+
+* make batch operations scale to millions of keys ([#3983](https://github.com/tolgee/tolgee-platform/issues/3983)) ([f43e1b3](https://github.com/tolgee/tolgee-platform/commit/f43e1b38883c5aca0d2061b09d24c8e83ba50b17))
+
+## [3.248.3](https://github.com/tolgee/tolgee-platform/compare/v3.248.2...v3.248.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* machine translation suggestions missing for long texts ([#4104](https://github.com/tolgee/tolgee-platform/issues/4104)) ([08d90ea](https://github.com/tolgee/tolgee-platform/commit/08d90ea319dff3ff90162ca8c21d1a9c40925236))
+
+## [3.248.2](https://github.com/tolgee/tolgee-platform/compare/v3.248.1...v3.248.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* keep browser back and forward working after opening a lazily loaded page ([#4084](https://github.com/tolgee/tolgee-platform/issues/4084)) ([1c3388a](https://github.com/tolgee/tolgee-platform/commit/1c3388a6951912b7009fdcc7dceba4a17bc34e47))
+* let "All languages" unselect every language on the contributions page ([#4077](https://github.com/tolgee/tolgee-platform/issues/4077)) ([aa29008](https://github.com/tolgee/tolgee-platform/commit/aa290089bd0a0b49dcf32dd57e9c4ce2896bbd59))
+* offer every year since the start in the community contribution year selectors ([#4074](https://github.com/tolgee/tolgee-platform/issues/4074)) ([fba0287](https://github.com/tolgee/tolgee-platform/commit/fba0287316739b39f5a265b1d832a8791e87f24e))
+* show the community badge over the project logo in the project list ([#4075](https://github.com/tolgee/tolgee-platform/issues/4075)) ([13556f5](https://github.com/tolgee/tolgee-platform/commit/13556f5e6985d70f29916636384eb2593d5898c8))
+* show the community profile's languages like the contributor card, first five and +N ([#4073](https://github.com/tolgee/tolgee-platform/issues/4073)) ([fe48770](https://github.com/tolgee/tolgee-platform/commit/fe48770baf16afebd18395244cd363cfe7e8d5e3))
+* show the contributor card when hovering a top contributor on the community page ([#4076](https://github.com/tolgee/tolgee-platform/issues/4076)) ([0a9e974](https://github.com/tolgee/tolgee-platform/commit/0a9e9744a55f1883591228c9d2128845d52ed0c7))
+
+## [3.248.1](https://github.com/tolgee/tolgee-platform/compare/v3.248.0...v3.248.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* describe the export response as binary in the API spec ([#4078](https://github.com/tolgee/tolgee-platform/issues/4078)) ([31a4061](https://github.com/tolgee/tolgee-platform/commit/31a4061a93aed6e3687d7d58b383eeadb3f4205e))
+
+# [3.248.0](https://github.com/tolgee/tolgee-platform/compare/v3.247.0...v3.248.0) (2026-11-27)
+
+
+### Features
+
+* copy a translation to the clipboard from the translations view ([#4094](https://github.com/tolgee/tolgee-platform/issues/4094)) ([c4523ce](https://github.com/tolgee/tolgee-platform/commit/c4523ce02a35aa841c2c2803ed43896944363c25))
+
+# [3.247.0](https://github.com/tolgee/tolgee-platform/compare/v3.246.5...v3.247.0) (2026-11-27)
+
+
+### Bug Fixes
+
+* language-aware QA checks to reduce false positives ([#4095](https://github.com/tolgee/tolgee-platform/issues/4095)) ([66f1c44](https://github.com/tolgee/tolgee-platform/commit/66f1c4426888cea4144ad7590f1f356de5a74720)), closes [#4080](https://github.com/tolgee/tolgee-platform/issues/4080)
+
+
+### Features
+
+* hidden features (404 when missing, hidden in limited views) ([#4062](https://github.com/tolgee/tolgee-platform/issues/4062)) ([cceec82](https://github.com/tolgee/tolgee-platform/commit/cceec82aa6e35f5a20710f65ae25f70935644587)), closes [#3984](https://github.com/tolgee/tolgee-platform/issues/3984) [#3990](https://github.com/tolgee/tolgee-platform/issues/3990) [#3995](https://github.com/tolgee/tolgee-platform/issues/3995) [tolgee/billing#355](https://github.com/tolgee/billing/issues/355)
+
+## [3.246.5](https://github.com/tolgee/tolgee-platform/compare/v3.246.4...v3.246.5) (2026-11-26)
+
+
+### Bug Fixes
+
+* pin DNS for content storage S3 client ([#4049](https://github.com/tolgee/tolgee-platform/issues/4049)) ([9274985](https://github.com/tolgee/tolgee-platform/commit/9274985865b63a3d0a6cd0f4ffc30e15e2bc07e3))
+* treat empty export filter lists as no filter ([#4079](https://github.com/tolgee/tolgee-platform/issues/4079)) ([8a58959](https://github.com/tolgee/tolgee-platform/commit/8a5895965aaa521cf01c9e47c377c1d689dbcee4))
+* use Taiwanese flag for Traditional Chinese ([#4093](https://github.com/tolgee/tolgee-platform/issues/4093)) ([e2bf080](https://github.com/tolgee/tolgee-platform/commit/e2bf0805ba1b73c808ea04c7e1841580439bc0ec)), closes [tolgee/language-util#3](https://github.com/tolgee/language-util/issues/3)
+
+## [3.246.4](https://github.com/tolgee/tolgee-platform/compare/v3.246.3...v3.246.4) (2026-11-25)
+
+
+### Bug Fixes
+
+* allow billing's AcquisitionLinkInterceptor in the MCP coverage guard ([#4090](https://github.com/tolgee/tolgee-platform/issues/4090)) ([340595e](https://github.com/tolgee/tolgee-platform/commit/340595e2729f325089e3f63b1cabb8068e5f872d)), closes [#4086](https://github.com/tolgee/tolgee-platform/issues/4086)
+
+## [3.246.3](https://github.com/tolgee/tolgee-platform/compare/v3.246.2...v3.246.3) (2026-11-25)
+
+
+### Bug Fixes
+
+* bump PostgreSQL JDBC driver to 42.7.15 to patch Snyk-reported vulnerabilities ([#4089](https://github.com/tolgee/tolgee-platform/issues/4089)) ([78d1012](https://github.com/tolgee/tolgee-platform/commit/78d10129cdb8f4e32dcd9c96b9b8083925583a12))
+
+## [3.246.2](https://github.com/tolgee/tolgee-platform/compare/v3.246.1...v3.246.2) (2026-11-25)
+
+
+### Bug Fixes
+
+* bump Spring Boot to 4.1.3 to patch Snyk-reported vulnerabilities ([#4088](https://github.com/tolgee/tolgee-platform/issues/4088)) ([b458ad6](https://github.com/tolgee/tolgee-platform/commit/b458ad642098926e135f21b82a2888b5ca6f9b5c)), closes [spring-projects/spring-framework#37517](https://github.com/spring-projects/spring-framework/issues/37517)
+
+## [3.246.1](https://github.com/tolgee/tolgee-platform/compare/v3.246.0...v3.246.1) (2026-11-24)
+
+
+### Bug Fixes
+
+* run MCP tools through facades shared with REST controllers ([#4086](https://github.com/tolgee/tolgee-platform/issues/4086)) ([65eaa48](https://github.com/tolgee/tolgee-platform/commit/65eaa480f1fde3f91910f01ee92ca2c91fcd0a0e))
+
+# [3.246.0](https://github.com/tolgee/tolgee-platform/compare/v3.245.2...v3.246.0) (2026-11-19)
+
+
+### Bug Fixes
+
+* check Slack signatures against the raw request body ([#4068](https://github.com/tolgee/tolgee-platform/issues/4068)) ([40bf8a9](https://github.com/tolgee/tolgee-platform/commit/40bf8a90465d0b54d53c173bc888eaf7be893cb4)), closes [#4043](https://github.com/tolgee/tolgee-platform/issues/4043) [#4043](https://github.com/tolgee/tolgee-platform/issues/4043) [#4043](https://github.com/tolgee/tolgee-platform/issues/4043)
+
+
+### Features
+
+* allow API token access to AI prompt customization endpoints ([#4067](https://github.com/tolgee/tolgee-platform/issues/4067)) ([ea16ce3](https://github.com/tolgee/tolgee-platform/commit/ea16ce394449659c57f55f8c85e8c32cdda99756))
+
+## [3.245.2](https://github.com/tolgee/tolgee-platform/compare/v3.245.1...v3.245.2) (2026-11-19)
+
+
+### Bug Fixes
+
+* find a newly created language when the cached language list is stale ([#4061](https://github.com/tolgee/tolgee-platform/issues/4061)) ([7a2c1c2](https://github.com/tolgee/tolgee-platform/commit/7a2c1c2f8bb65b37887d887e62234520ea8d42e1))
+
+## [3.245.1](https://github.com/tolgee/tolgee-platform/compare/v3.245.0...v3.245.1) (2026-11-18)
+
+
+### Bug Fixes
+
+* disable the vulnerable Base64 intrinsic in the Docker image (CVE-2026-114938) ([#4063](https://github.com/tolgee/tolgee-platform/issues/4063)) ([4b66187](https://github.com/tolgee/tolgee-platform/commit/4b661874a5ad12bc40549071ce414a19912c3f36))
+
+# [3.245.0](https://github.com/tolgee/tolgee-platform/compare/v3.244.0...v3.245.0) (2026-11-18)
+
+
+### Features
+
+* filter translations by AI review score ([#4060](https://github.com/tolgee/tolgee-platform/issues/4060)) ([9651419](https://github.com/tolgee/tolgee-platform/commit/9651419b90ececed80b1cb513cc2f3196a8f015e))
+
+# [3.244.0](https://github.com/tolgee/tolgee-platform/compare/v3.243.2...v3.244.0) (2026-11-18)
+
+
+### Bug Fixes
+
+* bump OkHttp to 4.12.1 to block compromised eMudhra certificates ([#4059](https://github.com/tolgee/tolgee-platform/issues/4059)) ([11fbec8](https://github.com/tolgee/tolgee-platform/commit/11fbec80331bfef7ae1ad7104b20e06e2165795e)), closes [#4019](https://github.com/tolgee/tolgee-platform/issues/4019)
+* verify the Slack signature for every interactivity payload ([#4043](https://github.com/tolgee/tolgee-platform/issues/4043)) ([bdd7d33](https://github.com/tolgee/tolgee-platform/commit/bdd7d330e031a0eb84d1cbeda3251695488353a5))
+
+
+### Features
+
+* community translation foundation (pitch tolgee/tolgee-platform[#3987](https://github.com/tolgee/tolgee-platform/issues/3987)) ([#3996](https://github.com/tolgee/tolgee-platform/issues/3996)) ([5212e6f](https://github.com/tolgee/tolgee-platform/commit/5212e6fd8c9a04c179ce14b1083456c2f9134f3d)), closes [tolgee/billing#350](https://github.com/tolgee/billing/issues/350) [tolgee/billing#350](https://github.com/tolgee/billing/issues/350)
+
+## [3.243.2](https://github.com/tolgee/tolgee-platform/compare/v3.243.1...v3.243.2) (2026-11-17)
+
+
+### Bug Fixes
+
+* return to the page that required login after social and SSO login ([#4040](https://github.com/tolgee/tolgee-platform/issues/4040)) ([bc8f32b](https://github.com/tolgee/tolgee-platform/commit/bc8f32ba42aef6495da0525bdca1734e54a0aa17))
+
+## [3.243.1](https://github.com/tolgee/tolgee-platform/compare/v3.243.0...v3.243.1) (2026-11-16)
+
+
+### Performance Improvements
+
+* faster branch creation ([#4047](https://github.com/tolgee/tolgee-platform/issues/4047)) ([d4fe402](https://github.com/tolgee/tolgee-platform/commit/d4fe402ad255302ce0713a24d72b711368171527)), closes [#4046](https://github.com/tolgee/tolgee-platform/issues/4046) [#4046](https://github.com/tolgee/tolgee-platform/issues/4046)
+
+# [3.243.0](https://github.com/tolgee/tolgee-platform/compare/v3.242.8...v3.243.0) (2026-11-16)
+
+
+### Bug Fixes
+
+* delete users with a pending email verification ([#4057](https://github.com/tolgee/tolgee-platform/issues/4057)) ([fabaec0](https://github.com/tolgee/tolgee-platform/commit/fabaec0e55917bb929a8a846b72a065fe6656864))
+
+
+### Features
+
+* add AI review rules ([#4032](https://github.com/tolgee/tolgee-platform/issues/4032)) ([68383a0](https://github.com/tolgee/tolgee-platform/commit/68383a0d93caf2c1ccb09a1d719c00c33912ee2a)), closes [#3955](https://github.com/tolgee/tolgee-platform/issues/3955)
+
+## [3.242.8](https://github.com/tolgee/tolgee-platform/compare/v3.242.7...v3.242.8) (2026-11-16)
+
+
+### Bug Fixes
+
+* own LLM provider keeps working when the organization is out of MT credits ([#4048](https://github.com/tolgee/tolgee-platform/issues/4048)) ([3bb9166](https://github.com/tolgee/tolgee-platform/commit/3bb9166041c731fa6107369038a84764024bc0b9))
+
 ## [3.242.7](https://github.com/tolgee/tolgee-platform/compare/v3.242.6...v3.242.7) (2026-11-12)
 
 

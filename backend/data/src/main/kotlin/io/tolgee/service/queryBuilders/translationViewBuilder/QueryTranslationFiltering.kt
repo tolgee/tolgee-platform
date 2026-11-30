@@ -11,6 +11,7 @@ import io.tolgee.model.TranslationSuggestion_
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.TranslationSuggestionState
+import io.tolgee.model.enums.aiReview.AiReviewScoreFilterMode
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueState
 import io.tolgee.model.key.Key_
@@ -57,6 +58,7 @@ class QueryTranslationFiltering(
   }
 
   private val stateFilterBuilder = StateFilterBuilder(queryBase, cb, isCountQuery)
+  private val aiReviewFilterBuilder = AiReviewFilterBuilder(this, queryBase, cb, isCountQuery)
 
   fun applyStateFilters() {
     val byStateMap = filterByStateMap ?: return
@@ -187,6 +189,18 @@ class QueryTranslationFiltering(
     }
   }
 
+  fun applyAiReviewFilters(data: AiReviewFilterData) {
+    val outcomes = params.filterAiReviewStatus.orEmpty()
+    val scoreFilter = params.aiReviewScoreFilter
+    if (outcomes.isEmpty() && scoreFilter == null) return
+    val langIds = languageIdsForTags(params.filterAiReviewInLang)
+    // Tags that resolve to no view language drop the filter, like the other language filters.
+    if (langIds == null && !params.filterAiReviewInLang.isNullOrEmpty()) return
+    queryBase.translationConditions.add(
+      aiReviewFilterBuilder.build(outcomes, scoreFilter, langIds ?: queryBase.languages.map { it.id }, data),
+    )
+  }
+
   /**
    * `filterOutdatedLanguage` / `filterNotOutdatedLanguage` — each collapsed to one subquery.
    */
@@ -222,7 +236,7 @@ class QueryTranslationFiltering(
    * - [languageIds]: emitted as `= L` for a single id, `IN (…)` for many.
    * - [extraConditions]: any predicates specific to the filter (state, outdated, check type, …).
    */
-  private fun <E> buildExistsOrIn(
+  internal fun <E> buildExistsOrIn(
     entityClass: Class<E>,
     keyIdInSub: (Root<E>) -> Expression<Long>,
     languageIdInSub: (Root<E>) -> Path<Long>,
@@ -248,7 +262,7 @@ class QueryTranslationFiltering(
    * LIMIT the planner short-circuits after finding enough matches) or a non-correlated
    * `k.id IN (…)` (count query, one scan + hash join across all keys).
    */
-  private fun wrapExistsOrIn(subquery: Subquery<Long>): Predicate =
+  internal fun wrapExistsOrIn(subquery: Subquery<Long>): Predicate =
     if (isCountQuery) queryBase.root.get(Key_.id).`in`(subquery) else cb.exists(subquery)
 
   fun languagePredicate(
@@ -404,3 +418,6 @@ class QueryTranslationFiltering(
     }
   }
 }
+
+internal val TranslationFilters.aiReviewScoreFilter: Pair<AiReviewScoreFilterMode, Int>?
+  get() = filterAiReviewScoreMode?.let { mode -> filterAiReviewScore?.let { score -> mode to score } }

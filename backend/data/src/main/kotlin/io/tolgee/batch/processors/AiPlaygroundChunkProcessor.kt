@@ -6,15 +6,18 @@ import io.tolgee.batch.MtProviderCatching
 import io.tolgee.batch.ProgressManager
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.batch.data.BatchTranslationTargetItem
+import io.tolgee.batch.data.TranslationTargetProduct
 import io.tolgee.batch.request.MachineTranslationRequest
 import io.tolgee.dtos.request.prompt.PromptDto
 import io.tolgee.dtos.request.prompt.PromptRunDto
 import io.tolgee.exceptions.InvalidStateException
 import io.tolgee.model.batch.params.AiPlaygroundJobParams
 import io.tolgee.model.enums.LlmProviderPriority
+import io.tolgee.model.enums.PromptType
 import io.tolgee.model.key.Key
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.PromptService
+import io.tolgee.service.aiReview.AiReviewPlaygroundReviewer
 import io.tolgee.service.key.KeyService
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -26,6 +29,7 @@ class AiPlaygroundChunkProcessor(
   private val promptService: PromptService,
   private val aiPlaygroundResultService: AiPlaygroundResultService,
   private val mtProviderCatching: MtProviderCatching,
+  private val aiReviewPlaygroundReviewer: AiReviewPlaygroundReviewer,
   private val progressManager: ProgressManager,
   objectMapper: ObjectMapper,
 ) : AbstractChunkProcessor<MachineTranslationRequest, AiPlaygroundJobParams, BatchTranslationTargetItem>(objectMapper) {
@@ -51,6 +55,10 @@ class AiPlaygroundChunkProcessor(
     key: Key,
     languageId: Long,
   ) {
+    if (llmPrompt.type == PromptType.REVIEW) {
+      reviewAndSetResult(job, llmPrompt, key, languageId)
+      return
+    }
     val result =
       promptService.translate(
         job.projectId!!,
@@ -74,16 +82,32 @@ class AiPlaygroundChunkProcessor(
     )
   }
 
+  private fun reviewAndSetResult(
+    job: BatchJobDto,
+    llmPrompt: PromptDto,
+    key: Key,
+    languageId: Long,
+  ) {
+    val review =
+      aiReviewPlaygroundReviewer.review(job.projectId!!, key.id, languageId, llmPrompt) ?: return
+    aiPlaygroundResultService.setResult(
+      projectId = job.projectId,
+      userId = job.authorId!!,
+      keyId = key.id,
+      languageId = languageId,
+      translation = null,
+      contextDescription = null,
+      score = review.score,
+      issues = review.issues,
+    )
+  }
+
   override fun getParamsType(): Class<AiPlaygroundJobParams> {
     return AiPlaygroundJobParams::class.java
   }
 
   override fun getTarget(data: MachineTranslationRequest): List<BatchTranslationTargetItem> {
-    return data.keyIds.flatMap { keyId ->
-      data.targetLanguageIds.map { languageId ->
-        BatchTranslationTargetItem(keyId, languageId)
-      }
-    }
+    return TranslationTargetProduct(data.keyIds, data.targetLanguageIds)
   }
 
   override fun getMaxPerJobConcurrency(): Int {

@@ -10,6 +10,7 @@ import io.tolgee.model.views.TranslationMemoryItemView
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -216,6 +217,7 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     languageTags: List<String>,
   ): List<Translation>
 
+  @EntityGraph(attributePaths = ["key", "language"])
   fun findAllByKeyIdInAndLanguageIdIn(
     keysIds: List<Long>,
     languagesIds: List<Long>,
@@ -233,6 +235,60 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     keyIds: Collection<Long>,
     languageIds: Collection<Long>,
   ): List<Translation>
+
+  @Query(
+    """
+    select distinct t from Translation t
+    join fetch t.key k
+    join fetch k.project
+    join fetch t.language
+    left join fetch k.namespace
+    left join fetch k.branch
+    left join fetch k.keyMeta km
+    left join fetch km.tags
+    where t.id in :translationIds
+    """,
+  )
+  fun findAllForAiReviewRuleEvaluation(translationIds: Collection<Long>): List<Translation>
+
+  @Query(
+    """
+    select t.id from Translation t
+    where t.key.id in :keyIds and t.language.id in :languageIds
+    """,
+  )
+  fun getIdsByKeyIdsAndLanguageIds(
+    keyIds: Collection<Long>,
+    languageIds: Collection<Long>,
+  ): List<Long>
+
+  @Query(
+    """
+    select t.id from Translation t
+    join t.key k
+    left join k.branch b
+    where k.project.id = :projectId
+      and t.language.id in :languageIds
+      and k.deletedAt is null
+      and (b is null or b.deletedAt is null)
+    """,
+  )
+  fun getIdsByProjectAndLanguageIds(
+    projectId: Long,
+    languageIds: Collection<Long>,
+  ): List<Long>
+
+  @Query(
+    """
+    select t.id from Translation t
+    join t.key k
+    left join k.branch b
+    where k.project.id = :projectId
+      and k.deletedAt is null
+      and (b is null or b.deletedAt is null)
+    """,
+  )
+  fun getIdsByProject(projectId: Long): List<Long>
 
   @Query(
     """
