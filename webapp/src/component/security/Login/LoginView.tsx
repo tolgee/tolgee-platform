@@ -13,9 +13,9 @@ import {
 import { useReportOnce } from 'tg.hooks/useReportEvent';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 
-import { LoginCredentialsForm } from './LoginCredentialsForm';
-import { LoginSecondFactor } from './LoginSecondFactor';
-import { LoginMoreInfo } from './LoginMoreInfo';
+import { LoginCredentialsForm } from 'tg.component/security/Login/LoginCredentialsForm';
+import { LoginSecondFactor } from 'tg.component/security/Login/LoginSecondFactor';
+import { LoginMoreInfo } from 'tg.component/security/Login/LoginMoreInfo';
 import { useRegistrationAllowed } from 'tg.globalContext/helpers';
 
 export const LoginView: FunctionComponent<

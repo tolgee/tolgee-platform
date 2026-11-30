@@ -22,6 +22,7 @@ import {
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
 import { ApiError } from 'tg.service/http/ApiError';
+import { Credentials } from 'tg.component/security/Login/Credentials';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -30,7 +31,6 @@ const StyledInputFields = styled('div')`
   padding-bottom: 32px;
 `;
 
-type Credentials = { username: string; password: string };
 type LoginViewCredentialsProps = {
   credentialsRef: RefObject<Credentials>;
   onMfaEnabled: (methods: string[]) => void;

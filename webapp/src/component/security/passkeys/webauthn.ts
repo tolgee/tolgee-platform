@@ -1,12 +1,12 @@
 import { components } from 'tg.service/apiSchema.generated';
 
-type CreationOptionsJson =
+export type CreationOptionsJson =
   components['schemas']['PasskeyRegistrationOptionsModel']['options'];
-type RequestOptionsJson =
+export type RequestOptionsJson =
   components['schemas']['PasskeyAuthenticationOptionsModel']['options'];
 type PasskeyRegistrationCredential =
   components['schemas']['PasskeyRegistrationCredentialDto'];
-type PasskeyAssertionCredential =
+export type PasskeyAssertionCredential =
   components['schemas']['PasskeyAssertionCredentialDto'];
 
 type PublicKeyCredentialWithJsonSupport = typeof PublicKeyCredential & {
@@ -39,6 +39,61 @@ export function isPasskeyCancelledError(e: unknown) {
 
 export function isPasskeyAlreadyOnDeviceError(e: unknown) {
   return e instanceof DOMException && e.name === 'InvalidStateError';
+}
+
+export async function createPasskeyCredential(
+  options: CreationOptionsJson
+): Promise<PasskeyRegistrationCredential> {
+  const credential = (await navigator.credentials.create({
+    publicKey: parseCreationOptions(options),
+  })) as CredentialWithJson | null;
+  if (!credential) {
+    throw new DOMException('No credential created', 'NotAllowedError');
+  }
+  if (typeof credential.toJSON === 'function') {
+    return credential.toJSON() as PasskeyRegistrationCredential;
+  }
+  const response = credential.response as AuthenticatorAttestationResponse;
+  return {
+    id: credential.id,
+    rawId: bufferToBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
+      attestationObject: bufferToBase64Url(response.attestationObject),
+      transports: response.getTransports?.(),
+    },
+  };
+}
+
+export async function getPasskeyAssertion(
+  options: RequestOptionsJson,
+  signal?: AbortSignal
+): Promise<PasskeyAssertionCredential> {
+  const credential = (await navigator.credentials.get({
+    publicKey: parseRequestOptions(options),
+    signal,
+  })) as CredentialWithJson | null;
+  if (!credential) {
+    throw new DOMException('No credential returned', 'NotAllowedError');
+  }
+  if (typeof credential.toJSON === 'function') {
+    return credential.toJSON() as PasskeyAssertionCredential;
+  }
+  const response = credential.response as AuthenticatorAssertionResponse;
+  return {
+    id: credential.id,
+    rawId: bufferToBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
+      authenticatorData: bufferToBase64Url(response.authenticatorData),
+      signature: bufferToBase64Url(response.signature),
+      userHandle: response.userHandle
+        ? bufferToBase64Url(response.userHandle)
+        : undefined,
+    },
+  };
 }
 
 function base64UrlToBuffer(value: string): ArrayBuffer {
@@ -115,60 +170,5 @@ function parseRequestOptions(
     timeout: options.timeout,
     allowCredentials: toDescriptors(options.allowCredentials),
     userVerification: options.userVerification as UserVerificationRequirement,
-  };
-}
-
-export async function createPasskeyCredential(
-  options: CreationOptionsJson
-): Promise<PasskeyRegistrationCredential> {
-  const credential = (await navigator.credentials.create({
-    publicKey: parseCreationOptions(options),
-  })) as CredentialWithJson | null;
-  if (!credential) {
-    throw new DOMException('No credential created', 'NotAllowedError');
-  }
-  if (typeof credential.toJSON === 'function') {
-    return credential.toJSON() as PasskeyRegistrationCredential;
-  }
-  const response = credential.response as AuthenticatorAttestationResponse;
-  return {
-    id: credential.id,
-    rawId: bufferToBase64Url(credential.rawId),
-    type: credential.type,
-    response: {
-      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      attestationObject: bufferToBase64Url(response.attestationObject),
-      transports: response.getTransports?.(),
-    },
-  };
-}
-
-export async function getPasskeyAssertion(
-  options: RequestOptionsJson,
-  signal?: AbortSignal
-): Promise<PasskeyAssertionCredential> {
-  const credential = (await navigator.credentials.get({
-    publicKey: parseRequestOptions(options),
-    signal,
-  })) as CredentialWithJson | null;
-  if (!credential) {
-    throw new DOMException('No credential returned', 'NotAllowedError');
-  }
-  if (typeof credential.toJSON === 'function') {
-    return credential.toJSON() as PasskeyAssertionCredential;
-  }
-  const response = credential.response as AuthenticatorAssertionResponse;
-  return {
-    id: credential.id,
-    rawId: bufferToBase64Url(credential.rawId),
-    type: credential.type,
-    response: {
-      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      authenticatorData: bufferToBase64Url(response.authenticatorData),
-      signature: bufferToBase64Url(response.signature),
-      userHandle: response.userHandle
-        ? bufferToBase64Url(response.userHandle)
-        : undefined,
-    },
   };
 }

@@ -4,7 +4,7 @@ import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import {
   isPasskeyAlreadyOnDeviceError,
   isPasskeyCancelledError,
-} from './webauthn';
+} from 'tg.component/security/passkeys/webauthn';
 
 export type PasskeyFailure =
   | { kind: 'browser' }

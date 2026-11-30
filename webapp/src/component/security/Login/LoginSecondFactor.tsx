@@ -2,11 +2,10 @@ import { RefObject, useState } from 'react';
 
 import { useConfig } from 'tg.globalContext/helpers';
 import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
+import { Credentials } from 'tg.component/security/Login/Credentials';
+import { LoginTotpForm } from 'tg.component/security/Login/LoginTotpForm';
+import { LoginPasskeyForm } from 'tg.component/security/Login/LoginPasskeyForm';
 
-import { LoginTotpForm } from './LoginTotpForm';
-import { LoginPasskeyForm } from './LoginPasskeyForm';
-
-type Credentials = { username: string; password: string };
 type Props = {
   methods: string[];
   credentialsRef: RefObject<Credentials>;
@@ -19,18 +18,18 @@ export function LoginSecondFactor({
   onMfaCancel,
 }: Props) {
   const config = useConfig();
-  const passkeyAvailable =
+  const totpEnabled = methods.includes('totp');
+  const passkeyUsable =
     methods.includes('passkey') &&
-    config.passkeysEnabled &&
+    Boolean(config.passkeysEnabled) &&
     isWebAuthnSupported();
-  const totpAvailable = methods.includes('totp') || !passkeyAvailable;
-  const [codeMode, setCodeMode] = useState(!passkeyAvailable);
+  const [codeMode, setCodeMode] = useState(!passkeyUsable);
 
-  if (passkeyAvailable && !codeMode) {
+  if (passkeyUsable && !codeMode) {
     return (
       <LoginPasskeyForm
         credentialsRef={credentialsRef}
-        totpAvailable={methods.includes('totp')}
+        totpEnabled={totpEnabled}
         onUseCode={() => setCodeMode(true)}
         onMfaCancel={onMfaCancel}
       />
@@ -41,8 +40,8 @@ export function LoginSecondFactor({
     <LoginTotpForm
       credentialsRef={credentialsRef}
       onMfaCancel={onMfaCancel}
-      recoveryCodeOnly={!totpAvailable}
-      onUsePasskey={passkeyAvailable ? () => setCodeMode(false) : undefined}
+      totpEnabled={totpEnabled}
+      onUsePasskey={passkeyUsable ? () => setCodeMode(false) : undefined}
     />
   );
 }

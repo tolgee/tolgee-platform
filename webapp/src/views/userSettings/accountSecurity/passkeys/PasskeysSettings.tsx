@@ -18,16 +18,19 @@ import {
   toPasskeyFailure,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
 
-import { MfaRecoveryCodesDialog } from '../MfaRecoveryCodesDialog';
-import { PasskeyItem } from './PasskeyItem';
-import { PasskeyRenameDialog } from './PasskeyRenameDialog';
+import { usePrefetchedChallenge } from 'tg.component/security/passkeys/usePrefetchedChallenge';
+import { MfaRecoveryCodesDialog } from 'tg.views/userSettings/accountSecurity/MfaRecoveryCodesDialog';
+import { PasskeyItem } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyItem';
+import { PasskeyRenameDialog } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyRenameDialog';
 
 type PasskeyModel = components['schemas']['PasskeyModel'];
+type PasskeyRegistrationOptions =
+  components['schemas']['PasskeyRegistrationOptionsModel'];
 
 const StyledList = styled('div')`
   border: 1px solid ${({ theme }) => theme.palette.divider};
-  border-radius: 8px;
-  margin-top: 16px;
+  border-radius: ${({ theme }) => theme.shape.borderRadius * 2}px;
+  margin-top: ${({ theme }) => theme.spacing(2)};
 `;
 
 export const PasskeysSettings = () => {
@@ -54,6 +57,20 @@ export const PasskeysSettings = () => {
     method: 'post',
   });
 
+  const prefetchOptionsLoadable = useApiMutation({
+    url: '/v2/user/passkeys/registration-options',
+    method: 'post',
+    fetchOptions: {
+      disableAutoErrorHandle: true,
+      disableSuperTokenPrompt: true,
+    },
+  });
+
+  const registrationChallenge = usePrefetchedChallenge(
+    () => prefetchOptionsLoadable.mutateAsync({}),
+    supported && isEmailVerified
+  );
+
   const registerLoadable = useApiMutation({
     url: '/v2/user/passkeys',
     method: 'post',
@@ -61,12 +78,27 @@ export const PasskeysSettings = () => {
 
   const passkeys = passkeysLoadable.data?._embedded?.passkeys ?? [];
 
-  async function addPasskey() {
+  function addPasskey() {
+    const prefetched = registrationChallenge.fresh();
+    if (prefetched) {
+      register(prefetched, true);
+      return;
+    }
     setAdding(true);
+    registrationOptionsLoadable
+      .mutateAsync({})
+      .then((fetched) => register(fetched, false), onAddFailed);
+  }
+
+  async function register(
+    { challengeId, options }: PasskeyRegistrationOptions,
+    wasPrefetched: boolean
+  ) {
+    setAdding(true);
+    let submitted = false;
     try {
-      const { challengeId, options } =
-        await registrationOptionsLoadable.mutateAsync({});
       const credential = await createPasskeyCredential(options);
+      submitted = true;
       const result = await registerLoadable.mutateAsync({
         content: { 'application/json': { challengeId, credential } },
       });
@@ -82,12 +114,20 @@ export const PasskeysSettings = () => {
         setRenaming({ passkey: result.passkey, isNew: true });
       }
     } catch (e) {
-      const failure = toPasskeyFailure(e);
-      if (failure && failure.kind !== 'api') {
-        messageService.error(<PasskeyFailureMessage failure={failure} />);
-      }
+      onAddFailed(e);
     } finally {
+      if (submitted || !wasPrefetched) {
+        registrationChallenge.refetch().catch(() => {});
+      }
       setAdding(false);
+    }
+  }
+
+  function onAddFailed(e: unknown) {
+    setAdding(false);
+    const failure = toPasskeyFailure(e);
+    if (failure && failure.kind !== 'api') {
+      messageService.error(<PasskeyFailureMessage failure={failure} />);
     }
   }
 

@@ -15,14 +15,14 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
+import { Credentials } from 'tg.component/security/Login/Credentials';
 
 type LoginRequestDto = components['schemas']['LoginRequest'];
 
-type Credentials = { username: string; password: string };
 type LoginViewTotpProps = {
   credentialsRef: RefObject<Credentials>;
   onMfaCancel: () => void;
-  recoveryCodeOnly?: boolean;
+  totpEnabled: boolean;
   onUsePasskey?: () => void;
 };
 
@@ -113,13 +113,13 @@ export function LoginTotpForm(props: LoginViewTotpProps) {
               inputProps={{ 'data-cy': 'login-otp-input' }}
               autoComplete="one-time-code"
               label={
-                props.recoveryCodeOnly ? (
+                props.totpEnabled ? (
+                  <T keyName="account-security-mfa-otp-code" />
+                ) : (
                   <T
                     keyName="mfa-recovery-code-label"
                     defaultValue="Recovery code"
                   />
-                ) : (
-                  <T keyName="account-security-mfa-otp-code" />
                 )
               }
             />

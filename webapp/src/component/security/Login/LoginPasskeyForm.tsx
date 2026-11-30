@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useRef, useState } from 'react';
+import { RefObject } from 'react';
 import { Alert, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
 import { T, useTranslate } from '@tolgee/react';
@@ -12,17 +12,13 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
-import { getPasskeyAssertion } from 'tg.component/security/passkeys/webauthn';
-import {
-  PasskeyFailure,
-  PasskeyFailureMessage,
-  toPasskeyFailure,
-} from 'tg.component/security/passkeys/PasskeyFailureMessage';
+import { PasskeyFailureMessage } from 'tg.component/security/passkeys/PasskeyFailureMessage';
+import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
+import { Credentials } from 'tg.component/security/Login/Credentials';
 
-type Credentials = { username: string; password: string };
 type Props = {
   credentialsRef: RefObject<Credentials>;
-  totpAvailable: boolean;
+  totpEnabled: boolean;
   onUseCode: () => void;
   onMfaCancel: () => void;
 };
@@ -31,9 +27,6 @@ export function LoginPasskeyForm(props: Props) {
   const { t } = useTranslate();
   const { login } = useGlobalActions();
   const loginLoading = useGlobalContext((c) => c.auth.loginLoadable.isLoading);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<PasskeyFailure>();
-  const abortRef = useRef<AbortController>();
 
   const optionsLoadable = useApiMutation({
     url: '/api/public/mfa/passkey/authentication-options',
@@ -46,44 +39,17 @@ export function LoginPasskeyForm(props: Props) {
     },
   });
 
-  async function authenticate(automatic: boolean) {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setPending(true);
-    setFailure(undefined);
-    const { username, password } = props.credentialsRef.current!;
-    try {
-      const { challengeId, options } = await optionsLoadable.mutateAsync({
-        content: { 'application/json': { username, password } },
-      });
-      const credential = await getPasskeyAssertion(options, controller.signal);
-      await login({ username, password, passkey: { challengeId, credential } });
-    } catch (e) {
-      if (controller.signal.aborted) {
-        return;
-      }
-      const result = toPasskeyFailure(e);
-      if (automatic && result?.kind !== 'api') {
-        return;
-      }
-      setFailure(result);
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = undefined;
-        setPending(false);
-      }
-    }
-  }
-
-  useEffect(() => {
-    authenticate(true);
-    return () => abortRef.current?.abort();
-  }, []);
+  const { pending, failure, start, abort } = usePasskeyAssertion({
+    fetchOptions: () =>
+      optionsLoadable.mutateAsync({
+        content: { 'application/json': props.credentialsRef.current! },
+      }),
+    submit: (passkey) => login({ ...props.credentialsRef.current!, passkey }),
+    startAutomatically: true,
+  });
 
   function leave(callback: () => void) {
-    abortRef.current?.abort();
-    abortRef.current = undefined;
+    abort();
     callback();
   }
 
@@ -113,7 +79,7 @@ export function LoginPasskeyForm(props: Props) {
               variant="contained"
               color="primary"
               startIcon={<Passcode width={20} height={20} />}
-              onClick={() => authenticate(false)}
+              onClick={() => start()}
               data-cy="login-passkey-button"
             >
               <T keyName="passkey-use-button" defaultValue="Use passkey" />
@@ -133,7 +99,7 @@ export function LoginPasskeyForm(props: Props) {
                 onClick={() => leave(props.onUseCode)}
                 data-cy="login-use-code"
               >
-                {props.totpAvailable ? (
+                {props.totpEnabled ? (
                   <T
                     keyName="passkey-use-code-instead"
                     defaultValue="Use a 2FA code or recovery code instead"
