@@ -2,6 +2,7 @@
 import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
 import { login, logout } from '../../common/apiCalls/common';
+import { loginViaForm } from '../../common/login';
 import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 import {
@@ -47,7 +48,7 @@ describe('Passkeys', () => {
 
       gcy('passkey-add-button').click();
       gcy('mfa-recovery-codes-dialog')
-        .find('li code')
+        .findDcy('mfa-recovery-code')
         .should('have.length', 10);
       gcy('mfa-recovery-codes-dialog-close').click();
 
@@ -144,7 +145,8 @@ describe('Passkeys', () => {
       visitAccountSecurity();
       registerPasskey();
 
-      logoutAndSubmitCredentials(USER);
+      logoutAndVisitLogin();
+      loginViaForm(USER, PASSWORD);
       assertLoggedIn();
     });
 
@@ -154,7 +156,8 @@ describe('Passkeys', () => {
       registerPasskey();
       const prompt = blockAutomaticPasskeyPrompt();
 
-      logoutAndSubmitCredentials(USER);
+      logoutAndVisitLogin();
+      loginViaForm(USER, PASSWORD);
       gcy('login-passkey-button').should('be.visible');
       gcy('login-passkey-error').should('not.exist');
       prompt.unblock();
@@ -167,7 +170,8 @@ describe('Passkeys', () => {
       visitAccountSecurity();
       registerPasskey().then((recoveryCode) => {
         blockAutomaticPasskeyPrompt();
-        logoutAndSubmitCredentials(USER);
+        logoutAndVisitLogin();
+        loginViaForm(USER, PASSWORD);
         gcy('login-use-code').click();
         gcy('login-otp-input').type(recoveryCode);
         gcy('login-button').click();
@@ -187,14 +191,16 @@ describe('Passkeys', () => {
       gcy('mfa-disable-button').should('be.visible');
       const prompt = blockAutomaticPasskeyPrompt();
 
-      logoutAndSubmitCredentials(TOTP_USER);
+      logoutAndVisitLogin();
+      loginViaForm(TOTP_USER, PASSWORD);
       gcy('login-passkey-button').should('be.visible');
       prompt.unblock();
       gcy('login-passkey-button').click();
       assertLoggedIn();
 
       blockAutomaticPasskeyPrompt();
-      logoutAndSubmitCredentials(TOTP_USER);
+      logoutAndVisitLogin();
+      loginViaForm(TOTP_USER, PASSWORD);
       gcy('login-use-code').click();
       passkeysTestData.getTotp().then((otp) => {
         gcy('login-otp-input').type(otp);
@@ -225,10 +231,10 @@ function visitAccountSecurity() {
 function registerPasskey() {
   gcy('passkey-add-button').click();
   return gcy('mfa-recovery-codes-dialog')
-    .find('li code')
+    .findDcy('mfa-recovery-code')
     .first()
     .invoke('text')
-    .then((recoveryCode) => {
+    .then((recoveryCode: string) => {
       gcy('mfa-recovery-codes-dialog-close').click();
       gcy('passkey-rename-dialog').findDcy('global-form-cancel-button').click();
       gcy('passkey-item').should('have.length', 1);
@@ -236,12 +242,9 @@ function registerPasskey() {
     });
 }
 
-function logoutAndSubmitCredentials(username: string) {
+function logoutAndVisitLogin() {
   cy.then(() => logout());
   cy.visit(HOST + '/login');
-  cy.xpath('//input[@name="username"]').type(username);
-  cy.xpath('//input[@name="password"]').type(PASSWORD);
-  gcy('login-button').click();
 }
 
 function assertProjectDeleted() {

@@ -98,7 +98,7 @@ export const MfaRecoveryCodesDialog: FunctionComponent<
             <Grid container spacing={2} component="ul">
               {codes.map((code) => (
                 <Grid item xs={6} key={code} component="li">
-                  <code>{code}</code>
+                  <code data-cy="mfa-recovery-code">{code}</code>
                 </Grid>
               ))}
             </Grid>

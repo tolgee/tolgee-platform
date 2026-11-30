@@ -686,6 +686,7 @@ declare namespace DataCy {
         "mfa-enable-dialog-totp-key": true;
         "mfa-methods-info": true;
         "mfa-recovery-button": true;
+        "mfa-recovery-code": true;
         "mfa-recovery-codes-dialog": true;
         "mfa-recovery-codes-dialog-close": true;
         "mfa-recovery-codes-dialog-content": true;

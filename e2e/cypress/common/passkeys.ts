@@ -1,11 +1,3 @@
-const cdp = (command: string, params: Record<string, unknown> = {}) =>
-  cy.then(() =>
-    Cypress.automation('remote:debugger:protocol', {
-      command,
-      params,
-    })
-  );
-
 export const isVirtualAuthenticatorSupported = () =>
   Cypress.browser.family === 'chromium';
 
@@ -36,10 +28,6 @@ export const removeVirtualAuthenticators = () =>
     cdp('Emulation.setFocusEmulationEnabled', { enabled: false })
   );
 
-/**
- * Makes the passkey request the webapp starts on its own fail, as when the browser refuses a prompt that
- * was not started by a click.
- */
 export const blockAutomaticPasskeyPrompt = () => {
   const state = { blocked: true };
   cy.intercept('POST', '**/authentication-options', (req) => {
@@ -54,3 +42,12 @@ export const blockAutomaticPasskeyPrompt = () => {
       }),
   };
 };
+
+function cdp(command: string, params: Record<string, unknown> = {}) {
+  return cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', {
+      command,
+      params,
+    })
+  );
+}
