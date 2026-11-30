@@ -2,15 +2,15 @@ import { Box, Link, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
-import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { useLoadingRegister } from 'tg.component/GlobalLoading';
 import { StandardForm } from 'tg.component/common/form/StandardForm';
 import { TextField } from 'tg.component/common/form/fields/TextField';
+import { SuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
 
 type SuperTokenRequest = components['schemas']['SuperTokenRequest'];
 
 type Props = {
   mfaEnabled: boolean;
+  superTokenMutation: SuperTokenMutation;
   onSuccess: (accessToken: string) => void;
   onCancel: () => void;
   onUsePasskey?: () => void;
@@ -18,22 +18,11 @@ type Props = {
 
 export const SensitiveOperationCodeForm = ({
   mfaEnabled,
+  superTokenMutation,
   onSuccess,
   onCancel,
   onUsePasskey,
 }: Props) => {
-  const superTokenMutation = useApiMutation({
-    url: '/v2/user/generate-super-token',
-    method: 'post',
-    fetchOptions: {
-      disableAutoErrorHandle: true,
-    },
-  });
-
-  // prevent loading indicator as original requests are pending in the background
-  // but we are not interested in those
-  useLoadingRegister(!superTokenMutation.isLoading);
-
   return (
     <StandardForm
       rootSx={{ mb: 0 }}

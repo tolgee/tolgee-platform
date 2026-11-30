@@ -127,7 +127,7 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
-          {config.passkeysEnabled && <PasskeysSettings />}
+          {config.passkeysEnabled && isEmailVerified && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}

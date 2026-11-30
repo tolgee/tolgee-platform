@@ -2,16 +2,17 @@ import { Alert, Box, Button, Link } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { useLoadingRegister } from 'tg.component/GlobalLoading';
 import {
   PasskeyFailureMessage,
   passkeyFailureSeverity,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
 import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
+import { SuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
 
 type Props = {
   mfaEnabled: boolean;
+  superTokenMutation: SuperTokenMutation;
   onSuccess: (accessToken: string) => void;
   onUseCode: () => void;
   onCancel: () => void;
@@ -19,22 +20,11 @@ type Props = {
 
 export const SensitiveOperationPasskeyPane = ({
   mfaEnabled,
+  superTokenMutation,
   onSuccess,
   onUseCode,
   onCancel,
 }: Props) => {
-  const superTokenMutation = useApiMutation({
-    url: '/v2/user/generate-super-token',
-    method: 'post',
-    fetchOptions: {
-      disableAutoErrorHandle: true,
-    },
-  });
-
-  // prevent loading indicator as original requests are pending in the background
-  // but we are not interested in those
-  useLoadingRegister(!superTokenMutation.isLoading);
-
   const passkeyOptionsMutation = useApiMutation({
     url: '/v2/user/passkeys/authentication-options',
     method: 'post',

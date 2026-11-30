@@ -17,9 +17,11 @@ export const PasskeyAddedItem: FunctionComponent<
       destinationUrl={LINKS.USER_ACCOUNT_SECURITY.build()}
       {...props}
     >
-      <b>{notification.originatingUser?.name}</b>
-      {'\u205F'}
-      <T keyName="notifications-passkey-added" defaultValue="added a passkey" />
+      <T
+        keyName="notifications-passkey-added"
+        defaultValue="<b>{name}</b> added a passkey"
+        params={{ name: notification.originatingUser?.name, b: <b /> }}
+      />
     </NotificationItem>
   );
 };

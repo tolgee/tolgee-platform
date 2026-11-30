@@ -61,6 +61,18 @@ export const tokenService = {
     return JSON.parse(jsonPayload) as JwtTokenType;
   },
 
+  superPowersRemainingMs(token: string | undefined) {
+    if (!token) {
+      return 0;
+    }
+    try {
+      const { ste } = tokenService.parseJwt(token);
+      return typeof ste === 'number' ? Math.max(0, ste - Date.now()) : 0;
+    } catch (e) {
+      return 0;
+    }
+  },
+
   getUserId(token: string | undefined) {
     if (!token) {
       return undefined;

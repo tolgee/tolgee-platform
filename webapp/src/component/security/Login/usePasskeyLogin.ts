@@ -5,17 +5,13 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
+import { PUBLIC_AUTH_FETCH_OPTIONS } from 'tg.globalContext/useAuthService';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import {
-  getPasskeyAssertion,
   isConditionalMediationAvailable,
   isWebAuthnSupported,
 } from 'tg.component/security/passkeys/webauthn';
-import {
-  PasskeyAssertion,
-  PasskeyChallenge,
-  usePasskeyAssertion,
-} from 'tg.component/security/passkeys/usePasskeyAssertion';
+import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 export function usePasskeyLogin() {
   const config = useConfig();
@@ -28,101 +24,33 @@ export function usePasskeyLogin() {
   const available = Boolean(
     config.passkeysEnabled && config.nativeEnabled && isWebAuthnSupported()
   );
-  const conditionalRef = useRef<AbortController>();
-  const conditionalAvailableRef = useRef(false);
-  const conditionalTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const [conditionalAvailable, setConditionalAvailable] = useState(false);
 
   const optionsLoadable = useApiMutation({
     url: '/api/public/passkey/authentication-options',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const assertion = usePasskeyAssertion({
     enabled: available,
     fetchOptions: () => optionsLoadable.mutateAsync({}),
     submit: (passkey) => loginRef.current(passkey),
-    onBeforeRequest: stopConditional,
-    onSettled: (succeeded) => {
-      if (!succeeded) startConditional();
-    },
   });
-
-  const [conditionalAvailable, setConditionalAvailable] = useState(false);
 
   useEffect(() => {
     if (!available) return;
     let active = true;
     isConditionalMediationAvailable().then((result) => {
       if (!active) return;
-      conditionalAvailableRef.current = result;
       setConditionalAvailable(result);
-      if (result) startConditional();
+      if (result) assertion.startConditional();
     });
     return () => {
       active = false;
-      conditionalAvailableRef.current = false;
-      stopConditional();
+      assertion.stopConditional();
     };
   }, [available]);
-
-  function stopConditional() {
-    clearTimeout(conditionalTimerRef.current);
-    conditionalRef.current?.abort();
-    conditionalRef.current = undefined;
-  }
-
-  async function startConditional() {
-    stopConditional();
-    if (!conditionalAvailableRef.current) return;
-    const controller = new AbortController();
-    conditionalRef.current = controller;
-
-    let passkeyChallenge: PasskeyChallenge;
-    try {
-      passkeyChallenge = await assertion.challenge.obtain();
-    } catch (e) {
-      return;
-    }
-    if (conditionalRef.current !== controller) return;
-
-    conditionalTimerRef.current = setTimeout(
-      startConditional,
-      assertion.challenge.remainingMs() + 1000
-    );
-
-    let credential: PasskeyAssertion['credential'];
-    try {
-      credential = await getPasskeyAssertion(
-        passkeyChallenge.options,
-        controller.signal,
-        'conditional'
-      );
-    } catch (e) {
-      if (conditionalRef.current === controller) stopConditional();
-      return;
-    }
-    if (conditionalRef.current !== controller) return;
-    stopConditional();
-    assertion.challenge.discard();
-    assertion.clearFailure();
-
-    try {
-      await loginRef.current({
-        challengeId: passkeyChallenge.challengeId,
-        credential,
-      });
-    } catch (e) {
-      assertion.reportFailure(e);
-      assertion.challenge.refetch().catch(() => {});
-      startConditional();
-    }
-  }
 
   return {
     available,
@@ -130,5 +58,6 @@ export function usePasskeyLogin() {
     pending: assertion.pending || loginLoading,
     failure: assertion.failure,
     start: assertion.start,
+    clearFailure: assertion.clearFailure,
   };
 }

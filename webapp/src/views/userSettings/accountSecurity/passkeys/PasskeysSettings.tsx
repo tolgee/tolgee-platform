@@ -4,13 +4,15 @@ import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import { useIsEmailVerified, useUser } from 'tg.globalContext/helpers';
+import { useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { messageService } from 'tg.service/MessageService';
+import { tokenService } from 'tg.service/TokenService';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import {
   createPasskeyCredential,
   isWebAuthnSupported,
+  signalUnknownPasskey,
 } from 'tg.component/security/passkeys/webauthn';
 import {
   PasskeyFailure,
@@ -34,10 +36,11 @@ const StyledList = styled('div')`
   margin-top: ${({ theme }) => theme.spacing(2)};
 `;
 
+const SUPER_TOKEN_MIN_REMAINING_MS = 60 * 1000;
+
 export const PasskeysSettings = () => {
   const user = useUser();
-  const isEmailVerified = useIsEmailVerified();
-  const { refetchInitialData } = useGlobalActions();
+  const { refetchInitialData, waitForSuperToken } = useGlobalActions();
   const { t } = useTranslate();
   const [adding, setAdding] = useState(false);
   const [failure, setFailure] = useState<PasskeyFailure>();
@@ -59,7 +62,7 @@ export const PasskeysSettings = () => {
 
   const registrationChallenge = usePrefetchedChallenge(
     () => optionsLoadable.mutateAsync({}),
-    supported && isEmailVerified
+    supported
   );
 
   const registerLoadable = useApiMutation({
@@ -85,6 +88,10 @@ export const PasskeysSettings = () => {
   function addPasskey() {
     if (adding) return;
     setFailure(undefined);
+    if (needsStepUp()) {
+      stepUpFirst();
+      return;
+    }
     const prefetched = registrationChallenge.fresh();
     if (prefetched) {
       register(prefetched);
@@ -101,6 +108,25 @@ export const PasskeysSettings = () => {
         setFailure(toPasskeyFailure(e));
       }
     );
+  }
+
+  function needsStepUp() {
+    return (
+      user?.needsSuperJwtToken &&
+      tokenService.superPowersRemainingMs(tokenService.getToken()) <
+        SUPER_TOKEN_MIN_REMAINING_MS
+    );
+  }
+
+  function stepUpFirst() {
+    setAdding(true);
+    waitForSuperToken({
+      onSuccess: () => {
+        setAdding(false);
+        setFailure({ kind: 'click-again' });
+      },
+      onCancel: () => setAdding(false),
+    });
   }
 
   async function register({
@@ -128,6 +154,10 @@ export const PasskeysSettings = () => {
         <T keyName="passkey-added-success" defaultValue="Passkey added" />
       );
     } catch (e) {
+      const code = (e as { code?: string } | undefined)?.code;
+      if (code && code !== 'passkey_already_registered') {
+        signalUnknownPasskey(options.rp.id, credential.id);
+      }
       setFailure(toPasskeyFailure(e));
     } finally {
       registrationChallenge.refetch().catch(() => {});
@@ -168,22 +198,20 @@ export const PasskeysSettings = () => {
             defaultValue="Sign in with your fingerprint, face or device screen lock instead of your password and 2FA code."
           />
         </Typography>
-        {isEmailVerified && (
-          <Box flexShrink={0}>
-            {supported ? (
-              addButton
-            ) : (
-              <Tooltip
-                title={t(
-                  'passkey-not-supported-hint',
-                  'Your browser does not support passkeys.'
-                )}
-              >
-                <span data-cy="passkey-not-supported">{addButton}</span>
-              </Tooltip>
-            )}
-          </Box>
-        )}
+        <Box flexShrink={0}>
+          {supported ? (
+            addButton
+          ) : (
+            <Tooltip
+              title={t(
+                'passkey-not-supported-hint',
+                'Your browser does not support passkeys.'
+              )}
+            >
+              <span data-cy="passkey-not-supported">{addButton}</span>
+            </Tooltip>
+          )}
+        </Box>
       </Box>
 
       {failure && !adding && (

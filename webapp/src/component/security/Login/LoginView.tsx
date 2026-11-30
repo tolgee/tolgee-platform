@@ -92,7 +92,7 @@ export const LoginView: FunctionComponent<
             error?.code &&
             error.code !== 'mfa_enabled' &&
             !isLoading && (
-              <Alert severity="error">
+              <Alert severity="error" data-cy="login-error">
                 <TranslatedError code={error.code} />
               </Alert>
             )

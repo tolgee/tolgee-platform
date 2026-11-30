@@ -69,8 +69,13 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
       title: (
         <T
           keyName="passkey-delete-title"
-          defaultValue="Delete passkey “{name}”?"
-          params={{ name: passkey.name }}
+          defaultValue="Delete passkey “<passkeyName>{name}</passkeyName>”?"
+          params={{
+            name: passkey.name,
+            passkeyName: (
+              <span data-cy="passkey-delete-name" data-cy-name={passkey.name} />
+            ),
+          }}
         />
       ),
       message: (

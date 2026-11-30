@@ -39,6 +39,7 @@ type LoginViewCredentialsProps = {
     pending: boolean;
     conditionalAvailable: boolean;
     start: () => void;
+    clearFailure: () => void;
   };
 };
 
@@ -140,7 +141,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                 iconPosition="end"
                 size="medium"
                 variant="outlined"
-                style={{ marginBottom: '0.5rem' }}
+                sx={{ mb: 1 }}
                 color="inherit"
                 onClick={passkey.start}
                 data-cy="login-passkey-button"
@@ -207,6 +208,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
       }
       onSubmit={(data) => {
         if (data.username && data.password) {
+          passkey?.clearFailure();
           props.credentialsRef.current!.username = data.username;
           props.credentialsRef.current!.password = data.password;
           login(data).catch((e: ApiError) => {

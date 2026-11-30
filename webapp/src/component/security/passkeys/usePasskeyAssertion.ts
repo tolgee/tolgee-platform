@@ -4,6 +4,7 @@ import {
   getPasskeyAssertion,
   PasskeyAssertionCredential,
   RequestOptionsJson,
+  signalUnknownPasskey,
 } from 'tg.component/security/passkeys/webauthn';
 import {
   PasskeyFailure,
@@ -26,127 +27,182 @@ type Props = {
   submit: (assertion: PasskeyAssertion) => Promise<unknown>;
   startAutomatically?: boolean;
   enabled?: boolean;
-  onBeforeRequest?: () => void;
-  onSettled?: (succeeded: boolean) => void;
 };
 
-type Attempt = { silent: boolean; direct: boolean };
+type AttemptKind = {
+  silent: boolean;
+  inUserGesture: boolean;
+  conditional?: boolean;
+};
+
+type Attempt = AttemptKind & { controller: AbortController };
+
+const CONDITIONAL_REARM_DELAY_MS = 1000;
 
 export function usePasskeyAssertion({
   fetchOptions,
   submit,
   startAutomatically,
   enabled = true,
-  onBeforeRequest,
-  onSettled,
 }: Props) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<PasskeyFailure>();
-  const abortRef = useRef<AbortController>();
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  const attemptRef = useRef<Attempt>();
+  const conditionalWantedRef = useRef(false);
+  const conditionalTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const challenge = usePrefetchedChallenge(fetchOptions, enabled);
 
   useEffect(() => {
     if (startAutomatically && enabled) {
       startAutomatic();
     }
-    return abort;
+    return () => {
+      stopConditional();
+      abort();
+    };
   }, []);
 
   function start() {
     if (!enabled) return;
     const prefetched = challenge.fresh();
+    const attempt = beginAttempt({ silent: false, inUserGesture: true });
     if (prefetched) {
-      requestAssertion(prefetched, { silent: false, direct: true });
+      requestAssertion(prefetched, attempt);
       return;
     }
-    const controller = beginAttempt();
     challenge.obtain().then(
       () => {
-        if (abortRef.current !== controller) return;
-        finishAttempt(controller);
-        setFailure({ kind: 'click-again' });
+        if (finishIfCurrent(attempt)) {
+          setFailure({ kind: 'click-again' });
+        }
       },
-      (e) => failAttempt(e, { silent: false, direct: true }, controller)
+      (e) => failIfCurrent(e, attempt)
     );
   }
 
   function startAutomatic() {
-    const controller = beginAttempt();
+    const attempt = beginAttempt({ silent: true, inUserGesture: false });
     challenge.obtain().then(
       (fetched) => {
-        if (abortRef.current !== controller) return;
-        requestAssertion(fetched, { silent: true, direct: false });
+        if (isCurrent(attempt)) {
+          requestAssertion(fetched, attempt);
+        }
       },
-      (e) => failAttempt(e, { silent: true, direct: false }, controller)
+      (e) => failIfCurrent(e, attempt)
     );
   }
 
+  function startConditional() {
+    conditionalWantedRef.current = true;
+    armConditional();
+  }
+
+  function stopConditional() {
+    conditionalWantedRef.current = false;
+    clearTimeout(conditionalTimerRef.current);
+    if (attemptRef.current?.conditional) {
+      abort();
+    }
+  }
+
   function abort() {
-    abortRef.current?.abort();
-    abortRef.current = undefined;
+    attemptRef.current?.controller.abort();
+    attemptRef.current = undefined;
     setPending(false);
+  }
+
+  function armConditional() {
+    if (!conditionalWantedRef.current) return;
+    if (attemptRef.current && !attemptRef.current.conditional) return;
+    const attempt = beginAttempt({
+      silent: true,
+      inUserGesture: false,
+      conditional: true,
+    });
+    challenge.obtain().then(
+      (fetched) => {
+        if (!isCurrent(attempt)) return;
+        conditionalTimerRef.current = setTimeout(
+          armConditional,
+          challenge.remainingMs() + CONDITIONAL_REARM_DELAY_MS
+        );
+        requestAssertion(fetched, attempt);
+      },
+      () => finishIfCurrent(attempt)
+    );
   }
 
   async function requestAssertion(
     passkeyChallenge: PasskeyChallenge,
     attempt: Attempt
   ) {
-    onBeforeRequest?.();
-    const controller = beginAttempt();
-    let submitted = false;
+    let credential: PasskeyAssertionCredential | undefined;
     try {
-      const credential = await getPasskeyAssertion(
+      credential = await getPasskeyAssertion(
         passkeyChallenge.options,
-        controller.signal
+        attempt.controller.signal,
+        attempt.conditional ? 'conditional' : undefined
       );
-      submitted = true;
+      if (!isCurrent(attempt)) return;
+      if (attempt.conditional) {
+        clearTimeout(conditionalTimerRef.current);
+        setPending(true);
+        setFailure(undefined);
+      }
       challenge.discard();
-      await submit({ challengeId: passkeyChallenge.challengeId, credential });
-      if (finishAttempt(controller)) {
-        onSettled?.(true);
-      }
+      await submitRef.current({
+        challengeId: passkeyChallenge.challengeId,
+        credential,
+      });
+      finishIfCurrent(attempt);
     } catch (e) {
-      if (controller.signal.aborted) return;
-      if (submitted) {
+      if (attempt.controller.signal.aborted) return;
+      if (credential) {
         challenge.refetch().catch(() => {});
+        if ((e as { code?: string } | undefined)?.code === 'invalid_passkey') {
+          signalUnknownPasskey(passkeyChallenge.options.rpId, credential.id);
+        }
       }
-      if (failAttempt(e, attempt, controller)) {
-        onSettled?.(false);
+      if (failIfCurrent(e, attempt) && (credential || !attempt.conditional)) {
+        armConditional();
       }
     }
   }
 
-  function beginAttempt() {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setPending(true);
-    setFailure(undefined);
-    return controller;
+  function beginAttempt(kind: AttemptKind): Attempt {
+    clearTimeout(conditionalTimerRef.current);
+    attemptRef.current?.controller.abort();
+    const attempt = { ...kind, controller: new AbortController() };
+    attemptRef.current = attempt;
+    if (!kind.conditional) {
+      setPending(true);
+      setFailure(undefined);
+    }
+    return attempt;
   }
 
-  function finishAttempt(controller: AbortController) {
-    if (abortRef.current !== controller) return false;
-    abortRef.current = undefined;
+  function isCurrent(attempt: Attempt) {
+    return attemptRef.current === attempt;
+  }
+
+  function finishIfCurrent(attempt: Attempt) {
+    if (!isCurrent(attempt)) return false;
+    attemptRef.current = undefined;
     setPending(false);
     return true;
   }
 
-  function failAttempt(
-    error: unknown,
-    { silent, direct }: Attempt,
-    controller: AbortController
-  ) {
-    if (!finishAttempt(controller)) return false;
-    const result = toPasskeyFailure(error, direct);
-    if (!silent || result?.kind === 'api') {
+  function failIfCurrent(error: unknown, attempt: Attempt) {
+    if (!finishIfCurrent(attempt)) return false;
+    const result = toPasskeyFailure(error, {
+      inUserGesture: attempt.inUserGesture,
+    });
+    if (!attempt.silent || result?.kind === 'api') {
       setFailure(result);
     }
     return true;
-  }
-
-  function reportFailure(error: unknown) {
-    setFailure(toPasskeyFailure(error));
   }
 
   function clearFailure() {
@@ -157,9 +213,9 @@ export function usePasskeyAssertion({
     pending,
     failure,
     start,
+    startConditional,
+    stopConditional,
     abort,
-    reportFailure,
     clearFailure,
-    challenge,
   };
 }

@@ -13,15 +13,11 @@ export type PasskeyFailure =
   | { kind: 'already-on-device' }
   | { kind: 'api'; code: string };
 
-/**
- * @param direct whether the WebAuthn call ran straight in the user's click. Outside of it, browsers may refuse the
- * request with `NotAllowedError` without asking the user, so it is not a cancel.
- */
 export function toPasskeyFailure(
   e: unknown,
-  direct = true
+  { inUserGesture = true }: { inUserGesture?: boolean } = {}
 ): PasskeyFailure | undefined {
-  if (!direct && isPasskeyNotAllowedError(e)) {
+  if (!inUserGesture && isPasskeyNotAllowedError(e)) {
     return { kind: 'click-again' };
   }
   if (isPasskeyCancelledError(e)) {

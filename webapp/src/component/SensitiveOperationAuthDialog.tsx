@@ -10,6 +10,8 @@ import {
 import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
 import { SensitiveOperationPasskeyPane } from 'tg.component/security/sensitiveOperation/SensitiveOperationPasskeyPane';
 import { SensitiveOperationCodeForm } from 'tg.component/security/sensitiveOperation/SensitiveOperationCodeForm';
+import { useSuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
+import { useLoadingRegister } from 'tg.component/GlobalLoading';
 
 export const SensitiveOperationAuthDialog = () => {
   const { superTokenRequestCancel, superTokenRequestSuccess } =
@@ -18,6 +20,10 @@ export const SensitiveOperationAuthDialog = () => {
   const user = useUser();
   const config = useConfig();
   const [codeMode, setCodeMode] = useState(false);
+  const superTokenMutation = useSuperTokenMutation();
+
+  // the requests waiting for the super token in the background should not show the loading indicator
+  useLoadingRegister(dialogOpen && !superTokenMutation.isLoading);
 
   const passkeyUsable = Boolean(
     config.passkeysEnabled && user?.hasPasskeys && isWebAuthnSupported()
@@ -26,9 +32,15 @@ export const SensitiveOperationAuthDialog = () => {
 
   useEffect(() => {
     if (!dialogOpen) {
+      superTokenMutation.reset();
       setCodeMode(false);
     }
   }, [dialogOpen]);
+
+  function switchMode(toCodeMode: boolean) {
+    superTokenMutation.reset();
+    setCodeMode(toCodeMode);
+  }
 
   return (
     <Dialog open={dialogOpen} data-cy="sensitive-protection-dialog">
@@ -42,16 +54,18 @@ export const SensitiveOperationAuthDialog = () => {
         {passkeyUsable && !codeMode ? (
           <SensitiveOperationPasskeyPane
             mfaEnabled={mfaEnabled}
+            superTokenMutation={superTokenMutation}
             onSuccess={superTokenRequestSuccess}
-            onUseCode={() => setCodeMode(true)}
+            onUseCode={() => switchMode(true)}
             onCancel={superTokenRequestCancel}
           />
         ) : (
           <SensitiveOperationCodeForm
             mfaEnabled={mfaEnabled}
+            superTokenMutation={superTokenMutation}
             onSuccess={superTokenRequestSuccess}
             onCancel={superTokenRequestCancel}
-            onUsePasskey={passkeyUsable ? () => setCodeMode(false) : undefined}
+            onUsePasskey={passkeyUsable ? () => switchMode(false) : undefined}
           />
         )}
       </DialogContent>

@@ -27,6 +27,13 @@ type SuperTokenAction = { onCancel: () => void; onSuccess: () => void };
 export const INVITATION_CODE_STORAGE_KEY = 'invitationCode';
 export const INVITATION_EMAIL_STORAGE_KEY = 'invitationEmail';
 
+export const PUBLIC_AUTH_FETCH_OPTIONS = {
+  disableAuthRedirect: true,
+  disableErrorNotification: true,
+  disable404Redirect: true,
+  disableAutoErrorHandle: true,
+} as const;
+
 const LOCAL_STORAGE_OAUTH_STATE_KEY = 'oauth2State';
 const LOCAL_STORAGE_SSO_STATE_KEY = 'ssoState';
 const LOCAL_STORAGE_DOMAIN_KEY = 'ssoDomain';
@@ -47,23 +54,13 @@ export const useAuthService = (
   const loginLoadable = useApiMutation({
     url: '/api/public/generatetoken',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const passkeyLoginLoadable = useApiMutation({
     url: '/api/public/passkey/login',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const authorizeOAuthLoadable = useApiMutation({

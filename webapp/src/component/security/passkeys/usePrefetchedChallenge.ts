@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-// The server keeps challenges for 5 minutes, leave a margin for the ceremony itself
-export const CHALLENGE_MAX_AGE_MS = 4 * 60 * 1000;
+export const CHALLENGE_REFRESH_MARGIN_MS = 60 * 1000;
 
-type Prefetched<T> = { value: T; fetchedAt: number };
+type ChallengeWithTimeout = { options: { timeout: number } };
+
+type Prefetched<T> = { value: T; staleAt: number };
 
 /**
  * WebKit can reject `navigator.credentials.create/get` when a network request is awaited between the click and the
  * call, so the challenge has to be fetched before the user clicks.
  */
-export function usePrefetchedChallenge<T>(
+export function usePrefetchedChallenge<T extends ChallengeWithTimeout>(
   fetchChallenge: () => Promise<T>,
   enabled = true
 ) {
@@ -28,10 +29,11 @@ export function usePrefetchedChallenge<T>(
       (value) => {
         if (requestRef.current !== request) return;
         requestRef.current = undefined;
-        prefetchedRef.current = { value, fetchedAt: Date.now() };
+        const maxAge = usableLifetime(value.options.timeout);
+        prefetchedRef.current = { value, staleAt: Date.now() + maxAge };
         refreshTimerRef.current = setTimeout(
           () => refetch().catch(() => {}),
-          CHALLENGE_MAX_AGE_MS
+          maxAge
         );
       },
       () => {
@@ -42,24 +44,15 @@ export function usePrefetchedChallenge<T>(
     return request;
   }, []);
 
-  const fresh = useCallback((): T | undefined => {
-    const prefetched = prefetchedRef.current;
-    if (
-      !prefetched ||
-      Date.now() - prefetched.fetchedAt >= CHALLENGE_MAX_AGE_MS
-    ) {
-      return undefined;
-    }
-    return prefetched.value;
-  }, []);
-
   const remainingMs = useCallback((): number => {
     const prefetched = prefetchedRef.current;
     if (!prefetched) return 0;
-    return Math.max(
-      0,
-      CHALLENGE_MAX_AGE_MS - (Date.now() - prefetched.fetchedAt)
-    );
+    return Math.max(0, prefetched.staleAt - Date.now());
+  }, []);
+
+  const fresh = useCallback((): T | undefined => {
+    if (remainingMs() <= 0) return undefined;
+    return prefetchedRef.current?.value;
   }, []);
 
   const obtain = useCallback((): Promise<T> => {
@@ -82,4 +75,8 @@ export function usePrefetchedChallenge<T>(
   }, [enabled]);
 
   return { fresh, obtain, refetch, discard, remainingMs };
+}
+
+function usableLifetime(timeoutMs: number) {
+  return Math.max(timeoutMs - CHALLENGE_REFRESH_MARGIN_MS, timeoutMs / 2);
 }
