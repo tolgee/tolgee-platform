@@ -66,9 +66,9 @@ class AuthenticationProperties(
   var jwtExpiration: Long = 7 * 24 * 60 * 60 * 1000,
   @DocProperty(
     description = "Expiration time of generated JWT tokens for superuser in milliseconds.",
-    defaultExplanation = "= 1 hour",
+    defaultExplanation = "= 8 hours",
   )
-  var jwtSuperExpiration: Long = 60 * 60 * 1000,
+  var jwtSuperExpiration: Long = 8 * 60 * 60 * 1000,
   @DocProperty(
     description =
       "Whether to enable Tolgee-native authentication and registration.\n" +
