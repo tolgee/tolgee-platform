@@ -129,6 +129,7 @@ class TolgeeProperties(
   var postHog: PostHogProperties = PostHogProperties(),
   var telemetry: TelemetryProperties = TelemetryProperties(),
   var reviewAsk: ReviewAskProperties = ReviewAskProperties(),
+  @NestedConfigurationProperty
   var contentDelivery: ContentDeliveryProperties = ContentDeliveryProperties(),
   @NestedConfigurationProperty
   var webhook: WebhookProperties = WebhookProperties(),
