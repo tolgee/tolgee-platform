@@ -1,3 +1,15 @@
+## [3.248.2](https://github.com/tolgee/tolgee-platform/compare/v3.248.1...v3.248.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* keep browser back and forward working after opening a lazily loaded page ([#4084](https://github.com/tolgee/tolgee-platform/issues/4084)) ([1c3388a](https://github.com/tolgee/tolgee-platform/commit/1c3388a6951912b7009fdcc7dceba4a17bc34e47))
+* let "All languages" unselect every language on the contributions page ([#4077](https://github.com/tolgee/tolgee-platform/issues/4077)) ([aa29008](https://github.com/tolgee/tolgee-platform/commit/aa290089bd0a0b49dcf32dd57e9c4ce2896bbd59))
+* offer every year since the start in the community contribution year selectors ([#4074](https://github.com/tolgee/tolgee-platform/issues/4074)) ([fba0287](https://github.com/tolgee/tolgee-platform/commit/fba0287316739b39f5a265b1d832a8791e87f24e))
+* show the community badge over the project logo in the project list ([#4075](https://github.com/tolgee/tolgee-platform/issues/4075)) ([13556f5](https://github.com/tolgee/tolgee-platform/commit/13556f5e6985d70f29916636384eb2593d5898c8))
+* show the community profile's languages like the contributor card, first five and +N ([#4073](https://github.com/tolgee/tolgee-platform/issues/4073)) ([fe48770](https://github.com/tolgee/tolgee-platform/commit/fe48770baf16afebd18395244cd363cfe7e8d5e3))
+* show the contributor card when hovering a top contributor on the community page ([#4076](https://github.com/tolgee/tolgee-platform/issues/4076)) ([0a9e974](https://github.com/tolgee/tolgee-platform/commit/0a9e9744a55f1883591228c9d2128845d52ed0c7))
+
 ## [3.248.1](https://github.com/tolgee/tolgee-platform/compare/v3.248.0...v3.248.1) (2026-11-27)
 
 
