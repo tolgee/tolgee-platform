@@ -14,6 +14,7 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -73,6 +74,10 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
         .newestEmailNotification()
         .assert
         .contains("A new passkey has been added to your account. It can be used to sign in instead of your password.")
+        .contains(
+          "If this was not you, remove the passkey in " +
+            "<a href=\"https://dummy-url.com/account/security\">Account security</a> and change your password.",
+        )
     }
 
     register(PasskeyTestAuthenticator())
@@ -80,6 +85,29 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
       .newestInAppNotification()
       .type.assert
       .isEqualTo(NotificationType.PASSKEY_ADDED)
+  }
+
+  @Test
+  fun `the passkey added notification cannot be switched off`() {
+    listOf("IN_APP", "EMAIL").forEach { channel ->
+      performAuthPut(
+        "/v2/notification-settings",
+        mapOf("group" to "ACCOUNT_SECURITY", "channel" to channel, "enabled" to false),
+      ).andIsBadRequest
+    }
+    NotificationType.PASSKEY_ADDED.group.assert
+      .isEqualTo(NotificationTypeGroup.ACCOUNT_SECURITY)
+    notificationUtil.init()
+
+    register(PasskeyTestAuthenticator())
+
+    notificationUtil
+      .newestInAppNotification()
+      .type.assert
+      .isEqualTo(NotificationType.PASSKEY_ADDED)
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      notificationUtil.newestEmailNotification().assert.contains("A new passkey has been added to your account.")
+    }
   }
 
   @Test

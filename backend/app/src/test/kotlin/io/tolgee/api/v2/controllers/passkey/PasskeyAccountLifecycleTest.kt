@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.passkey
 import io.tolgee.dtos.request.auth.AuthProviderChangeData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.repository.UserAccountRepository
@@ -97,6 +98,67 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
       node("_embedded.users[0].username").isEqualTo(user.username)
       node("_embedded.users[0].mfaEnabled").isEqualTo(false)
     }
+  }
+
+  @Test
+  fun `password change email does not mention passkeys for a user without them`() {
+    changePassword()
+
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      notificationUtil
+        .newestEmailNotification()
+        .assert
+        .contains("Password has been changed for your account.")
+        .contains("Check your security settings <a href=\"https://dummy-url.com/account/security\">here</a>.")
+        .doesNotContain("passkeys")
+    }
+  }
+
+  @Test
+  fun `password change keeps passkeys and its email asks to review them`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+
+    changePassword()
+
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      notificationUtil
+        .newestEmailNotification()
+        .assert
+        .contains("Password has been changed for your account.")
+        .contains(
+          "Your account has passkeys that can still be used to sign in. Please review them in " +
+            "<a href=\"https://dummy-url.com/account/security\">Account security</a> " +
+            "and remove any you do not recognize.",
+        ).doesNotContain("Check your security settings")
+    }
+    passkeyCount(user).assert.isEqualTo(1)
+    performPost("/api/public/passkey/login", loginAssertion(authenticator)).andIsOk
+  }
+
+  @Test
+  fun `password reset keeps passkeys and sends no email`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      notificationUtil.newestEmailNotification().assert.contains("A new passkey has been added")
+    }
+    notificationUtil.init()
+
+    executeInNewTransaction {
+      userAccountService.setUserPassword(userAccountService.get(user.id), "another new password")
+    }
+
+    passkeyCount(user).assert.isEqualTo(1)
+    performPost("/api/public/passkey/login", loginAssertion(authenticator)).andIsOk
+    notificationUtil.assertNoEmailNotifications()
+  }
+
+  private fun changePassword() {
+    performAuthPut(
+      "/v2/user/password",
+      mapOf("currentPassword" to PASSWORD, "password" to "a brand new password"),
+    ).andIsOk
   }
 
   private fun assertPasskeysRemovedFromDeletedUser() {

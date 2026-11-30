@@ -14,12 +14,11 @@ class PasskeyAddedEmailComposer(
     """
       |${passkeyAddedMessage()}
       |<br/><br/>
-      |${checkYourSecuritySettingsFooter()}
+      |${notYouMessage()}
     """.trimMargin()
 
   private fun passkeyAddedMessage() = i18n.translate("notifications.email.passkey-added")
 
-  private fun checkYourSecuritySettingsFooter() =
-    i18n
-      .translate("notifications.email.security-settings-link", frontendUrlProvider.getAccountSecurityUrl())
+  private fun notYouMessage() =
+    i18n.translate("notifications.email.passkey-added-not-you", frontendUrlProvider.getAccountSecurityUrl())
 }
