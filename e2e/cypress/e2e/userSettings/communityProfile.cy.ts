@@ -1,7 +1,7 @@
 import { HOST } from '../../common/constants';
 import { login } from '../../common/apiCalls/common';
 import { communityStatsData } from '../../common/apiCalls/testData/testData';
-import { gcy } from '../../common/shared';
+import { assertTooltip, gcy } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
 const ALICE = 'alice@community.test';
@@ -68,12 +68,14 @@ const commentEdit = {
 describe('Community profile', () => {
   let aliceId: number;
   let carolId: number;
+  let demoProjectId: number;
 
   beforeEach(() => {
     communityStatsData.clean();
     communityStatsData.generateStandard().then((res) => {
       aliceId = res.body.users.find((u) => u.username === ALICE).id;
       carolId = res.body.users.find((u) => u.username === CAROL).id;
+      demoProjectId = res.body.projects.find((p) => p.name === project.name).id;
     });
   });
 
@@ -98,6 +100,28 @@ describe('Community profile', () => {
       .and('match', /^\/projects\/\d+\/community$/);
     gcy('community-profile-activity-item').should('have.length.at.least', 1);
     gcy('community-profile-avatar-edit').should('not.exist');
+    gcy('community-contributor-card-flag').should('have.length.at.least', 1);
+    gcy('community-language-flag-more').should('not.exist');
+  });
+
+  it('shows the first five languages and the rest as +N', () => {
+    login(BOB, 'admin');
+    const tags = ['cs', 'de', 'fr', 'es', 'it', 'pl', 'nl'];
+    cy.intercept('GET', '**/community-profile*', (req) =>
+      req.continue((res) => {
+        res.body.languages = tags.map((tag) => ({
+          ...res.body.languages[0],
+          tag,
+          name: `Language ${tag}`,
+        }));
+      })
+    );
+    visitProfile(aliceId);
+    gcy('community-contributor-card-flag').should('have.length', 5);
+    gcy('community-language-flag-more')
+      .should('contain', '+2')
+      .trigger('mouseover');
+    assertTooltip('Language pl, Language nl');
   });
 
   it('lets the owner edit their own profile', () => {
@@ -124,6 +148,20 @@ describe('Community profile', () => {
     gcy('community-profile-activity-text')
       .last()
       .should('contain', 'edited comment');
+  });
+
+  it('keeps browser back and forward working', () => {
+    login(BOB, 'admin');
+    cy.visit(`${HOST}/projects/${demoProjectId}/community/contributors`);
+    waitForGlobalLoading();
+    gcy('community-contributor-card').first().click();
+    gcy('community-profile-identity').should('be.visible');
+    cy.go('back');
+    cy.location('pathname').should('match', /\/community\/contributors$/);
+    gcy('community-contributors-page').should('be.visible');
+    gcy('community-profile-page').should('not.exist');
+    cy.go('forward');
+    gcy('community-profile-identity').should('be.visible');
   });
 
   it('shows an unavailable state for an unknown user', () => {
