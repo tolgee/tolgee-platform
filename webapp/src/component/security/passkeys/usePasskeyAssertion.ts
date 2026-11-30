@@ -165,7 +165,8 @@ export function usePasskeyAssertion({
           signalUnknownPasskey(passkeyChallenge.options.rpId, credential.id);
         }
       }
-      if (failIfCurrent(e, attempt) && (credential || !attempt.conditional)) {
+      const conditionalRequestRejected = attempt.conditional && !credential;
+      if (failIfCurrent(e, attempt) && !conditionalRequestRejected) {
         armConditional();
       }
     }

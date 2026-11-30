@@ -37,9 +37,14 @@ export const SensitiveOperationAuthDialog = () => {
     }
   }, [dialogOpen]);
 
-  function switchMode(toCodeMode: boolean) {
+  function showCodeForm() {
     superTokenMutation.reset();
-    setCodeMode(toCodeMode);
+    setCodeMode(true);
+  }
+
+  function showPasskeyPane() {
+    superTokenMutation.reset();
+    setCodeMode(false);
   }
 
   return (
@@ -56,7 +61,7 @@ export const SensitiveOperationAuthDialog = () => {
             mfaEnabled={mfaEnabled}
             superTokenMutation={superTokenMutation}
             onSuccess={superTokenRequestSuccess}
-            onUseCode={() => switchMode(true)}
+            onUseCode={showCodeForm}
             onCancel={superTokenRequestCancel}
           />
         ) : (
@@ -65,7 +70,7 @@ export const SensitiveOperationAuthDialog = () => {
             superTokenMutation={superTokenMutation}
             onSuccess={superTokenRequestSuccess}
             onCancel={superTokenRequestCancel}
-            onUsePasskey={passkeyUsable ? () => switchMode(false) : undefined}
+            onUsePasskey={passkeyUsable ? showPasskeyPane : undefined}
           />
         )}
       </DialogContent>

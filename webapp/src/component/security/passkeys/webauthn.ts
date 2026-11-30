@@ -55,8 +55,8 @@ export function isPasskeyNotAllowedError(e: unknown) {
 
 export function isPasskeyCancelledError(e: unknown) {
   return (
-    e instanceof DOMException &&
-    (e.name === 'NotAllowedError' || e.name === 'AbortError')
+    isPasskeyNotAllowedError(e) ||
+    (e instanceof DOMException && e.name === 'AbortError')
   );
 }
 
