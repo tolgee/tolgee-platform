@@ -6,7 +6,6 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.repository.UserAccountRepository
-import io.tolgee.repository.passkey.WebauthnChallengeRepository
 import io.tolgee.service.security.AuthProviderChangeService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
@@ -18,9 +17,6 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
 
   @Autowired
   private lateinit var userAccountRepository: UserAccountRepository
-
-  @Autowired
-  private lateinit var challengeRepository: WebauthnChallengeRepository
 
   @Test
   fun `switching to SSO deletes passkeys`() {
@@ -111,6 +107,4 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
       it.webauthnUserHandle.assert.isNull()
     }
   }
-
-  private fun challengeCount(user: UserAccount) = challengeRepository.findAll().count { it.userAccount?.id == user.id }
 }

@@ -113,7 +113,20 @@ class PasskeySuperTokenTest : AbstractPasskeyTest() {
     performAuthPost(
       "/v2/user/generate-super-token",
       mapOf("passkey" to mapOf("challengeId" to ownChallengeId, "credential" to othersAssertionCredential)),
-    ).andIsUnauthorized.andHasErrorMessage(Message.INVALID_PASSKEY)
+    ).andIsUnauthorized.andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
+  }
+
+  @Test
+  fun `step-up with a deleted passkey reports that the passkey was not found`() {
+    val authenticator = PasskeyTestAuthenticator()
+    val passkeyId = register(authenticator)["id"].asLong()
+    register(PasskeyTestAuthenticator())
+    val assertion = stepUpAssertion(authenticator)
+    performAuthDelete("/v2/user/passkeys/$passkeyId").andIsOk
+
+    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion))
+      .andIsUnauthorized
+      .andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
   }
 
   @Test

@@ -1,6 +1,7 @@
 package io.tolgee.unit
 
 import io.tolgee.component.FrontendUrlProvider
+import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.service.security.passkey.PasskeyRelyingParty
 import io.tolgee.service.security.passkey.PasskeyRelyingPartyProvider
@@ -94,8 +95,21 @@ class PasskeyRelyingPartyProviderTest {
     find("  ").assert.isNull()
   }
 
-  private fun find(frontEndUrl: String?): PasskeyRelyingParty? {
-    val properties = TolgeeProperties(frontEndUrl = frontEndUrl)
-    return PasskeyRelyingPartyProvider(FrontendUrlProvider(properties)).find()
+  @Test
+  fun `disabled authentication disables passkeys`() {
+    find("https://app.tolgee.io", AuthenticationProperties(enabled = false)).assert.isNull()
+  }
+
+  @Test
+  fun `disabled native authentication disables passkeys`() {
+    find("https://app.tolgee.io", AuthenticationProperties(nativeEnabled = false)).assert.isNull()
+  }
+
+  private fun find(
+    frontEndUrl: String?,
+    authentication: AuthenticationProperties = AuthenticationProperties(),
+  ): PasskeyRelyingParty? {
+    val properties = TolgeeProperties(frontEndUrl = frontEndUrl, authentication = authentication)
+    return PasskeyRelyingPartyProvider(FrontendUrlProvider(properties), properties).find()
   }
 }

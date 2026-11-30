@@ -1387,7 +1387,7 @@ export interface paths {
   "/v2/user/passkeys": {
     /** Returns passkeys of the current user */
     get: operations["listPasskeys"];
-    /** Stores a passkey created by the browser. The passkey can then be used to sign in. */
+    /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
     post: operations["registerPasskey"];
   };
   "/v2/user/passkeys/authentication-options": {
@@ -1395,7 +1395,7 @@ export interface paths {
     post: operations["getPasskeyAuthenticationOptions"];
   };
   "/v2/user/passkeys/registration-options": {
-    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id */
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
     post: operations["getPasskeyRegistrationOptions"];
   };
   "/v2/user/passkeys/{id}": {
@@ -3717,7 +3717,9 @@ export interface components {
         | "invalid_passkey"
         | "passkey_challenge_expired"
         | "passkey_already_registered"
-        | "no_passkeys_registered";
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -5594,6 +5596,13 @@ export interface components {
       /** @description Opaque id of the single-use challenge, send it back with the created credential */
       challengeId: string;
       options: components["schemas"]["PublicKeyCredentialCreationOptionsJson"];
+    };
+    PasskeyRegistrationOptionsRequestDto: {
+      /** @description TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted. */
+      otp?: string;
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
+      /** @description Current password, required unless an assertion of one of the user's passkeys is sent as `passkey` */
+      password?: string;
     };
     PasskeyRegistrationRequestDto: {
       /** @description The challengeId returned together with the registration options */
@@ -7906,7 +7915,9 @@ export interface components {
         | "invalid_passkey"
         | "passkey_challenge_expired"
         | "passkey_already_registered"
-        | "no_passkeys_registered";
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -32540,7 +32551,7 @@ export interface operations {
       };
     };
   };
-  /** Stores a passkey created by the browser. The passkey can then be used to sign in. */
+  /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
   registerPasskey: {
     responses: {
       /** OK */
@@ -32631,7 +32642,7 @@ export interface operations {
       };
     };
   };
-  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id */
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
   getPasskeyRegistrationOptions: {
     responses: {
       /** OK */
@@ -32671,6 +32682,11 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationOptionsRequestDto"];
       };
     };
   };

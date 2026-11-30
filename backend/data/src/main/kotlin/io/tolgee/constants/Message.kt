@@ -358,6 +358,8 @@ enum class Message : MessageInterface {
   PASSKEY_CHALLENGE_EXPIRED,
   PASSKEY_ALREADY_REGISTERED,
   NO_PASSKEYS_REGISTERED,
+  PASSKEY_NOT_FOUND,
+  TOO_MANY_PASSKEYS,
   ;
 
   override val code: String

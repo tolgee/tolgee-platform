@@ -8,6 +8,7 @@ import io.tolgee.dtos.security.passkey.CredentialDescriptorJson
 import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsModel
+import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
 import io.tolgee.dtos.security.passkey.PubKeyCredParamJson
 import io.tolgee.dtos.security.passkey.PublicKeyCredentialCreationOptionsJson
@@ -23,6 +24,7 @@ import io.tolgee.model.passkey.UserPasskey
 import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.passkey.WebauthnChallengeType
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.service.security.MfaService
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
@@ -41,16 +43,26 @@ class PasskeyService(
   private val tolgeeProperties: TolgeeProperties,
   private val entityManager: EntityManager,
   private val userAccountService: UserAccountService,
+  private val mfaService: MfaService,
 ) {
   private val secureRandom = SecureRandom()
 
   fun findAll(user: UserAccount): List<UserPasskey> = userPasskeyRepository.findAllByUserAccountId(user.id)
 
+  /**
+   * The proof is checked before anything is created: the registration challenge is what later authorizes
+   * [register], so it must only ever exist for a caller who has just proven their identity.
+   */
   @Transactional
-  fun createRegistrationOptions(user: UserAccount): PasskeyRegistrationOptionsModel {
+  fun createRegistrationOptions(
+    user: UserAccount,
+    proof: PasskeyRegistrationOptionsRequestDto,
+  ): PasskeyRegistrationOptionsModel {
     requireCanManagePasskeys(user)
     val relyingParty = relyingPartyProvider.get()
-    val userHandle = getOrCreateUserHandle(user)
+    requireBelowPasskeyLimit(user)
+    requireProofOfIdentity(user, proof)
+    val userHandle = lockUser(user).getOrCreateUserHandle()
     val challenge = challengeService.create(user, WebauthnChallengeType.REGISTRATION)
     return PasskeyRegistrationOptionsModel(
       challengeId = challenge.id,
@@ -89,6 +101,8 @@ class PasskeyService(
     val challenge =
       challengeService.consume(user, dto.challengeId, WebauthnChallengeType.REGISTRATION)
         ?: throw BadRequestException(Message.PASSKEY_CHALLENGE_EXPIRED)
+    lockUser(user)
+    requireBelowPasskeyLimit(user)
     val credential = dto.credential ?: throw BadRequestException(Message.INVALID_PASSKEY)
     val response = credential.response ?: throw BadRequestException(Message.INVALID_PASSKEY)
 
@@ -117,7 +131,7 @@ class PasskeyService(
   private fun buildPasskey(
     user: UserAccount,
     verified: VerifiedRegistration,
-    transports: List<String>?,
+    transports: List<String?>?,
     requestedName: String?,
   ): UserPasskey {
     val existingCount = userPasskeyRepository.countByUserAccountId(user.id)
@@ -129,11 +143,7 @@ class PasskeyService(
       uvInitialized = verified.authenticatorData.isFlagUV
       backupEligible = verified.authenticatorData.isFlagBE
       backupState = verified.authenticatorData.isFlagBS
-      this.transports =
-        transports
-          .orEmpty()
-          .filter { it.length <= MAX_TRANSPORT_LENGTH }
-          .take(MAX_TRANSPORTS)
+      this.transports = transports.orEmpty().filterNotNull()
       aaguid =
         verified.credentialData.aaguid.value
           ?.toString()
@@ -214,7 +224,7 @@ class PasskeyService(
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
       userPasskeyRepository.findByCredentialIdAndUserAccountId(parsed.credentialId, user.id)
-        ?: throw AuthenticationException(Message.INVALID_PASSKEY)
+        ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     if (parsed.userHandle != null && !parsed.userHandle.contentEquals(user.webauthnUserHandle)) {
       throw AuthenticationException(Message.INVALID_PASSKEY)
     }
@@ -230,7 +240,7 @@ class PasskeyService(
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
       userPasskeyRepository.findByCredentialIdOfActiveUser(parsed.credentialId)
-        ?: throw AuthenticationException(Message.INVALID_PASSKEY)
+        ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     val user = passkey.userAccount
     val storedUserHandle = user.webauthnUserHandle ?: throw AuthenticationException(Message.INVALID_PASSKEY)
     if (parsed.userHandle == null || !parsed.userHandle.contentEquals(storedUserHandle)) {
@@ -263,12 +273,35 @@ class PasskeyService(
     }
   }
 
-  private fun getOrCreateUserHandle(user: UserAccount): ByteArray {
+  private fun requireBelowPasskeyLimit(user: UserAccount) {
+    if (userPasskeyRepository.countByUserAccountId(user.id) >= MAX_PASSKEYS_PER_USER) {
+      throw BadRequestException(Message.TOO_MANY_PASSKEYS)
+    }
+  }
+
+  private fun requireProofOfIdentity(
+    user: UserAccount,
+    proof: PasskeyRegistrationOptionsRequestDto,
+  ) {
+    val passkey = proof.passkey
+    if (passkey != null) {
+      verifyAssertion(user, passkey)
+      return
+    }
+    mfaService.requireCredentials(user, proof.password.orEmpty())
+    mfaService.requireTotpCode(user, proof.otp)
+  }
+
+  private fun lockUser(user: UserAccount): UserAccount {
     val lockedUser = entityManager.find(UserAccount::class.java, user.id) ?: throw NotFoundException()
     entityManager.refresh(lockedUser, LockModeType.PESSIMISTIC_WRITE)
-    lockedUser.webauthnUserHandle?.let { return it }
+    return lockedUser
+  }
+
+  private fun UserAccount.getOrCreateUserHandle(): ByteArray {
+    webauthnUserHandle?.let { return it }
     val handle = ByteArray(USER_HANDLE_BYTES).also { secureRandom.nextBytes(it) }
-    lockedUser.webauthnUserHandle = handle
+    webauthnUserHandle = handle
     return handle
   }
 
@@ -289,7 +322,6 @@ class PasskeyService(
     private const val USER_VERIFICATION = "required"
     private const val RESIDENT_KEY_REQUIRED = "required"
     private const val DEFAULT_NAME = "Passkey"
-    private const val MAX_TRANSPORTS = 10
-    private const val MAX_TRANSPORT_LENGTH = 32
+    const val MAX_PASSKEYS_PER_USER = 20
   }
 }

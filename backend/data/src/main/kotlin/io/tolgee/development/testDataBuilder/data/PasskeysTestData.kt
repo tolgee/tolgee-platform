@@ -19,6 +19,7 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
   lateinit var managedUser: UserAccount
   lateinit var thirdPartyUser: UserAccount
   lateinit var memberUser: UserAccount
+  lateinit var adminUser: UserAccount
 
   init {
     root.apply {
@@ -47,6 +48,12 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
           user = memberUser
           type = ProjectPermissionType.TRANSLATE
         }
+      }
+      addUserAccount {
+        username = "passkeys_admin_user"
+        name = "Admin"
+        role = UserAccount.Role.ADMIN
+        adminUser = this
       }
       addUserAccount {
         username = TOTP_USERNAME

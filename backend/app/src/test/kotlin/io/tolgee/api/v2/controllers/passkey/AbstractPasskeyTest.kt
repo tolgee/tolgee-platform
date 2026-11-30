@@ -6,6 +6,7 @@ import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.UserAccount
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.repository.passkey.WebauthnChallengeRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
 import org.junit.jupiter.api.AfterEach
@@ -22,6 +23,9 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   @Autowired
   protected lateinit var passkeyRepository: UserPasskeyRepository
+
+  @Autowired
+  protected lateinit var challengeRepository: WebauthnChallengeRepository
 
   protected lateinit var testData: PasskeysTestData
   protected lateinit var user: UserAccount
@@ -61,8 +65,30 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   protected fun passkeyCount(user: UserAccount) = passkeyRepository.countByUserAccountId(user.id)
 
-  protected fun registrationOptions(): JsonNode =
-    mapper.readTree(performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andGetContentAsString)
+  protected fun registrationOptions(): JsonNode {
+    val response = performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk
+    resetTotpReplayProtection()
+    return mapper.readTree(response.andGetContentAsString)
+  }
+
+  protected fun passwordProof(account: UserAccount = userAccount!!): Map<String, Any?> {
+    val totpKey = account.totpKey ?: return mapOf("password" to PASSWORD)
+    return mapOf("password" to PASSWORD, "otp" to mfaService.generateStringCode(totpKey))
+  }
+
+  /**
+   * A TOTP code is accepted once per time step, which would make every second proof in a test fail.
+   */
+  protected fun resetTotpReplayProtection() {
+    executeInNewTransaction {
+      val account = userAccountService.get(userAccount!!.id)
+      account.totpLastUsedTimeStep = null
+      userAccountService.save(account)
+    }
+  }
+
+  protected fun challengeCount(account: UserAccount) =
+    challengeRepository.findAll().count { it.userAccount?.id == account.id }
 
   protected fun stepUpOptions(): JsonNode =
     mapper.readTree(performAuthPost("/v2/user/passkeys/authentication-options", null).andIsOk.andGetContentAsString)
@@ -132,5 +158,6 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   companion object {
     val PASSWORD = PasskeysTestData.PASSWORD
+    const val REGISTRATION_OPTIONS_URL = "/v2/user/passkeys/registration-options"
   }
 }

@@ -88,7 +88,7 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `unknown credential is rejected`() {
+  fun `unknown credential is reported as not found`() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = loginAssertion(authenticator)
@@ -98,7 +98,7 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
 
     performPost("/api/public/passkey/login", assertion)
       .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
+      .andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
   }
 
   @Test

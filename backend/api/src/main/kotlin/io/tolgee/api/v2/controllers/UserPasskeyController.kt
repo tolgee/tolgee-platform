@@ -4,14 +4,17 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsModel
+import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRenameRequestDto
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.hateoas.passkey.PasskeyModel
 import io.tolgee.hateoas.passkey.PasskeyModelAssembler
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.RequiresSuperAuthentication
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
@@ -42,22 +45,34 @@ class UserPasskeyController(
   @PostMapping("/registration-options")
   @Operation(
     summary = "Get passkey registration options",
-    description = "Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id",
+    description =
+      "Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. " +
+        "The caller proves their identity with the current password (and TOTP code when enabled) " +
+        "or with an assertion of an existing passkey.",
   )
-  fun getPasskeyRegistrationOptions(): PasskeyRegistrationOptionsModel =
-    passkeyService.createRegistrationOptions(authenticationFacade.authenticatedUserEntity)
+  @RateLimited(5, isAuthentication = true)
+  fun getPasskeyRegistrationOptions(
+    @RequestBody @Valid
+    dto: PasskeyRegistrationOptionsRequestDto,
+  ): PasskeyRegistrationOptionsModel {
+    refuseWhenImpersonating()
+    return passkeyService.createRegistrationOptions(authenticationFacade.authenticatedUserEntity, dto)
+  }
 
   @PostMapping("")
   @Operation(
     summary = "Register passkey",
-    description = "Stores a passkey created by the browser. The passkey can then be used to sign in.",
+    description =
+      "Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. " +
+        "The passkey can then be used to sign in.",
   )
-  @RequiresSuperAuthentication
   fun registerPasskey(
     @RequestBody @Valid
     dto: PasskeyRegistrationRequestDto,
-  ): PasskeyModel =
-    passkeyModelAssembler.toModel(passkeyService.register(authenticationFacade.authenticatedUserEntity, dto))
+  ): PasskeyModel {
+    refuseWhenImpersonating()
+    return passkeyModelAssembler.toModel(passkeyService.register(authenticationFacade.authenticatedUserEntity, dto))
+  }
 
   @PutMapping("/{id}")
   @Operation(summary = "Rename passkey")
@@ -74,6 +89,7 @@ class UserPasskeyController(
   fun deletePasskey(
     @PathVariable id: Long,
   ) {
+    refuseWhenImpersonating()
     passkeyService.delete(authenticationFacade.authenticatedUserEntity, id)
   }
 
@@ -86,6 +102,13 @@ class UserPasskeyController(
   )
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
+  @RateLimited(5, isAuthentication = true)
   fun getPasskeyAuthenticationOptions(): PasskeyAuthenticationOptionsModel =
     passkeyService.createAuthenticationOptions(authenticationFacade.authenticatedUserEntity)
+
+  private fun refuseWhenImpersonating() {
+    if (authenticationFacade.actingUser != null) {
+      throw PermissionException()
+    }
+  }
 }

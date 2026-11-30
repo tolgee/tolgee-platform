@@ -284,6 +284,7 @@ export type PasskeyAuthenticationOptionsModel = components['schemas']['PasskeyAu
 export type PasskeyModel = components['schemas']['PasskeyModel'];
 export type PasskeyRegistrationCredentialDto = components['schemas']['PasskeyRegistrationCredentialDto'];
 export type PasskeyRegistrationOptionsModel = components['schemas']['PasskeyRegistrationOptionsModel'];
+export type PasskeyRegistrationOptionsRequestDto = components['schemas']['PasskeyRegistrationOptionsRequestDto'];
 export type PasskeyRegistrationRequestDto = components['schemas']['PasskeyRegistrationRequestDto'];
 export type PasskeyRenameRequestDto = components['schemas']['PasskeyRenameRequestDto'];
 export type PatModel = components['schemas']['PatModel'];

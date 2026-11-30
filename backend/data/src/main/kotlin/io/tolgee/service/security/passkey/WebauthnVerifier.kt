@@ -71,7 +71,7 @@ class WebauthnVerifier : Logging {
           RegistrationRequest(
             response.attestationObject.fromBase64Url(),
             response.clientDataJSON.fromBase64Url(),
-            response.transports?.toSet(),
+            response.transports?.filterNotNull()?.toSet(),
           ),
           registrationParameters(serverProperty(relyingParty, challenge)),
         )

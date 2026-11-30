@@ -1,6 +1,7 @@
 package io.tolgee.service.security.passkey
 
 import io.tolgee.component.FrontendUrlProvider
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.DisabledFunctionalityException
 import io.tolgee.util.Logging
@@ -21,10 +22,11 @@ data class PasskeyRelyingParty(
 @Component
 class PasskeyRelyingPartyProvider(
   private val frontendUrlProvider: FrontendUrlProvider,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
   @PostConstruct
   fun warnWhenUnavailable() {
-    if (find() != null) return
+    if (fromFrontEndUrl() != null) return
     logger.warn(
       "Passkeys are disabled: tolgee.front-end-url must be an https URL with a domain name, or http://localhost",
     )
@@ -36,6 +38,12 @@ class PasskeyRelyingPartyProvider(
   fun get(): PasskeyRelyingParty = find() ?: throw DisabledFunctionalityException(Message.PASSKEYS_NOT_AVAILABLE)
 
   fun find(): PasskeyRelyingParty? {
+    val authentication = tolgeeProperties.authentication
+    if (!authentication.enabled || !authentication.nativeEnabled) return null
+    return fromFrontEndUrl()
+  }
+
+  private fun fromFrontEndUrl(): PasskeyRelyingParty? {
     val url = frontendUrlProvider.stableUrl?.trim() ?: return null
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase() ?: return null

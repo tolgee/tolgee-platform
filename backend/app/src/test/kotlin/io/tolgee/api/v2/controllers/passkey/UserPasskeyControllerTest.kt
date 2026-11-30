@@ -22,7 +22,7 @@ import java.util.Base64
 class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Test
   fun `returns registration options for a discoverable passkey with user verification`() {
-    performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andAssertThatJson {
+    performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk.andAssertThatJson {
       node("challengeId").isString.isNotEmpty
       node("options.challenge").isString.isNotEmpty
       node("options.rp.id").isEqualTo("dummy-url.com")
@@ -37,12 +37,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
       node("options.attestation").isEqualTo("none")
       node("options.timeout").isEqualTo(300000)
     }
-  }
-
-  @Test
-  fun `registration options do not need a super token`() {
-    useNonSuperToken()
-    performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk
   }
 
   @Test
@@ -108,21 +102,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `register needs a super token and the same body can be retried after step-up`() {
-    useNonSuperToken()
-    val body = registrationBody(PasskeyTestAuthenticator())
-
-    performAuthPost("/v2/user/passkeys", body)
-      .andIsForbidden
-      .andHasErrorMessage(Message.EXPIRED_SUPER_JWT_TOKEN)
-    passkeyCount(user).assert.isEqualTo(0)
-
-    refreshJwtToken()
-    performAuthPost("/v2/user/passkeys", body).andIsOk
-    passkeyCount(user).assert.isEqualTo(1)
-  }
-
-  @Test
   fun `delete needs a super token`() {
     val passkeyId = register(PasskeyTestAuthenticator())["id"].asLong()
     useNonSuperToken()
@@ -135,7 +114,7 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Test
   fun `excludes already registered credentials`() {
     register(PasskeyTestAuthenticator())
-    performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andAssertThatJson {
+    performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk.andAssertThatJson {
       node("options.excludeCredentials").isArray.hasSize(1)
       node("options.excludeCredentials[0].type").isEqualTo("public-key")
       node("options.excludeCredentials[0].transports").isArray.containsExactly("internal", "hybrid")
@@ -314,7 +293,7 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Test
   fun `managed account cannot register passkeys`() {
     loginAs(testData.managedUser)
-    performAuthPost("/v2/user/passkeys/registration-options", null)
+    performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof())
       .andIsBadRequest
       .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
   }
@@ -322,7 +301,7 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Test
   fun `account without password cannot register passkeys`() {
     loginAs(testData.thirdPartyUser)
-    performAuthPost("/v2/user/passkeys/registration-options", null)
+    performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof())
       .andIsBadRequest
       .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
   }
@@ -349,9 +328,10 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     listOf(null, "http://dummy-url.com", "https://192.168.1.10").forEach { frontEndUrl ->
       tolgeeProperties.frontEndUrl = frontEndUrl
       try {
-        performAuthPost("/v2/user/passkeys/registration-options", null)
+        performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof())
           .andIsConflict
           .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
+        challengeCount(user).assert.isEqualTo(0)
         performPost("/api/public/passkey/authentication-options", null)
           .andIsConflict
           .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)

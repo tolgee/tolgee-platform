@@ -35,6 +35,18 @@ interface WebauthnChallengeRepository : JpaRepository<WebauthnChallenge, String>
     type: WebauthnChallengeType,
   ): WebauthnChallenge?
 
+  @Query(
+    """
+    from WebauthnChallenge c
+    where c.userAccount.id = :userAccountId and c.type = :type
+    order by c.expiresAt, c.createdAt
+    """,
+  )
+  fun findAllForUserOldestFirst(
+    userAccountId: Long,
+    type: WebauthnChallengeType,
+  ): List<WebauthnChallenge>
+
   @Modifying
   @Query("delete from WebauthnChallenge c where c.id = :id")
   fun deleteByIdReturningCount(id: String): Int
