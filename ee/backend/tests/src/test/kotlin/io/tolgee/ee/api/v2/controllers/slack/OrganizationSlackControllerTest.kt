@@ -14,6 +14,7 @@ import io.tolgee.security.ProjectHolder
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.util.executeInNewTransaction
 import org.assertj.core.api.Assertions
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.anyString
@@ -51,6 +52,11 @@ class OrganizationSlackControllerTest : AuthorizedControllerTest() {
     testData = SlackTestData()
     testDataService.saveTestData(testData.root)
     enabledFeaturesProvider.forceEnabled = setOf(Feature.SLACK_INTEGRATION)
+  }
+
+  @AfterEach
+  fun tearDown() {
+    enabledFeaturesProvider.forceEnabled = null
   }
 
   @Test
