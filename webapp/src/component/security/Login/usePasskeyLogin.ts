@@ -29,6 +29,7 @@ export function usePasskeyLogin() {
     config.passkeysEnabled && config.nativeEnabled && isWebAuthnSupported()
   );
   const conditionalRef = useRef<AbortController>();
+  const conditionalAvailableRef = useRef(false);
   const conditionalTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const optionsLoadable = useApiMutation({
@@ -59,11 +60,13 @@ export function usePasskeyLogin() {
     let active = true;
     isConditionalMediationAvailable().then((result) => {
       if (!active) return;
+      conditionalAvailableRef.current = result;
       setConditionalAvailable(result);
       if (result) startConditional();
     });
     return () => {
       active = false;
+      conditionalAvailableRef.current = false;
       stopConditional();
     };
   }, [available]);
@@ -76,6 +79,7 @@ export function usePasskeyLogin() {
 
   async function startConditional() {
     stopConditional();
+    if (!conditionalAvailableRef.current) return;
     const controller = new AbortController();
     conditionalRef.current = controller;
 
