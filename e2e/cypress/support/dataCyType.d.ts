@@ -646,6 +646,7 @@ declare namespace DataCy {
         "llm-providers-custom": true;
         "llm-providers-server": true;
         "login-button": true;
+        "login-error": true;
         "login-passkey-button": true;
         "login-passkey-error": true;
         "login-provider": true;
@@ -766,6 +767,7 @@ declare namespace DataCy {
         "palette-color": true;
         "passkey-add-button": true;
         "passkey-add-error": true;
+        "passkey-delete-name": true;
         "passkey-item": true;
         "passkey-item-delete": true;
         "passkey-item-details": true;

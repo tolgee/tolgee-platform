@@ -1,7 +1,13 @@
 /// <reference types="cypress" />
 import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
-import { login, logout } from '../../common/apiCalls/common';
+import {
+  disableEmailVerification,
+  enableEmailVerification,
+  internalFetch,
+  login,
+  logout,
+} from '../../common/apiCalls/common';
 import { loginViaForm } from '../../common/login';
 import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
@@ -11,6 +17,7 @@ import {
   blockAutomaticPasskeyPrompt,
   isVirtualAuthenticatorSupported,
   removeVirtualAuthenticators,
+  virtualAuthenticatorCredentials,
 } from '../../common/passkeys';
 
 const USER = 'passkeys_user';
@@ -67,13 +74,7 @@ describe('Passkeys', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       registerPasskey();
-
-      gcy('passkey-item-rename').click();
-      gcy('passkey-rename-input').clear().type('Home desktop');
-      gcy('passkey-rename-dialog').findDcy('global-form-save-button').click();
-      gcyAdvanced({ value: 'passkey-item', name: 'Home desktop' }).should(
-        'be.visible'
-      );
+      renamePasskey('Home desktop');
     });
 
     it('deletes a passkey after confirming its name', () => {
@@ -83,11 +84,73 @@ describe('Passkeys', () => {
       renamePasskey('Work laptop');
 
       gcy('passkey-item-delete').click();
-      gcy('global-confirmation-dialog').should('contain', '“Work laptop”');
+      gcy('global-confirmation-dialog')
+        .findDcy('passkey-delete-name')
+        .should('have.length', 1);
+      gcyAdvanced({ value: 'passkey-delete-name', name: 'Work laptop' }).should(
+        'be.visible'
+      );
       gcy('global-confirmation-confirm').click();
 
       gcy('passkey-item').should('not.exist');
       gcy('mfa-enable-button').should('be.visible');
+    });
+
+    it('confirms the identity before creating the passkey', () => {
+      login(USER, PASSWORD);
+      useNonSuperToken(USER);
+      visitAccountSecurity();
+
+      gcy('passkey-add-button').click();
+      gcy('sensitive-protection-dialog').should('be.visible');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+      gcy('sensitive-dialog-password-input').type(PASSWORD);
+      gcy('sensitive-protection-dialog')
+        .findDcy('global-form-save-button')
+        .click();
+      gcy('sensitive-protection-dialog').should('not.exist');
+      gcy('passkey-add-error').should('be.visible');
+      gcy('passkey-item').should('not.exist');
+
+      gcy('passkey-add-button').click();
+      gcy('passkey-item').should('have.length', 1);
+      gcy('passkey-add-error').should('not.exist');
+      virtualAuthenticatorCredentials().should('have.length', 1);
+    });
+
+    it('leaves no passkey on the device when the confirmation is cancelled', () => {
+      login(USER, PASSWORD);
+      useNonSuperToken(USER);
+      visitAccountSecurity();
+
+      gcy('passkey-add-button').click();
+      gcy('sensitive-protection-dialog')
+        .findDcy('global-form-cancel-button')
+        .click();
+      gcy('sensitive-protection-dialog').should('not.exist');
+      gcy('passkey-add-error').should('not.exist');
+      gcy('passkey-item').should('not.exist');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+    });
+
+    describe('with an unverified email', () => {
+      beforeEach(() => {
+        enableEmailVerification();
+        markEmailUnverified(USER);
+      });
+
+      afterEach(() => {
+        disableEmailVerification();
+        deleteEmailVerification(USER);
+      });
+
+      it('keeps the user on account security without the passkeys section', () => {
+        login(USER, PASSWORD);
+        cy.visit(HOST + '/account/security');
+        gcy('mfa-enable-button').should('be.visible');
+        gcy('passkeys-settings').should('not.exist');
+        cy.location().its('pathname').should('eq', '/account/security');
+      });
     });
   });
 
@@ -148,6 +211,10 @@ describe('Passkeys', () => {
       gcy('login-passkey-error').should('be.visible');
       gcy('login-button').should('be.visible');
       cy.location().its('pathname').should('eq', '/login');
+
+      loginViaForm(USER, 'wrong password');
+      gcy('login-error').should('be.visible');
+      gcy('login-passkey-error').should('not.exist');
     });
   });
 
@@ -197,9 +264,7 @@ describe('Passkeys', () => {
       registerPasskey();
       blockAutomaticPasskeyPrompt();
 
-      passkeysTestData.getNonSuperToken(TOTP_USER).then((token) => {
-        window.localStorage.setItem('jwtToken', token);
-      });
+      useNonSuperToken(TOTP_USER);
       cy.reload();
       gcy('passkey-item-delete').click();
       gcy('global-confirmation-confirm').click();
@@ -227,6 +292,28 @@ describe('Passkeys', () => {
     });
   }
 });
+
+function useNonSuperToken(username: string) {
+  passkeysTestData.getNonSuperToken(username).then((token) => {
+    window.localStorage.setItem('jwtToken', token);
+  });
+}
+
+function markEmailUnverified(username: string) {
+  internalFetch('sql/execute', {
+    method: 'POST',
+    body: `insert into email_verification (code, user_account_id, created_at, updated_at)
+           select 'e2e', id, now(), now() from user_account where username = '${username}'`,
+  });
+}
+
+function deleteEmailVerification(username: string) {
+  internalFetch('sql/execute', {
+    method: 'POST',
+    body: `delete from email_verification
+           where user_account_id in (select id from user_account where username = '${username}')`,
+  });
+}
 
 function visitAccountSecurity() {
   cy.intercept('POST', '**/v2/user/passkeys/registration-options').as(

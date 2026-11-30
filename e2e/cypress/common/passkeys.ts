@@ -5,6 +5,8 @@ export const isVirtualAuthenticatorSupported = () =>
  * Chrome rejects WebAuthn requests of a page without focus, and Cypress' synthetic clicks do not focus it.
  * Re-enabling the WebAuthn domain drops authenticators left over from earlier tests.
  */
+let authenticatorId: string | undefined;
+
 export const addVirtualAuthenticator = () =>
   cdp('Emulation.setFocusEmulationEnabled', { enabled: true })
     .then(() => cdp('WebAuthn.disable'))
@@ -21,7 +23,14 @@ export const addVirtualAuthenticator = () =>
         },
       })
     )
-    .then(() => undefined);
+    .then((result: { authenticatorId: string }) => {
+      authenticatorId = result.authenticatorId;
+    });
+
+export const virtualAuthenticatorCredentials = () =>
+  cdp('WebAuthn.getCredentials', { authenticatorId }).then(
+    (result: { credentials: unknown[] }) => result.credentials
+  );
 
 export const removeVirtualAuthenticators = () =>
   cdp('WebAuthn.disable').then(() =>
