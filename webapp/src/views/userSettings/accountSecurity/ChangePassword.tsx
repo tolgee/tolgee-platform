@@ -11,6 +11,7 @@ import { useUser } from 'tg.globalContext/helpers';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { messageService } from 'tg.service/MessageService';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
+import { requestPasskeysReview } from 'tg.component/security/passkeys/passkeysReview';
 
 const PasswordFieldWithValidation = React.lazy(
   () => import('tg.component/security/PasswordFieldWithValidation')
@@ -46,6 +47,9 @@ export const ChangePassword: FunctionComponent<
         onSuccess(r) {
           handleAfterLogin(r);
           messageService.success(<T keyName="password-updated" />);
+          if (user?.hasPasskeys) {
+            requestPasskeysReview(user.username);
+          }
         },
       }
     );
@@ -54,7 +58,7 @@ export const ChangePassword: FunctionComponent<
   if (!user) return null;
 
   return (
-    <Box>
+    <Box data-cy="account-security-change-password">
       <Typography variant="h6">
         <T keyName="Password" />
       </Typography>
@@ -74,8 +78,16 @@ export const ChangePassword: FunctionComponent<
             name="currentPassword"
             type="password"
             label={<T keyName="current-password" />}
+            inputProps={{
+              'data-cy': 'account-security-current-password-input',
+            }}
           />
-          <PasswordFieldWithValidation label={<NewPasswordLabel />} />
+          <PasswordFieldWithValidation
+            label={<NewPasswordLabel />}
+            inputProps={{
+              'data-cy': 'account-security-new-password-input',
+            }}
+          />
         </StyledInputFields>
       </StandardForm>
     </Box>

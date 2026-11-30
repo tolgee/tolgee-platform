@@ -16,6 +16,7 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import { messageService } from 'tg.service/MessageService';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
+import { requestPasskeysReview } from 'tg.component/security/passkeys/passkeysReview';
 
 const PasswordFieldWithValidation = React.lazy(
   () => import('tg.component/security/PasswordFieldWithValidation')
@@ -66,6 +67,9 @@ const PasswordResetSetView: FunctionComponent<
   useEffect(() => {
     if (shouldRedirect) {
       logout().then(() => {
+        if (passwordResetSet.isSuccess) {
+          requestPasskeysReview(email);
+        }
         history.replace(LINKS.LOGIN.build());
       });
     }
