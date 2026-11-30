@@ -25,6 +25,10 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
+  "/api/public/mfa/passkey/authentication-options": {
+    /** Verifies the username and password and returns WebAuthn options for using a passkey as the second factor. Send the resulting assertion as `passkey` to /api/public/generatetoken. */
+    post: operations["getPasskeyLoginOptions"];
+  };
   "/api/public/reset_password_request": {
     post: operations["resetPasswordRequest"];
   };
@@ -1376,6 +1380,25 @@ export interface paths {
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
   };
+  "/v2/user/passkeys": {
+    /** Returns passkeys of the current user */
+    get: operations["listPasskeys"];
+    /** Stores a passkey created by the browser. When it is the first multi-factor authentication method, invalidates all previous sessions and returns recovery codes. */
+    post: operations["registerPasskey"];
+  };
+  "/v2/user/passkeys/authentication-options": {
+    /** Returns WebAuthn options for navigator.credentials.get(). Send the assertion as `passkey` to /v2/user/generate-super-token. */
+    post: operations["getPasskeyAuthenticationOptions"];
+  };
+  "/v2/user/passkeys/registration-options": {
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id */
+    post: operations["getPasskeyRegistrationOptions"];
+  };
+  "/v2/user/passkeys/{id}": {
+    put: operations["renamePasskey"];
+    /** Deletes the passkey. When it was the last multi-factor authentication method, invalidates all previous sessions and deletes the recovery codes. */
+    delete: operations["deletePasskey"];
+  };
   "/v2/user/password": {
     /** Updates current user's password. Invalidates all previous sessions upon success. */
     put: operations["updateUserPassword"];
@@ -1787,6 +1810,11 @@ export interface components {
       authType?: "GOOGLE" | "GITHUB" | "OAUTH2" | "SSO" | "SSO_GLOBAL";
       id?: string;
       ssoDomain?: string;
+    };
+    AuthenticatorSelectionJson: {
+      requireResidentKey: boolean;
+      residentKey: string;
+      userVerification: string;
     };
     AutoTranslationConfigModel: {
       /**
@@ -2220,6 +2248,11 @@ export interface components {
     CollectionModelOrganizationInvitationModel: {
       _embedded?: {
         organizationInvitations?: components["schemas"]["OrganizationInvitationModel"][];
+      };
+    };
+    CollectionModelPasskeyModel: {
+      _embedded?: {
+        passkeys?: components["schemas"]["PasskeyModel"][];
       };
     };
     CollectionModelProjectInvitationModel: {
@@ -3163,6 +3196,11 @@ export interface components {
       term: components["schemas"]["SimpleGlossaryTermModel"];
       translation?: components["schemas"]["GlossaryTermTranslationModel"];
     };
+    CredentialDescriptorJson: {
+      id: string;
+      transports: string[];
+      type: string;
+    };
     CreditBalanceModel: {
       /** Format: int64 */
       bucketSize: number;
@@ -3671,7 +3709,12 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4888,7 +4931,9 @@ export interface components {
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
     LoginRequest: {
+      /** @description TOTP code or recovery code, required when MFA is enabled and no passkey assertion is sent */
       otp?: string;
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
       password: string;
       username: string;
     };
@@ -5000,6 +5045,7 @@ export interface components {
         | "TASK_CANCELED"
         | "MFA_ENABLED"
         | "MFA_DISABLED"
+        | "PASSKEY_ADDED"
         | "PASSWORD_CHANGED";
     };
     NotificationSettingGroupModel: {
@@ -5488,6 +5534,86 @@ export interface components {
       page?: components["schemas"]["PageMetadata"];
       pagedModel?: components["schemas"]["PagedModelNotificationModel"];
     };
+    /** @description The PublicKeyCredential returned by navigator.credentials.get(), serialized with toJSON() */
+    PasskeyAssertionCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAssertionResponseDto"];
+      type?: string;
+    };
+    /** @description Passkey assertion, accepted instead of otp when the user has a passkey */
+    PasskeyAssertionDto: {
+      /** @description The challengeId returned together with the authentication options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyAssertionCredentialDto"];
+    };
+    PasskeyAssertionResponseDto: {
+      /** @description Base64url encoded authenticator data */
+      authenticatorData: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Base64url encoded signature */
+      signature: string;
+      /** @description Base64url encoded user handle */
+      userHandle?: string;
+    };
+    PasskeyAttestationResponseDto: {
+      /** @description Base64url encoded attestation object */
+      attestationObject: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Result of AuthenticatorAttestationResponse.getTransports() */
+      transports?: string[];
+    };
+    PasskeyAuthenticationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the assertion */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
+    };
+    PasskeyLoginOptionsRequestDto: {
+      password: string;
+      username: string;
+    };
+    PasskeyModel: {
+      backedUp: boolean;
+      /** Format: int64 */
+      createdAt?: number;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastUsedAt?: number;
+      name: string;
+    };
+    /** @description The PublicKeyCredential returned by navigator.credentials.create(), serialized with toJSON() */
+    PasskeyRegistrationCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAttestationResponseDto"];
+      type?: string;
+    };
+    PasskeyRegistrationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the created credential */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialCreationOptionsJson"];
+    };
+    PasskeyRegistrationRequestDto: {
+      /** @description The challengeId returned together with the registration options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyRegistrationCredentialDto"];
+      name?: string;
+    };
+    PasskeyRegistrationResultModel: {
+      /** @description Fresh super JWT. Replace the stored token with it, older sessions may have been revoked. */
+      accessToken: string;
+      passkey: components["schemas"]["PasskeyModel"];
+      /** @description Recovery codes, returned only when this passkey turned multi-factor authentication on. Show them to the user, they are not returned again. */
+      recoveryCodes?: string[];
+    };
+    PasskeyRenameRequestDto: {
+      name: string;
+    };
     PatModel: {
       /** Format: int64 */
       createdAt: number;
@@ -5837,8 +5963,10 @@ export interface components {
       emailAwaitingVerification?: string;
       /** @enum {string} */
       globalServerRole: "USER" | "ADMIN" | "SUPPORTER";
+      hasPasskeys: boolean;
       /** Format: int64 */
       id: number;
+      /** @description Whether any multi-factor authentication method (TOTP or a passkey) is enabled */
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
@@ -5851,6 +5979,7 @@ export interface components {
         | "OAUTH2"
         | "SSO"
         | "SSO_GLOBAL";
+      totpEnabled: boolean;
       username: string;
     };
     ProfileLanguage: {
@@ -6331,6 +6460,11 @@ export interface components {
       new?: { [key: string]: unknown };
       old?: { [key: string]: unknown };
     };
+    PubKeyCredParamJson: {
+      /** Format: int64 */
+      alg: number;
+      type: string;
+    };
     PublicBillingConfigurationDTO: {
       enabled: boolean;
       minUsageInvoiceAmount?: number;
@@ -6417,6 +6551,7 @@ export interface components {
       maxUploadFileSize: number;
       nativeEnabled: boolean;
       needsEmailVerification: boolean;
+      passkeysEnabled: boolean;
       /**
        * @deprecated
        * @description Use nativeEnabled instead
@@ -6443,6 +6578,27 @@ export interface components {
       inviteeEmail?: string;
       organizationName?: string;
       projectName?: string;
+    };
+    /** @description PublicKeyCredentialCreationOptionsJSON, pass to PublicKeyCredential.parseCreationOptionsFromJSON() */
+    PublicKeyCredentialCreationOptionsJson: {
+      attestation: string;
+      authenticatorSelection: components["schemas"]["AuthenticatorSelectionJson"];
+      challenge: string;
+      excludeCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      pubKeyCredParams: components["schemas"]["PubKeyCredParamJson"][];
+      rp: components["schemas"]["RelyingPartyJson"];
+      /** Format: int64 */
+      timeout: number;
+      user: components["schemas"]["UserEntityJson"];
+    };
+    /** @description PublicKeyCredentialRequestOptionsJSON, pass to PublicKeyCredential.parseRequestOptionsFromJSON() */
+    PublicKeyCredentialRequestOptionsJson: {
+      allowCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      challenge: string;
+      rpId: string;
+      /** Format: int64 */
+      timeout: number;
+      userVerification: string;
     };
     PublicLlmConfigurationDTO: {
       enabled: boolean;
@@ -6806,6 +6962,10 @@ export interface components {
       branch?: string;
       keyName: string;
       namespace?: string;
+    };
+    RelyingPartyJson: {
+      id: string;
+      name: string;
     };
     RenameBranchModel: {
       /**
@@ -7753,7 +7913,12 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -7849,9 +8014,10 @@ export interface components {
       usedQuantityOverPlan: number;
     };
     SuperTokenRequest: {
-      /** @description Has to be provided when TOTP enabled */
+      /** @description TOTP or recovery code. Has to be provided when MFA is enabled and no passkey assertion is sent */
       otp?: string;
-      /** @description Has to be provided when TOTP not enabled */
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
+      /** @description Has to be provided when MFA is not enabled */
       password?: string;
     };
     TagKeyDto: {
@@ -8606,6 +8772,11 @@ export interface components {
       projectsWithDirectPermission: components["schemas"]["SimpleProjectModel"][];
       username: string;
     };
+    UserEntityJson: {
+      displayName: string;
+      id: string;
+      name: string;
+    };
     UserMfaRecoveryRequestDto: {
       password: string;
     };
@@ -8969,6 +9140,54 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Verifies the username and password and returns WebAuthn options for using a passkey as the second factor. Send the resulting assertion as `passkey` to /api/public/generatetoken. */
+  getPasskeyLoginOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyLoginOptionsRequestDto"];
       };
     };
   };
@@ -32244,6 +32463,283 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["UserTotpDisableRequestDto"];
+      };
+    };
+  };
+  /** Returns passkeys of the current user */
+  listPasskeys: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelPasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Stores a passkey created by the browser. When it is the first multi-factor authentication method, invalidates all previous sessions and returns recovery codes. */
+  registerPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyRegistrationResultModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.get(). Send the assertion as `passkey` to /v2/user/generate-super-token. */
+  getPasskeyAuthenticationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id */
+  getPasskeyRegistrationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyRegistrationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  renamePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRenameRequestDto"];
+      };
+    };
+  };
+  /** Deletes the passkey. When it was the last multi-factor authentication method, invalidates all previous sessions and deletes the recovery codes. */
+  deletePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JwtAuthenticationResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };
