@@ -209,6 +209,22 @@ class SlackTestData {
     }
   }
 
+  /**
+   * Together with English, French and Czech, a key in all languages has more languages
+   * than fit into one Slack message, which allows at most 100 attachments.
+   */
+  fun add100Languages() {
+    (1..100).forEach { number ->
+      val languageTag = "x-%03d".format(number)
+      val languageName = "Language $languageTag"
+      projectBuilder.addLanguage {
+        tag = languageTag
+        name = languageName
+        originalName = languageName
+      }
+    }
+  }
+
   fun subscribeToFrenchTranslationChangesOnly() {
     slackConfig.isGlobalSubscription = false
     slackConfigBuilder.addPreference {

@@ -8,7 +8,6 @@ import com.slack.api.model.block.SectionBlock
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.batch.ApplicationBatchJobRunner
 import io.tolgee.development.testDataBuilder.data.SlackTestData
-import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.ee.component.slackIntegration.notification.MAX_SLACK_MESSAGE_ATTACHMENTS
 import io.tolgee.ee.service.slackIntegration.SavedSlackMessageService
 import io.tolgee.fixtures.andIsCreated
@@ -46,9 +45,6 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
   @BeforeEach
   fun setup() {
     testData = SlackTestData()
-    testDataService.saveTestData(testData.root)
-    mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
-    loginAsUser(testData.user.username)
   }
 
   @AfterEach
@@ -57,8 +53,15 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
     testDataService.cleanTestData(testData.root)
   }
 
+  private fun saveTestData() {
+    testDataService.saveTestData(testData.root)
+    mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
+    loginAsUser(testData.user.username)
+  }
+
   @Test
   fun `sends each translation once in the new key message`() {
+    saveTestData()
     performAuthPost(
       "/v2/projects/${testData.projectBuilder.self.id}/keys/create",
       mapOf(
@@ -76,6 +79,7 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `lists each language once when the base translation changes`() {
+    saveTestData()
     performAuthPut(
       "/v2/projects/${testData.projectBuilder.self.id}/translations",
       mapOf("key" to testData.keyWithAllLanguages.name, "translations" to mapOf("en" to "Home")),
@@ -89,7 +93,9 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `keeps the new key message within the Slack attachment limit`() {
-    val languageTags = createLanguages()
+    testData.add100Languages()
+    saveTestData()
+    val languageTags = projectLanguageTags()
 
     val keyId = createKeyInAllLanguages(languageTags)
 
@@ -103,13 +109,15 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `keeps the changed language visible when updating a message over the Slack attachment limit`() {
-    val languageTags = createLanguages()
+    testData.add100Languages()
+    saveTestData()
+    val languageTags = projectLanguageTags()
     val keyId = createKeyInAllLanguages(languageTags)
     waitForNotThrowing(timeout = 10_000) {
       slackMessageService.find(keyId, testData.slackConfig.id).assert.hasSize(1)
     }
 
-    // sorted by name, this language would be the first one to not fit into the message
+    // sorted by name, this language would not fit into the message
     val lastLanguageTag = languageTags.last()
     performAuthPut(
       "/v2/projects/${testData.projectBuilder.self.id}/translations",
@@ -123,22 +131,9 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
     }
   }
 
-  /** Together with the 3 languages from the test data, that's 5 languages more than fit into a message */
-  private fun createLanguages(): List<String> {
-    val project = testData.projectBuilder.self
-    val tags =
-      (1..100).map { number ->
-        val tag = "x-%03d".format(number)
-        executeInNewTransaction {
-          languageService.createLanguage(
-            LanguageRequest(name = "Language $tag", originalName = "Language $tag", tag = tag),
-            project,
-          )
-        }
-        tag
-      }
-    return listOf("en", "fr", "cs") + tags
-  }
+  private fun projectLanguageTags() =
+    testData.projectBuilder.data.languages
+      .map { it.self.tag }
 
   private fun createKeyInAllLanguages(languageTags: List<String>): Long {
     performAuthPost(
