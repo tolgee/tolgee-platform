@@ -163,12 +163,27 @@ describe('Community project page', () => {
     gcy('project-settings-community-oss-note').should('not.exist');
   });
 
-  it('shows the free plan note for open-source projects on Tolgee Cloud', () => {
+  const stubCloudPlan = (free: boolean) => {
     cy.intercept('GET', '**/v2/public/initial-data', (req) =>
       req.continue((res) => {
         res.body.serverConfiguration.billing.enabled = true;
       })
     );
+    cy.intercept('GET', '**/billing/subscription', {
+      body: { plan: { free } },
+    }).as('subscription');
+  };
+
+  it('hides the free plan note when the organization is on a paid plan', () => {
+    stubCloudPlan(false);
+    visitSettings();
+    cy.wait('@subscription');
+    gcy('project-settings-community-page').should('be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+  });
+
+  it('shows the free plan note when the organization is on the free plan', () => {
+    stubCloudPlan(true);
     visitSettings();
     gcy('project-settings-community-oss-note').should('be.visible');
     gcy('project-settings-community-oss-note-link').should(

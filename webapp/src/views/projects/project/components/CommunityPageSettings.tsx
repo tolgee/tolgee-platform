@@ -13,7 +13,10 @@ import { LinkExternal } from 'tg.component/LinkExternal';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useConfig } from 'tg.globalContext/helpers';
 import { useProject } from 'tg.hooks/useProject';
-import { useApiMutation } from 'tg.service/http/useQueryApi';
+import {
+  useApiMutation,
+  useBillingApiQuery,
+} from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 import { CommunityInContextDialog } from 'tg.views/projects/project/components/CommunityInContextDialog';
 import { CommunitySetupStepper } from 'tg.views/projects/project/components/CommunitySetupStepper';
@@ -42,6 +45,18 @@ export const CommunityPageSettings = (props: {
   const { t } = useTranslate();
   const project = useProject();
   const config = useConfig();
+  const subscriptionLoadable = useBillingApiQuery({
+    url: '/v2/organizations/{organizationId}/billing/subscription',
+    method: 'get',
+    path: { organizationId: project.organizationOwner?.id ?? 0 },
+    options: {
+      enabled:
+        config.billing.enabled &&
+        project.organizationRole === 'OWNER' &&
+        project.organizationOwner !== undefined,
+      retry: false,
+    },
+  });
   const [values, setValues] = useState<CommunityPageRequest>(project);
   const [editing, setEditing] = useState<CommunitySetupStep | null>(null);
   const [open, setOpen] = useState(true);
@@ -241,7 +256,7 @@ export const CommunityPageSettings = (props: {
           ))}
         </Box>
       </Collapse>
-      {config.billing.enabled && (
+      {subscriptionLoadable.data?.plan.free && (
         <Box
           mt={2}
           display="flex"
