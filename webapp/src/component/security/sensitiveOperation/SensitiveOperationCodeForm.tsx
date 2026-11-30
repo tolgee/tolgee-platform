@@ -11,7 +11,6 @@ type SuperTokenRequest = components['schemas']['SuperTokenRequest'];
 
 type Props = {
   mfaEnabled: boolean;
-  totpEnabled: boolean;
   onSuccess: (accessToken: string) => void;
   onCancel: () => void;
   onUsePasskey?: () => void;
@@ -19,7 +18,6 @@ type Props = {
 
 export const SensitiveOperationCodeForm = ({
   mfaEnabled,
-  totpEnabled,
   onSuccess,
   onCancel,
   onUsePasskey,
@@ -58,30 +56,14 @@ export const SensitiveOperationCodeForm = ({
         {mfaEnabled ? (
           <>
             <Typography variant="body2">
-              {totpEnabled ? (
-                <T keyName="sensitive-dialog-provide-2fa-code" />
-              ) : (
-                <T
-                  keyName="sensitive-dialog-provide-recovery-code"
-                  defaultValue="Provide one of your recovery codes."
-                />
-              )}
+              <T keyName="sensitive-dialog-provide-2fa-code" />
             </Typography>
             <TextField
               inputProps={{
                 'data-cy': 'sensitive-dialog-otp-input',
               }}
               name="otp"
-              label={
-                totpEnabled ? (
-                  <T keyName="account-security-mfa-otp-code" />
-                ) : (
-                  <T
-                    keyName="mfa-recovery-code-label"
-                    defaultValue="Recovery code"
-                  />
-                )
-              }
+              label={<T keyName="account-security-mfa-otp-code" />}
               variant="standard"
             />
           </>

@@ -26,7 +26,6 @@ export class RequestOptions {
   disableAuthRedirect? = false;
   disableErrorNotification? = false;
   disable404Redirect? = false;
-  disableSuperTokenPrompt? = false;
 }
 
 export class ApiHttpService {
@@ -68,8 +67,7 @@ export class ApiHttpService {
 
               if (
                 r.status == 403 &&
-                responseData.code === 'expired_super_jwt_token' &&
-                !options.disableSuperTokenPrompt
+                responseData.code === 'expired_super_jwt_token'
               ) {
                 globalContext.actions?.waitForSuperToken({
                   onSuccess: () => {

@@ -30,7 +30,7 @@ export const DisableMfaDialog: FunctionComponent<
   const { handleAfterLogin } = useGlobalActions();
 
   useEffect(() => {
-    if (user && !user.totpEnabled) onDialogClose();
+    if (user && !user.mfaEnabled) onDialogClose();
   }, [user]);
 
   const enableMfa = useApiMutation({
@@ -60,14 +60,7 @@ export const DisableMfaDialog: FunctionComponent<
       data-cy="mfa-disable-dialog"
     >
       <DialogTitle data-cy="mfa-disable-dialog-title">
-        {user.hasPasskeys ? (
-          <T
-            keyName="account-security-mfa-remove-totp-button"
-            defaultValue="Remove authenticator app"
-          />
-        ) : (
-          <T keyName="account-security-mfa-disable-mfa" />
-        )}
+        <T keyName="account-security-mfa-disable-mfa" />
       </DialogTitle>
       <DialogContent data-cy="mfa-disable-dialog-content">
         <StandardForm

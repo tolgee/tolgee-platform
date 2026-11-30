@@ -15,15 +15,13 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
-import { Credentials } from 'tg.component/security/Login/Credentials';
 
 type LoginRequestDto = components['schemas']['LoginRequest'];
 
+type Credentials = { username: string; password: string };
 type LoginViewTotpProps = {
   credentialsRef: RefObject<Credentials>;
   onMfaCancel: () => void;
-  totpEnabled: boolean;
-  onUsePasskey?: () => void;
 };
 
 export function LoginTotpForm(props: LoginViewTotpProps) {
@@ -72,26 +70,10 @@ export function LoginTotpForm(props: LoginViewTotpProps) {
                   </LoadingButton>
                   <Box
                     display="flex"
-                    flexDirection="column"
-                    alignItems="center"
-                    gap={1}
+                    justifyContent="center"
+                    flexWrap="wrap"
                     mt={1}
                   >
-                    {props.onUsePasskey && (
-                      <Typography
-                        variant="body2"
-                        color="primary"
-                        role="button"
-                        sx={{ cursor: 'pointer' }}
-                        onClick={props.onUsePasskey}
-                        data-cy="login-use-passkey"
-                      >
-                        <T
-                          keyName="passkey-use-passkey-instead"
-                          defaultValue="Use a passkey instead"
-                        />
-                      </Typography>
-                    )}
                     <Typography
                       variant="body2"
                       color="primary"
@@ -105,23 +87,11 @@ export function LoginTotpForm(props: LoginViewTotpProps) {
                 </Box>
               </Box>
             }
-            onSubmit={(data) => login(data).catch(() => {})}
+            onSubmit={(data) => login(data)}
           >
             <TextField
               name="otp"
-              autoFocus
-              inputProps={{ 'data-cy': 'login-otp-input' }}
-              autoComplete="one-time-code"
-              label={
-                props.totpEnabled ? (
-                  <T keyName="account-security-mfa-otp-code" />
-                ) : (
-                  <T
-                    keyName="mfa-recovery-code-label"
-                    defaultValue="Recovery code"
-                  />
-                )
-              }
+              label={<T keyName="account-security-mfa-otp-code" />}
             />
           </StandardForm>
         }
