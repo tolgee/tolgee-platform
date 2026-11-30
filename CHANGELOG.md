@@ -1,3 +1,10 @@
+## [3.248.5](https://github.com/tolgee/tolgee-platform/compare/v3.248.4...v3.248.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* speed up translation memory lookup for long texts ([#4105](https://github.com/tolgee/tolgee-platform/issues/4105)) ([98c812b](https://github.com/tolgee/tolgee-platform/commit/98c812b740d7aa13de1ea47bfe77b08013ae664e)), closes [#4099](https://github.com/tolgee/tolgee-platform/issues/4099) [#4098](https://github.com/tolgee/tolgee-platform/issues/4098) [#4099](https://github.com/tolgee/tolgee-platform/issues/4099)
+
 ## [3.248.4](https://github.com/tolgee/tolgee-platform/compare/v3.248.3...v3.248.4) (2026-11-30)
 
 
