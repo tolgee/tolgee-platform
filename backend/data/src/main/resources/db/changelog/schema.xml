@@ -6637,9 +6637,6 @@
     </changeSet>
     <changeSet author="jancizmar" id="passkeys-3">
         <addColumn tableName="user_account">
-            <column defaultValueBoolean="false" name="has_passkeys" type="BOOLEAN">
-                <constraints nullable="false"/>
-            </column>
             <column name="webauthn_user_handle" type="BYTEA"/>
         </addColumn>
     </changeSet>

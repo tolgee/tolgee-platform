@@ -310,10 +310,9 @@ class V2UserController(
       return
     }
 
-    if (req.password.isNullOrBlank()) {
+    val password = req.password
+    if (password.isNullOrBlank() || !passwordEncoder.matches(password, entity.password)) {
       throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
     }
-    val matches = passwordEncoder.matches(req.password, entity.password)
-    if (!matches) throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
   }
 }

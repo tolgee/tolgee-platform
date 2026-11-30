@@ -68,10 +68,6 @@ data class UserAccount(
   @Column(name = "totp_key", columnDefinition = "bytea")
   override var totpKey: ByteArray? = null
 
-  @Column(name = "has_passkeys", nullable = false)
-  @ColumnDefault("false")
-  var hasPasskeys: Boolean = false
-
   @Column(name = "webauthn_user_handle", columnDefinition = "bytea")
   var webauthnUserHandle: ByteArray? = null
 

@@ -23,6 +23,23 @@ class PasskeyRelyingPartyProviderTest {
   }
 
   @Test
+  fun `default port is dropped from the origin`() {
+    find("https://app.example.com:443").assert.isEqualTo(
+      PasskeyRelyingParty(id = "app.example.com", origin = "https://app.example.com"),
+    )
+    find("http://localhost:80").assert.isEqualTo(
+      PasskeyRelyingParty(id = "localhost", origin = "http://localhost"),
+    )
+  }
+
+  @Test
+  fun `default port of the other scheme is kept`() {
+    find("https://app.example.com:80").assert.isEqualTo(
+      PasskeyRelyingParty(id = "app.example.com", origin = "https://app.example.com:80"),
+    )
+  }
+
+  @Test
   fun `path is dropped`() {
     find("https://tolgee.example.com/some/path/").assert.isEqualTo(
       PasskeyRelyingParty(id = "tolgee.example.com", origin = "https://tolgee.example.com"),

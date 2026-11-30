@@ -43,7 +43,6 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     challengeCount(user).assert.isEqualTo(0)
     persistedUser().let {
       it.accountType.assert.isEqualTo(UserAccount.AccountType.MANAGED)
-      it.hasPasskeys.assert.isFalse()
       it.webauthnUserHandle.assert.isNull()
     }
   }
@@ -56,6 +55,21 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     performAuthDelete("/v2/user").andIsOk
 
     assertPasskeysRemovedFromDeletedUser()
+  }
+
+  @Test
+  fun `deleting a member together with the owner of their organization succeeds`() {
+    val member = testData.memberUser
+    loginAs(member)
+    register(PasskeyTestAuthenticator())
+
+    userAccountService.deleteByUserNames(listOf(testData.otherUser.username, member.username))
+
+    passkeyCount(member).assert.isEqualTo(0)
+    userAccountRepository.findById(member.id).get().let {
+      it.deletedAt.assert.isNotNull
+      it.webauthnUserHandle.assert.isNull()
+    }
   }
 
   @Test
@@ -94,7 +108,6 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     challengeCount(user).assert.isEqualTo(0)
     userAccountRepository.findById(user.id).get().let {
       it.deletedAt.assert.isNotNull
-      it.hasPasskeys.assert.isFalse()
       it.webauthnUserHandle.assert.isNull()
     }
   }

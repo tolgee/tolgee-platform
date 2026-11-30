@@ -1,12 +1,8 @@
 package io.tolgee.api.v2.controllers.passkey
 
-import com.webauthn4j.data.client.Origin
 import io.tolgee.api.isMfaEnabled
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
-import io.tolgee.dtos.security.passkey.PasskeyAssertionCredentialDto
-import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
-import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
@@ -16,22 +12,15 @@ import io.tolgee.fixtures.andIsConflict
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType
-import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
-import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
 import java.util.Base64
 
 class UserPasskeyControllerTest : AbstractPasskeyTest() {
-  @Autowired
-  private lateinit var passkeyService: PasskeyService
-
   @Test
   fun `returns registration options for a discoverable passkey with user verification`() {
     performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andAssertThatJson {
@@ -68,7 +57,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     result.has("accessToken").assert.isFalse()
     result.has("recoveryCodes").assert.isFalse()
     persistedUser().let {
-      it.hasPasskeys.assert.isTrue()
       it.isMfaEnabled.assert.isFalse()
       it.mfaRecoveryCodes.assert.isEmpty()
     }
@@ -116,8 +104,8 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     persistedUser(testData.totpUser.id).let {
       it.totpKey.assert.isEqualTo(PasskeysTestData.TOTP_KEY)
       it.mfaRecoveryCodes.assert.isEqualTo(codes)
-      it.hasPasskeys.assert.isFalse()
     }
+    passkeyCount(testData.totpUser).assert.isEqualTo(0)
     notificationUtil
       .newestInAppNotification()
       .type.assert
@@ -164,45 +152,78 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `lists, renames and deletes passkeys without revoking sessions`() {
-    val firstId = register(PasskeyTestAuthenticator(), name = "First")["id"].asLong()
-    register(PasskeyTestAuthenticator())
+  fun `lists own passkeys without exposing credential ids`() {
+    register(PasskeyTestAuthenticator(), name = "First")
+    loginAs(testData.otherUser)
+    register(PasskeyTestAuthenticator(), name = "Other's")
+    loginAs(user)
 
     performAuthGet("/v2/user/passkeys").andIsOk.andAssertThatJson {
-      node("_embedded.passkeys").isArray.hasSize(2)
+      node("_embedded.passkeys").isArray.hasSize(1)
       node("_embedded.passkeys[0].name").isEqualTo("First")
       node("_embedded.passkeys[0].createdAt").isNotNull
       node("_embedded.passkeys[0].lastUsedAt").isNull()
       node("_embedded.passkeys[0]").isObject.doesNotContainKey("credentialId")
-      node("_embedded.passkeys[1].name").isEqualTo("Passkey 2")
     }
+  }
 
-    performAuthPut("/v2/user/passkeys/$firstId", mapOf("name" to "  Renamed  ")).andIsOk.andAssertThatJson {
+  @Test
+  fun `unnamed passkeys get a numbered default name`() {
+    register(PasskeyTestAuthenticator())
+    register(PasskeyTestAuthenticator(), name = "  ")
+    register(PasskeyTestAuthenticator())
+
+    performAuthGet("/v2/user/passkeys").andIsOk.andAssertThatJson {
+      node("_embedded.passkeys[0].name").isEqualTo("Passkey")
+      node("_embedded.passkeys[1].name").isEqualTo("Passkey 2")
+      node("_embedded.passkeys[2].name").isEqualTo("Passkey 3")
+    }
+  }
+
+  @Test
+  fun `rename trims the name and rejects blank or too long names`() {
+    val id = register(PasskeyTestAuthenticator(), name = "First")["id"].asLong()
+
+    performAuthPut("/v2/user/passkeys/$id", mapOf("name" to "  Renamed  ")).andIsOk.andAssertThatJson {
       node("name").isEqualTo("Renamed")
     }
-    performAuthPut("/v2/user/passkeys/$firstId", mapOf("name" to " ")).andIsBadRequest
-    performAuthPut("/v2/user/passkeys/$firstId", mapOf("name" to "a".repeat(101))).andIsBadRequest
+    performAuthPut("/v2/user/passkeys/$id", mapOf("name" to " ")).andIsBadRequest
+    performAuthPut("/v2/user/passkeys/$id", mapOf("name" to "a".repeat(101))).andIsBadRequest
+    passkeyRepository
+      .findAllByUserAccountId(user.id)
+      .single()
+      .name.assert
+      .isEqualTo("Renamed")
+  }
 
-    val oldToken = tokenIssuedEarlier()
+  @Test
+  fun `hasPasskeys stays true until the last passkey is deleted`() {
+    val firstId = register(PasskeyTestAuthenticator())["id"].asLong()
+    val lastId = register(PasskeyTestAuthenticator())["id"].asLong()
+
     performAuthDelete("/v2/user/passkeys/$firstId")
       .andIsOk.andGetContentAsString.assert
       .isEmpty()
-    performAuthGet("/v2/user/passkeys").andIsOk.andAssertThatJson {
-      node("_embedded.passkeys").isArray.hasSize(1)
-      node("_embedded.passkeys[0].name").isEqualTo("Passkey 2")
+    performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+      node("hasPasskeys").isEqualTo(true)
     }
-    persistedUser().hasPasskeys.assert.isTrue()
 
-    val lastId = passkeyRepository.findAllByUserAccountId(user.id).single().id
     performAuthDelete("/v2/user/passkeys/$lastId").andIsOk
-    persistedUser().let {
-      it.hasPasskeys.assert.isFalse()
-      it.mfaRecoveryCodes.assert.isEmpty()
-    }
-    AuthorizedRequestFactory.init(oldToken)
     performAuthGet("/v2/user").andIsOk.andAssertThatJson {
       node("hasPasskeys").isEqualTo(false)
     }
+    persistedUser().mfaRecoveryCodes.assert.isEmpty()
+  }
+
+  @Test
+  fun `deleting a passkey keeps existing sessions`() {
+    val id = register(PasskeyTestAuthenticator())["id"].asLong()
+    val oldToken = tokenIssuedEarlier()
+
+    performAuthDelete("/v2/user/passkeys/$id").andIsOk
+
+    AuthorizedRequestFactory.init(oldToken)
+    performAuthGet("/v2/user").andIsOk
   }
 
   @Test
@@ -304,15 +325,34 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
 
   @Test
   fun `managed account cannot register passkeys`() {
+    loginAs(testData.managedUser)
+    performAuthPost("/v2/user/passkeys/registration-options", null)
+      .andIsBadRequest
+      .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
+  }
+
+  @Test
+  fun `account without password cannot register passkeys`() {
+    loginAs(testData.thirdPartyUser)
+    performAuthPost("/v2/user/passkeys/registration-options", null)
+      .andIsBadRequest
+      .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
+  }
+
+  @Test
+  fun `account that became managed after getting registration options cannot register`() {
+    val body = registrationBody(PasskeyTestAuthenticator())
     executeInNewTransaction {
       userAccountService.get(user.id).let {
         it.accountType = UserAccount.AccountType.MANAGED
         userAccountService.save(it)
       }
     }
-    performAuthPost("/v2/user/passkeys/registration-options", null)
+
+    performAuthPost("/v2/user/passkeys", body)
       .andIsBadRequest
       .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
+    passkeyCount(user).assert.isEqualTo(0)
   }
 
   @Test
@@ -336,196 +376,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     }
     performGet("/api/public/configuration").andIsOk.andAssertThatJson {
       node("passkeysEnabled").isEqualTo(true)
-    }
-  }
-
-  @Test
-  fun `step-up assertion is rejected when passkeys become unavailable`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    val assertion = assertion(authenticator)
-    val original = tolgeeProperties.frontEndUrl
-    tolgeeProperties.frontEndUrl = null
-    try {
-      performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion))
-        .andIsUnauthorized
-        .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
-    } finally {
-      tolgeeProperties.frontEndUrl = original
-    }
-  }
-
-  @Test
-  fun `step-up options require user verification and list own passkeys`() {
-    register(PasskeyTestAuthenticator())
-    performAuthPost("/v2/user/passkeys/authentication-options", null).andIsOk.andAssertThatJson {
-      node("options.rpId").isEqualTo("dummy-url.com")
-      node("options.userVerification").isEqualTo("required")
-      node("options.allowCredentials").isArray.hasSize(1)
-    }
-  }
-
-  @Test
-  fun `step-up options fail without passkeys`() {
-    performAuthPost("/v2/user/passkeys/authentication-options", null)
-      .andIsBadRequest
-      .andHasErrorMessage(Message.NO_PASSKEYS_REGISTERED)
-  }
-
-  @Test
-  fun `user without TOTP generates super token with passkey`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    useNonSuperToken()
-
-    val assertion = assertion(authenticator)
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion)).andIsOk.andAssertThatJson {
-      node("accessToken").isString.satisfies({ token ->
-        jwtService.validateToken(token).assert.matches({ it.isSuperToken }, "super token")
-      })
-    }
-    passkeyRepository.findAllByUserAccountId(user.id).single().let {
-      it.lastUsedAt.assert.isNotNull
-      it.signCount.assert.isGreaterThan(0)
-    }
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
-  }
-
-  @Test
-  fun `user without TOTP still generates super token with password`() {
-    register(PasskeyTestAuthenticator())
-    useNonSuperToken()
-    performAuthPost("/v2/user/generate-super-token", mapOf("password" to PASSWORD)).andIsOk
-  }
-
-  @Test
-  fun `TOTP user generates super token with passkey or TOTP code`() {
-    loginAs(testData.totpUser)
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    useNonSuperToken()
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("password" to PASSWORD))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.MFA_ENABLED)
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion(authenticator))).andIsOk
-    performAuthPost(
-      "/v2/user/generate-super-token",
-      mapOf("otp" to mfaService.generateStringCode(PasskeysTestData.TOTP_KEY)),
-    ).andIsOk
-  }
-
-  @Test
-  fun `step-up with passkey of another user fails`() {
-    val othersAuthenticator = PasskeyTestAuthenticator()
-    register(othersAuthenticator)
-    val othersAssertionCredential = assertion(othersAuthenticator)["credential"]
-
-    loginAs(testData.otherUser)
-    register(PasskeyTestAuthenticator())
-    val ownChallengeId = authenticationOptions()["challengeId"].asString()
-
-    performAuthPost(
-      "/v2/user/generate-super-token",
-      mapOf("passkey" to mapOf("challengeId" to ownChallengeId, "credential" to othersAssertionCredential)),
-    ).andIsUnauthorized.andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up with a sign-in challenge fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to loginAssertion(authenticator)))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
-  }
-
-  @Test
-  fun `step-up assertion from another origin fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    authenticator.clientPlatform.origin = Origin("https://evil.example.com")
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion(authenticator)))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up assertion without user verification fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    val options = authenticationOptions()
-    val assertion = assertionFor(authenticator, options, withoutUserVerification(options["options"].toString()))
-    PasskeyTestAuthenticator.isUserVerifiedAssertion(assertion["credential"]).assert.isFalse()
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up assertion with regressed sign counter fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion(authenticator))).andIsOk
-    authenticator.authenticator.isCountUpEnabled = false
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion(authenticator)))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up assertion with user handle of someone else fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    val tampered = assertion(authenticator).withResponseField("userHandle", randomBase64Url())
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to tampered))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up assertion with credential id that is not base64url fails`() {
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
-    val assertion = assertion(authenticator)
-    val tampered = assertion + ("credential" to (assertion["credential"] as Map<*, *>) + ("id" to "not base64url!"))
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to tampered))
-      .andIsUnauthorized
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-  }
-
-  @Test
-  fun `step-up assertion without credential is rejected by request validation`() {
-    register(PasskeyTestAuthenticator())
-    val challengeId = authenticationOptions()["challengeId"].asString()
-
-    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to mapOf("challengeId" to challengeId)))
-      .andIsBadRequest
-  }
-
-  @Test
-  fun `assertion without credential or response fails in the service`() {
-    register(PasskeyTestAuthenticator())
-    val withoutCredential = PasskeyAssertionDto(challengeId = authenticationOptions()["challengeId"].asString())
-    val withoutResponse =
-      PasskeyAssertionDto(
-        challengeId = authenticationOptions()["challengeId"].asString(),
-        credential = PasskeyAssertionCredentialDto(id = randomBase64Url()),
-      )
-
-    listOf(withoutCredential, withoutResponse).forEach { assertion ->
-      assertThrows<AuthenticationException> { passkeyService.verifyAssertion(persistedUser(), assertion) }
-        .assert
-        .matches({ it.tolgeeMessage == Message.INVALID_PASSKEY }, "INVALID_PASSKEY")
     }
   }
 

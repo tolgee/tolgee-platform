@@ -11,6 +11,7 @@ class EmailNotificationComposer(
   private val taskEmailComposer: TaskEmailComposer,
   private val mfaEmailComposer: MfaEmailComposer,
   private val passwordChangedEmailComposer: PasswordChangedEmailComposer,
+  private val passkeyAddedEmailComposer: PasskeyAddedEmailComposer,
 ) {
   fun composeEmailSubject(notification: Notification) =
     i18n.translate("notifications.email.subject.${notification.type}")
@@ -24,8 +25,10 @@ class EmailNotificationComposer(
 
       NotificationType.MFA_ENABLED,
       NotificationType.MFA_DISABLED,
-      NotificationType.PASSKEY_ADDED,
       -> mfaEmailComposer
+
+      NotificationType.PASSKEY_ADDED,
+      -> passkeyAddedEmailComposer
 
       NotificationType.PASSWORD_CHANGED,
       -> passwordChangedEmailComposer

@@ -64,14 +64,14 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
   protected fun registrationOptions(): JsonNode =
     mapper.readTree(performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andGetContentAsString)
 
-  protected fun authenticationOptions(): JsonNode =
+  protected fun stepUpOptions(): JsonNode =
     mapper.readTree(performAuthPost("/v2/user/passkeys/authentication-options", null).andIsOk.andGetContentAsString)
 
   protected fun loginOptions(): JsonNode =
     mapper.readTree(performPost("/api/public/passkey/authentication-options", null).andIsOk.andGetContentAsString)
 
-  protected fun assertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
-    assertionFor(authenticator, authenticationOptions())
+  protected fun stepUpAssertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
+    assertionFor(authenticator, stepUpOptions())
 
   protected fun loginAssertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
     assertionFor(authenticator, loginOptions())

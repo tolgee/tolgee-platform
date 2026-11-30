@@ -49,7 +49,7 @@ class PasskeyLoginController(
     assertion: PasskeyAssertionDto,
   ): JwtAuthenticationResponse {
     checkNativeAuthenticationEnabled()
-    val userAccount = passkeyService.authenticate(assertion)
+    val userAccount = passkeyService.verifyLoginAssertion(assertion)
     userCredentialsService.checkCanSignInWithoutPassword(userAccount)
     return JwtAuthenticationResponse(jwtService.emitToken(userAccount.id, isSuper = true))
   }

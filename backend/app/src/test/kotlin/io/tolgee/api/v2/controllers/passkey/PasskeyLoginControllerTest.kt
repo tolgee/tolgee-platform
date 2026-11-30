@@ -187,7 +187,7 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
 
-    performPost("/api/public/passkey/login", assertion(authenticator))
+    performPost("/api/public/passkey/login", stepUpAssertion(authenticator))
       .andIsUnauthorized
       .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
   }

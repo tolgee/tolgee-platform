@@ -37,7 +37,6 @@ import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.organization.OrganizationService
-import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
@@ -93,10 +92,6 @@ class UserAccountService(
 
   @Autowired
   private lateinit var notificationService: NotificationService
-
-  @Autowired
-  @Lazy
-  private lateinit var passkeyService: PasskeyService
 
   @Autowired
   @Lazy
@@ -263,7 +258,6 @@ class UserAccountService(
       entityManager.remove(it)
     }
     aiPlaygroundResultService.deleteResultsByUser(toDelete.id)
-    passkeyService.deleteAllForUser(toDelete)
     userAccountRepository.softDeleteUser(toDelete, currentDateProvider.date)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = true, this))
     applicationEventPublisher.publishEvent(OnUserDeleted(this, toDelete))
@@ -369,7 +363,7 @@ class UserAccountService(
     return savedUser
   }
 
-  private fun notifySelf(
+  fun notifySelf(
     userAccount: UserAccount,
     notificationType: NotificationType,
   ) {

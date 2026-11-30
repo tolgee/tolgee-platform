@@ -42,8 +42,15 @@ class PasskeyRelyingPartyProvider(
     val host = uri.host?.lowercase() ?: return null
     if (!isSecureContext(scheme, host)) return null
     if (isIpLiteral(host)) return null
-    val port = uri.port.takeIf { it != -1 }?.let { ":$it" } ?: ""
-    return PasskeyRelyingParty(id = host, origin = "$scheme://$host$port")
+    return PasskeyRelyingParty(id = host, origin = "$scheme://$host${portSuffix(scheme, uri.port)}")
+  }
+
+  private fun portSuffix(
+    scheme: String,
+    port: Int,
+  ): String {
+    if (port == -1 || port == DEFAULT_PORTS[scheme]) return ""
+    return ":$port"
   }
 
   private fun isSecureContext(
@@ -58,6 +65,7 @@ class PasskeyRelyingPartyProvider(
 
   companion object {
     private const val LOCALHOST = "localhost"
+    private val DEFAULT_PORTS = mapOf("https" to 443, "http" to 80)
     private val IPV4_REGEX = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
   }
 }

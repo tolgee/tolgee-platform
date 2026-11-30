@@ -20,7 +20,10 @@ class UserAccountView(
   val profileVisibility: ProfileVisibility,
 ) : IUserAccount {
   companion object {
-    fun fromEntity(entity: UserAccount): UserAccountView {
+    fun fromEntity(
+      entity: UserAccount,
+      hasPasskeys: Boolean,
+    ): UserAccountView {
       return UserAccountView(
         id = entity.id,
         username = entity.username,
@@ -32,7 +35,7 @@ class UserAccountView(
         role = entity.role ?: UserAccount.Role.USER,
         isInitialUser = entity.isInitialUser,
         totpKey = entity.totpKey,
-        hasPasskeys = entity.hasPasskeys,
+        hasPasskeys = hasPasskeys,
         profileVisibility = entity.profileVisibility,
       )
     }

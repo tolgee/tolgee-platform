@@ -150,6 +150,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
      ua.password = null, 
      ua.totpKey = null, 
      ua.mfaRecoveryCodes = null,
+     ua.webauthnUserHandle = null,
      ua.thirdPartyAuthId = null,
      ua.thirdPartyAuthType = null,
      ua.avatarHash = null,
@@ -201,7 +202,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     ua.role,
     ua.isInitialUser,
     ua.totpKey,
-    ua.hasPasskeys,
+    case when exists (select p.id from UserPasskey p where p.userAccount.id = ua.id) then true else false end,
     ua.profileVisibility
   ) from UserAccount ua
   left join ua.emailVerification ev
