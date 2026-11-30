@@ -277,7 +277,6 @@ describe('Passkeys', () => {
         visitAccountSecurity();
 
         changePassword(PASSWORD, NEW_PASSWORD);
-        gcy('account-security-current-password-input').should('have.value', '');
         gcy('passkeys-review-dialog').should('not.exist');
       });
     });
@@ -465,9 +464,11 @@ function registerPasskey({ totp = false } = {}) {
 function changePassword(currentPassword: string, newPassword: string) {
   gcy('account-security-current-password-input').type(currentPassword);
   gcy('account-security-new-password-input').type(newPassword);
+  cy.intercept('PUT', '**/v2/user/password').as('passwordChange');
   gcy('account-security-change-password')
     .findDcy('global-form-save-button')
     .click();
+  cy.wait('@passwordChange').its('response.statusCode').should('eq', 200);
 }
 
 function renamePasskey(name: string) {
