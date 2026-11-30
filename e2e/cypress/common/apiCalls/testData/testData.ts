@@ -233,6 +233,10 @@ export const passkeysTestData = {
         username
       )}`
     ).then((r) => r.body.accessToken as string),
+  disableUser: (username: string) =>
+    internalFetch(
+      `e2e-data/passkeys/disable-user?username=${encodeURIComponent(username)}`
+    ),
 };
 
 export type PermissionsOptions = {

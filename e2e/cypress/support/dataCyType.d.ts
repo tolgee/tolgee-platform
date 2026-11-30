@@ -646,12 +646,9 @@ declare namespace DataCy {
         "llm-providers-custom": true;
         "llm-providers-server": true;
         "login-button": true;
-        "login-otp-input": true;
         "login-passkey-button": true;
         "login-passkey-error": true;
         "login-provider": true;
-        "login-use-code": true;
-        "login-use-passkey": true;
         "machine-translations-settings-language-enabled-service": true;
         "machine-translations-settings-language-options": true;
         "machine-translations-settings-language-primary-service": true;
@@ -684,9 +681,7 @@ declare namespace DataCy {
         "mfa-enable-dialog-password-input": true;
         "mfa-enable-dialog-title": true;
         "mfa-enable-dialog-totp-key": true;
-        "mfa-methods-info": true;
         "mfa-recovery-button": true;
-        "mfa-recovery-code": true;
         "mfa-recovery-codes-dialog": true;
         "mfa-recovery-codes-dialog-close": true;
         "mfa-recovery-codes-dialog-content": true;
@@ -770,6 +765,7 @@ declare namespace DataCy {
         "organization-switch": true;
         "palette-color": true;
         "passkey-add-button": true;
+        "passkey-add-error": true;
         "passkey-item": true;
         "passkey-item-delete": true;
         "passkey-item-details": true;

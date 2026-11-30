@@ -5,6 +5,7 @@ import { login, logout } from '../../common/apiCalls/common';
 import { loginViaForm } from '../../common/login';
 import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
+import { notifications } from '../../common/notifications';
 import {
   addVirtualAuthenticator,
   blockAutomaticPasskeyPrompt,
@@ -15,6 +16,7 @@ import {
 const USER = 'passkeys_user';
 const TOTP_USER = 'passkeys_totp_user';
 const PASSWORD = 'admin';
+const DEVICE_NAME = /^Chrome on (macOS|Linux|Windows|ChromeOS)$/;
 
 describe('Passkeys', () => {
   let projectId: number;
@@ -41,35 +43,24 @@ describe('Passkeys', () => {
   });
 
   describe('account security', () => {
-    it('registers the first passkey and shows recovery codes', () => {
+    it('adds a passkey named after the browser and leaves 2FA alone', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       gcy('mfa-enable-button').should('be.visible');
 
       gcy('passkey-add-button').click();
-      gcy('mfa-recovery-codes-dialog')
-        .findDcy('mfa-recovery-code')
-        .should('have.length', 10);
-      gcy('mfa-recovery-codes-dialog-close').click();
-
-      gcy('passkey-rename-dialog').should('be.visible');
-      gcy('passkey-rename-input').clear().type('Work laptop');
-      gcy('passkey-rename-dialog').findDcy('global-form-save-button').click();
+      gcy('passkey-item').should('have.length', 1);
+      gcy('passkey-item-name').invoke('text').should('match', DEVICE_NAME);
       gcy('passkey-rename-dialog').should('not.exist');
-
-      gcyAdvanced({ value: 'passkey-item', name: 'Work laptop' }).should(
-        'be.visible'
-      );
-      gcy('mfa-methods-info').should('be.visible');
-      gcy('mfa-recovery-button').should('be.visible');
-      gcy('mfa-disable-button').should('not.exist');
+      gcy('mfa-recovery-codes-dialog').should('not.exist');
+      gcy('mfa-enable-button').should('be.visible');
+      gcy('mfa-recovery-button').should('not.exist');
+      notifications.getNotifications().should('have.length', 1);
 
       cy.reload();
       waitForGlobalLoading();
       cy.location().its('pathname').should('not.eq', '/login');
-      gcyAdvanced({ value: 'passkey-item', name: 'Work laptop' }).should(
-        'be.visible'
-      );
+      gcy('passkey-item').should('have.length', 1);
     });
 
     it('renames a passkey', () => {
@@ -85,17 +76,78 @@ describe('Passkeys', () => {
       );
     });
 
-    it('deletes the last passkey and turns two-factor off', () => {
+    it('deletes a passkey after confirming its name', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+      registerPasskey();
+      renamePasskey('Work laptop');
+
+      gcy('passkey-item-delete').click();
+      gcy('global-confirmation-dialog').should('contain', '“Work laptop”');
+      gcy('global-confirmation-confirm').click();
+
+      gcy('passkey-item').should('not.exist');
+      gcy('mfa-enable-button').should('be.visible');
+    });
+  });
+
+  describe('sign in', () => {
+    it('signs in with the passkey button without a password', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       registerPasskey();
 
-      gcy('passkey-item-delete').click();
-      gcy('global-confirmation-confirm').click();
+      logoutAndVisitLogin();
+      gcy('login-passkey-button').click();
+      assertLoggedIn();
 
-      gcy('passkey-item').should('not.exist');
-      gcy('mfa-recovery-button').should('not.exist');
-      gcy('mfa-enable-button').should('be.visible');
+      cy.visit(`${HOST}/projects/${projectId}/manage/edit/advanced`);
+      gcy('project-settings-delete-button').click();
+      confirmHardMode();
+      assertProjectDeleted();
+    });
+
+    it('signs in from the username field autofill', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+      registerPasskey();
+
+      logoutAndVisitLogin({ autofill: true });
+      assertLoggedIn();
+    });
+
+    it('signs a TOTP user in without asking for a code', () => {
+      passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
+      visitAccountSecurity();
+      registerPasskey();
+      gcy('mfa-disable-button').should('be.visible');
+
+      logoutAndVisitLogin();
+      gcy('login-passkey-button').click();
+      assertLoggedIn();
+    });
+
+    it('still signs in with the password only', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+      registerPasskey();
+
+      logoutAndVisitLogin();
+      loginViaForm(USER, PASSWORD);
+      assertLoggedIn();
+    });
+
+    it('refuses a disabled account', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+      registerPasskey();
+      passkeysTestData.disableUser(USER);
+
+      logoutAndVisitLogin();
+      gcy('login-passkey-button').click();
+      gcy('login-passkey-error').should('be.visible');
+      gcy('login-button').should('be.visible');
+      cy.location().its('pathname').should('eq', '/login');
     });
   });
 
@@ -117,96 +169,49 @@ describe('Passkeys', () => {
 
       deleteProjectWithNonSuperToken();
       gcy('sensitive-protection-dialog').should('be.visible');
-      gcy('sensitive-dialog-passkey-error').should('not.exist');
       prompt.unblock();
+      gcy('sensitive-dialog-passkey-button').click();
+      gcy('sensitive-dialog-passkey-error').should('be.visible');
       gcy('sensitive-dialog-passkey-button').click();
       assertProjectDeleted();
     });
 
-    it('falls back to a recovery code', () => {
-      login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey().then((recoveryCode) => {
-        blockAutomaticPasskeyPrompt();
-        deleteProjectWithNonSuperToken();
-        gcy('sensitive-dialog-use-code').click();
-        gcy('sensitive-dialog-otp-input').type(recoveryCode);
-        gcy('sensitive-protection-dialog')
-          .findDcy('global-form-save-button')
-          .click();
-        assertProjectDeleted();
-      });
-    });
-  });
-
-  describe('login', () => {
-    it('asks for the passkey right after the password', () => {
+    it('falls back to the password', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       registerPasskey();
+      blockAutomaticPasskeyPrompt();
 
-      logoutAndVisitLogin();
-      loginViaForm(USER, PASSWORD);
-      assertLoggedIn();
+      deleteProjectWithNonSuperToken();
+      gcy('sensitive-dialog-use-code').click();
+      gcy('sensitive-dialog-password-input').type(PASSWORD);
+      gcy('sensitive-protection-dialog')
+        .findDcy('global-form-save-button')
+        .click();
+      assertProjectDeleted();
     });
 
-    it('signs in with the passkey button', () => {
-      login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
-      const prompt = blockAutomaticPasskeyPrompt();
-
-      logoutAndVisitLogin();
-      loginViaForm(USER, PASSWORD);
-      gcy('login-passkey-button').should('be.visible');
-      gcy('login-passkey-error').should('not.exist');
-      prompt.unblock();
-      gcy('login-passkey-button').click();
-      assertLoggedIn();
-    });
-
-    it('signs in with a recovery code instead of the passkey', () => {
-      login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey().then((recoveryCode) => {
-        blockAutomaticPasskeyPrompt();
-        logoutAndVisitLogin();
-        loginViaForm(USER, PASSWORD);
-        gcy('login-use-code').click();
-        gcy('login-otp-input').type(recoveryCode);
-        gcy('login-button').click();
-        assertLoggedIn();
-      });
-    });
-
-    it('lets a TOTP user add a passkey and sign in with either', () => {
+    it('falls back to the 2FA code for a TOTP user', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
       visitAccountSecurity();
-      gcy('passkey-add-button').click();
-      gcy('passkey-rename-dialog').should('be.visible');
-      gcy('mfa-recovery-codes-dialog').should('not.exist');
-      gcy('passkey-rename-dialog').findDcy('global-form-cancel-button').click();
-      gcy('passkey-item').should('have.length', 1);
-      gcy('mfa-methods-info').should('be.visible');
-      gcy('mfa-disable-button').should('be.visible');
-      const prompt = blockAutomaticPasskeyPrompt();
-
-      logoutAndVisitLogin();
-      loginViaForm(TOTP_USER, PASSWORD);
-      gcy('login-passkey-button').should('be.visible');
-      prompt.unblock();
-      gcy('login-passkey-button').click();
-      assertLoggedIn();
-
+      registerPasskey();
       blockAutomaticPasskeyPrompt();
-      logoutAndVisitLogin();
-      loginViaForm(TOTP_USER, PASSWORD);
-      gcy('login-use-code').click();
-      passkeysTestData.getTotp().then((otp) => {
-        gcy('login-otp-input').type(otp);
+
+      passkeysTestData.getNonSuperToken(TOTP_USER).then((token) => {
+        window.localStorage.setItem('jwtToken', token);
       });
-      gcy('login-button').click();
-      assertLoggedIn();
+      cy.reload();
+      gcy('passkey-item-delete').click();
+      gcy('global-confirmation-confirm').click();
+      gcy('sensitive-dialog-use-code').click();
+      passkeysTestData.getTotp().then((otp) => {
+        gcy('sensitive-dialog-otp-input').type(otp);
+      });
+      gcy('sensitive-protection-dialog')
+        .findDcy('global-form-save-button')
+        .click();
+      gcy('sensitive-protection-dialog').should('not.exist');
+      gcy('passkey-item').should('not.exist');
     });
   });
 
@@ -224,27 +229,44 @@ describe('Passkeys', () => {
 });
 
 function visitAccountSecurity() {
+  cy.intercept('POST', '**/v2/user/passkeys/registration-options').as(
+    'registrationOptions'
+  );
   cy.visit(HOST + '/account/security');
   gcy('passkeys-settings').should('be.visible');
+  cy.wait('@registrationOptions');
 }
 
 function registerPasskey() {
   gcy('passkey-add-button').click();
-  return gcy('mfa-recovery-codes-dialog')
-    .findDcy('mfa-recovery-code')
-    .first()
-    .invoke('text')
-    .then((recoveryCode: string) => {
-      gcy('mfa-recovery-codes-dialog-close').click();
-      gcy('passkey-rename-dialog').findDcy('global-form-cancel-button').click();
-      gcy('passkey-item').should('have.length', 1);
-      return cy.wrap(recoveryCode);
-    });
+  gcy('passkey-item').should('have.length', 1);
 }
 
-function logoutAndVisitLogin() {
+function renamePasskey(name: string) {
+  gcy('passkey-item-rename').click();
+  gcy('passkey-rename-input').clear().type(name);
+  gcy('passkey-rename-dialog').findDcy('global-form-save-button').click();
+  gcyAdvanced({ value: 'passkey-item', name }).should('be.visible');
+}
+
+/**
+ * The virtual authenticator answers the username field's autofill request right away, so it is turned off unless
+ * the test is about it.
+ */
+function logoutAndVisitLogin({ autofill = false } = {}) {
   cy.then(() => logout());
-  cy.visit(HOST + '/login');
+  cy.intercept('POST', '**/api/public/passkey/authentication-options').as(
+    'loginOptions'
+  );
+  cy.visit(HOST + '/login', {
+    onBeforeLoad(win) {
+      if (!autofill) {
+        win.PublicKeyCredential.isConditionalMediationAvailable = () =>
+          Promise.resolve(false);
+      }
+    },
+  });
+  cy.wait('@loginOptions');
 }
 
 function assertProjectDeleted() {
