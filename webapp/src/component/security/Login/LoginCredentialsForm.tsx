@@ -33,7 +33,7 @@ const StyledInputFields = styled('div')`
 type Credentials = { username: string; password: string };
 type LoginViewCredentialsProps = {
   credentialsRef: RefObject<Credentials>;
-  onMfaEnabled: () => void;
+  onMfaEnabled: (methods: string[]) => void;
 };
 
 export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
@@ -186,7 +186,9 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
           props.credentialsRef.current!.password = data.password;
           login(data).catch((e: ApiError) => {
             if (e.code === 'mfa_enabled') {
-              props.onMfaEnabled();
+              props.onMfaEnabled(
+                Array.isArray(e.params) ? (e.params as string[]) : []
+              );
             }
           });
         }

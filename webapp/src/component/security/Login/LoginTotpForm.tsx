@@ -22,6 +22,8 @@ type Credentials = { username: string; password: string };
 type LoginViewTotpProps = {
   credentialsRef: RefObject<Credentials>;
   onMfaCancel: () => void;
+  recoveryCodeOnly?: boolean;
+  onUsePasskey?: () => void;
 };
 
 export function LoginTotpForm(props: LoginViewTotpProps) {
@@ -70,10 +72,26 @@ export function LoginTotpForm(props: LoginViewTotpProps) {
                   </LoadingButton>
                   <Box
                     display="flex"
-                    justifyContent="center"
-                    flexWrap="wrap"
+                    flexDirection="column"
+                    alignItems="center"
+                    gap={1}
                     mt={1}
                   >
+                    {props.onUsePasskey && (
+                      <Typography
+                        variant="body2"
+                        color="primary"
+                        role="button"
+                        sx={{ cursor: 'pointer' }}
+                        onClick={props.onUsePasskey}
+                        data-cy="login-use-passkey"
+                      >
+                        <T
+                          keyName="passkey-use-passkey-instead"
+                          defaultValue="Use a passkey instead"
+                        />
+                      </Typography>
+                    )}
                     <Typography
                       variant="body2"
                       color="primary"
@@ -87,11 +105,23 @@ export function LoginTotpForm(props: LoginViewTotpProps) {
                 </Box>
               </Box>
             }
-            onSubmit={(data) => login(data)}
+            onSubmit={(data) => login(data).catch(() => {})}
           >
             <TextField
               name="otp"
-              label={<T keyName="account-security-mfa-otp-code" />}
+              autoFocus
+              inputProps={{ 'data-cy': 'login-otp-input' }}
+              autoComplete="one-time-code"
+              label={
+                props.recoveryCodeOnly ? (
+                  <T
+                    keyName="mfa-recovery-code-label"
+                    defaultValue="Recovery code"
+                  />
+                ) : (
+                  <T keyName="account-security-mfa-otp-code" />
+                )
+              }
             />
           </StandardForm>
         }

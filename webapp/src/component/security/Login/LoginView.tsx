@@ -14,7 +14,7 @@ import { useReportOnce } from 'tg.hooks/useReportEvent';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 
 import { LoginCredentialsForm } from './LoginCredentialsForm';
-import { LoginTotpForm } from './LoginTotpForm';
+import { LoginSecondFactor } from './LoginSecondFactor';
 import { LoginMoreInfo } from './LoginMoreInfo';
 import { useRegistrationAllowed } from 'tg.globalContext/helpers';
 
@@ -23,7 +23,7 @@ export const LoginView: FunctionComponent<
 > = () => {
   const { t } = useTranslate();
   const credentialsRef = useRef({ username: '', password: '' });
-  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaMethods, setMfaMethods] = useState<string[]>();
 
   const error = useGlobalContext(
     (c) =>
@@ -44,12 +44,13 @@ export const LoginView: FunctionComponent<
 
   useReportOnce('LOGIN_PAGE_OPENED');
 
-  if (mfaRequired) {
+  if (mfaMethods) {
     return (
-      <LoginTotpForm
+      <LoginSecondFactor
+        methods={mfaMethods}
         credentialsRef={credentialsRef}
         onMfaCancel={() => {
-          setMfaRequired(false);
+          setMfaMethods(undefined);
           credentialsRef.current!.password = '';
         }}
       />
@@ -84,7 +85,7 @@ export const LoginView: FunctionComponent<
         primaryContent={
           <LoginCredentialsForm
             credentialsRef={credentialsRef}
-            onMfaEnabled={() => setMfaRequired(true)}
+            onMfaEnabled={(methods) => setMfaMethods(methods)}
           />
         }
         secondaryContent={<LoginMoreInfo />}
