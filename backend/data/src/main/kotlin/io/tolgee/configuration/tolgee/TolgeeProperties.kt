@@ -123,11 +123,13 @@ class TolgeeProperties(
   @NestedConfigurationProperty
   var postgresAutostart: PostgresAutostartProperties = PostgresAutostartProperties(),
   @DocProperty(hidden = true)
+  @NestedConfigurationProperty
   var mailjet: MailjetProperties = MailjetProperties(),
   var import: ImportProperties = ImportProperties(),
   @NestedConfigurationProperty
   var rateLimits: RateLimitProperties = RateLimitProperties(),
   @DocProperty(hidden = true)
+  @NestedConfigurationProperty
   var postHog: PostHogProperties = PostHogProperties(),
   @NestedConfigurationProperty
   var telemetry: TelemetryProperties = TelemetryProperties(),
@@ -139,6 +141,7 @@ class TolgeeProperties(
   @NestedConfigurationProperty
   var slack: SlackProperties = SlackProperties(),
   @DocProperty(hidden = true)
+  @NestedConfigurationProperty
   var plausible: PlausibleProperties = PlausibleProperties(),
   @DocProperty(
     description = "Maximum amount of languages that can be selected in the Translations view. Set to -1 for no limit.",
