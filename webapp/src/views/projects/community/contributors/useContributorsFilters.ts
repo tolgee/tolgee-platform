@@ -3,6 +3,7 @@ import { useDebounce } from 'use-debounce';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
+import { yearsSince } from 'tg.component/community/yearsSince';
 import { SortValue } from 'tg.views/projects/community/contributors/ContributorsToolbar';
 
 type LanguageModel = components['schemas']['LanguageModel'];
@@ -36,23 +37,25 @@ export const useContributorsFilters = (
   const languagesFromUrl = targetLanguages.filter((l) =>
     languagesParam?.includes(l.tag)
   );
+  const noLanguagesSelected =
+    !languagesFromUrl.length && Boolean(languagesParam?.includes(NO_LANGUAGES));
   const selectedLanguages = languagesFromUrl.length
     ? languagesFromUrl
+    : noLanguagesSelected
+    ? []
     : targetLanguages;
   const languageFilterActive =
     selectedLanguages.length < targetLanguages.length;
   const setLanguageTags = (tags: string[]) =>
     setLanguagesParam(
-      tags.length === targetLanguages.length ? undefined : tags
+      tags.length === targetLanguages.length
+        ? undefined
+        : tags.length
+        ? tags
+        : [NO_LANGUAGES]
     );
 
-  const currentYear = new Date().getFullYear();
-  const firstYear = Math.max(
-    currentYear - 1,
-    projectCreatedAt ? new Date(projectCreatedAt).getFullYear() : currentYear
-  );
-  const years =
-    firstYear === currentYear ? [currentYear] : [currentYear, firstYear];
+  const years = yearsSince([projectCreatedAt]);
   const period = parsePeriod(periodParam, years);
   const isDaily = period === 'month' || period === 'quarter';
 
@@ -80,6 +83,7 @@ export const useContributorsFilters = (
     setSearchInput,
     search,
     selectedLanguages,
+    noLanguagesSelected,
     setLanguageTags,
   };
 };
@@ -95,6 +99,8 @@ const periodRange = (period: Period): { from: string; to?: string } => {
       : subMonths(today, period === 'quarter' ? 3 : 12);
   return { from: formatISO(from, { representation: 'date' }) };
 };
+
+const NO_LANGUAGES = '';
 
 const SORT_PARAMS: Record<SortValue, string[]> = {
   suggested: ['suggested,desc', 'accepted,desc'],

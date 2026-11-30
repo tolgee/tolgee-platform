@@ -6,6 +6,8 @@ import { ApiError } from 'tg.service/http/ApiError';
 import { apiSchemaHttpService } from 'tg.service/http/ApiSchemaHttpService';
 import { QueryProps } from 'tg.service/http/useQueryApi';
 
+import { readMtStream } from './readMtStream';
+
 const URL =
   '/v2/projects/{projectId}/suggest/machine-translations-streaming' as const;
 const METHOD = 'post';
@@ -30,32 +32,6 @@ export type CombinedMTResponse = {
   promptId: number | undefined;
 };
 
-function combineChunks(meshedChunks: string): CombinedMTResponse {
-  const messages = meshedChunks
-    .split('\n')
-    .filter((item) => Boolean(item))
-    .map((data) => {
-      return JSON.parse(data);
-    });
-  const result: CombinedMTResponse = {
-    servicesTypes: [],
-    result: {},
-    baseBlank: false,
-    promptId: undefined,
-  };
-  messages.forEach((message) => {
-    if (message.servicesTypes) {
-      result.servicesTypes = message.servicesTypes;
-      result.baseBlank = message.baseBlank;
-      result.promptId = message.promptId;
-    }
-    if (message.serviceType) {
-      result.result[message.serviceType] = message;
-    }
-  });
-  return result;
-}
-
 export const useMTStreamed = (props: Omit<TypedData, 'url' | 'method'>) => {
   const { fetchOptions, options, ...request } = props;
   const queryKey = [URL, (request as any)?.path, (request as any)?.query];
@@ -74,21 +50,10 @@ export const useMTStreamed = (props: Omit<TypedData, 'url' | 'method'>) => {
         disableAutoErrorHandle: true,
       })(request);
       const reader = response.body?.getReader();
-      let combinedText = '';
-      while (reader) {
-        const { done, value } = await reader.read();
-        const text = new TextDecoder().decode(value);
-        if (text) {
-          combinedText = combinedText + text;
-        }
-        const streamedResult = combineChunks(combinedText);
-        setPreData(streamedResult);
-        if (done) {
-          // Do something with last chunk of data then exit reader
-          break;
-        }
+      if (!reader) {
+        throw new Error('Machine translation response has no body');
       }
-      return combineChunks(combinedText);
+      return readMtStream(reader, setPreData);
     },
     {
       ...(options as any),
