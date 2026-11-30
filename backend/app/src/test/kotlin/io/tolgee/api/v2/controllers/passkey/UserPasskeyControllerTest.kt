@@ -3,6 +3,9 @@ package io.tolgee.api.v2.controllers.passkey
 import io.tolgee.api.isMfaEnabled
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
+import io.tolgee.dtos.security.passkey.PasskeyAssertionCredentialDto
+import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
+import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
@@ -16,41 +19,19 @@ import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType
-import io.tolgee.testing.AuthorizedControllerTest
-import io.tolgee.testing.NotificationTestUtil
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.testing.assert
-import org.apache.commons.codec.binary.Base32
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
-import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.NullNode
+import java.security.SecureRandom
 import java.time.Duration
-import java.util.Date
+import java.util.Base64
 
-class UserPasskeyControllerTest : AuthorizedControllerTest() {
+class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Autowired
-  private lateinit var notificationUtil: NotificationTestUtil
-
-  private val totpKey: ByteArray = Base32().decode("meowmeowmeowmeow")
-
-  private lateinit var testData: PasskeysTestData
-  private lateinit var user: UserAccount
-
-  @BeforeEach
-  fun setUp() {
-    notificationUtil.init()
-    testData = PasskeysTestData()
-    testDataService.saveTestData(testData.root)
-    user = testData.user
-    userAccount = user
-  }
-
-  @AfterEach
-  fun tearDown() {
-    clearForcedDate()
-    testDataService.cleanTestData(testData.root)
-  }
+  private lateinit var passkeyService: PasskeyService
 
   @Test
   fun `returns registration options in the WebAuthn JSON shape`() {
@@ -73,14 +54,11 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `first passkey enables MFA, returns recovery codes and revokes other sessions`() {
     val oldToken = tokenIssuedEarlier()
-    val result = register(PasskeyTestAuthenticator(), name = "My laptop")
+    val result = registerAndUseNewToken(PasskeyTestAuthenticator(), name = "My laptop")
 
     result["passkey"]["name"].asString().assert.isEqualTo("My laptop")
     result["recoveryCodes"].assert.hasSize(10)
-    jwtService
-      .validateToken(result["accessToken"].asString())
-      .isSuperToken.assert
-      .isTrue()
+    jwtService.validateToken(result["accessToken"].asString()).assert.matches({ it.isSuperToken }, "super token")
 
     persistedUser().let {
       it.hasPasskeys.assert.isTrue()
@@ -104,12 +82,12 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `second passkey keeps sessions and sends passkey added notification`() {
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     val tokenAfterFirst = AuthorizedRequestFactory.token
     val codes = persistedUser().mfaRecoveryCodes
 
-    val result = register(PasskeyTestAuthenticator())
-    result["recoveryCodes"].isNull.assert.isTrue()
+    val result = registerAndUseNewToken(PasskeyTestAuthenticator())
+    result["recoveryCodes"].assert.isEqualTo(NullNode.instance)
     result["passkey"]["name"].asString().assert.isEqualTo("Passkey 2")
     persistedUser().mfaRecoveryCodes.assert.isEqualTo(codes)
     notificationUtil
@@ -126,7 +104,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `excludes already registered credentials`() {
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andAssertThatJson {
       node("options.excludeCredentials").isArray.hasSize(1)
       node("options.excludeCredentials[0].type").isEqualTo("public-key")
@@ -136,8 +114,8 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `lists, renames and deletes passkeys`() {
-    val first = register(PasskeyTestAuthenticator(), name = "First")
-    register(PasskeyTestAuthenticator(), name = "Second")
+    val first = registerAndUseNewToken(PasskeyTestAuthenticator(), name = "First")
+    registerAndUseNewToken(PasskeyTestAuthenticator(), name = "Second")
     val firstId = first["passkey"]["id"].asLong()
 
     performAuthGet("/v2/user/passkeys").andIsOk.andAssertThatJson {
@@ -167,7 +145,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `deleting the last passkey disables MFA and clears recovery codes`() {
-    val passkeyId = register(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
+    val passkeyId = registerAndUseNewToken(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
     val oldToken = tokenIssuedEarlier()
 
     val response = performAuthDelete("/v2/user/passkeys/$passkeyId").andIsOk.andGetContentAsString
@@ -189,7 +167,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `cannot see or modify passkeys of another user`() {
-    val passkeyId = register(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
+    val passkeyId = registerAndUseNewToken(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
 
     userAccount = testData.otherUser
     performAuthGet("/v2/user/passkeys").andIsOk.andAssertThatJson {
@@ -197,7 +175,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
     }
     performAuthPut("/v2/user/passkeys/$passkeyId", mapOf("name" to "Mine")).andIsNotFound
     performAuthDelete("/v2/user/passkeys/$passkeyId").andIsNotFound
-    passkeyRepositoryCount(user).assert.isEqualTo(1)
+    passkeyCount(user).assert.isEqualTo(1)
   }
 
   @Test
@@ -224,7 +202,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
       "/v2/user/passkeys",
       mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential),
     ).andIsBadRequest.andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
-    passkeyRepositoryCount(user).assert.isEqualTo(0)
+    passkeyCount(user).assert.isEqualTo(0)
   }
 
   @Test
@@ -236,7 +214,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
       "/v2/user/passkeys",
       mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential),
     ).andIsBadRequest.andHasErrorMessage(Message.INVALID_PASSKEY)
-    passkeyRepositoryCount(user).assert.isEqualTo(0)
+    passkeyCount(user).assert.isEqualTo(0)
   }
 
   @Test
@@ -294,19 +272,18 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `generates super token with passkey`() {
     val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+    registerAndUseNewToken(authenticator)
     useNonSuperToken()
 
     val assertion = assertion(authenticator)
     performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion)).andIsOk.andAssertThatJson {
       node("accessToken").isString.satisfies({ token ->
-        jwtService
-          .validateToken(token)
-          .isSuperToken.assert
-          .isTrue()
+        jwtService.validateToken(token).assert.matches({
+          it.isSuperToken
+        }, "super token")
       })
     }
-    passkeyRepository().findAllByUserAccountId(user.id).single().let {
+    passkeyRepository.findAllByUserAccountId(user.id).single().let {
       it.lastUsedAt.assert.isNotNull
       it.signCount.assert.isGreaterThan(0)
     }
@@ -319,11 +296,11 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `step-up with passkey of another user fails`() {
     val othersAuthenticator = PasskeyTestAuthenticator()
-    register(othersAuthenticator)
+    registerAndUseNewToken(othersAuthenticator)
     val othersAssertionCredential = assertion(othersAuthenticator)["credential"]
 
     userAccount = testData.otherUser
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     val ownChallengeId = authenticationOptions()["challengeId"].asString()
 
     performAuthPost(
@@ -335,7 +312,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `assertion from another origin fails`() {
     val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+    registerAndUseNewToken(authenticator)
     authenticator.clientPlatform.origin =
       com.webauthn4j.data.client
         .Origin("https://evil.example.com")
@@ -348,7 +325,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `assertion with regressed sign counter fails`() {
     val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+    registerAndUseNewToken(authenticator)
     performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion(authenticator))).andIsOk
     authenticator.authenticator.isCountUpEnabled = false
 
@@ -359,7 +336,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `step-up without second factor tells which methods are available`() {
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     performAuthPost("/v2/user/generate-super-token", mapOf("password" to PasskeysTestData.PASSWORD))
       .andIsUnauthorized
       .andAssertThatJson {
@@ -369,16 +346,27 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `adding a passkey to TOTP keeps recovery codes and removing TOTP keeps MFA on`() {
-    enableTotp()
-    mfaService.regenerateRecoveryCodesWithoutPassword()
+  fun `adding a passkey to TOTP keeps recovery codes`() {
+    enableTotpAndUseNewToken()
     val codes = persistedUser().mfaRecoveryCodes
 
-    val result = register(PasskeyTestAuthenticator())
-    result["recoveryCodes"].isNull.assert.isTrue()
-    persistedUser().mfaRecoveryCodes.assert.isEqualTo(codes)
+    val result = registerAndUseNewToken(PasskeyTestAuthenticator())
 
-    performAuthDelete("/v2/user/mfa/totp", mapOf("password" to PasskeysTestData.PASSWORD)).andIsOk
+    result["recoveryCodes"].assert.isEqualTo(NullNode.instance)
+    persistedUser().mfaRecoveryCodes.assert.isEqualTo(codes)
+  }
+
+  @Test
+  fun `removing TOTP keeps MFA on while a passkey is registered`() {
+    enableTotpAndUseNewToken()
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val codes = persistedUser().mfaRecoveryCodes
+    val tokenBeforeChange = AuthorizedRequestFactory.token
+
+    tenSecondsLater {
+      performAuthDelete("/v2/user/mfa/totp", mapOf("password" to PasskeysTestData.PASSWORD)).andIsOk
+    }
+
     persistedUser().let {
       it.totpKey.assert.isNull()
       it.isMfaEnabled.assert.isTrue()
@@ -387,22 +375,34 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
     notificationUtil
       .newestInAppNotification()
       .type.assert
-      .isNotEqualTo(NotificationType.MFA_DISABLED)
+      .isEqualTo(NotificationType.PASSKEY_ADDED)
+    AuthorizedRequestFactory.init(tokenBeforeChange)
+    performAuthGet("/v2/user").andIsOk
+  }
 
-    refreshJwtToken()
-    val passkeyId = passkeyRepository().findAllByUserAccountId(user.id).single().id
+  @Test
+  fun `deleting the last passkey after removing TOTP turns MFA off and clears recovery codes`() {
+    enableTotpAndUseNewToken()
+    val passkeyId = registerAndUseNewToken(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
+    performAuthDelete("/v2/user/mfa/totp", mapOf("password" to PasskeysTestData.PASSWORD)).andIsOk
+
     performAuthDelete("/v2/user/passkeys/$passkeyId").andIsOk
+
     persistedUser().let {
       it.isMfaEnabled.assert.isFalse()
       it.mfaRecoveryCodes.assert.isEmpty()
     }
+    notificationUtil
+      .newestInAppNotification()
+      .type.assert
+      .isEqualTo(NotificationType.MFA_DISABLED)
   }
 
   @Test
   fun `removing the last passkey keeps MFA on when TOTP is enabled`() {
-    val passkeyId = register(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
+    val passkeyId = registerAndUseNewToken(PasskeyTestAuthenticator())["passkey"]["id"].asLong()
     val codes = persistedUser().mfaRecoveryCodes
-    enableTotp()
+    enableTotpAndUseNewToken()
 
     performAuthDelete("/v2/user/passkeys/$passkeyId").andIsOk
     persistedUser().let {
@@ -413,22 +413,37 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `enabling TOTP is still possible when passkeys are registered`() {
-    register(PasskeyTestAuthenticator())
-    performAuthPut(
-      "/v2/user/mfa/totp",
-      mapOf(
-        "totpKey" to "meowmeowmeowmeow",
-        "otp" to mfaService.generateStringCode(totpKey),
-        "password" to PasskeysTestData.PASSWORD,
-      ),
-    ).andIsOk
-    persistedUser().totpKey.assert.isEqualTo(totpKey)
+  fun `enabling TOTP while passkeys keep MFA on keeps sessions and recovery codes`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val codes = persistedUser().mfaRecoveryCodes
+    val tokenBeforeChange = AuthorizedRequestFactory.token
+
+    tenSecondsLater {
+      performAuthPut(
+        "/v2/user/mfa/totp",
+        mapOf(
+          "totpKey" to TOTP_KEY_BASE32,
+          "otp" to mfaService.generateStringCode(totpKey),
+          "password" to PasskeysTestData.PASSWORD,
+        ),
+      ).andIsOk
+    }
+
+    persistedUser().let {
+      it.totpKey.assert.isEqualTo(totpKey)
+      it.mfaRecoveryCodes.assert.isEqualTo(codes)
+    }
+    notificationUtil
+      .newestInAppNotification()
+      .type.assert
+      .isEqualTo(NotificationType.MFA_ENABLED)
+    AuthorizedRequestFactory.init(tokenBeforeChange)
+    performAuthGet("/v2/user").andIsOk
   }
 
   @Test
   fun `login requires second factor for passkey-only user and lists methods`() {
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     performPost("/api/public/generatetoken", loginBody())
       .andIsUnauthorized
       .andAssertThatJson {
@@ -450,7 +465,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `logs in with passkey as second factor`() {
     val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+    registerAndUseNewToken(authenticator)
 
     val options =
       mapper.readTree(
@@ -467,10 +482,9 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
     performPost("/api/public/generatetoken", loginBody() + ("passkey" to assertion)).andIsOk.andAssertThatJson {
       node("accessToken").isString.satisfies({ token ->
-        jwtService
-          .validateToken(token)
-          .isSuperToken.assert
-          .isTrue()
+        jwtService.validateToken(token).assert.matches({
+          it.isSuperToken
+        }, "super token")
       })
     }
     performPost("/api/public/generatetoken", loginBody() + ("passkey" to assertion))
@@ -480,7 +494,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `login passkey options require valid password`() {
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     performPost(
       "/api/public/mfa/passkey/authentication-options",
       mapOf("username" to user.username, "password" to "wrong"),
@@ -497,7 +511,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
   @Test
   fun `passkey assertion for login challenge cannot be used by another user`() {
     val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+    registerAndUseNewToken(authenticator)
     val options =
       mapper.readTree(
         performPost("/api/public/mfa/passkey/authentication-options", loginBody()).andIsOk.andGetContentAsString,
@@ -509,7 +523,7 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
       )
 
     userAccount = testData.otherUser
-    register(PasskeyTestAuthenticator())
+    registerAndUseNewToken(PasskeyTestAuthenticator())
     performPost("/api/public/generatetoken", loginBody(testData.otherUser.username) + ("passkey" to assertion))
       .andIsUnauthorized
       .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
@@ -517,75 +531,139 @@ class UserPasskeyControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `recovery code works for passkey-only user`() {
-    val code = register(PasskeyTestAuthenticator())["recoveryCodes"][0].asString()
+    val code = registerAndUseNewToken(PasskeyTestAuthenticator())["recoveryCodes"][0].asString()
     performPost("/api/public/generatetoken", loginBody() + ("otp" to code)).andIsOk
     performPost("/api/public/generatetoken", loginBody() + ("otp" to code))
       .andIsUnauthorized
       .andHasErrorMessage(Message.INVALID_OTP_CODE)
   }
 
-  private fun loginBody(username: String = user.username): Map<String, Any?> =
-    mapOf("username" to username, "password" to PasskeysTestData.PASSWORD)
+  @Test
+  fun `registration with credential id not matching the attested one is rejected`() {
+    val body = registrationBody(PasskeyTestAuthenticator())
+    val tamperedBody = body + ("credential" to (body["credential"] as Map<*, *>) + ("id" to randomBase64Url()))
 
-  private fun enableTotp() {
-    userAccountService.enableMfaTotp(userAccountService.get(user.id), totpKey, mfaService.generateStringCode(totpKey))
-    refreshJwtToken()
+    performAuthPost("/v2/user/passkeys", tamperedBody)
+      .andIsBadRequest
+      .andHasErrorMessage(Message.INVALID_PASSKEY)
+    passkeyCount(user).assert.isEqualTo(0)
   }
 
-  private fun io.tolgee.service.security.MfaService.regenerateRecoveryCodesWithoutPassword() {
-    userAccountService.setMfaRecoveryCodes(userAccountService.get(user.id), generateRecoveryCodes())
+  @Test
+  fun `registration of an already registered credential is rejected`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val body = registrationBody(PasskeyTestAuthenticator())
+    val newCredentialId = Base64.getUrlDecoder().decode((body["credential"] as Map<*, *>)["id"] as String)
+    executeInNewTransaction {
+      passkeyRepository.findAllByUserAccountId(user.id).single().let {
+        it.credentialId = newCredentialId
+        passkeyRepository.save(it)
+      }
+    }
+
+    performAuthPost("/v2/user/passkeys", body)
+      .andIsBadRequest
+      .andHasErrorMessage(Message.PASSKEY_ALREADY_REGISTERED)
+    passkeyCount(user).assert.isEqualTo(1)
   }
 
-  /**
-   * Revocation compares whole seconds, so a token from the same second as the revocation would still be accepted.
-   */
-  private fun tokenIssuedEarlier(): String {
-    val current = AuthorizedRequestFactory.token
-    setForcedDate(Date(System.currentTimeMillis() - 10_000))
-    val earlier = jwtService.emitToken(user.id, isSuper = true)
-    clearForcedDate()
-    AuthorizedRequestFactory.init(current)
-    return earlier
+  @Test
+  fun `assertion with user handle of someone else fails`() {
+    val authenticator = PasskeyTestAuthenticator()
+    registerAndUseNewToken(authenticator)
+    val assertion = assertion(authenticator)
+    val credential = assertion["credential"] as Map<*, *>
+    val response = credential["response"] as Map<*, *>
+    val tampered =
+      assertion + ("credential" to credential + ("response" to response + ("userHandle" to randomBase64Url())))
+
+    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to tampered))
+      .andIsUnauthorized
+      .andHasErrorMessage(Message.INVALID_PASSKEY)
   }
 
-  private fun useNonSuperToken() {
-    AuthorizedRequestFactory.init(jwtService.emitToken(user.id, isSuper = false))
+  @Test
+  fun `assertion with credential id that is not base64url fails`() {
+    val authenticator = PasskeyTestAuthenticator()
+    registerAndUseNewToken(authenticator)
+    val assertion = assertion(authenticator)
+    val tampered = assertion + ("credential" to (assertion["credential"] as Map<*, *>) + ("id" to "not base64url!"))
+
+    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to tampered))
+      .andIsUnauthorized
+      .andHasErrorMessage(Message.INVALID_PASSKEY)
   }
 
-  private fun persistedUser(): UserAccount = userAccountService.get(user.id)
+  @Test
+  fun `assertion without credential is rejected by request validation`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val challengeId = authenticationOptions()["challengeId"].asString()
 
-  private fun passkeyRepository() =
-    applicationContext.getBean(io.tolgee.repository.passkey.UserPasskeyRepository::class.java)
-
-  private fun passkeyRepositoryCount(user: UserAccount) = passkeyRepository().countByUserAccountId(user.id)
-
-  private fun registrationOptions(): JsonNode =
-    mapper.readTree(performAuthPost("/v2/user/passkeys/registration-options", null).andIsOk.andGetContentAsString)
-
-  private fun authenticationOptions(): JsonNode =
-    mapper.readTree(performAuthPost("/v2/user/passkeys/authentication-options", null).andIsOk.andGetContentAsString)
-
-  private fun assertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> {
-    val options = authenticationOptions()
-    return mapOf(
-      "challengeId" to options["challengeId"].asString(),
-      "credential" to authenticator.get(options["options"].toString()),
-    )
+    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to mapOf("challengeId" to challengeId)))
+      .andIsBadRequest
   }
 
-  private fun register(
-    authenticator: PasskeyTestAuthenticator,
-    name: String? = null,
-  ): JsonNode {
-    val options = registrationOptions()
-    val credential = authenticator.create(options["options"].toString())
-    val response =
-      performAuthPost(
-        "/v2/user/passkeys",
-        mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential, "name" to name),
-      ).andIsOk.andGetContentAsString
-    val result = mapper.readTree(response)
-    AuthorizedRequestFactory.init(result["accessToken"].asString())
-    return result
+  @Test
+  fun `assertion without credential or response fails in the service`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val withoutCredential = PasskeyAssertionDto(challengeId = authenticationOptions()["challengeId"].asString())
+    val withoutResponse =
+      PasskeyAssertionDto(
+        challengeId = authenticationOptions()["challengeId"].asString(),
+        credential = PasskeyAssertionCredentialDto(id = randomBase64Url()),
+      )
+
+    listOf(withoutCredential, withoutResponse).forEach { assertion ->
+      assertThrows<AuthenticationException> { passkeyService.verifyAssertion(persistedUser(), assertion) }
+        .assert
+        .matches({ it.tolgeeMessage == Message.INVALID_PASSKEY }, "INVALID_PASSKEY")
+    }
   }
+
+  @Test
+  fun `user handle is stable for a user and differs between users`() {
+    val firstHandle = registrationOptions()["options"]["user"]["id"].asString()
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val secondHandle = registrationOptions()["options"]["user"]["id"].asString()
+
+    userAccount = testData.otherUser
+    val otherUsersHandle = registrationOptions()["options"]["user"]["id"].asString()
+
+    secondHandle.assert.isEqualTo(firstHandle)
+    otherUsersHandle.assert.isNotEqualTo(firstHandle)
+    Base64
+      .getUrlDecoder()
+      .decode(firstHandle)
+      .assert
+      .matches({ it.size == 64 }, "64 bytes")
+    persistedUser().webauthnUserHandle.assert.isEqualTo(Base64.getUrlDecoder().decode(firstHandle))
+  }
+
+  @Test
+  fun `passkey-only user regenerates recovery codes with password`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+    val codes = persistedUser().mfaRecoveryCodes
+
+    performAuthPut("/v2/user/mfa/recovery", mapOf("password" to "wrong")).andIsForbidden
+    val regenerated =
+      performAuthPut("/v2/user/mfa/recovery", mapOf("password" to PasskeysTestData.PASSWORD))
+        .andIsOk
+        .getContent<List<String>>()
+
+    regenerated.assert.hasSize(10).isNotEqualTo(codes)
+    persistedUser().mfaRecoveryCodes.assert.isEqualTo(regenerated)
+  }
+
+  @Test
+  fun `passkey-only user cannot disable TOTP`() {
+    registerAndUseNewToken(PasskeyTestAuthenticator())
+
+    performAuthDelete("/v2/user/mfa/totp", mapOf("password" to PasskeysTestData.PASSWORD))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.MFA_NOT_ENABLED)
+    persistedUser().isMfaEnabled.assert.isTrue()
+  }
+
+  private fun randomBase64Url(): String =
+    Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
 }

@@ -9,10 +9,6 @@ import com.webauthn4j.test.authenticator.webauthn.WebAuthnAuthenticatorAdaptor
 import com.webauthn4j.test.client.ClientPlatform
 import java.util.Base64
 
-/**
- * Plays the browser + authenticator side of a WebAuthn ceremony and produces the same JSON
- * that `PublicKeyCredential.toJSON()` produces in a browser.
- */
 class PasskeyTestAuthenticator(
   origin: String = DEFAULT_ORIGIN,
 ) {

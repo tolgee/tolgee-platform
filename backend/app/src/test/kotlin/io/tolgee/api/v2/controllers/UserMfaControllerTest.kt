@@ -15,6 +15,7 @@ import io.tolgee.model.notifications.NotificationType.MFA_DISABLED
 import io.tolgee.model.notifications.NotificationType.MFA_ENABLED
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
+import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.apache.commons.codec.binary.Base32
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -144,10 +145,14 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
         password = initialPassword,
       )
 
-    assertThat(persistedUser().mfaRecoveryCodes).isEmpty()
+    val codesGeneratedOnEnable = persistedUser().mfaRecoveryCodes
+    codesGeneratedOnEnable.assert.hasSize(10)
 
     performAuthPut("/v2/user/mfa/recovery", requestDto).andIsOk
-    assertThat(persistedUser().mfaRecoveryCodes).isNotEmpty
+    persistedUser()
+      .mfaRecoveryCodes.assert
+      .hasSize(10)
+      .isNotEqualTo(codesGeneratedOnEnable)
   }
 
   @Test
@@ -170,6 +175,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it refuses to regenerate MFA recovery codes for an unverified email`() {
     enableMfa()
+    val codesGeneratedOnEnable = persistedUser().mfaRecoveryCodes
     val requestDto = UserMfaRecoveryRequestDto(password = initialPassword)
 
     withUnverifiedEmail {
@@ -177,7 +183,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
         node("code").isEqualTo("email_not_verified")
       }
     }
-    assertThat(persistedUser().mfaRecoveryCodes).isEmpty()
+    persistedUser().mfaRecoveryCodes.assert.isEqualTo(codesGeneratedOnEnable)
   }
 
   @Test
@@ -271,8 +277,9 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     performAuthDelete("/v2/user/mfa/totp", disableRequestDto).andIsForbidden
     assertThat(persistedUser().totpKey).isNotNull
 
+    val codesGeneratedOnEnable = persistedUser().mfaRecoveryCodes
     performAuthPut("/v2/user/mfa/recovery", recoveryRequestDto).andIsForbidden
-    assertThat(persistedUser().mfaRecoveryCodes).isEmpty()
+    persistedUser().mfaRecoveryCodes.assert.isEqualTo(codesGeneratedOnEnable)
   }
 
   @Test
