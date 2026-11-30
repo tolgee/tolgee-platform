@@ -28,6 +28,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
 
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
 class LanguageStatsListenerTest : AbstractControllerTest() {
@@ -148,8 +149,12 @@ class LanguageStatsListenerTest : AbstractControllerTest() {
 
   private fun languageStatsLockName() = "refresh-lang-stats-${testData.project.id}-default"
 
+  // The default pool has a single thread on a 2-CPU machine, so a refresh waiting for the lock would block the next one
   private fun startCoalescedRefresh() =
-    CompletableFuture.runAsync { languageStatsService.refreshLanguageStatsCoalesced(testData.project.id) }
+    CompletableFuture.runAsync(
+      { languageStatsService.refreshLanguageStatsCoalesced(testData.project.id) },
+      { thread { it.run() } },
+    )
 
   private fun getProjectStats(languageTag: String): LanguageStatsDto? {
     val projectLanguages = languageService.getProjectLanguages(testData.project.id).associateBy { it.id }
