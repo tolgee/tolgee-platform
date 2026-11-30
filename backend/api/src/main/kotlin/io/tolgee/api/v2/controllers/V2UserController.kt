@@ -21,6 +21,7 @@ import io.tolgee.hateoas.sso.PublicSsoTenantModel
 import io.tolgee.hateoas.sso.PublicSsoTenantModelAssembler
 import io.tolgee.hateoas.userAccount.PrivateUserAccountModel
 import io.tolgee.hateoas.userAccount.PrivateUserAccountModelAssembler
+import io.tolgee.model.UserAccount
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
 import io.tolgee.openApiDocs.OpenApiOrderExtension
 import io.tolgee.security.authentication.AllowApiAccess
@@ -37,6 +38,7 @@ import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.security.MfaService
 import io.tolgee.service.security.UserAccountService
+import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.beans.factory.annotation.Qualifier
@@ -76,6 +78,7 @@ class V2UserController(
   private val passwordEncoder: PasswordEncoder,
   private val jwtService: JwtService,
   private val mfaService: MfaService,
+  private val passkeyService: PasskeyService,
   private val emailVerificationService: EmailVerificationService,
   @Qualifier("requestActivityHolder") private val request: ActivityHolder,
 ) {
@@ -286,18 +289,31 @@ class V2UserController(
     @RequestBody @Valid
     req: SuperTokenRequest,
   ): ResponseEntity<JwtAuthenticationResponse> {
-    val entity = authenticationFacade.authenticatedUserEntity
-    if (entity.isMfaEnabled) {
-      mfaService.checkMfa(entity, req.otp, req.passkey)
-    } else {
-      if (req.password.isNullOrBlank()) {
-        throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
-      }
-      val matches = passwordEncoder.matches(req.password, entity.password)
-      if (!matches) throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
-    }
+    checkSuperTokenCredentials(authenticationFacade.authenticatedUserEntity, req)
 
     val jwt = jwtService.emitTokenRefreshForCurrentUser(isSuper = true)
     return ResponseEntity.ok(JwtAuthenticationResponse(jwt))
+  }
+
+  private fun checkSuperTokenCredentials(
+    entity: UserAccount,
+    req: SuperTokenRequest,
+  ) {
+    val passkey = req.passkey
+    if (passkey != null) {
+      passkeyService.verifyAssertion(entity, passkey)
+      return
+    }
+
+    if (entity.isMfaEnabled) {
+      mfaService.checkMfa(entity, req.otp)
+      return
+    }
+
+    if (req.password.isNullOrBlank()) {
+      throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
+    }
+    val matches = passwordEncoder.matches(req.password, entity.password)
+    if (!matches) throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
   }
 }

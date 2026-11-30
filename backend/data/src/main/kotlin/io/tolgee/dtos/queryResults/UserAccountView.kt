@@ -16,7 +16,7 @@ class UserAccountView(
   val role: UserAccount.Role?,
   override var isInitialUser: Boolean,
   override val totpKey: ByteArray?,
-  override val hasPasskeys: Boolean,
+  val hasPasskeys: Boolean,
   val profileVisibility: ProfileVisibility,
 ) : IUserAccount {
   companion object {

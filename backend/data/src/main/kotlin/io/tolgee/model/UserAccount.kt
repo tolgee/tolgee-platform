@@ -70,7 +70,7 @@ data class UserAccount(
 
   @Column(name = "has_passkeys", nullable = false)
   @ColumnDefault("false")
-  override var hasPasskeys: Boolean = false
+  var hasPasskeys: Boolean = false
 
   @Column(name = "webauthn_user_handle", columnDefinition = "bytea")
   var webauthnUserHandle: ByteArray? = null

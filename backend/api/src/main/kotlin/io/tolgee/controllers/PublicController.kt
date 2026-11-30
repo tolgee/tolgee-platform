@@ -5,8 +5,6 @@ import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.auth.SignUpDto
 import io.tolgee.dtos.security.LoginRequest
-import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
-import io.tolgee.dtos.security.passkey.PasskeyLoginOptionsRequestDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.DisabledFunctionalityException
@@ -24,7 +22,6 @@ import io.tolgee.service.security.ReCaptchaValidationService
 import io.tolgee.service.security.SignUpService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.service.security.UserCredentialsService
-import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.service.security.thirdParty.ThirdPartyAuthenticationService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -58,7 +55,6 @@ class PublicController(
   private val publicInvitationModelAssembler: PublicInvitationModelAssembler,
   private val invitationService: InvitationService,
   private val authenticationFacade: AuthenticationFacade,
-  private val passkeyService: PasskeyService,
 ) {
   @Operation(summary = "Generate JWT token")
   @PostMapping("/generatetoken")
@@ -72,31 +68,11 @@ class PublicController(
     }
 
     val userAccount = userCredentialsService.checkUserCredentials(loginRequest.username, loginRequest.password)
-    mfaService.checkMfa(userAccount, loginRequest.otp, loginRequest.passkey)
+    mfaService.checkMfa(userAccount, loginRequest.otp)
 
     // two factor passed, so we can generate super token
     val jwt = jwtService.emitToken(userAccount.id, isSuper = true)
     return JwtAuthenticationResponse(jwt)
-  }
-
-  @Operation(
-    summary = "Get passkey authentication options for login",
-    description =
-      "Verifies the username and password and returns WebAuthn options for using a passkey as the second factor. " +
-        "Send the resulting assertion as `passkey` to /api/public/generatetoken.",
-  )
-  @PostMapping("/mfa/passkey/authentication-options")
-  @RateLimited(5, isAuthentication = true)
-  fun getPasskeyLoginOptions(
-    @RequestBody @Valid
-    request: PasskeyLoginOptionsRequestDto,
-  ): PasskeyAuthenticationOptionsModel {
-    if (!authProperties.nativeEnabled) {
-      throw AuthenticationException(Message.NATIVE_AUTHENTICATION_DISABLED)
-    }
-
-    val userAccount = userCredentialsService.checkUserCredentials(request.username, request.password)
-    return passkeyService.createAuthenticationOptions(userAccount)
   }
 
   @PostMapping("/sign_up")

@@ -3,9 +3,11 @@ package io.tolgee.controllers.internal.e2eData
 import io.tolgee.controllers.internal.InternalController
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
+import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.service.security.MfaService
+import io.tolgee.service.security.UserAccountService
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -15,6 +17,7 @@ class PasskeysE2eDataController(
   private val mfaService: MfaService,
   private val userAccountRepository: UserAccountRepository,
   private val jwtService: JwtService,
+  private val userAccountService: UserAccountService,
 ) : AbstractE2eDataController() {
   @GetMapping(value = ["/non-super-token"])
   @Transactional
@@ -23,6 +26,15 @@ class PasskeysE2eDataController(
   ): Map<String, String> {
     val user = userAccountRepository.findActive(username)!!
     return mapOf("accessToken" to jwtService.emitToken(user.id, isSuper = false))
+  }
+
+  @GetMapping(value = ["/disable-user"])
+  @Transactional
+  fun disableUser(
+    @RequestParam username: String,
+  ) {
+    val user = userAccountRepository.findActive(username)!!
+    userAccountService.disable(user.id, UserDisabledBy.ADMIN)
   }
 
   @GetMapping(value = ["/get-totp"])

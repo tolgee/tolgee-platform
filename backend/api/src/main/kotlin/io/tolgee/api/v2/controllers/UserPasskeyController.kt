@@ -8,14 +8,10 @@ import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRenameRequestDto
 import io.tolgee.hateoas.passkey.PasskeyModel
 import io.tolgee.hateoas.passkey.PasskeyModelAssembler
-import io.tolgee.hateoas.passkey.PasskeyRegistrationResultModel
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
-import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.RequiresSuperAuthentication
-import io.tolgee.security.payload.JwtAuthenticationResponse
-import io.tolgee.service.security.MfaTransition
 import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
@@ -32,12 +28,11 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @CrossOrigin(origins = ["*"])
 @RequestMapping("/v2/user/passkeys")
-@Tag(name = "User Multi-Factor Authentication")
+@Tag(name = "User Passkeys")
 class UserPasskeyController(
   private val authenticationFacade: AuthenticationFacade,
   private val passkeyService: PasskeyService,
   private val passkeyModelAssembler: PasskeyModelAssembler,
-  private val jwtService: JwtService,
 ) {
   @GetMapping("")
   @Operation(summary = "List passkeys", description = "Returns passkeys of the current user")
@@ -49,29 +44,20 @@ class UserPasskeyController(
     summary = "Get passkey registration options",
     description = "Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id",
   )
-  @RequiresSuperAuthentication
   fun getPasskeyRegistrationOptions(): PasskeyRegistrationOptionsModel =
     passkeyService.createRegistrationOptions(authenticationFacade.authenticatedUserEntity)
 
   @PostMapping("")
   @Operation(
     summary = "Register passkey",
-    description =
-      "Stores a passkey created by the browser. When it is the first multi-factor authentication method, " +
-        "invalidates all previous sessions and returns recovery codes.",
+    description = "Stores a passkey created by the browser. The passkey can then be used to sign in.",
   )
   @RequiresSuperAuthentication
   fun registerPasskey(
     @RequestBody @Valid
     dto: PasskeyRegistrationRequestDto,
-  ): PasskeyRegistrationResultModel {
-    val result = passkeyService.register(authenticationFacade.authenticatedUserEntity, dto)
-    return PasskeyRegistrationResultModel(
-      passkey = passkeyModelAssembler.toModel(result.passkey),
-      recoveryCodes = (result.mfaTransition as? MfaTransition.TurnedOn)?.recoveryCodes,
-      accessToken = jwtService.emitTokenRefreshForCurrentUser(isSuper = true),
-    )
-  }
+  ): PasskeyModel =
+    passkeyModelAssembler.toModel(passkeyService.register(authenticationFacade.authenticatedUserEntity, dto))
 
   @PutMapping("/{id}")
   @Operation(summary = "Rename passkey")
@@ -83,25 +69,19 @@ class UserPasskeyController(
     passkeyModelAssembler.toModel(passkeyService.rename(authenticationFacade.authenticatedUserEntity, id, dto.name))
 
   @DeleteMapping("/{id}")
-  @Operation(
-    summary = "Delete passkey",
-    description =
-      "Deletes the passkey. When it was the last multi-factor authentication method, " +
-        "invalidates all previous sessions and deletes the recovery codes.",
-  )
+  @Operation(summary = "Delete passkey")
   @RequiresSuperAuthentication
   fun deletePasskey(
     @PathVariable id: Long,
-  ): JwtAuthenticationResponse {
+  ) {
     passkeyService.delete(authenticationFacade.authenticatedUserEntity, id)
-    return JwtAuthenticationResponse(jwtService.emitTokenRefreshForCurrentUser(isSuper = true))
   }
 
   @PostMapping("/authentication-options")
   @Operation(
     summary = "Get passkey authentication options",
     description =
-      "Returns WebAuthn options for navigator.credentials.get(). " +
+      "Returns WebAuthn options for confirming a sensitive operation with a passkey. " +
         "Send the assertion as `passkey` to /v2/user/generate-super-token.",
   )
   @BypassEmailVerification

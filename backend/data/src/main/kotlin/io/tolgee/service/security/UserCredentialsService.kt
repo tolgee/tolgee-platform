@@ -35,6 +35,16 @@ class UserCredentialsService(
     return userAccount
   }
 
+  fun checkCanSignInWithoutPassword(userAccount: UserAccount) {
+    if (userAccount.accountType == UserAccount.AccountType.MANAGED) {
+      throw AuthenticationException(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
+    }
+
+    if (userAccount.disabledAt != null) {
+      throw AuthenticationException(Message.USER_ACCOUNT_DISABLED)
+    }
+  }
+
   fun checkUserCredentials(
     user: UserAccount,
     password: String,

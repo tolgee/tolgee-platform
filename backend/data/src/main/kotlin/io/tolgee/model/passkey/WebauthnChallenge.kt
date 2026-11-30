@@ -29,10 +29,10 @@ class WebauthnChallenge : AuditModel() {
   @Column(name = "id", nullable = false)
   var id: String = ""
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "user_account_id", nullable = false)
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "user_account_id")
   @OnDelete(action = OnDeleteAction.CASCADE)
-  lateinit var userAccount: UserAccount
+  var userAccount: UserAccount? = null
 
   @Column(name = "challenge", columnDefinition = "bytea", nullable = false)
   var challenge: ByteArray = byteArrayOf()

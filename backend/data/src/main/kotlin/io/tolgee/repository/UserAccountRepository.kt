@@ -246,7 +246,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   @Query(
     """
         select ua.id as id, ua.name as name, ua.username as username, mr.type as organizationRole,
-          ua.totpKey as totpKey, ua.hasPasskeys as hasPasskeys, ua.avatarHash as avatarHash, mr.managed as managed,
+          ua.totpKey as totpKey, ua.avatarHash as avatarHash, mr.managed as managed,
           ua.disabledAt as disabledAt
         from UserAccount ua
         left join ua.organizationRoles mr on mr.organization.id = :organizationId
@@ -283,8 +283,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   @Query(
     """
         select ua.id as id, ua.name as name, ua.username as username, p as directPermission,
-          ua.totpKey as totpKey, ua.hasPasskeys as hasPasskeys, orl.type as organizationRole,
-          ua.avatarHash as avatarHash
+          ua.totpKey as totpKey, orl.type as organizationRole, ua.avatarHash as avatarHash
         from UserAccount ua
         left join Project r on r.id = :projectId
         left join ua.permissions p on p.project.id = :projectId

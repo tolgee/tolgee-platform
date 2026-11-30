@@ -5,13 +5,11 @@ import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import jakarta.validation.Valid
 
 data class SuperTokenRequest(
-  @Schema(
-    description = "TOTP or recovery code. Has to be provided when MFA is enabled and no passkey assertion is sent",
-  )
+  @Schema(description = "Has to be provided when TOTP enabled")
   var otp: String? = null,
-  @Schema(description = "Has to be provided when MFA is not enabled")
+  @Schema(description = "Has to be provided when TOTP not enabled")
   var password: String? = null,
   @field:Valid
-  @Schema(description = "Passkey assertion, accepted instead of otp when the user has a passkey")
+  @Schema(description = "Passkey assertion, accepted instead of otp or password when the user has a passkey")
   var passkey: PasskeyAssertionDto? = null,
 )

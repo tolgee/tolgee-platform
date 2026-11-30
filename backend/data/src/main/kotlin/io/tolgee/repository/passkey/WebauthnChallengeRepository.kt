@@ -18,9 +18,20 @@ interface WebauthnChallengeRepository : JpaRepository<WebauthnChallenge, String>
     where c.id = :id and c.userAccount.id = :userAccountId and c.type = :type
     """,
   )
-  fun find(
+  fun findForUser(
     id: String,
     userAccountId: Long,
+    type: WebauthnChallengeType,
+  ): WebauthnChallenge?
+
+  @Query(
+    """
+    from WebauthnChallenge c
+    where c.id = :id and c.userAccount is null and c.type = :type
+    """,
+  )
+  fun findUnbound(
+    id: String,
     type: WebauthnChallengeType,
   ): WebauthnChallenge?
 

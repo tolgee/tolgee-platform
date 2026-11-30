@@ -91,11 +91,4 @@ data class PasskeyRenameRequestDto(
   val name: String = "",
 )
 
-data class PasskeyLoginOptionsRequestDto(
-  @field:NotBlank
-  val username: String = "",
-  @field:NotBlank
-  val password: String = "",
-)
-
 const val PASSKEY_NAME_MAX_LENGTH = 100

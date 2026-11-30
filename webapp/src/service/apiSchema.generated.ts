@@ -25,9 +25,13 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
-  "/api/public/mfa/passkey/authentication-options": {
-    /** Verifies the username and password and returns WebAuthn options for using a passkey as the second factor. Send the resulting assertion as `passkey` to /api/public/generatetoken. */
+  "/api/public/passkey/authentication-options": {
+    /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
     post: operations["getPasskeyLoginOptions"];
+  };
+  "/api/public/passkey/login": {
+    /** Verifies the passkey assertion and returns a super JWT */
+    post: operations["loginWithPasskey"];
   };
   "/api/public/reset_password_request": {
     post: operations["resetPasswordRequest"];
@@ -1383,11 +1387,11 @@ export interface paths {
   "/v2/user/passkeys": {
     /** Returns passkeys of the current user */
     get: operations["listPasskeys"];
-    /** Stores a passkey created by the browser. When it is the first multi-factor authentication method, invalidates all previous sessions and returns recovery codes. */
+    /** Stores a passkey created by the browser. The passkey can then be used to sign in. */
     post: operations["registerPasskey"];
   };
   "/v2/user/passkeys/authentication-options": {
-    /** Returns WebAuthn options for navigator.credentials.get(). Send the assertion as `passkey` to /v2/user/generate-super-token. */
+    /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
     post: operations["getPasskeyAuthenticationOptions"];
   };
   "/v2/user/passkeys/registration-options": {
@@ -1396,7 +1400,6 @@ export interface paths {
   };
   "/v2/user/passkeys/{id}": {
     put: operations["renamePasskey"];
-    /** Deletes the passkey. When it was the last multi-factor authentication method, invalidates all previous sessions and deletes the recovery codes. */
     delete: operations["deletePasskey"];
   };
   "/v2/user/password": {
@@ -4931,9 +4934,7 @@ export interface components {
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
     LoginRequest: {
-      /** @description TOTP code or recovery code, required when MFA is enabled and no passkey assertion is sent */
       otp?: string;
-      passkey?: components["schemas"]["PasskeyAssertionDto"];
       password: string;
       username: string;
     };
@@ -5542,7 +5543,7 @@ export interface components {
       response: components["schemas"]["PasskeyAssertionResponseDto"];
       type?: string;
     };
-    /** @description Passkey assertion, accepted instead of otp when the user has a passkey */
+    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
     PasskeyAssertionDto: {
       /** @description The challengeId returned together with the authentication options */
       challengeId: string;
@@ -5570,10 +5571,6 @@ export interface components {
       /** @description Opaque id of the single-use challenge, send it back with the assertion */
       challengeId: string;
       options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
-    };
-    PasskeyLoginOptionsRequestDto: {
-      password: string;
-      username: string;
     };
     PasskeyModel: {
       backedUp: boolean;
@@ -5603,13 +5600,6 @@ export interface components {
       challengeId: string;
       credential: components["schemas"]["PasskeyRegistrationCredentialDto"];
       name?: string;
-    };
-    PasskeyRegistrationResultModel: {
-      /** @description Fresh super JWT. Replace the stored token with it, older sessions may have been revoked. */
-      accessToken: string;
-      passkey: components["schemas"]["PasskeyModel"];
-      /** @description Recovery codes, returned only when this passkey turned multi-factor authentication on. Show them to the user, they are not returned again. */
-      recoveryCodes?: string[];
     };
     PasskeyRenameRequestDto: {
       name: string;
@@ -5966,7 +5956,6 @@ export interface components {
       hasPasskeys: boolean;
       /** Format: int64 */
       id: number;
-      /** @description Whether any multi-factor authentication method (TOTP or a passkey) is enabled */
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
@@ -5979,7 +5968,6 @@ export interface components {
         | "OAUTH2"
         | "SSO"
         | "SSO_GLOBAL";
-      totpEnabled: boolean;
       username: string;
     };
     ProfileLanguage: {
@@ -8014,10 +8002,10 @@ export interface components {
       usedQuantityOverPlan: number;
     };
     SuperTokenRequest: {
-      /** @description TOTP or recovery code. Has to be provided when MFA is enabled and no passkey assertion is sent */
+      /** @description Has to be provided when TOTP enabled */
       otp?: string;
       passkey?: components["schemas"]["PasskeyAssertionDto"];
-      /** @description Has to be provided when MFA is not enabled */
+      /** @description Has to be provided when TOTP not enabled */
       password?: string;
     };
     TagKeyDto: {
@@ -9143,7 +9131,7 @@ export interface operations {
       };
     };
   };
-  /** Verifies the username and password and returns WebAuthn options for using a passkey as the second factor. Send the resulting assertion as `passkey` to /api/public/generatetoken. */
+  /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
   getPasskeyLoginOptions: {
     responses: {
       /** OK */
@@ -9185,9 +9173,52 @@ export interface operations {
         };
       };
     };
+  };
+  /** Verifies the passkey assertion and returns a super JWT */
+  loginWithPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JwtAuthenticationResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["PasskeyLoginOptionsRequestDto"];
+        "application/json": components["schemas"]["PasskeyAssertionDto"];
       };
     };
   };
@@ -32509,13 +32540,13 @@ export interface operations {
       };
     };
   };
-  /** Stores a passkey created by the browser. When it is the first multi-factor authentication method, invalidates all previous sessions and returns recovery codes. */
+  /** Stores a passkey created by the browser. The passkey can then be used to sign in. */
   registerPasskey: {
     responses: {
       /** OK */
       200: {
         content: {
-          "application/json": components["schemas"]["PasskeyRegistrationResultModel"];
+          "application/json": components["schemas"]["PasskeyModel"];
         };
       };
       /** Bad Request */
@@ -32557,7 +32588,7 @@ export interface operations {
       };
     };
   };
-  /** Returns WebAuthn options for navigator.credentials.get(). Send the assertion as `passkey` to /v2/user/generate-super-token. */
+  /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
   getPasskeyAuthenticationOptions: {
     responses: {
       /** OK */
@@ -32695,7 +32726,6 @@ export interface operations {
       };
     };
   };
-  /** Deletes the passkey. When it was the last multi-factor authentication method, invalidates all previous sessions and deletes the recovery codes. */
   deletePasskey: {
     parameters: {
       path: {
@@ -32704,11 +32734,7 @@ export interface operations {
     };
     responses: {
       /** OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["JwtAuthenticationResponse"];
-        };
-      };
+      200: unknown;
       /** Bad Request */
       400: {
         content: {
