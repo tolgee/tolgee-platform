@@ -14,8 +14,8 @@ type PasskeyModel = components['schemas']['PasskeyModel'];
 const StyledItem = styled('div')`
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
+  gap: ${({ theme }) => theme.spacing(2)};
+  padding: ${({ theme }) => theme.spacing(1.5, 2)};
   & + & {
     border-top: 1px solid ${({ theme }) => theme.palette.divider};
   }
@@ -27,7 +27,7 @@ const StyledIcon = styled(Passcode)`
 `;
 
 const StyledDetails = styled('div')`
-  font-size: 14px;
+  font-size: ${({ theme }) => theme.typography.pxToRem(14)};
   color: ${({ theme }) => theme.palette.text.secondary};
 `;
 
