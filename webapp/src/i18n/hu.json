@@ -3771,6 +3771,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Keresés csak a fordítási megjegyzésekben",
   "translations_search_help_docs_link": "Olvass többet a dokumentációban",
   "translations_search_help_exact": "Pontosan a(z) „checkout” kulcs",
   "translations_search_help_key": "Keresés csak a kulcsnevekben",

@@ -3773,6 +3773,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Rechercher uniquement dans les commentaires de traduction",
   "translations_search_help_description": "Rechercher uniquement dans les descriptions de clés",
   "translations_search_help_docs_link": "En savoir plus dans la documentation",
   "translations_search_help_ends_with": "Noms de clés se terminant par \"_title\"",

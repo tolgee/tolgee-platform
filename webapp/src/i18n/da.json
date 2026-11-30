@@ -3782,6 +3782,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Søg kun i oversættelseskommentarer",
   "translations_search_help_description": "Søg kun i nøglebeskrivelser",
   "translations_search_help_docs_link": "Læs mere i dokumentationen",
   "translations_search_help_ends_with": "Nøglenavne der slutter med \"_title\"",

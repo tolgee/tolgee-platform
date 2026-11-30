@@ -3771,6 +3771,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Pesquisar apenas em comentários de tradução",
   "translations_search_help_docs_link": "Leia mais na documentação",
   "translations_search_help_exact": "Exatamente a chave “checkout”",
   "translations_search_help_key": "Pesquisar apenas em nomes de chave",

@@ -1,3 +1,10 @@
+# [3.249.0](https://github.com/tolgee/tolgee-platform/compare/v3.248.5...v3.249.0) (2026-11-30)
+
+
+### Features
+
+* search translation comments with the comment: qualifier ([#4038](https://github.com/tolgee/tolgee-platform/issues/4038)) ([9296f30](https://github.com/tolgee/tolgee-platform/commit/9296f302911ef8521949e34c800c69c4f1d8f286)), closes [#4033](https://github.com/tolgee/tolgee-platform/issues/4033)
+
 ## [3.248.5](https://github.com/tolgee/tolgee-platform/compare/v3.248.4...v3.248.5) (2026-11-30)
 
 

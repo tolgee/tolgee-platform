@@ -3760,6 +3760,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Căutați doar în comentariile de traducere",
   "translations_search_help_docs_link": "Citiți mai multe în documentație",
   "translations_search_help_exact": "Exact cheia „checkout”",
   "translations_search_help_key": "Căutați doar în numele cheilor",

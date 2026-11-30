@@ -3786,6 +3786,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Alleen zoeken in vertaalopmerkingen",
   "translations_search_help_description": "Alleen zoeken in sleutelbeschrijvingen",
   "translations_search_help_docs_link": "Lees meer in de documentatie",
   "translations_search_help_ends_with": "Sleutelnamen die eindigen op \"_title\"",

@@ -3628,7 +3628,7 @@
   "translation_memory_penalty_default_chip_tooltip": "Dědí výchozí hodnotu překladové paměti. Kliknutím přepíšete.",
   "translation_memory_penalty_reset_tooltip": "Obnovit výchozí nastavení TM",
   "translation_memory_penalty_tooltip": "{raw}% raw − {penalty} penalizace",
-  "translation_memory_project_tm_label": "(Projektová překladová paměť)",
+  "translation_memory_project_tm_label": "(Překladová paměť projektu)",
   "translation_memory_save_entry_error": "Nepodařilo se uložit položku",
   "translation_memory_save_settings_error": "Uložení nastavení se nezdařilo",
   "translation_memory_settings_base_language_hint": "Musí být stejný ve všech projektech používajících tuto TM.",
@@ -3791,6 +3791,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Hledat pouze v komentářích k překladům",
   "translations_search_help_description": "Hledat pouze v popisech klíčů",
   "translations_search_help_docs_link": "Přečtěte si více v dokumentaci",
   "translations_search_help_ends_with": "Názvy klíčů končící na „_title",
@@ -4005,7 +4006,7 @@
   "webhook_test_fail": "Test selhal!",
   "webhook_test_success": "Testovací požadavek na webhook byl úspěšně odeslán",
   "webhook_toggle_disabled": "Deaktivováno",
-  "webhook_toggle_enabled": "Povoleno",
+  "webhook_toggle_enabled": "Aktivováno",
   "webhook_update_title": "Upravit webhook",
   "words_spending_limit_exceeded": "Limit počtu slov překročen.",
   "wrong_current_password": "Vložili jste špatné současné heslo",

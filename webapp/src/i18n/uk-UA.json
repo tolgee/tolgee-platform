@@ -3518,6 +3518,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Шукати лише в коментарях до перекладів",
   "translations_search_help_description": "Шукати лише в описах ключів",
   "translations_search_help_docs_link": "Читайте більше в документації",
   "translations_search_help_ends_with": "Назви ключів, що закінчуються на «_title»",

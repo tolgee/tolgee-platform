@@ -3791,6 +3791,7 @@
       }
     }
   },
+  "translations_search_help_comment": "翻訳コメントのみで検索",
   "translations_search_help_description": "キーの説明のみで検索",
   "translations_search_help_docs_link": "ドキュメントで詳細を確認",
   "translations_search_help_ends_with": "\"_title\" で終わるキー名",

@@ -3791,6 +3791,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Search only in translation comments",
   "translations_search_help_description": "Search only in key descriptions",
   "translations_search_help_docs_link": "Read more in the documentation",
   "translations_search_help_ends_with": "Key names ending with “_title”",

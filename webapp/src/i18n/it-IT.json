@@ -3728,6 +3728,7 @@
       }
     }
   },
+  "translations_search_help_comment": "Cerca solo nei commenti di traduzione",
   "translations_search_help_description": "Cerca solo nelle descrizioni delle chiavi",
   "translations_search_help_docs_link": "Leggi di più nella documentazione",
   "translations_search_help_ends_with": "Nomi delle chiavi che terminano con \"_title\"",

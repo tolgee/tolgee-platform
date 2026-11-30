@@ -3779,6 +3779,7 @@
       }
     }
   },
+  "translations_search_help_comment": "仅在翻译评论中搜索",
   "translations_search_help_description": "仅在词条描述中搜索",
   "translations_search_help_docs_link": "在文档中阅读更多",
   "translations_search_help_ends_with": "以“_title”结尾的词条名",
