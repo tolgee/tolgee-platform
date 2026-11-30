@@ -25,7 +25,9 @@ class PasskeyRelyingPartyProvider(
   @PostConstruct
   fun warnWhenUnavailable() {
     if (find() != null) return
-    logger.warn("Passkeys are disabled: tolgee.front-end-url is not set to a valid http(s) URL")
+    logger.warn(
+      "Passkeys are disabled: tolgee.front-end-url must be an https URL with a domain name, or http://localhost",
+    )
   }
 
   val isAvailable: Boolean
@@ -37,9 +39,25 @@ class PasskeyRelyingPartyProvider(
     val url = frontendUrlProvider.stableUrl?.trim() ?: return null
     val uri = runCatching { URI(url) }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase() ?: return null
-    if (scheme != "https" && scheme != "http") return null
     val host = uri.host?.lowercase() ?: return null
+    if (!isSecureContext(scheme, host)) return null
+    if (isIpLiteral(host)) return null
     val port = uri.port.takeIf { it != -1 }?.let { ":$it" } ?: ""
     return PasskeyRelyingParty(id = host, origin = "$scheme://$host$port")
+  }
+
+  private fun isSecureContext(
+    scheme: String,
+    host: String,
+  ): Boolean {
+    if (scheme == "https") return true
+    return scheme == "http" && host == LOCALHOST
+  }
+
+  private fun isIpLiteral(host: String): Boolean = host.startsWith("[") || IPV4_REGEX.matches(host)
+
+  companion object {
+    private const val LOCALHOST = "localhost"
+    private val IPV4_REGEX = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
   }
 }
