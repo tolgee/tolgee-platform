@@ -255,7 +255,14 @@ export const CommunityPageSettings = (props: {
             <T
               keyName="community_settings_oss_free_plan"
               defaultValue="Open source and non-commercial? Tolgee offers a free Optimise plan. Email <link>sales@tolgee.io</link> with a link to your project."
-              params={{ link: <Link href="mailto:sales@tolgee.io" /> }}
+              params={{
+                link: (
+                  <Link
+                    href="mailto:sales@tolgee.io"
+                    data-cy="project-settings-community-oss-note-link"
+                  />
+                ),
+              }}
             />
           </Typography>
         </Box>

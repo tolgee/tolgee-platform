@@ -155,6 +155,11 @@ describe('Community project page', () => {
     gcy('project-settings-community-page-item').should('have.length', 4);
     gcy('project-settings-community-page-toggle').click();
     gcy('project-settings-community-page-item').should('not.be.visible');
+  });
+
+  it('hides the free plan note when billing is disabled', () => {
+    visitSettings();
+    gcy('project-settings-community-page').should('be.visible');
     gcy('project-settings-community-oss-note').should('not.exist');
   });
 
@@ -165,10 +170,12 @@ describe('Community project page', () => {
       })
     );
     visitSettings();
-    gcy('project-settings-community-oss-note')
-      .should('be.visible')
-      .find('a')
-      .should('have.attr', 'href', 'mailto:sales@tolgee.io');
+    gcy('project-settings-community-oss-note').should('be.visible');
+    gcy('project-settings-community-oss-note-link').should(
+      'have.attr',
+      'href',
+      'mailto:sales@tolgee.io'
+    );
     gcy('project-settings-community-page-toggle').click();
     gcy('project-settings-community-page-item').should('not.be.visible');
     gcy('project-settings-community-oss-note').should('be.visible');
