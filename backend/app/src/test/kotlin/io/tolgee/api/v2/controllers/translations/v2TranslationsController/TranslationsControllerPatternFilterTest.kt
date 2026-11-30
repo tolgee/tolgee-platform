@@ -515,6 +515,11 @@ class TranslationsControllerPatternFilterTest : ProjectAuthControllerTest("/v2/p
       .andAssertThatJson {
         node("page.totalElements").isEqualTo(1)
       }
+    performProjectAuthGet("/translations?languages=de&filterCommentPattern==copywriter")
+      .andIsOk
+      .andAssertThatJson {
+        node("page.totalElements").isEqualTo(0)
+      }
     performProjectAuthGet("/translations?languages=de&filterCommentPattern=copy%fine")
       .andIsOk
       .andAssertThatJson {
@@ -554,9 +559,32 @@ class TranslationsControllerPatternFilterTest : ProjectAuthControllerTest("/v2/p
 
   @ProjectJWTAuthTestMethod
   @Test
+  fun `negated comment pattern ignores comments in languages that are not returned`() {
+    performProjectAuthGet(
+      "/translations?languages=en&filterKeyPattern=*.title&filterNoCommentPattern=copywriter",
+    ).andIsOk
+      .andAssertThatJson {
+        node("_embedded.keys") {
+          isArray.hasSize(1)
+          node("[0].keyName").isEqualTo("cart.title")
+        }
+      }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
   fun `select-all applies comment pattern filters`() {
     performProjectAuthGet("/translations/select-all?languages=de&filterCommentPattern=copywriter")
       .andIsOk
+      .andAssertThatJson {
+        node("ids") {
+          isArray.hasSize(1)
+          node("[0]").isEqualTo(testData.cartTitleKey.id)
+        }
+      }
+    performProjectAuthGet(
+      "/translations/select-all?languages=en&languages=de&filterKeyPattern=*.title&filterNoCommentPattern=legal",
+    ).andIsOk
       .andAssertThatJson {
         node("ids") {
           isArray.hasSize(1)
