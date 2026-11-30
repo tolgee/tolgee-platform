@@ -1,3 +1,11 @@
+## [3.249.2](https://github.com/tolgee/tolgee-platform/compare/v3.249.1...v3.249.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* grey out project settings switches the user cannot change ([#4108](https://github.com/tolgee/tolgee-platform/issues/4108)) ([910269b](https://github.com/tolgee/tolgee-platform/commit/910269bd8f700e5f0af910edecc91fcf8bd9bd33))
+* make glossary term hover visible in dark theme ([#4109](https://github.com/tolgee/tolgee-platform/issues/4109)) ([c247aad](https://github.com/tolgee/tolgee-platform/commit/c247aad14ea2a40a746baab0a3c3fc6c19feab67))
+
 ## [3.249.1](https://github.com/tolgee/tolgee-platform/compare/v3.249.0...v3.249.1) (2026-11-30)
 
 
