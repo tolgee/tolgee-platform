@@ -161,7 +161,9 @@ export function usePasskeyAssertion({
       if (attempt.controller.signal.aborted) return;
       if (credential) {
         challenge.refetch().catch(() => {});
-        if ((e as { code?: string } | undefined)?.code === 'invalid_passkey') {
+        if (
+          (e as { code?: string } | undefined)?.code === 'passkey_not_found'
+        ) {
           signalUnknownPasskey(passkeyChallenge.options.rpId, credential.id);
         }
       }

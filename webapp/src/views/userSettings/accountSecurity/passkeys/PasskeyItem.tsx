@@ -44,7 +44,7 @@ const StyledDetails = styled('div')`
 
 type Props = {
   passkey: PasskeyModel;
-  onRename: () => void;
+  onRename?: () => void;
   onDeleted: () => void;
 };
 
@@ -55,6 +55,7 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
   const deleteLoadable = useApiMutation({
     url: '/v2/user/passkeys/{id}',
     method: 'delete',
+    invalidatePrefix: '/v2/user/passkeys',
   });
 
   const added = passkey.createdAt
@@ -117,17 +118,19 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
           >
             {passkey.name}
           </Box>
-          <Tooltip title={t('passkey-rename-title', 'Rename passkey')}>
-            <StyledRenameButton
-              className="passkey-rename"
-              size="small"
-              onClick={onRename}
-              data-cy="passkey-item-rename"
-              aria-label={t('passkey-rename-title', 'Rename passkey')}
-            >
-              <Edit02 width={16} height={16} />
-            </StyledRenameButton>
-          </Tooltip>
+          {onRename && (
+            <Tooltip title={t('passkey-rename-title', 'Rename passkey')}>
+              <StyledRenameButton
+                className="passkey-rename"
+                size="small"
+                onClick={onRename}
+                data-cy="passkey-item-rename"
+                aria-label={t('passkey-rename-title', 'Rename passkey')}
+              >
+                <Edit02 width={16} height={16} />
+              </StyledRenameButton>
+            </Tooltip>
+          )}
         </Box>
         <StyledDetails data-cy="passkey-item-details">
           {lastUsed ? (

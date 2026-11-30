@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Alert, Box, Button, Link } from '@mui/material';
 import { T } from '@tolgee/react';
 
@@ -6,22 +7,24 @@ import {
   PasskeyFailureMessage,
   passkeyFailureSeverity,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
-import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
+import {
+  PasskeyAssertion,
+  usePasskeyAssertion,
+} from 'tg.component/security/passkeys/usePasskeyAssertion';
 import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
-import { SuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
 
 type Props = {
-  mfaEnabled: boolean;
-  superTokenMutation: SuperTokenMutation;
-  onSuccess: (accessToken: string) => void;
+  submit: (assertion: PasskeyAssertion) => Promise<unknown>;
+  startAutomatically?: boolean;
+  useCodeLabel: ReactNode;
   onUseCode: () => void;
   onCancel: () => void;
 };
 
-export const SensitiveOperationPasskeyPane = ({
-  mfaEnabled,
-  superTokenMutation,
-  onSuccess,
+export const ConfirmIdentityPasskeyPane = ({
+  submit,
+  startAutomatically,
+  useCodeLabel,
   onUseCode,
   onCancel,
 }: Props) => {
@@ -35,13 +38,8 @@ export const SensitiveOperationPasskeyPane = ({
 
   const { pending, failure, start, abort } = usePasskeyAssertion({
     fetchOptions: () => passkeyOptionsMutation.mutateAsync({}),
-    submit: async (passkey) => {
-      const response = await superTokenMutation.mutateAsync({
-        content: { 'application/json': { passkey } },
-      });
-      onSuccess(response.accessToken!);
-    },
-    startAutomatically: true,
+    submit,
+    startAutomatically,
   });
 
   function leave(callback: () => void) {
@@ -81,17 +79,7 @@ export const SensitiveOperationPasskeyPane = ({
           onClick={() => leave(onUseCode)}
           data-cy="sensitive-dialog-use-code"
         >
-          {mfaEnabled ? (
-            <T
-              keyName="sensitive-dialog-use-2fa-code-instead"
-              defaultValue="Use a 2FA code instead"
-            />
-          ) : (
-            <T
-              keyName="sensitive-dialog-use-password-instead"
-              defaultValue="Use your password instead"
-            />
-          )}
+          {useCodeLabel}
         </Link>
         <Button
           onClick={() => leave(onCancel)}

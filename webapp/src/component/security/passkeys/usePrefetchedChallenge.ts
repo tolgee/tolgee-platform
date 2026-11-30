@@ -29,7 +29,7 @@ export function usePrefetchedChallenge<T extends ChallengeWithTimeout>(
       (value) => {
         if (requestRef.current !== request) return;
         requestRef.current = undefined;
-        const maxAge = usableLifetime(value.options.timeout);
+        const maxAge = challengeUsableLifetimeMs(value.options.timeout);
         prefetchedRef.current = { value, staleAt: Date.now() + maxAge };
         refreshTimerRef.current = setTimeout(
           () => refetch().catch(() => {}),
@@ -77,6 +77,6 @@ export function usePrefetchedChallenge<T extends ChallengeWithTimeout>(
   return { fresh, obtain, refetch, discard, remainingMs };
 }
 
-function usableLifetime(timeoutMs: number) {
+export function challengeUsableLifetimeMs(timeoutMs: number) {
   return Math.max(timeoutMs - CHALLENGE_REFRESH_MARGIN_MS, timeoutMs / 2);
 }

@@ -9,7 +9,6 @@ import {
 
 export type PasskeyFailure =
   | { kind: 'click-again' }
-  | { kind: 'register-click-again' }
   | { kind: 'browser' }
   | { kind: 'already-on-device' }
   | { kind: 'api'; code: string };
@@ -38,13 +37,7 @@ export function toPasskeyFailure(
 }
 
 export function passkeyFailureSeverity(failure: PasskeyFailure) {
-  if (
-    failure.kind === 'click-again' ||
-    failure.kind === 'register-click-again'
-  ) {
-    return 'info';
-  }
-  return 'error';
+  return failure.kind === 'click-again' ? 'info' : 'error';
 }
 
 export const PasskeyFailureMessage = ({
@@ -58,13 +51,6 @@ export const PasskeyFailureMessage = ({
         <T
           keyName="passkey-click-again"
           defaultValue="Your passkey is ready. Click the button again to continue."
-        />
-      );
-    case 'register-click-again':
-      return (
-        <T
-          keyName="passkey-register-click-again"
-          defaultValue="Confirmed. Click Add passkey again to create your passkey."
         />
       );
     case 'already-on-device':

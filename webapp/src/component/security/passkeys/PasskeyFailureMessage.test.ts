@@ -56,11 +56,19 @@ describe('passkey failure', () => {
     });
   });
 
-  it('shows both click-again kinds as info and the rest as errors', () => {
+  it('carries the new passkey error codes', () => {
+    expect(toPasskeyFailure({ code: 'passkey_not_found' })).toEqual({
+      kind: 'api',
+      code: 'passkey_not_found',
+    });
+    expect(toPasskeyFailure({ code: 'too_many_passkeys' })).toEqual({
+      kind: 'api',
+      code: 'too_many_passkeys',
+    });
+  });
+
+  it('shows click-again as info and the rest as errors', () => {
     expect(passkeyFailureSeverity({ kind: 'click-again' })).toEqual('info');
-    expect(passkeyFailureSeverity({ kind: 'register-click-again' })).toEqual(
-      'info'
-    );
     expect(passkeyFailureSeverity({ kind: 'browser' })).toEqual('error');
     expect(passkeyFailureSeverity({ kind: 'already-on-device' })).toEqual(
       'error'

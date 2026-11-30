@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Box, styled, Tooltip, Typography } from '@mui/material';
+import { Box, Tooltip, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
@@ -7,22 +7,13 @@ import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
-import {
-  PasskeyFailureMessage,
-  passkeyFailureSeverity,
-} from 'tg.component/security/passkeys/PasskeyFailureMessage';
 import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
-import { PasskeyItem } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyItem';
+import { PasskeyList } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyList';
+import { AddPasskeyDialog } from 'tg.views/userSettings/accountSecurity/passkeys/AddPasskeyDialog';
 import { PasskeyRenameDialog } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyRenameDialog';
 import { usePasskeyRegistration } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeyRegistration';
 
 type PasskeyModel = components['schemas']['PasskeyModel'];
-
-const StyledList = styled('div')`
-  border: 1px solid ${({ theme }) => theme.palette.divider};
-  border-radius: ${({ theme }) => theme.shape.borderRadius * 2}px;
-  margin-top: ${({ theme }) => theme.spacing(2)};
-`;
 
 export const PasskeysSettings = () => {
   const user = useUser();
@@ -35,7 +26,7 @@ export const PasskeysSettings = () => {
     method: 'get',
   });
 
-  const { adding, failure, supported, addPasskey } = usePasskeyRegistration({
+  const registration = usePasskeyRegistration({
     onRegistered: () =>
       Promise.all([passkeysLoadable.refetch(), refetchInitialData()]),
   });
@@ -48,9 +39,9 @@ export const PasskeysSettings = () => {
     <PasskeyButton
       variant={passkeys.length ? 'outlined' : 'contained'}
       color="primary"
-      pending={adding}
-      disabled={!supported}
-      onClick={addPasskey}
+      pending={false}
+      disabled={!registration.supported}
+      onClick={registration.open}
       data-cy="passkey-add-button"
     >
       <T keyName="passkey-add-button" defaultValue="Add passkey" />
@@ -76,7 +67,7 @@ export const PasskeysSettings = () => {
           />
         </Typography>
         <Box flexShrink={0}>
-          {supported ? (
+          {registration.supported ? (
             addButton
           ) : (
             <Tooltip
@@ -91,35 +82,15 @@ export const PasskeysSettings = () => {
         </Box>
       </Box>
 
-      {failure && !adding && (
-        <Alert
-          severity={passkeyFailureSeverity(failure)}
-          sx={{ mt: 2 }}
-          data-cy="passkey-add-error"
-        >
-          <PasskeyFailureMessage failure={failure} />
-        </Alert>
-      )}
-
       {passkeysLoadable.isLoading ? (
         <BoxLoading />
       ) : (
         passkeys.length > 0 && (
-          <StyledList data-cy="passkeys-list">
-            {passkeys.map((passkey) => (
-              <PasskeyItem
-                key={passkey.id}
-                passkey={passkey}
-                onRename={() => setRenaming(passkey)}
-                onDeleted={() => {
-                  passkeysLoadable.refetch();
-                  refetchInitialData();
-                }}
-              />
-            ))}
-          </StyledList>
+          <PasskeyList passkeys={passkeys} onRename={setRenaming} />
         )
       )}
+
+      <AddPasskeyDialog registration={registration} />
 
       {renaming && (
         <PasskeyRenameDialog

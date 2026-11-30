@@ -646,6 +646,16 @@ export function useErrorTranslation() {
           'no_passkeys_registered',
           'There are no passkeys registered for this account.'
         );
+      case 'passkey_not_found':
+        return t(
+          'passkey_not_found',
+          'This passkey is not registered for any account. It may have been removed.'
+        );
+      case 'too_many_passkeys':
+        return t(
+          'too_many_passkeys',
+          'You have reached the maximum number of passkeys. Remove one to add another.'
+        );
       case 'passkeys_not_available':
         return t(
           'passkeys_not_available',

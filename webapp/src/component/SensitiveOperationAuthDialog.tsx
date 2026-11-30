@@ -8,8 +8,8 @@ import {
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
 import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
-import { SensitiveOperationPasskeyPane } from 'tg.component/security/sensitiveOperation/SensitiveOperationPasskeyPane';
-import { SensitiveOperationCodeForm } from 'tg.component/security/sensitiveOperation/SensitiveOperationCodeForm';
+import { ConfirmIdentityPasskeyPane } from 'tg.component/security/sensitiveOperation/ConfirmIdentityPasskeyPane';
+import { ConfirmIdentityForm } from 'tg.component/security/sensitiveOperation/ConfirmIdentityForm';
 import { useSuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
 import { useLoadingRegister } from 'tg.component/GlobalLoading';
 
@@ -57,18 +57,53 @@ export const SensitiveOperationAuthDialog = () => {
           <T keyName="sensitive-authentication-message" />
         </Typography>
         {passkeyUsable && !codeMode ? (
-          <SensitiveOperationPasskeyPane
-            mfaEnabled={mfaEnabled}
-            superTokenMutation={superTokenMutation}
-            onSuccess={superTokenRequestSuccess}
+          <ConfirmIdentityPasskeyPane
+            startAutomatically
+            submit={async (passkey) => {
+              const response = await superTokenMutation.mutateAsync({
+                content: { 'application/json': { passkey } },
+              });
+              superTokenRequestSuccess(response.accessToken!);
+            }}
+            useCodeLabel={
+              mfaEnabled ? (
+                <T
+                  keyName="sensitive-dialog-use-2fa-code-instead"
+                  defaultValue="Use a 2FA code instead"
+                />
+              ) : (
+                <T
+                  keyName="sensitive-dialog-use-password-instead"
+                  defaultValue="Use your password instead"
+                />
+              )
+            }
             onUseCode={showCodeForm}
             onCancel={superTokenRequestCancel}
           />
         ) : (
-          <SensitiveOperationCodeForm
-            mfaEnabled={mfaEnabled}
-            superTokenMutation={superTokenMutation}
-            onSuccess={superTokenRequestSuccess}
+          <ConfirmIdentityForm
+            askPassword={!mfaEnabled}
+            askOtp={mfaEnabled}
+            intro={
+              mfaEnabled && (
+                <Typography variant="body2">
+                  <T keyName="sensitive-dialog-provide-2fa-code" />
+                </Typography>
+              )
+            }
+            submitLabel={<T keyName="sensitive-auth-submit-button" />}
+            saveActionLoadable={superTokenMutation}
+            onSubmit={(values) => {
+              superTokenMutation.mutate(
+                { content: { 'application/json': values } },
+                {
+                  onSuccess(res) {
+                    superTokenRequestSuccess(res.accessToken!);
+                  },
+                }
+              );
+            }}
             onCancel={superTokenRequestCancel}
             onUsePasskey={passkeyUsable ? showPasskeyPane : undefined}
           />

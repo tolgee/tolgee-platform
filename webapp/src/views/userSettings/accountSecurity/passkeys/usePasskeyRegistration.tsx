@@ -1,39 +1,48 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { useUser } from 'tg.globalContext/helpers';
-import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { messageService } from 'tg.service/MessageService';
-import { tokenService } from 'tg.service/TokenService';
 import {
   createPasskeyCredential,
   isWebAuthnSupported,
-  signalUnknownPasskey,
 } from 'tg.component/security/passkeys/webauthn';
 import {
   PasskeyFailure,
   toPasskeyFailure,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
-import { usePrefetchedChallenge } from 'tg.component/security/passkeys/usePrefetchedChallenge';
+import { challengeUsableLifetimeMs } from 'tg.component/security/passkeys/usePrefetchedChallenge';
 import { currentPasskeyDevice } from 'tg.component/security/passkeys/passkeyDevice';
+import { PasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 type PasskeyRegistrationOptions =
   components['schemas']['PasskeyRegistrationOptionsModel'];
 
-const SUPER_TOKEN_MIN_REMAINING_MS = 60 * 1000;
+export type PasskeyRegistrationProof =
+  | { password: string; otp?: string }
+  | { passkey: PasskeyAssertion };
+
+export type PasskeyRegistrationStep = 'confirm' | 'create';
+
+const CHALLENGE_EXPIRED: PasskeyFailure = {
+  kind: 'api',
+  code: 'passkey_challenge_expired',
+};
 
 export function usePasskeyRegistration({
   onRegistered,
 }: {
   onRegistered: () => Promise<unknown>;
 }) {
-  const user = useUser();
-  const { waitForSuperToken } = useGlobalActions();
   const { t } = useTranslate();
-  const [adding, setAdding] = useState(false);
+  const [step, setStep] = useState<PasskeyRegistrationStep>();
+  const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<PasskeyFailure>();
+  const challengeRef = useRef<PasskeyRegistrationOptions>();
+  const creatingRef = useRef(false);
+  const expiredRef = useRef(false);
+  const expiryTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const supported = isWebAuthnSupported();
 
   const optionsLoadable = useApiMutation({
@@ -44,11 +53,6 @@ export function usePasskeyRegistration({
     },
   });
 
-  const registrationChallenge = usePrefetchedChallenge(
-    () => optionsLoadable.mutateAsync({}),
-    supported
-  );
-
   const registerLoadable = useApiMutation({
     url: '/v2/user/passkeys',
     method: 'post',
@@ -56,6 +60,8 @@ export function usePasskeyRegistration({
       disableAutoErrorHandle: true,
     },
   });
+
+  useEffect(() => () => clearTimeout(expiryTimerRef.current), []);
 
   function defaultName() {
     const device = currentPasskeyDevice();
@@ -67,85 +73,114 @@ export function usePasskeyRegistration({
     });
   }
 
-  function addPasskey() {
-    if (adding) return;
+  function forgetChallenge() {
+    clearTimeout(expiryTimerRef.current);
+    challengeRef.current = undefined;
+    expiredRef.current = false;
+  }
+
+  function setCreatingState(value: boolean) {
+    creatingRef.current = value;
+    setCreating(value);
+  }
+
+  function open() {
+    forgetChallenge();
+    optionsLoadable.reset();
     setFailure(undefined);
-    if (needsStepUp()) {
-      stepUpFirst();
-      return;
-    }
-    const prefetched = registrationChallenge.fresh();
-    if (prefetched) {
-      register(prefetched);
-      return;
-    }
-    setAdding(true);
-    registrationChallenge.obtain().then(
-      () => {
-        setAdding(false);
-        setFailure({ kind: 'register-click-again' });
-      },
-      (e) => {
-        setAdding(false);
-        setFailure(toPasskeyFailure(e));
-      }
-    );
+    setStep('confirm');
   }
 
-  function needsStepUp() {
-    return (
-      user?.needsSuperJwtToken &&
-      tokenService.superPowersRemainingMs(tokenService.getToken()) <
-        SUPER_TOKEN_MIN_REMAINING_MS
-    );
+  function close() {
+    forgetChallenge();
+    optionsLoadable.reset();
+    setFailure(undefined);
+    setStep(undefined);
   }
 
-  function stepUpFirst() {
-    setAdding(true);
-    waitForSuperToken({
-      onSuccess: () => {
-        setAdding(false);
-        setFailure({ kind: 'register-click-again' });
-      },
-      onCancel: () => setAdding(false),
+  function backToConfirm(reason: PasskeyFailure | undefined) {
+    forgetChallenge();
+    optionsLoadable.reset();
+    setFailure(reason);
+    setStep('confirm');
+  }
+
+  function onChallengeExpired() {
+    if (creatingRef.current) {
+      expiredRef.current = true;
+      return;
+    }
+    backToConfirm(CHALLENGE_EXPIRED);
+  }
+
+  async function confirm(proof: PasskeyRegistrationProof) {
+    setFailure(undefined);
+    const challenge = await optionsLoadable.mutateAsync({
+      content: { 'application/json': proof },
     });
+    forgetChallenge();
+    challengeRef.current = challenge;
+    expiryTimerRef.current = setTimeout(
+      onChallengeExpired,
+      challengeUsableLifetimeMs(challenge.options.timeout)
+    );
+    setStep('create');
   }
 
-  async function register({
-    challengeId,
-    options,
-  }: PasskeyRegistrationOptions) {
-    setAdding(true);
+  function clearConfirmError() {
+    optionsLoadable.reset();
+    setFailure(undefined);
+  }
+
+  async function createPasskey() {
+    const challenge = challengeRef.current;
+    if (creatingRef.current || !challenge) return;
+    setFailure(undefined);
+    setCreatingState(true);
+    const { challengeId, options } = challenge;
     let credential: Awaited<ReturnType<typeof createPasskeyCredential>>;
     try {
       credential = await createPasskeyCredential(options);
     } catch (e) {
-      setAdding(false);
-      setFailure(toPasskeyFailure(e));
+      setCreatingState(false);
+      if (expiredRef.current) {
+        backToConfirm(CHALLENGE_EXPIRED);
+      } else {
+        setFailure(toPasskeyFailure(e));
+      }
       return;
     }
-    registrationChallenge.discard();
     try {
       await registerLoadable.mutateAsync({
         content: {
           'application/json': { challengeId, credential, name: defaultName() },
         },
       });
-      await onRegistered();
-      messageService.success(
-        <T keyName="passkey-added-success" defaultValue="Passkey added" />
-      );
     } catch (e) {
-      const code = (e as { code?: string } | undefined)?.code;
-      if (code && code !== 'passkey_already_registered') {
-        signalUnknownPasskey(options.rp.id, credential.id);
-      }
-      setFailure(toPasskeyFailure(e));
-    } finally {
-      registrationChallenge.refetch().catch(() => {});
-      setAdding(false);
+      setCreatingState(false);
+      backToConfirm(toPasskeyFailure(e));
+      return;
     }
+    setCreatingState(false);
+    close();
+    messageService.success(
+      <T keyName="passkey-added-success" defaultValue="Passkey added" />
+    );
+    onRegistered().catch(() => {});
   }
 
-  return { adding, failure, supported, addPasskey };
+  return {
+    supported,
+    step,
+    creating,
+    failure,
+    confirmLoadable: optionsLoadable,
+    open,
+    close,
+    confirm,
+    clearConfirmError,
+    createPasskey,
+  };
 }
+
+export type PasskeyRegistration = ReturnType<typeof usePasskeyRegistration>;
