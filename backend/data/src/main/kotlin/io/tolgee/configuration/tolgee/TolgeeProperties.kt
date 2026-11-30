@@ -108,6 +108,7 @@ class TolgeeProperties(
   var appName: String = "Tolgee",
   @DocProperty(description = "Maximum length of translations.")
   var maxTranslationTextLength: Long = 10000,
+  @NestedConfigurationProperty
   var batch: BatchProperties = BatchProperties(),
   var async: AsyncProperties = AsyncProperties(),
   var cache: CacheProperties = CacheProperties(),
