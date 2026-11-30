@@ -83,7 +83,7 @@ export function usePasskeyRegistration({
     registrationChallenge.obtain().then(
       () => {
         setAdding(false);
-        setFailure({ kind: 'click-again' });
+        setFailure({ kind: 'register-click-again' });
       },
       (e) => {
         setAdding(false);
@@ -105,7 +105,7 @@ export function usePasskeyRegistration({
     waitForSuperToken({
       onSuccess: () => {
         setAdding(false);
-        setFailure({ kind: 'click-again' });
+        setFailure({ kind: 'register-click-again' });
       },
       onCancel: () => setAdding(false),
     });

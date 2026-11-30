@@ -56,8 +56,11 @@ describe('passkey failure', () => {
     });
   });
 
-  it('shows click-again as info and the rest as errors', () => {
+  it('shows both click-again kinds as info and the rest as errors', () => {
     expect(passkeyFailureSeverity({ kind: 'click-again' })).toEqual('info');
+    expect(passkeyFailureSeverity({ kind: 'register-click-again' })).toEqual(
+      'info'
+    );
     expect(passkeyFailureSeverity({ kind: 'browser' })).toEqual('error');
     expect(passkeyFailureSeverity({ kind: 'already-on-device' })).toEqual(
       'error'
