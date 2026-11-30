@@ -18,7 +18,8 @@ class TranslationMemoryServiceEeImpl(
   entityManager: EntityManager,
   translationMemoryManagementService: TranslationMemoryManagementService,
 ) : AbstractTranslationMemoryService(entityManager, translationMemoryManagementService) {
-  override val baseSelect: String = """
+  override fun baseSelect(baseTextMatch: String): String =
+    """
     select re.target_text as targetTranslationText,
            re.source_text as baseTranslationText,
            re.key_name as keyName,
@@ -57,7 +58,7 @@ class TranslationMemoryServiceEeImpl(
 
       -- Virtual entries: for every TM in :tmIds, compute rows from each write-access-assigned
       -- project's translations. The trigram-filtered subquery on `translation` is the leading
-      -- scan so the GIST index `translation_lang_text_gist_trgm` drives the plan; subsequent
+      -- scan so that, for short texts, the GIST index `translation_lang_text_gist_trgm` drives the plan; subsequent
       -- joins fan out to find which (project, TM) pairs each candidate contributes to.
       -- updated_at comes from the contributing target translation — that's the "match age"
       -- the user perceives.
@@ -78,7 +79,7 @@ class TranslationMemoryServiceEeImpl(
         from translation base_t
         where base_t.text <> ''
           and base_t.text is not null
-          and base_t.text % :baseTranslationText
+          and $baseTextMatch
       ) base_match
       join key k on k.id = base_match.key_id and k.deleted_at is null
       join project p on p.id = k.project_id and p.base_language_id = base_match.language_id

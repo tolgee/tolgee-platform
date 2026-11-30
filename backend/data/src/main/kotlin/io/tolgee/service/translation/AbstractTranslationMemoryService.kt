@@ -27,11 +27,10 @@ abstract class AbstractTranslationMemoryService(
    * SQL fragment producing the raw `(targetTranslationText, baseTranslationText, …)` rows the
    * deduper consumes. Implementations differ in whether they include stored TM entries.
    */
-  protected abstract val baseSelect: String
+  protected abstract fun baseSelect(baseTextMatch: String): String
 
-  protected val dedupedBaseSelect: String
-    get() =
-      """
+  private fun dedupedBaseSelect(baseTranslationText: String): String =
+    """
       select distinct on (baseTranslationText, targetTranslationText)
              targetTranslationText,
              baseTranslationText,
@@ -44,7 +43,7 @@ abstract class AbstractTranslationMemoryService(
              assignmentPriority,
              updatedAt,
              reviewed
-      from ($baseSelect) raw
+      from (${baseSelect(baseTextMatch(baseTranslationText))}) raw
       order by baseTranslationText, targetTranslationText, $tiebreak
       """
 
@@ -84,7 +83,6 @@ abstract class AbstractTranslationMemoryService(
     targetLanguageTag: String,
     pageable: Pageable,
   ): Page<TranslationMemoryItemView> {
-    if (baseTranslationText.length > MAX_SUGGESTION_SOURCE_LENGTH) return Page.empty(pageable)
     val tmIds =
       translationMemoryManagementService.getReadableTmIdsForSuggestions(projectId, organizationId)
     if (tmIds.isEmpty()) return Page.empty(pageable)
@@ -94,7 +92,7 @@ abstract class AbstractTranslationMemoryService(
       suggestionsQuery(
         sql =
           """
-          with deduped as ($dedupedBaseSelect)
+          with deduped as (${dedupedBaseSelect(baseTranslationText)})
           select deduped.*, count(*) over()
           from deduped
           order by $tiebreak
@@ -138,7 +136,6 @@ abstract class AbstractTranslationMemoryService(
     targetLanguageTag: String,
     limit: Int,
   ): List<TranslationMemoryItemView> {
-    if (baseTranslationText.length > MAX_SUGGESTION_SOURCE_LENGTH) return emptyList()
     val tmIds =
       translationMemoryManagementService.getReadableTmIdsForSuggestions(projectId, organizationId)
     if (tmIds.isEmpty()) return emptyList()
@@ -148,7 +145,7 @@ abstract class AbstractTranslationMemoryService(
       suggestionsQuery(
         sql =
           """
-          select * from ($dedupedBaseSelect) deduped
+          select * from (${dedupedBaseSelect(baseTranslationText)}) deduped
           order by $tiebreak
           """.trimIndent(),
         baseTranslationText = baseTranslationText,
@@ -164,6 +161,24 @@ abstract class AbstractTranslationMemoryService(
 
   private fun setSimilarityThreshold() {
     entityManager.createNativeQuery("set local pg_trgm.similarity_threshold to 0.5").executeUpdate()
+  }
+
+  /**
+   * At the 0.5 threshold a row needs at least half of the searched text's trigrams, and a text has
+   * at most `length + 1` of them once lowercased (pg_trgm lowercases, which can lengthen a text
+   * under ICU collations), so shorter rows are skipped without computing similarity.
+   *
+   * It has to be a `case`: Postgres orders plain `and` conditions by estimated cost and would run
+   * `%` first. The `case` hides `%` from `translation_lang_text_gist_trgm`, so short texts, where
+   * the length check prunes little, keep the indexable form.
+   */
+  private fun baseTextMatch(baseTranslationText: String): String {
+    if (baseTranslationText.length < LENGTH_GUARD_MIN_SOURCE_LENGTH) return "base_t.text % :baseTranslationText"
+    return """
+      case when length(lower(base_t.text)) >= (select array_length(show_trgm(:baseTranslationText), 1)) / 2 - 1
+           then base_t.text % :baseTranslationText
+           else false end
+    """
   }
 
   private fun suggestionsQuery(
@@ -199,10 +214,6 @@ abstract class AbstractTranslationMemoryService(
     )
 
   companion object {
-    /**
-     * Trigram matching cost grows with the source length. Above this, lookups on large instances
-     * get slow enough to block the TM panel and Tolgee AI, which waits for TM examples.
-     */
-    const val MAX_SUGGESTION_SOURCE_LENGTH = 1000
+    private const val LENGTH_GUARD_MIN_SOURCE_LENGTH = 100
   }
 }
