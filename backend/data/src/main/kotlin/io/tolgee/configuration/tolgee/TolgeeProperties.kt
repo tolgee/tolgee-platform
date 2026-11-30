@@ -69,6 +69,7 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty
 @ConfigurationProperties(prefix = "tolgee")
 @DocProperty(description = "Configuration specific to Tolgee.", displayName = "Tolgee")
 class TolgeeProperties(
+  @NestedConfigurationProperty
   var authentication: AuthenticationProperties = AuthenticationProperties(),
   var smtp: SmtpProperties = SmtpProperties(),
   var sentry: SentryProperties = SentryProperties(),

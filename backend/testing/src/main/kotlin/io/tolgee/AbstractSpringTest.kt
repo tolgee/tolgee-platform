@@ -6,7 +6,6 @@ import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.component.machineTranslation.MtServiceManager
 import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.config.TestPostHogConfiguration
-import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.MtServiceType
 import io.tolgee.development.DbPopulatorReal
@@ -224,8 +223,8 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   }
 
   @Autowired
-  private fun initInitialUser(authenticationProperties: AuthenticationProperties) {
-    initialUsername = authenticationProperties.initialUsername
+  private fun initInitialUser(tolgeeProperties: TolgeeProperties) {
+    initialUsername = tolgeeProperties.authentication.initialUsername
     initialPassword = initialPasswordManager.initialPassword
   }
 

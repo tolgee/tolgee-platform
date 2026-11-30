@@ -25,4 +25,11 @@ class TolgeePropertiesValidationTest {
         "tolgee.webhook.auto-disable-after-days=1",
       ).run { context -> assertThat(context).hasFailed() }
   }
+
+  @Test
+  fun `rejects invalid deeply-nested sso-global configuration at startup`() {
+    contextRunner
+      .withPropertyValues("tolgee.authentication.sso-global.enabled=true")
+      .run { context -> assertThat(context).hasFailed() }
+  }
 }
