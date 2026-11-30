@@ -47,7 +47,8 @@ export const SwitchWithDescription = ({
         <Box gridArea="switch">
           <Switch
             checked={checked}
-            onChange={disabled ? undefined : onSwitch}
+            onChange={onSwitch}
+            disabled={disabled}
             data-cy={dataCy}
           />
         </Box>
