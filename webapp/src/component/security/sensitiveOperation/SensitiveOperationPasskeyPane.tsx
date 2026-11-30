@@ -1,7 +1,5 @@
 import { Alert, Box, Button, Link } from '@mui/material';
-import { LoadingButton } from '@mui/lab';
 import { T } from '@tolgee/react';
-import { Fingerprint01 } from '@untitled-ui/icons-react';
 
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useLoadingRegister } from 'tg.component/GlobalLoading';
@@ -10,6 +8,7 @@ import {
   passkeyFailureSeverity,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
 import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
+import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 
 type Props = {
   mfaEnabled: boolean;
@@ -70,17 +69,15 @@ export const SensitiveOperationPasskeyPane = ({
           <PasskeyFailureMessage failure={failure} />
         </Alert>
       )}
-      <LoadingButton
+      <PasskeyButton
         variant="contained"
         color="primary"
-        loading={pending}
-        loadingPosition="start"
-        startIcon={<Fingerprint01 width={20} height={20} />}
+        pending={pending}
         onClick={() => start()}
         data-cy="sensitive-dialog-passkey-button"
       >
         <T keyName="passkey-use-button" defaultValue="Use passkey" />
-      </LoadingButton>
+      </PasskeyButton>
       <Box
         display="flex"
         justifyContent="space-between"

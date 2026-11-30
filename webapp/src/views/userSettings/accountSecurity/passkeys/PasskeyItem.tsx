@@ -123,21 +123,6 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
               <Edit02 width={16} height={16} />
             </StyledRenameButton>
           </Tooltip>
-          {passkey.backedUp && (
-            <Tooltip
-              title={t(
-                'passkey-synced-hint',
-                'This passkey is synced across your devices by your password manager or platform account.'
-              )}
-            >
-              <Chip
-                size="small"
-                data-cy="passkey-item-synced"
-                label={t('passkey-synced-label', 'Synced')}
-                sx={{ ml: 0.5 }}
-              />
-            </Tooltip>
-          )}
         </Box>
         <StyledDetails data-cy="passkey-item-details">
           {lastUsed ? (
@@ -155,6 +140,20 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
           )}
         </StyledDetails>
       </Box>
+      {passkey.backedUp && (
+        <Tooltip
+          title={t(
+            'passkey-synced-hint',
+            'This passkey is synced across your devices by your password manager or platform account.'
+          )}
+        >
+          <Chip
+            size="small"
+            data-cy="passkey-item-synced"
+            label={t('passkey-synced-label', 'Synced')}
+          />
+        </Tooltip>
+      )}
       <Tooltip title={t('passkey-delete-tooltip', 'Delete passkey')}>
         <IconButton
           size="small"

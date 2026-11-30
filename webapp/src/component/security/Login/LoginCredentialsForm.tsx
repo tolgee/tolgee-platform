@@ -9,8 +9,7 @@ import {
 import Box from '@mui/material/Box';
 import { T } from '@tolgee/react';
 import { Link } from 'react-router-dom';
-import { Fingerprint01, Key02 } from '@untitled-ui/icons-react';
-import { LoadingButton as PendingButton } from '@mui/lab';
+import { Key02 } from '@untitled-ui/icons-react';
 
 import { LINKS } from 'tg.constants/links';
 import { useConfig } from 'tg.globalContext/helpers';
@@ -23,6 +22,7 @@ import {
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
 import { ApiError } from 'tg.service/http/ApiError';
+import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -135,11 +135,10 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
             )}
 
             {passkey && (
-              <PendingButton
-                loading={passkey.pending}
-                loadingPosition="end"
+              <PasskeyButton
+                pending={passkey.pending}
+                iconPosition="end"
                 size="medium"
-                endIcon={<Fingerprint01 />}
                 variant="outlined"
                 style={{ marginBottom: '0.5rem' }}
                 color="inherit"
@@ -150,7 +149,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                   keyName="login-passkey-button"
                   defaultValue="Sign in with a passkey"
                 />
-              </PendingButton>
+              </PasskeyButton>
             )}
 
             {(organizationsSsoEnabled || globalSsoEnabled) && (

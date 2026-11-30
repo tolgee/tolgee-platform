@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Alert, Box, styled, Tooltip, Typography } from '@mui/material';
-import { LoadingButton } from '@mui/lab';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
@@ -19,6 +18,7 @@ import {
   passkeyFailureSeverity,
   toPasskeyFailure,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
+import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 import { usePrefetchedChallenge } from 'tg.component/security/passkeys/usePrefetchedChallenge';
 import { currentPasskeyDevice } from 'tg.component/security/passkeys/passkeyDevice';
 import { PasskeyItem } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyItem';
@@ -138,16 +138,16 @@ export const PasskeysSettings = () => {
   if (!user) return null;
 
   const addButton = (
-    <LoadingButton
+    <PasskeyButton
       variant={passkeys.length ? 'outlined' : 'contained'}
       color="primary"
-      loading={adding}
+      pending={adding}
       disabled={!supported}
       onClick={addPasskey}
       data-cy="passkey-add-button"
     >
       <T keyName="passkey-add-button" defaultValue="Add passkey" />
-    </LoadingButton>
+    </PasskeyButton>
   );
 
   return (
