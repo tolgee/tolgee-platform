@@ -101,7 +101,7 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   protected lateinit var invitationService: InvitationService
 
   @Autowired
-  open lateinit var tolgeeProperties: TolgeeProperties
+  lateinit var tolgeeProperties: TolgeeProperties
 
   @Autowired
   lateinit var mapper: ObjectMapper
