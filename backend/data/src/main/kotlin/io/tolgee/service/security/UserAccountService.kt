@@ -37,6 +37,7 @@ import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
@@ -92,6 +93,10 @@ class UserAccountService(
 
   @Autowired
   private lateinit var notificationService: NotificationService
+
+  @Autowired
+  @Lazy
+  private lateinit var passkeyService: PasskeyService
 
   @Autowired
   @Lazy
@@ -258,6 +263,7 @@ class UserAccountService(
       entityManager.remove(it)
     }
     aiPlaygroundResultService.deleteResultsByUser(toDelete.id)
+    passkeyService.deleteAllForUser(toDelete.id)
     userAccountRepository.softDeleteUser(toDelete, currentDateProvider.date)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = true, this))
     applicationEventPublisher.publishEvent(OnUserDeleted(this, toDelete))
@@ -355,12 +361,52 @@ class UserAccountService(
   fun disableMfaTotp(userAccount: UserAccount): UserAccount {
     userAccount.totpKey = null
     userAccount.totpLastUsedTimeStep = null
-    // note: if support for more MFA methods is added, this should be only done if no other MFA method is enabled
-    userAccount.mfaRecoveryCodes = emptyList()
     revokeSessionsAndOAuthGrants(userAccount)
+    if (userAccount.isMfaEnabled) {
+      return userAccountRepository.save(userAccount)
+    }
+    userAccount.mfaRecoveryCodes = emptyList()
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_DISABLED)
     return savedUser
+  }
+
+  /**
+   * @return newly generated recovery codes when the passkey turned MFA on and the user had none, otherwise null
+   */
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
+  fun onPasskeyAdded(userAccount: UserAccount): List<String>? {
+    val mfaWasEnabled = userAccount.isMfaEnabled
+    userAccount.hasPasskeys = true
+    if (mfaWasEnabled) {
+      userAccountRepository.save(userAccount)
+      notifySelf(userAccount, NotificationType.PASSKEY_ADDED)
+      return null
+    }
+    val newRecoveryCodes = mfaService.generateRecoveryCodes().takeIf { userAccount.mfaRecoveryCodes.isEmpty() }
+    newRecoveryCodes?.let { userAccount.mfaRecoveryCodes = it }
+    revokeSessionsAndOAuthGrants(userAccount)
+    userAccountRepository.save(userAccount)
+    notifySelf(userAccount, NotificationType.MFA_ENABLED)
+    return newRecoveryCodes
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
+  fun onPasskeyRemoved(
+    userAccount: UserAccount,
+    remainingPasskeys: Long,
+  ) {
+    userAccount.hasPasskeys = remainingPasskeys > 0
+    if (userAccount.isMfaEnabled) {
+      userAccountRepository.save(userAccount)
+      return
+    }
+    userAccount.mfaRecoveryCodes = emptyList()
+    revokeSessionsAndOAuthGrants(userAccount)
+    userAccountRepository.save(userAccount)
+    notifySelf(userAccount, NotificationType.MFA_DISABLED)
   }
 
   private fun notifySelf(

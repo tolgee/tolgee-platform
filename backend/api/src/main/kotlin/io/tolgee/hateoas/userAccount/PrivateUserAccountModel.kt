@@ -1,5 +1,6 @@
 package io.tolgee.hateoas.userAccount
 
+import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.Avatar
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProfileVisibility
@@ -14,7 +15,10 @@ data class PrivateUserAccountModel(
   var name: String?,
   val domain: String?,
   var emailAwaitingVerification: String?,
+  @Schema(description = "Whether any multi-factor authentication method (TOTP or a passkey) is enabled")
   var mfaEnabled: Boolean,
+  val totpEnabled: Boolean,
+  val hasPasskeys: Boolean,
   var avatar: Avatar?,
   var accountType: UserAccount.AccountType,
   var thirdPartyAuthType: ThirdPartyAuthType?,

@@ -61,6 +61,10 @@ data class UserAccount(
   @Column(name = "totp_key", columnDefinition = "bytea")
   override var totpKey: ByteArray? = null
 
+  @Column(name = "has_passkeys", nullable = false)
+  @ColumnDefault("false")
+  override var hasPasskeys: Boolean = false
+
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null
 

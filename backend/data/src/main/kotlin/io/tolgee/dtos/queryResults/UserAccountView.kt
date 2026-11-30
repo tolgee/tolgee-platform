@@ -16,6 +16,7 @@ class UserAccountView(
   val role: UserAccount.Role?,
   override var isInitialUser: Boolean,
   override val totpKey: ByteArray?,
+  override val hasPasskeys: Boolean,
   val profileVisibility: ProfileVisibility,
 ) : IUserAccount {
   companion object {
@@ -31,6 +32,7 @@ class UserAccountView(
         role = entity.role ?: UserAccount.Role.USER,
         isInitialUser = entity.isInitialUser,
         totpKey = entity.totpKey,
+        hasPasskeys = entity.hasPasskeys,
         profileVisibility = entity.profileVisibility,
       )
     }

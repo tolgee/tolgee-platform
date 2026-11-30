@@ -286,7 +286,7 @@ class V2UserController(
   ): ResponseEntity<JwtAuthenticationResponse> {
     val entity = authenticationFacade.authenticatedUserEntity
     if (entity.isMfaEnabled) {
-      mfaService.checkMfa(entity, req.otp)
+      mfaService.checkMfa(entity, req.otp, req.passkey)
     } else {
       if (req.password.isNullOrBlank()) {
         throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)

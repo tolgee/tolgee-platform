@@ -1,6 +1,7 @@
 package io.tolgee.hateoas.userAccount
 
 import io.tolgee.api.isMfaEnabled
+import io.tolgee.api.isTotpEnabled
 import io.tolgee.api.v2.controllers.V2UserController
 import io.tolgee.dtos.queryResults.UserAccountView
 import io.tolgee.model.UserAccount
@@ -25,6 +26,8 @@ class PrivateUserAccountModelAssembler(
       domain = view.domain,
       emailAwaitingVerification = view.emailAwaitingVerification,
       mfaEnabled = view.isMfaEnabled,
+      totpEnabled = view.isTotpEnabled,
+      hasPasskeys = view.hasPasskeys,
       avatar = avatar,
       accountType = view.accountType ?: UserAccount.AccountType.LOCAL,
       thirdPartyAuthType = view.thirdPartyAuthType,

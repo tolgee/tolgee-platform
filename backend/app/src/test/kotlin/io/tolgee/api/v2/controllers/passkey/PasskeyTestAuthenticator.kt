@@ -1,0 +1,69 @@
+package io.tolgee.api.v2.controllers.passkey
+
+import com.webauthn4j.converter.util.ObjectConverter
+import com.webauthn4j.data.PublicKeyCredentialCreationOptions
+import com.webauthn4j.data.PublicKeyCredentialRequestOptions
+import com.webauthn4j.data.client.Origin
+import com.webauthn4j.test.authenticator.webauthn.PackedAuthenticator
+import com.webauthn4j.test.authenticator.webauthn.WebAuthnAuthenticatorAdaptor
+import com.webauthn4j.test.client.ClientPlatform
+import java.util.Base64
+
+/**
+ * Plays the browser + authenticator side of a WebAuthn ceremony and produces the same JSON
+ * that `PublicKeyCredential.toJSON()` produces in a browser.
+ */
+class PasskeyTestAuthenticator(
+  origin: String = DEFAULT_ORIGIN,
+) {
+  private val objectConverter = ObjectConverter()
+  val authenticator = PackedAuthenticator()
+  val clientPlatform = ClientPlatform(Origin(origin), WebAuthnAuthenticatorAdaptor(authenticator))
+
+  fun create(optionsJson: String): Map<String, Any?> {
+    val options =
+      objectConverter.jsonConverter.readValue(optionsJson, PublicKeyCredentialCreationOptions::class.java)!!
+    val credential = clientPlatform.create(options)
+    val id = credential.rawId.toBase64Url()
+    return mapOf(
+      "id" to id,
+      "rawId" to id,
+      "type" to "public-key",
+      "authenticatorAttachment" to "platform",
+      "clientExtensionResults" to emptyMap<String, Any>(),
+      "response" to
+        mapOf(
+          "clientDataJSON" to credential.response!!.clientDataJSON.toBase64Url(),
+          "attestationObject" to credential.response!!.attestationObject.toBase64Url(),
+          "transports" to listOf("internal", "hybrid"),
+        ),
+    )
+  }
+
+  fun get(optionsJson: String): Map<String, Any?> {
+    val options =
+      objectConverter.jsonConverter.readValue(optionsJson, PublicKeyCredentialRequestOptions::class.java)!!
+    val credential = clientPlatform.get(options)
+    val id = credential.rawId.toBase64Url()
+    val response = credential.response!!
+    return mapOf(
+      "id" to id,
+      "rawId" to id,
+      "type" to "public-key",
+      "clientExtensionResults" to emptyMap<String, Any>(),
+      "response" to
+        mapOf(
+          "clientDataJSON" to response.clientDataJSON.toBase64Url(),
+          "authenticatorData" to response.authenticatorData.toBase64Url(),
+          "signature" to response.signature.toBase64Url(),
+          "userHandle" to response.userHandle?.toBase64Url(),
+        ),
+    )
+  }
+
+  private fun ByteArray.toBase64Url(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(this)
+
+  companion object {
+    const val DEFAULT_ORIGIN = "https://dummy-url.com"
+  }
+}

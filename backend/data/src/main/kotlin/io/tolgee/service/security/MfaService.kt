@@ -2,6 +2,7 @@ package io.tolgee.service.security
 
 import com.eatthepath.otp.TimeBasedOneTimePasswordGenerator
 import io.tolgee.api.isMfaEnabled
+import io.tolgee.api.isTotpEnabled
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.KeyGenerator
 import io.tolgee.configuration.SecurityConfiguration
@@ -9,11 +10,14 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.request.UserMfaRecoveryRequestDto
 import io.tolgee.dtos.request.UserTotpDisableRequestDto
 import io.tolgee.dtos.request.UserTotpEnableRequestDto
+import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
+import io.tolgee.service.security.passkey.PasskeyService
 import org.apache.commons.codec.binary.Base32
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
@@ -25,6 +29,8 @@ class MfaService(
   private val userCredentialsService: UserCredentialsService,
   private val keyGenerator: KeyGenerator,
   private val currentDateProvider: CurrentDateProvider,
+  @Lazy
+  private val passkeyService: PasskeyService,
 ) {
   private val base32 = Base32()
 
@@ -34,7 +40,7 @@ class MfaService(
   ) {
     requireCredentials(user, dto.password)
 
-    if (user.isMfaEnabled) {
+    if (user.isTotpEnabled) {
       throw BadRequestException(Message.MFA_ENABLED)
     }
 
@@ -48,7 +54,7 @@ class MfaService(
   ) {
     requireCredentials(user, dto.password)
 
-    if (!hasMfaEnabled(user)) {
+    if (!user.isTotpEnabled) {
       throw BadRequestException(Message.MFA_NOT_ENABLED)
     }
 
@@ -65,15 +71,16 @@ class MfaService(
       throw BadRequestException(Message.MFA_NOT_ENABLED)
     }
 
-    val codes =
-      List(10) {
-        val key = keyGenerator.generate()
-        "${key.substring(0, 4)}-${key.substring(4, 8)}-${key.substring(8, 12)}-${key.substring(12, 16)}"
-      }
-
+    val codes = generateRecoveryCodes()
     userAccountService.setMfaRecoveryCodes(user, codes)
     return codes
   }
+
+  fun generateRecoveryCodes(): List<String> =
+    List(10) {
+      val key = keyGenerator.generate()
+      "${key.substring(0, 4)}-${key.substring(4, 8)}-${key.substring(8, 12)}-${key.substring(12, 16)}"
+    }
 
   private fun requireCredentials(
     user: UserAccount,
@@ -88,19 +95,25 @@ class MfaService(
   }
 
   fun hasMfaEnabled(user: UserAccount): Boolean {
-    return mfaEnabled(user.totpKey)
+    return user.isMfaEnabled
   }
 
   fun checkMfa(
     user: UserAccount,
     otp: String?,
+    passkey: PasskeyAssertionDto? = null,
   ) {
     if (!user.isMfaEnabled) {
       return
     }
 
+    if (passkey != null) {
+      passkeyService.verifyAssertion(user, passkey)
+      return
+    }
+
     if (otp.isNullOrEmpty()) {
-      throw AuthenticationException(Message.MFA_ENABLED)
+      throw AuthenticationException(Message.MFA_ENABLED, availableMethods(user))
     }
 
     if (otp.length == totpGenerator.passwordLength) {
@@ -108,6 +121,17 @@ class MfaService(
     } else {
       userAccountService.consumeMfaRecoveryCode(user, otp)
     }
+  }
+
+  /**
+   * Sent as params of the `mfa_enabled` error, which is only thrown after the password was verified.
+   * Recovery codes are always accepted and are not listed.
+   */
+  fun availableMethods(user: UserAccount): List<String> {
+    val methods = mutableListOf<String>()
+    if (user.isTotpEnabled) methods.add(METHOD_TOTP)
+    if (user.hasPasskeys && passkeyService.isAvailable) methods.add(METHOD_PASSKEY)
+    return methods
   }
 
   /**
@@ -182,6 +206,9 @@ class MfaService(
   }
 
   companion object {
+    const val METHOD_TOTP = "totp"
+    const val METHOD_PASSKEY = "passkey"
+
     fun mfaEnabled(totpKeyOrNull: ByteArray?): Boolean {
       return totpKeyOrNull?.isNotEmpty() == true
     }

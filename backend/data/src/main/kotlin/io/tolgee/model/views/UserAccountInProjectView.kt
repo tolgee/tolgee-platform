@@ -11,5 +11,6 @@ interface UserAccountInProjectView : IMfa {
   val organizationRole: OrganizationRoleType?
   val directPermission: Permission?
   override val totpKey: ByteArray?
+  override val hasPasskeys: Boolean
   val avatarHash: String?
 }

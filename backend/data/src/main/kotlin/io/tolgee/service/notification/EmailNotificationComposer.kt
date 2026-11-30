@@ -24,6 +24,7 @@ class EmailNotificationComposer(
 
       NotificationType.MFA_ENABLED,
       NotificationType.MFA_DISABLED,
+      NotificationType.PASSKEY_ADDED,
       -> mfaEmailComposer
 
       NotificationType.PASSWORD_CHANGED,
