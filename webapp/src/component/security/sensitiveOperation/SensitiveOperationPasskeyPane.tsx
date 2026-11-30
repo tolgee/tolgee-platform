@@ -1,22 +1,25 @@
 import { Alert, Box, Button, Link } from '@mui/material';
+import { LoadingButton } from '@mui/lab';
 import { T } from '@tolgee/react';
-import { Passcode } from '@untitled-ui/icons-react';
+import { Fingerprint01 } from '@untitled-ui/icons-react';
 
-import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useLoadingRegister } from 'tg.component/GlobalLoading';
-import { PasskeyFailureMessage } from 'tg.component/security/passkeys/PasskeyFailureMessage';
+import {
+  PasskeyFailureMessage,
+  passkeyFailureSeverity,
+} from 'tg.component/security/passkeys/PasskeyFailureMessage';
 import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 type Props = {
-  totpEnabled: boolean;
+  mfaEnabled: boolean;
   onSuccess: (accessToken: string) => void;
   onUseCode: () => void;
   onCancel: () => void;
 };
 
 export const SensitiveOperationPasskeyPane = ({
-  totpEnabled,
+  mfaEnabled,
   onSuccess,
   onUseCode,
   onCancel,
@@ -60,7 +63,10 @@ export const SensitiveOperationPasskeyPane = ({
   return (
     <Box display="flex" flexDirection="column" gap={2} mt={2}>
       {failure && (
-        <Alert severity="error" data-cy="sensitive-dialog-passkey-error">
+        <Alert
+          severity={passkeyFailureSeverity(failure)}
+          data-cy="sensitive-dialog-passkey-error"
+        >
           <PasskeyFailureMessage failure={failure} />
         </Alert>
       )}
@@ -68,7 +74,8 @@ export const SensitiveOperationPasskeyPane = ({
         variant="contained"
         color="primary"
         loading={pending}
-        startIcon={<Passcode width={20} height={20} />}
+        loadingPosition="start"
+        startIcon={<Fingerprint01 width={20} height={20} />}
         onClick={() => start()}
         data-cy="sensitive-dialog-passkey-button"
       >
@@ -87,15 +94,15 @@ export const SensitiveOperationPasskeyPane = ({
           onClick={() => leave(onUseCode)}
           data-cy="sensitive-dialog-use-code"
         >
-          {totpEnabled ? (
+          {mfaEnabled ? (
             <T
-              keyName="passkey-use-code-instead"
-              defaultValue="Use a 2FA code or recovery code instead"
+              keyName="sensitive-dialog-use-2fa-code-instead"
+              defaultValue="Use a 2FA code instead"
             />
           ) : (
             <T
-              keyName="passkey-use-recovery-code-instead"
-              defaultValue="Use a recovery code instead"
+              keyName="sensitive-dialog-use-password-instead"
+              defaultValue="Use your password instead"
             />
           )}
         </Link>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Box, styled, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, styled, Tooltip, Typography } from '@mui/material';
+import { LoadingButton } from '@mui/lab';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
@@ -7,19 +8,19 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useIsEmailVerified, useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { messageService } from 'tg.service/MessageService';
-import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import {
   createPasskeyCredential,
   isWebAuthnSupported,
 } from 'tg.component/security/passkeys/webauthn';
 import {
+  PasskeyFailure,
   PasskeyFailureMessage,
+  passkeyFailureSeverity,
   toPasskeyFailure,
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
-
 import { usePrefetchedChallenge } from 'tg.component/security/passkeys/usePrefetchedChallenge';
-import { MfaRecoveryCodesDialog } from 'tg.views/userSettings/accountSecurity/MfaRecoveryCodesDialog';
+import { currentPasskeyDevice } from 'tg.component/security/passkeys/passkeyDevice';
 import { PasskeyItem } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyItem';
 import { PasskeyRenameDialog } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyRenameDialog';
 
@@ -36,15 +37,11 @@ const StyledList = styled('div')`
 export const PasskeysSettings = () => {
   const user = useUser();
   const isEmailVerified = useIsEmailVerified();
-  const { handleAfterLogin } = useGlobalActions();
+  const { refetchInitialData } = useGlobalActions();
   const { t } = useTranslate();
   const [adding, setAdding] = useState(false);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
-  const [renaming, setRenaming] = useState<{
-    passkey: PasskeyModel;
-    isNew: boolean;
-  }>();
-  const [addedPasskey, setAddedPasskey] = useState<PasskeyModel>();
+  const [failure, setFailure] = useState<PasskeyFailure>();
+  const [renaming, setRenaming] = useState<PasskeyModel>();
   const supported = isWebAuthnSupported();
 
   const passkeysLoadable = useApiQuery({
@@ -52,82 +49,89 @@ export const PasskeysSettings = () => {
     method: 'get',
   });
 
-  const registrationOptionsLoadable = useApiMutation({
-    url: '/v2/user/passkeys/registration-options',
-    method: 'post',
-  });
-
-  const prefetchOptionsLoadable = useApiMutation({
+  const optionsLoadable = useApiMutation({
     url: '/v2/user/passkeys/registration-options',
     method: 'post',
     fetchOptions: {
       disableAutoErrorHandle: true,
-      disableSuperTokenPrompt: true,
     },
   });
 
   const registrationChallenge = usePrefetchedChallenge(
-    () => prefetchOptionsLoadable.mutateAsync({}),
+    () => optionsLoadable.mutateAsync({}),
     supported && isEmailVerified
   );
 
   const registerLoadable = useApiMutation({
     url: '/v2/user/passkeys',
     method: 'post',
+    fetchOptions: {
+      disableAutoErrorHandle: true,
+    },
   });
 
   const passkeys = passkeysLoadable.data?._embedded?.passkeys ?? [];
 
+  function defaultName() {
+    const device = currentPasskeyDevice();
+    if (!device) return undefined;
+    if (!device.os) return device.browser;
+    return t('passkey-default-name', '{browser} on {os}', {
+      browser: device.browser,
+      os: device.os,
+    });
+  }
+
   function addPasskey() {
+    if (adding) return;
+    setFailure(undefined);
     const prefetched = registrationChallenge.fresh();
     if (prefetched) {
-      register(prefetched, true);
+      register(prefetched);
       return;
     }
     setAdding(true);
-    registrationOptionsLoadable
-      .mutateAsync({})
-      .then((fetched) => register(fetched, false), onAddFailed);
+    registrationChallenge.obtain().then(
+      () => {
+        setAdding(false);
+        setFailure({ kind: 'click-again' });
+      },
+      (e) => {
+        setAdding(false);
+        setFailure(toPasskeyFailure(e));
+      }
+    );
   }
 
-  async function register(
-    { challengeId, options }: PasskeyRegistrationOptions,
-    wasPrefetched: boolean
-  ) {
+  async function register({
+    challengeId,
+    options,
+  }: PasskeyRegistrationOptions) {
     setAdding(true);
-    let submitted = false;
+    let credential: Awaited<ReturnType<typeof createPasskeyCredential>>;
     try {
-      const credential = await createPasskeyCredential(options);
-      submitted = true;
-      const result = await registerLoadable.mutateAsync({
-        content: { 'application/json': { challengeId, credential } },
+      credential = await createPasskeyCredential(options);
+    } catch (e) {
+      setAdding(false);
+      setFailure(toPasskeyFailure(e));
+      return;
+    }
+    registrationChallenge.discard();
+    try {
+      await registerLoadable.mutateAsync({
+        content: {
+          'application/json': { challengeId, credential, name: defaultName() },
+        },
       });
-      await handleAfterLogin({ accessToken: result.accessToken });
-      passkeysLoadable.refetch();
+      await Promise.all([passkeysLoadable.refetch(), refetchInitialData()]);
       messageService.success(
         <T keyName="passkey-added-success" defaultValue="Passkey added" />
       );
-      if (result.recoveryCodes) {
-        setAddedPasskey(result.passkey);
-        setRecoveryCodes(result.recoveryCodes);
-      } else {
-        setRenaming({ passkey: result.passkey, isNew: true });
-      }
     } catch (e) {
-      onAddFailed(e);
+      setFailure(toPasskeyFailure(e));
     } finally {
-      if (submitted || !wasPrefetched) {
-        registrationChallenge.refetch().catch(() => {});
-      }
+      registrationChallenge.refetch().catch(() => {});
       setAdding(false);
-    }
-  }
-
-  function onAddFailed(e: unknown) {
-    setAdding(false);
-    const failure = toPasskeyFailure(e);
-    if (failure && failure.kind !== 'api') {
-      messageService.error(<PasskeyFailureMessage failure={failure} />);
     }
   }
 
@@ -161,7 +165,7 @@ export const PasskeysSettings = () => {
         <Typography>
           <T
             keyName="account-security-passkeys-description"
-            defaultValue="Sign in and confirm sensitive actions with your fingerprint, face or device screen lock instead of a code."
+            defaultValue="Sign in with your fingerprint, face or device screen lock instead of your password and 2FA code."
           />
         </Typography>
         {isEmailVerified && (
@@ -182,6 +186,16 @@ export const PasskeysSettings = () => {
         )}
       </Box>
 
+      {failure && !adding && (
+        <Alert
+          severity={passkeyFailureSeverity(failure)}
+          sx={{ mt: 2 }}
+          data-cy="passkey-add-error"
+        >
+          <PasskeyFailureMessage failure={failure} />
+        </Alert>
+      )}
+
       {passkeysLoadable.isLoading ? (
         <BoxLoading />
       ) : (
@@ -191,9 +205,11 @@ export const PasskeysSettings = () => {
               <PasskeyItem
                 key={passkey.id}
                 passkey={passkey}
-                isLastMfaMethod={passkeys.length === 1 && !user.totpEnabled}
-                onRename={() => setRenaming({ passkey, isNew: false })}
-                onDeleted={() => passkeysLoadable.refetch()}
+                onRename={() => setRenaming(passkey)}
+                onDeleted={() => {
+                  passkeysLoadable.refetch();
+                  refetchInitialData();
+                }}
               />
             ))}
           </StyledList>
@@ -202,21 +218,8 @@ export const PasskeysSettings = () => {
 
       {renaming && (
         <PasskeyRenameDialog
-          passkey={renaming.passkey}
-          isNew={renaming.isNew}
+          passkey={renaming}
           onClose={() => setRenaming(undefined)}
-        />
-      )}
-      {recoveryCodes && (
-        <MfaRecoveryCodesDialog
-          codes={recoveryCodes}
-          onClose={() => {
-            setRecoveryCodes(undefined);
-            if (addedPasskey) {
-              setRenaming({ passkey: addedPasskey, isNew: true });
-              setAddedPasskey(undefined);
-            }
-          }}
         />
       )}
     </Box>

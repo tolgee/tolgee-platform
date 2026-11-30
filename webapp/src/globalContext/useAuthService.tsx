@@ -16,6 +16,7 @@ import { useInitialDataService } from './useInitialDataService';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { messageService } from 'tg.service/MessageService';
 import { useLocalStorageState } from 'tg.hooks/useLocalStorageState';
+import { PasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 type LoginRequest = components['schemas']['LoginRequest'];
 type JwtAuthenticationResponse =
@@ -45,6 +46,17 @@ export const useAuthService = (
 ) => {
   const loginLoadable = useApiMutation({
     url: '/api/public/generatetoken',
+    method: 'post',
+    fetchOptions: {
+      disableAuthRedirect: true,
+      disableErrorNotification: true,
+      disable404Redirect: true,
+      disableAutoErrorHandle: true,
+    },
+  });
+
+  const passkeyLoginLoadable = useApiMutation({
+    url: '/api/public/passkey/login',
     method: 'post',
     fetchOptions: {
       disableAuthRedirect: true,
@@ -244,6 +256,7 @@ export const useAuthService = (
     adminToken,
     superTokenNeeded: superTokenAfter.length > 0,
     loginLoadable,
+    passkeyLoginLoadable,
     signupLoadable,
     authorizeOAuthLoadable,
     redirectSsoUrlLoadable,
@@ -275,6 +288,21 @@ export const useAuthService = (
         }
       );
       response.accessToken;
+      await handleAfterLogin(response!);
+    },
+    async loginWithPasskey(request: PasskeyAssertion) {
+      const response = await passkeyLoginLoadable.mutateAsync(
+        {
+          content: { 'application/json': request },
+        },
+        {
+          onError: (error) => {
+            if (error.code === 'use_sso_for_authentication_instead') {
+              loginRedirectSso(error.params?.[0]);
+            }
+          },
+        }
+      );
       await handleAfterLogin(response!);
     },
     async loginWithOAuthCode(type: string, code: string, domain?: string) {

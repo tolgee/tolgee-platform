@@ -13,17 +13,22 @@ import {
 import { useReportOnce } from 'tg.hooks/useReportEvent';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 
-import { LoginCredentialsForm } from 'tg.component/security/Login/LoginCredentialsForm';
-import { LoginSecondFactor } from 'tg.component/security/Login/LoginSecondFactor';
-import { LoginMoreInfo } from 'tg.component/security/Login/LoginMoreInfo';
+import { LoginCredentialsForm } from './LoginCredentialsForm';
+import { LoginTotpForm } from './LoginTotpForm';
+import { LoginMoreInfo } from './LoginMoreInfo';
 import { useRegistrationAllowed } from 'tg.globalContext/helpers';
+import { usePasskeyLogin } from 'tg.component/security/Login/usePasskeyLogin';
+import {
+  PasskeyFailureMessage,
+  passkeyFailureSeverity,
+} from 'tg.component/security/passkeys/PasskeyFailureMessage';
 
 export const LoginView: FunctionComponent<
   React.PropsWithChildren<unknown>
 > = () => {
   const { t } = useTranslate();
   const credentialsRef = useRef({ username: '', password: '' });
-  const [mfaMethods, setMfaMethods] = useState<string[]>();
+  const [mfaRequired, setMfaRequired] = useState(false);
 
   const error = useGlobalContext(
     (c) =>
@@ -34,6 +39,7 @@ export const LoginView: FunctionComponent<
   const isLoading = useGlobalContext(
     (c) =>
       c.auth.loginLoadable.isLoading ||
+      c.auth.passkeyLoginLoadable.isLoading ||
       c.auth.authorizeOAuthLoadable.isLoading ||
       c.auth.redirectSsoUrlLoadable.isLoading
   );
@@ -42,15 +48,16 @@ export const LoginView: FunctionComponent<
 
   const registrationAllowed = useRegistrationAllowed();
 
+  const passkeyLogin = usePasskeyLogin();
+
   useReportOnce('LOGIN_PAGE_OPENED');
 
-  if (mfaMethods) {
+  if (mfaRequired) {
     return (
-      <LoginSecondFactor
-        methods={mfaMethods}
+      <LoginTotpForm
         credentialsRef={credentialsRef}
         onMfaCancel={() => {
-          setMfaMethods(undefined);
+          setMfaRequired(false);
           credentialsRef.current!.password = '';
         }}
       />
@@ -74,18 +81,28 @@ export const LoginView: FunctionComponent<
           ) : undefined
         }
         alerts={
-          error?.code &&
-          error.code !== 'mfa_enabled' &&
-          !isLoading && (
-            <Alert severity="error">
-              <TranslatedError code={error.code} />
+          passkeyLogin.failure && !passkeyLogin.pending ? (
+            <Alert
+              severity={passkeyFailureSeverity(passkeyLogin.failure)}
+              data-cy="login-passkey-error"
+            >
+              <PasskeyFailureMessage failure={passkeyLogin.failure} />
             </Alert>
+          ) : (
+            error?.code &&
+            error.code !== 'mfa_enabled' &&
+            !isLoading && (
+              <Alert severity="error">
+                <TranslatedError code={error.code} />
+              </Alert>
+            )
           )
         }
         primaryContent={
           <LoginCredentialsForm
             credentialsRef={credentialsRef}
-            onMfaEnabled={(methods) => setMfaMethods(methods)}
+            onMfaEnabled={() => setMfaRequired(true)}
+            passkey={passkeyLogin.available ? passkeyLogin : undefined}
           />
         }
         secondaryContent={<LoginMoreInfo />}

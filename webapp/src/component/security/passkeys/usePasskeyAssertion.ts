@@ -25,39 +25,59 @@ type Props = {
   fetchOptions: () => Promise<PasskeyChallenge>;
   submit: (assertion: PasskeyAssertion) => Promise<unknown>;
   startAutomatically?: boolean;
+  enabled?: boolean;
+  onBeforeRequest?: () => void;
+  onSettled?: (succeeded: boolean) => void;
 };
 
-type StartOptions = {
-  silent?: boolean;
-};
+type Attempt = { silent: boolean; direct: boolean };
 
 export function usePasskeyAssertion({
   fetchOptions,
   submit,
   startAutomatically,
+  enabled = true,
+  onBeforeRequest,
+  onSettled,
 }: Props) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<PasskeyFailure>();
   const abortRef = useRef<AbortController>();
-  const challenge = usePrefetchedChallenge(fetchOptions);
+  const challenge = usePrefetchedChallenge(fetchOptions, enabled);
 
   useEffect(() => {
-    if (startAutomatically) {
-      start({ silent: true });
+    if (startAutomatically && enabled) {
+      startAutomatic();
     }
     return abort;
   }, []);
 
-  function start({ silent = false }: StartOptions = {}) {
+  function start() {
+    if (!enabled) return;
     const prefetched = challenge.fresh();
     if (prefetched) {
-      requestAssertion(prefetched, silent);
+      requestAssertion(prefetched, { silent: false, direct: true });
       return;
     }
-    beginAttempt();
+    const controller = beginAttempt();
     challenge.obtain().then(
-      (fetched) => requestAssertion(fetched, silent),
-      (e) => endAttempt(e, silent)
+      () => {
+        if (abortRef.current !== controller) return;
+        finishAttempt(controller);
+        setFailure({ kind: 'click-again' });
+      },
+      (e) => failAttempt(e, { silent: false, direct: true }, controller)
+    );
+  }
+
+  function startAutomatic() {
+    const controller = beginAttempt();
+    challenge.obtain().then(
+      (fetched) => {
+        if (abortRef.current !== controller) return;
+        requestAssertion(fetched, { silent: true, direct: false });
+      },
+      (e) => failAttempt(e, { silent: true, direct: false }, controller)
     );
   }
 
@@ -69,8 +89,9 @@ export function usePasskeyAssertion({
 
   async function requestAssertion(
     passkeyChallenge: PasskeyChallenge,
-    silent: boolean
+    attempt: Attempt
   ) {
+    onBeforeRequest?.();
     const controller = beginAttempt();
     let submitted = false;
     try {
@@ -79,15 +100,19 @@ export function usePasskeyAssertion({
         controller.signal
       );
       submitted = true;
-      await submit({ challengeId: passkeyChallenge.challengeId, credential });
       challenge.discard();
-      endAttempt(undefined, silent, controller);
+      await submit({ challengeId: passkeyChallenge.challengeId, credential });
+      if (finishAttempt(controller)) {
+        onSettled?.(true);
+      }
     } catch (e) {
       if (controller.signal.aborted) return;
       if (submitted) {
         challenge.refetch().catch(() => {});
       }
-      endAttempt(e, silent, controller);
+      if (failAttempt(e, attempt, controller)) {
+        onSettled?.(false);
+      }
     }
   }
 
@@ -100,19 +125,41 @@ export function usePasskeyAssertion({
     return controller;
   }
 
-  function endAttempt(
-    error: unknown,
-    silent: boolean,
-    controller = abortRef.current
-  ) {
-    if (abortRef.current !== controller) return;
+  function finishAttempt(controller: AbortController) {
+    if (abortRef.current !== controller) return false;
     abortRef.current = undefined;
     setPending(false);
-    if (error === undefined) return;
-    const result = toPasskeyFailure(error);
-    if (silent && result?.kind !== 'api') return;
-    setFailure(result);
+    return true;
   }
 
-  return { pending, failure, start, abort };
+  function failAttempt(
+    error: unknown,
+    { silent, direct }: Attempt,
+    controller: AbortController
+  ) {
+    if (!finishAttempt(controller)) return false;
+    const result = toPasskeyFailure(error, direct);
+    if (!silent || result?.kind === 'api') {
+      setFailure(result);
+    }
+    return true;
+  }
+
+  function reportFailure(error: unknown) {
+    setFailure(toPasskeyFailure(error));
+  }
+
+  function clearFailure() {
+    setFailure(undefined);
+  }
+
+  return {
+    pending,
+    failure,
+    start,
+    abort,
+    reportFailure,
+    clearFailure,
+    challenge,
+  };
 }

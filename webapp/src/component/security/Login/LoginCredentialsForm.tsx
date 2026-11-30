@@ -9,7 +9,8 @@ import {
 import Box from '@mui/material/Box';
 import { T } from '@tolgee/react';
 import { Link } from 'react-router-dom';
-import { Key02 } from '@untitled-ui/icons-react';
+import { Fingerprint01, Key02 } from '@untitled-ui/icons-react';
+import { LoadingButton as PendingButton } from '@mui/lab';
 
 import { LINKS } from 'tg.constants/links';
 import { useConfig } from 'tg.globalContext/helpers';
@@ -22,7 +23,6 @@ import {
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
 import { ApiError } from 'tg.service/http/ApiError';
-import { Credentials } from 'tg.component/security/Login/Credentials';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -31,9 +31,15 @@ const StyledInputFields = styled('div')`
   padding-bottom: 32px;
 `;
 
+type Credentials = { username: string; password: string };
 type LoginViewCredentialsProps = {
   credentialsRef: RefObject<Credentials>;
-  onMfaEnabled: (methods: string[]) => void;
+  onMfaEnabled: () => void;
+  passkey?: {
+    pending: boolean;
+    conditionalAvailable: boolean;
+    start: () => void;
+  };
 };
 
 export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
@@ -53,6 +59,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
   const hasNonNativeAuthMethods =
     oAuthServices.length > 0 || organizationsSsoEnabled || globalSsoEnabled;
   const noLoginMethods = !nativeEnabled && !hasNonNativeAuthMethods;
+  const passkey = props.passkey;
 
   const customLogoUrl = remoteConfig.authMethods?.ssoGlobal.customLogoUrl;
   const customLoginText = remoteConfig.authMethods?.ssoGlobal.customLoginText;
@@ -123,8 +130,27 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
               </Box>
             )}
 
-            {nativeEnabled && hasNonNativeAuthMethods && (
+            {nativeEnabled && (hasNonNativeAuthMethods || passkey) && (
               <Box height="0px" mt={5} />
+            )}
+
+            {passkey && (
+              <PendingButton
+                loading={passkey.pending}
+                loadingPosition="end"
+                size="medium"
+                endIcon={<Fingerprint01 />}
+                variant="outlined"
+                style={{ marginBottom: '0.5rem' }}
+                color="inherit"
+                onClick={passkey.start}
+                data-cy="login-passkey-button"
+              >
+                <T
+                  keyName="login-passkey-button"
+                  defaultValue="Sign in with a passkey"
+                />
+              </PendingButton>
             )}
 
             {(organizationsSsoEnabled || globalSsoEnabled) && (
@@ -186,9 +212,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
           props.credentialsRef.current!.password = data.password;
           login(data).catch((e: ApiError) => {
             if (e.code === 'mfa_enabled') {
-              props.onMfaEnabled(
-                Array.isArray(e.params) ? (e.params as string[]) : []
-              );
+              props.onMfaEnabled();
             }
           });
         }
@@ -200,7 +224,11 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
             name="username"
             label={<T keyName="login_email_label" />}
             minHeight={false}
-            autoComplete="username email"
+            autoComplete={
+              passkey?.conditionalAvailable
+                ? 'username webauthn'
+                : 'username email'
+            }
           />
           <TextField
             name="password"

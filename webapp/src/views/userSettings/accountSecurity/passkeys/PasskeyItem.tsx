@@ -1,15 +1,22 @@
 import { Box, Chip, IconButton, styled, Tooltip } from '@mui/material';
-import { Edit02, Passcode, Trash01 } from '@untitled-ui/icons-react';
+import { Edit02, Key01, Trash01 } from '@untitled-ui/icons-react';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { useDateFormatter } from 'tg.hooks/useLocale';
 import { confirmation } from 'tg.hooks/confirmation';
 import { messageService } from 'tg.service/MessageService';
 
 type PasskeyModel = components['schemas']['PasskeyModel'];
+
+const StyledRenameButton = styled(IconButton)`
+  opacity: 0;
+  transition: opacity 0.1s;
+  @media (hover: none) {
+    opacity: 1;
+  }
+`;
 
 const StyledItem = styled('div')`
   display: flex;
@@ -19,9 +26,13 @@ const StyledItem = styled('div')`
   & + & {
     border-top: 1px solid ${({ theme }) => theme.palette.divider};
   }
+  &:hover .passkey-rename,
+  &:focus-within .passkey-rename {
+    opacity: 1;
+  }
 `;
 
-const StyledIcon = styled(Passcode)`
+const StyledIcon = styled(Key01)`
   color: ${({ theme }) => theme.palette.text.secondary};
   flex-shrink: 0;
 `;
@@ -33,20 +44,13 @@ const StyledDetails = styled('div')`
 
 type Props = {
   passkey: PasskeyModel;
-  isLastMfaMethod: boolean;
   onRename: () => void;
   onDeleted: () => void;
 };
 
-export const PasskeyItem = ({
-  passkey,
-  isLastMfaMethod,
-  onRename,
-  onDeleted,
-}: Props) => {
+export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
   const { t } = useTranslate();
   const formatDate = useDateFormatter();
-  const { handleAfterLogin } = useGlobalActions();
 
   const deleteLoadable = useApiMutation({
     url: '/v2/user/passkeys/{id}',
@@ -63,18 +67,16 @@ export const PasskeyItem = ({
   function handleDelete() {
     confirmation({
       title: (
-        <T keyName="passkey-delete-title" defaultValue="Delete passkey?" />
-      ),
-      message: isLastMfaMethod ? (
         <T
-          keyName="passkey-delete-last-method-message"
-          defaultValue="{name} is your only two-factor method. Deleting it turns off two-factor authentication, deletes your recovery codes and signs you out on other devices."
+          keyName="passkey-delete-title"
+          defaultValue="Delete passkey “{name}”?"
           params={{ name: passkey.name }}
         />
-      ) : (
+      ),
+      message: (
         <T
           keyName="passkey-delete-message"
-          defaultValue="You will no longer be able to use {name} to sign in or confirm sensitive actions."
+          defaultValue="You will no longer be able to sign in or confirm sensitive actions with “{name}”."
           params={{ name: passkey.name }}
         />
       ),
@@ -82,7 +84,6 @@ export const PasskeyItem = ({
       onConfirm() {
         deleteLoadable
           .mutateAsync({ path: { id: passkey.id } })
-          .then((r) => handleAfterLogin(r))
           .then(onDeleted)
           .then(() =>
             messageService.success(
@@ -101,7 +102,7 @@ export const PasskeyItem = ({
     <StyledItem data-cy="passkey-item" data-cy-name={passkey.name}>
       <StyledIcon width={24} height={24} />
       <Box flexGrow={1} minWidth={0}>
-        <Box display="flex" alignItems="center" gap={1}>
+        <Box display="flex" alignItems="center" gap={0.5}>
           <Box
             data-cy="passkey-item-name"
             fontWeight={500}
@@ -111,6 +112,17 @@ export const PasskeyItem = ({
           >
             {passkey.name}
           </Box>
+          <Tooltip title={t('passkey-rename-title', 'Rename passkey')}>
+            <StyledRenameButton
+              className="passkey-rename"
+              size="small"
+              onClick={onRename}
+              data-cy="passkey-item-rename"
+              aria-label={t('passkey-rename-title', 'Rename passkey')}
+            >
+              <Edit02 width={16} height={16} />
+            </StyledRenameButton>
+          </Tooltip>
           {passkey.backedUp && (
             <Tooltip
               title={t(
@@ -122,6 +134,7 @@ export const PasskeyItem = ({
                 size="small"
                 data-cy="passkey-item-synced"
                 label={t('passkey-synced-label', 'Synced')}
+                sx={{ ml: 0.5 }}
               />
             </Tooltip>
           )}
@@ -142,16 +155,6 @@ export const PasskeyItem = ({
           )}
         </StyledDetails>
       </Box>
-      <Tooltip title={t('passkey-rename-title', 'Rename passkey')}>
-        <IconButton
-          size="small"
-          onClick={onRename}
-          data-cy="passkey-item-rename"
-          aria-label={t('passkey-rename-title', 'Rename passkey')}
-        >
-          <Edit02 width={20} height={20} />
-        </IconButton>
-      </Tooltip>
       <Tooltip title={t('passkey-delete-tooltip', 'Delete passkey')}>
         <IconButton
           size="small"

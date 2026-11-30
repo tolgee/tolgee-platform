@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 // The server keeps challenges for 5 minutes, leave a margin for the ceremony itself
-const MAX_AGE_MS = 4 * 60 * 1000;
+export const CHALLENGE_MAX_AGE_MS = 4 * 60 * 1000;
 
 type Prefetched<T> = { value: T; fetchedAt: number };
 
@@ -17,9 +17,11 @@ export function usePrefetchedChallenge<T>(
   fetchRef.current = fetchChallenge;
   const prefetchedRef = useRef<Prefetched<T>>();
   const requestRef = useRef<Promise<T>>();
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const refetch = useCallback(() => {
     prefetchedRef.current = undefined;
+    clearTimeout(refreshTimerRef.current);
     const request = fetchRef.current();
     requestRef.current = request;
     request.then(
@@ -27,6 +29,10 @@ export function usePrefetchedChallenge<T>(
         if (requestRef.current !== request) return;
         requestRef.current = undefined;
         prefetchedRef.current = { value, fetchedAt: Date.now() };
+        refreshTimerRef.current = setTimeout(
+          () => refetch().catch(() => {}),
+          CHALLENGE_MAX_AGE_MS
+        );
       },
       () => {
         if (requestRef.current !== request) return;
@@ -38,10 +44,22 @@ export function usePrefetchedChallenge<T>(
 
   const fresh = useCallback((): T | undefined => {
     const prefetched = prefetchedRef.current;
-    if (!prefetched || Date.now() - prefetched.fetchedAt >= MAX_AGE_MS) {
+    if (
+      !prefetched ||
+      Date.now() - prefetched.fetchedAt >= CHALLENGE_MAX_AGE_MS
+    ) {
       return undefined;
     }
     return prefetched.value;
+  }, []);
+
+  const remainingMs = useCallback((): number => {
+    const prefetched = prefetchedRef.current;
+    if (!prefetched) return 0;
+    return Math.max(
+      0,
+      CHALLENGE_MAX_AGE_MS - (Date.now() - prefetched.fetchedAt)
+    );
   }, []);
 
   const obtain = useCallback((): Promise<T> => {
@@ -51,6 +69,7 @@ export function usePrefetchedChallenge<T>(
   }, []);
 
   const discard = useCallback(() => {
+    clearTimeout(refreshTimerRef.current);
     prefetchedRef.current = undefined;
     requestRef.current = undefined;
   }, []);
@@ -62,5 +81,5 @@ export function usePrefetchedChallenge<T>(
     return discard;
   }, [enabled]);
 
-  return { fresh, obtain, refetch, discard };
+  return { fresh, obtain, refetch, discard, remainingMs };
 }

@@ -22,7 +22,7 @@ export const SensitiveOperationAuthDialog = () => {
   const passkeyUsable = Boolean(
     config.passkeysEnabled && user?.hasPasskeys && isWebAuthnSupported()
   );
-  const totpEnabled = Boolean(user?.totpEnabled);
+  const mfaEnabled = Boolean(user?.mfaEnabled);
 
   useEffect(() => {
     if (!dialogOpen) {
@@ -41,15 +41,14 @@ export const SensitiveOperationAuthDialog = () => {
         </Typography>
         {passkeyUsable && !codeMode ? (
           <SensitiveOperationPasskeyPane
-            totpEnabled={totpEnabled}
+            mfaEnabled={mfaEnabled}
             onSuccess={superTokenRequestSuccess}
             onUseCode={() => setCodeMode(true)}
             onCancel={superTokenRequestCancel}
           />
         ) : (
           <SensitiveOperationCodeForm
-            mfaEnabled={Boolean(user?.mfaEnabled)}
-            totpEnabled={totpEnabled}
+            mfaEnabled={mfaEnabled}
             onSuccess={superTokenRequestSuccess}
             onCancel={superTokenRequestCancel}
             onUsePasskey={passkeyUsable ? () => setCodeMode(false) : undefined}

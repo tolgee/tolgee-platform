@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Dialog, DialogContent, DialogTitle } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
@@ -11,11 +11,10 @@ type PasskeyModel = components['schemas']['PasskeyModel'];
 
 type Props = {
   passkey: PasskeyModel;
-  isNew?: boolean;
   onClose: () => void;
 };
 
-export const PasskeyRenameDialog = ({ passkey, isNew, onClose }: Props) => {
+export const PasskeyRenameDialog = ({ passkey, onClose }: Props) => {
   const { t } = useTranslate();
 
   const renameLoadable = useApiMutation({
@@ -33,24 +32,9 @@ export const PasskeyRenameDialog = ({ passkey, isNew, onClose }: Props) => {
       data-cy="passkey-rename-dialog"
     >
       <DialogTitle>
-        {isNew ? (
-          <T
-            keyName="passkey-name-new-title"
-            defaultValue="Name your passkey"
-          />
-        ) : (
-          <T keyName="passkey-rename-title" defaultValue="Rename passkey" />
-        )}
+        <T keyName="passkey-rename-title" defaultValue="Rename passkey" />
       </DialogTitle>
       <DialogContent>
-        {isNew && (
-          <Typography variant="body2" mb={2}>
-            <T
-              keyName="passkey-name-new-hint"
-              defaultValue="Pick a name that helps you recognize where this passkey is stored, for example your laptop or password manager."
-            />
-          </Typography>
-        )}
         <StandardForm
           initialValues={{ name: passkey.name }}
           validationSchema={Validation.PASSKEY_RENAME}

@@ -30,6 +30,29 @@ export function isWebAuthnSupported() {
   );
 }
 
+export async function isConditionalMediationAvailable() {
+  if (!isWebAuthnSupported()) {
+    return false;
+  }
+  const check = (
+    PublicKeyCredential as {
+      isConditionalMediationAvailable?: () => Promise<boolean>;
+    }
+  ).isConditionalMediationAvailable;
+  if (!check) {
+    return false;
+  }
+  try {
+    return await check.call(PublicKeyCredential);
+  } catch (e) {
+    return false;
+  }
+}
+
+export function isPasskeyNotAllowedError(e: unknown) {
+  return e instanceof DOMException && e.name === 'NotAllowedError';
+}
+
 export function isPasskeyCancelledError(e: unknown) {
   return (
     e instanceof DOMException &&
@@ -68,11 +91,13 @@ export async function createPasskeyCredential(
 
 export async function getPasskeyAssertion(
   options: RequestOptionsJson,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  mediation?: CredentialMediationRequirement
 ): Promise<PasskeyAssertionCredential> {
   const credential = (await navigator.credentials.get({
     publicKey: parseRequestOptions(options),
     signal,
+    mediation,
   })) as CredentialWithJson | null;
   if (!credential) {
     throw new DOMException('No credential returned', 'NotAllowedError');
@@ -120,9 +145,9 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 }
 
 function toDescriptors(
-  descriptors: CreationOptionsJson['excludeCredentials']
+  descriptors: CreationOptionsJson['excludeCredentials'] | undefined
 ): PublicKeyCredentialDescriptor[] {
-  return descriptors.map((d) => ({
+  return (descriptors ?? []).map((d) => ({
     type: d.type as PublicKeyCredentialType,
     id: base64UrlToBuffer(d.id),
     transports: d.transports as AuthenticatorTransport[],
