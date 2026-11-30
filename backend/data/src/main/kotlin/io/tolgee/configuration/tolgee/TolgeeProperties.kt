@@ -129,6 +129,7 @@ class TolgeeProperties(
   var rateLimits: RateLimitProperties = RateLimitProperties(),
   @DocProperty(hidden = true)
   var postHog: PostHogProperties = PostHogProperties(),
+  @NestedConfigurationProperty
   var telemetry: TelemetryProperties = TelemetryProperties(),
   var reviewAsk: ReviewAskProperties = ReviewAskProperties(),
   @NestedConfigurationProperty
