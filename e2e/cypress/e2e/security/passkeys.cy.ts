@@ -11,10 +11,16 @@ import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 import { notifications } from '../../common/notifications';
 import {
+  addPasskeyDialog,
   addVirtualAuthenticator,
   blockAutomaticPasskeyPrompt,
+  clearVirtualAuthenticatorCredentials,
+  confirmAddPasskeyWithPassword,
+  createConfirmedPasskey,
   isVirtualAuthenticatorSupported,
+  openAddPasskeyDialog,
   removeVirtualAuthenticators,
+  setVirtualAuthenticatorUserVerified,
   virtualAuthenticatorCredentials,
 } from '../../common/passkeys';
 
@@ -22,6 +28,7 @@ const USER = 'passkeys_user';
 const TOTP_USER = 'passkeys_totp_user';
 const UNVERIFIED_USER = 'passkeys_unverified_user';
 const PASSWORD = 'admin';
+const NEW_PASSWORD = 'super_new_password!1';
 const DEVICE_NAME = /^Chrome on (macOS|Linux|Windows|ChromeOS)$/;
 
 describe('Passkeys', () => {
@@ -54,8 +61,22 @@ describe('Passkeys', () => {
       visitAccountSecurity();
       gcy('mfa-enable-button').should('be.visible');
 
-      gcy('passkey-add-button').click();
+      openAddPasskeyDialog();
+      gcy('passkey-add-dialog')
+        .findDcy('sensitive-dialog-otp-input')
+        .should('not.exist');
+      gcy('passkey-add-dialog')
+        .findDcy('sensitive-dialog-passkey-button')
+        .should('not.exist');
+      confirmAddPasskeyWithPassword(PASSWORD);
+      addPasskeyDialog('create').should('be.visible');
+      gcy('passkey-add-confirmed').should('be.visible');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+      gcy('passkey-add-create-button').click();
+      gcy('passkey-add-dialog').should('not.exist');
+
       gcy('passkey-item').should('have.length', 1);
+      virtualAuthenticatorCredentials().should('have.length', 1);
       gcy('passkey-item-name').invoke('text').should('match', DEVICE_NAME);
       gcy('passkey-rename-dialog').should('not.exist');
       gcy('mfa-recovery-codes-dialog').should('not.exist');
@@ -95,41 +116,170 @@ describe('Passkeys', () => {
       gcy('mfa-enable-button').should('be.visible');
     });
 
-    it('confirms the identity before creating the passkey', () => {
+    it('shows a wrong password in the dialog and creates nothing', () => {
       login(USER, PASSWORD);
-      useNonSuperToken(USER);
       visitAccountSecurity();
 
-      gcy('passkey-add-button').click();
-      gcy('sensitive-protection-dialog').should('be.visible');
-      virtualAuthenticatorCredentials().should('have.length', 0);
-      gcy('sensitive-dialog-password-input').type(PASSWORD);
-      gcy('sensitive-protection-dialog')
-        .findDcy('global-form-save-button')
-        .click();
+      openAddPasskeyDialog();
+      confirmAddPasskeyWithPassword('wrong password');
+      gcy('passkey-add-dialog').findDcy('error-message').should('be.visible');
+      addPasskeyDialog('confirm').should('be.visible');
       gcy('sensitive-protection-dialog').should('not.exist');
-      gcy('passkey-add-error').should('be.visible');
-      gcy('passkey-item').should('not.exist');
+      gcy('notistack-snackbar').should('not.exist');
+      virtualAuthenticatorCredentials().should('have.length', 0);
 
-      gcy('passkey-add-button').click();
+      confirmAddPasskeyWithPassword(PASSWORD);
+      createConfirmedPasskey();
       gcy('passkey-item').should('have.length', 1);
-      gcy('passkey-add-error').should('not.exist');
+    });
+
+    it('asks a TOTP user for the password and the 2FA code', () => {
+      passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
+      visitAccountSecurity();
+
+      openAddPasskeyDialog();
+      confirmAddPasskeyWithPassword(PASSWORD, '000000');
+      gcy('passkey-add-dialog').findDcy('error-message').should('be.visible');
+      addPasskeyDialog('confirm').should('be.visible');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+
+      passkeysTestData.getTotp().then((otp) => {
+        confirmAddPasskeyWithPassword(PASSWORD, otp);
+      });
+      createConfirmedPasskey();
+      gcy('passkey-item').should('have.length', 1);
+      gcy('mfa-disable-button').should('be.visible');
+    });
+
+    it('adds a second passkey after confirming with the first one', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+      registerPasskey();
+
+      cy.intercept('POST', '**/v2/user/passkeys/authentication-options').as(
+        'stepUpOptions'
+      );
+      openAddPasskeyDialog();
+      cy.wait('@stepUpOptions');
+      gcy('passkey-add-dialog')
+        .findDcy('sensitive-dialog-password-input')
+        .should('not.exist');
+      gcy('passkey-add-dialog')
+        .findDcy('sensitive-dialog-passkey-button')
+        .click();
+      addPasskeyDialog('create').should('be.visible');
+
+      // the second passkey is created on another device
+      clearVirtualAuthenticatorCredentials();
+      gcy('passkey-add-create-button').click();
+      gcy('passkey-add-dialog').should('not.exist');
+      gcy('passkey-item').should('have.length', 2);
       virtualAuthenticatorCredentials().should('have.length', 1);
     });
 
-    it('leaves no passkey on the device when the confirmation is cancelled', () => {
+    it('lets a user with a passkey confirm with the password instead', () => {
       login(USER, PASSWORD);
-      useNonSuperToken(USER);
+      visitAccountSecurity();
+      registerPasskey();
+
+      openAddPasskeyDialog();
+      gcy('passkey-add-dialog').findDcy('sensitive-dialog-use-code').click();
+      confirmAddPasskeyWithPassword(PASSWORD);
+      addPasskeyDialog('create').should('be.visible');
+      gcy('passkey-add-create-button').click();
+      gcy('passkey-add-error').should('be.visible');
+      addPasskeyDialog('create').should('be.visible');
+      gcy('passkey-item').should('have.length', 1);
+    });
+
+    it('keeps the create step open when the browser prompt fails', () => {
+      login(USER, PASSWORD);
       visitAccountSecurity();
 
-      gcy('passkey-add-button').click();
-      gcy('sensitive-protection-dialog')
-        .findDcy('global-form-cancel-button')
-        .click();
-      gcy('sensitive-protection-dialog').should('not.exist');
-      gcy('passkey-add-error').should('not.exist');
+      openAddPasskeyDialog();
+      confirmAddPasskeyWithPassword(PASSWORD);
+      addPasskeyDialog('create').should('be.visible');
+      setVirtualAuthenticatorUserVerified(false);
+      gcy('passkey-add-create-button').click();
+      gcy('passkey-add-create-button').should('be.enabled');
+      addPasskeyDialog('create').should('be.visible');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+
+      setVirtualAuthenticatorUserVerified(true);
+      gcy('passkey-add-create-button').click();
+      gcy('passkey-add-dialog').should('not.exist');
+      gcy('passkey-item').should('have.length', 1);
+    });
+
+    it('leaves no passkey on the device when the dialog is cancelled', () => {
+      login(USER, PASSWORD);
+      visitAccountSecurity();
+
+      openAddPasskeyDialog();
+      gcy('passkey-add-dialog').findDcy('global-form-cancel-button').click();
+      gcy('passkey-add-dialog').should('not.exist');
+      virtualAuthenticatorCredentials().should('have.length', 0);
+
+      openAddPasskeyDialog();
+      confirmAddPasskeyWithPassword(PASSWORD);
+      addPasskeyDialog('create').should('be.visible');
+      gcy('passkey-add-dialog').findDcy('global-form-cancel-button').click();
+      gcy('passkey-add-dialog').should('not.exist');
       gcy('passkey-item').should('not.exist');
       virtualAuthenticatorCredentials().should('have.length', 0);
+    });
+
+    describe('after a password change', () => {
+      it('asks to review the passkeys and removes one there', () => {
+        login(USER, PASSWORD);
+        visitAccountSecurity();
+        registerPasskey();
+
+        changePassword(PASSWORD, NEW_PASSWORD);
+        gcy('passkeys-review-dialog').should('be.visible');
+        gcy('passkeys-review-dialog')
+          .findDcy('passkey-item')
+          .should('have.length', 1);
+        gcy('passkeys-review-dialog')
+          .findDcy('passkey-item-rename')
+          .should('not.exist');
+
+        gcy('passkeys-review-dialog').findDcy('passkey-item-delete').click();
+        gcy('global-confirmation-confirm').click();
+        gcy('passkeys-review-empty').should('be.visible');
+        gcy('passkeys-review-confirm').click();
+        gcy('passkeys-review-dialog').should('not.exist');
+        gcy('passkey-item').should('not.exist');
+
+        logoutAndVisitLogin();
+        gcy('login-passkey-button').click();
+        gcy('login-passkey-error').should('be.visible');
+        cy.location().its('pathname').should('eq', '/login');
+      });
+
+      it('keeps the passkeys the user confirms as their own', () => {
+        login(USER, PASSWORD);
+        visitAccountSecurity();
+        registerPasskey();
+
+        changePassword(PASSWORD, NEW_PASSWORD);
+        gcy('passkeys-review-confirm').click();
+        gcy('passkeys-review-dialog').should('not.exist');
+        gcy('passkey-item').should('have.length', 1);
+
+        cy.reload();
+        gcy('passkeys-settings').should('be.visible');
+        gcy('passkeys-review-dialog').should('not.exist');
+      });
+
+      it('does not ask a user without passkeys', () => {
+        login(USER, PASSWORD);
+        visitAccountSecurity();
+
+        changePassword(PASSWORD, NEW_PASSWORD);
+        gcy('account-security-current-password-input').should('have.value', '');
+        gcy('passkeys-review-dialog').should('not.exist');
+      });
     });
 
     describe('with an unverified email', () => {
@@ -177,7 +327,7 @@ describe('Passkeys', () => {
     it('signs a TOTP user in without asking for a code', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
       visitAccountSecurity();
-      registerPasskey();
+      registerPasskey({ totp: true });
       gcy('mfa-disable-button').should('be.visible');
 
       logoutAndVisitLogin();
@@ -256,7 +406,7 @@ describe('Passkeys', () => {
     it('falls back to the 2FA code for a TOTP user', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
       visitAccountSecurity();
-      registerPasskey();
+      registerPasskey({ totp: true });
       blockAutomaticPasskeyPrompt();
 
       useNonSuperToken(TOTP_USER);
@@ -295,17 +445,29 @@ function useNonSuperToken(username: string) {
 }
 
 function visitAccountSecurity() {
-  cy.intercept('POST', '**/v2/user/passkeys/registration-options').as(
-    'registrationOptions'
-  );
   cy.visit(HOST + '/account/security');
   gcy('passkeys-settings').should('be.visible');
-  cy.wait('@registrationOptions');
 }
 
-function registerPasskey() {
-  gcy('passkey-add-button').click();
+function registerPasskey({ totp = false } = {}) {
+  openAddPasskeyDialog();
+  if (totp) {
+    passkeysTestData.getTotp().then((otp) => {
+      confirmAddPasskeyWithPassword(PASSWORD, otp);
+    });
+  } else {
+    confirmAddPasskeyWithPassword(PASSWORD);
+  }
+  createConfirmedPasskey();
   gcy('passkey-item').should('have.length', 1);
+}
+
+function changePassword(currentPassword: string, newPassword: string) {
+  gcy('account-security-current-password-input').type(currentPassword);
+  gcy('account-security-new-password-input').type(newPassword);
+  gcy('account-security-change-password')
+    .findDcy('global-form-save-button')
+    .click();
 }
 
 function renamePasskey(name: string) {

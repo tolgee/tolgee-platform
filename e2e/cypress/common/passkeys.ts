@@ -1,3 +1,5 @@
+import { gcy, gcyAdvanced } from './shared';
+
 export const isVirtualAuthenticatorSupported = () =>
   Cypress.browser.family === 'chromium';
 
@@ -32,6 +34,12 @@ export const virtualAuthenticatorCredentials = () =>
     (result: { credentials: unknown[] }) => result.credentials
   );
 
+export const clearVirtualAuthenticatorCredentials = () =>
+  cdp('WebAuthn.clearCredentials', { authenticatorId });
+
+export const setVirtualAuthenticatorUserVerified = (isUserVerified: boolean) =>
+  cdp('WebAuthn.setUserVerified', { authenticatorId, isUserVerified });
+
 export const removeVirtualAuthenticators = () =>
   cdp('WebAuthn.disable').then(() =>
     cdp('Emulation.setFocusEmulationEnabled', { enabled: false })
@@ -50,6 +58,37 @@ export const blockAutomaticPasskeyPrompt = () => {
         state.blocked = false;
       }),
   };
+};
+
+export const addPasskeyDialog = (step: 'confirm' | 'create') =>
+  gcyAdvanced({ value: 'passkey-add-dialog', step });
+
+export const openAddPasskeyDialog = () => {
+  gcy('passkey-add-button').click();
+  addPasskeyDialog('confirm').should('be.visible');
+};
+
+export const confirmAddPasskeyWithPassword = (
+  password: string,
+  otp?: string
+) => {
+  gcy('passkey-add-dialog')
+    .findDcy('sensitive-dialog-password-input')
+    .clear()
+    .type(password);
+  if (otp !== undefined) {
+    gcy('passkey-add-dialog')
+      .findDcy('sensitive-dialog-otp-input')
+      .clear()
+      .type(otp);
+  }
+  gcy('passkey-add-dialog').findDcy('global-form-save-button').click();
+};
+
+export const createConfirmedPasskey = () => {
+  addPasskeyDialog('create').should('be.visible');
+  gcy('passkey-add-create-button').click();
+  gcy('passkey-add-dialog').should('not.exist');
 };
 
 function cdp(command: string, params: Record<string, unknown> = {}) {

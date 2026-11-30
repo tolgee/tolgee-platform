@@ -10,7 +10,10 @@ declare namespace DataCy {
         "accept-invitation-decline": true;
         "accept-invitation-email-mismatch": true;
         "accept-invitation-info-text": true;
+        "account-security-change-password": true;
+        "account-security-current-password-input": true;
         "account-security-initial-password-set": true;
+        "account-security-new-password-input": true;
         "account-security-provider-connect": true;
         "account-security-provider-disconnect": true;
         "account-security-set-password-instructions-sent": true;
@@ -766,6 +769,9 @@ declare namespace DataCy {
         "organization-switch": true;
         "palette-color": true;
         "passkey-add-button": true;
+        "passkey-add-confirmed": true;
+        "passkey-add-create-button": true;
+        "passkey-add-dialog": true;
         "passkey-add-error": true;
         "passkey-delete-name": true;
         "passkey-item": true;
@@ -778,6 +784,9 @@ declare namespace DataCy {
         "passkey-rename-dialog": true;
         "passkey-rename-input": true;
         "passkeys-list": true;
+        "passkeys-review-confirm": true;
+        "passkeys-review-dialog": true;
+        "passkeys-review-empty": true;
         "passkeys-settings": true;
         "past-due-banner": true;
         "past-due-banner-update-payment-link": true;
