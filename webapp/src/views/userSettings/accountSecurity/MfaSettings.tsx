@@ -45,43 +45,73 @@ export const MfaSettings: FunctionComponent<
               />
             )}
           </Typography>
+          {user.hasPasskeys && (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              data-cy="mfa-methods-info"
+            >
+              {user.totpEnabled ? (
+                <T
+                  keyName="account-security-mfa-methods-totp-and-passkeys"
+                  defaultValue="You use an authenticator app and passkeys."
+                />
+              ) : (
+                <T
+                  keyName="account-security-mfa-methods-passkeys"
+                  defaultValue="You use passkeys. You can also add an authenticator app."
+                />
+              )}
+            </Typography>
+          )}
         </Box>
         <Box display="flex" gap={2}>
-          {user.mfaEnabled ? (
-            <>
-              {isEmailVerified && (
-                <Button
-                  variant="outlined"
-                  color="secondary"
-                  data-cy="mfa-recovery-button"
-                  component={Link}
-                  to={LINKS.USER_ACCOUNT_SECURITY_MFA_RECOVERY.build()}
-                >
-                  <T keyName="account-security-mfa-view-recovery" />
-                </Button>
-              )}
-              <Button
-                variant="outlined"
-                color="error"
-                data-cy="mfa-disable-button"
-                component={Link}
-                to={LINKS.USER_ACCOUNT_SECURITY_MFA_DISABLE.build()}
-              >
+          {user.mfaEnabled && isEmailVerified && (
+            <Button
+              variant="outlined"
+              color="secondary"
+              data-cy="mfa-recovery-button"
+              component={Link}
+              to={LINKS.USER_ACCOUNT_SECURITY_MFA_RECOVERY.build()}
+            >
+              <T keyName="account-security-mfa-view-recovery" />
+            </Button>
+          )}
+          {user.totpEnabled && (
+            <Button
+              variant="outlined"
+              color="error"
+              data-cy="mfa-disable-button"
+              component={Link}
+              to={LINKS.USER_ACCOUNT_SECURITY_MFA_DISABLE.build()}
+            >
+              {user.hasPasskeys ? (
+                <T
+                  keyName="account-security-mfa-remove-totp-button"
+                  defaultValue="Remove authenticator app"
+                />
+              ) : (
                 <T keyName="account-security-mfa-disable-mfa-button" />
-              </Button>
-            </>
-          ) : (
-            isEmailVerified && (
-              <Button
-                variant="contained"
-                color="primary"
-                data-cy="mfa-enable-button"
-                component={Link}
-                to={LINKS.USER_ACCOUNT_SECURITY_MFA_ENABLE.build()}
-              >
+              )}
+            </Button>
+          )}
+          {!user.totpEnabled && isEmailVerified && (
+            <Button
+              variant={user.mfaEnabled ? 'outlined' : 'contained'}
+              color="primary"
+              data-cy="mfa-enable-button"
+              component={Link}
+              to={LINKS.USER_ACCOUNT_SECURITY_MFA_ENABLE.build()}
+            >
+              {user.mfaEnabled ? (
+                <T
+                  keyName="account-security-mfa-add-totp-button"
+                  defaultValue="Add authenticator app"
+                />
+              ) : (
                 <T keyName="account-security-mfa-enable-mfa-button" />
-              </Button>
-            )
+              )}
+            </Button>
           )}
         </Box>
       </Box>

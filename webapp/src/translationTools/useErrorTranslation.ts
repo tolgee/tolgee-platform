@@ -626,6 +626,31 @@ export function useErrorTranslation() {
           'review_prompt_cannot_translate',
           'A review prompt cannot be used to translate'
         );
+      case 'invalid_passkey':
+        return t(
+          'invalid_passkey',
+          'This passkey could not be verified. Try again or use another method.'
+        );
+      case 'passkey_challenge_expired':
+        return t(
+          'passkey_challenge_expired',
+          'The passkey request expired. Try again.'
+        );
+      case 'passkey_already_registered':
+        return t(
+          'passkey_already_registered',
+          'This passkey is already registered.'
+        );
+      case 'no_passkeys_registered':
+        return t(
+          'no_passkeys_registered',
+          'There are no passkeys registered for this account.'
+        );
+      case 'passkeys_not_available':
+        return t(
+          'passkeys_not_available',
+          'Passkeys are not available on this server.'
+        );
       default:
         return code;
     }

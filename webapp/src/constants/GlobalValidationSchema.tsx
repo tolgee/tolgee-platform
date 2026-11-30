@@ -226,6 +226,10 @@ export class Validation {
     password: Yup.string().required(),
   });
 
+  static readonly PASSKEY_RENAME = Yup.object().shape({
+    name: Yup.string().trim().required().max(100),
+  });
+
   static readonly API_KEY_SCOPES = Yup.mixed().test(
     'is-set',
     'Set at least one scope',

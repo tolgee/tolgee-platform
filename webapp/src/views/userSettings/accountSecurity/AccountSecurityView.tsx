@@ -21,6 +21,7 @@ import { EnableMfaDialog } from './EnableMfaDialog';
 import { MfaRecoveryCodesDialog } from './MfaRecoveryCodesDialog';
 import { DisableMfaDialog } from './DisableMfaDialog';
 import { ChangeAuthProvider } from './ChangeAuthProvider';
+import { PasskeysSettings } from './passkeys/PasskeysSettings';
 
 export const AccountSecurityView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -126,6 +127,7 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
+          {config.passkeysEnabled && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}

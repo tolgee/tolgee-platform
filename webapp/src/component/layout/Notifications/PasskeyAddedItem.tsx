@@ -19,7 +19,7 @@ export const PasskeyAddedItem: FunctionComponent<
     >
       <b>{notification.originatingUser?.name}</b>
       {'\u205F'}
-      <T keyName="notifications-passkey-added" />
+      <T keyName="notifications-passkey-added" defaultValue="added a passkey" />
     </NotificationItem>
   );
 };

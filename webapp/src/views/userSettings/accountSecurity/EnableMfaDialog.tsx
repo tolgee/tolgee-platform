@@ -74,7 +74,7 @@ export const EnableMfaDialog: FunctionComponent<
   const { handleAfterLogin } = useGlobalActions();
 
   useEffect(() => {
-    if (user && user.mfaEnabled) onDialogClose();
+    if (user && user.totpEnabled) onDialogClose();
   }, [user]);
 
   const enableMfa = useApiMutation({
@@ -82,8 +82,13 @@ export const EnableMfaDialog: FunctionComponent<
     method: 'put',
     options: {
       onSuccess: (r, v) => {
+        const hadRecoveryCodes = Boolean(user?.mfaEnabled);
         handleAfterLogin(r);
         message.success(<T keyName="account-security-mfa-enabled-success" />);
+        if (hadRecoveryCodes) {
+          history.push(LINKS.USER_ACCOUNT_SECURITY.build());
+          return;
+        }
         setRecoveryCodesPw(v.content['application/json'].password);
       },
     },

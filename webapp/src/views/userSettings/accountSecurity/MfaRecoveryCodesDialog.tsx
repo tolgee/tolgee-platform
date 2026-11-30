@@ -25,24 +25,31 @@ type MfaRecoveryDto = components['schemas']['UserMfaRecoveryRequestDto'];
 type MfaRecoveryCodesDialogProps = {
   // This is used by EnableMfaDialog to automatically generate recovery codes without the user re-entering credentials.
   password?: string;
+  codes?: string[];
+  onClose?: () => void;
 };
 
 export const MfaRecoveryCodesDialog: FunctionComponent<
   React.PropsWithChildren<MfaRecoveryCodesDialogProps>
-> = ({ password: providedPassword }) => {
+> = ({ password: providedPassword, codes: providedCodes, onClose }) => {
   const [insertedPassword, setInsertedPassword] = useState<string>();
   const history = useHistory();
   const onDialogClose = () => {
-    history.push(LINKS.USER_ACCOUNT_SECURITY.build());
     setInsertedPassword(undefined);
+    if (onClose) {
+      onClose();
+      return;
+    }
+    history.push(LINKS.USER_ACCOUNT_SECURITY.build());
   };
 
   const user = useUser();
   const { t } = useTranslate();
 
   useEffect(() => {
-    if (!providedPassword && user && !user.mfaEnabled) onDialogClose();
-  }, [user, providedPassword]);
+    if (!providedPassword && !providedCodes && user && !user.mfaEnabled)
+      onDialogClose();
+  }, [user, providedPassword, providedCodes]);
 
   const password = insertedPassword || providedPassword;
 
@@ -50,7 +57,7 @@ export const MfaRecoveryCodesDialog: FunctionComponent<
     url: '/v2/user/mfa/recovery',
     method: 'put',
     options: {
-      enabled: Boolean(password),
+      enabled: Boolean(password) && !providedCodes,
       staleTime: 0,
       cacheTime: 0,
     },
@@ -60,10 +67,12 @@ export const MfaRecoveryCodesDialog: FunctionComponent<
   });
 
   useEffect(() => {
-    if (password) {
+    if (password && !providedCodes) {
       codesLoadable.refetch();
     }
   }, [password]);
+
+  const codes = providedCodes ?? codesLoadable.data;
 
   if (!user) return null;
 
@@ -79,15 +88,15 @@ export const MfaRecoveryCodesDialog: FunctionComponent<
         <T keyName="account-security-mfa-recovery-codes" />
       </DialogTitle>
       <DialogContent data-cy="mfa-recovery-codes-dialog-content">
-        {codesLoadable.isLoading ? (
+        {codesLoadable.isLoading && !providedCodes ? (
           <BoxLoading />
-        ) : codesLoadable.data ? (
+        ) : codes ? (
           <Box>
             <Typography mb={2}>
               <T keyName="account-security-mfa-recovery-codes-description" />
             </Typography>
             <Grid container spacing={2} component="ul">
-              {codesLoadable.data.map((code) => (
+              {codes.map((code) => (
                 <Grid item xs={6} key={code} component="li">
                   <code>{code}</code>
                 </Grid>
@@ -128,7 +137,7 @@ export const MfaRecoveryCodesDialog: FunctionComponent<
           </StandardForm>
         )}
       </DialogContent>
-      {codesLoadable.data && (
+      {codes && (
         <DialogActions>
           <Button
             data-cy="mfa-recovery-codes-dialog-close"
