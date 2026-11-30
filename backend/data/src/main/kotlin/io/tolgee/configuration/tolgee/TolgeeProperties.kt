@@ -114,6 +114,7 @@ class TolgeeProperties(
   var cache: CacheProperties = CacheProperties(),
   var recaptcha: ReCaptchaProperties = ReCaptchaProperties(),
   var languageTool: LanguageToolProperties = LanguageToolProperties(),
+  @NestedConfigurationProperty
   var machineTranslation: MachineTranslationProperties = MachineTranslationProperties(),
   var postgresAutostart: PostgresAutostartProperties = PostgresAutostartProperties(),
   @DocProperty(hidden = true)
@@ -136,6 +137,7 @@ class TolgeeProperties(
   @DocProperty(
     description = "LLM Providers configuration",
   )
+  @NestedConfigurationProperty
   var llm: LlmProperties = LlmProperties(),
   @DocProperty(
     description =
