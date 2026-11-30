@@ -1,3 +1,10 @@
+## [3.248.3](https://github.com/tolgee/tolgee-platform/compare/v3.248.2...v3.248.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* machine translation suggestions missing for long texts ([#4104](https://github.com/tolgee/tolgee-platform/issues/4104)) ([08d90ea](https://github.com/tolgee/tolgee-platform/commit/08d90ea319dff3ff90162ca8c21d1a9c40925236))
+
 ## [3.248.2](https://github.com/tolgee/tolgee-platform/compare/v3.248.1...v3.248.2) (2026-11-30)
 
 
