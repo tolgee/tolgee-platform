@@ -8,6 +8,7 @@ import io.tolgee.configuration.annotations.AdditionalDocsProperties
 import io.tolgee.configuration.annotations.DocProperty
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import jakarta.annotation.PostConstruct
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.NestedConfigurationProperty
 
@@ -126,6 +127,7 @@ class TolgeeProperties(
   var telemetry: TelemetryProperties = TelemetryProperties(),
   var reviewAsk: ReviewAskProperties = ReviewAskProperties(),
   var contentDelivery: ContentDeliveryProperties = ContentDeliveryProperties(),
+  @NestedConfigurationProperty
   var webhook: WebhookProperties = WebhookProperties(),
   var slack: SlackProperties = SlackProperties(),
   @DocProperty(hidden = true)
@@ -146,4 +148,9 @@ class TolgeeProperties(
         "\n\n",
   )
   var backEndUrl: String? = null,
-)
+) {
+  @PostConstruct
+  fun validateProperties() {
+    validateNestedProperties(this)
+  }
+}

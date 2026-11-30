@@ -157,6 +157,8 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
 
   val internalProperties get() = tolgeeProperties.internal
 
+  val webhookProperties get() = tolgeeProperties.webhook
+
   @Autowired
   lateinit var mtServiceConfigService: MtServiceConfigService
 
