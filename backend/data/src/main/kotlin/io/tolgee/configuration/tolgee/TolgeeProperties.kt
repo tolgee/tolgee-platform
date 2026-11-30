@@ -95,6 +95,7 @@ class TolgeeProperties(
   var maxUploadFileSize: Int = 51200,
   @DocProperty(description = "Maximum amount of screenshots which can be uploaded per API key.")
   var maxScreenshotsPerKey: Int = 20,
+  @NestedConfigurationProperty
   var fileStorage: FileStorageProperties = FileStorageProperties(),
   @DocProperty(
     description =
@@ -119,6 +120,7 @@ class TolgeeProperties(
   var languageTool: LanguageToolProperties = LanguageToolProperties(),
   @NestedConfigurationProperty
   var machineTranslation: MachineTranslationProperties = MachineTranslationProperties(),
+  @NestedConfigurationProperty
   var postgresAutostart: PostgresAutostartProperties = PostgresAutostartProperties(),
   @DocProperty(hidden = true)
   var mailjet: MailjetProperties = MailjetProperties(),
