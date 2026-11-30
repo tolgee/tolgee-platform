@@ -67,7 +67,7 @@ class MfaService(
   ): List<String> {
     requireCredentials(user, dto.password)
 
-    if (!hasMfaEnabled(user)) {
+    if (!user.isMfaEnabled) {
       throw BadRequestException(Message.MFA_NOT_ENABLED)
     }
 
@@ -92,10 +92,6 @@ class MfaService(
       // Re-throw as a permission exception to set status to 403 instead of 401
       throw PermissionException(Message.BAD_CREDENTIALS)
     }
-  }
-
-  fun hasMfaEnabled(user: UserAccount): Boolean {
-    return user.isMfaEnabled
   }
 
   fun checkMfa(
@@ -123,11 +119,7 @@ class MfaService(
     }
   }
 
-  /**
-   * Sent as params of the `mfa_enabled` error, which is only thrown after the password was verified.
-   * Recovery codes are always accepted and are not listed.
-   */
-  fun availableMethods(user: UserAccount): List<String> {
+  private fun availableMethods(user: UserAccount): List<String> {
     val methods = mutableListOf<String>()
     if (user.isTotpEnabled) methods.add(METHOD_TOTP)
     if (user.hasPasskeys && passkeyService.isAvailable) methods.add(METHOD_PASSKEY)
@@ -209,7 +201,7 @@ class MfaService(
     const val METHOD_TOTP = "totp"
     const val METHOD_PASSKEY = "passkey"
 
-    fun mfaEnabled(totpKeyOrNull: ByteArray?): Boolean {
+    fun isTotpKeySet(totpKeyOrNull: ByteArray?): Boolean {
       return totpKeyOrNull?.isNotEmpty() == true
     }
   }

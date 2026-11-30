@@ -149,7 +149,6 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
      ua.tokensValidNotBefore = :now,
      ua.password = null, 
      ua.totpKey = null, 
-     ua.hasPasskeys = false,
      ua.mfaRecoveryCodes = null,
      ua.thirdPartyAuthId = null,
      ua.thirdPartyAuthType = null,

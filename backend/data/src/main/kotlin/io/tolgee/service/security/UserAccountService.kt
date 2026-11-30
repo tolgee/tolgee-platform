@@ -263,7 +263,7 @@ class UserAccountService(
       entityManager.remove(it)
     }
     aiPlaygroundResultService.deleteResultsByUser(toDelete.id)
-    passkeyService.deleteAllForUser(toDelete.id)
+    passkeyService.deleteAllForUser(toDelete)
     userAccountRepository.softDeleteUser(toDelete, currentDateProvider.date)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = true, this))
     applicationEventPublisher.publishEvent(OnUserDeleted(this, toDelete))
@@ -348,65 +348,80 @@ class UserAccountService(
     val matchedStep =
       mfaService.findMatchingTimeStep(key, initialOtp, minExclusiveTimeStep = null)
         ?: throw ValidationException(Message.INVALID_OTP_CODE)
-    userAccount.totpKey = key
-    userAccount.totpLastUsedTimeStep = matchedStep
-    revokeSessionsAndOAuthGrants(userAccount)
-    val savedUser = userAccountRepository.save(userAccount)
-    notifySelf(userAccount, NotificationType.MFA_ENABLED)
-    return savedUser
+    applyMfaChange(userAccount, addedMethod = MfaMethod.TOTP) {
+      totpKey = key
+      totpLastUsedTimeStep = matchedStep
+    }
+    return userAccount
   }
 
   @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
   fun disableMfaTotp(userAccount: UserAccount): UserAccount {
-    userAccount.totpKey = null
-    userAccount.totpLastUsedTimeStep = null
-    revokeSessionsAndOAuthGrants(userAccount)
-    if (userAccount.isMfaEnabled) {
-      return userAccountRepository.save(userAccount)
+    applyMfaChange(userAccount, addedMethod = null) {
+      totpKey = null
+      totpLastUsedTimeStep = null
     }
-    userAccount.mfaRecoveryCodes = emptyList()
-    val savedUser = userAccountRepository.save(userAccount)
-    notifySelf(userAccount, NotificationType.MFA_DISABLED)
-    return savedUser
-  }
-
-  /**
-   * @return newly generated recovery codes when the passkey turned MFA on and the user had none, otherwise null
-   */
-  @Transactional
-  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
-  fun onPasskeyAdded(userAccount: UserAccount): List<String>? {
-    val mfaWasEnabled = userAccount.isMfaEnabled
-    userAccount.hasPasskeys = true
-    if (mfaWasEnabled) {
-      userAccountRepository.save(userAccount)
-      notifySelf(userAccount, NotificationType.PASSKEY_ADDED)
-      return null
-    }
-    val newRecoveryCodes = mfaService.generateRecoveryCodes().takeIf { userAccount.mfaRecoveryCodes.isEmpty() }
-    newRecoveryCodes?.let { userAccount.mfaRecoveryCodes = it }
-    revokeSessionsAndOAuthGrants(userAccount)
-    userAccountRepository.save(userAccount)
-    notifySelf(userAccount, NotificationType.MFA_ENABLED)
-    return newRecoveryCodes
+    return userAccount
   }
 
   @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
-  fun onPasskeyRemoved(
+  fun applyMfaMethodAdded(
     userAccount: UserAccount,
-    remainingPasskeys: Long,
-  ) {
-    userAccount.hasPasskeys = remainingPasskeys > 0
-    if (userAccount.isMfaEnabled) {
-      userAccountRepository.save(userAccount)
-      return
-    }
+    method: MfaMethod,
+    change: UserAccount.() -> Unit,
+  ): MfaTransition = applyMfaChange(userAccount, method, change)
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
+  fun applyMfaMethodRemoved(
+    userAccount: UserAccount,
+    change: UserAccount.() -> Unit,
+  ): MfaTransition = applyMfaChange(userAccount, addedMethod = null, change)
+
+  private fun applyMfaChange(
+    userAccount: UserAccount,
+    addedMethod: MfaMethod?,
+    change: UserAccount.() -> Unit,
+  ): MfaTransition {
+    val wasEnabled = userAccount.isMfaEnabled
+    userAccount.change()
+    val isEnabled = userAccount.isMfaEnabled
+    val transition =
+      when {
+        !wasEnabled && isEnabled -> turnMfaOn(userAccount)
+        wasEnabled && !isEnabled -> turnMfaOff(userAccount)
+        else -> MfaTransition.Unchanged
+      }
+    userAccountRepository.save(userAccount)
+    notifyAboutMfaChange(userAccount, transition, addedMethod)
+    return transition
+  }
+
+  private fun turnMfaOn(userAccount: UserAccount): MfaTransition.TurnedOn {
+    val recoveryCodes = mfaService.generateRecoveryCodes()
+    userAccount.mfaRecoveryCodes = recoveryCodes
+    revokeSessionsAndOAuthGrants(userAccount)
+    return MfaTransition.TurnedOn(recoveryCodes)
+  }
+
+  private fun turnMfaOff(userAccount: UserAccount): MfaTransition.TurnedOff {
     userAccount.mfaRecoveryCodes = emptyList()
     revokeSessionsAndOAuthGrants(userAccount)
-    userAccountRepository.save(userAccount)
-    notifySelf(userAccount, NotificationType.MFA_DISABLED)
+    return MfaTransition.TurnedOff
+  }
+
+  private fun notifyAboutMfaChange(
+    userAccount: UserAccount,
+    transition: MfaTransition,
+    addedMethod: MfaMethod?,
+  ) {
+    when (transition) {
+      is MfaTransition.TurnedOn -> notifySelf(userAccount, NotificationType.MFA_ENABLED)
+      MfaTransition.TurnedOff -> notifySelf(userAccount, NotificationType.MFA_DISABLED)
+      MfaTransition.Unchanged -> addedMethod?.let { notifySelf(userAccount, it.addedWhileMfaOnNotification) }
+    }
   }
 
   private fun notifySelf(
@@ -438,7 +453,7 @@ class UserAccountService(
     userAccount: UserAccount,
     code: String,
   ): UserAccount {
-    if (!MfaService.mfaEnabled(userAccount.totpKey)) {
+    if (!MfaService.isTotpKeySet(userAccount.totpKey)) {
       throw AuthenticationException(Message.INVALID_OTP_CODE)
     }
     val key = userAccount.totpKey!!

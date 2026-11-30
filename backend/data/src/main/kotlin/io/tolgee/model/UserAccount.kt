@@ -23,7 +23,9 @@ import jakarta.persistence.ManyToMany
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
+import jakarta.persistence.Table
 import jakarta.persistence.Transient
+import jakarta.persistence.UniqueConstraint
 import jakarta.validation.constraints.NotBlank
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.JdbcTypeCode
@@ -31,6 +33,11 @@ import org.hibernate.type.SqlTypes
 import java.util.Date
 
 @Entity
+@Table(
+  uniqueConstraints = [
+    UniqueConstraint(columnNames = ["webauthn_user_handle"], name = "user_account_webauthn_user_handle_unique"),
+  ],
+)
 @ActivityLoggedEntity
 data class UserAccount(
   @Id
@@ -64,6 +71,9 @@ data class UserAccount(
   @Column(name = "has_passkeys", nullable = false)
   @ColumnDefault("false")
   override var hasPasskeys: Boolean = false
+
+  @Column(name = "webauthn_user_handle", columnDefinition = "bytea")
+  var webauthnUserHandle: ByteArray? = null
 
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null

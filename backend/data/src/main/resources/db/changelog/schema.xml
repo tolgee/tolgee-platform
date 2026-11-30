@@ -6668,4 +6668,12 @@
     <changeSet author="jancizmar" id="passkeys-9">
         <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="user_passkey" constraintName="FKdb2h8t5m9bg7p41g6ti55t3vy" deferrable="false" initiallyDeferred="false" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
     </changeSet>
+    <changeSet author="jancizmar" id="passkeys-10">
+        <addColumn tableName="user_account">
+            <column name="webauthn_user_handle" type="BYTEA"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-11">
+        <addUniqueConstraint columnNames="webauthn_user_handle" constraintName="user_account_webauthn_user_handle_unique" tableName="user_account"/>
+    </changeSet>
 </databaseChangeLog>

@@ -6,13 +6,22 @@ import com.webauthn4j.converter.util.ObjectConverter
 import com.webauthn4j.credential.CredentialRecordImpl
 import com.webauthn4j.data.AuthenticationParameters
 import com.webauthn4j.data.AuthenticationRequest
+import com.webauthn4j.data.AuthenticatorTransport
 import com.webauthn4j.data.PublicKeyCredentialParameters
 import com.webauthn4j.data.PublicKeyCredentialType
 import com.webauthn4j.data.RegistrationParameters
 import com.webauthn4j.data.RegistrationRequest
+import com.webauthn4j.data.attestation.authenticator.AttestedCredentialData
+import com.webauthn4j.data.attestation.authenticator.AuthenticatorData
+import com.webauthn4j.data.attestation.statement.AttestationStatement
 import com.webauthn4j.data.attestation.statement.COSEAlgorithmIdentifier
+import com.webauthn4j.data.client.CollectedClientData
 import com.webauthn4j.data.client.Origin
 import com.webauthn4j.data.client.challenge.DefaultChallenge
+import com.webauthn4j.data.extension.authenticator.AuthenticationExtensionsAuthenticatorOutputs
+import com.webauthn4j.data.extension.authenticator.RegistrationExtensionAuthenticatorOutput
+import com.webauthn4j.data.extension.client.AuthenticationExtensionsClientOutputs
+import com.webauthn4j.data.extension.client.RegistrationExtensionClientOutput
 import com.webauthn4j.server.ServerProperty
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
@@ -20,6 +29,8 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.security.passkey.AuthenticatorSelectionJson
 import io.tolgee.dtos.security.passkey.CredentialDescriptorJson
 import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
+import io.tolgee.dtos.security.passkey.PasskeyAssertionResponseDto
+import io.tolgee.dtos.security.passkey.PasskeyAttestationResponseDto
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
@@ -37,6 +48,8 @@ import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.passkey.WebauthnChallengeType
 import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.repository.passkey.WebauthnChallengeRepository
+import io.tolgee.service.security.MfaMethod
+import io.tolgee.service.security.MfaTransition
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
@@ -48,14 +61,21 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
-import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.UUID
 
 data class PasskeyRegistrationResult(
   val passkey: UserPasskey,
-  val recoveryCodes: List<String>?,
+  val mfaTransition: MfaTransition,
+)
+
+private typealias RegistrationAuthenticatorExtensions =
+  AuthenticationExtensionsAuthenticatorOutputs<RegistrationExtensionAuthenticatorOutput>
+
+private data class VerifiedRegistration(
+  val authenticatorData: AuthenticatorData<RegistrationExtensionAuthenticatorOutput>,
+  val credentialData: AttestedCredentialData,
 )
 
 @Service
@@ -84,6 +104,7 @@ class PasskeyService(
   fun createRegistrationOptions(user: UserAccount): PasskeyRegistrationOptionsModel {
     requireCanManagePasskeys(user)
     val relyingParty = relyingPartyProvider.get()
+    val userHandle = getOrCreateUserHandle(lockUser(user))
     val challenge = createChallenge(user, WebauthnChallengeType.REGISTRATION)
     return PasskeyRegistrationOptionsModel(
       challengeId = challenge.id,
@@ -93,7 +114,7 @@ class PasskeyService(
           rp = RelyingPartyJson(id = relyingParty.id, name = tolgeeProperties.appName),
           user =
             UserEntityJson(
-              id = userHandle(user).toBase64Url(),
+              id = userHandle.toBase64Url(),
               name = user.username,
               displayName = user.name.ifBlank { user.username },
             ),
@@ -124,58 +145,66 @@ class PasskeyService(
     val credential = dto.credential ?: throw BadRequestException(Message.INVALID_PASSKEY)
     val response = credential.response ?: throw BadRequestException(Message.INVALID_PASSKEY)
 
-    val attestedCredentialData =
-      verifying({ BadRequestException(Message.INVALID_PASSKEY) }) {
-        val registrationData =
-          webAuthnManager.verify(
-            RegistrationRequest(
-              response.attestationObject.fromBase64Url(),
-              response.clientDataJSON.fromBase64Url(),
-              null,
-              response.transports?.toSet(),
-            ),
-            RegistrationParameters(
-              serverProperty(relyingParty, challenge),
-              SUPPORTED_ALGORITHMS.map { PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, it) },
-              false,
-              true,
-            ),
-          )
-        val authenticatorData = registrationData.attestationObject!!.authenticatorData
-        authenticatorData to authenticatorData.attestedCredentialData!!
-      }
-    val (authenticatorData, credentialData) = attestedCredentialData
-
-    if (!credentialData.credentialId.contentEquals(credential.id.fromBase64UrlOrNull())) {
+    val verified = verifyRegistration(relyingParty, challenge, response)
+    val credentialId = verified.credentialData.credentialId
+    if (!credentialId.contentEquals(credential.id.fromBase64UrlOrNull())) {
       throw BadRequestException(Message.INVALID_PASSKEY)
     }
-
-    if (userPasskeyRepository.existsByCredentialId(credentialData.credentialId)) {
+    if (userPasskeyRepository.existsByCredentialId(credentialId)) {
       throw BadRequestException(Message.PASSKEY_ALREADY_REGISTERED)
     }
 
     val lockedUser = lockUser(user)
-    val existingCount = userPasskeyRepository.countByUserAccountId(lockedUser.id)
-    val passkey =
-      UserPasskey().apply {
-        userAccount = lockedUser
-        credentialId = credentialData.credentialId
-        this.attestedCredentialData = attestedCredentialDataConverter.convert(credentialData)
-        signCount = authenticatorData.signCount
-        uvInitialized = authenticatorData.isFlagUV
-        backupEligible = authenticatorData.isFlagBE
-        backupState = authenticatorData.isFlagBS
-        transports =
-          response.transports
-            .orEmpty()
-            .filter { it.length <= MAX_TRANSPORT_LENGTH }
-            .take(MAX_TRANSPORTS)
-        aaguid = credentialData.aaguid.value?.toString()
-        name = dto.name?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName(existingCount)
-      }
-    userPasskeyRepository.save(passkey)
-    val recoveryCodes = userAccountService.onPasskeyAdded(lockedUser)
-    return PasskeyRegistrationResult(passkey, recoveryCodes)
+    val passkey = userPasskeyRepository.save(buildPasskey(lockedUser, verified, response.transports, dto.name))
+    val mfaTransition =
+      userAccountService.applyMfaMethodAdded(lockedUser, MfaMethod.PASSKEY) { hasPasskeys = true }
+    return PasskeyRegistrationResult(passkey, mfaTransition)
+  }
+
+  private fun verifyRegistration(
+    relyingParty: PasskeyRelyingParty,
+    challenge: ByteArray,
+    response: PasskeyAttestationResponseDto,
+  ): VerifiedRegistration =
+    verifying({ BadRequestException(Message.INVALID_PASSKEY) }) {
+      val registrationData =
+        webAuthnManager.verify(
+          RegistrationRequest(
+            response.attestationObject.fromBase64Url(),
+            response.clientDataJSON.fromBase64Url(),
+            response.transports?.toSet(),
+          ),
+          registrationParameters(serverProperty(relyingParty, challenge)),
+        )
+      val authenticatorData = registrationData.attestationObject!!.authenticatorData
+      VerifiedRegistration(authenticatorData, authenticatorData.attestedCredentialData!!)
+    }
+
+  private fun buildPasskey(
+    user: UserAccount,
+    verified: VerifiedRegistration,
+    transports: List<String>?,
+    requestedName: String?,
+  ): UserPasskey {
+    val existingCount = userPasskeyRepository.countByUserAccountId(user.id)
+    return UserPasskey().apply {
+      userAccount = user
+      credentialId = verified.credentialData.credentialId
+      attestedCredentialData = attestedCredentialDataConverter.convert(verified.credentialData)
+      signCount = verified.authenticatorData.signCount
+      uvInitialized = verified.authenticatorData.isFlagUV
+      backupEligible = verified.authenticatorData.isFlagBE
+      backupState = verified.authenticatorData.isFlagBS
+      this.transports =
+        transports
+          .orEmpty()
+          .filter { it.length <= MAX_TRANSPORT_LENGTH }
+          .take(MAX_TRANSPORTS)
+      aaguid =
+        verified.credentialData.aaguid.value
+          ?.toString()
+      name = requestedName?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName(existingCount)
+    }
   }
 
   @Transactional
@@ -198,13 +227,17 @@ class PasskeyService(
     val passkey = userPasskeyRepository.findByIdAndUserAccountId(id, lockedUser.id) ?: throw NotFoundException()
     userPasskeyRepository.delete(passkey)
     userPasskeyRepository.flush()
-    userAccountService.onPasskeyRemoved(lockedUser, userPasskeyRepository.countByUserAccountId(lockedUser.id))
+    val remaining = userPasskeyRepository.countByUserAccountId(lockedUser.id)
+    userAccountService.applyMfaMethodRemoved(lockedUser) { hasPasskeys = remaining > 0 }
   }
 
   @Transactional
-  fun deleteAllForUser(userAccountId: Long) {
-    userPasskeyRepository.deleteAllByUserAccountId(userAccountId)
-    challengeRepository.deleteAllByUserAccountId(userAccountId)
+  fun deleteAllForUser(user: UserAccount) {
+    userPasskeyRepository.deleteAllByUserAccountId(user.id)
+    challengeRepository.deleteAllByUserAccountId(user.id)
+    user.hasPasskeys = false
+    user.webauthnUserHandle = null
+    userAccountService.save(user)
   }
 
   @Transactional
@@ -228,10 +261,6 @@ class PasskeyService(
     )
   }
 
-  /**
-   * Throws [AuthenticationException] unless [assertion] is a valid, fresh passkey assertion of one of [user]'s
-   * passkeys. The challenge is consumed in its own transaction, so it stays used even when verification fails.
-   */
   @Transactional
   fun verifyAssertion(
     user: UserAccount,
@@ -249,41 +278,15 @@ class PasskeyService(
       userPasskeyRepository.findByCredentialIdAndUserAccountId(credentialId, user.id)
         ?: throw AuthenticationException(Message.INVALID_PASSKEY)
     val userHandle = response.userHandle?.takeIf { it.isNotEmpty() }?.fromBase64UrlOrNull()
-    if (userHandle != null && !userHandle.contentEquals(userHandle(user))) {
+    if (userHandle != null && !userHandle.contentEquals(user.webauthnUserHandle)) {
       throw AuthenticationException(Message.INVALID_PASSKEY)
     }
 
-    val credentialRecord =
-      CredentialRecordImpl(
-        null,
-        passkey.uvInitialized,
-        passkey.backupEligible,
-        passkey.backupState,
-        passkey.signCount,
-        attestedCredentialDataConverter.convert(passkey.attestedCredentialData),
-        null,
-        null,
-        null,
-        null,
-      )
-
+    val credentialRecord = credentialRecord(passkey)
     verifying({ AuthenticationException(Message.INVALID_PASSKEY) }) {
       webAuthnManager.verify(
-        AuthenticationRequest(
-          credentialId,
-          userHandle,
-          response.authenticatorData.fromBase64Url(),
-          response.clientDataJSON.fromBase64Url(),
-          null,
-          response.signature.fromBase64Url(),
-        ),
-        AuthenticationParameters(
-          serverProperty(relyingParty, challenge),
-          credentialRecord,
-          listOf(credentialId),
-          false,
-          true,
-        ),
+        authenticationRequest(credentialId, userHandle, response),
+        authenticationParameters(serverProperty(relyingParty, challenge), credentialRecord, credentialId),
       )
     }
 
@@ -293,6 +296,60 @@ class PasskeyService(
     passkey.lastUsedAt = currentDateProvider.date
     userPasskeyRepository.save(passkey)
   }
+
+  private fun credentialRecord(passkey: UserPasskey): CredentialRecordImpl {
+    val attestationStatement: AttestationStatement? = null
+    val authenticatorExtensions: RegistrationAuthenticatorExtensions? = null
+    val clientData: CollectedClientData? = null
+    val clientExtensions: AuthenticationExtensionsClientOutputs<RegistrationExtensionClientOutput>? = null
+    val transports: Set<AuthenticatorTransport>? = null
+    return CredentialRecordImpl(
+      attestationStatement,
+      passkey.uvInitialized,
+      passkey.backupEligible,
+      passkey.backupState,
+      passkey.signCount,
+      attestedCredentialDataConverter.convert(passkey.attestedCredentialData),
+      authenticatorExtensions,
+      clientData,
+      clientExtensions,
+      transports,
+    )
+  }
+
+  private fun authenticationRequest(
+    credentialId: ByteArray,
+    userHandle: ByteArray?,
+    response: PasskeyAssertionResponseDto,
+  ): AuthenticationRequest =
+    AuthenticationRequest(
+      credentialId,
+      userHandle,
+      response.authenticatorData.fromBase64Url(),
+      response.clientDataJSON.fromBase64Url(),
+      response.signature.fromBase64Url(),
+    )
+
+  private fun authenticationParameters(
+    serverProperty: ServerProperty,
+    credentialRecord: CredentialRecordImpl,
+    allowedCredentialId: ByteArray,
+  ): AuthenticationParameters =
+    AuthenticationParameters(
+      serverProperty,
+      credentialRecord,
+      listOf(allowedCredentialId),
+      USER_VERIFICATION_REQUIRED,
+      USER_PRESENCE_REQUIRED,
+    )
+
+  private fun registrationParameters(serverProperty: ServerProperty): RegistrationParameters =
+    RegistrationParameters(
+      serverProperty,
+      SUPPORTED_ALGORITHMS.map { PublicKeyCredentialParameters(PublicKeyCredentialType.PUBLIC_KEY, it) },
+      USER_VERIFICATION_REQUIRED,
+      USER_PRESENCE_REQUIRED,
+    )
 
   private fun requireCanManagePasskeys(user: UserAccount) {
     if (user.accountType == UserAccount.AccountType.MANAGED || user.password.isNullOrEmpty()) {
@@ -328,6 +385,10 @@ class PasskeyService(
     return challengeRepository.save(challenge)
   }
 
+  /**
+   * Runs in its own transaction: if the caller's transaction rolled the deletion back after a failed verification,
+   * the challenge would become replayable.
+   */
   private fun consumeChallenge(
     user: UserAccount,
     challengeId: String,
@@ -368,7 +429,13 @@ class PasskeyService(
     }
   }
 
-  private fun userHandle(user: UserAccount): ByteArray = ByteBuffer.allocate(Long.SIZE_BYTES).putLong(user.id).array()
+  private fun getOrCreateUserHandle(lockedUser: UserAccount): ByteArray {
+    lockedUser.webauthnUserHandle?.let { return it }
+    val handle = ByteArray(USER_HANDLE_BYTES).also { secureRandom.nextBytes(it) }
+    lockedUser.webauthnUserHandle = handle
+    userAccountService.save(lockedUser)
+    return handle
+  }
 
   private fun defaultName(existingCount: Long): String {
     if (existingCount == 0L) return DEFAULT_NAME
@@ -384,6 +451,9 @@ class PasskeyService(
   companion object {
     const val CHALLENGE_LIFETIME_MINUTES = 5
     private const val CHALLENGE_BYTES = 32
+    private const val USER_HANDLE_BYTES = 64
+    private const val USER_VERIFICATION_REQUIRED = false
+    private const val USER_PRESENCE_REQUIRED = true
     private const val PUBLIC_KEY_TYPE = "public-key"
     private const val USER_VERIFICATION = "preferred"
     private const val DEFAULT_NAME = "Passkey"

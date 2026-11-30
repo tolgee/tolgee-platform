@@ -15,6 +15,7 @@ import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.payload.JwtAuthenticationResponse
+import io.tolgee.service.security.MfaTransition
 import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
@@ -67,7 +68,7 @@ class UserPasskeyController(
     val result = passkeyService.register(authenticationFacade.authenticatedUserEntity, dto)
     return PasskeyRegistrationResultModel(
       passkey = passkeyModelAssembler.toModel(result.passkey),
-      recoveryCodes = result.recoveryCodes,
+      recoveryCodes = (result.mfaTransition as? MfaTransition.TurnedOn)?.recoveryCodes,
       accessToken = jwtService.emitTokenRefreshForCurrentUser(isSuper = true),
     )
   }
