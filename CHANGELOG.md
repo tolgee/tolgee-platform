@@ -1,3 +1,12 @@
+## [3.249.1](https://github.com/tolgee/tolgee-platform/compare/v3.249.0...v3.249.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* ask for re-authentication before sensitive operations less often ([#4106](https://github.com/tolgee/tolgee-platform/issues/4106)) ([641beda](https://github.com/tolgee/tolgee-platform/commit/641beda9ab42d5dca2ab4ddbabb2e7c5c2bae1a8))
+* keep organization-bound data in its organization when a project is transferred ([#4054](https://github.com/tolgee/tolgee-platform/issues/4054)) ([2110d2b](https://github.com/tolgee/tolgee-platform/commit/2110d2b0cee1a0eddb5e58456b1ae624be655abd))
+* record only the host of a webhook URL in activity ([#4058](https://github.com/tolgee/tolgee-platform/issues/4058)) ([c8bf938](https://github.com/tolgee/tolgee-platform/commit/c8bf9388aa0222aa7305f8c36e785b2f7af00bb1))
+
 # [3.249.0](https://github.com/tolgee/tolgee-platform/compare/v3.248.5...v3.249.0) (2026-11-30)
 
 
