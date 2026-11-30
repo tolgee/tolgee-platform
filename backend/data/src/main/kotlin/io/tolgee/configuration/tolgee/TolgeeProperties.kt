@@ -135,6 +135,7 @@ class TolgeeProperties(
   var contentDelivery: ContentDeliveryProperties = ContentDeliveryProperties(),
   @NestedConfigurationProperty
   var webhook: WebhookProperties = WebhookProperties(),
+  @NestedConfigurationProperty
   var slack: SlackProperties = SlackProperties(),
   @DocProperty(hidden = true)
   var plausible: PlausibleProperties = PlausibleProperties(),
