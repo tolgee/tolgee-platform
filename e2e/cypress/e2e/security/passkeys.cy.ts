@@ -3,7 +3,6 @@ import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
 import {
   enableEmailVerification,
-  internalFetch,
   login,
   logout,
 } from '../../common/apiCalls/common';
@@ -21,6 +20,7 @@ import {
 
 const USER = 'passkeys_user';
 const TOTP_USER = 'passkeys_totp_user';
+const UNVERIFIED_USER = 'passkeys_unverified_user';
 const PASSWORD = 'admin';
 const DEVICE_NAME = /^Chrome on (macOS|Linux|Windows|ChromeOS)$/;
 
@@ -135,16 +135,11 @@ describe('Passkeys', () => {
     describe('with an unverified email', () => {
       beforeEach(() => {
         enableEmailVerification();
-        markEmailUnverified(USER);
-      });
-
-      afterEach(() => {
-        deleteEmailVerification(USER);
       });
 
       it('keeps the user on account security without the passkeys section', () => {
         cy.intercept('GET', '**/v2/user/passkeys', cy.spy().as('passkeysList'));
-        login(USER, PASSWORD);
+        login(UNVERIFIED_USER, PASSWORD);
         cy.visit(HOST + '/account/security');
         gcy('account-security-provider-connect').should('have.length.gt', 0);
         gcy('passkeys-settings').should('not.exist');
@@ -296,22 +291,6 @@ describe('Passkeys', () => {
 function useNonSuperToken(username: string) {
   passkeysTestData.getNonSuperToken(username).then((token) => {
     window.localStorage.setItem('jwtToken', token);
-  });
-}
-
-function markEmailUnverified(username: string) {
-  internalFetch('sql/execute', {
-    method: 'POST',
-    body: `insert into email_verification (code, user_account_id, created_at, updated_at)
-           select 'e2e', id, now(), now() from user_account where username = '${username}'`,
-  });
-}
-
-function deleteEmailVerification(username: string) {
-  internalFetch('sql/execute', {
-    method: 'POST',
-    body: `delete from email_verification
-           where user_account_id in (select id from user_account where username = '${username}')`,
   });
 }
 

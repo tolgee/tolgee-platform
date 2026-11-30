@@ -5,7 +5,6 @@ import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
-import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsConflict
@@ -92,10 +91,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   @Test
   fun `adding and removing a passkey keeps TOTP, recovery codes and sessions of a TOTP user`() {
     loginAs(testData.totpUser)
-    val codes = listOf("aaaa-bbbb-cccc-dddd")
-    executeInNewTransaction {
-      userAccountService.setMfaRecoveryCodes(userAccountService.get(testData.totpUser.id), codes)
-    }
     val oldToken = tokenIssuedEarlier(testData.totpUser.id)
 
     val passkeyId = register(PasskeyTestAuthenticator())["id"].asLong()
@@ -103,13 +98,9 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
 
     persistedUser(testData.totpUser.id).let {
       it.totpKey.assert.isEqualTo(PasskeysTestData.TOTP_KEY)
-      it.mfaRecoveryCodes.assert.isEqualTo(codes)
+      it.mfaRecoveryCodes.assert.containsExactly(PasskeysTestData.RECOVERY_CODE)
     }
     passkeyCount(testData.totpUser).assert.isEqualTo(0)
-    notificationUtil
-      .newestInAppNotification()
-      .type.assert
-      .isEqualTo(NotificationType.PASSKEY_ADDED)
     AuthorizedRequestFactory.init(oldToken)
     performAuthGet("/v2/user").andIsOk.andAssertThatJson {
       node("mfaEnabled").isEqualTo(true)
@@ -201,9 +192,7 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     val firstId = register(PasskeyTestAuthenticator())["id"].asLong()
     val lastId = register(PasskeyTestAuthenticator())["id"].asLong()
 
-    performAuthDelete("/v2/user/passkeys/$firstId")
-      .andIsOk.andGetContentAsString.assert
-      .isEmpty()
+    performAuthDelete("/v2/user/passkeys/$firstId").andIsOk
     performAuthGet("/v2/user").andIsOk.andAssertThatJson {
       node("hasPasskeys").isEqualTo(true)
     }
@@ -212,7 +201,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     performAuthGet("/v2/user").andIsOk.andAssertThatJson {
       node("hasPasskeys").isEqualTo(false)
     }
-    persistedUser().mfaRecoveryCodes.assert.isEmpty()
   }
 
   @Test

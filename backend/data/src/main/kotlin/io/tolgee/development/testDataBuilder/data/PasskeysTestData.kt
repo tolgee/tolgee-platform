@@ -10,6 +10,8 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
     const val PASSWORD = "admin"
     const val TOTP_USERNAME = "passkeys_totp_user"
     val TOTP_KEY = "meowmeowmeowmeow".toByteArray()
+    const val RECOVERY_CODE = "aaaa-bbbb-cccc-dddd"
+    const val UNVERIFIED_USERNAME = "passkeys_unverified_user"
   }
 
   lateinit var otherUser: UserAccount
@@ -50,8 +52,13 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
         username = TOTP_USERNAME
         name = "Totp"
         totpKey = TOTP_KEY
+        mfaRecoveryCodes = listOf(RECOVERY_CODE)
         totpUser = this
       }
+      addUserAccount {
+        username = UNVERIFIED_USERNAME
+        name = "Unverified"
+      }.setEmailVerification {}
       addUserAccount {
         username = "passkeys_managed_user"
         name = "Managed"
