@@ -123,6 +123,7 @@ class TolgeeProperties(
   @DocProperty(hidden = true)
   var mailjet: MailjetProperties = MailjetProperties(),
   var import: ImportProperties = ImportProperties(),
+  @NestedConfigurationProperty
   var rateLimits: RateLimitProperties = RateLimitProperties(),
   @DocProperty(hidden = true)
   var postHog: PostHogProperties = PostHogProperties(),
