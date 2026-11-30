@@ -14,14 +14,12 @@ import {
 } from 'tg.component/security/passkeys/PasskeyFailureMessage';
 import { challengeUsableLifetimeMs } from 'tg.component/security/passkeys/usePrefetchedChallenge';
 import { currentPasskeyDevice } from 'tg.component/security/passkeys/passkeyDevice';
-import { PasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 type PasskeyRegistrationOptions =
   components['schemas']['PasskeyRegistrationOptionsModel'];
 
 export type PasskeyRegistrationProof =
-  | { password: string; otp?: string }
-  | { passkey: PasskeyAssertion };
+  components['schemas']['PasskeyRegistrationOptionsRequestDto'];
 
 export type PasskeyRegistrationStep = 'confirm' | 'create';
 
