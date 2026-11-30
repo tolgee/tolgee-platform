@@ -1,24 +1,20 @@
 import { ReactNode, useState } from 'react';
-import { Box, Collapse, IconButton, Link, Typography } from '@mui/material';
-import { T, useTranslate } from '@tolgee/react';
+import { Box, Collapse, IconButton, Typography } from '@mui/material';
+import { useTranslate } from '@tolgee/react';
 import {
   Check,
   ChevronDown,
   ChevronUp,
   Edit02,
-  InfoCircle,
 } from '@untitled-ui/icons-react';
 
 import { LinkExternal } from 'tg.component/LinkExternal';
 import { LINKS, PARAMS } from 'tg.constants/links';
-import { useConfig } from 'tg.globalContext/helpers';
 import { useProject } from 'tg.hooks/useProject';
-import {
-  useApiMutation,
-  useBillingApiQuery,
-} from 'tg.service/http/useQueryApi';
+import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 import { CommunityInContextDialog } from 'tg.views/projects/project/components/CommunityInContextDialog';
+import { CommunityOssFreePlanNote } from 'tg.views/projects/project/components/CommunityOssFreePlanNote';
 import { CommunitySetupStepper } from 'tg.views/projects/project/components/CommunitySetupStepper';
 import { CommunityShareDialog } from 'tg.views/projects/project/components/CommunityShareDialog';
 import { CommunityTextDialog } from 'tg.views/projects/project/components/CommunityTextDialog';
@@ -44,19 +40,6 @@ export const CommunityPageSettings = (props: {
 }) => {
   const { t } = useTranslate();
   const project = useProject();
-  const config = useConfig();
-  const subscriptionLoadable = useBillingApiQuery({
-    url: '/v2/organizations/{organizationId}/billing/subscription',
-    method: 'get',
-    path: { organizationId: project.organizationOwner?.id ?? 0 },
-    options: {
-      enabled:
-        config.billing.enabled &&
-        project.organizationRole === 'OWNER' &&
-        project.organizationOwner !== undefined,
-      retry: false,
-    },
-  });
   const [values, setValues] = useState<CommunityPageRequest>(project);
   const [editing, setEditing] = useState<CommunitySetupStep | null>(null);
   const [open, setOpen] = useState(true);
@@ -256,32 +239,7 @@ export const CommunityPageSettings = (props: {
           ))}
         </Box>
       </Collapse>
-      {subscriptionLoadable.data?.plan.free && (
-        <Box
-          mt={2}
-          display="flex"
-          alignItems="center"
-          gap={1}
-          color="text.secondary"
-          data-cy="project-settings-community-oss-note"
-        >
-          <InfoCircle width={16} height={16} style={{ flexShrink: 0 }} />
-          <Typography variant="body2">
-            <T
-              keyName="community_settings_oss_free_plan"
-              defaultValue="Open source and non-commercial? Tolgee offers a free Optimise plan. Email <link>sales@tolgee.io</link> with a link to your project."
-              params={{
-                link: (
-                  <Link
-                    href="mailto:sales@tolgee.io"
-                    data-cy="project-settings-community-oss-note-link"
-                  />
-                ),
-              }}
-            />
-          </Typography>
-        </Box>
-      )}
+      <CommunityOssFreePlanNote />
       {editing && editors[editing]}
       {props.setupOpen && props.canEdit && (
         <CommunitySetupStepper

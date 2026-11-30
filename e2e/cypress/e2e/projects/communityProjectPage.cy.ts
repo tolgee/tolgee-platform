@@ -157,33 +157,43 @@ describe('Community project page', () => {
     gcy('project-settings-community-page-item').should('not.be.visible');
   });
 
-  it('hides the free plan note when billing is disabled', () => {
+  it('does not look up the plan when billing is disabled', () => {
+    cy.intercept('GET', '**/billing/subscription').as('subscription');
     visitSettings();
     gcy('project-settings-community-page').should('be.visible');
     gcy('project-settings-community-oss-note').should('not.exist');
+    cy.get('@subscription.all').should('have.length', 0);
   });
 
-  const stubCloudPlan = (free: boolean) => {
+  const stubCloudPlan = (plan: { free: boolean; nonCommercial: boolean }) => {
     cy.intercept('GET', '**/v2/public/initial-data', (req) =>
       req.continue((res) => {
         res.body.serverConfiguration.billing.enabled = true;
       })
     );
     cy.intercept('GET', '**/billing/subscription', {
-      body: { plan: { free } },
+      body: { plan },
     }).as('subscription');
   };
 
   it('hides the free plan note when the organization is on a paid plan', () => {
-    stubCloudPlan(false);
+    stubCloudPlan({ free: false, nonCommercial: false });
     visitSettings();
     cy.wait('@subscription');
     gcy('project-settings-community-page').should('be.visible');
     gcy('project-settings-community-oss-note').should('not.exist');
   });
 
-  it('shows the free plan note when the organization is on the free plan', () => {
-    stubCloudPlan(true);
+  it('hides the free plan note when the organization already has a non-commercial plan', () => {
+    stubCloudPlan({ free: true, nonCommercial: true });
+    visitSettings();
+    cy.wait('@subscription');
+    gcy('project-settings-community-page').should('be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+  });
+
+  it('shows the free plan note on the free plan, also with the box collapsed', () => {
+    stubCloudPlan({ free: true, nonCommercial: false });
     visitSettings();
     gcy('project-settings-community-oss-note').should('be.visible');
     gcy('project-settings-community-oss-note-link').should(
