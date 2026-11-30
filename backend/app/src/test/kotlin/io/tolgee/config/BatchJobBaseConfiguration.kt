@@ -1,6 +1,5 @@
 package io.tolgee.config
 
-import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
 import org.mockito.Mockito
 import org.springframework.boot.test.context.TestConfiguration
@@ -26,11 +25,5 @@ class BatchJobBaseConfiguration {
   @Primary
   fun machineTranslationProperties(): MachineTranslationProperties {
     return Mockito.spy(MachineTranslationProperties::class.java)
-  }
-
-  @Bean
-  @Primary
-  fun internalProperties(): InternalProperties {
-    return Mockito.spy(InternalProperties::class.java)
   }
 }

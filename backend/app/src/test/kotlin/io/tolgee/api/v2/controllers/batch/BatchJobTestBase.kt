@@ -4,7 +4,7 @@ import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.batch.BatchJobChunkExecutionQueue
 import io.tolgee.batch.BatchJobService
 import io.tolgee.config.BatchJobBaseConfiguration
-import io.tolgee.configuration.tolgee.InternalProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.AwsMachineTranslationProperties
 import io.tolgee.configuration.tolgee.machineTranslation.GoogleMachineTranslationProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
@@ -43,7 +43,7 @@ class BatchJobTestBase {
   var fakeBefore: Boolean = false
 
   @Autowired
-  private lateinit var internalProperties: InternalProperties
+  lateinit var tolgeeProperties: TolgeeProperties
 
   @Autowired
   private lateinit var testDataService: TestDataService
@@ -52,7 +52,7 @@ class BatchJobTestBase {
     batchJobOperationQueue.clear()
     testData = BatchJobsTestData()
 
-    whenever(internalProperties.fakeMtProviders).thenReturn(true)
+    tolgeeProperties.internal.fakeMtProviders = true
 
     val googleMock = mock<GoogleMachineTranslationProperties>()
     whenever(googleMock.apiKey).thenReturn("mock")

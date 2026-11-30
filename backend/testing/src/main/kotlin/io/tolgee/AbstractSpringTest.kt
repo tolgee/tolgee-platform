@@ -7,7 +7,6 @@ import io.tolgee.component.machineTranslation.MtServiceManager
 import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.config.TestPostHogConfiguration
 import io.tolgee.configuration.tolgee.AuthenticationProperties
-import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.AwsMachineTranslationProperties
 import io.tolgee.configuration.tolgee.machineTranslation.AzureCognitiveTranslationProperties
@@ -170,8 +169,7 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   @Autowired
   lateinit var llmProperties: LlmProperties
 
-  @Autowired
-  open lateinit var internalProperties: InternalProperties
+  val internalProperties get() = tolgeeProperties.internal
 
   @Autowired
   lateinit var mtServiceConfigService: MtServiceConfigService

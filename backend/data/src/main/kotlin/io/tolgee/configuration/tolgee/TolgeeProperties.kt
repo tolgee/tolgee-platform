@@ -9,6 +9,7 @@ import io.tolgee.configuration.annotations.DocProperty
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.NestedConfigurationProperty
 
 @AdditionalDocsProperties(
   [
@@ -80,6 +81,7 @@ class TolgeeProperties(
   @DocProperty(hidden = true)
   var ga4Tag: String? = null,
   @DocProperty(hidden = true)
+  @NestedConfigurationProperty
   var internal: InternalProperties = InternalProperties(),
   @DocProperty(
     description = "Public base path where files are accessible. Used by the user interface.",

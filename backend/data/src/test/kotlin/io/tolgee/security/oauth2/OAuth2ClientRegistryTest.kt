@@ -1,7 +1,7 @@
 package io.tolgee.security.oauth2
 
-import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.OAuth2ServerProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.security.oauth2.cimd.CimdClient
 import io.tolgee.security.oauth2.cimd.CimdClientCache
 import io.tolgee.security.oauth2.cimd.CimdClientPolicy
@@ -231,7 +231,7 @@ class OAuth2ClientRegistryTest {
     return OAuth2ClientRegistry(
       PreRegisteredOAuth2Clients(properties, resolver),
       cache,
-      CimdClientPolicy(properties, InternalProperties(), resolver, mock { on { stableUrl } doReturn null }),
+      CimdClientPolicy(properties, TolgeeProperties(), resolver, mock { on { stableUrl } doReturn null }),
       resolver,
     )
   }

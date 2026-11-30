@@ -1,7 +1,6 @@
 package io.tolgee.configuration
 
 import com.sun.net.httpserver.HttpServer
-import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.WebhookProperties
 import io.tolgee.testing.assert
@@ -19,12 +18,11 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 
 class SsrfSafeRestTemplateBeansTest {
-  private val internalProperties = InternalProperties()
   private val properties = TolgeeProperties()
   private val webhookProperties = WebhookProperties()
   private val configuration =
     RestTemplateConfiguration(
-      SsrfSafeRequestFactoryProvider(UrlSecurity(internalProperties), internalProperties),
+      SsrfSafeRequestFactoryProvider(UrlSecurity(properties), properties),
       webhookProperties,
       properties,
     )
