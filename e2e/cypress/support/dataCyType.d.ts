@@ -885,6 +885,7 @@ declare namespace DataCy {
         "project-settings-branches-remove-button": true;
         "project-settings-branches-rename-button": true;
         "project-settings-button": true;
+        "project-settings-community-oss-note": true;
         "project-settings-community-page": true;
         "project-settings-community-page-edit": true;
         "project-settings-community-page-item": true;

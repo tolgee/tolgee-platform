@@ -155,6 +155,23 @@ describe('Community project page', () => {
     gcy('project-settings-community-page-item').should('have.length', 4);
     gcy('project-settings-community-page-toggle').click();
     gcy('project-settings-community-page-item').should('not.be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+  });
+
+  it('shows the free plan note for open-source projects on Tolgee Cloud', () => {
+    cy.intercept('GET', '**/v2/public/initial-data', (req) =>
+      req.continue((res) => {
+        res.body.serverConfiguration.billing.enabled = true;
+      })
+    );
+    visitSettings();
+    gcy('project-settings-community-oss-note')
+      .should('be.visible')
+      .find('a')
+      .should('have.attr', 'href', 'mailto:sales@tolgee.io');
+    gcy('project-settings-community-page-toggle').click();
+    gcy('project-settings-community-page-item').should('not.be.visible');
+    gcy('project-settings-community-oss-note').should('be.visible');
   });
 
   it('keeps a rejected save open with the typed text', () => {
