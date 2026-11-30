@@ -71,7 +71,9 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty
 class TolgeeProperties(
   @NestedConfigurationProperty
   var authentication: AuthenticationProperties = AuthenticationProperties(),
+  @NestedConfigurationProperty
   var smtp: SmtpProperties = SmtpProperties(),
+  @NestedConfigurationProperty
   var sentry: SentryProperties = SentryProperties(),
   @NestedConfigurationProperty
   var oauth2: OAuth2ServerProperties = OAuth2ServerProperties(),
@@ -107,6 +109,7 @@ class TolgeeProperties(
         "recommended especially if you are managing publicly accessible Tolgee instance. ",
   )
   var frontEndUrl: String? = null,
+  @NestedConfigurationProperty
   var websocket: WebsocketProperties = WebsocketProperties(),
   @DocProperty(description = "Name of the application.", hidden = true)
   var appName: String = "Tolgee",
@@ -114,9 +117,13 @@ class TolgeeProperties(
   var maxTranslationTextLength: Long = 10000,
   @NestedConfigurationProperty
   var batch: BatchProperties = BatchProperties(),
+  @NestedConfigurationProperty
   var async: AsyncProperties = AsyncProperties(),
+  @NestedConfigurationProperty
   var cache: CacheProperties = CacheProperties(),
+  @NestedConfigurationProperty
   var recaptcha: ReCaptchaProperties = ReCaptchaProperties(),
+  @NestedConfigurationProperty
   var languageTool: LanguageToolProperties = LanguageToolProperties(),
   @NestedConfigurationProperty
   var machineTranslation: MachineTranslationProperties = MachineTranslationProperties(),
@@ -125,6 +132,7 @@ class TolgeeProperties(
   @DocProperty(hidden = true)
   @NestedConfigurationProperty
   var mailjet: MailjetProperties = MailjetProperties(),
+  @NestedConfigurationProperty
   var import: ImportProperties = ImportProperties(),
   @NestedConfigurationProperty
   var rateLimits: RateLimitProperties = RateLimitProperties(),
@@ -133,6 +141,7 @@ class TolgeeProperties(
   var postHog: PostHogProperties = PostHogProperties(),
   @NestedConfigurationProperty
   var telemetry: TelemetryProperties = TelemetryProperties(),
+  @NestedConfigurationProperty
   var reviewAsk: ReviewAskProperties = ReviewAskProperties(),
   @NestedConfigurationProperty
   var contentDelivery: ContentDeliveryProperties = ContentDeliveryProperties(),
