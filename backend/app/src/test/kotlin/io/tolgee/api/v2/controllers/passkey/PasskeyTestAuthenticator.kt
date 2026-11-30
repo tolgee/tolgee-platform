@@ -61,5 +61,13 @@ class PasskeyTestAuthenticator(
 
   companion object {
     const val DEFAULT_ORIGIN = "https://dummy-url.com"
+    private const val AUTHENTICATOR_DATA_FLAGS_INDEX = 32
+    private const val FLAG_UV = 0x04
+
+    fun isUserVerifiedAssertion(credential: Any?): Boolean {
+      val response = (credential as Map<*, *>)["response"] as Map<*, *>
+      val authenticatorData = Base64.getUrlDecoder().decode(response["authenticatorData"] as String)
+      return authenticatorData[AUTHENTICATOR_DATA_FLAGS_INDEX].toInt() and FLAG_UV != 0
+    }
   }
 }

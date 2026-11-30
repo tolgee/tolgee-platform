@@ -1,6 +1,5 @@
 package io.tolgee.api.v2.controllers.passkey
 
-import io.tolgee.api.isMfaEnabled
 import io.tolgee.dtos.request.auth.AuthProviderChangeData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
@@ -24,8 +23,8 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
   private lateinit var challengeRepository: WebauthnChallengeRepository
 
   @Test
-  fun `switching to SSO deletes passkeys and turns MFA off`() {
-    registerAndUseNewToken(PasskeyTestAuthenticator())
+  fun `switching to SSO deletes passkeys`() {
+    register(PasskeyTestAuthenticator())
     registrationOptions()
     val ssoGlobalEnabled = tolgeeProperties.authentication.ssoGlobal.enabled
     tolgeeProperties.authentication.ssoGlobal.enabled = true
@@ -46,14 +45,12 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
       it.accountType.assert.isEqualTo(UserAccount.AccountType.MANAGED)
       it.hasPasskeys.assert.isFalse()
       it.webauthnUserHandle.assert.isNull()
-      it.isMfaEnabled.assert.isFalse()
-      it.mfaRecoveryCodes.assert.isEmpty()
     }
   }
 
   @Test
   fun `deleting own account removes passkeys`() {
-    registerAndUseNewToken(PasskeyTestAuthenticator())
+    register(PasskeyTestAuthenticator())
     registrationOptions()
 
     performAuthDelete("/v2/user").andIsOk
@@ -63,7 +60,7 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
 
   @Test
   fun `deleting users by username removes passkeys`() {
-    registerAndUseNewToken(PasskeyTestAuthenticator())
+    register(PasskeyTestAuthenticator())
     registrationOptions()
 
     userAccountService.deleteByUserNames(listOf(user.username))
@@ -72,23 +69,23 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `organization member listing reports MFA for a passkey-only user`() {
-    registerAndUseNewToken(PasskeyTestAuthenticator())
+  fun `organization member listing does not report MFA for a passkey-only user`() {
+    register(PasskeyTestAuthenticator())
     val organizationId = testData.userAccountBuilder.defaultOrganizationBuilder.self.id
 
     performAuthGet("/v2/organizations/$organizationId/users").andIsOk.andAssertThatJson {
       node("_embedded.usersInOrganization[0].username").isEqualTo(user.username)
-      node("_embedded.usersInOrganization[0].mfaEnabled").isEqualTo(true)
+      node("_embedded.usersInOrganization[0].mfaEnabled").isEqualTo(false)
     }
   }
 
   @Test
-  fun `project member listing reports MFA for a passkey-only user`() {
-    registerAndUseNewToken(PasskeyTestAuthenticator())
+  fun `project member listing does not report MFA for a passkey-only user`() {
+    register(PasskeyTestAuthenticator())
 
     performAuthGet("/v2/projects/${testData.project.id}/users").andIsOk.andAssertThatJson {
       node("_embedded.users[0].username").isEqualTo(user.username)
-      node("_embedded.users[0].mfaEnabled").isEqualTo(true)
+      node("_embedded.users[0].mfaEnabled").isEqualTo(false)
     }
   }
 
@@ -102,5 +99,5 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     }
   }
 
-  private fun challengeCount(user: UserAccount) = challengeRepository.findAll().count { it.userAccount.id == user.id }
+  private fun challengeCount(user: UserAccount) = challengeRepository.findAll().count { it.userAccount?.id == user.id }
 }

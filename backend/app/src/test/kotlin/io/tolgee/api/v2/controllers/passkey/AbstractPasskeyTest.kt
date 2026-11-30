@@ -8,11 +8,12 @@ import io.tolgee.model.UserAccount
 import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
-import org.apache.commons.codec.binary.Base32
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.JsonNode
+import java.security.SecureRandom
+import java.util.Base64
 import java.util.Date
 
 abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
@@ -21,8 +22,6 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   @Autowired
   protected lateinit var passkeyRepository: UserPasskeyRepository
-
-  protected val totpKey: ByteArray = Base32().decode(TOTP_KEY_BASE32)
 
   protected lateinit var testData: PasskeysTestData
   protected lateinit var user: UserAccount
@@ -42,40 +41,23 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
     testDataService.cleanTestData(testData.root)
   }
 
-  protected fun loginBody(username: String = user.username): Map<String, Any?> =
-    mapOf("username" to username, "password" to PasskeysTestData.PASSWORD)
-
-  protected fun enableTotpAndUseNewToken() {
-    userAccountService.enableMfaTotp(userAccountService.get(user.id), totpKey, mfaService.generateStringCode(totpKey))
-    refreshJwtToken()
-  }
-
   /**
    * Revocation compares whole seconds, so a token from the same second as the revocation would still be accepted.
    */
-  protected fun tokenIssuedEarlier(): String {
+  protected fun tokenIssuedEarlier(userId: Long = user.id): String {
     val current = AuthorizedRequestFactory.token
     setForcedDate(Date(System.currentTimeMillis() - 10_000))
-    val earlier = jwtService.emitToken(user.id, isSuper = true)
+    val earlier = jwtService.emitToken(userId, isSuper = true)
     clearForcedDate()
     AuthorizedRequestFactory.init(current)
     return earlier
   }
 
-  protected fun <T> tenSecondsLater(block: () -> T): T {
-    setForcedDate(Date(System.currentTimeMillis() + 10_000))
-    try {
-      return block()
-    } finally {
-      clearForcedDate()
-    }
-  }
-
   protected fun useNonSuperToken() {
-    AuthorizedRequestFactory.init(jwtService.emitToken(user.id, isSuper = false))
+    AuthorizedRequestFactory.init(jwtService.emitToken(userAccount!!.id, isSuper = false))
   }
 
-  protected fun persistedUser(): UserAccount = userAccountService.get(user.id)
+  protected fun persistedUser(userId: Long = user.id): UserAccount = userAccountService.get(userId)
 
   protected fun passkeyCount(user: UserAccount) = passkeyRepository.countByUserAccountId(user.id)
 
@@ -85,21 +67,23 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
   protected fun authenticationOptions(): JsonNode =
     mapper.readTree(performAuthPost("/v2/user/passkeys/authentication-options", null).andIsOk.andGetContentAsString)
 
-  protected fun loginAuthenticationOptions(username: String = user.username): JsonNode =
-    mapper.readTree(
-      performPost("/api/public/mfa/passkey/authentication-options", loginBody(username)).andIsOk.andGetContentAsString,
-    )
+  protected fun loginOptions(): JsonNode =
+    mapper.readTree(performPost("/api/public/passkey/authentication-options", null).andIsOk.andGetContentAsString)
 
   protected fun assertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
     assertionFor(authenticator, authenticationOptions())
 
+  protected fun loginAssertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
+    assertionFor(authenticator, loginOptions())
+
   protected fun assertionFor(
     authenticator: PasskeyTestAuthenticator,
     options: JsonNode,
+    optionsJson: String = options["options"].toString(),
   ): Map<String, Any?> =
     mapOf(
       "challengeId" to options["challengeId"].asString(),
-      "credential" to authenticator.get(options["options"].toString()),
+      "credential" to authenticator.get(optionsJson),
     )
 
   protected fun registrationBody(
@@ -111,17 +95,42 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
     return mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential, "name" to name)
   }
 
-  protected fun registerAndUseNewToken(
+  protected fun register(
     authenticator: PasskeyTestAuthenticator,
     name: String? = null,
   ): JsonNode {
     val response = performAuthPost("/v2/user/passkeys", registrationBody(authenticator, name)).andIsOk
-    val result = mapper.readTree(response.andGetContentAsString)
-    AuthorizedRequestFactory.init(result["accessToken"].asString())
-    return result
+    return mapper.readTree(response.andGetContentAsString)
   }
 
+  protected fun loginAs(account: UserAccount) {
+    userAccount = account
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  protected fun Map<String, Any?>.withResponseField(
+    field: String,
+    value: Any?,
+  ): Map<String, Any?> {
+    val credential = this["credential"] as Map<String, Any?>
+    val response = credential["response"] as Map<String, Any?>
+    return this + ("credential" to credential + ("response" to response + (field to value)))
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  protected fun Map<String, Any?>.withoutResponseField(field: String): Map<String, Any?> {
+    val credential = this["credential"] as Map<String, Any?>
+    val response = credential["response"] as Map<String, Any?>
+    return this + ("credential" to credential + ("response" to response - field))
+  }
+
+  protected fun randomBase64Url(): String =
+    Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+
+  protected fun withoutUserVerification(optionsJson: String): String =
+    optionsJson.replace("\"userVerification\":\"required\"", "\"userVerification\":\"discouraged\"")
+
   companion object {
-    const val TOTP_KEY_BASE32 = "meowmeowmeowmeow"
+    val PASSWORD = PasskeysTestData.PASSWORD
   }
 }
