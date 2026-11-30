@@ -2,7 +2,6 @@
 import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
 import {
-  disableEmailVerification,
   enableEmailVerification,
   internalFetch,
   login,
@@ -140,16 +139,17 @@ describe('Passkeys', () => {
       });
 
       afterEach(() => {
-        disableEmailVerification();
         deleteEmailVerification(USER);
       });
 
       it('keeps the user on account security without the passkeys section', () => {
+        cy.intercept('GET', '**/v2/user/passkeys', cy.spy().as('passkeysList'));
         login(USER, PASSWORD);
         cy.visit(HOST + '/account/security');
-        gcy('mfa-enable-button').should('be.visible');
+        gcy('account-security-provider-connect').should('have.length.gt', 0);
         gcy('passkeys-settings').should('not.exist');
         cy.location().its('pathname').should('eq', '/account/security');
+        cy.get('@passkeysList').should('not.have.been.called');
       });
     });
   });
