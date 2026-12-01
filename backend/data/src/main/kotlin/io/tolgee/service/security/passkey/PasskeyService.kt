@@ -24,10 +24,12 @@ import io.tolgee.model.passkey.UserPasskey
 import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.passkey.WebauthnChallengeType
 import io.tolgee.repository.passkey.UserPasskeyRepository
-import io.tolgee.service.security.MfaService
+import io.tolgee.service.security.IdentityProof
+import io.tolgee.service.security.IdentityProofService
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
+import org.springframework.context.annotation.Lazy
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -43,11 +45,14 @@ class PasskeyService(
   private val tolgeeProperties: TolgeeProperties,
   private val entityManager: EntityManager,
   private val userAccountService: UserAccountService,
-  private val mfaService: MfaService,
+  @Lazy
+  private val identityProofService: IdentityProofService,
 ) {
   private val secureRandom = SecureRandom()
 
   fun findAll(user: UserAccount): List<UserPasskey> = userPasskeyRepository.findAllByUserAccountId(user.id)
+
+  fun hasPasskeys(userAccountId: Long): Boolean = userPasskeyRepository.countByUserAccountId(userAccountId) > 0
 
   /**
    * The proof is checked before anything is created: the registration challenge is what later authorizes
@@ -61,7 +66,10 @@ class PasskeyService(
     requireCanManagePasskeys(user)
     val relyingParty = relyingPartyProvider.get()
     requireBelowPasskeyLimit(user)
-    requireProofOfIdentity(user, proof)
+    identityProofService.requireProofForNewLoginCredential(
+      user,
+      IdentityProof(password = proof.password, otp = proof.otp, passkey = proof.passkey),
+    )
     val userHandle = lockUser(user).getOrCreateUserHandle()
     val challenge = challengeService.create(user, WebauthnChallengeType.REGISTRATION)
     return PasskeyRegistrationOptionsModel(
@@ -169,12 +177,20 @@ class PasskeyService(
   ) {
     val passkey = userPasskeyRepository.findByIdAndUserAccountId(id, user.id) ?: throw NotFoundException()
     userPasskeyRepository.delete(passkey)
+    if (hasPasskeys(user.id)) return
+    userAccountService.clearPasskeysReviewRequired(user.id)
   }
 
   @Transactional
   fun deleteAllForUser(userAccountId: Long) {
     userPasskeyRepository.deleteAllByUserAccountId(userAccountId)
     challengeService.deleteAllForUser(userAccountId)
+    userAccountService.clearPasskeysReviewRequired(userAccountId)
+  }
+
+  @Transactional
+  fun confirmReview(user: UserAccount) {
+    userAccountService.clearPasskeysReviewRequired(user.id)
   }
 
   @Transactional
@@ -277,19 +293,6 @@ class PasskeyService(
     if (userPasskeyRepository.countByUserAccountId(user.id) >= MAX_PASSKEYS_PER_USER) {
       throw BadRequestException(Message.TOO_MANY_PASSKEYS)
     }
-  }
-
-  private fun requireProofOfIdentity(
-    user: UserAccount,
-    proof: PasskeyRegistrationOptionsRequestDto,
-  ) {
-    val passkey = proof.passkey
-    if (passkey != null) {
-      verifyAssertion(user, passkey)
-      return
-    }
-    mfaService.requireCredentials(user, proof.password.orEmpty())
-    mfaService.requireTotpCode(user, proof.otp)
   }
 
   private fun lockUser(user: UserAccount): UserAccount {

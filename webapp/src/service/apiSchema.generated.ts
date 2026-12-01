@@ -1398,6 +1398,10 @@ export interface paths {
     /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
     post: operations["getPasskeyRegistrationOptions"];
   };
+  "/v2/user/passkeys/review-confirmed": {
+    /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+    put: operations["confirmPasskeysReview"];
+  };
   "/v2/user/passkeys/{id}": {
     put: operations["renamePasskey"];
     delete: operations["deletePasskey"];
@@ -5545,7 +5549,6 @@ export interface components {
       response: components["schemas"]["PasskeyAssertionResponseDto"];
       type?: string;
     };
-    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
     PasskeyAssertionDto: {
       /** @description The challengeId returned together with the authentication options */
       challengeId: string;
@@ -5968,6 +5971,7 @@ export interface components {
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
+      passkeysReviewRequired: boolean;
       /** @enum {string} */
       profileVisibility: "PUBLIC" | "PRIVATE" | "DEFAULT";
       /** @enum {string} */
@@ -32687,6 +32691,45 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["PasskeyRegistrationOptionsRequestDto"];
+      };
+    };
+  };
+  /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+  confirmPasskeysReview: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };

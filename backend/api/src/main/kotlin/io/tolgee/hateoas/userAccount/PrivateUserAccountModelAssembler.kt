@@ -26,6 +26,7 @@ class PrivateUserAccountModelAssembler(
       emailAwaitingVerification = view.emailAwaitingVerification,
       mfaEnabled = view.isMfaEnabled,
       hasPasskeys = view.hasPasskeys,
+      passkeysReviewRequired = view.passkeysReviewRequired,
       avatar = avatar,
       accountType = view.accountType ?: UserAccount.AccountType.LOCAL,
       thirdPartyAuthType = view.thirdPartyAuthType,

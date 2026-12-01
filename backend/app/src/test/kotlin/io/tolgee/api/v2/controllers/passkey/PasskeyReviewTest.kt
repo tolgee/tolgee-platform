@@ -1,0 +1,122 @@
+package io.tolgee.api.v2.controllers.passkey
+
+import io.tolgee.fixtures.AuthorizedRequestFactory
+import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.UserAccount
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.Test
+
+class PasskeyReviewTest : AbstractPasskeyTest() {
+  @Test
+  fun `password change requires a review of passkeys`() {
+    register(PasskeyTestAuthenticator())
+    assertReviewRequired(false)
+
+    changePassword()
+
+    assertReviewRequired(true)
+  }
+
+  @Test
+  fun `password change requires no review from a user without passkeys`() {
+    changePassword()
+
+    assertReviewRequired(false)
+  }
+
+  @Test
+  fun `password reset by link requires a review of passkeys`() {
+    register(PasskeyTestAuthenticator())
+
+    resetPasswordByLink(user)
+
+    assertReviewRequired(true)
+  }
+
+  @Test
+  fun `password reset by link requires no review from a user without passkeys`() {
+    resetPasswordByLink(user)
+
+    assertReviewRequired(false)
+  }
+
+  @Test
+  fun `required review is reported after signing in elsewhere`() {
+    register(PasskeyTestAuthenticator())
+    changePassword()
+
+    AuthorizedRequestFactory.init(login(user.username, NEW_PASSWORD).token)
+
+    performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+      node("passkeysReviewRequired").isEqualTo(true)
+    }
+  }
+
+  @Test
+  fun `confirming the review clears it, also with a non-super token`() {
+    register(PasskeyTestAuthenticator())
+    changePassword()
+    useNonSuperToken()
+
+    performAuthPut("/v2/user/passkeys/review-confirmed", null).andIsOk
+
+    assertReviewRequired(false)
+    passkeyCount(user).assert.isEqualTo(1)
+  }
+
+  @Test
+  fun `confirming the review does not confirm it for another user`() {
+    register(PasskeyTestAuthenticator())
+    changePassword()
+
+    loginAs(testData.otherUser)
+    performAuthPut("/v2/user/passkeys/review-confirmed", null).andIsOk
+
+    persistedUser().passkeysReviewRequired.assert.isTrue()
+  }
+
+  @Test
+  fun `deleting the last passkey clears the review, deleting another one does not`() {
+    val firstId = register(PasskeyTestAuthenticator())["id"].asLong()
+    val secondId = register(PasskeyTestAuthenticator())["id"].asLong()
+    changePassword()
+
+    performAuthDelete("/v2/user/passkeys/$firstId").andIsOk
+    assertReviewRequired(true)
+
+    performAuthDelete("/v2/user/passkeys/$secondId").andIsOk
+    assertReviewRequired(false)
+  }
+
+  private fun changePassword() {
+    performAuthPut(
+      "/v2/user/password",
+      mapOf("currentPassword" to PASSWORD, "password" to NEW_PASSWORD),
+    ).andIsOk
+    loginAs(user)
+  }
+
+  private fun resetPasswordByLink(account: UserAccount) {
+    executeInNewTransaction {
+      userAccountService.setResetPasswordCode(userAccountService.get(account.id), RESET_CODE)
+    }
+    performPost(
+      "/api/public/reset_password_set",
+      mapOf("email" to account.username, "code" to RESET_CODE, "password" to NEW_PASSWORD),
+    ).andIsOk
+    loginAs(account)
+  }
+
+  private fun assertReviewRequired(expected: Boolean) {
+    performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+      node("passkeysReviewRequired").isEqualTo(expected)
+    }
+    persistedUser().passkeysReviewRequired.assert.isEqualTo(expected)
+  }
+
+  companion object {
+    private const val NEW_PASSWORD = "a brand new password"
+    private const val RESET_CODE = "reset-code"
+  }
+}

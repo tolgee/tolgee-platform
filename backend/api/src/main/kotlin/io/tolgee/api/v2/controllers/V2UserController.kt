@@ -6,13 +6,10 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.ActivityHolder
-import io.tolgee.api.isMfaEnabled
 import io.tolgee.component.PreferredOrganizationFacade
-import io.tolgee.constants.Message
 import io.tolgee.dtos.request.SuperTokenRequest
 import io.tolgee.dtos.request.UserUpdatePasswordRequestDto
 import io.tolgee.dtos.request.UserUpdateRequestDto
-import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.hateoas.organization.PrivateOrganizationModel
 import io.tolgee.hateoas.organization.SimpleOrganizationModel
@@ -21,7 +18,6 @@ import io.tolgee.hateoas.sso.PublicSsoTenantModel
 import io.tolgee.hateoas.sso.PublicSsoTenantModelAssembler
 import io.tolgee.hateoas.userAccount.PrivateUserAccountModel
 import io.tolgee.hateoas.userAccount.PrivateUserAccountModelAssembler
-import io.tolgee.model.UserAccount
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
 import io.tolgee.openApiDocs.OpenApiOrderExtension
 import io.tolgee.security.authentication.AllowApiAccess
@@ -36,9 +32,9 @@ import io.tolgee.service.ImageUploadService
 import io.tolgee.service.TenantService
 import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
-import io.tolgee.service.security.MfaService
+import io.tolgee.service.security.IdentityProof
+import io.tolgee.service.security.IdentityProofService
 import io.tolgee.service.security.UserAccountService
-import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.beans.factory.annotation.Qualifier
@@ -46,7 +42,6 @@ import org.springframework.hateoas.CollectionModel
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -75,10 +70,8 @@ class V2UserController(
   private val organizationRoleService: OrganizationRoleService,
   private val tenantService: TenantService,
   private val simpleOrganizationModelAssembler: SimpleOrganizationModelAssembler,
-  private val passwordEncoder: PasswordEncoder,
   private val jwtService: JwtService,
-  private val mfaService: MfaService,
-  private val passkeyService: PasskeyService,
+  private val identityProofService: IdentityProofService,
   private val emailVerificationService: EmailVerificationService,
   @Qualifier("requestActivityHolder") private val request: ActivityHolder,
 ) {
@@ -289,30 +282,12 @@ class V2UserController(
     @RequestBody @Valid
     req: SuperTokenRequest,
   ): ResponseEntity<JwtAuthenticationResponse> {
-    checkSuperTokenCredentials(authenticationFacade.authenticatedUserEntity, req)
+    identityProofService.requireStepUpProof(
+      authenticationFacade.authenticatedUserEntity,
+      IdentityProof(password = req.password, otp = req.otp, passkey = req.passkey),
+    )
 
     val jwt = jwtService.emitTokenRefreshForCurrentUser(isSuper = true)
     return ResponseEntity.ok(JwtAuthenticationResponse(jwt))
-  }
-
-  private fun checkSuperTokenCredentials(
-    entity: UserAccount,
-    req: SuperTokenRequest,
-  ) {
-    val passkey = req.passkey
-    if (passkey != null) {
-      passkeyService.verifyAssertion(entity, passkey)
-      return
-    }
-
-    if (entity.isMfaEnabled) {
-      mfaService.checkMfa(entity, req.otp)
-      return
-    }
-
-    val password = req.password
-    if (password.isNullOrBlank() || !passwordEncoder.matches(password, entity.password)) {
-      throw AuthenticationException(Message.WRONG_CURRENT_PASSWORD)
-    }
   }
 }

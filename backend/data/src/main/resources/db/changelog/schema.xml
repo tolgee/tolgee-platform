@@ -6667,4 +6667,11 @@
     <changeSet author="jancizmar" id="passkeys-10">
         <addUniqueConstraint columnNames="webauthn_user_handle" constraintName="user_account_webauthn_user_handle_unique" tableName="user_account"/>
     </changeSet>
+    <changeSet author="jancizmar" id="passkeys-11">
+        <addColumn tableName="user_account">
+            <column defaultValueBoolean="false" name="passkeys_review_required" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

@@ -8,7 +8,6 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 
@@ -61,6 +60,9 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
       .andIsForbidden
       .andHasErrorMessage(Message.MFA_ENABLED)
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD, "otp" to wrongOtp()))
+      .andIsForbidden
+      .andHasErrorMessage(Message.INVALID_OTP_CODE)
+    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD, "otp" to "12345"))
       .andIsForbidden
       .andHasErrorMessage(Message.INVALID_OTP_CODE)
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to "not the password", "otp" to validOtp()))
@@ -125,7 +127,7 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to assertion)).andIsOk
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to assertion))
-      .andIsUnauthorized
+      .andIsForbidden
       .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
     challengeCount(user).assert.isEqualTo(1)
   }
@@ -137,7 +139,7 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
     val tampered = stepUpAssertion(authenticator).withResponseField("userHandle", randomBase64Url())
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to tampered, "password" to PASSWORD))
-      .andIsUnauthorized
+      .andIsForbidden
       .andHasErrorMessage(Message.INVALID_PASSKEY)
     challengeCount(user).assert.isEqualTo(0)
   }
@@ -156,7 +158,7 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
     performAuthPost(
       REGISTRATION_OPTIONS_URL,
       mapOf("passkey" to mapOf("challengeId" to ownChallengeId, "credential" to othersCredential)),
-    ).andIsUnauthorized.andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
+    ).andIsForbidden.andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
 
     challengeCount(testData.otherUser).assert.isEqualTo(0)
     passkeyCount(testData.otherUser).assert.isEqualTo(passkeysBefore)
@@ -168,7 +170,7 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
     register(authenticator)
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to loginAssertion(authenticator)))
-      .andIsUnauthorized
+      .andIsForbidden
       .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
     challengeCount(user).assert.isEqualTo(0)
   }

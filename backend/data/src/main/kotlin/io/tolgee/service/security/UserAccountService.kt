@@ -37,6 +37,7 @@ import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
@@ -96,6 +97,10 @@ class UserAccountService(
   @Autowired
   @Lazy
   private lateinit var oauth2AuthorizationService: OAuth2AuthorizationService
+
+  @Autowired
+  @Lazy
+  private lateinit var passkeyService: PasskeyService
 
   private val emailValidator = EmailValidator()
 
@@ -312,6 +317,7 @@ class UserAccountService(
   ): UserAccount {
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(password)
+    requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
   }
 
@@ -573,9 +579,22 @@ class UserAccountService(
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
+    requirePasskeysReviewIfAny(userAccount)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.PASSWORD_CHANGED)
     return savedUser
+  }
+
+  private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
+    if (passkeyService.hasPasskeys(userAccount.id)) {
+      userAccount.passkeysReviewRequired = true
+    }
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
+  fun clearPasskeysReviewRequired(userId: Long) {
+    userAccountRepository.clearPasskeysReviewRequired(userId)
   }
 
   private fun updateUserEmail(

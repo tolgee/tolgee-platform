@@ -111,32 +111,6 @@ class MfaService(
   }
 
   /**
-   * Unlike [checkMfa] it does not accept recovery codes and answers 403, as [requireCredentials] does.
-   */
-  fun requireTotpCode(
-    user: UserAccount,
-    otp: String?,
-  ) {
-    if (!user.isMfaEnabled) {
-      return
-    }
-
-    if (otp.isNullOrEmpty()) {
-      throw PermissionException(Message.MFA_ENABLED)
-    }
-
-    if (otp.length != totpGenerator.passwordLength) {
-      throw PermissionException(Message.INVALID_OTP_CODE)
-    }
-
-    try {
-      userAccountService.consumeTotpCode(user, otp)
-    } catch (e: AuthenticationException) {
-      throw PermissionException(Message.INVALID_OTP_CODE)
-    }
-  }
-
-  /**
    * Stateless TOTP validator — returns `true` if [code] matches any of the codes in the
    * ±1 time-step window centred on the current time.
    *

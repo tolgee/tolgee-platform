@@ -16,6 +16,7 @@ data class PrivateUserAccountModel(
   var emailAwaitingVerification: String?,
   var mfaEnabled: Boolean,
   val hasPasskeys: Boolean,
+  val passkeysReviewRequired: Boolean,
   var avatar: Avatar?,
   var accountType: UserAccount.AccountType,
   var thirdPartyAuthType: ThirdPartyAuthType?,

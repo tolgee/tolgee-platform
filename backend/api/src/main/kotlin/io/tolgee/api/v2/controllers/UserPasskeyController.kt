@@ -93,6 +93,15 @@ class UserPasskeyController(
     passkeyService.delete(authenticationFacade.authenticatedUserEntity, id)
   }
 
+  @PutMapping("/review-confirmed")
+  @Operation(
+    summary = "Confirm passkey review",
+    description = "Confirms that the user has reviewed their passkeys after their password was changed or reset.",
+  )
+  fun confirmPasskeysReview() {
+    passkeyService.confirmReview(authenticationFacade.authenticatedUserEntity)
+  }
+
   @PostMapping("/authentication-options")
   @Operation(
     summary = "Get passkey authentication options",

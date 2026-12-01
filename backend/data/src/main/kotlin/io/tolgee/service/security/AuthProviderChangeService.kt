@@ -222,6 +222,7 @@ class AuthProviderChangeService(
     totpKey = null
     mfaRecoveryCodes = emptyList()
     webauthnUserHandle = null
+    passkeysReviewRequired = false
     passkeyService.deleteAllForUser(id)
     userAccountService.save(this)
   }

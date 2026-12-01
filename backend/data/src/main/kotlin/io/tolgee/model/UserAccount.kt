@@ -71,6 +71,10 @@ data class UserAccount(
   @Column(name = "webauthn_user_handle", columnDefinition = "bytea")
   var webauthnUserHandle: ByteArray? = null
 
+  @Column(name = "passkeys_review_required")
+  @ColumnDefault("false")
+  var passkeysReviewRequired: Boolean = false
+
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null
 
