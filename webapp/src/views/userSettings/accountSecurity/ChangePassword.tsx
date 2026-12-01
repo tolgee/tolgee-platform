@@ -26,7 +26,7 @@ const StyledInputFields = styled('div')`
 export const ChangePassword: FunctionComponent<
   React.PropsWithChildren<unknown>
 > = () => {
-  const { handleAfterLogin, refetchInitialData } = useGlobalActions();
+  const { handleAfterLogin } = useGlobalActions();
   const user = useUser();
 
   const { t } = useTranslate();
@@ -44,7 +44,7 @@ export const ChangePassword: FunctionComponent<
       { content: { 'application/json': v } },
       {
         onSuccess(r) {
-          handleAfterLogin(r).then(() => refetchInitialData());
+          handleAfterLogin(r);
           messageService.success(<T keyName="password-updated" />);
         },
       }
