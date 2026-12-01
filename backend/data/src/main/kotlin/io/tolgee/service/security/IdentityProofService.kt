@@ -17,10 +17,6 @@ class IdentityProof(
   val passkey: PasskeyAssertionDto?,
 )
 
-/**
- * The two ways an already signed-in user proves who they are. Both accept an assertion of one of the user's
- * passkeys; they differ in what else they accept and in the status of a refusal.
- */
 @Service
 class IdentityProofService(
   private val passkeyService: PasskeyService,
@@ -29,10 +25,6 @@ class IdentityProofService(
   private val passwordEncoder: PasswordEncoder,
   private val totpGenerator: TimeBasedOneTimePasswordGenerator,
 ) {
-  /**
-   * Accepts a single factor: the TOTP or recovery code when TOTP is enabled, the password otherwise.
-   * Refuses with 401.
-   */
   fun requireStepUpProof(
     user: UserAccount,
     proof: IdentityProof,
@@ -54,10 +46,6 @@ class IdentityProofService(
     }
   }
 
-  /**
-   * Accepts only every factor the account has: the password and, when TOTP is enabled, also the TOTP code.
-   * Recovery codes are not accepted. Refuses with 403.
-   */
   fun requireProofForNewLoginCredential(
     user: UserAccount,
     proof: IdentityProof,
