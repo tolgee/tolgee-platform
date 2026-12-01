@@ -2,10 +2,13 @@ package io.tolgee.configuration.tolgee
 
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.configuration.annotations.DocProperty
-import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.NestedConfigurationProperty
 
-@ConfigurationProperties(prefix = "tolgee.batch")
-@DocProperty(description = "Configuration of batch operations.", displayName = "Batch operations")
+@DocProperty(
+  prefix = "tolgee.batch",
+  description = "Configuration of batch operations.",
+  displayName = "Batch operations",
+)
 class BatchProperties {
   @DocProperty(
     description =
@@ -13,6 +16,7 @@ class BatchProperties {
         "values are settings objects. Currently supports 'exclusive' (boolean) to override " +
         "whether a job type requires project-level exclusive locking.",
   )
+  @NestedConfigurationProperty
   var jobTypeOverrides: Map<BatchJobType, BatchJobTypeOverrideProperties> = emptyMap()
 
   @DocProperty(description = "How many parallel jobs can be run at once on single Tolgee instance")
