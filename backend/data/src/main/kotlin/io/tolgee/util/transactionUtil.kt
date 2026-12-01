@@ -10,7 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate
 
 fun <T> executeInNewTransaction(
   transactionManager: PlatformTransactionManager,
-  isolationLevel: Int = TransactionDefinition.ISOLATION_READ_COMMITTED,
+  isolationLevel: Int = TransactionDefinition.ISOLATION_DEFAULT,
   propagationBehavior: Int = TransactionDefinition.PROPAGATION_REQUIRES_NEW,
   readOnly: Boolean = false,
   fn: (ts: TransactionStatus) -> T,
