@@ -1,3 +1,10 @@
+## [3.249.4](https://github.com/tolgee/tolgee-platform/compare/v3.249.3...v3.249.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* show the disabled switch tooltip right below the switch ([#4112](https://github.com/tolgee/tolgee-platform/issues/4112)) ([cb88979](https://github.com/tolgee/tolgee-platform/commit/cb88979aacc4f8ead26263c7ca4f09910d501680)), closes [#4108](https://github.com/tolgee/tolgee-platform/issues/4108)
+
 ## [3.249.3](https://github.com/tolgee/tolgee-platform/compare/v3.249.2...v3.249.3) (2026-12-01)
 
 
