@@ -1,13 +1,28 @@
 package io.tolgee
 
+import io.tolgee.component.ActivityHolderProvider
 import io.tolgee.model.activity.ActivityRevision
 import jakarta.persistence.EntityManager
+import org.hibernate.exception.LockAcquisitionException
 import org.springframework.stereotype.Component
+import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Component
 class ActivityTestUtil(
   private val entityManager: EntityManager,
+  private val activityHolderProvider: ActivityHolderProvider,
 ) {
+  fun failCommitOnceAfterActivityStored(): AtomicBoolean {
+    val failed = AtomicBoolean()
+    activityHolderProvider.getActivityHolder().afterActivityFlushed = {
+      if (failed.compareAndSet(false, true)) {
+        throw LockAcquisitionException("simulated", SQLException("could not serialize access", "40001"))
+      }
+    }
+    return failed
+  }
+
   fun getLastRevision(): ActivityRevision? {
     return entityManager
       .createQuery(
