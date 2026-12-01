@@ -1,12 +1,13 @@
 package io.tolgee.util
 
 import jakarta.persistence.OptimisticLockException
-import org.springframework.dao.CannotAcquireLockException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.PessimisticLockingFailureException
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
+import java.sql.SQLException
 
 fun <T> executeInNewTransaction(
   transactionManager: PlatformTransactionManager,
@@ -38,6 +39,10 @@ fun <T> executeInNewTransaction(
   )
 }
 
+private const val SERIALIZATION_FAILURE = "40001"
+private const val DEADLOCK_DETECTED = "40P01"
+private val RETRYABLE_SQL_STATES = setOf(SERIALIZATION_FAILURE, DEADLOCK_DETECTED)
+
 /**
  * [fn] may run several times, in a fresh transaction each time (see [isRetryable]). Anything the rollback does not
  * undo (notifications, events, file storage) belongs after this call returns or in an afterCommit synchronization.
@@ -61,8 +66,13 @@ fun <T> executeInNewRepeatableTransaction(
     }
   }
 
-private fun Exception.isRetryable(): Boolean =
-  this is OptimisticLockException || this is CannotAcquireLockException || this is DataIntegrityViolationException
+private fun Exception.isRetryable(): Boolean {
+  if (this is OptimisticLockException || this is PessimisticLockingFailureException) return true
+  if (this is DataIntegrityViolationException) return true
+  return generateSequence<Throwable>(this) { it.cause }
+    .filterIsInstance<SQLException>()
+    .any { it.sqlState in RETRYABLE_SQL_STATES }
+}
 
 class RepeatedlyCannotSerializeTransactionException(
   cause: Throwable,
