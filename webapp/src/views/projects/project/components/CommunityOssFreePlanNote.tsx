@@ -9,15 +9,16 @@ import { useBillingApiQuery } from 'tg.service/http/useQueryApi';
 export const CommunityOssFreePlanNote = () => {
   const project = useProject();
   const config = useConfig();
+  const canSeePlan =
+    config.billing.enabled &&
+    project.organizationRole === 'OWNER' &&
+    project.organizationOwner !== undefined;
   const subscriptionLoadable = useBillingApiQuery({
     url: '/v2/organizations/{organizationId}/billing/subscription',
     method: 'get',
     path: { organizationId: project.organizationOwner?.id ?? 0 },
     options: {
-      enabled:
-        config.billing.enabled &&
-        project.organizationRole === 'OWNER' &&
-        project.organizationOwner !== undefined,
+      enabled: canSeePlan,
       retry: false,
     },
     fetchOptions: {
@@ -26,7 +27,7 @@ export const CommunityOssFreePlanNote = () => {
   });
 
   const plan = subscriptionLoadable.data?.plan;
-  if (!plan?.free || plan.nonCommercial) {
+  if (!canSeePlan || !plan?.free || plan.nonCommercial) {
     return null;
   }
 
