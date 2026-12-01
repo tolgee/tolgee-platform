@@ -40,6 +40,7 @@ export function usePasskeyRegistration({
   const challengeRef = useRef<PasskeyRegistrationOptions>();
   const creatingRef = useRef(false);
   const expiredRef = useRef(false);
+  const attemptRef = useRef(0);
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const supported = isWebAuthnSupported();
 
@@ -61,61 +62,21 @@ export function usePasskeyRegistration({
 
   useEffect(() => () => clearTimeout(expiryTimerRef.current), []);
 
-  function defaultName() {
-    const device = currentPasskeyDevice();
-    if (!device) return undefined;
-    if (!device.os) return device.browser;
-    return t('passkey-default-name', '{browser} on {os}', {
-      browser: device.browser,
-      os: device.os,
-    });
-  }
-
-  function forgetChallenge() {
-    clearTimeout(expiryTimerRef.current);
-    challengeRef.current = undefined;
-    expiredRef.current = false;
-  }
-
-  function setCreatingState(value: boolean) {
-    creatingRef.current = value;
-    setCreating(value);
-  }
-
   function open() {
-    forgetChallenge();
-    optionsLoadable.reset();
-    setFailure(undefined);
-    setStep('confirm');
+    resetTo('confirm');
   }
 
   function close() {
-    forgetChallenge();
-    optionsLoadable.reset();
-    setFailure(undefined);
-    setStep(undefined);
-  }
-
-  function backToConfirm(reason: PasskeyFailure | undefined) {
-    forgetChallenge();
-    optionsLoadable.reset();
-    setFailure(reason);
-    setStep('confirm');
-  }
-
-  function onChallengeExpired() {
-    if (creatingRef.current) {
-      expiredRef.current = true;
-      return;
-    }
-    backToConfirm(CHALLENGE_EXPIRED);
+    resetTo(undefined);
   }
 
   async function confirm(proof: PasskeyRegistrationProof) {
+    const attempt = attemptRef.current;
     setFailure(undefined);
     const challenge = await optionsLoadable.mutateAsync({
       content: { 'application/json': proof },
     });
+    if (attempt !== attemptRef.current) return;
     forgetChallenge();
     challengeRef.current = challenge;
     expiryTimerRef.current = setTimeout(
@@ -165,6 +126,50 @@ export function usePasskeyRegistration({
       <T keyName="passkey-added-success" defaultValue="Passkey added" />
     );
     onRegistered().catch(() => {});
+  }
+
+  function onChallengeExpired() {
+    if (creatingRef.current) {
+      expiredRef.current = true;
+      return;
+    }
+    backToConfirm(CHALLENGE_EXPIRED);
+  }
+
+  function backToConfirm(reason: PasskeyFailure | undefined) {
+    resetTo('confirm', reason);
+  }
+
+  function resetTo(
+    nextStep: PasskeyRegistrationStep | undefined,
+    reason?: PasskeyFailure
+  ) {
+    attemptRef.current += 1;
+    forgetChallenge();
+    optionsLoadable.reset();
+    setFailure(reason);
+    setStep(nextStep);
+  }
+
+  function forgetChallenge() {
+    clearTimeout(expiryTimerRef.current);
+    challengeRef.current = undefined;
+    expiredRef.current = false;
+  }
+
+  function setCreatingState(value: boolean) {
+    creatingRef.current = value;
+    setCreating(value);
+  }
+
+  function defaultName() {
+    const device = currentPasskeyDevice();
+    if (!device) return undefined;
+    if (!device.os) return device.browser;
+    return t('passkey-default-name', '{browser} on {os}', {
+      browser: device.browser,
+      os: device.os,
+    });
   }
 
   return {

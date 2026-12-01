@@ -248,6 +248,58 @@ describe('usePasskeyRegistration', () => {
     });
   });
 
+  it('ignores a confirmation that answers after the dialog was closed', async () => {
+    let resolveOptions: (challenge: typeof CHALLENGE) => void = () => {};
+    mocks.requestOptions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveOptions = resolve;
+      })
+    );
+    act(() => registration.open());
+    let confirmation: Promise<void>;
+    act(() => {
+      confirmation = registration.confirm(PROOF);
+    });
+    act(() => registration.close());
+    await act(async () => {
+      resolveOptions(CHALLENGE);
+      await confirmation;
+    });
+
+    expect(registration.step).toBeUndefined();
+    await act(async () => {
+      await registration.createPasskey();
+    });
+    expect(mocks.createPasskeyCredential).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(TIMEOUT_MS);
+    });
+    expect(registration.step).toBeUndefined();
+    expect(registration.failure).toBeUndefined();
+  });
+
+  it('ignores a confirmation that answers after the dialog was reopened', async () => {
+    let resolveOptions: (challenge: typeof CHALLENGE) => void = () => {};
+    mocks.requestOptions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveOptions = resolve;
+      })
+    );
+    act(() => registration.open());
+    let confirmation: Promise<void>;
+    act(() => {
+      confirmation = registration.confirm(PROOF);
+    });
+    act(() => registration.close());
+    act(() => registration.open());
+    await act(async () => {
+      resolveOptions(CHALLENGE);
+      await confirmation;
+    });
+
+    expect(registration.step).toEqual('confirm');
+  });
+
   it('forgets the challenge when the dialog is closed', async () => {
     await openAndConfirm();
     act(() => registration.close());
