@@ -44,7 +44,7 @@ export const CommunityOssFreePlanNote = () => {
       <Typography variant="body2">
         <T
           keyName="community_settings_oss_free_plan"
-          defaultValue="Open source and non-commercial? Tolgee offers a free Optimise plan. Email <link>sales@tolgee.io</link> with a link to your project."
+          defaultValue="Noncommercial open-source project? Get Optimise free. <link>Email us</link> your project link."
           params={{
             link: (
               <Link
