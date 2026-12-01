@@ -20,9 +20,11 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
   private lateinit var userAccountRepository: UserAccountRepository
 
   @Test
-  fun `switching to SSO deletes passkeys`() {
+  fun `switching to SSO deletes passkeys and the required review`() {
     register(PasskeyTestAuthenticator())
     registrationOptions()
+    changePassword()
+    persistedUser().passkeysReviewRequired.assert.isTrue()
     val ssoGlobalEnabled = tolgeeProperties.authentication.ssoGlobal.enabled
     tolgeeProperties.authentication.ssoGlobal.enabled = true
     try {
@@ -41,6 +43,7 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     persistedUser().let {
       it.accountType.assert.isEqualTo(UserAccount.AccountType.MANAGED)
       it.webauthnUserHandle.assert.isNull()
+      it.passkeysReviewRequired.assert.isFalse()
     }
   }
 
