@@ -1,3 +1,10 @@
+## [3.250.1](https://github.com/tolgee/tolgee-platform/compare/v3.250.0...v3.250.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* transaction-scoped isolation and REPEATABLE READ retries so QA checks stop reverting auto-translations ([#3979](https://github.com/tolgee/tolgee-platform/issues/3979)) ([7390e49](https://github.com/tolgee/tolgee-platform/commit/7390e49e040b795105eb2125ae8cd4da181985e0))
+
 # [3.250.0](https://github.com/tolgee/tolgee-platform/compare/v3.249.4...v3.250.0) (2026-12-01)
 
 
