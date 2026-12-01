@@ -38,38 +38,33 @@ fun <T> executeInNewTransaction(
   )
 }
 
+/**
+ * [fn] may run several times, in a fresh transaction each time (see [isRetryable]). Anything the rollback does not
+ * undo (notifications, events, file storage) belongs after this call returns or in an afterCommit synchronization.
+ */
 fun <T> executeInNewRepeatableTransaction(
   transactionManager: PlatformTransactionManager,
   propagationBehavior: Int = TransactionDefinition.PROPAGATION_REQUIRES_NEW,
   isolationLevel: Int = TransactionDefinition.ISOLATION_READ_COMMITTED,
   fn: () -> T,
-): T {
-  var exception: Exception? = null
-  var repeats = 0
-  for (it in 1..100) {
-    try {
-      return executeInNewTransaction(
-        transactionManager,
-        propagationBehavior = propagationBehavior,
-        isolationLevel = isolationLevel,
-      ) {
-        fn()
-      }
-    } catch (e: Exception) {
-      when (e) {
-        is OptimisticLockException, is CannotAcquireLockException, is DataIntegrityViolationException -> {
-          exception = e
-          repeats++
-        }
-
-        else -> throw e
-      }
+): T =
+  tryUntil(
+    shouldRetry = { it.isRetryable() },
+    exceptionToThrow = { repeats, cause -> RepeatedlyCannotSerializeTransactionException(cause, repeats) },
+  ) {
+    executeInNewTransaction(
+      transactionManager,
+      propagationBehavior = propagationBehavior,
+      isolationLevel = isolationLevel,
+    ) {
+      fn()
     }
   }
-  throw RepeatedlyCannotSerializeTransactionException(exception!!, repeats)
-}
+
+private fun Exception.isRetryable(): Boolean =
+  this is OptimisticLockException || this is CannotAcquireLockException || this is DataIntegrityViolationException
 
 class RepeatedlyCannotSerializeTransactionException(
   cause: Throwable,
   repeats: Int,
-) : RuntimeException("Retry failed $repeats times.", cause)
+) : RepeatedlyThrowingException(cause, repeats)
