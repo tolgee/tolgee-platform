@@ -40,7 +40,7 @@ export const ConfirmIdentityForm = ({
       initialValues={{ otp: '', password: '' } satisfies ConfirmIdentityValues}
       onSubmit={onSubmit}
     >
-      <Box mb={2}>
+      <Box display="flex" flexDirection="column" gap={2} mb={3}>
         {intro}
         {askPassword && (
           <TextField
@@ -52,6 +52,7 @@ export const ConfirmIdentityForm = ({
             autoComplete="current-password"
             label={<T keyName="login_password_label" />}
             variant="standard"
+            minHeight={false}
           />
         )}
         {askOtp && (
@@ -63,6 +64,7 @@ export const ConfirmIdentityForm = ({
             autoComplete="one-time-code"
             label={<T keyName="account-security-mfa-otp-code" />}
             variant="standard"
+            minHeight={false}
           />
         )}
         {onUsePasskey && (
@@ -72,7 +74,7 @@ export const ConfirmIdentityForm = ({
             variant="body2"
             onClick={onUsePasskey}
             data-cy="sensitive-dialog-use-passkey"
-            sx={{ mt: 1, display: 'block' }}
+            sx={{ alignSelf: 'flex-start' }}
           >
             <T
               keyName="passkey-use-passkey-instead"
