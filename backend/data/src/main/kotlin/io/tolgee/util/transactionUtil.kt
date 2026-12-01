@@ -50,7 +50,7 @@ private val RETRYABLE_SQL_STATES = setOf(SERIALIZATION_FAILURE, DEADLOCK_DETECTE
 fun <T> executeInNewRepeatableTransaction(
   transactionManager: PlatformTransactionManager,
   propagationBehavior: Int = TransactionDefinition.PROPAGATION_REQUIRES_NEW,
-  isolationLevel: Int = TransactionDefinition.ISOLATION_READ_COMMITTED,
+  isolationLevel: Int = TransactionDefinition.ISOLATION_REPEATABLE_READ,
   fn: () -> T,
 ): T =
   tryUntil(
