@@ -16,16 +16,16 @@ import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 type Props = {
   submit: (assertion: PasskeyAssertion) => Promise<unknown>;
   startAutomatically?: boolean;
-  useCodeLabel: ReactNode;
-  onUseCode: () => void;
+  fallbackLabel: ReactNode;
+  onUseFallback: () => void;
   onCancel: () => void;
 };
 
 export const ConfirmIdentityPasskeyPane = ({
   submit,
   startAutomatically,
-  useCodeLabel,
-  onUseCode,
+  fallbackLabel,
+  onUseFallback,
   onCancel,
 }: Props) => {
   const passkeyOptionsMutation = useApiMutation({
@@ -76,10 +76,10 @@ export const ConfirmIdentityPasskeyPane = ({
           component="button"
           type="button"
           variant="body2"
-          onClick={() => leave(onUseCode)}
+          onClick={() => leave(onUseFallback)}
           data-cy="sensitive-dialog-use-code"
         >
-          {useCodeLabel}
+          {fallbackLabel}
         </Link>
         <Button
           onClick={() => leave(onCancel)}

@@ -39,7 +39,6 @@ export const PasskeysSettings = () => {
     <PasskeyButton
       variant={passkeys.length ? 'outlined' : 'contained'}
       color="primary"
-      pending={false}
       disabled={!registration.supported}
       onClick={registration.open}
       data-cy="passkey-add-button"

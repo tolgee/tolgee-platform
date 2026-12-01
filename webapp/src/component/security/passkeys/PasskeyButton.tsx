@@ -3,12 +3,12 @@ import { Button, CircularProgress } from '@mui/material';
 import { Fingerprint01 } from '@untitled-ui/icons-react';
 
 type Props = ComponentProps<typeof Button> & {
-  pending: boolean;
+  pending?: boolean;
   iconPosition?: 'start' | 'end';
 };
 
 export const PasskeyButton = ({
-  pending,
+  pending = false,
   iconPosition = 'start',
   disabled,
   ...props

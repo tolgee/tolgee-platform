@@ -9,5 +9,3 @@ export function useSuperTokenMutation() {
     },
   });
 }
-
-export type SuperTokenMutation = ReturnType<typeof useSuperTokenMutation>;

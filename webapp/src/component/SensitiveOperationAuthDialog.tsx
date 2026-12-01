@@ -65,7 +65,7 @@ export const SensitiveOperationAuthDialog = () => {
               });
               superTokenRequestSuccess(response.accessToken!);
             }}
-            useCodeLabel={
+            fallbackLabel={
               mfaEnabled ? (
                 <T
                   keyName="sensitive-dialog-use-2fa-code-instead"
@@ -78,7 +78,7 @@ export const SensitiveOperationAuthDialog = () => {
                 />
               )
             }
-            onUseCode={showCodeForm}
+            onUseFallback={showCodeForm}
             onCancel={superTokenRequestCancel}
           />
         ) : (
