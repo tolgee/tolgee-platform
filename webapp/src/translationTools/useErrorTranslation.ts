@@ -649,7 +649,7 @@ export function useErrorTranslation() {
       case 'passkey_not_found':
         return t(
           'passkey_not_found',
-          'This passkey is not registered for any account. It may have been removed.'
+          'This passkey is not registered. It may have been removed.'
         );
       case 'too_many_passkeys':
         return t(
