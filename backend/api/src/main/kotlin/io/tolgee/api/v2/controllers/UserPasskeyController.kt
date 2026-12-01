@@ -99,6 +99,7 @@ class UserPasskeyController(
     description = "Confirms that the user has reviewed their passkeys after their password was changed or reset.",
   )
   fun confirmPasskeysReview() {
+    refuseWhenImpersonating()
     passkeyService.confirmReview(authenticationFacade.authenticatedUserEntity)
   }
 

@@ -1,0 +1,75 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { PasskeysReviewDialog } from './PasskeysReviewDialog';
+
+let isBeingImpersonated = false;
+let passkeysReviewRequired = true;
+
+vi.mock('tg.globalContext/helpers', () => ({
+  useUser: () => ({ id: 1, passkeysReviewRequired }),
+  useConfig: () => ({ passkeysEnabled: true }),
+  useIsBeingImpersonated: () => isBeingImpersonated,
+}));
+
+vi.mock('tg.globalContext/GlobalContext', () => ({
+  useGlobalActions: () => ({ refetchInitialData: vi.fn() }),
+}));
+
+vi.mock('tg.service/http/useQueryApi', () => ({
+  useApiQuery: () => ({ isLoading: true }),
+  useApiMutation: () => ({ mutateAsync: vi.fn() }),
+}));
+
+vi.mock('@tolgee/react', () => ({
+  T: ({ keyName }: { keyName: string }) => keyName,
+}));
+
+vi.mock('tg.views/userSettings/accountSecurity/passkeys/PasskeyList', () => ({
+  PasskeyList: () => null,
+}));
+
+const DIALOG_SELECTOR = '[data-cy="passkeys-review-dialog"]';
+
+const render = () => {
+  const root = createRoot(document.createElement('div'));
+  act(() => {
+    root.render(<PasskeysReviewDialog />);
+  });
+  return root;
+};
+
+describe('PasskeysReviewDialog', () => {
+  let root: ReturnType<typeof render> | undefined;
+
+  beforeAll(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  beforeEach(() => {
+    isBeingImpersonated = false;
+    passkeysReviewRequired = true;
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+  });
+
+  it('opens for a user whose passkeys need a review', () => {
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).not.toBeNull();
+  });
+
+  it('stays closed when no review is required', () => {
+    passkeysReviewRequired = false;
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
+  });
+
+  it('stays closed in an impersonated session', () => {
+    isBeingImpersonated = true;
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
+  });
+});

@@ -10,7 +10,11 @@ import {
 import { T } from '@tolgee/react';
 
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import { useConfig, useUser } from 'tg.globalContext/helpers';
+import {
+  useConfig,
+  useIsBeingImpersonated,
+  useUser,
+} from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
@@ -19,8 +23,11 @@ import { PasskeyList } from 'tg.views/userSettings/accountSecurity/passkeys/Pass
 export const PasskeysReviewDialog = () => {
   const user = useUser();
   const config = useConfig();
+  const isBeingImpersonated = useIsBeingImpersonated();
   const reviewRequired = Boolean(
-    config.passkeysEnabled && user?.passkeysReviewRequired
+    config.passkeysEnabled &&
+      user?.passkeysReviewRequired &&
+      !isBeingImpersonated
   );
   const [openForUserId, setOpenForUserId] = useState<number>();
 
@@ -28,7 +35,7 @@ export const PasskeysReviewDialog = () => {
     if (reviewRequired) setOpenForUserId(user?.id);
   }, [reviewRequired, user?.id]);
 
-  if (!user || openForUserId !== user.id) return null;
+  if (!user || isBeingImpersonated || openForUserId !== user.id) return null;
 
   return <ReviewDialog onConfirmed={() => setOpenForUserId(undefined)} />;
 };

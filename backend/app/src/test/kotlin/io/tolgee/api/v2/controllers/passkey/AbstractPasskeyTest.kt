@@ -9,6 +9,7 @@ import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.repository.passkey.WebauthnChallengeRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
@@ -125,6 +126,17 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   protected fun loginAs(account: UserAccount) {
     userAccount = account
+  }
+
+  protected fun impersonateUserAsAdmin() {
+    loginAs(testData.adminUser)
+    val token =
+      performAuthGet("/v2/administration/users/${user.id}/generate-token").andIsOk.andGetContentAsString
+    jwtService.validateToken(token).assert.matches(
+      { it.isSuperToken && it.actingAsUserAccount?.id == testData.adminUser.id },
+      "super impersonation token of the admin",
+    )
+    AuthorizedRequestFactory.init(token)
   }
 
   @Suppress("UNCHECKED_CAST")

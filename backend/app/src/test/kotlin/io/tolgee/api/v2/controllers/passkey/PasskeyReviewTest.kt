@@ -1,7 +1,10 @@
 package io.tolgee.api.v2.controllers.passkey
 
+import io.tolgee.constants.Message
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.UserAccount
 import io.tolgee.testing.assert
@@ -74,6 +77,21 @@ class PasskeyReviewTest : AbstractPasskeyTest() {
     performAuthPut("/v2/user/passkeys/review-confirmed", null).andIsOk
 
     persistedUser().passkeysReviewRequired.assert.isTrue()
+  }
+
+  @Test
+  fun `admin impersonating a user cannot confirm the review`() {
+    register(PasskeyTestAuthenticator())
+    changePassword()
+    impersonateUserAsAdmin()
+
+    performAuthPut("/v2/user/passkeys/review-confirmed", null)
+      .andIsForbidden
+      .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
+
+    persistedUser().passkeysReviewRequired.assert.isTrue()
+    loginAs(user)
+    assertReviewRequired(true)
   }
 
   @Test

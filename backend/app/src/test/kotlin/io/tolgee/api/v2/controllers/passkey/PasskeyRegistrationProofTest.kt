@@ -2,7 +2,6 @@ package io.tolgee.api.v2.controllers.passkey
 
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
-import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
@@ -223,17 +222,6 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
 
     loginAs(user)
     performAuthPost("/v2/user/passkeys", body).andIsOk
-  }
-
-  private fun impersonateUserAsAdmin() {
-    loginAs(testData.adminUser)
-    val token =
-      performAuthGet("/v2/administration/users/${user.id}/generate-token").andIsOk.andGetContentAsString
-    jwtService.validateToken(token).assert.matches(
-      { it.isSuperToken && it.actingAsUserAccount?.id == testData.adminUser.id },
-      "super impersonation token of the admin",
-    )
-    AuthorizedRequestFactory.init(token)
   }
 
   private fun validOtp() = mfaService.generateStringCode(PasskeysTestData.TOTP_KEY)
