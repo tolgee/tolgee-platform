@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Box,
-  Button,
   Dialog,
   DialogActions,
   DialogContent,
@@ -10,58 +9,56 @@ import {
 } from '@mui/material';
 import { T } from '@tolgee/react';
 
-import { useApiQuery } from 'tg.service/http/useQueryApi';
+import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useConfig, useUser } from 'tg.globalContext/helpers';
+import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
-import {
-  clearPasskeysReview,
-  passkeysReviewAction,
-  usePasskeysReviewDueFor,
-} from 'tg.component/security/passkeys/passkeysReview';
+import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { PasskeyList } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyList';
 
 export const PasskeysReviewDialog = () => {
   const user = useUser();
   const config = useConfig();
-  const dueFor = usePasskeysReviewDueFor();
-  const action = passkeysReviewAction(
-    dueFor,
-    user,
-    Boolean(config.passkeysEnabled)
+  const reviewRequired = Boolean(
+    config.passkeysEnabled && user?.passkeysReviewRequired
   );
-
-  const [open, setOpen] = useState(false);
+  const [openForUserId, setOpenForUserId] = useState<number>();
 
   useEffect(() => {
-    if (action === 'show') {
-      setOpen(true);
-    } else if (action === 'clear' && !open) {
-      clearPasskeysReview();
-    }
-  }, [action]);
+    if (reviewRequired) setOpenForUserId(user?.id);
+  }, [reviewRequired, user?.id]);
 
-  useEffect(() => {
-    if (!user) setOpen(false);
-  }, [user?.id]);
+  if (!user || openForUserId !== user.id) return null;
 
-  if (!open || !user) return null;
-
-  return (
-    <ReviewDialog
-      onClose={() => {
-        clearPasskeysReview();
-        setOpen(false);
-      }}
-    />
-  );
+  return <ReviewDialog onConfirmed={() => setOpenForUserId(undefined)} />;
 };
 
-const ReviewDialog = ({ onClose }: { onClose: () => void }) => {
+const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
+  const { refetchInitialData } = useGlobalActions();
+  const [confirming, setConfirming] = useState(false);
+
   const passkeysLoadable = useApiQuery({
     url: '/v2/user/passkeys',
     method: 'get',
   });
   const passkeys = passkeysLoadable.data?._embedded?.passkeys ?? [];
+
+  const confirmLoadable = useApiMutation({
+    url: '/v2/user/passkeys/review-confirmed',
+    method: 'put',
+  });
+
+  async function confirm() {
+    setConfirming(true);
+    try {
+      await confirmLoadable.mutateAsync({});
+      await refetchInitialData();
+    } catch (e) {
+      setConfirming(false);
+      return;
+    }
+    onConfirmed();
+  }
 
   return (
     <Dialog open fullWidth maxWidth="sm" data-cy="passkeys-review-dialog">
@@ -94,10 +91,11 @@ const ReviewDialog = ({ onClose }: { onClose: () => void }) => {
         )}
       </DialogContent>
       <DialogActions>
-        <Button
+        <LoadingButton
           variant="contained"
           color="primary"
-          onClick={onClose}
+          loading={confirming}
+          onClick={confirm}
           data-cy="passkeys-review-confirm"
         >
           {passkeys.length > 0 || passkeysLoadable.isLoading ? (
@@ -108,7 +106,7 @@ const ReviewDialog = ({ onClose }: { onClose: () => void }) => {
           ) : (
             <T keyName="global_close_button" />
           )}
-        </Button>
+        </LoadingButton>
       </DialogActions>
     </Dialog>
   );

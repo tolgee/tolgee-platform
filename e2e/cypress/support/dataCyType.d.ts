@@ -997,6 +997,8 @@ declare namespace DataCy {
         "regenerate-pat-dialog-content": true;
         "regenerate-pat-dialog-title": true;
         "resend-email-button": true;
+        "reset-password-set-password-input": true;
+        "reset-password-set-submit-button": true;
         "screenshot-image": true;
         "screenshot-thumbnail": true;
         "screenshot-thumbnail-delete": true;

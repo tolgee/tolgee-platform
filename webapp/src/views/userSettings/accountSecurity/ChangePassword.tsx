@@ -11,7 +11,6 @@ import { useUser } from 'tg.globalContext/helpers';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { messageService } from 'tg.service/MessageService';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
-import { requestPasskeysReview } from 'tg.component/security/passkeys/passkeysReview';
 
 const PasswordFieldWithValidation = React.lazy(
   () => import('tg.component/security/PasswordFieldWithValidation')
@@ -27,7 +26,7 @@ const StyledInputFields = styled('div')`
 export const ChangePassword: FunctionComponent<
   React.PropsWithChildren<unknown>
 > = () => {
-  const { handleAfterLogin } = useGlobalActions();
+  const { handleAfterLogin, refetchInitialData } = useGlobalActions();
   const user = useUser();
 
   const { t } = useTranslate();
@@ -45,11 +44,8 @@ export const ChangePassword: FunctionComponent<
       { content: { 'application/json': v } },
       {
         onSuccess(r) {
-          handleAfterLogin(r);
+          handleAfterLogin(r).then(() => refetchInitialData());
           messageService.success(<T keyName="password-updated" />);
-          if (user?.hasPasskeys) {
-            requestPasskeysReview(user.username);
-          }
         },
       }
     );
