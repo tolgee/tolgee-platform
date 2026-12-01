@@ -1486,6 +1486,7 @@
   "community_settings_in_context_purpose": "Webalkalmazásokhoz: fordítson közvetlenül az alkalmazásban",
   "community_settings_open_confirmation": "Bárki megtalálhatja és böngészheti a(z) „{name}” projektet a közösségi fordítások listájában; a bejelentkezett felhasználók fordításokat javasolhatnak. Nem válnak taggá, és nem szerkeszthetik a meglévő fordításokat.",
   "community_settings_open_dialog_title": "Megnyitja a projektet közösségi fordítás számára?",
+  "community_settings_oss_free_plan": "Nyílt forráskódú és nem kereskedelmi célú projekt? A Tolgee ingyenes Optimise csomagot kínál. Küldjön e-mailt a <link>sales@tolgee.io</link> címre a projektjére mutató linkkel.",
   "community_settings_page_title": "Közösségi projekt oldal",
   "community_settings_project_description": "Projekt leírása",
   "community_settings_project_description_purpose": "Fontos információk a projektről, fontos linkek",

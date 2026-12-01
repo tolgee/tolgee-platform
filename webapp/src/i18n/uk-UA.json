@@ -1337,6 +1337,7 @@
   "community_settings_in_context_purpose": "Для веб-застосунків: перекладайте прямо в додатку",
   "community_settings_open_confirmation": "Будь-хто зможе знайти та переглянути «{name}» у списку спільнотних перекладів; користувачі, які увійшли в систему, можуть пропонувати переклади. Вони не стануть учасниками і не зможуть редагувати наявні переклади.",
   "community_settings_open_dialog_title": "Відкрити для спільного перекладу?",
+  "community_settings_oss_free_plan": "Проєкт із відкритим кодом і некомерційний? Tolgee пропонує безкоштовний план Optimise. Напишіть на <link>sales@tolgee.io</link> з посиланням на ваш проєкт.",
   "community_settings_page_title": "Сторінка проєкту спільного перекладу",
   "community_settings_project_description": "Опис проєкту",
   "community_settings_project_description_purpose": "Основна інформація про проєкт, важливі посилання",

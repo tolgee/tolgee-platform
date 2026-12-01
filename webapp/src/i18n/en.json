@@ -1489,6 +1489,7 @@
   "community_settings_in_context_purpose": "For web apps: translate right in the app",
   "community_settings_open_confirmation": "Anyone will be able to find and browse “{name}” in the community translations list; signed-in users can suggest translations. They won’t become members and can’t edit existing translations.",
   "community_settings_open_dialog_title": "Open to community translation?",
+  "community_settings_oss_free_plan": "Open source and non-commercial? Tolgee offers a free Optimise plan. Email <link>sales@tolgee.io</link> with a link to your project.",
   "community_settings_page_title": "Community project page",
   "community_settings_project_description": "Project description",
   "community_settings_project_description_purpose": "Main info about the project, important links",

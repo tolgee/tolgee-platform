@@ -1489,6 +1489,7 @@
   "community_settings_in_context_purpose": "Web アプリの場合: アプリ内で直接翻訳",
   "community_settings_open_confirmation": "誰でもコミュニティ翻訳リストで「{name}」を見つけて閲覧できるようになります。\nサインインしているユーザーは、翻訳を提案できます。\nメンバーにならず、既存の翻訳を編集することはできません。",
   "community_settings_open_dialog_title": "コミュニティ翻訳を有効にしますか？",
+  "community_settings_oss_free_plan": "オープンソースで非商用ですか? Tolgee では無料の Optimise プランをご利用いただけます。プロジェクトへのリンクを添えて <link>sales@tolgee.io</link> までメールをお送りください。",
   "community_settings_page_title": "コミュニティプロジェクトページ",
   "community_settings_project_description": "プロジェクトの説明",
   "community_settings_project_description_purpose": "プロジェクトに関する主な情報、重要なリンク",

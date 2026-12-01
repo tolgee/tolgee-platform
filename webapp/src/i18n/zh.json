@@ -1487,6 +1487,7 @@
   "community_settings_in_context_purpose": "对于 web 应用：直接在应用内翻译",
   "community_settings_open_confirmation": "任何人都可以在社区翻译列表中找到并浏览 “{name}”，已登录用户可以提交翻译建议。他们不会成为项目成员，也无法编辑现有的译文。",
   "community_settings_open_dialog_title": "开放社区翻译？",
+  "community_settings_oss_free_plan": "开源且非商业用途？Tolgee 提供免费的 Optimise 计划。请发送邮件至 <link>sales@tolgee.io</link> 并附上您项目的链接。",
   "community_settings_page_title": "社区项目页面",
   "community_settings_project_description": "项目描述",
   "community_settings_project_description_purpose": "项目的主要信息、重要链接",

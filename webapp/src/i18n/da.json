@@ -1489,6 +1489,7 @@
   "community_settings_in_context_purpose": "Til webapps: oversæt direkte i appen",
   "community_settings_open_confirmation": "Alle vil kunne finde og gennemse “{name}” på listen over fællesskabsoversættelser; brugere, der er logget ind, kan foreslå oversættelser. De bliver ikke medlemmer og kan ikke redigere eksisterende oversættelser.",
   "community_settings_open_dialog_title": "Åbn for community-oversættelse?",
+  "community_settings_oss_free_plan": "Open source og ikke-kommerciel? Tolgee tilbyder en gratis Optimise-plan. Send en e-mail til <link>sales@tolgee.io</link> med et link til dit projekt.",
   "community_settings_page_title": "Community-projektside",
   "community_settings_project_description": "Projektbeskrivelse",
   "community_settings_project_description_purpose": "Vigtig info om projektet, vigtige links",
