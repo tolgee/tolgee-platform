@@ -44,7 +44,7 @@ export const SwitchWithDescription = ({
         {description}
       </StyledDescription>
       <Tooltip title={disabled ? disabledTooltip : undefined}>
-        <Box gridArea="switch">
+        <Box gridArea="switch" alignSelf="start">
           <Switch
             checked={checked}
             onChange={onSwitch}
