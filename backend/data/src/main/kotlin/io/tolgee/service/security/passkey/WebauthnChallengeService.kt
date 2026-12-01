@@ -30,7 +30,7 @@ class WebauthnChallengeService(
   ): WebauthnChallenge {
     val now = currentDateProvider.date
     challengeRepository.deleteExpired(now)
-    user?.let { deleteOldestBeyondLimit(it, type) }
+    user?.let { makeRoomForNewChallenge(it, type) }
     val challenge =
       WebauthnChallenge().apply {
         id = UUID.randomUUID().toString()
@@ -68,14 +68,13 @@ class WebauthnChallengeService(
     challengeRepository.deleteAllByUserAccountId(userAccountId)
   }
 
-  private fun deleteOldestBeyondLimit(
+  private fun makeRoomForNewChallenge(
     user: UserAccount,
     type: WebauthnChallengeType,
   ) {
     val live = challengeRepository.findAllForUserOldestFirst(user.id, type)
-    val excess = live.size - MAX_LIVE_PER_USER_AND_TYPE + 1
-    if (excess <= 0) return
-    challengeRepository.deleteAllInBatch(live.take(excess))
+    val keep = MAX_LIVE_PER_USER_AND_TYPE - 1
+    challengeRepository.deleteAllInBatch(live.dropLast(keep))
   }
 
   private fun find(

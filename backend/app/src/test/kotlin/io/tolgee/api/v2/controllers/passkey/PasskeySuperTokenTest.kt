@@ -88,6 +88,7 @@ class PasskeySuperTokenTest : AbstractPasskeyTest() {
     loginAs(testData.totpUser)
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
+    resetTotpReplayProtection()
     useNonSuperToken()
 
     performAuthPost("/v2/user/generate-super-token", mapOf("password" to PASSWORD))

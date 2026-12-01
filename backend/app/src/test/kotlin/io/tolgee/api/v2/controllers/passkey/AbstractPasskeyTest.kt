@@ -65,20 +65,14 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
 
   protected fun passkeyCount(user: UserAccount) = passkeyRepository.countByUserAccountId(user.id)
 
-  protected fun registrationOptions(): JsonNode {
-    val response = performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk
-    resetTotpReplayProtection()
-    return mapper.readTree(response.andGetContentAsString)
-  }
+  protected fun registrationOptions(): JsonNode =
+    mapper.readTree(performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk.andGetContentAsString)
 
   protected fun passwordProof(account: UserAccount = userAccount!!): Map<String, Any?> {
     val totpKey = account.totpKey ?: return mapOf("password" to PASSWORD)
     return mapOf("password" to PASSWORD, "otp" to mfaService.generateStringCode(totpKey))
   }
 
-  /**
-   * A TOTP code is accepted once per time step, which would make every second proof in a test fail.
-   */
   protected fun resetTotpReplayProtection() {
     executeInNewTransaction {
       val account = userAccountService.get(userAccount!!.id)
