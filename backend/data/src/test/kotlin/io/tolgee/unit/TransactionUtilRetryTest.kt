@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hibernate.exception.LockAcquisitionException
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.AbstractPlatformTransactionManager
 import org.springframework.transaction.support.DefaultTransactionStatus
@@ -50,6 +51,33 @@ class TransactionUtilRetryTest {
         throw IllegalStateException("not retryable")
       }
     }.isInstanceOf(IllegalStateException::class.java)
+    assertThat(attempts).isEqualTo(1)
+  }
+
+  @Test
+  fun `retries a unique violation`() {
+    var attempts = 0
+    val result =
+      executeInNewRepeatableTransaction(transactionManager) {
+        attempts++
+        if (attempts == 1) {
+          throw DataIntegrityViolationException("insert failed", SQLException("duplicate key", "23505"))
+        }
+        "done"
+      }
+    assertThat(result).isEqualTo("done")
+    assertThat(attempts).isEqualTo(2)
+  }
+
+  @Test
+  fun `does not retry an integrity violation that would repeat`() {
+    var attempts = 0
+    assertThatThrownBy {
+      executeInNewRepeatableTransaction(transactionManager) {
+        attempts++
+        throw DataIntegrityViolationException("insert failed", SQLException("null value in column", "23502"))
+      }
+    }.isInstanceOf(DataIntegrityViolationException::class.java)
     assertThat(attempts).isEqualTo(1)
   }
 
