@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { PasskeysReviewDialog } from './PasskeysReviewDialog';
+import { PasskeysReviewDialog } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysReviewDialog';
 
 let isBeingImpersonated = false;
 let passkeysReviewRequired = true;
