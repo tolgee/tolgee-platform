@@ -68,7 +68,7 @@ class QaCheckBatchServiceImpl(
     }
 
     val results = runChecksForChunk(project, checkTypes, items, progressCallback)
-    persistChunkResults(projectId, results, checkTypes)
+    qaIssueService.publishQaIssuesUpdated(projectId, persistChunkResults(projectId, results, checkTypes))
     publishBusinessEvent(projectId)
   }
 
@@ -182,12 +182,10 @@ class QaCheckBatchServiceImpl(
     projectId: Long,
     results: List<ItemResult>,
     checkTypes: List<QaCheckType>?,
-  ) {
+  ): List<QaIssuesUpdatedEvent> =
     executeInNewRepeatableTransaction(transactionManager) {
       results
         .mapNotNull { result ->
-          // Create / Get translation entities
-
           if (result.results.isEmpty() && !result.hadExistingTranslation) return@mapNotNull null
 
           // Second most expensive operation here - we deal with each translation separately
@@ -209,24 +207,15 @@ class QaCheckBatchServiceImpl(
 
           translation to result
         }.also {
-          // Save QA issues
-
           val resultsByTranslationId = it.associate { (t, itemResult) -> t.id to itemResult.results }
           qaIssueService.replaceIssuesForTranslations(
             resultsByTranslationId = resultsByTranslationId,
             checkTypes = checkTypes,
           )
         }.map { (translation, result) ->
-          // Create events for updated QA issues
-
           QaIssuesUpdatedEvent(translation.id, result.keyId, result.languageTag, translation.qaChecksStale)
-        }.also { events ->
-          // Send events
-
-          qaIssueService.publishQaIssuesUpdated(projectId, events)
         }
     }
-  }
 
   private fun findGlossaryTerms(
     organizationOwnerId: Long,
