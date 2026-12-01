@@ -1,18 +1,11 @@
-import { gcy, gcyAdvanced } from './shared';
-
 export const isVirtualAuthenticatorSupported = () =>
   Cypress.browser.family === 'chromium';
 
-/**
- * Chrome rejects WebAuthn requests of a page without focus, and Cypress' synthetic clicks do not focus it.
- * Re-enabling the WebAuthn domain drops authenticators left over from earlier tests.
- */
 let authenticatorId: string | undefined;
 
 export const addVirtualAuthenticator = () =>
-  cdp('Emulation.setFocusEmulationEnabled', { enabled: true })
-    .then(() => cdp('WebAuthn.disable'))
-    .then(() => cdp('WebAuthn.enable'))
+  enableFocusEmulation()
+    .then(() => dropLeftoverAuthenticators())
     .then(() =>
       cdp('WebAuthn.addVirtualAuthenticator', {
         options: {
@@ -34,7 +27,7 @@ export const virtualAuthenticatorCredentials = () =>
     (result: { credentials: unknown[] }) => result.credentials
   );
 
-export const clearVirtualAuthenticatorCredentials = () =>
+export const switchToAnotherDevice = () =>
   cdp('WebAuthn.clearCredentials', { authenticatorId });
 
 export const setVirtualAuthenticatorUserVerified = (isUserVerified: boolean) =>
@@ -60,36 +53,14 @@ export const blockAutomaticPasskeyPrompt = () => {
   };
 };
 
-export const addPasskeyDialog = (step: 'confirm' | 'create') =>
-  gcyAdvanced({ value: 'passkey-add-dialog', step });
+/** Chrome rejects WebAuthn requests of a page without focus, and Cypress' synthetic clicks do not focus it. */
+function enableFocusEmulation() {
+  return cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+}
 
-export const openAddPasskeyDialog = () => {
-  gcy('passkey-add-button').click();
-  addPasskeyDialog('confirm').should('be.visible');
-};
-
-export const confirmAddPasskeyWithPassword = (
-  password: string,
-  otp?: string
-) => {
-  gcy('passkey-add-dialog')
-    .findDcy('sensitive-dialog-password-input')
-    .clear()
-    .type(password);
-  if (otp !== undefined) {
-    gcy('passkey-add-dialog')
-      .findDcy('sensitive-dialog-otp-input')
-      .clear()
-      .type(otp);
-  }
-  gcy('passkey-add-dialog').findDcy('global-form-save-button').click();
-};
-
-export const createConfirmedPasskey = () => {
-  addPasskeyDialog('create').should('be.visible');
-  gcy('passkey-add-create-button').click();
-  gcy('passkey-add-dialog').should('not.exist');
-};
+function dropLeftoverAuthenticators() {
+  return cdp('WebAuthn.disable').then(() => cdp('WebAuthn.enable'));
+}
 
 function cdp(command: string, params: Record<string, unknown> = {}) {
   return cy.then(() =>
