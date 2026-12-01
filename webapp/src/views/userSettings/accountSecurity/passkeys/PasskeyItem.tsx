@@ -1,4 +1,11 @@
-import { Box, Chip, IconButton, styled, Tooltip } from '@mui/material';
+import {
+  Box,
+  Chip,
+  IconButton,
+  styled,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import { Edit02, Key01, Trash01 } from '@untitled-ui/icons-react';
 import { T, useTranslate } from '@tolgee/react';
 
@@ -35,11 +42,6 @@ const StyledItem = styled('div')`
 const StyledIcon = styled(Key01)`
   color: ${({ theme }) => theme.palette.text.secondary};
   flex-shrink: 0;
-`;
-
-const StyledDetails = styled('div')`
-  font-size: ${({ theme }) => theme.typography.pxToRem(14)};
-  color: ${({ theme }) => theme.palette.text.secondary};
 `;
 
 type Props = {
@@ -132,7 +134,11 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
             </Tooltip>
           )}
         </Box>
-        <StyledDetails data-cy="passkey-item-details">
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          data-cy="passkey-item-details"
+        >
           {lastUsed ? (
             <T
               keyName="passkey-item-added-and-used"
@@ -146,7 +152,7 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
               params={{ added }}
             />
           )}
-        </StyledDetails>
+        </Typography>
       </Box>
       {passkey.backedUp && (
         <Tooltip
