@@ -177,8 +177,9 @@ class PasskeyService(
   ) {
     val passkey = userPasskeyRepository.findByIdAndUserAccountId(id, user.id) ?: throw NotFoundException()
     userPasskeyRepository.delete(passkey)
-    if (hasPasskeys(user.id)) return
-    userAccountService.clearPasskeysReviewRequired(user.id)
+    if (!hasPasskeys(user.id)) {
+      userAccountService.clearPasskeysReviewRequired(user.id)
+    }
   }
 
   @Transactional
