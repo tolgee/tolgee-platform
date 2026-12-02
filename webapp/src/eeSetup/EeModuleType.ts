@@ -58,7 +58,8 @@ export type GlossaryTermPreviewProps = {
   term: GlossaryTermModel;
   languageTag: string;
   targetLanguageTag?: string;
-  appendValue?: (val: string) => void;
+  insertValue?: (val: string) => void;
+  showGlossaryName?: boolean;
   standalone?: boolean;
   slim?: boolean;
   editEnabled?: boolean;

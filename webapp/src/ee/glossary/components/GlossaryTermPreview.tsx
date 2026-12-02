@@ -90,6 +90,11 @@ const StyledEmptyDescription = styled(StyledDescription)`
   font-style: italic;
 `;
 
+const StyledGlossaryName = styled(Typography)`
+  color: ${({ theme }) => theme.palette.text.secondary};
+  font-size: 12px;
+`;
+
 const StyledEditWrapper = styled(Box)`
   display: flex;
   align-items: center;
@@ -108,7 +113,8 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
   term,
   languageTag,
   targetLanguageTag,
-  appendValue,
+  insertValue,
+  showGlossaryName,
   standalone,
   slim,
   editEnabled,
@@ -134,7 +140,7 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
     ? languageInfo[targetLanguageTag]?.flags?.[0]
     : undefined;
   const text = targetTranslation?.text || translation?.text || undefined;
-  const clickable = appendValue && text && text.length > 0 && !isEditing;
+  const clickable = insertValue && text && text.length > 0 && !isEditing;
 
   const editLanguageTag = term.flagNonTranslatable
     ? term.glossary.baseLanguageTag
@@ -213,7 +219,7 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
       }}
       onClick={() => {
         if (clickable) {
-          appendValue(text);
+          insertValue(text);
         }
       }}
     >
@@ -366,6 +372,14 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
           </>
         )}
       </StyledTitleWrapper>
+      {showGlossaryName && (
+        <StyledGlossaryName
+          noWrap={slim}
+          data-cy="glossary-term-preview-glossary-name"
+        >
+          {term.glossary.name}
+        </StyledGlossaryName>
+      )}
       <GlossaryTermTags term={term} />
       {!slim && (
         <TextBlock data-cy="glossary-term-preview-description-card">
@@ -397,6 +411,7 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
             term={term}
             languageTag={languageTag}
             targetLanguageTag={targetLanguageTag}
+            showGlossaryName={showGlossaryName}
             standalone
             onClose={() => setTooltipOpen(false)}
           />

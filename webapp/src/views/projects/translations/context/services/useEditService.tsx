@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { T } from '@tolgee/react';
 import {
   TolgeeFormat,
@@ -32,6 +33,7 @@ import type { usePositionService } from './usePositionService';
 import { TranslationViewModel } from '../../ToolsPanel/common/types';
 import { getTranslationPermissions } from '../../cell/editorMainActions/getEditorActions';
 import { applyQaReplacement, QaReplacementParams } from 'tg.fixtures/qaUtils';
+import { createInsertGuard } from 'tg.component/editor/insertAtSelection';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 type TranslationModel = components['schemas']['TranslationViewModel'];
@@ -83,6 +85,7 @@ function findTranslationInList(
 export const useEditService = ({
   positionService,
   translationService,
+  viewRefs,
   taskService,
   branchName,
   allLanguages,
@@ -104,6 +107,7 @@ export const useEditService = ({
   const putTag = usePutTag();
   const deleteTag = useDeleteTag();
   const postSuggestion = usePostTranslationSuggestion();
+  const insertGuard = useRef(createInsertGuard());
 
   const mutateTranslationKey = async (payload: SetEdit) => {
     if (payload.value !== getEditOldValue()) {
@@ -391,6 +395,15 @@ export const useEditService = ({
     setEditValueString(currentValue + value);
   };
 
+  const insertEditValueAtCursor = (value: string) => {
+    const view = viewRefs.activeEditorRef.current;
+    if (!view) {
+      appendEditValueString(value);
+      return;
+    }
+    insertGuard.current(view, value);
+  };
+
   return {
     changeField,
     canEditTranslation,
@@ -398,6 +411,7 @@ export const useEditService = ({
     setEditValue,
     setEditValueString,
     appendEditValueString,
+    insertEditValueAtCursor,
     isLoading:
       putKey.isLoading ||
       putTranslation.isLoading ||
