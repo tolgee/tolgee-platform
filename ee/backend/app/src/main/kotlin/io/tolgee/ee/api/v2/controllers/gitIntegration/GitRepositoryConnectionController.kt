@@ -1,0 +1,96 @@
+package io.tolgee.ee.api.v2.controllers.gitIntegration
+
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.activity.RequestActivity
+import io.tolgee.activity.data.ActivityType
+import io.tolgee.constants.Feature
+import io.tolgee.dtos.request.GitRepositoryConnectionRequest
+import io.tolgee.ee.api.v2.hateoas.assemblers.GitRepositoryConnectionModelAssembler
+import io.tolgee.ee.service.gitIntegration.GitPushService
+import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
+import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
+import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
+import io.tolgee.model.enums.Scope
+import io.tolgee.openApiDocs.OpenApiEeExtension
+import io.tolgee.security.ProjectHolder
+import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authorization.RequiresFeatures
+import io.tolgee.security.authorization.RequiresProjectPermissions
+import jakarta.validation.Valid
+import org.springframework.hateoas.CollectionModel
+import org.springframework.web.bind.annotation.CrossOrigin
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@Suppress("MVCPathVariableInspection")
+@RestController
+@CrossOrigin(origins = ["*"])
+@RequestMapping(
+  value = [
+    "/v2/projects/{projectId:[0-9]+}/git-repositories",
+  ],
+)
+@Tag(name = "Git integration")
+@OpenApiEeExtension
+class GitRepositoryConnectionController(
+  private val connectionService: GitRepositoryConnectionService,
+  private val pushService: GitPushService,
+  private val modelAssembler: GitRepositoryConnectionModelAssembler,
+  private val projectHolder: ProjectHolder,
+) {
+  @GetMapping("")
+  @Operation(summary = "List connected Git repositories")
+  @RequiresProjectPermissions([Scope.GIT_PUSH])
+  @AllowApiAccess
+  fun listGitRepositoryConnections(): CollectionModel<GitRepositoryConnectionModel> {
+    return modelAssembler.toCollectionModel(connectionService.findAll(projectHolder.project.id))
+  }
+
+  @PostMapping("")
+  @Operation(summary = "Connect a Git repository")
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_CONNECT)
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun connectGitRepository(
+    @Valid @RequestBody
+    dto: GitRepositoryConnectionRequest,
+  ): GitRepositoryConnectionModel {
+    return modelAssembler.toModel(connectionService.create(projectHolder.projectEntity, dto))
+  }
+
+  @DeleteMapping("/{connectionId}")
+  @Operation(summary = "Disconnect a Git repository")
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_DISCONNECT)
+  fun disconnectGitRepository(
+    @PathVariable connectionId: Long,
+  ) {
+    connectionService.delete(projectHolder.project.id, connectionId)
+  }
+
+  @PostMapping("/{connectionId}/branches/{branchMappingId}/push")
+  @Operation(
+    summary = "Push translations to a Git branch",
+    description =
+      "Opens a pull request with the changed strings, or updates the open one. " +
+        "A failure the user can act on is returned in `lastError`, not as an error response.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_PUSH])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun pushToGitBranch(
+    @PathVariable connectionId: Long,
+    @PathVariable branchMappingId: Long,
+  ): GitBranchMappingModel {
+    val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
+    return modelAssembler.toBranchModel(pushService.push(mapping.id))
+  }
+}
