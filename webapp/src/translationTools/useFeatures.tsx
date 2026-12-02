@@ -42,5 +42,9 @@ export function useFeatures() {
     QA_CHECKS: t('billing_subscriptions_qa_checks'),
     TRANSLATION_MEMORY: t('billing_subscriptions_translation_memory'),
     AI_REVIEW: t('billing_subscriptions_ai_review', 'AI review'),
+    GIT_INTEGRATION: t(
+      'billing_subscriptions_git_integration',
+      'Git integration'
+    ),
   } as const satisfies Record<Feature, string>;
 }
