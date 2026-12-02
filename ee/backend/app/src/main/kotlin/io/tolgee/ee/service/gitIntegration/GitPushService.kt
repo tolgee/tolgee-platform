@@ -13,14 +13,13 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.service.export.ExportService
-import org.springframework.context.annotation.Lazy
+import io.tolgee.util.PathSecurity
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class GitPushService(
   private val exportService: ExportService,
-  @Lazy
   private val gitProvider: GitProviderInterface,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val currentDateProvider: CurrentDateProvider,
@@ -77,10 +76,25 @@ class GitPushService(
         copyPropsFrom(mapping.connection)
         filterBranch = mapping.branch?.name
       }
+    val folder = folderOf(mapping.connection.fileStructureTemplate.orEmpty())
     return exportService
       .export(mapping.connection.project.id, params)
       .entries
-      .associate { (path, stream) -> path.trimStart('/') to stream.use { it.readBytes().toString(Charsets.UTF_8) } }
+      .associate { (path, stream) ->
+        val relative = path.trimStart('/')
+        if (!relative.startsWith(folder)) throw GitProviderException(Message.GIT_FILE_PATH_INVALID, relative)
+        relative to stream.use { it.readBytes().toString(Charsets.UTF_8) }
+      }
+  }
+
+  /**
+   * The folder named in the path template, with a trailing slash. A language tag or a namespace
+   * is free text and may hold "..", so every exported file is checked against this folder.
+   */
+  private fun folderOf(template: String): String {
+    val folder = PathSecurity.sanitizePath(template.substringBefore('{').substringBeforeLast('/', ""))
+    if (folder.isEmpty()) return ""
+    return "$folder/"
   }
 
   private fun changeFor(

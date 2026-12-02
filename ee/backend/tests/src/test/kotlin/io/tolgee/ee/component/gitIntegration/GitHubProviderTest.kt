@@ -1,0 +1,401 @@
+package io.tolgee.ee.component.gitIntegration
+
+import io.tolgee.component.CurrentDateProvider
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.constants.Message
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.test.web.client.MockRestServiceServer
+import org.springframework.test.web.client.RequestMatcher
+import org.springframework.test.web.client.ResponseActions
+import org.springframework.test.web.client.match.MockRestRequestMatchers.content
+import org.springframework.test.web.client.match.MockRestRequestMatchers.header
+import org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath
+import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
+import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
+import org.springframework.web.client.RestTemplate
+import org.springframework.web.util.UriComponentsBuilder
+import java.net.URLDecoder
+import java.time.Instant
+import java.util.Date
+
+class GitHubProviderTest {
+  private val restTemplate = RestTemplate()
+  private val server = MockRestServiceServer.bindTo(restTemplate).build()
+  private var now = Date(1_800_000_000_000)
+  private val dateProvider = mock<CurrentDateProvider> { on { date } doAnswer { now } }
+  private val properties =
+    TolgeeProperties().apply {
+      git.github.appId = "123456"
+      git.github.appSlug = "tolgee-test"
+      git.github.privateKey = RsaKeyTestUtil.pkcs1Pem(RsaKeyTestUtil.generate())
+      git.github.clientId = "client-id"
+      git.github.clientSecret = "client-secret"
+    }
+  private val http = GitHubHttp(restTemplate)
+  private val auth = GitHubAppAuth(http, properties, dateProvider)
+  private val provider = GitHubProvider(http, auth, properties)
+  private val repo = GitRepositoryRef(77, "tolgee/app")
+
+  @Test
+  fun `reads the tip of a branch with an installation token`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andExpect(header("Authorization", "Bearer installation-token"))
+      .andExpect(header("Accept", "application/vnd.github+json"))
+      .andRespond(json("""{"name":"main","commit":{"sha":"abc"}}"""))
+
+    assertThat(provider.getBranchTip(repo, "main")).isEqualTo("abc")
+    server.verify()
+  }
+
+  @Test
+  fun `reads a branch whose name has a slash`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/release/2.4").andRespond(json("""{"commit":{"sha":"abc"}}"""))
+
+    assertThat(provider.getBranchTip(repo, "release/2.4")).isEqualTo("abc")
+  }
+
+  @Test
+  fun `a missing branch is reported as such`() {
+    expectInstallationToken()
+    expect(
+      HttpMethod.GET,
+      "/repos/tolgee/app/branches/nope",
+    ).andRespond(error(HttpStatus.NOT_FOUND, "Branch not found"))
+
+    assertFails(Message.GIT_BRANCH_NOT_FOUND, "nope") { provider.getBranchTip(repo, "nope") }
+  }
+
+  @Test
+  fun `lists branch names`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches", mapOf("per_page" to "100", "page" to "1"))
+      .andRespond(json("""[{"name":"develop"},{"name":"main"}]"""))
+
+    assertThat(provider.listBranchNames(repo)).containsExactly("develop", "main")
+    server.verify()
+  }
+
+  @Test
+  fun `reads a file as UTF-8 text and returns null when it is missing`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/cs.json", mapOf("ref" to "abc"))
+      .andExpect(header("Accept", "application/vnd.github.raw+json"))
+      .andRespond(withSuccess("""{"a":"Položky"}""".toByteArray(), MediaType.APPLICATION_OCTET_STREAM))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/de.json", mapOf("ref" to "abc"))
+      .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertThat(provider.getFile(repo, "i18n/cs.json", "abc")).isEqualTo("""{"a":"Položky"}""")
+    assertThat(provider.getFile(repo, "i18n/de.json", "abc")).isNull()
+  }
+
+  @Test
+  fun `refuses a file that is not UTF-8`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/cs.json", mapOf("ref" to "abc"))
+      .andRespond(
+        withSuccess("""{"a":"café"}""".toByteArray(Charsets.ISO_8859_1), MediaType.APPLICATION_OCTET_STREAM),
+      )
+
+    assertFails(Message.GIT_REPOSITORY_FILE_INVALID, "i18n/cs.json") { provider.getFile(repo, "i18n/cs.json", "abc") }
+  }
+
+  @Test
+  fun `a reached rate limit is a failed request and not lost access`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(error(HttpStatus.FORBIDDEN, "API rate limit exceeded").header("x-ratelimit-remaining", "0"))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/develop")
+      .andRespond(error(HttpStatus.FORBIDDEN, "You have exceeded a secondary rate limit").header("retry-after", "60"))
+
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "API rate limit exceeded") { provider.getBranchTip(repo, "main") }
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "You have exceeded a secondary rate limit") {
+      provider.getBranchTip(repo, "develop")
+    }
+  }
+
+  @Test
+  fun `a redirect of a renamed repository is a failed request`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(error(HttpStatus.MOVED_PERMANENTLY, "Moved Permanently"))
+
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "Moved Permanently") { provider.getBranchTip(repo, "main") }
+  }
+
+  @Test
+  fun `commits files with one tree request and one parent`() {
+    expectInstallationToken()
+    expect(
+      HttpMethod.GET,
+      "/repos/tolgee/app/git/commits/parent-sha",
+    ).andRespond(json("""{"tree":{"sha":"base-tree"}}"""))
+    expect(HttpMethod.POST, "/repos/tolgee/app/git/trees")
+      .andExpect(jsonPath("$.base_tree").value("base-tree"))
+      .andExpect(jsonPath("$.tree.length()").value(2))
+      .andExpect(jsonPath("$.tree[0].path").value("i18n/en.json"))
+      .andExpect(jsonPath("$.tree[0].mode").value("100644"))
+      .andExpect(jsonPath("$.tree[0].type").value("blob"))
+      .andExpect(jsonPath("$.tree[0].content").value("""{"a":"A"}"""))
+      .andRespond(json("""{"sha":"new-tree"}"""))
+    expect(HttpMethod.POST, "/repos/tolgee/app/git/commits")
+      .andExpect(jsonPath("$.message").value("i18n: update translations"))
+      .andExpect(jsonPath("$.tree").value("new-tree"))
+      .andExpect(jsonPath("$.parents.length()").value(1))
+      .andExpect(jsonPath("$.parents[0]").value("parent-sha"))
+      .andRespond(json("""{"sha":"new-commit"}"""))
+
+    val files = linkedMapOf("i18n/en.json" to """{"a":"A"}""", "i18n/cs.json" to """{"a":"Á"}""")
+    assertThat(provider.commitFiles(repo, "parent-sha", files, "i18n: update translations")).isEqualTo("new-commit")
+    server.verify()
+  }
+
+  @Test
+  fun `creates a branch`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/repos/tolgee/app/git/refs")
+      .andExpect(jsonPath("$.ref").value("refs/heads/tolgee/1/main"))
+      .andExpect(jsonPath("$.sha").value("abc"))
+      .andRespond(json("""{"ref":"refs/heads/tolgee/1/main"}"""))
+
+    provider.setBranch(repo, "tolgee/1/main", "abc")
+    server.verify()
+  }
+
+  @Test
+  fun `moves a branch that already exists by force`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/repos/tolgee/app/git/refs")
+      .andRespond(error(HttpStatus.UNPROCESSABLE_ENTITY, "Reference already exists"))
+    expect(HttpMethod.PATCH, "/repos/tolgee/app/git/refs/heads/tolgee/1/main")
+      .andExpect(jsonPath("$.sha").value("abc"))
+      .andExpect(jsonPath("$.force").value(true))
+      .andRespond(json("""{"ref":"refs/heads/tolgee/1/main"}"""))
+
+    provider.setBranch(repo, "tolgee/1/main", "abc")
+    server.verify()
+  }
+
+  @Test
+  fun `finds the open pull request of a branch`() {
+    expectInstallationToken()
+    val query = mapOf("head" to "tolgee:tolgee/1/main", "base" to "main", "state" to "open", "per_page" to "1")
+    expect(HttpMethod.GET, "/repos/tolgee/app/pulls", query)
+      .andRespond(json("""[{"number":7,"html_url":"https://github.com/tolgee/app/pull/7"}]"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/pulls", query).andRespond(json("[]"))
+
+    assertThat(provider.findOpenPullRequest(repo, "tolgee/1/main", "main"))
+      .isEqualTo(GitPullRequest(7, "https://github.com/tolgee/app/pull/7"))
+    assertThat(provider.findOpenPullRequest(repo, "tolgee/1/main", "main")).isNull()
+  }
+
+  @Test
+  fun `opens a pull request and updates its description`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/repos/tolgee/app/pulls")
+      .andExpect(jsonPath("$.title").value("i18n: update translations"))
+      .andExpect(jsonPath("$.head").value("tolgee/1/main"))
+      .andExpect(jsonPath("$.base").value("main"))
+      .andExpect(jsonPath("$.body").value("what changed"))
+      .andRespond(json("""{"number":8,"html_url":"https://github.com/tolgee/app/pull/8"}"""))
+    expect(HttpMethod.PATCH, "/repos/tolgee/app/pulls/8")
+      .andExpect(jsonPath("$.body").value("new text"))
+      .andRespond(json("""{"number":8}"""))
+
+    assertThat(provider.openPullRequest(repo, "tolgee/1/main", "main", "i18n: update translations", "what changed"))
+      .isEqualTo(GitPullRequest(8, "https://github.com/tolgee/app/pull/8"))
+    provider.updatePullRequestBody(repo, 8, "new text")
+    server.verify()
+  }
+
+  @Test
+  fun `asks for an installation token once and again after it expires`() {
+    expectInstallationToken(expiresAt = "2027-01-15T09:00:00Z")
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main").andRespond(json("""{"commit":{"sha":"a"}}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main").andRespond(json("""{"commit":{"sha":"b"}}"""))
+    expectInstallationToken(token = "second-token")
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andExpect(header("Authorization", "Bearer second-token"))
+      .andRespond(json("""{"commit":{"sha":"c"}}"""))
+
+    now = Date.from(Instant.parse("2027-01-15T08:00:00Z"))
+    provider.getBranchTip(repo, "main")
+    provider.getBranchTip(repo, "main")
+    now = Date.from(Instant.parse("2027-01-15T08:59:30Z"))
+    assertThat(provider.getBranchTip(repo, "main")).isEqualTo("c")
+    server.verify()
+  }
+
+  @Test
+  fun `lost access is reported as such`() {
+    expectInstallationToken()
+    expect(
+      HttpMethod.GET,
+      "/repos/tolgee/app/branches/main",
+    ).andRespond(error(HttpStatus.UNAUTHORIZED, "Bad credentials"))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(error(HttpStatus.FORBIDDEN, "Resource not accessible by integration"))
+
+    assertFails(Message.GIT_PROVIDER_ACCESS_LOST, "Bad credentials") { provider.getBranchTip(repo, "main") }
+    assertFails(Message.GIT_PROVIDER_ACCESS_LOST, "Resource not accessible by integration") {
+      provider.getBranchTip(repo, "main")
+    }
+  }
+
+  @Test
+  fun `a removed installation is reported as lost access`() {
+    expect(HttpMethod.POST, "/app/installations/77/access_tokens").andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertFails(Message.GIT_PROVIDER_ACCESS_LOST, "Not Found") { provider.getBranchTip(repo, "main") }
+  }
+
+  @Test
+  fun `any other failure carries GitHub's message and no secret`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(error(HttpStatus.INTERNAL_SERVER_ERROR, "Server Error"))
+
+    assertThatThrownBy { provider.getBranchTip(repo, "main") }
+      .isInstanceOfSatisfying(GitProviderException::class.java) {
+        assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+        assertThat(it.detail).isEqualTo("Server Error")
+        assertThat(it.toString() + it.detail + it.cause).doesNotContain("installation-token")
+      }
+  }
+
+  @Test
+  fun `exchanges the code for a user token`() {
+    server
+      .expect { assertThat(it.uri.toString()).isEqualTo("https://github.com/login/oauth/access_token") }
+      .andExpect { assertThat(it.method).isEqualTo(HttpMethod.POST) }
+      .andExpect(header("Accept", "application/json"))
+      .andExpect(jsonPath("$.client_id").value("client-id"))
+      .andExpect(jsonPath("$.client_secret").value("client-secret"))
+      .andExpect(jsonPath("$.code").value("the-code"))
+      .andRespond(json("""{"access_token":"user-token","token_type":"bearer"}"""))
+
+    assertThat(provider.exchangeCode("the-code")).isEqualTo("user-token")
+  }
+
+  @Test
+  fun `a refused code fails without repeating the code or the secret`() {
+    server
+      .expect { assertThat(it.uri.toString()).isEqualTo("https://github.com/login/oauth/access_token") }
+      .andRespond(
+        json("""{"error":"bad_verification_code","error_description":"The code passed is incorrect or expired."}"""),
+      )
+
+    assertThatThrownBy { provider.exchangeCode("the-code") }
+      .isInstanceOfSatisfying(GitProviderException::class.java) {
+        assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+        assertThat(it.detail).isEqualTo("The code passed is incorrect or expired.")
+        assertThat(it.toString() + it.detail + it.cause).doesNotContain("the-code").doesNotContain("client-secret")
+      }
+  }
+
+  @Test
+  fun `lists only the repositories the user can push to, across installations`() {
+    expect(HttpMethod.GET, "/user/installations", mapOf("per_page" to "100", "page" to "1"))
+      .andExpect(header("Authorization", "Bearer user-token"))
+      .andRespond(json("""{"installations":[{"id":77},{"id":78}]}"""))
+    expect(HttpMethod.GET, "/user/installations/77/repositories", mapOf("per_page" to "100", "page" to "1"))
+      .andExpect(header("Authorization", "Bearer user-token"))
+      .andRespond(
+        json(
+          """{"repositories":[
+            {"id":1,"full_name":"tolgee/app","default_branch":"main","permissions":{"push":true}},
+            {"id":2,"full_name":"tolgee/docs","default_branch":"main","permissions":{"push":false}}]}""",
+        ),
+      )
+    expect(HttpMethod.GET, "/user/installations/78/repositories", mapOf("per_page" to "100", "page" to "1"))
+      .andRespond(
+        json(
+          """{"repositories":[{"id":3,"full_name":"me/site","default_branch":"trunk","permissions":{"push":true}}]}""",
+        ),
+      )
+
+    assertThat(provider.listPushableRepositories("user-token"))
+      .containsExactly(GitHubRepository(1, "tolgee/app", 77, "main"), GitHubRepository(3, "me/site", 78, "trunk"))
+    server.verify()
+  }
+
+  @Test
+  fun `reads further pages of repositories and stops at 500`() {
+    expect(HttpMethod.GET, "/user/installations", mapOf("per_page" to "100", "page" to "1"))
+      .andRespond(json("""{"installations":[{"id":77}]}"""))
+    (1..5).forEach { page ->
+      expect(HttpMethod.GET, "/user/installations/77/repositories", mapOf("per_page" to "100", "page" to "$page"))
+        .andRespond(json(repositoriesPage(page)))
+    }
+
+    assertThat(provider.listPushableRepositories("user-token")).hasSize(500)
+    server.verify()
+  }
+
+  private fun repositoriesPage(page: Int): String {
+    val repositories =
+      (1..100).joinToString(",") {
+        val id = (page - 1) * 100 + it
+        """{"id":$id,"full_name":"tolgee/r$id","default_branch":"main","permissions":{"push":true}}"""
+      }
+    return """{"repositories":[$repositories]}"""
+  }
+
+  private fun expectInstallationToken(
+    token: String = "installation-token",
+    expiresAt: String = "2099-01-01T00:00:00Z",
+  ) {
+    expect(HttpMethod.POST, "/app/installations/77/access_tokens")
+      .andExpect { assertThat(it.headers.getFirst("Authorization")).startsWith("Bearer ey") }
+      .andRespond(json("""{"token":"$token","expires_at":"$expiresAt"}"""))
+  }
+
+  private fun expect(
+    method: HttpMethod,
+    path: String,
+    query: Map<String, String> = emptyMap(),
+  ): ResponseActions {
+    return server.expect(
+      RequestMatcher { request ->
+        assertThat(request.method).isEqualTo(method)
+        assertThat(request.uri.host).isEqualTo("api.github.com")
+        assertThat(request.uri.path).isEqualTo(path)
+        val actualQuery =
+          UriComponentsBuilder
+            .fromUri(request.uri)
+            .build()
+            .queryParams
+            .toSingleValueMap()
+            .mapValues { URLDecoder.decode(it.value, Charsets.UTF_8) }
+        assertThat(actualQuery).isEqualTo(query)
+      },
+    )
+  }
+
+  private fun json(body: String) = withSuccess(body, MediaType.APPLICATION_JSON)
+
+  private fun error(
+    status: HttpStatus,
+    message: String,
+  ) = withStatus(status).contentType(MediaType.APPLICATION_JSON).body("""{"message":"$message"}""")
+
+  private fun assertFails(
+    message: Message,
+    detail: String,
+    block: () -> Unit,
+  ) {
+    assertThatThrownBy { block() }
+      .isInstanceOfSatisfying(GitProviderException::class.java) {
+        assertThat(it.messageCode).isEqualTo(message)
+        assertThat(it.detail).isEqualTo(detail)
+      }
+  }
+}
