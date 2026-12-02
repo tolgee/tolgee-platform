@@ -73,6 +73,8 @@ import io.tolgee.model.notifications.NotificationSetting
 import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
+import io.tolgee.model.passkey.UserPasskey
+import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.qa.LanguageQaConfig
 import io.tolgee.model.qa.ProjectQaConfig
 import io.tolgee.model.qa.TranslationQaIssue
@@ -147,6 +149,8 @@ object ProjectExportImportPolicyRegistry {
         EmailVerification::class,
         SsoTenant::class,
         AuthProviderChangeRequest::class,
+        UserPasskey::class,
+        WebauthnChallenge::class,
         DismissedAnnouncement::class,
         QuickStart::class,
         ActivityRevision::class,
