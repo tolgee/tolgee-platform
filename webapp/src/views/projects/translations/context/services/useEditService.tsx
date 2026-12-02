@@ -410,7 +410,6 @@ export const useEditService = ({
     correctTranslation,
     setEditValue,
     setEditValueString,
-    appendEditValueString,
     insertEditValueAtCursor,
     isLoading:
       putKey.isLoading ||
