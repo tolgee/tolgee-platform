@@ -52,6 +52,8 @@ class OAuth2ScopesTest {
       "branch.management",
       "branch.protected-modify",
       "organization-quotas.view",
+      "git.manage",
+      "git.push",
       "organization-glossaries.manage",
       "organization-glossary-terms.manage",
       "organization-projects.create",

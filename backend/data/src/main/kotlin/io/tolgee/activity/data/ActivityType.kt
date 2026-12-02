@@ -139,6 +139,8 @@ enum class ActivityType(
   ),
   QA_ISSUE_IGNORE,
   QA_ISSUE_UNIGNORE,
+  GIT_REPOSITORY_CONNECT,
+  GIT_REPOSITORY_DISCONNECT,
   ;
 
   companion object {
