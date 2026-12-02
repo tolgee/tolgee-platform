@@ -528,6 +528,34 @@ export const actionsConfiguration: Partial<
       WebhookConfig: [],
     },
   },
+  GIT_REPOSITORY_CONNECT: {
+    label(params) {
+      return (
+        <T
+          keyName="activity_git_repository_connect"
+          defaultValue="Connected Git repository"
+          params={params}
+        />
+      );
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
+  GIT_REPOSITORY_DISCONNECT: {
+    label(params) {
+      return (
+        <T
+          keyName="activity_git_repository_disconnect"
+          defaultValue="Disconnected Git repository"
+          params={params}
+        />
+      );
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
   COMPLEX_TAG_OPERATION: {
     label(params) {
       return <T keyName="activity_complex_tag_operation" params={params} />;
