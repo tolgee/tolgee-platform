@@ -70,6 +70,14 @@ class PublicConfigurationAssembler(
           ),
           connected = properties.slack.token != null,
         ),
+      git =
+        PublicConfigurationDTO.GitDTO(
+          github =
+            PublicConfigurationDTO.GitHubDTO(
+              enabled = properties.git.github.isConfigured(),
+              appSlug = properties.git.github.appSlug,
+            ),
+        ),
       nativeEnabled = properties.authentication.nativeEnabled,
       passkeysEnabled = passkeyRelyingPartyProvider.isAvailable,
       passwordResettable = properties.authentication.nativeEnabled,
