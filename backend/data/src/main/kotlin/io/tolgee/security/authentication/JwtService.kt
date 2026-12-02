@@ -340,5 +340,6 @@ class JwtService(
   enum class TicketType {
     AUTH_MFA,
     IMG_ACCESS,
+    GIT_CONNECT,
   }
 }
