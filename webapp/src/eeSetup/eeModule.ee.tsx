@@ -39,6 +39,7 @@ import { addDeveloperViewItems } from '../views/projects/developer/developerView
 import { StorageList } from '../ee/developer/storage/StorageList';
 import { WebhookList } from '../ee/developer/webhook/WebhookList';
 import { GitList } from '../ee/developer/git/GitList';
+import { GitHubCallbackHandler } from '../ee/developer/git/GitHubCallbackHandler';
 import { addProjectMenuItems } from '../views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
@@ -145,6 +146,9 @@ export const routes = {
         </PublicOnlyRoute>
         <PrivateRoute exact path={LINKS.MY_TASKS.template}>
           <MyTasksView />
+        </PrivateRoute>
+        <PrivateRoute exact path={LINKS.GIT_GITHUB_CALLBACK.template}>
+          <GitHubCallbackHandler />
         </PrivateRoute>
       </Switch>
     );
