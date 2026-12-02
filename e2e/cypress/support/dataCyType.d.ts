@@ -405,6 +405,7 @@ declare namespace DataCy {
         "default-namespace-select": true;
         "delete-user-button": true;
         "developer-menu-content-delivery": true;
+        "developer-menu-git": true;
         "developer-menu-storage": true;
         "developer-menu-webhooks": true;
         "disabled-feature-banner": true;
@@ -451,6 +452,14 @@ declare namespace DataCy {
         "generate-pat-dialog-content": true;
         "generate-pat-dialog-description-input": true;
         "generate-pat-dialog-title": true;
+        "git-branch-row": true;
+        "git-branch-status": true;
+        "git-disconnect-button": true;
+        "git-empty": true;
+        "git-not-configured": true;
+        "git-push-button": true;
+        "git-repository-card": true;
+        "git-subtitle": true;
         "global-base-view-content": true;
         "global-base-view-title": true;
         "global-confirmation-cancel": true;

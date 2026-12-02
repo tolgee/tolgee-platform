@@ -38,6 +38,7 @@ import { tasksCount, TasksPanel } from '../ee/task/components/TasksPanel';
 import { addDeveloperViewItems } from '../views/projects/developer/developerViewItems';
 import { StorageList } from '../ee/developer/storage/StorageList';
 import { WebhookList } from '../ee/developer/webhook/WebhookList';
+import { GitList } from '../ee/developer/git/GitList';
 import { addProjectMenuItems } from '../views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
@@ -391,6 +392,17 @@ export const useAddDeveloperViewItems = () => {
         },
         link: LINKS.PROJECT_WEBHOOKS,
         component: WebhookList,
+      },
+      {
+        value: 'git',
+        tab: {
+          label: t('developer_menu_git', 'Git'),
+          dataCy: 'developer-menu-git',
+          condition: ({ satisfiesPermission }) =>
+            satisfiesPermission('git.push'),
+        },
+        link: LINKS.PROJECT_GIT,
+        component: GitList,
       },
     ],
     { position: 'after', value: 'content-delivery' }
