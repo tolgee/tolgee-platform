@@ -33,7 +33,7 @@ import type { usePositionService } from './usePositionService';
 import { TranslationViewModel } from '../../ToolsPanel/common/types';
 import { getTranslationPermissions } from '../../cell/editorMainActions/getEditorActions';
 import { applyQaReplacement, QaReplacementParams } from 'tg.fixtures/qaUtils';
-import { createInsertGuard } from 'tg.component/editor/insertAtSelection';
+import { createRepeatSkippingInsert } from 'tg.component/editor/utils/insertAtSelection';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 type TranslationModel = components['schemas']['TranslationViewModel'];
@@ -107,7 +107,7 @@ export const useEditService = ({
   const putTag = usePutTag();
   const deleteTag = useDeleteTag();
   const postSuggestion = usePostTranslationSuggestion();
-  const insertGuard = useRef(createInsertGuard());
+  const insertUnlessRepeated = useRef(createRepeatSkippingInsert());
 
   const mutateTranslationKey = async (payload: SetEdit) => {
     if (payload.value !== getEditOldValue()) {
@@ -396,12 +396,12 @@ export const useEditService = ({
   };
 
   const insertEditValueAtCursor = (value: string) => {
-    const view = viewRefs.activeEditorRef.current;
+    const view = viewRefs.activeEditorRef.current?.current;
     if (!view) {
       appendEditValueString(value);
       return;
     }
-    insertGuard.current(view, value);
+    insertUnlessRepeated.current(view, value);
   };
 
   return {

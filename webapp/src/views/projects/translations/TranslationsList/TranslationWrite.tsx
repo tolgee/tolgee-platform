@@ -25,7 +25,7 @@ import { ControlsEditorReadOnly } from '../cell/ControlsEditorReadOnly';
 import { useBaseTranslation } from '../useBaseTranslation';
 import { TranslationLabels } from 'tg.views/projects/translations/TranslationsList/TranslationLabels';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
-import { insertAtSelection } from 'tg.component/editor/insertAtSelection';
+import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;

@@ -9,10 +9,7 @@ export class E2GlossaryPanel {
   }
 
   hoverOnTermPreview(name: string) {
-    gcy('glossary-term-preview-container')
-      .filter(`:contains("${name}")`)
-      .first()
-      .trigger('mouseover');
+    this.getTermPreview(name).trigger('mouseover');
 
     // Wait for the edit button to appear in the tooltip
     gcy('glossary-term-preview-edit-button').should('be.visible');

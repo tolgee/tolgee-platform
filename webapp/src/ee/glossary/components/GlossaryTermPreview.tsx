@@ -90,11 +90,6 @@ const StyledEmptyDescription = styled(StyledDescription)`
   font-style: italic;
 `;
 
-const StyledGlossaryName = styled(Typography)`
-  color: ${({ theme }) => theme.palette.text.secondary};
-  font-size: 12px;
-`;
-
 const StyledEditWrapper = styled(Box)`
   display: flex;
   align-items: center;
@@ -373,12 +368,14 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> = ({
         )}
       </StyledTitleWrapper>
       {showGlossaryName && (
-        <StyledGlossaryName
+        <Typography
+          variant="caption"
+          color="text.secondary"
           noWrap={slim}
           data-cy="glossary-term-preview-glossary-name"
         >
           {term.glossary.name}
-        </StyledGlossaryName>
+        </Typography>
       )}
       <GlossaryTermTags term={term} />
       {!slim && (

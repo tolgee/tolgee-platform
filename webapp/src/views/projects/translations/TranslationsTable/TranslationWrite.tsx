@@ -21,7 +21,7 @@ import {
   useAiReviewFeatureEnabled,
 } from 'tg.ee';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
-import { insertAtSelection } from 'tg.component/editor/insertAtSelection';
+import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;

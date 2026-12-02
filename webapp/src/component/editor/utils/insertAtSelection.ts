@@ -2,23 +2,23 @@ import { EditorSelection, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 export const insertAtSelection = (view: EditorView, text: string) => {
-  view.dispatch(
-    view.state.changeByRange((range) => ({
-      changes: { from: range.from, to: range.to, insert: text },
-      range: EditorSelection.cursor(range.from + text.length),
-    }))
-  );
+  view.dispatch(view.state.replaceSelection(text));
   view.focus();
 };
 
-export const createInsertGuard = () => {
-  let last: { text: string; doc: Text; selection: EditorSelection } | null =
-    null;
+export const createRepeatSkippingInsert = () => {
+  let last: {
+    view: EditorView;
+    text: string;
+    doc: Text;
+    selection: EditorSelection;
+  } | null = null;
 
   return (view: EditorView, text: string) => {
     const { doc, selection } = view.state;
     if (
-      last?.text === text &&
+      last?.view === view &&
+      last.text === text &&
       doc.eq(last.doc) &&
       selection.eq(last.selection)
     ) {
@@ -26,6 +26,7 @@ export const createInsertGuard = () => {
     }
     insertAtSelection(view, text);
     last = {
+      view,
       text,
       doc: view.state.doc,
       selection: view.state.selection,

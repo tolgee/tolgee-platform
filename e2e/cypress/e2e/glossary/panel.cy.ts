@@ -172,12 +172,15 @@ describe('Glossary panel', () => {
       view.visit(projectId);
 
       view.getTranslationCell('key_with_term', 'en').click();
-      view.openGlossaryPanel();
+      const panel = view.openGlossaryPanel();
 
       gcy('glossary-term-preview-glossary-name').should(
         'contain.text',
         'Test Glossary'
       );
+
+      panel.hoverOnTermPreview('Term');
+      gcy('glossary-term-preview-glossary-name').should('have.length', 2);
     });
 
     it('Hides the glossary name when the project has a single glossary', () => {
@@ -206,7 +209,7 @@ describe('Glossary panel', () => {
   });
 
   describe('Inserting a term', () => {
-    it('Inserts the term at the cursor', () => {
+    it('Inserts the term at the cursor of a cell opened after another one', () => {
       login('Owner');
       const view = new E2TranslationsView();
       view.visit(projectId);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { RefObject, useMemo, useState } from 'react';
 import ReactList from 'react-list';
 import { EditorView } from '@codemirror/view';
 import { TolgeeFormat } from '@tginternal/editor';
@@ -335,11 +335,11 @@ export const [
     unregisterElement(element: KeyElement) {
       return viewRefs.unregisterElement(element);
     },
-    registerEditor(view: EditorView) {
-      return viewRefs.registerEditor(view);
+    setActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.setActiveEditor(editorRef);
     },
-    unregisterEditor(view: EditorView) {
-      return viewRefs.unregisterEditor(view);
+    clearActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.clearActiveEditor(editorRef);
     },
     focusElement(element: CellPosition) {
       return viewRefs.focusCell(element);

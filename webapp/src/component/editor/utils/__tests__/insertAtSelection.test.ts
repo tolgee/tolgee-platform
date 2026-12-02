@@ -2,7 +2,10 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createInsertGuard, insertAtSelection } from './insertAtSelection';
+import {
+  createRepeatSkippingInsert,
+  insertAtSelection,
+} from 'tg.component/editor/utils/insertAtSelection';
 
 const views: EditorView[] = [];
 
@@ -59,10 +62,10 @@ describe('insertAtSelection', () => {
   });
 });
 
-describe('createInsertGuard', () => {
+describe('createRepeatSkippingInsert', () => {
   it('ignores a repeat while the text and cursor are unchanged', () => {
     const view = createView('Hello', { anchor: 5 });
-    const insert = createInsertGuard();
+    const insert = createRepeatSkippingInsert();
 
     expect(insert(view, ' Term')).toBe(true);
     expect(insert(view, ' Term')).toBe(false);
@@ -72,7 +75,7 @@ describe('createInsertGuard', () => {
 
   it('inserts again after a cursor move', () => {
     const view = createView('Hello', { anchor: 5 });
-    const insert = createInsertGuard();
+    const insert = createRepeatSkippingInsert();
 
     insert(view, 'X');
     moveCursor(view, 0);
@@ -83,7 +86,7 @@ describe('createInsertGuard', () => {
 
   it('inserts again after typing', () => {
     const view = createView('Hello', { anchor: 5 });
-    const insert = createInsertGuard();
+    const insert = createRepeatSkippingInsert();
 
     insert(view, 'X');
     insertAtSelection(view, ' ');
@@ -94,11 +97,22 @@ describe('createInsertGuard', () => {
 
   it('inserts a different text immediately', () => {
     const view = createView('Hello', { anchor: 5 });
-    const insert = createInsertGuard();
+    const insert = createRepeatSkippingInsert();
 
     insert(view, 'X');
     insert(view, 'Y');
 
     expect(view.state.doc.toString()).toBe('HelloXY');
+  });
+
+  it('inserts into another editor with the same text and cursor', () => {
+    const first = createView('', { anchor: 0 });
+    const second = createView('X', { anchor: 1 });
+    const insert = createRepeatSkippingInsert();
+
+    insert(first, 'X');
+
+    expect(insert(second, 'X')).toBe(true);
+    expect(second.state.doc.toString()).toBe('XX');
   });
 });
