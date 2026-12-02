@@ -1,3 +1,10 @@
+# [3.251.0](https://github.com/tolgee/tolgee-platform/compare/v3.250.1...v3.251.0) (2026-12-02)
+
+
+### Features
+
+* filter auto-translated keys by translation memory or machine translation ([#4009](https://github.com/tolgee/tolgee-platform/issues/4009)) ([45933a2](https://github.com/tolgee/tolgee-platform/commit/45933a2e88b572bd13b6f2e80eb5266ade9c7d2c)), closes [#4005](https://github.com/tolgee/tolgee-platform/issues/4005)
+
 ## [3.250.1](https://github.com/tolgee/tolgee-platform/compare/v3.250.0...v3.250.1) (2026-12-01)
 
 
