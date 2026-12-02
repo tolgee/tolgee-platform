@@ -149,6 +149,8 @@ class TolgeeProperties(
   var webhook: WebhookProperties = WebhookProperties(),
   @NestedConfigurationProperty
   var slack: SlackProperties = SlackProperties(),
+  @NestedConfigurationProperty
+  var git: GitProperties = GitProperties(),
   @DocProperty(hidden = true)
   @NestedConfigurationProperty
   var plausible: PlausibleProperties = PlausibleProperties(),
