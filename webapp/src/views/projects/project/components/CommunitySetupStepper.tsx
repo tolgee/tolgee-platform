@@ -89,14 +89,16 @@ export const CommunitySetupStepper = ({
     setDraft({ ...draft, ...change });
   const canLeave = isInContextValueValid(draft) && !saving;
 
-  const saveDraftThen = (onSaved: () => void) => {
-    if (canLeave) onSave(inContextValueToSave(draft), onSaved);
+  const saveDraftThen = (onSaved: () => void, values = draft) => {
+    if (!canLeave) return;
+    setDraft(values);
+    onSave(inContextValueToSave(values), onSaved);
   };
 
   const saveAndClose = () => saveDraftThen(onClose);
   const saveAndOpen = (index: number) => saveDraftThen(() => setActive(index));
 
-  const saveAndGoOn = (nextSkipped: number[]) =>
+  const saveAndGoOn = (nextSkipped: number[], values = draft) =>
     saveDraftThen(() => {
       setSkipped(nextSkipped);
       if (active === LAST_STEP) {
@@ -104,9 +106,15 @@ export const CommunitySetupStepper = ({
         return;
       }
       setActive(active + 1);
-    });
+    }, values);
 
-  const next = () => saveAndGoOn(skipped.filter((s) => s !== active));
+  const next = () =>
+    saveAndGoOn(
+      skipped.filter((s) => s !== active),
+      COMMUNITY_SETUP_STEPS[active] === 'share'
+        ? { ...draft, communityShared: true }
+        : draft
+    );
   const skip = () => saveAndGoOn([...skipped, active]);
 
   const stepContent: Record<CommunitySetupStep, ReactNode> = {
@@ -128,13 +136,7 @@ export const CommunitySetupStepper = ({
         data-cy="community-setup-guidelines"
       />
     ),
-    share: (
-      <CommunityShareContent
-        projectId={projectId}
-        shared={draft.communityShared}
-        onSharedChange={(communityShared) => patch({ communityShared })}
-      />
-    ),
+    share: <CommunityShareContent projectId={projectId} />,
     inContext: <CommunityInContextContent value={draft} onChange={patch} />,
   };
 

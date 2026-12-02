@@ -267,8 +267,16 @@ describe('Community project page', () => {
     gcy('community-share-link')
       .invoke('val')
       .should('contain', `/projects/${projectId}/community`);
-    gcy('community-share-mark-shared').find('input').click();
-    gcy('community-share-close').click();
+    gcy('community-share-done').click();
+    gcy('community-share-dialog').should('not.exist');
     settings.getItemStates(true).should('have.length', 1);
+  });
+
+  it('leaves the share step undone when the dialog is closed', () => {
+    visitSettings();
+    settings.openEditor('share');
+    gcy('community-share-dialog-close').click();
+    gcy('community-share-dialog').should('not.exist');
+    settings.getItemStates(true).should('have.length', 0);
   });
 });

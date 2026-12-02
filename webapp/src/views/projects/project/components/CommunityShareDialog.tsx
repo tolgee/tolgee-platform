@@ -1,12 +1,14 @@
-import { useState } from 'react';
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   Typography,
 } from '@mui/material';
+import { XClose } from '@untitled-ui/icons-react';
 import { useTranslate } from '@tolgee/react';
 
 import { CommunityShareContent } from 'tg.views/projects/project/components/CommunityShareContent';
@@ -14,50 +16,56 @@ import { useCommunitySetupTexts } from 'tg.views/projects/project/components/use
 
 type Props = {
   projectId: number;
-  shared: boolean;
   saving: boolean;
-  onSave: (shared: boolean) => void;
+  onDone: () => void;
+  onClose: () => void;
 };
 
 export const CommunityShareDialog = ({
   projectId,
-  shared,
   saving,
-  onSave,
+  onDone,
+  onClose,
 }: Props) => {
   const { t } = useTranslate();
   const stepTexts = useCommunitySetupTexts();
-  const [draft, setDraft] = useState(shared);
-  const saveAndClose = () => !saving && onSave(draft);
 
   return (
     <Dialog
       open
-      onClose={saveAndClose}
+      onClose={onClose}
       fullWidth
       maxWidth="sm"
       data-cy="community-share-dialog"
     >
       <DialogTitle sx={{ pb: 1 }}>
-        {t('community_settings_share', 'Share it')}
+        <Box display="flex" alignItems="center" justifyContent="space-between">
+          {t('community_settings_share', 'Share it')}
+          <IconButton
+            size="small"
+            onClick={onClose}
+            aria-label={t('global_close_button', 'Close')}
+            data-cy="community-share-dialog-close"
+          >
+            <XClose />
+          </IconButton>
+        </Box>
       </DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={2}>
           {stepTexts.share.hint}
         </Typography>
-        <CommunityShareContent
-          projectId={projectId}
-          shared={draft}
-          onSharedChange={setDraft}
-        />
+        <CommunityShareContent projectId={projectId} />
       </DialogContent>
       <DialogActions>
         <Button
-          onClick={saveAndClose}
+          color="primary"
+          variant="contained"
+          onClick={onDone}
           disabled={saving}
-          data-cy="community-share-close"
+          data-cy="community-share-done"
         >
-          {t('global_close_button', 'Close')}
+          {t('community_share_i_did_it', 'I did it')}
         </Button>
       </DialogActions>
     </Dialog>
