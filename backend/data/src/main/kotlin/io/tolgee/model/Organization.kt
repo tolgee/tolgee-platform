@@ -2,6 +2,7 @@ package io.tolgee.model
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import io.tolgee.constants.ValidationConstants
+import io.tolgee.model.gitIntegration.GitAvailableRepository
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.slackIntegration.OrganizationSlackWorkspace
 import jakarta.persistence.CascadeType
@@ -78,6 +79,9 @@ class Organization(
 
   @OneToMany(mappedBy = "organization", fetch = FetchType.LAZY, orphanRemoval = true)
   var organizationSlackWorkspace: MutableList<OrganizationSlackWorkspace> = mutableListOf()
+
+  @OneToMany(mappedBy = "organization", fetch = FetchType.LAZY, orphanRemoval = true)
+  var gitAvailableRepositories: MutableList<GitAvailableRepository> = mutableListOf()
 
   @Transient
   override var disableActivityLogging: Boolean = false
