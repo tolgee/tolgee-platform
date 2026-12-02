@@ -7,6 +7,7 @@ import { LINKS } from 'tg.constants/links';
 import {
   useConfig,
   useIsEmailVerified,
+  useIsSsoMigrationRequired,
   useUser,
 } from 'tg.globalContext/helpers';
 import { Alert } from 'tg.component/common/Alert';
@@ -30,6 +31,7 @@ export const AccountSecurityView: FunctionComponent<
   const user = useUser();
   const config = useConfig();
   const isEmailVerified = useIsEmailVerified();
+  const isSsoMigrationRequired = useIsSsoMigrationRequired();
   const resetResetLoadable = useApiMutation({
     url: '/api/public/reset_password_request',
     method: 'post',
@@ -127,7 +129,9 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
-          {config.passkeysEnabled && isEmailVerified && <PasskeysSettings />}
+          {config.passkeysEnabled &&
+            isEmailVerified &&
+            !isSsoMigrationRequired && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}
