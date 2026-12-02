@@ -1,7 +1,7 @@
 package io.tolgee.controllers
 
 import io.swagger.v3.oas.annotations.Operation
-import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/public/passkey")
 @AuthenticationTag
 class PasskeyLoginController(
-  private val authProperties: AuthenticationProperties,
+  private val tolgeeProperties: TolgeeProperties,
   private val passkeyService: PasskeyService,
   private val userCredentialsService: UserCredentialsService,
   private val jwtService: JwtService,
@@ -55,7 +55,7 @@ class PasskeyLoginController(
   }
 
   private fun checkNativeAuthenticationEnabled() {
-    if (!authProperties.nativeEnabled) {
+    if (!tolgeeProperties.authentication.nativeEnabled) {
       throw AuthenticationException(Message.NATIVE_AUTHENTICATION_DISABLED)
     }
   }

@@ -1,7 +1,6 @@
 package io.tolgee.api.v2.controllers.passkey
 
 import com.webauthn4j.data.client.Origin
-import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.constants.Message
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
@@ -14,14 +13,10 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.JsonNode
 import java.time.Duration
 
 class PasskeyLoginControllerTest : AbstractPasskeyTest() {
-  @Autowired
-  private lateinit var authenticationProperties: AuthenticationProperties
-
   @Test
   fun `returns sign-in options not bound to any credential`() {
     performPost("/api/public/passkey/authentication-options", null).andIsOk.andAssertThatJson {
@@ -247,8 +242,8 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = loginAssertion(authenticator)
-    val nativeEnabled = authenticationProperties.nativeEnabled
-    authenticationProperties.nativeEnabled = false
+    val nativeEnabled = tolgeeProperties.authentication.nativeEnabled
+    tolgeeProperties.authentication.nativeEnabled = false
     try {
       performPost("/api/public/passkey/authentication-options", null)
         .andIsUnauthorized
@@ -257,7 +252,7 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
         .andIsUnauthorized
         .andHasErrorMessage(Message.NATIVE_AUTHENTICATION_DISABLED)
     } finally {
-      authenticationProperties.nativeEnabled = nativeEnabled
+      tolgeeProperties.authentication.nativeEnabled = nativeEnabled
     }
   }
 
