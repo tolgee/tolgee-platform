@@ -6697,4 +6697,121 @@
             <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-1">
+        <createTable tableName="git_available_repository">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="git_available_repositoryPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="default_branch" type="VARCHAR(255)"/>
+            <column name="full_name" type="VARCHAR(255)"/>
+            <column name="installation_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider" type="VARCHAR(255)"/>
+            <column name="repository_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="added_by_id" type="BIGINT"/>
+            <column name="organization_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-2">
+        <createTable tableName="git_branch_mapping">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="git_branch_mappingPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="git_branch" type="VARCHAR(255)"/>
+            <column name="last_error" type="VARCHAR(255)"/>
+            <column name="last_error_detail" type="TEXT"/>
+            <column name="last_pushed_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="pull_request_number" type="INTEGER"/>
+            <column name="pull_request_url" type="VARCHAR(255)"/>
+            <column name="branch_id" type="BIGINT"/>
+            <column name="connection_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-3">
+        <createTable tableName="git_repository_connection">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="git_repository_connectionPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="commit_message" type="VARCHAR(255)"/>
+            <column name="file_structure_template" type="VARCHAR(255)"/>
+            <column name="filter_state" type="JSONB"/>
+            <column name="filter_tag" type="VARCHAR(255)"/>
+            <column name="filter_tag_in" type="JSONB"/>
+            <column name="filter_tag_not_in" type="JSONB"/>
+            <column name="format" type="VARCHAR(255)"/>
+            <column name="installation_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="languages" type="JSONB"/>
+            <column name="provider" type="VARCHAR(255)"/>
+            <column name="repository_full_name" type="VARCHAR(255)"/>
+            <column name="repository_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="structure_delimiter" type="CHAR(1)"/>
+            <column defaultValueBoolean="false" name="support_arrays" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="project_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-4">
+        <addUniqueConstraint columnNames="organization_id, provider, repository_id" constraintName="git_available_repository_unique" tableName="git_available_repository"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-5">
+        <createIndex indexName="IDX240uxefqmn17ilaflxxpexc0x" tableName="git_repository_connection">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-6">
+        <createIndex indexName="IDX3tn6pqvay5l35wgj7j2e4oqn0" tableName="git_available_repository">
+            <column name="added_by_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-7">
+        <createIndex indexName="IDXa49vfmjoovj266aocxohr1t15" tableName="git_branch_mapping">
+            <column name="connection_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-8">
+        <createIndex indexName="IDXjklsjk0qa2ojq88xo1lxe23tp" tableName="git_branch_mapping">
+            <column name="branch_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-9">
+        <addForeignKeyConstraint baseColumnNames="branch_id" baseTableName="git_branch_mapping" constraintName="FK4l2udi526dgelch7mk39dac8x" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="branch" validate="true"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-10">
+        <addForeignKeyConstraint baseColumnNames="organization_id" baseTableName="git_available_repository" constraintName="FKbuv16yanf92xb9v0mqfafd8o5" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="organization" validate="true"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-11">
+        <addForeignKeyConstraint baseColumnNames="connection_id" baseTableName="git_branch_mapping" constraintName="FKdxh941n7uvlqynot6r7xrnxmt" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="git_repository_connection" validate="true"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-12">
+        <addForeignKeyConstraint baseColumnNames="added_by_id" baseTableName="git_available_repository" constraintName="FKe02h75hnbfo2xs4bakh55f0ti" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796217114155-13">
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="git_repository_connection" constraintName="FKh115evtf7ijepqmcxvkpptnsf" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="project" validate="true"/>
+    </changeSet>
 </databaseChangeLog>
