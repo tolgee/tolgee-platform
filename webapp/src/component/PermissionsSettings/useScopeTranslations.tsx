@@ -49,6 +49,8 @@ export const useScopeTranslations = () => {
       'permissions_item_batch_jobs_batch_translate_by_machine'
     ),
     'webhooks.manage': t('permissions_item_webhooks_manage'),
+    'git.manage': t('permissions_item_git_manage', 'Manage repositories'),
+    'git.push': t('permissions_item_git_push', 'Push'),
     'content-delivery.manage': t('permissions_item_content_delivery_manage'),
     'content-delivery.publish': t('permissions_item_content_delivery_publish'),
     'tasks.view': t('permissions_item_tasks_view'),
