@@ -1,6 +1,6 @@
 import { HOST } from '../../common/constants';
 import { loginWithFake, loginWithFakeSso } from '../../common/login';
-import { assertMessage, gcy, gcyAdvanced } from '../../common/shared';
+import { assertMessage, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 import { authProviderChange } from '../../common/apiCalls/testData/testData';
 import {
@@ -138,9 +138,9 @@ describe('Authentication Provider Change', () => {
 
     it('hides the passkeys section during SSO migration', () => {
       cy.visit(HOST + '/account/security');
-      gcy('account-security-change-password').should('be.visible');
-      gcy('mfa-enable-button').should('be.visible');
-      gcy('passkeys-settings').should('not.exist');
+      cy.gcy('account-security-change-password').should('be.visible');
+      cy.gcy('mfa-enable-button').should('be.visible');
+      cy.gcy('passkeys-settings').should('not.exist');
     });
 
     it('does not ask to review passkeys during SSO migration', () => {
@@ -148,7 +148,7 @@ describe('Authentication Provider Change', () => {
       cy.visit(HOST);
       cy.gcy('sso-migration-info-text').should('be.visible');
       waitForGlobalLoading();
-      gcy('passkeys-review-dialog').should('not.exist');
+      cy.gcy('passkeys-review-dialog').should('not.exist');
     });
   });
 });

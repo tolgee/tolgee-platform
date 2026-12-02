@@ -352,10 +352,8 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
 
   @Test
   fun `passkeys are disabled without a usable front end url`() {
-    val original = tolgeeProperties.frontEndUrl
     listOf(null, "http://dummy-url.com", "https://192.168.1.10").forEach { frontEndUrl ->
-      tolgeeProperties.frontEndUrl = frontEndUrl
-      try {
+      withFrontEndUrl(frontEndUrl) {
         performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof())
           .andIsConflict
           .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
@@ -366,8 +364,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
         performGet("/api/public/configuration").andIsOk.andAssertThatJson {
           node("passkeysEnabled").isEqualTo(false)
         }
-      } finally {
-        tolgeeProperties.frontEndUrl = original
       }
     }
     performGet("/api/public/configuration").andIsOk.andAssertThatJson {
