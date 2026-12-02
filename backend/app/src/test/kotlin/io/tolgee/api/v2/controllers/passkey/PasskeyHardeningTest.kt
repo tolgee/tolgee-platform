@@ -1,7 +1,6 @@
 package io.tolgee.api.v2.controllers.passkey
 
 import io.tolgee.api.v2.controllers.UserPasskeyController
-import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.constants.Message
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -228,22 +227,6 @@ class PasskeyHardeningTest : AbstractPasskeyTest() {
       .andIsUnauthorized
       .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
     challengeCount(user).assert.isEqualTo(challengesBefore)
-  }
-
-  private fun withAuthenticationProperties(
-    change: AuthenticationProperties.() -> Unit,
-    fn: () -> Unit,
-  ) {
-    val properties = tolgeeProperties.authentication
-    val enabled = properties.enabled
-    val nativeEnabled = properties.nativeEnabled
-    properties.change()
-    try {
-      fn()
-    } finally {
-      properties.enabled = enabled
-      properties.nativeEnabled = nativeEnabled
-    }
   }
 
   private fun challengeCount(

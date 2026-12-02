@@ -242,17 +242,13 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = loginAssertion(authenticator)
-    val nativeEnabled = tolgeeProperties.authentication.nativeEnabled
-    tolgeeProperties.authentication.nativeEnabled = false
-    try {
+    withAuthenticationProperties({ nativeEnabled = false }) {
       performPost("/api/public/passkey/authentication-options", null)
         .andIsUnauthorized
         .andHasErrorMessage(Message.NATIVE_AUTHENTICATION_DISABLED)
       performPost("/api/public/passkey/login", assertion)
         .andIsUnauthorized
         .andHasErrorMessage(Message.NATIVE_AUTHENTICATION_DISABLED)
-    } finally {
-      tolgeeProperties.authentication.nativeEnabled = nativeEnabled
     }
   }
 
@@ -261,14 +257,10 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = loginAssertion(authenticator)
-    val original = tolgeeProperties.frontEndUrl
-    tolgeeProperties.frontEndUrl = null
-    try {
+    withFrontEndUrl(null) {
       performPost("/api/public/passkey/login", assertion)
         .andIsUnauthorized
         .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
-    } finally {
-      tolgeeProperties.frontEndUrl = original
     }
   }
 

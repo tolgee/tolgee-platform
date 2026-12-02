@@ -26,14 +26,10 @@ class PasskeySuperTokenTest : AbstractPasskeyTest() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = stepUpAssertion(authenticator)
-    val original = tolgeeProperties.frontEndUrl
-    tolgeeProperties.frontEndUrl = null
-    try {
+    withFrontEndUrl(null) {
       performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion))
         .andIsUnauthorized
         .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
-    } finally {
-      tolgeeProperties.frontEndUrl = original
     }
   }
 

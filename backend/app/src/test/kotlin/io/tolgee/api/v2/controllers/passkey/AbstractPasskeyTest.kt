@@ -1,5 +1,6 @@
 package io.tolgee.api.v2.controllers.passkey
 
+import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andGetContentAsString
@@ -154,6 +155,35 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
     val credential = this["credential"] as Map<String, Any?>
     val response = credential["response"] as Map<String, Any?>
     return this + ("credential" to credential + ("response" to response - field))
+  }
+
+  protected fun withAuthenticationProperties(
+    change: AuthenticationProperties.() -> Unit,
+    fn: () -> Unit,
+  ) {
+    val properties = tolgeeProperties.authentication
+    val enabled = properties.enabled
+    val nativeEnabled = properties.nativeEnabled
+    properties.change()
+    try {
+      fn()
+    } finally {
+      properties.enabled = enabled
+      properties.nativeEnabled = nativeEnabled
+    }
+  }
+
+  protected fun withFrontEndUrl(
+    frontEndUrl: String?,
+    fn: () -> Unit,
+  ) {
+    val original = tolgeeProperties.frontEndUrl
+    tolgeeProperties.frontEndUrl = frontEndUrl
+    try {
+      fn()
+    } finally {
+      tolgeeProperties.frontEndUrl = original
+    }
   }
 
   protected fun randomBase64Url(): String =
