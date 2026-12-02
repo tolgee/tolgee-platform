@@ -231,6 +231,7 @@ class TestDataService(
     saveOrganizationAvatars(builder)
     saveAllMtCreditBuckets(builder)
     saveSlackWorkspaces(builder)
+    saveGitAvailableRepositories(builder)
     saveOrganizationTenants(builder)
     saveLlmProviders(builder)
   }
@@ -240,6 +241,12 @@ class TestDataService(
       organizationBuilder.data.llmProviders.map { it.self }.forEach {
         entityManager.persist(it)
       }
+    }
+  }
+
+  private fun saveGitAvailableRepositories(builder: TestDataBuilder) {
+    builder.data.organizations.forEach { organizationBuilder ->
+      organizationBuilder.data.gitAvailableRepositories.forEach { entityManager.persist(it.self) }
     }
   }
 
@@ -393,6 +400,7 @@ class TestDataService(
     saveContentStorages(builder)
     saveContentDeliveryConfigs(builder)
     saveWebhookConfigs(builder)
+    saveGitRepositoryConnections(builder)
     saveSlackConfigs(builder)
     saveAutomations(builder)
     saveImportSettings(builder)
@@ -437,6 +445,16 @@ class TestDataService(
     builder.data.languages
       .mapNotNull { it.data.qaConfig }
       .forEach { entityManager.persist(it.self) }
+  }
+
+  private fun saveGitRepositoryConnections(builder: ProjectBuilder) {
+    builder.data.gitRepositoryConnections.forEach { connectionBuilder ->
+      entityManager.persist(connectionBuilder.self)
+      connectionBuilder.branches.forEach {
+        connectionBuilder.self.branches.add(it.self)
+        entityManager.persist(it.self)
+      }
+    }
   }
 
   private fun saveWebhookConfigs(builder: ProjectBuilder) {
