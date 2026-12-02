@@ -346,5 +346,6 @@ class JwtService(
     AUTH_MFA,
     IMG_ACCESS,
     IMG_UPLOAD,
+    GIT_CONNECT,
   }
 }
