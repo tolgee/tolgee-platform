@@ -2,9 +2,7 @@
 import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
 import {
-  createUser,
   deleteAllEmails,
-  deleteUserSql,
   enableEmailVerification,
   getParsedResetPasswordEmail,
   login,
@@ -271,11 +269,6 @@ describe('Passkeys', () => {
     describe('after a password reset by an emailed link', () => {
       beforeEach(() => {
         deleteAllEmails();
-        createUser(EMAIL_USER, PASSWORD);
-      });
-
-      afterEach(() => {
-        deleteUserSql(EMAIL_USER);
       });
 
       it('asks to review the passkeys in any browser the user signs in from', () => {
