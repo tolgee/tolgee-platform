@@ -3,15 +3,11 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
 import io.tolgee.batch.BatchJobService
-import io.tolgee.config.BatchJobBaseConfiguration
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Import
 
-@Import(BatchJobBaseConfiguration::class)
 class McpBatchToolsTest : AbstractMcpTest() {
   @Autowired
   lateinit var batchJobService: BatchJobService
@@ -24,7 +20,7 @@ class McpBatchToolsTest : AbstractMcpTest() {
     data = createTestDataWithPak()
     client = createMcpClientWithPak(data.apiKey.encodedKey!!)
 
-    whenever(internalProperties.fakeMtProviders).thenReturn(true)
+    internalProperties.fakeMtProviders = true
   }
 
   @Test

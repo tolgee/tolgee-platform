@@ -11,14 +11,26 @@ import io.tolgee.repository.qa.TranslationQaIssueRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.util.executeInNewTransaction
 import org.assertj.core.api.Assertions.assertThat
+import org.hibernate.exception.LockAcquisitionException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.sql.SQLException
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,6 +50,10 @@ class QaCheckBatchServiceTest : AuthorizedControllerTest() {
 
   @Autowired
   lateinit var qa: QaTestUtil
+
+  @Autowired
+  @MockitoSpyBean
+  lateinit var qaIssueServiceSpy: QaIssueService
 
   lateinit var testData: QaTestData
 
@@ -142,6 +158,34 @@ class QaCheckBatchServiceTest : AuthorizedControllerTest() {
     entityManager.flush()
 
     assertPostHogEventReported(postHog, "QA_CHECK_RUN")
+  }
+
+  @Test
+  fun `a retried persist publishes the QA issue update once`() {
+    var attempts = 0
+    doAnswer { invocation ->
+      attempts++
+      val result = invocation.callRealMethod()
+      if (attempts == 1) {
+        failCommitOnce()
+      }
+      result
+    }.whenever(qaIssueServiceSpy).replaceIssuesForTranslations(any(), anyOrNull())
+
+    runChecks()
+
+    assertThat(attempts).isEqualTo(2)
+    verify(qaIssueServiceSpy, times(1)).publishQaIssuesUpdated(eq(testData.project.id), any())
+  }
+
+  private fun failCommitOnce() {
+    TransactionSynchronizationManager.registerSynchronization(
+      object : TransactionSynchronization {
+        override fun beforeCommit(readOnly: Boolean) {
+          throw LockAcquisitionException("simulated", SQLException("could not serialize access", "40001"))
+        }
+      },
+    )
   }
 
   private fun refetchEntities() {

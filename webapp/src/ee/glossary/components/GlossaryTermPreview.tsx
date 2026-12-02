@@ -43,7 +43,8 @@ const StyledContainer = styled(Box)`
     gap: ${({ theme }) => theme.spacing(0.5)};
 
     &:hover {
-      background-color: ${({ theme }) => theme.palette.emphasis[50]};
+      background-color: ${({ theme }) =>
+        theme.palette.tokens.text._states.selected};
     }
   }
 

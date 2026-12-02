@@ -1,3 +1,55 @@
+## [3.250.1](https://github.com/tolgee/tolgee-platform/compare/v3.250.0...v3.250.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* transaction-scoped isolation and REPEATABLE READ retries so QA checks stop reverting auto-translations ([#3979](https://github.com/tolgee/tolgee-platform/issues/3979)) ([7390e49](https://github.com/tolgee/tolgee-platform/commit/7390e49e040b795105eb2125ae8cd4da181985e0))
+
+# [3.250.0](https://github.com/tolgee/tolgee-platform/compare/v3.249.4...v3.250.0) (2026-12-01)
+
+
+### Features
+
+* show free plan note for open-source community projects ([#4110](https://github.com/tolgee/tolgee-platform/issues/4110)) ([8bb9a07](https://github.com/tolgee/tolgee-platform/commit/8bb9a0756490b1df26fc17ca68328dba2f468ac4))
+
+## [3.249.4](https://github.com/tolgee/tolgee-platform/compare/v3.249.3...v3.249.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* show the disabled switch tooltip right below the switch ([#4112](https://github.com/tolgee/tolgee-platform/issues/4112)) ([cb88979](https://github.com/tolgee/tolgee-platform/commit/cb88979aacc4f8ead26263c7ca4f09910d501680)), closes [#4108](https://github.com/tolgee/tolgee-platform/issues/4108)
+
+## [3.249.3](https://github.com/tolgee/tolgee-platform/compare/v3.249.2...v3.249.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* rework project properties access ([#3424](https://github.com/tolgee/tolgee-platform/issues/3424)) ([3b47898](https://github.com/tolgee/tolgee-platform/commit/3b4789853c1f9dcb44743d98ff34b9e48afd32dd))
+
+## [3.249.2](https://github.com/tolgee/tolgee-platform/compare/v3.249.1...v3.249.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* grey out project settings switches the user cannot change ([#4108](https://github.com/tolgee/tolgee-platform/issues/4108)) ([910269b](https://github.com/tolgee/tolgee-platform/commit/910269bd8f700e5f0af910edecc91fcf8bd9bd33))
+* make glossary term hover visible in dark theme ([#4109](https://github.com/tolgee/tolgee-platform/issues/4109)) ([c247aad](https://github.com/tolgee/tolgee-platform/commit/c247aad14ea2a40a746baab0a3c3fc6c19feab67))
+
+## [3.249.1](https://github.com/tolgee/tolgee-platform/compare/v3.249.0...v3.249.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* ask for re-authentication before sensitive operations less often ([#4106](https://github.com/tolgee/tolgee-platform/issues/4106)) ([641beda](https://github.com/tolgee/tolgee-platform/commit/641beda9ab42d5dca2ab4ddbabb2e7c5c2bae1a8))
+* keep organization-bound data in its organization when a project is transferred ([#4054](https://github.com/tolgee/tolgee-platform/issues/4054)) ([2110d2b](https://github.com/tolgee/tolgee-platform/commit/2110d2b0cee1a0eddb5e58456b1ae624be655abd))
+* record only the host of a webhook URL in activity ([#4058](https://github.com/tolgee/tolgee-platform/issues/4058)) ([c8bf938](https://github.com/tolgee/tolgee-platform/commit/c8bf9388aa0222aa7305f8c36e785b2f7af00bb1))
+
+# [3.249.0](https://github.com/tolgee/tolgee-platform/compare/v3.248.5...v3.249.0) (2026-11-30)
+
+
+### Features
+
+* search translation comments with the comment: qualifier ([#4038](https://github.com/tolgee/tolgee-platform/issues/4038)) ([9296f30](https://github.com/tolgee/tolgee-platform/commit/9296f302911ef8521949e34c800c69c4f1d8f286)), closes [#4033](https://github.com/tolgee/tolgee-platform/issues/4033)
+
 ## [3.248.5](https://github.com/tolgee/tolgee-platform/compare/v3.248.4...v3.248.5) (2026-11-30)
 
 
