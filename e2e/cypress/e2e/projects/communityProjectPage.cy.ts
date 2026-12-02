@@ -261,7 +261,7 @@ describe('Community project page', () => {
     );
   });
 
-  it('marks the project page as shared', () => {
+  it('marks the project page as shared, then offers only Close', () => {
     visitSettings();
     settings.openEditor('share');
     gcy('community-share-link')
