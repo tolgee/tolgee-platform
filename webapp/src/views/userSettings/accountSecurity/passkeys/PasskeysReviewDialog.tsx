@@ -10,32 +10,26 @@ import {
 import { T } from '@tolgee/react';
 
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import {
-  useConfig,
-  useIsBeingImpersonated,
-  useUser,
-} from 'tg.globalContext/helpers';
+import { useIsBeingImpersonated, useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { PasskeyList } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyList';
+import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
 
 export const PasskeysReviewDialog = () => {
   const user = useUser();
-  const config = useConfig();
+  const passkeysAvailable = usePasskeysAvailableForUser();
   const isBeingImpersonated = useIsBeingImpersonated();
-  const reviewRequired = Boolean(
-    config.passkeysEnabled &&
-      user?.passkeysReviewRequired &&
-      !isBeingImpersonated
-  );
+  const canReview = passkeysAvailable && !isBeingImpersonated;
+  const reviewRequired = Boolean(canReview && user?.passkeysReviewRequired);
   const [openForUserId, setOpenForUserId] = useState<number>();
 
   useEffect(() => {
     if (reviewRequired) setOpenForUserId(user?.id);
   }, [reviewRequired, user?.id]);
 
-  if (!user || isBeingImpersonated || openForUserId !== user.id) return null;
+  if (!user || !canReview || openForUserId !== user.id) return null;
 
   return <ReviewDialog onConfirmed={() => setOpenForUserId(undefined)} />;
 };

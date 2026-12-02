@@ -7,7 +7,6 @@ import { LINKS } from 'tg.constants/links';
 import {
   useConfig,
   useIsEmailVerified,
-  useIsSsoMigrationRequired,
   useUser,
 } from 'tg.globalContext/helpers';
 import { Alert } from 'tg.component/common/Alert';
@@ -23,6 +22,7 @@ import { MfaRecoveryCodesDialog } from './MfaRecoveryCodesDialog';
 import { DisableMfaDialog } from './DisableMfaDialog';
 import { ChangeAuthProvider } from './ChangeAuthProvider';
 import { PasskeysSettings } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysSettings';
+import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
 
 export const AccountSecurityView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -31,7 +31,7 @@ export const AccountSecurityView: FunctionComponent<
   const user = useUser();
   const config = useConfig();
   const isEmailVerified = useIsEmailVerified();
-  const isSsoMigrationRequired = useIsSsoMigrationRequired();
+  const showPasskeys = usePasskeysAvailableForUser();
   const resetResetLoadable = useApiMutation({
     url: '/api/public/reset_password_request',
     method: 'post',
@@ -129,9 +129,7 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
-          {config.passkeysEnabled &&
-            isEmailVerified &&
-            !isSsoMigrationRequired && <PasskeysSettings />}
+          {showPasskeys && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}

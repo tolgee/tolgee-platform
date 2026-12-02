@@ -5,11 +5,16 @@ import { PasskeysReviewDialog } from 'tg.views/userSettings/accountSecurity/pass
 
 let isBeingImpersonated = false;
 let passkeysReviewRequired = true;
+let isSsoMigrationRequired = false;
+let isEmailVerified = true;
+let passkeysEnabled = true;
 
 vi.mock('tg.globalContext/helpers', () => ({
   useUser: () => ({ id: 1, passkeysReviewRequired }),
-  useConfig: () => ({ passkeysEnabled: true }),
+  useConfig: () => ({ passkeysEnabled }),
   useIsBeingImpersonated: () => isBeingImpersonated,
+  useIsSsoMigrationRequired: () => isSsoMigrationRequired,
+  useIsEmailVerified: () => isEmailVerified,
 }));
 
 vi.mock('tg.globalContext/GlobalContext', () => ({
@@ -49,6 +54,9 @@ describe('PasskeysReviewDialog', () => {
   beforeEach(() => {
     isBeingImpersonated = false;
     passkeysReviewRequired = true;
+    isSsoMigrationRequired = false;
+    isEmailVerified = true;
+    passkeysEnabled = true;
   });
 
   afterEach(() => {
@@ -69,6 +77,24 @@ describe('PasskeysReviewDialog', () => {
 
   it('stays closed in an impersonated session', () => {
     isBeingImpersonated = true;
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
+  });
+
+  it('stays closed while SSO migration is required', () => {
+    isSsoMigrationRequired = true;
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
+  });
+
+  it('stays closed while the email is not verified', () => {
+    isEmailVerified = false;
+    root = render();
+    expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
+  });
+
+  it('stays closed when passkeys are disabled', () => {
+    passkeysEnabled = false;
     root = render();
     expect(document.querySelector(DIALOG_SELECTOR)).toBeNull();
   });
