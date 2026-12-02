@@ -1,0 +1,42 @@
+package io.tolgee.ee.api.v2.hateoas.assemblers
+
+import io.tolgee.ee.api.v2.controllers.gitIntegration.GitRepositoryConnectionController
+import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
+import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
+import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
+import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport
+import org.springframework.stereotype.Component
+
+@Component
+class GitRepositoryConnectionModelAssembler :
+  RepresentationModelAssemblerSupport<GitRepositoryConnection, GitRepositoryConnectionModel>(
+    GitRepositoryConnectionController::class.java,
+    GitRepositoryConnectionModel::class.java,
+  ) {
+  override fun toModel(entity: GitRepositoryConnection): GitRepositoryConnectionModel {
+    return GitRepositoryConnectionModel(
+      id = entity.id,
+      provider = entity.provider,
+      repositoryFullName = entity.repositoryFullName,
+      format = entity.format,
+      structureDelimiter = entity.structureDelimiter,
+      fileStructureTemplate = entity.fileStructureTemplate,
+      commitMessage = entity.commitMessage,
+      branches = entity.branches.sortedBy { it.id }.map { toBranchModel(it) },
+    )
+  }
+
+  fun toBranchModel(entity: GitBranchMapping): GitBranchMappingModel {
+    return GitBranchMappingModel(
+      id = entity.id,
+      tolgeeBranchName = entity.branch?.name,
+      gitBranch = entity.gitBranch,
+      lastPushedAt = entity.lastPushedAt?.time,
+      pullRequestNumber = entity.pullRequestNumber,
+      pullRequestUrl = entity.pullRequestUrl,
+      lastError = entity.lastError,
+      lastErrorDetail = entity.lastErrorDetail,
+    )
+  }
+}
