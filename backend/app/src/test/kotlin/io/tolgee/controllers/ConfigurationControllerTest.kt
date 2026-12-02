@@ -4,6 +4,8 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.testing.AbstractControllerTest
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,6 +17,11 @@ class ConfigurationControllerTest : AbstractControllerTest() {
   @BeforeEach
   fun setup() {
     initProperties()
+  }
+
+  @AfterEach
+  fun resetGitIntegration() {
+    setGitHubApp(null)
   }
 
   private fun initProperties() {
@@ -44,5 +51,32 @@ class ConfigurationControllerTest : AbstractControllerTest() {
         }
       }
     }
+  }
+
+  @Test
+  fun `says whether the GitHub App of the Git integration is configured, without its secrets`() {
+    performGet("/api/public/configuration").andIsOk.andAssertThatJson {
+      node("git.github.enabled").isEqualTo(false)
+      node("git.github.appSlug").isNull()
+    }
+
+    setGitHubApp("configured")
+
+    val response = performGet("/api/public/configuration").andIsOk
+    response.andAssertThatJson {
+      node("git.github.enabled").isEqualTo(true)
+      node("git.github.appSlug").isEqualTo("configured-app-slug")
+    }
+    val body = response.andReturn().response.contentAsString
+    assertThat(body).doesNotContain("configured-private-key").doesNotContain("configured-client-secret")
+  }
+
+  private fun setGitHubApp(prefix: String?) {
+    val github = tolgeeProperties.git.github
+    github.appId = prefix?.let { "$it-app-id" }
+    github.appSlug = prefix?.let { "$it-app-slug" }
+    github.privateKey = prefix?.let { "$it-private-key" }
+    github.clientId = prefix?.let { "$it-client-id" }
+    github.clientSecret = prefix?.let { "$it-client-secret" }
   }
 }
