@@ -31,6 +31,7 @@ enum class Feature(
   QA_CHECKS,
   TRANSLATION_MEMORY,
   AI_REVIEW(hidden = true),
+  GIT_INTEGRATION,
   ;
 
   companion object {
