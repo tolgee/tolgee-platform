@@ -247,6 +247,7 @@ export const Editor: React.FC<React.PropsWithChildren<EditorProps>> = ({
     if (isExternalValue(value, editorValue, emittedValues.current)) {
       const transaction = state.update({
         changes: { from: 0, to: state.doc.length, insert: value || '' },
+        selection: { anchor: (value || '').length },
       });
       editor.current?.update([transaction]);
       emittedValues.current.clear();

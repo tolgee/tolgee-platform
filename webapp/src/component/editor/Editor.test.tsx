@@ -99,4 +99,12 @@ describe('Editor value sync', () => {
 
     expect(view.state.doc.toString()).toBe('external');
   });
+
+  it('puts the cursor at the end of a value set by the parent', () => {
+    const view = editorRef.current!;
+
+    act(() => setParentValue('external'));
+
+    expect(view.state.selection.main.head).toBe('external'.length);
+  });
 });
