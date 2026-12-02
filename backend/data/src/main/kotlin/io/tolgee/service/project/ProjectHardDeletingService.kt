@@ -205,6 +205,16 @@ class ProjectHardDeletingService(
         .setParameter("projectId", projectId)
         .executeUpdate()
       entityManager
+        .createQuery(
+          "DELETE FROM GitBranchMapping m WHERE m.connection.id IN " +
+            "(SELECT c.id FROM GitRepositoryConnection c WHERE c.project.id = :projectId)",
+        ).setParameter("projectId", projectId)
+        .executeUpdate()
+      entityManager
+        .createQuery("DELETE FROM GitRepositoryConnection c WHERE c.project.id = :projectId")
+        .setParameter("projectId", projectId)
+        .executeUpdate()
+      entityManager
         .createQuery("DELETE FROM SlackConfig s WHERE s.project.id = :projectId")
         .setParameter("projectId", projectId)
         .executeUpdate()

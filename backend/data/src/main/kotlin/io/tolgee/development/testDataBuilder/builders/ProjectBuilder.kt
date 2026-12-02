@@ -25,6 +25,7 @@ import io.tolgee.model.contentDelivery.ContentStorage
 import io.tolgee.model.dataImport.Import
 import io.tolgee.model.dataImport.ImportSettings
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Namespace
 import io.tolgee.model.key.Tag
@@ -86,6 +87,7 @@ class ProjectBuilder(
     var contentStorages = mutableListOf<ContentStorageBuilder>()
     var contentDeliveryConfigs = mutableListOf<ContentDeliveryContentBuilder>()
     var webhookConfigs = mutableListOf<WebhookConfigBuilder>()
+    var gitRepositoryConnections = mutableListOf<GitRepositoryConnectionBuilder>()
     val importSettings = mutableListOf<ImportSettings>()
     var qaConfig: ProjectQaConfigBuilder? = null
     var slackConfigs = mutableListOf<SlackConfigBuilder>()
@@ -263,6 +265,8 @@ class ProjectBuilder(
   fun addContentDeliveryConfig(ft: FT<ContentDeliveryConfig>) = addOperation(data.contentDeliveryConfigs, ft)
 
   fun addWebhookConfig(ft: FT<WebhookConfig>) = addOperation(data.webhookConfigs, ft)
+
+  fun addGitRepositoryConnection(ft: FT<GitRepositoryConnection>) = addOperation(data.gitRepositoryConnections, ft)
 
   fun addSlackConfig(ft: FT<SlackConfig>) = addOperation(data.slackConfigs, ft)
 
