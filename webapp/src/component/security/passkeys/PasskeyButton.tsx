@@ -14,7 +14,7 @@ export const PasskeyButton = ({
   ...props
 }: Props) => {
   const icon = pending ? (
-    <CircularProgress size={18} color="inherit" />
+    <CircularProgress size={20} color="inherit" />
   ) : (
     <Fingerprint01 width={20} height={20} />
   );
