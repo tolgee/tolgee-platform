@@ -1,0 +1,63 @@
+import { useEffect } from 'react';
+import { useHistory } from 'react-router-dom';
+import { T } from '@tolgee/react';
+
+import { FullPageLoading } from 'tg.component/common/FullPageLoading';
+import { LINKS, PARAMS } from 'tg.constants/links';
+import { useUrlSearch } from 'tg.hooks/useUrlSearch';
+import { useApiMutation } from 'tg.service/http/useQueryApi';
+import { messageService } from 'tg.service/MessageService';
+
+import { GIT_CONNECT_PROJECT_KEY } from './gitConnect';
+
+export const GIT_CONNECT_OPEN_PARAM = 'connect';
+
+export const GitHubCallbackHandler = () => {
+  const search = useUrlSearch();
+  const history = useHistory();
+
+  const returnMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/github/return',
+    method: 'post',
+  });
+
+  useEffect(() => {
+    const projectId = Number(localStorage.getItem(GIT_CONNECT_PROJECT_KEY));
+    if (!projectId) {
+      history.replace(LINKS.PROJECTS.build());
+      return;
+    }
+    const gitTab = LINKS.PROJECT_GIT.build({ [PARAMS.PROJECT_ID]: projectId });
+    const { code, state } = search;
+
+    if (typeof code !== 'string' || typeof state !== 'string') {
+      if (search['setup_action'] === 'request') {
+        messageService.success(
+          <T
+            keyName="git_github_install_requested"
+            defaultValue="An owner has to approve the app on GitHub first."
+          />
+        );
+      }
+      history.replace(gitTab);
+      return;
+    }
+
+    returnMutation.mutate(
+      {
+        path: { projectId },
+        content: { 'application/json': { code, state } },
+      },
+      {
+        onSuccess() {
+          history.replace(`${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`);
+        },
+        onError() {
+          history.replace(gitTab);
+        },
+      }
+    );
+  }, []);
+
+  return <FullPageLoading />;
+};
