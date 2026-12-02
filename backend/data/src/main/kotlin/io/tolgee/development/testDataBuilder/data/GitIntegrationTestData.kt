@@ -2,6 +2,7 @@ package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.Scope
 
 class GitIntegrationTestData : BaseTestData() {
   val organizationBuilder = userAccountBuilder.defaultOrganizationBuilder
@@ -10,7 +11,7 @@ class GitIntegrationTestData : BaseTestData() {
     organizationBuilder.addGitAvailableRepository {
       installationId = INSTALLATION_ID
       repositoryId = 1001
-      fullName = "acme/app"
+      fullName = "tolgee/app"
       defaultBranch = "main"
       addedBy = user
     }
@@ -19,7 +20,7 @@ class GitIntegrationTestData : BaseTestData() {
     organizationBuilder.addGitAvailableRepository {
       installationId = INSTALLATION_ID
       repositoryId = 1002
-      fullName = "acme/web"
+      fullName = "tolgee/web"
       defaultBranch = "main"
       addedBy = user
     }
@@ -45,6 +46,29 @@ class GitIntegrationTestData : BaseTestData() {
         }
       }.self
 
+  /** Manages the project and has never been to GitHub. */
+  val manager =
+    root
+      .addUserAccount { username = "git_manager" }
+      .also { managerBuilder ->
+        projectBuilder.addPermission {
+          user = managerBuilder.self
+          type = ProjectPermissionType.MANAGE
+        }
+      }.self
+
+  /** May push, but not connect or disconnect. */
+  val pusher =
+    root
+      .addUserAccount { username = "git_pusher" }
+      .also { pusherBuilder ->
+        projectBuilder.addPermission {
+          user = pusherBuilder.self
+          type = null
+          scopes = arrayOf(Scope.GIT_PUSH)
+        }
+      }.self
+
   init {
     projectBuilder.addCzech()
   }
@@ -66,7 +90,7 @@ class GitIntegrationTestData : BaseTestData() {
     projectBuilder.addGitRepositoryConnection {
       installationId = INSTALLATION_ID
       repositoryId = availableRepository.self.repositoryId
-      repositoryFullName = "acme/app"
+      repositoryFullName = "tolgee/app"
       commitMessage = "i18n: update translations"
       format = ExportFormat.JSON
       fileStructureTemplate = "i18n/{languageTag}.json"
@@ -77,7 +101,21 @@ class GitIntegrationTestData : BaseTestData() {
       gitBranch = "main"
     }
 
+  fun addLanguageWithPathInTag() {
+    projectBuilder.addLanguage {
+      name = "Path"
+      tag = PATH_LANGUAGE_TAG
+    }
+    helloKey.addTranslation(PATH_LANGUAGE_TAG, "outside")
+  }
+
+  fun addArrayKeys() {
+    projectBuilder.addKey("steps[0]").addTranslation("en", "One")
+    projectBuilder.addKey("steps[1]").addTranslation("en", "Two")
+  }
+
   companion object {
+    const val PATH_LANGUAGE_TAG = "../package"
     const val INSTALLATION_ID = 77L
   }
 }
