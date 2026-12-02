@@ -242,6 +242,10 @@ export const visitProjectDeveloperHooks = (projectId: number) => {
   return cy.visit(`${HOST}/projects/${projectId}/developer/webhooks`);
 };
 
+export const visitProjectDeveloperGit = (projectId: number) => {
+  return cy.visit(`${HOST}/projects/${projectId}/developer/git`);
+};
+
 export const dismissMenu = () => {
   cy.focused().type('{esc}');
 };
