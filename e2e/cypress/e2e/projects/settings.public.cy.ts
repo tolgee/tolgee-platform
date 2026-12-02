@@ -94,7 +94,19 @@ describe('Project public toggle', () => {
     cy.gcy('community-setup-next').click();
     cy.gcy('community-setup-later').click();
     cy.gcy('community-setup-dialog').should('not.exist');
-    settings.getItemStates(true).should('have.length', 1);
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'true');
+  });
+
+  it('leaves the share step undone with "Skip" in the setup', () => {
+    visitAdvanced();
+
+    cy.gcy('project-settings-public-switch').click();
+    cy.gcy('global-confirmation-confirm').click();
+    gcyAdvanced({ value: 'community-setup-step', step: '2' }).click();
+    cy.gcy('community-setup-skip').click();
+    cy.gcy('community-setup-later').click();
+    cy.gcy('community-setup-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'false');
   });
 
   it('keeps the setup open on its step when the save is rejected', () => {

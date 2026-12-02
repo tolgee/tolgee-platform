@@ -14,6 +14,13 @@ export class E2CommunityPageSettings {
     });
   }
 
+  getItemState(item: CommunityPageItem) {
+    return gcyAdvanced({
+      value: 'project-settings-community-page-item',
+      item,
+    }).findDcy('project-settings-community-page-item-state');
+  }
+
   openEditor(item: CommunityPageItem) {
     return gcyAdvanced({
       value: 'project-settings-community-page-edit',

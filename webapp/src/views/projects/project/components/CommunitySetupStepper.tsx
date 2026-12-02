@@ -64,6 +64,7 @@ const TextStep = (props: {
 const LAST_STEP = COMMUNITY_SETUP_STEPS.length - 1;
 
 type CommunityPageRequest = components['schemas']['CommunityPageRequest'];
+type DraftChange = Partial<CommunityPageRequest>;
 
 type Props = {
   projectId: number;
@@ -85,20 +86,21 @@ export const CommunitySetupStepper = ({
   const [active, setActive] = useState(0);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [draft, setDraft] = useState(values);
-  const patch = (change: Partial<CommunityPageRequest>) =>
-    setDraft({ ...draft, ...change });
+  const patch = (change: DraftChange) => setDraft({ ...draft, ...change });
   const canLeave = isInContextValueValid(draft) && !saving;
 
-  const saveDraftThen = (onSaved: () => void, values = draft) => {
+  const saveDraftThen = (onSaved: () => void, change: DraftChange = {}) => {
     if (!canLeave) return;
-    setDraft(values);
-    onSave(inContextValueToSave(values), onSaved);
+    onSave(inContextValueToSave({ ...draft, ...change }), () => {
+      setDraft((current) => ({ ...current, ...change }));
+      onSaved();
+    });
   };
 
   const saveAndClose = () => saveDraftThen(onClose);
   const saveAndOpen = (index: number) => saveDraftThen(() => setActive(index));
 
-  const saveAndGoOn = (nextSkipped: number[], values = draft) =>
+  const saveAndGoOn = (nextSkipped: number[], change: DraftChange = {}) =>
     saveDraftThen(() => {
       setSkipped(nextSkipped);
       if (active === LAST_STEP) {
@@ -106,15 +108,18 @@ export const CommunitySetupStepper = ({
         return;
       }
       setActive(active + 1);
-    }, values);
+    }, change);
 
-  const next = () =>
+  const next = () => {
+    const markStepDone: DraftChange =
+      COMMUNITY_SETUP_STEPS[active] === 'share'
+        ? { communityShared: true }
+        : {};
     saveAndGoOn(
       skipped.filter((s) => s !== active),
-      COMMUNITY_SETUP_STEPS[active] === 'share'
-        ? { ...draft, communityShared: true }
-        : draft
+      markStepDone
     );
+  };
   const skip = () => saveAndGoOn([...skipped, active]);
 
   const stepContent: Record<CommunitySetupStep, ReactNode> = {

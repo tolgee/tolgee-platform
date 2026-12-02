@@ -16,6 +16,7 @@ import { useCommunitySetupTexts } from 'tg.views/projects/project/components/use
 
 type Props = {
   projectId: number;
+  shared: boolean;
   saving: boolean;
   onDone: () => void;
   onClose: () => void;
@@ -23,6 +24,7 @@ type Props = {
 
 export const CommunityShareDialog = ({
   projectId,
+  shared,
   saving,
   onDone,
   onClose,
@@ -58,15 +60,21 @@ export const CommunityShareDialog = ({
         <CommunityShareContent projectId={projectId} />
       </DialogContent>
       <DialogActions>
-        <Button
-          color="primary"
-          variant="contained"
-          onClick={onDone}
-          disabled={saving}
-          data-cy="community-share-done"
-        >
-          {t('community_share_i_did_it', 'I did it')}
-        </Button>
+        {shared ? (
+          <Button onClick={onClose} data-cy="community-share-close">
+            {t('global_close_button', 'Close')}
+          </Button>
+        ) : (
+          <Button
+            color="primary"
+            variant="contained"
+            onClick={onDone}
+            disabled={saving}
+            data-cy="community-share-done"
+          >
+            {t('community_share_i_did_it', 'I did it')}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

@@ -344,6 +344,7 @@ declare namespace DataCy {
         "community-setup-next": true;
         "community-setup-skip": true;
         "community-setup-step": true;
+        "community-share-close": true;
         "community-share-dialog": true;
         "community-share-dialog-close": true;
         "community-share-done": true;
