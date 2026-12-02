@@ -7,6 +7,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.springframework.web.client.RestTemplate
 import java.util.Date
 
 class GitHubAppAuthTest {
@@ -16,11 +17,11 @@ class GitHubAppAuthTest {
   @Test
   fun `signs an app token GitHub accepts`() {
     val properties = TolgeeProperties()
-    properties.git.github.appId = "6022027"
+    properties.git.github.appId = "123456"
     properties.git.github.privateKey = RsaKeyTestUtil.pkcs1Pem(keyPair)
     val dateProvider = mock<CurrentDateProvider> { on { date } doReturn now }
 
-    val token = GitHubAppAuth(properties, dateProvider).appJwt()
+    val token = GitHubAppAuth(GitHubHttp(RestTemplate()), properties, dateProvider).appJwt()
 
     val parsed =
       Jwts
@@ -30,7 +31,7 @@ class GitHubAppAuthTest {
         .build()
         .parseSignedClaims(token)
     assertThat(parsed.header.algorithm).isEqualTo("RS256")
-    assertThat(parsed.payload.issuer).isEqualTo("6022027")
+    assertThat(parsed.payload.issuer).isEqualTo("123456")
     assertThat(parsed.payload.issuedAt).isEqualTo(Date(now.time - 30_000))
     assertThat(parsed.payload.expiration).isEqualTo(Date(now.time + 9 * 60_000))
   }

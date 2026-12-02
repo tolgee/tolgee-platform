@@ -73,6 +73,14 @@ class RestTemplateConfiguration(
     ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(10), followRedirects = false)
 
   /**
+   * No redirects: every request carries a token of the GitHub App, and the code exchange carries its client
+   * secret. GitHub's API host is fixed, so a redirect to another host is never expected.
+   */
+  @Bean(name = ["gitHubRestTemplate"])
+  fun gitHubRestTemplate(): RestTemplate =
+    ssrfSafeTemplate(allowLocalAddresses = false, Duration.ofSeconds(15), followRedirects = false)
+
+  /**
    * [followRedirects] has no default: every template here carries a secret, and httpclient5 copies method, headers
    * and body onto a 307 or 308, so a new bean must state its answer instead of inheriting a silent one.
    */
