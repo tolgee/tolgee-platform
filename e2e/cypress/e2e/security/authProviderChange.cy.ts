@@ -1,6 +1,7 @@
 import { HOST } from '../../common/constants';
 import { loginWithFake, loginWithFakeSso } from '../../common/login';
-import { assertMessage, gcyAdvanced } from '../../common/shared';
+import { assertMessage, gcy, gcyAdvanced } from '../../common/shared';
+import { waitForGlobalLoading } from '../../common/loading';
 import { authProviderChange } from '../../common/apiCalls/testData/testData';
 import {
   login,
@@ -133,6 +134,21 @@ describe('Authentication Provider Change', () => {
       cy.contains('Account security').should('be.visible');
       cy.wait(100);
       cy.url().should('eq', HOST + '/account/security');
+    });
+
+    it('hides the passkeys section during SSO migration', () => {
+      cy.visit(HOST + '/account/security');
+      gcy('account-security-change-password').should('be.visible');
+      gcy('mfa-enable-button').should('be.visible');
+      gcy('passkeys-settings').should('not.exist');
+    });
+
+    it('does not ask to review passkeys during SSO migration', () => {
+      login('userPasskeysReviewForcedSso@org-forced.com');
+      cy.visit(HOST);
+      cy.gcy('sso-migration-info-text').should('be.visible');
+      waitForGlobalLoading();
+      gcy('passkeys-review-dialog').should('not.exist');
     });
   });
 });
