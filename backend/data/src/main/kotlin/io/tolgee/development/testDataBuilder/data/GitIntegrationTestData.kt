@@ -1,6 +1,7 @@
 package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.formats.ExportFormat
+import io.tolgee.model.enums.ProjectPermissionType
 
 class GitIntegrationTestData : BaseTestData() {
   val organizationBuilder = userAccountBuilder.defaultOrganizationBuilder
@@ -22,6 +23,27 @@ class GitIntegrationTestData : BaseTestData() {
       defaultBranch = "main"
       addedBy = user
     }
+
+  val otherOrganizationUserBuilder = root.addUserAccount { username = "git_other_organization_user" }
+
+  /** Belongs to another organization, so the project must not be able to connect it. */
+  val foreignAvailableRepository =
+    otherOrganizationUserBuilder.defaultOrganizationBuilder.addGitAvailableRepository {
+      installationId = 88
+      repositoryId = 2001
+      fullName = "other/secret"
+      defaultBranch = "main"
+    }
+
+  val translator =
+    root
+      .addUserAccount { username = "git_translator" }
+      .also { translatorBuilder ->
+        projectBuilder.addPermission {
+          user = translatorBuilder.self
+          type = ProjectPermissionType.TRANSLATE
+        }
+      }.self
 
   val czechLanguage = projectBuilder.addCzech()
 
