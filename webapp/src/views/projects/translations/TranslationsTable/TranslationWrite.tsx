@@ -21,6 +21,7 @@ import {
   useAiReviewFeatureEnabled,
 } from 'tg.ee';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
+import { insertAtSelection } from 'tg.component/editor/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -127,22 +128,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   const handlePlaceholderClick = (placeholder: Placeholder) => {
     if (editorRef.current) {
-      const state = editorRef.current.state;
-      const selection = state.selection;
-      const placeholderText = placeholder.normalizedValue || '';
-      const transactions = selection.ranges.map((value) =>
-        state.update({
-          changes: {
-            from: value.from,
-            to: value.to,
-            insert: placeholderText,
-          },
-          selection: {
-            anchor: value.from + placeholderText.length,
-          },
-        })
-      );
-      editorRef.current.update(transactions);
+      insertAtSelection(editorRef.current, placeholder.normalizedValue || '');
     }
   };
 
