@@ -2,6 +2,12 @@ import { gcy } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
 export class E2GlossaryPanel {
+  getTermPreview(name: string) {
+    return gcy('glossary-term-preview-container')
+      .filter(`:contains("${name}")`)
+      .first();
+  }
+
   hoverOnTermPreview(name: string) {
     gcy('glossary-term-preview-container')
       .filter(`:contains("${name}")`)

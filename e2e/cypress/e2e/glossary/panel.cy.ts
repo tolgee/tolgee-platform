@@ -1,19 +1,31 @@
 import {
+  getGlossaryByNameFromOrganizationData,
   getProjectByNameFromTestData,
   glossaryTestData,
 } from '../../common/apiCalls/testData/testData';
-import { login } from '../../common/apiCalls/common';
+import { login, v2apiFetch } from '../../common/apiCalls/common';
+import { getTranslationEditor } from '../../common/translations';
 import { gcy, gcyAdvanced } from '../../common/shared';
 import { E2TranslationsView } from '../../compounds/E2TranslationsView';
 import { waitForGlobalLoading } from '../../common/loading';
 
 describe('Glossary panel', () => {
   let projectId: number;
+  let organizationId: number;
+  let emptyGlossaryId: number;
 
   beforeEach(() => {
     glossaryTestData.clean();
     glossaryTestData.generateStandard().then((res) => {
       projectId = getProjectByNameFromTestData(res.body, 'TheProject').id;
+      const organization = res.body.organizations.find((o) =>
+        o.glossaries.some((g) => g.name === 'Empty Glossary')
+      );
+      organizationId = organization.id;
+      emptyGlossaryId = getGlossaryByNameFromOrganizationData(
+        organization,
+        'Empty Glossary'
+      ).id;
     });
   });
 
@@ -149,6 +161,82 @@ describe('Glossary panel', () => {
       gcy('glossary-term-preview-target-text').should(
         'contain.text',
         'This should be left untouched'
+      );
+    });
+  });
+
+  describe('Glossary name', () => {
+    it('Shows the glossary name when the project has multiple glossaries', () => {
+      login('Owner');
+      const view = new E2TranslationsView();
+      view.visit(projectId);
+
+      view.getTranslationCell('key_with_term', 'en').click();
+      view.openGlossaryPanel();
+
+      gcy('glossary-term-preview-glossary-name').should(
+        'contain.text',
+        'Test Glossary'
+      );
+    });
+
+    it('Hides the glossary name when the project has a single glossary', () => {
+      login('Owner').then(() =>
+        v2apiFetch(
+          `organizations/${organizationId}/glossaries/${emptyGlossaryId}`,
+          {
+            method: 'PUT',
+            body: {
+              name: 'Empty Glossary',
+              baseLanguageTag: 'cs',
+              assignedProjectIds: [],
+            },
+          }
+        )
+      );
+      const view = new E2TranslationsView();
+      view.visit(projectId);
+
+      view.getTranslationCell('key_with_term', 'en').click();
+      view.openGlossaryPanel();
+
+      gcy('glossary-term-preview-container').should('exist');
+      gcy('glossary-term-preview-glossary-name').should('not.exist');
+    });
+  });
+
+  describe('Inserting a term', () => {
+    it('Inserts the term at the cursor', () => {
+      login('Owner');
+      const view = new E2TranslationsView();
+      view.visit(projectId);
+
+      view.getTranslationCell('key_without_term', 'en').click();
+      view.getTranslationCell('key_with_term', 'en').click();
+      const panel = view.openGlossaryPanel();
+
+      getTranslationEditor().type('{moveToStart}');
+      panel.getTermPreview('Term').click();
+
+      getTranslationEditor().should(
+        'have.text',
+        'TermThis is a Term that should be highlighted'
+      );
+    });
+
+    it('Inserts the term once on double click', () => {
+      login('Owner');
+      const view = new E2TranslationsView();
+      view.visit(projectId);
+
+      view.getTranslationCell('key_with_term', 'en').click();
+      const panel = view.openGlossaryPanel();
+
+      panel.getTermPreview('Term').dblclick();
+
+      getTranslationEditor().should(
+        'have.text',
+        'This is a Term that should be highlightedTerm'
       );
     });
   });
