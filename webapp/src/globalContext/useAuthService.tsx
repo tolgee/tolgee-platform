@@ -66,23 +66,13 @@ export const useAuthService = (
   const authorizeOAuthLoadable = useApiMutation({
     url: '/api/public/authorize_oauth/{serviceType}',
     method: 'get',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const redirectSsoUrlLoadable = useApiMutation({
     url: '/api/public/authorize_oauth/sso/authentication-url',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const acceptInvitationLoadable = useApiMutation({
@@ -284,7 +274,6 @@ export const useAuthService = (
           },
         }
       );
-      response.accessToken;
       await handleAfterLogin(response!);
     },
     async loginWithPasskey(request: PasskeyAssertion) {
