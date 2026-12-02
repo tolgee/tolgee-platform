@@ -1,13 +1,19 @@
-import { Alert, Box, Typography } from '@mui/material';
-import { useTranslate } from '@tolgee/react';
+import { useState } from 'react';
+import { useHistory, useLocation } from 'react-router-dom';
+import { Alert, Box, Button, Typography } from '@mui/material';
+import { T, useTranslate } from '@tolgee/react';
+import { Plus } from '@untitled-ui/icons-react';
 
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { useConfig, useEnabledFeatures } from 'tg.globalContext/helpers';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useUrlSearch } from 'tg.hooks/useUrlSearch';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 
+import { GitConnectDialog } from './GitConnectDialog';
+import { GIT_CONNECT_OPEN_PARAM } from './GitHubCallbackHandler';
 import { GitRepositoryCard } from './GitRepositoryCard';
 
 export const GitList = () => {
@@ -16,11 +22,23 @@ export const GitList = () => {
   const config = useConfig();
   const features = useEnabledFeatures();
   const { satisfiesPermission } = useProjectPermissions();
+  const history = useHistory();
+  const location = useLocation();
+  const search = useUrlSearch();
+  const [connectOpen, setConnectOpen] = useState(
+    search[GIT_CONNECT_OPEN_PARAM] === '1'
+  );
+
+  function closeConnect() {
+    setConnectOpen(false);
+    history.replace(location.pathname);
+  }
 
   const isConfigured = config.git.github.enabled;
   const isEnabled = features.isEnabled('GIT_INTEGRATION');
   const canManage = satisfiesPermission('git.manage');
   const canPush = satisfiesPermission('git.push');
+  const canConnect = canManage && isEnabled;
 
   const connectionsLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-repositories',
@@ -52,22 +70,52 @@ export const GitList = () => {
 
   const connections =
     connectionsLoadable.data?._embedded?.gitRepositoryConnections ?? [];
+  const isEmpty = connections.length === 0;
 
   return (
     <Box mt={4}>
-      <Box pb={1.5}>
+      <Box
+        display="flex"
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        gap={2}
+        pb={1.5}
+        minHeight={52}
+      >
         <Typography component="h5" variant="h5" data-cy="git-subtitle">
           {t('git_subtitle', 'Project Git Repositories')}
         </Typography>
+        {isEmpty && (
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => setConnectOpen(true)}
+            disabled={!canConnect}
+            startIcon={<Plus width={19} height={19} />}
+            data-cy="git-connect-button"
+          >
+            {t('git_connect_button', 'Repository')}
+          </Button>
+        )}
       </Box>
-      <Box pb={3}>
+      <Box pb={5}>
         {t(
           'git_hint',
-          'Push translations to your repository as a pull request with only the strings that changed.'
+          'Tolgee opens a pull request in your repository when translations are ready, with only the strings that changed. Keys created in Tolgee are added to the files too.'
         )}
       </Box>
 
-      <Box display="grid" gap={2}>
+      {isEmpty && (
+        <Box display="flex" justifyContent="center" data-cy="git-empty">
+          <T
+            keyName="global_empty_list_message"
+            defaultValue="This list is empty. Add something to continue."
+          />
+        </Box>
+      )}
+
+      <Box display="grid" gap={3}>
         {connections.map((connection) => (
           <GitRepositoryCard
             key={connection.id}
@@ -78,9 +126,18 @@ export const GitList = () => {
         ))}
       </Box>
 
-      {connections.length === 0 && (
-        <Box display="flex" justifyContent="center" data-cy="git-empty">
-          {t('git_empty', 'No repository connected yet.')}
+      {!isEmpty && (
+        <Box display="flex" mt={1.5}>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => setConnectOpen(true)}
+            disabled={!canConnect}
+            startIcon={<Plus width={16} height={16} />}
+            data-cy="git-connect-another-button"
+          >
+            {t('git_connect_another_button', 'Connect another repository')}
+          </Button>
         </Box>
       )}
 
@@ -94,6 +151,8 @@ export const GitList = () => {
           />
         </Box>
       )}
+
+      {connectOpen && <GitConnectDialog onClose={closeConnect} />}
     </Box>
   );
 };
