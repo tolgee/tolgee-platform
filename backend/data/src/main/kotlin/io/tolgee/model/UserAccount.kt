@@ -71,7 +71,7 @@ data class UserAccount(
   @Column(name = "webauthn_user_handle", columnDefinition = "bytea")
   var webauthnUserHandle: ByteArray? = null
 
-  @Column(name = "passkeys_review_required")
+  @Column(name = "passkeys_review_required", nullable = false)
   @ColumnDefault("false")
   var passkeysReviewRequired: Boolean = false
 
