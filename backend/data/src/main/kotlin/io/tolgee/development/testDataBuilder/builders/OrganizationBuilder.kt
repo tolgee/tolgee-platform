@@ -10,6 +10,7 @@ import io.tolgee.model.SsoTenant
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType.VIEW
+import io.tolgee.model.gitIntegration.GitAvailableRepository
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.slackIntegration.OrganizationSlackWorkspace
 import io.tolgee.model.translationMemory.TranslationMemory
@@ -25,6 +26,7 @@ class OrganizationBuilder(
     val glossaries = mutableListOf<GlossaryBuilder>()
     val translationMemories = mutableListOf<TranslationMemoryBuilder>()
     var slackWorkspaces: MutableList<OrganizationSlackWorkspaceBuilder> = mutableListOf()
+    var gitAvailableRepositories: MutableList<GitAvailableRepositoryBuilder> = mutableListOf()
     var tenant: SsoTenantBuilder? = null
     var llmProviders: MutableList<LlmProviderBuilder> = mutableListOf()
   }
@@ -44,6 +46,8 @@ class OrganizationBuilder(
   }
 
   fun addSlackWorkspace(ft: FT<OrganizationSlackWorkspace>) = addOperation(data.slackWorkspaces, ft)
+
+  fun addGitAvailableRepository(ft: FT<GitAvailableRepository>) = addOperation(data.gitAvailableRepositories, ft)
 
   override var self: Organization =
     Organization().also {
