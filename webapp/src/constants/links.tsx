@@ -189,6 +189,8 @@ export class LINKS {
 
   static MY_TASKS = Link.ofRoot('my-tasks');
 
+  static GIT_GITHUB_CALLBACK = Link.ofRoot('git-integration/github/callback');
+
   /**
    * Administration
    */
