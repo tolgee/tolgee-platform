@@ -63,4 +63,5 @@ before(() => {
   setFeature('QA_CHECKS', true);
   setFeature('AI_REVIEW', true);
   setFeature('TRANSLATION_MEMORY', true);
+  setFeature('GIT_INTEGRATION', true);
 });
