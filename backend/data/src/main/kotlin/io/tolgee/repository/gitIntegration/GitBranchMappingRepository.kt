@@ -51,4 +51,15 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
   """,
   )
   fun findDueIds(now: Date): List<Long>
+
+  @Query(
+    """
+    select m.connection.project.organizationOwner.id from GitBranchMapping m
+    where m.id = :id and m.nextPushAt <= :now and m.connection.project.deletedAt is null
+  """,
+  )
+  fun findDueOrganizationId(
+    id: Long,
+    now: Date,
+  ): Long?
 }

@@ -106,6 +106,21 @@ class GitIntegrationTestData : BaseTestData() {
     connection.self.pushSchedule = schedule
   }
 
+  /** More repositories of the same project, each with its `main` branch and an automatic rhythm. */
+  fun addConnections(count: Int) =
+    (1..count).map { index ->
+      projectBuilder
+        .addGitRepositoryConnection {
+          installationId = INSTALLATION_ID
+          repositoryId = 3000L + index
+          repositoryFullName = "tolgee/repo-$index"
+          commitMessage = "i18n: update translations"
+          format = ExportFormat.JSON
+          fileStructureTemplate = "i18n/{languageTag}.json"
+          pushSchedule = GitPushSchedule.QUIET
+        }.addBranch { gitBranch = "main" }
+    }
+
   fun addLanguageWithPathInTag() {
     projectBuilder.addLanguage {
       name = "Path"
