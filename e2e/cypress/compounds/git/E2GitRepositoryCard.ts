@@ -32,6 +32,13 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  shouldHaveSchedule(schedule: string) {
+    this.root
+      .findDcyAdvanced({ value: 'git-schedule-badge', schedule })
+      .should('be.visible');
+    return this;
+  }
+
   shouldAllowPush() {
     this.root.findDcy('git-push-button').should('be.enabled');
     return this;
@@ -39,6 +46,11 @@ export class E2GitRepositoryCard {
 
   shouldNotAllowPush() {
     this.root.findDcy('git-push-button').should('be.disabled');
+    return this;
+  }
+
+  shouldOfferReconnect() {
+    this.root.findDcy('git-reconnect-button').should('be.visible');
     return this;
   }
 
