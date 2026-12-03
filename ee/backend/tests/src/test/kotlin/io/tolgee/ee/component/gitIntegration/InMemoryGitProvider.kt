@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Primary
 
 /**
  * A Git provider that lives in memory, for tests. A commit holds the whole file tree, the way
- * Git does.
+ * Git does. Its methods run one at a time, because the checker pushes on two threads.
  */
 class InMemoryGitProvider : GitProviderInterface {
   class Commit(
@@ -18,6 +18,7 @@ class InMemoryGitProvider : GitProviderInterface {
   )
 
   class PullRequest(
+    val repository: String,
     val number: Int,
     val head: String,
     val base: String,
@@ -31,7 +32,7 @@ class InMemoryGitProvider : GitProviderInterface {
 
   /** Commits made through [commitFiles], which is what Tolgee uses; seeding does not count. */
   val pushedCommits = mutableListOf<Commit>()
-  var failNextCall: RuntimeException? = null
+  var failNextCall: Throwable? = null
 
   /** Every call for these repositories fails with lost access. */
   val unreachableRepositories = mutableSetOf<String>()
@@ -42,6 +43,7 @@ class InMemoryGitProvider : GitProviderInterface {
   private val branches = mutableMapOf<String, String>()
   private var counter = 0
 
+  @Synchronized
   fun reset() {
     commits.clear()
     pullRequests.clear()
@@ -53,6 +55,7 @@ class InMemoryGitProvider : GitProviderInterface {
     counter = 0
   }
 
+  @Synchronized
   fun seedBranch(
     repository: String,
     branch: String,
@@ -64,11 +67,13 @@ class InMemoryGitProvider : GitProviderInterface {
     return commit
   }
 
+  @Synchronized
   fun tip(
     repository: String,
     branch: String,
   ): Commit? = branches[key(repository, branch)]?.let { commits.getValue(it) }
 
+  @Synchronized
   fun deleteBranch(
     repository: String,
     branch: String,
@@ -76,6 +81,7 @@ class InMemoryGitProvider : GitProviderInterface {
     branches.remove(key(repository, branch))
   }
 
+  @Synchronized
   fun merge(
     repository: String,
     number: Int,
@@ -86,6 +92,7 @@ class InMemoryGitProvider : GitProviderInterface {
     pullRequest.open = false
   }
 
+  @Synchronized
   override fun getBranchTip(
     repo: GitRepositoryRef,
     branch: String,
@@ -94,6 +101,7 @@ class InMemoryGitProvider : GitProviderInterface {
     return branches[key(repo.fullName, branch)] ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
   }
 
+  @Synchronized
   override fun findBranchTip(
     repo: GitRepositoryRef,
     branch: String,
@@ -102,6 +110,7 @@ class InMemoryGitProvider : GitProviderInterface {
     return branches[key(repo.fullName, branch)]
   }
 
+  @Synchronized
   override fun getCommit(
     repo: GitRepositoryRef,
     sha: String,
@@ -111,6 +120,7 @@ class InMemoryGitProvider : GitProviderInterface {
     return GitCommitInfo(commit.sha, "tree${commit.files.hashCode()}", commit.parent)
   }
 
+  @Synchronized
   override fun getFile(
     repo: GitRepositoryRef,
     path: String,
@@ -120,6 +130,7 @@ class InMemoryGitProvider : GitProviderInterface {
     return commits.getValue(ref).files[path]
   }
 
+  @Synchronized
   override fun commitFiles(
     repo: GitRepositoryRef,
     parentSha: String,
@@ -133,6 +144,7 @@ class InMemoryGitProvider : GitProviderInterface {
     return commit.sha
   }
 
+  @Synchronized
   override fun setBranch(
     repo: GitRepositoryRef,
     branch: String,
@@ -142,15 +154,19 @@ class InMemoryGitProvider : GitProviderInterface {
     branches[key(repo.fullName, branch)] = sha
   }
 
+  @Synchronized
   override fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,
     base: String,
   ): GitPullRequest? {
     failIfAsked(repo)
-    return pullRequests.find { it.open && it.head == head && it.base == base }?.toResult()
+    return pullRequests
+      .find { it.repository == repo.fullName && it.open && it.head == head && it.base == base }
+      ?.toResult()
   }
 
+  @Synchronized
   override fun openPullRequest(
     repo: GitRepositoryRef,
     head: String,
@@ -159,11 +175,12 @@ class InMemoryGitProvider : GitProviderInterface {
     body: String,
   ): GitPullRequest {
     failIfAsked(repo)
-    val pullRequest = PullRequest(pullRequests.size + 1, head, base, title, body)
+    val pullRequest = PullRequest(repo.fullName, pullRequests.size + 1, head, base, title, body)
     pullRequests.add(pullRequest)
     return pullRequest.toResult()
   }
 
+  @Synchronized
   override fun updatePullRequestBody(
     repo: GitRepositoryRef,
     number: Int,
@@ -173,6 +190,7 @@ class InMemoryGitProvider : GitProviderInterface {
     pullRequests.single { it.number == number }.body = body
   }
 
+  @Synchronized
   override fun closePullRequest(
     repo: GitRepositoryRef,
     number: Int,
