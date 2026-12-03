@@ -121,6 +121,22 @@ class GitIntegrationTestData : BaseTestData() {
         }.addBranch { gitBranch = "main" }
     }
 
+  /** A project of the other organization that is connected to the same repository as [connection]. */
+  fun addConnectionOfOtherOrganization() =
+    root
+      .addProject {
+        name = "Other organization's project"
+        organizationOwner = otherOrganizationUserBuilder.defaultOrganizationBuilder.self
+      }.addGitRepositoryConnection {
+        installationId = 55
+        repositoryId = availableRepository.self.repositoryId
+        repositoryFullName = "tolgee/app"
+        commitMessage = "i18n: update translations"
+        format = ExportFormat.JSON
+        fileStructureTemplate = "i18n/{languageTag}.json"
+        pushSchedule = GitPushSchedule.QUIET
+      }
+
   fun addLanguageWithPathInTag() {
     projectBuilder.addLanguage {
       name = "Path"

@@ -363,6 +363,7 @@ enum class Message : MessageInterface {
   GIT_BRANCH_NOT_FOUND,
   GIT_PROVIDER_REQUEST_FAILED,
   GIT_FORMAT_NOT_SUPPORTED,
+  GIT_BRANCH_ALREADY_CONNECTED,
   ;
 
   override val code: String
