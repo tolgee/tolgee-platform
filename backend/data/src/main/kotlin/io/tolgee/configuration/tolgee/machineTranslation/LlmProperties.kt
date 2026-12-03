@@ -147,9 +147,9 @@ class LlmProperties : MachineTranslationServiceProperties {
     @DocProperty(
       description = """Thinking type for Anthropic API (`thinking.type`),
       e.g. `disabled`, `between_tools` or `adaptive`. Which types a model accepts differs per model.
-      When empty, no `thinking` is sent and the model uses its default.""",
+      Defaults to `disabled`. Set it to an empty value to send no `thinking`, so the model uses its default.""",
     )
-    override var thinking: String? = null,
+    override var thinking: String? = THINKING_DEFAULT,
     @DocProperty(description = "Set to `json_schema` if the API supports JSON Schema")
     override var format: String? = null,
     @DocProperty(
@@ -190,6 +190,7 @@ class LlmProperties : MachineTranslationServiceProperties {
     companion object {
       val TYPE_DEFAULT: LlmProviderType = LlmProviderType.OPENAI
       const val MAX_TOKENS_DEFAULT: Long = 8192
+      const val THINKING_DEFAULT = "disabled"
     }
   }
 
@@ -220,7 +221,7 @@ class LlmProperties : MachineTranslationServiceProperties {
     @DocProperty(
       description = """Thinking type for Anthropic API (`thinking.type`),
       e.g. `disabled`, `between_tools` or `adaptive`. Which types a model accepts differs per model.
-      When empty, no `thinking` is sent and the model uses its default.""",
+      Defaults to `disabled`. Set it to an empty value to send no `thinking`, so the model uses its default.""",
     )
     var thinking: String? = null,
     @DocProperty(description = "Set to `json_schema` if the API supports JSON Schema")
@@ -250,7 +251,7 @@ class LlmProperties : MachineTranslationServiceProperties {
         deployment = deployment,
         maxTokens = maxTokens ?: LlmProvider.MAX_TOKENS_DEFAULT,
         reasoningEffort = reasoningEffort,
-        thinking = thinking,
+        thinking = thinking ?: LlmProvider.THINKING_DEFAULT,
         format = format,
         priority = priority,
         attempts = attempts,

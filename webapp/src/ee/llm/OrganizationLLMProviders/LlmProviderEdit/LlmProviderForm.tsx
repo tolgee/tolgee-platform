@@ -69,7 +69,10 @@ export const LlmProviderForm = ({ type, onTypeChange }: Props) => {
               <MenuItem key={i} value={i}>
                 {i === undefined ? (
                   <StyledEmpty>
-                    <T keyName="llm_provider_form_select_empty" />
+                    <T
+                      keyName="llm_provider_form_select_empty"
+                      defaultValue="None"
+                    />
                   </StyledEmpty>
                 ) : (
                   i

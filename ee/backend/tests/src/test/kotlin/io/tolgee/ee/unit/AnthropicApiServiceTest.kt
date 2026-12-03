@@ -155,6 +155,15 @@ class AnthropicApiServiceTest {
   }
 
   @Test
+  fun `omits thinking when set to an empty value`() {
+    val config = createConfig(thinking = "")
+
+    service.translate(createParams(shouldOutputJson = true), config, createCapturingRestTemplate())
+
+    assertThat(requestBody()).doesNotContainKey("thinking")
+  }
+
+  @Test
   fun `treats blank thinking and reasoning effort as not configured`() {
     val config = createConfig(thinking = " ", reasoningEffort = " ")
 

@@ -175,6 +175,50 @@ class LlmPropertiesServiceMergeTest {
   }
 
   @Test
+  fun `list-only provider without thinking sends disabled`() {
+    val props = LlmProperties()
+    props.providers = mutableListOf(LlmProvider(name = "claude", type = LlmProviderType.ANTHROPIC))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("disabled")
+  }
+
+  @Test
+  fun `map-only provider without thinking sends disabled`() {
+    val props = LlmProperties()
+    props.providerDefaults = mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("disabled")
+  }
+
+  @Test
+  fun `merge - map thinking used when list entry does not set it`() {
+    val props = LlmProperties()
+    props.providerDefaults =
+      mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC, thinking = "adaptive"))
+    props.providers = mutableListOf(LlmProvider(name = "claude", apiKey = "sk-key"))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("adaptive")
+  }
+
+  @Test
+  fun `merge - list thinking overrides map when non-default`() {
+    val props = LlmProperties()
+    props.providerDefaults =
+      mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC, thinking = "adaptive"))
+    props.providers = mutableListOf(LlmProvider(name = "claude", thinking = ""))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("")
+  }
+
+  @Test
   fun `list-only provider (no map match) included in result`() {
     val props = LlmProperties()
     props.providerDefaults =
