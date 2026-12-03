@@ -6,6 +6,8 @@ import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -16,12 +18,14 @@ class GitPushSchedulingService(
   private val branchMappingRepository: GitBranchMappingRepository,
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val currentDateProvider: CurrentDateProvider,
+  private val entityManager: EntityManager,
 ) {
-  /** Marks every connected branch of the project as changed and recalculates its next push. */
   @Transactional
   fun markChanged(projectId: Long) {
     val now = currentDateProvider.date
     branchMappingRepository.findAllByProjectId(projectId).forEach { mapping ->
+      // A push may be storing its result on the same row right now.
+      entityManager.refresh(mapping, LockModeType.PESSIMISTIC_WRITE)
       mapping.pendingSince = mapping.pendingSince ?: now
       mapping.lastChangeAt = now
       mapping.nextPushAt =
@@ -38,6 +42,11 @@ class GitPushSchedulingService(
   }
 
   fun findDueIds(): List<Long> = branchMappingRepository.findDueIds(currentDateProvider.date)
+
+  /** The organization of a branch that is due, or null when it is not due or no longer connected. */
+  fun findDueOrganizationId(branchMappingId: Long): Long? {
+    return branchMappingRepository.findDueOrganizationId(branchMappingId, currentDateProvider.date)
+  }
 
   /** The checker could not push now, for a reason that has nothing to do with the repository. */
   @Transactional

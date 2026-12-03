@@ -1,0 +1,103 @@
+package io.tolgee.ee.component.gitIntegration
+
+import io.sentry.Sentry
+import io.tolgee.component.LockingProvider
+import io.tolgee.component.SchedulingManager
+import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.constants.Feature
+import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
+import io.tolgee.ee.service.gitIntegration.GitPushService
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.context.event.EventListener
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import org.springframework.stereotype.Component
+import java.time.Duration
+
+@Configuration
+class GitPushExecutorConfiguration {
+  @Bean(GitPushScheduler.EXECUTOR)
+  fun gitPushExecutor(): ThreadPoolTaskExecutor {
+    return ThreadPoolTaskExecutor().apply {
+      corePoolSize = 2
+      maxPoolSize = 2
+      queueCapacity = 100
+      setThreadNamePrefix("git-push-")
+    }
+  }
+}
+
+@Component
+class GitPushScheduler(
+  private val schedulingService: GitPushSchedulingService,
+  private val gitPushService: GitPushService,
+  private val lockingProvider: LockingProvider,
+  private val enabledFeaturesProvider: EnabledFeaturesProvider,
+  private val tolgeeProperties: TolgeeProperties,
+  private val schedulingManager: SchedulingManager,
+  @Qualifier(EXECUTOR)
+  private val executor: ThreadPoolTaskExecutor,
+) : Logging {
+  @EventListener(ApplicationReadyEvent::class)
+  fun schedule() {
+    schedulingManager.scheduleWithFixedDelay(::run, PERIOD)
+  }
+
+  fun run() {
+    reporting("Could not look for due Git pushes") {
+      schedulingService.findDueIds().forEach { id -> executor.execute { pushDue(id) } }
+    }
+  }
+
+  /**
+   * Pushes one branch if nobody else is pushing it. Whether it is still due is checked under the
+   * lock, because the same branch can be handed over twice before its first push finishes.
+   */
+  fun pushDue(branchMappingId: Long) {
+    reporting("Git push of branch mapping $branchMappingId failed") {
+      lockingProvider.withLockingIfFree(GitPushService.lockName(branchMappingId), LOCK_LEASE) {
+        pushUnderLock(branchMappingId)
+      }
+    }
+  }
+
+  private fun pushUnderLock(branchMappingId: Long) {
+    val organizationId = schedulingService.findDueOrganizationId(branchMappingId) ?: return
+    if (!isAllowed(organizationId)) {
+      schedulingService.postpone(branchMappingId)
+      return
+    }
+    gitPushService.pushLocked(branchMappingId)
+  }
+
+  private fun isAllowed(organizationId: Long): Boolean {
+    if (!tolgeeProperties.git.github.isConfigured()) return false
+    return enabledFeaturesProvider.isFeatureEnabled(organizationId, Feature.GIT_INTEGRATION)
+  }
+
+  /** A failure must not stop the pass or the schedule; the branch stays due and is tried again. */
+  private fun reporting(
+    message: String,
+    block: () -> Unit,
+  ) {
+    try {
+      block()
+    } catch (e: Exception) {
+      Sentry.captureException(e)
+      logger.error(message, e)
+    }
+  }
+
+  companion object {
+    const val EXECUTOR = "gitPushExecutor"
+    private val PERIOD: Duration = Duration.ofMinutes(1)
+
+    // Longer than the slowest push we expect; a push that outlives it could run twice.
+    private val LOCK_LEASE: Duration = Duration.ofMinutes(10)
+  }
+}
