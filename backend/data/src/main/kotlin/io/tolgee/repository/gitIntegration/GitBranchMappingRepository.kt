@@ -27,6 +27,16 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
   @Query(
     """
     from GitBranchMapping m
+      join fetch m.connection
+      left join fetch m.branch
+    where m.id = :id
+  """,
+  )
+  fun findWithConnectionById(id: Long): GitBranchMapping?
+
+  @Query(
+    """
+    from GitBranchMapping m
       join fetch m.connection c
     where c.project.id = :projectId
   """,
