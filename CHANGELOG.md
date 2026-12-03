@@ -1,3 +1,10 @@
+## [3.252.1](https://github.com/tolgee/tolgee-platform/compare/v3.252.0...v3.252.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep Slack key messages within the 100 attachment limit ([#4039](https://github.com/tolgee/tolgee-platform/issues/4039)) ([ed82993](https://github.com/tolgee/tolgee-platform/commit/ed82993a1a04dc8b8fc099345c899c99c813018b)), closes [#3953](https://github.com/tolgee/tolgee-platform/issues/3953)
+
 # [3.252.0](https://github.com/tolgee/tolgee-platform/compare/v3.251.1...v3.252.0) (2026-12-03)
 
 
