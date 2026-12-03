@@ -1,3 +1,10 @@
+## [3.251.1](https://github.com/tolgee/tolgee-platform/compare/v3.251.0...v3.251.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* Anthropic provider gets a thinking setting ([#4065](https://github.com/tolgee/tolgee-platform/issues/4065)) ([2f5bdca](https://github.com/tolgee/tolgee-platform/commit/2f5bdca293756bb2e3809d3eb9bffe9613ac43d2))
+
 # [3.251.0](https://github.com/tolgee/tolgee-platform/compare/v3.250.1...v3.251.0) (2026-12-02)
 
 
