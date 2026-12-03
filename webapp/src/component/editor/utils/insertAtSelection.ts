@@ -19,8 +19,8 @@ export const createRepeatSkippingInsert = () => {
     if (
       last?.view === view &&
       last.text === text &&
-      doc.eq(last.doc) &&
-      selection.eq(last.selection)
+      doc === last.doc &&
+      selection === last.selection
     ) {
       return false;
     }

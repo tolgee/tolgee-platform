@@ -84,6 +84,18 @@ describe('createRepeatSkippingInsert', () => {
     expect(view.state.doc.toString()).toBe('XHelloX');
   });
 
+  it('inserts again after the cursor moves away and back', () => {
+    const view = createView('Hello', { anchor: 5 });
+    const insert = createRepeatSkippingInsert();
+
+    insert(view, 'X');
+    moveCursor(view, 0);
+    moveCursor(view, 6);
+
+    expect(insert(view, 'X')).toBe(true);
+    expect(view.state.doc.toString()).toBe('HelloXX');
+  });
+
   it('inserts again after typing', () => {
     const view = createView('Hello', { anchor: 5 });
     const insert = createRepeatSkippingInsert();
