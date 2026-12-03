@@ -1,4 +1,5 @@
 import { gcy, visitProjectDeveloperGit } from '../../common/shared';
+import { E2GitConnectDialog } from './E2GitConnectDialog';
 import { E2GitRepositoryCard } from './E2GitRepositoryCard';
 
 export class E2GitView {
@@ -13,6 +14,11 @@ export class E2GitView {
 
   repositoryCard(name: string): E2GitRepositoryCard {
     return new E2GitRepositoryCard(name);
+  }
+
+  openConnectAnotherDialog(): E2GitConnectDialog {
+    gcy('git-connect-another-button').click();
+    return new E2GitConnectDialog();
   }
 
   shouldOfferAnotherRepository() {
