@@ -3,6 +3,7 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.gitIntegration.GitPushSchedule
 
 class GitIntegrationTestData : BaseTestData() {
   val organizationBuilder = userAccountBuilder.defaultOrganizationBuilder
@@ -97,6 +98,10 @@ class GitIntegrationTestData : BaseTestData() {
     connection.addBranch {
       gitBranch = "main"
     }
+
+  fun setSchedule(schedule: GitPushSchedule) {
+    connection.self.pushSchedule = schedule
+  }
 
   fun addLanguageWithPathInTag() {
     projectBuilder.addLanguage {
