@@ -16,7 +16,7 @@ class SortSlackMessageAttachmentsTest {
   fun `sorts without hiding anything when the attachments fit the limit`() {
     val languages = languageAttachments(MAX_SLACK_MESSAGE_ATTACHMENTS - 1).reversed()
 
-    val result = sortAndLimit(languages + button)
+    val result = sortAndLimit(languages)
 
     result.assert.hasSize(MAX_SLACK_MESSAGE_ATTACHMENTS)
     result.assert.doesNotContain(hiddenLanguages)
@@ -25,18 +25,18 @@ class SortSlackMessageAttachmentsTest {
   }
 
   @Test
-  fun `hides the last languages and reports their count when over the limit`() {
-    val languages = languageAttachments(MAX_SLACK_MESSAGE_ATTACHMENTS)
+  fun `keeps the languages closest to the start of the input when over the limit`() {
+    val languages = languageAttachments(MAX_SLACK_MESSAGE_ATTACHMENTS).reversed()
 
     var reportedCount: Int? = null
     val result =
-      sortAndLimitSlackMessageAttachments(languages + button) {
+      sortAndLimitSlackMessageAttachments(languages, button) {
         reportedCount = it
         hiddenLanguages
       }
 
     result.assert.hasSize(MAX_SLACK_MESSAGE_ATTACHMENTS)
-    result.dropLast(2).assert.isEqualTo(languages.take(MAX_SLACK_MESSAGE_ATTACHMENTS - 2))
+    result.dropLast(2).assert.isEqualTo(languages.take(MAX_SLACK_MESSAGE_ATTACHMENTS - 2).reversed())
     result[result.lastIndex - 1].assert.isEqualTo(hiddenLanguages)
     result.last().assert.isEqualTo(button)
     reportedCount.assert.isEqualTo(2)
@@ -47,14 +47,14 @@ class SortSlackMessageAttachmentsTest {
     val languages = languageAttachments(MAX_SLACK_MESSAGE_ATTACHMENTS)
     val base = attachment("*Zulu* (base)")
 
-    val result = sortAndLimit(languages + base + button)
+    val result = sortAndLimit(languages + base)
 
     result.assert.hasSize(MAX_SLACK_MESSAGE_ATTACHMENTS)
     result.first().assert.isEqualTo(base)
   }
 
-  private fun sortAndLimit(attachments: List<Attachment>) =
-    sortAndLimitSlackMessageAttachments(attachments) { hiddenLanguages }
+  private fun sortAndLimit(languageAttachments: List<Attachment>) =
+    sortAndLimitSlackMessageAttachments(languageAttachments, button) { hiddenLanguages }
 
   private fun languageAttachments(count: Int) = (1..count).map { attachment("*Language %03d*".format(it)) }
 

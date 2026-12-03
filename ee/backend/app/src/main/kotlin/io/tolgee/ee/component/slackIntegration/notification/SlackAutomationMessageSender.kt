@@ -107,26 +107,22 @@ class SlackAutomationMessageSender(
 
     val languagesToAdd = existingLanguages - newLanguages
 
-    val additionalAttachments: MutableList<Attachment> = mutableListOf()
-
-    languagesToAdd.forEach { lang ->
-      val authorContext = savedMsg.info.find { it.languageTag == lang }?.authorContext
-
-      val attachment = createAttachmentForLanguage(context, lang, message.keyId, authorContext)
-      attachment?.let {
-        additionalAttachments.add(it)
+    val messageLanguageAttachments = message.attachments.dropLast(1)
+    val savedOnlyLanguageAttachments =
+      languagesToAdd.mapNotNull { lang ->
+        val authorContext = savedMsg.info.find { it.languageTag == lang }?.authorContext
+        createAttachmentForLanguage(context, lang, message.keyId, authorContext)
       }
-    }
+    val buttonAttachment = message.attachments.last()
 
-    // the changed languages go first, so they stay visible if not all languages fit into the message
-    val updatedAttachments = message.attachments.dropLast(1) + additionalAttachments + message.attachments.last()
+    val attachmentsByPriority = messageLanguageAttachments + savedOnlyLanguageAttachments + buttonAttachment
     val updatedLanguages = message.languageTags + languagesToAdd
     val authorContextMap = savedMsg.info.associate { it.languageTag to it.authorContext }
     val updatedMessageDto =
       message.copy(
         attachments =
           addAuthorContextToAttachments(
-            updatedAttachments.toMutableList(),
+            attachmentsByPriority.toMutableList(),
             authorContextMap,
             context.slackConfig,
           ),
@@ -218,7 +214,11 @@ class SlackAutomationMessageSender(
   }
 
   private fun prepareAttachments(messageDto: SlackMessageDto): List<Attachment> =
-    sortAndLimitSlackMessageAttachments(messageDto.attachments, blocksProvider::getHiddenLanguagesAttachment)
+    sortAndLimitSlackMessageAttachments(
+      languageAttachmentsByPriority = messageDto.attachments.dropLast(1),
+      buttonAttachment = messageDto.attachments.last(),
+      createHiddenLanguagesAttachment = blocksProvider::getHiddenLanguagesAttachment,
+    )
 
   private fun createContext(
     slackConfig: SlackConfig,

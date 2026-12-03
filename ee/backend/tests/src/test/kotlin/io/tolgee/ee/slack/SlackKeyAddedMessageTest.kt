@@ -45,6 +45,7 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
   @BeforeEach
   fun setup() {
     testData = SlackTestData()
+    mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
   }
 
   @AfterEach
@@ -53,15 +54,9 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
     testDataService.cleanTestData(testData.root)
   }
 
-  private fun saveTestData() {
-    testDataService.saveTestData(testData.root)
-    mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
-    loginAsUser(testData.user.username)
-  }
-
   @Test
   fun `sends each translation once in the new key message`() {
-    saveTestData()
+    saveTestDataAndLogIn()
     performAuthPost(
       "/v2/projects/${testData.projectBuilder.self.id}/keys/create",
       mapOf(
@@ -79,7 +74,7 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `lists each language once when the base translation changes`() {
-    saveTestData()
+    saveTestDataAndLogIn()
     performAuthPut(
       "/v2/projects/${testData.projectBuilder.self.id}/translations",
       mapOf("key" to testData.keyWithAllLanguages.name, "translations" to mapOf("en" to "Home")),
@@ -93,15 +88,15 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `keeps the new key message within the Slack attachment limit`() {
-    testData.add100Languages()
-    saveTestData()
+    testData.addLanguagesOverSlackAttachmentLimit()
+    saveTestDataAndLogIn()
     val languageTags = projectLanguageTags()
 
     val keyId = createKeyInAllLanguages(languageTags)
 
     waitForNotThrowing(timeout = 10_000) {
       val attachments = mockedSlackClient.chatPostMessageRequests.single().attachments
-      attachments.assertFitsAttachmentLimit(hiddenCount = 5)
+      attachments.assertTruncatedToAttachmentLimit(hiddenCount = languageTags.size - SHOWN_LANGUAGES_OVER_LIMIT)
       val savedMessage = slackMessageService.find(keyId, testData.slackConfig.id).single()
       savedMessage.languageTags.assert.containsAll(languageTags)
     }
@@ -109,26 +104,30 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   @Test
   fun `keeps the changed language visible when updating a message over the Slack attachment limit`() {
-    testData.add100Languages()
-    saveTestData()
+    testData.addLanguagesOverSlackAttachmentLimit()
+    saveTestDataAndLogIn()
     val languageTags = projectLanguageTags()
     val keyId = createKeyInAllLanguages(languageTags)
     waitForNotThrowing(timeout = 10_000) {
       slackMessageService.find(keyId, testData.slackConfig.id).assert.hasSize(1)
     }
 
-    // sorted by name, this language would not fit into the message
-    val lastLanguageTag = languageTags.last()
+    val changedLanguageTag = languageTags.last()
     performAuthPut(
       "/v2/projects/${testData.projectBuilder.self.id}/translations",
-      mapOf("key" to KEY_IN_ALL_LANGUAGES, "translations" to mapOf(lastLanguageTag to "Changed text")),
+      mapOf("key" to KEY_IN_ALL_LANGUAGES, "translations" to mapOf(changedLanguageTag to "Changed text")),
     ).andIsOk
 
     waitForNotThrowing(timeout = 10_000) {
       val attachments = mockedSlackClient.chatUpdateRequests.single().attachments
-      attachments.assertFitsAttachmentLimit(hiddenCount = 5)
+      attachments.assertTruncatedToAttachmentLimit(hiddenCount = languageTags.size - SHOWN_LANGUAGES_OVER_LIMIT)
       attachments.map { it.blocks.toString() }.assert.anyMatch { it.contains("Changed text") }
     }
+  }
+
+  private fun saveTestDataAndLogIn() {
+    testDataService.saveTestData(testData.root)
+    loginAsUser(testData.user.username)
   }
 
   private fun projectLanguageTags() =
@@ -146,11 +145,11 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
     return keyService.get(testData.projectBuilder.self.id, KEY_IN_ALL_LANGUAGES, null).id
   }
 
-  private fun List<Attachment>.assertFitsAttachmentLimit(hiddenCount: Int) {
+  private fun List<Attachment>.assertTruncatedToAttachmentLimit(hiddenCount: Int) {
     assert.hasSize(MAX_SLACK_MESSAGE_ATTACHMENTS)
     val blocks = map { it.blocks.toString() }
     blocks.first().assert.contains("(base)")
-    blocks[blocks.lastIndex - 1].assert.contains("$hiddenCount more")
+    blocks[blocks.lastIndex - 1].assert.contains("and $hiddenCount more")
     last().blocks.assert.hasOnlyElementsOfType(ActionsBlock::class.java)
   }
 
@@ -164,5 +163,7 @@ class SlackKeyAddedMessageTest : ProjectAuthControllerTest() {
 
   companion object {
     private const val KEY_IN_ALL_LANGUAGES = "keyInAllLanguages"
+    private const val BUTTON_AND_HIDDEN_NOTE = 2
+    private const val SHOWN_LANGUAGES_OVER_LIMIT = MAX_SLACK_MESSAGE_ATTACHMENTS - BUTTON_AND_HIDDEN_NOTE
   }
 }
