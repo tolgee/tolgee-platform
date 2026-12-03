@@ -2,10 +2,12 @@ package io.tolgee.ee.api.v2.controllers.gitIntegration
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.component.SchedulingManager
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -14,6 +16,7 @@ import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
@@ -24,7 +27,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
+import java.util.Date
 
 @Import(InMemoryGitProvider.Configuration::class)
 class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/projects/") {
@@ -39,6 +44,10 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Autowired
   private lateinit var provider: InMemoryGitProvider
+
+  /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
+  @MockitoBean
+  private lateinit var changeListener: GitChangeListener
 
   lateinit var testData: GitIntegrationTestData
 
@@ -56,10 +65,13 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     configureGitHubApp("set")
     provider.reset()
     provider.seedBranch("tolgee/app", "main", mapOf("README.md" to "readme"))
+    // A connected branch is due at once; the real checker must not push it behind the test's back.
+    SchedulingManager.cancelAll()
   }
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
     enabledFeaturesProvider.forceEnabled = null
     configureGitHubApp(null)
@@ -161,6 +173,49 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       .files["locales/en.json"]
       .assert
       .contains("\"cart.items\": \"Items\"")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connects with the default rhythm and schedules the first push`() {
+    val now = Date()
+    setForcedDate(now)
+    var branchId = 0L
+    create(repositoryId = 1002).andIsOk.andAssertThatJson {
+      node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
+    }
+
+    executeInNewTransaction {
+      val mapping = branchMappingRepository.findById(branchId).get()
+      mapping.connection.pushSchedule.assert
+        .isEqualTo(GitPushSchedule.QUIET)
+      mapping.nextPushAt!!
+        .time.assert
+        .isEqualTo(now.time)
+      mapping.pendingSince.assert.isNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connects manually without scheduling`() {
+    var branchId = 0L
+    performProjectAuthPost(base, request(repositoryId = 1002) + mapOf("pushSchedule" to "MANUAL"))
+      .andIsOk
+      .andAssertThatJson { node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() }) }
+
+    executeInNewTransaction {
+      val mapping = branchMappingRepository.findById(branchId).get()
+      mapping.connection.pushSchedule.assert
+        .isEqualTo(GitPushSchedule.MANUAL)
+      mapping.nextPushAt.assert.isNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `refuses an unknown rhythm`() {
+    performProjectAuthPost(base, request(repositoryId = 1002) + mapOf("pushSchedule" to "WEEKLY")).andIsBadRequest
   }
 
   @Test
