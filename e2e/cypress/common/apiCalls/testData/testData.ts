@@ -99,6 +99,10 @@ export const webhooksTestData = generateTestDataObject('webhooks');
 
 export const gitIntegrationTestData = generateTestDataObject('git-integration');
 
+export const gitIntegrationStatesTestData = generateTestDataObject(
+  'git-integration-states'
+);
+
 export const contentDeliveryBranchingTestData = generateTestDataObject(
   'content-delivery-branching'
 );
