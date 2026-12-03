@@ -2,6 +2,7 @@ package io.tolgee.dtos.request
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.formats.ExportFormat
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 
@@ -28,6 +29,9 @@ class GitRepositoryConnectionRequest {
   var fileStructureTemplate: String = ""
 
   var format: ExportFormat = ExportFormat.JSON
+
+  @Schema(description = "When Tolgee pushes changes by itself.")
+  var pushSchedule: GitPushSchedule = GitPushSchedule.QUIET
 
   var structureDelimiter: Char? = '.'
 
