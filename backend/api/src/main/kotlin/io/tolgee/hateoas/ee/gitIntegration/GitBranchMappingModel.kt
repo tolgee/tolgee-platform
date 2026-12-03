@@ -1,5 +1,6 @@
 package io.tolgee.hateoas.ee.gitIntegration
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.constants.Message
 import org.springframework.hateoas.RepresentationModel
@@ -19,5 +20,10 @@ class GitBranchMappingModel(
   val lastError: Message?,
   @Schema(description = "A detail of the failure, for example the path of the file or the provider's message")
   val lastErrorDetail: String?,
+  @Schema(description = "When Tolgee pushes this branch by itself, or null when no push is planned")
+  val nextPushAt: Long?,
+  @Schema(description = "Whether translation data changed since the last push")
+  @get:JsonProperty("hasPendingChanges")
+  val hasPendingChanges: Boolean,
 ) : RepresentationModel<GitBranchMappingModel>(),
   Serializable
