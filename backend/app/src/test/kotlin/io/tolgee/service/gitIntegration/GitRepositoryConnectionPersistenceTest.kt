@@ -4,6 +4,7 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitAvailableRepositoryRepository
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import java.util.Date
 
 @SpringBootTest
 class GitRepositoryConnectionPersistenceTest : AbstractSpringTest() {
@@ -63,6 +65,15 @@ class GitRepositoryConnectionPersistenceTest : AbstractSpringTest() {
         .branch.assert
         .isNull()
     }
+  }
+
+  @Test
+  fun `a connection made without a rhythm pushes only manually`() {
+    connectionRepository
+      .findById(testData.connection.self.id)
+      .get()
+      .pushSchedule.assert
+      .isEqualTo(GitPushSchedule.MANUAL)
   }
 
   @Test
