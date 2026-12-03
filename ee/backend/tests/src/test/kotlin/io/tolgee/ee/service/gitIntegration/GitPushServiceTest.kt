@@ -6,6 +6,8 @@ import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
@@ -14,6 +16,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Duration
+import java.util.Date
 
 @SpringBootTest
 @Import(InMemoryGitProvider.Configuration::class)
@@ -23,6 +28,12 @@ class GitPushServiceTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var provider: InMemoryGitProvider
+
+  @Autowired
+  lateinit var branchMappingRepository: GitBranchMappingRepository
+
+  @Autowired
+  lateinit var connectionService: GitRepositoryConnectionService
 
   lateinit var testData: GitIntegrationTestData
 
@@ -39,6 +50,7 @@ class GitPushServiceTest : AbstractSpringTest() {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
 
@@ -250,7 +262,187 @@ class GitPushServiceTest : AbstractSpringTest() {
     provider.pullRequests.assert.isEmpty()
   }
 
+  @Test
+  fun `nothing to change closes the open pull request`() {
+    val first = push()
+    provider.seedBranch(repository, "main", provider.tip(repository, headBranch)!!.files)
+
+    val second = push()
+
+    provider.pullRequests
+      .single { it.number == first.pullRequestNumber }
+      .open.assert
+      .isFalse()
+    second.pullRequestNumber.assert.isNull()
+    second.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `a push with the same files leaves the open pull request alone`() {
+    setForcedDate(Date())
+    val first = push()
+    val tip = provider.tip(repository, headBranch)!!.sha
+    currentDateProvider.move(Duration.ofMinutes(5))
+
+    val second = push()
+
+    provider
+      .tip(repository, headBranch)!!
+      .sha.assert
+      .isEqualTo(tip)
+    second.lastPushedAt!!
+      .time.assert
+      .isEqualTo(first.lastPushedAt!!.time)
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    second.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `a moved target branch rebuilds the pull request`() {
+    push()
+    val oldTip = provider.tip(repository, headBranch)!!.sha
+    val newMain = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+
+    push()
+
+    val head = provider.tip(repository, headBranch)!!
+    head.sha.assert.isNotEqualTo(oldTip)
+    head.parent.assert.isEqualTo(newMain.sha)
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  fun `a deleted Tolgee branch is created again`() {
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+    provider.deleteBranch(repository, headBranch)
+    setEnglish("hello", "Hello again")
+
+    push()
+
+    provider.tip(repository, headBranch).assert.isNotNull()
+    provider.pullRequests
+      .filter { it.open }
+      .assert
+      .hasSize(1)
+  }
+
+  @Test
+  fun `a failure counts the attempt and schedules the retry`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val now = Date()
+    setForcedDate(now)
+
+    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    val first = push()
+    first.failedAttempts.assert.isEqualTo(1)
+    first.lastFailedAt!!
+      .time.assert
+      .isEqualTo(now.time)
+    first.nextPushAt!!
+      .time.assert
+      .isEqualTo(now.time + Duration.ofMinutes(5).toMillis())
+
+    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    val second = push()
+    second.failedAttempts.assert.isEqualTo(2)
+    second.nextPushAt!!
+      .time.assert
+      .isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
+
+    val third = push()
+    third.failedAttempts.assert.isEqualTo(0)
+    third.lastFailedAt.assert.isNull()
+    third.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a manual branch is not scheduled after a failure`() {
+    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+
+    val mapping = push()
+
+    mapping.failedAttempts.assert.isEqualTo(1)
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a success clears what waits`() {
+    val now = Date()
+    updateMapping {
+      it.pendingSince = now
+      it.lastChangeAt = now
+      it.nextPushAt = now
+    }
+
+    val mapping = push()
+
+    mapping.pendingSince.assert.isNull()
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a change during the push stays scheduled`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val now = Date()
+    setForcedDate(now)
+    val before = Date(now.time - Duration.ofMinutes(10).toMillis())
+    val during = Date(now.time + 1000)
+    updateMapping {
+      it.pendingSince = before
+      it.lastChangeAt = before
+    }
+    provider.beforeCommit = { updateMapping { it.lastChangeAt = during } }
+
+    val mapping = push()
+
+    mapping.lastError.assert.isNull()
+    mapping.pendingSince!!
+      .time.assert
+      .isEqualTo(during.time)
+    mapping.nextPushAt!!
+      .time.assert
+      .isEqualTo(during.time + Duration.ofMinutes(15).toMillis())
+  }
+
+  @Test
+  fun `a branch disconnected during the push is not an error`() {
+    val mappingId = testData.branchMapping.self.id
+    provider.beforeCommit = {
+      connectionService.delete(testData.project.id, testData.connection.self.id)
+    }
+
+    gitPushService.pushLocked(mappingId)
+
+    branchMappingRepository.existsById(mappingId).assert.isFalse()
+    gitPushService.pushLocked(mappingId).assert.isFalse()
+  }
+
+  @Test
+  fun `no database transaction is open while the provider is called`() {
+    var transactionOpen: Boolean? = null
+    provider.beforeCommit = { transactionOpen = TransactionSynchronizationManager.isActualTransactionActive() }
+
+    push()
+
+    transactionOpen.assert.isEqualTo(false)
+  }
+
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
+
+  private fun saveTestData(change: GitIntegrationTestData.() -> Unit) {
+    testDataService.cleanTestData(testData.root)
+    testData = GitIntegrationTestData().apply(change)
+    testDataService.saveTestData(testData.root)
+  }
+
+  private fun updateMapping(change: (GitBranchMapping) -> Unit) {
+    executeInNewTransaction(platformTransactionManager) {
+      val mapping = branchMappingRepository.findById(testData.branchMapping.self.id).get()
+      change(mapping)
+      branchMappingRepository.save(mapping)
+    }
+  }
 
   private fun setEnglish(
     keyName: String,
