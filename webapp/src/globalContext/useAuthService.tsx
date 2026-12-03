@@ -22,7 +22,19 @@ type LoginRequest = components['schemas']['LoginRequest'];
 type JwtAuthenticationResponse =
   components['schemas']['JwtAuthenticationResponse'];
 type SignUpDto = components['schemas']['SignUpDto'];
-type SuperTokenAction = { onCancel: () => void; onSuccess: () => void };
+type SuperTokenAction = {
+  onCancel: () => void;
+  /**
+   * Resolves to true when the operation retried with the super token went through.
+   */
+  onSuccess: () => Promise<boolean>;
+};
+
+export type PasskeyPromptTrigger = 'SIGN_IN' | 'STEP_UP';
+export type PasskeyPromptEvent = {
+  trigger: PasskeyPromptTrigger;
+  userId: number | undefined;
+};
 
 export const INVITATION_CODE_STORAGE_KEY = 'invitationCode';
 export const INVITATION_EMAIL_STORAGE_KEY = 'invitationEmail';
@@ -105,6 +117,8 @@ export const useAuthService = (
     []
   );
   const [userId, setUserId] = useState<number>();
+  const [passkeyPromptEvent, setPasskeyPromptEvent] =
+    useState<PasskeyPromptEvent>();
   const [invitationCode, _setInvitationCode, getInvitationCode] =
     useLocalStorageState({
       initial: undefined,
@@ -250,6 +264,7 @@ export const useAuthService = (
     allowRegistration,
     invitationCode,
     invitationEmail,
+    passkeyPromptEvent,
   };
 
   async function loginRedirectSso(domain: string) {
@@ -274,7 +289,14 @@ export const useAuthService = (
           },
         }
       );
+      const invitationInPlay = Boolean(getInvitationCode());
       await handleAfterLogin(response!);
+      if (!invitationInPlay) {
+        setPasskeyPromptEvent({
+          trigger: 'SIGN_IN',
+          userId: tokenService.getUserId(response!.accessToken),
+        });
+      }
     },
     async loginWithPasskey(request: PasskeyAssertion) {
       const response = await passkeyLoginLoadable.mutateAsync(
@@ -371,6 +393,7 @@ export const useAuthService = (
       }
     },
     logout() {
+      setPasskeyPromptEvent(undefined);
       return setJwtToken(undefined);
     },
     waitForSuperToken(afterAction: SuperTokenAction) {
@@ -383,10 +406,26 @@ export const useAuthService = (
       superTokenAfter?.forEach(({ onCancel }) => onCancel());
       setSuperTokenAfter([]);
     },
-    async superTokenRequestSuccess(token: string) {
+    async superTokenRequestSuccess(
+      token: string,
+      { confirmedWithPassword = false } = {}
+    ) {
       setJwtToken(token);
-      superTokenAfter?.forEach(({ onSuccess }) => onSuccess());
+      const retried = superTokenAfter.map(({ onSuccess }) => onSuccess());
       setSuperTokenAfter([]);
+      if (!confirmedWithPassword) {
+        return;
+      }
+      const wentThrough = await Promise.all(retried);
+      if (wentThrough.length > 0 && wentThrough.every(Boolean)) {
+        setPasskeyPromptEvent({
+          trigger: 'STEP_UP',
+          userId: tokenService.getUserId(token),
+        });
+      }
+    },
+    consumePasskeyPromptEvent() {
+      setPasskeyPromptEvent(undefined);
     },
     debugCustomerAccount(customerJwt: string) {
       setJwtToken(customerJwt);

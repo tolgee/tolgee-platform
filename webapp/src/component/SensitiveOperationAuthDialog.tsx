@@ -99,7 +99,9 @@ export const SensitiveOperationAuthDialog = () => {
                 { content: { 'application/json': values } },
                 {
                   onSuccess(res) {
-                    superTokenRequestSuccess(res.accessToken!);
+                    superTokenRequestSuccess(res.accessToken!, {
+                      confirmedWithPassword: true,
+                    });
                   },
                 }
               );
