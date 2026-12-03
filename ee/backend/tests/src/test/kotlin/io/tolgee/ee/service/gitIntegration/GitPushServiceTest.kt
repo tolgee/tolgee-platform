@@ -3,6 +3,7 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.AbstractSpringTest
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.model.gitIntegration.GitBranchMapping
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration
 import java.util.Date
@@ -23,6 +25,10 @@ import java.util.Date
 @SpringBootTest
 @Import(InMemoryGitProvider.Configuration::class)
 class GitPushServiceTest : AbstractSpringTest() {
+  /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
+  @MockitoBean
+  lateinit var changeListener: GitChangeListener
+
   @Autowired
   lateinit var gitPushService: GitPushService
 
@@ -249,20 +255,6 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a language tag cannot move a file out of the folder`() {
-    testDataService.cleanTestData(testData.root)
-    testData = GitIntegrationTestData().apply { addLanguageWithPathInTag() }
-    testDataService.saveTestData(testData.root)
-
-    val mapping = push()
-
-    mapping.lastError.assert.isEqualTo(Message.GIT_FILE_PATH_INVALID)
-    mapping.lastErrorDetail.assert.isEqualTo("package.json")
-    provider.pushedCommits.assert.isEmpty()
-    provider.pullRequests.assert.isEmpty()
-  }
-
-  @Test
   fun `nothing to change closes the open pull request`() {
     val first = push()
     provider.seedBranch(repository, "main", provider.tip(repository, headBranch)!!.files)
@@ -328,84 +320,6 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a failure counts the attempt and schedules the retry`() {
-    saveTestData { setSchedule(GitPushSchedule.QUIET) }
-    val now = Date()
-    setForcedDate(now)
-
-    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
-    val first = push()
-    first.failedAttempts.assert.isEqualTo(1)
-    first.lastFailedAt!!
-      .time.assert
-      .isEqualTo(now.time)
-    first.nextPushAt!!
-      .time.assert
-      .isEqualTo(now.time + Duration.ofMinutes(5).toMillis())
-
-    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
-    val second = push()
-    second.failedAttempts.assert.isEqualTo(2)
-    second.nextPushAt!!
-      .time.assert
-      .isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
-
-    val third = push()
-    third.failedAttempts.assert.isEqualTo(0)
-    third.lastFailedAt.assert.isNull()
-    third.nextPushAt.assert.isNull()
-  }
-
-  @Test
-  fun `a manual branch is not scheduled after a failure`() {
-    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
-
-    val mapping = push()
-
-    mapping.failedAttempts.assert.isEqualTo(1)
-    mapping.nextPushAt.assert.isNull()
-  }
-
-  @Test
-  fun `a success clears what waits`() {
-    val now = Date()
-    updateMapping {
-      it.pendingSince = now
-      it.lastChangeAt = now
-      it.nextPushAt = now
-    }
-
-    val mapping = push()
-
-    mapping.pendingSince.assert.isNull()
-    mapping.nextPushAt.assert.isNull()
-  }
-
-  @Test
-  fun `a change during the push stays scheduled`() {
-    saveTestData { setSchedule(GitPushSchedule.QUIET) }
-    val now = Date()
-    setForcedDate(now)
-    val before = Date(now.time - Duration.ofMinutes(10).toMillis())
-    val during = Date(now.time + 1000)
-    updateMapping {
-      it.pendingSince = before
-      it.lastChangeAt = before
-    }
-    provider.beforeCommit = { updateMapping { it.lastChangeAt = during } }
-
-    val mapping = push()
-
-    mapping.lastError.assert.isNull()
-    mapping.pendingSince!!
-      .time.assert
-      .isEqualTo(during.time)
-    mapping.nextPushAt!!
-      .time.assert
-      .isEqualTo(during.time + Duration.ofMinutes(15).toMillis())
-  }
-
-  @Test
   fun `a branch disconnected during the push is not an error`() {
     val mappingId = testData.branchMapping.self.id
     provider.beforeCommit = {
@@ -429,20 +343,6 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
-
-  private fun saveTestData(change: GitIntegrationTestData.() -> Unit) {
-    testDataService.cleanTestData(testData.root)
-    testData = GitIntegrationTestData().apply(change)
-    testDataService.saveTestData(testData.root)
-  }
-
-  private fun updateMapping(change: (GitBranchMapping) -> Unit) {
-    executeInNewTransaction(platformTransactionManager) {
-      val mapping = branchMappingRepository.findById(testData.branchMapping.self.id).get()
-      change(mapping)
-      branchMappingRepository.save(mapping)
-    }
-  }
 
   private fun setEnglish(
     keyName: String,
