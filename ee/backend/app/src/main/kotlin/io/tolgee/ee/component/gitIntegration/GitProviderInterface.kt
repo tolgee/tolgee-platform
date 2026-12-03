@@ -12,6 +12,12 @@ data class GitPullRequest(
   val url: String,
 )
 
+data class GitCommitInfo(
+  val sha: String,
+  val treeSha: String,
+  val parentSha: String?,
+)
+
 /**
  * A failure at the Git provider that the user can act on. The detail is shown to users, so it
  * must never carry a token or a secret.
@@ -27,6 +33,17 @@ interface GitProviderInterface {
     repo: GitRepositoryRef,
     branch: String,
   ): String
+
+  /** Returns null when the branch does not exist. */
+  fun findBranchTip(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): String?
+
+  fun getCommit(
+    repo: GitRepositoryRef,
+    sha: String,
+  ): GitCommitInfo
 
   /** Returns null when the file does not exist at the given commit. */
   fun getFile(
@@ -68,5 +85,10 @@ interface GitProviderInterface {
     repo: GitRepositoryRef,
     number: Int,
     body: String,
+  )
+
+  fun closePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
   )
 }

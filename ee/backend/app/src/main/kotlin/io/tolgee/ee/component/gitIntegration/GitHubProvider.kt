@@ -32,9 +32,52 @@ class GitHubProvider(
     repo: GitRepositoryRef,
     branch: String,
   ): String {
-    return call(notFound = Message.GIT_BRANCH_NOT_FOUND, notFoundDetail = branch) {
-      http.json(HttpMethod.GET, repoUri(repo, "/branches/${encodePath(branch)}"), token(repo))
-    }.get("commit").get("sha").asString()
+    return findBranchTip(repo, branch) ?: throw missingBranchOrRepository(repo, branch)
+  }
+
+  override fun findBranchTip(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): String? {
+    val uri = repoUri(repo, "/branches/${encodePath(branch)}")
+    val token = token(repo)
+    try {
+      return http
+        .json(HttpMethod.GET, uri, token)
+        .get("commit")
+        .get("sha")
+        .asString()
+    } catch (e: GitHubHttpException) {
+      if (e.status == NOT_FOUND) return null
+      throw e.toProviderException()
+    }
+  }
+
+  override fun getCommit(
+    repo: GitRepositoryRef,
+    sha: String,
+  ): GitCommitInfo {
+    val commit = get(repo, repoUri(repo, "/git/commits/$sha"))
+    val parent =
+      commit
+        .get("parents")
+        .firstOrNull()
+        ?.get("sha")
+        ?.asString()
+    return GitCommitInfo(commit.get("sha").asString(), commit.get("tree").get("sha").asString(), parent)
+  }
+
+  /** A repository removed from the app's selection answers 404 for its branches too. */
+  private fun missingBranchOrRepository(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): GitProviderException {
+    try {
+      http.json(HttpMethod.GET, repoUri(repo, ""), token(repo))
+    } catch (e: GitHubHttpException) {
+      return e.toProviderException(notFound = Message.GIT_PROVIDER_ACCESS_LOST)
+    }
+    return GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
   }
 
   override fun getFile(
@@ -123,6 +166,13 @@ class GitHubProvider(
     body: String,
   ) {
     call { http.json(HttpMethod.PATCH, repoUri(repo, "/pulls/$number"), token(repo), mapOf("body" to body)) }
+  }
+
+  override fun closePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+  ) {
+    call { http.json(HttpMethod.PATCH, repoUri(repo, "/pulls/$number"), token(repo), mapOf("state" to "closed")) }
   }
 
   /** Exchanges the code GitHub sent back after the user signed in for a token of that user. */

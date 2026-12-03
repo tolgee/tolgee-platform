@@ -64,12 +64,13 @@ class GitHubProviderTest {
   }
 
   @Test
-  fun `a missing branch is reported as such`() {
+  fun `a missing branch in a reachable repository is a missing branch`() {
     expectInstallationToken()
     expect(
       HttpMethod.GET,
       "/repos/tolgee/app/branches/nope",
     ).andRespond(error(HttpStatus.NOT_FOUND, "Branch not found"))
+    expect(HttpMethod.GET, "/repos/tolgee/app").andRespond(json("""{"full_name":"tolgee/app"}"""))
 
     assertFails(Message.GIT_BRANCH_NOT_FOUND, "nope") { provider.getBranchTip(repo, "nope") }
   }
@@ -120,6 +121,53 @@ class GitHubProviderTest {
     assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "You have exceeded a secondary rate limit") {
       provider.getBranchTip(repo, "develop")
     }
+  }
+
+  @Test
+  fun `closes a pull request`() {
+    expectInstallationToken()
+    expect(HttpMethod.PATCH, "/repos/tolgee/app/pulls/7")
+      .andExpect(content().json("""{"state":"closed"}"""))
+      .andRespond(json("""{"number":7,"html_url":"https://github.com/tolgee/app/pull/7"}"""))
+
+    provider.closePullRequest(repo, 7)
+    server.verify()
+  }
+
+  @Test
+  fun `finds the tip of a branch and returns null when it is missing`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/tolgee/1/main")
+      .andRespond(json("""{"commit":{"sha":"abc"}}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/gone")
+      .andRespond(error(HttpStatus.NOT_FOUND, "Branch not found"))
+
+    assertThat(provider.findBranchTip(repo, "tolgee/1/main")).isEqualTo("abc")
+    assertThat(provider.findBranchTip(repo, "gone")).isNull()
+    server.verify()
+  }
+
+  @Test
+  fun `reads the tree and the parent of a commit`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/abc")
+      .andRespond(json("""{"sha":"abc","tree":{"sha":"tree1"},"parents":[{"sha":"parent1"}]}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/root")
+      .andRespond(json("""{"sha":"root","tree":{"sha":"tree0"},"parents":[]}"""))
+
+    assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", "tree1", "parent1"))
+    assertThat(provider.getCommit(repo, "root")).isEqualTo(GitCommitInfo("root", "tree0", null))
+  }
+
+  @Test
+  fun `a repository that cannot be reached is lost access`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(error(HttpStatus.NOT_FOUND, "Branch not found"))
+    expect(HttpMethod.GET, "/repos/tolgee/app")
+      .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertFails(Message.GIT_PROVIDER_ACCESS_LOST, "Not Found") { provider.getBranchTip(repo, "main") }
   }
 
   @Test

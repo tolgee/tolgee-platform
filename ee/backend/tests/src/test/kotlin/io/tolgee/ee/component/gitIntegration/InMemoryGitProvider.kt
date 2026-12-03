@@ -31,7 +31,13 @@ class InMemoryGitProvider : GitProviderInterface {
 
   /** Commits made through [commitFiles], which is what Tolgee uses; seeding does not count. */
   val pushedCommits = mutableListOf<Commit>()
-  var failNextCall: GitProviderException? = null
+  var failNextCall: RuntimeException? = null
+
+  /** Every call for these repositories fails with lost access. */
+  val unreachableRepositories = mutableSetOf<String>()
+
+  /** Runs inside [commitFiles], while a push is talking to the provider. */
+  var beforeCommit: (() -> Unit)? = null
 
   private val branches = mutableMapOf<String, String>()
   private var counter = 0
@@ -42,6 +48,8 @@ class InMemoryGitProvider : GitProviderInterface {
     pushedCommits.clear()
     branches.clear()
     failNextCall = null
+    unreachableRepositories.clear()
+    beforeCommit = null
     counter = 0
   }
 
@@ -61,6 +69,13 @@ class InMemoryGitProvider : GitProviderInterface {
     branch: String,
   ): Commit? = branches[key(repository, branch)]?.let { commits.getValue(it) }
 
+  fun deleteBranch(
+    repository: String,
+    branch: String,
+  ) {
+    branches.remove(key(repository, branch))
+  }
+
   fun merge(
     repository: String,
     number: Int,
@@ -75,8 +90,25 @@ class InMemoryGitProvider : GitProviderInterface {
     repo: GitRepositoryRef,
     branch: String,
   ): String {
-    failIfAsked()
+    failIfAsked(repo)
     return branches[key(repo.fullName, branch)] ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
+  }
+
+  override fun findBranchTip(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): String? {
+    failIfAsked(repo)
+    return branches[key(repo.fullName, branch)]
+  }
+
+  override fun getCommit(
+    repo: GitRepositoryRef,
+    sha: String,
+  ): GitCommitInfo {
+    failIfAsked(repo)
+    val commit = commits.getValue(sha)
+    return GitCommitInfo(commit.sha, "tree${commit.files.hashCode()}", commit.parent)
   }
 
   override fun getFile(
@@ -84,7 +116,7 @@ class InMemoryGitProvider : GitProviderInterface {
     path: String,
     ref: String,
   ): String? {
-    failIfAsked()
+    failIfAsked(repo)
     return commits.getValue(ref).files[path]
   }
 
@@ -94,7 +126,8 @@ class InMemoryGitProvider : GitProviderInterface {
     files: Map<String, String>,
     message: String,
   ): String {
-    failIfAsked()
+    failIfAsked(repo)
+    beforeCommit?.invoke()
     val commit = newCommit(parentSha, commits.getValue(parentSha).files + files, message)
     pushedCommits.add(commit)
     return commit.sha
@@ -105,7 +138,7 @@ class InMemoryGitProvider : GitProviderInterface {
     branch: String,
     sha: String,
   ) {
-    failIfAsked()
+    failIfAsked(repo)
     branches[key(repo.fullName, branch)] = sha
   }
 
@@ -114,7 +147,7 @@ class InMemoryGitProvider : GitProviderInterface {
     head: String,
     base: String,
   ): GitPullRequest? {
-    failIfAsked()
+    failIfAsked(repo)
     return pullRequests.find { it.open && it.head == head && it.base == base }?.toResult()
   }
 
@@ -125,7 +158,7 @@ class InMemoryGitProvider : GitProviderInterface {
     title: String,
     body: String,
   ): GitPullRequest {
-    failIfAsked()
+    failIfAsked(repo)
     val pullRequest = PullRequest(pullRequests.size + 1, head, base, title, body)
     pullRequests.add(pullRequest)
     return pullRequest.toResult()
@@ -136,8 +169,16 @@ class InMemoryGitProvider : GitProviderInterface {
     number: Int,
     body: String,
   ) {
-    failIfAsked()
+    failIfAsked(repo)
     pullRequests.single { it.number == number }.body = body
+  }
+
+  override fun closePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+  ) {
+    failIfAsked(repo)
+    pullRequests.single { it.number == number }.open = false
   }
 
   private fun PullRequest.toResult() = GitPullRequest(number, "https://git.example/pull/$number")
@@ -152,7 +193,10 @@ class InMemoryGitProvider : GitProviderInterface {
     return commit
   }
 
-  private fun failIfAsked() {
+  private fun failIfAsked(repo: GitRepositoryRef) {
+    if (repo.fullName in unreachableRepositories) {
+      throw GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, "Not Found")
+    }
     val failure = failNextCall ?: return
     failNextCall = null
     throw failure
