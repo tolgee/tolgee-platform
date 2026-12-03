@@ -31,6 +31,11 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
 import { useGoToGitHub } from './gitConnect';
 import { GIT_FORMATS } from './gitFormats';
+import {
+  GIT_SCHEDULES,
+  GitPushSchedule,
+  GitScheduleLabel,
+} from './gitSchedule';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 
@@ -39,6 +44,7 @@ type Values = {
   gitBranch: string;
   fileStructureTemplate: string;
   format: string;
+  pushSchedule: GitPushSchedule;
   commitMessage: string;
 };
 
@@ -158,6 +164,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
             gitBranch: first.defaultBranch,
             fileStructureTemplate: '',
             format: 'generic_structured_json',
+            pushSchedule: 'QUIET',
             commitMessage: 'i18n: update translations',
           }}
           validationSchema={Validation.GIT_CONNECT_FORM(t)}
@@ -173,6 +180,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
                     gitBranch: values.gitBranch,
                     fileStructureTemplate: values.fileStructureTemplate,
                     commitMessage: values.commitMessage,
+                    pushSchedule: values.pushSchedule,
                     format: format.format,
                     structureDelimiter: format.defaultStructureDelimiter ?? '',
                   },
@@ -388,7 +396,24 @@ const ConnectFields = ({
         </StyledFiles>
       </StyledWide>
 
-      <StyledWide sx={{ mt: -1 }}>
+      <Select
+        name="pushSchedule"
+        label={t('git_connect_schedule', 'Push changes')}
+        minHeight={false}
+        data-cy="git-connect-schedule-select"
+      >
+        {GIT_SCHEDULES.map((schedule) => (
+          <MenuItem
+            key={schedule}
+            value={schedule}
+            data-cy="git-connect-schedule-item"
+          >
+            <GitScheduleLabel schedule={schedule} />
+          </MenuItem>
+        ))}
+      </Select>
+
+      <StyledWide>
         <StyledAdvancedHeader
           onClick={() => setAdvancedOpen(!advancedOpen)}
           data-cy="git-connect-advanced-toggle"

@@ -8,7 +8,11 @@ import { useUrlSearch } from 'tg.hooks/useUrlSearch';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { messageService } from 'tg.service/MessageService';
 
-import { GIT_CONNECT_PROJECT_KEY } from './gitConnect';
+import {
+  GIT_CONNECT_INTENT_KEY,
+  GIT_CONNECT_INTENT_RECONNECT,
+  GIT_CONNECT_PROJECT_KEY,
+} from './gitConnect';
 
 export const GIT_CONNECT_OPEN_PARAM = 'connect';
 
@@ -28,6 +32,10 @@ export const GitHubCallbackHandler = () => {
       return;
     }
     const gitTab = LINKS.PROJECT_GIT.build({ [PARAMS.PROJECT_ID]: projectId });
+    const isReconnect =
+      localStorage.getItem(GIT_CONNECT_INTENT_KEY) ===
+      GIT_CONNECT_INTENT_RECONNECT;
+    localStorage.removeItem(GIT_CONNECT_INTENT_KEY);
     const { code, state } = search;
 
     if (typeof code !== 'string' || typeof state !== 'string') {
@@ -50,6 +58,10 @@ export const GitHubCallbackHandler = () => {
       },
       {
         onSuccess() {
+          if (isReconnect) {
+            history.replace(gitTab);
+            return;
+          }
           history.replace(`${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`);
         },
         onError() {

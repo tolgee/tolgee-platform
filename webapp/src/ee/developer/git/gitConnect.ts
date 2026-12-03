@@ -4,6 +4,10 @@ import { useApiMutation } from 'tg.service/http/useQueryApi';
 /** Remembers which project started the trip to GitHub, because GitHub returns to one fixed address. */
 export const GIT_CONNECT_PROJECT_KEY = 'gitConnectProjectId';
 
+/** Says why the user went to GitHub, so the return knows whether to open the Connect dialog. */
+export const GIT_CONNECT_INTENT_KEY = 'gitConnectIntent';
+export const GIT_CONNECT_INTENT_RECONNECT = 'reconnect';
+
 /**
  * Sends the browser to GitHub: to sign in (the user's repositories get refreshed on return), or
  * to the app's install page (to install it or change which repositories it can see).
@@ -21,12 +25,20 @@ export const useGoToGitHub = () => {
     method: 'get',
   });
 
-  function go(mutation: typeof authorizeUrl | typeof installUrl) {
+  function go(
+    mutation: typeof authorizeUrl | typeof installUrl,
+    intent?: typeof GIT_CONNECT_INTENT_RECONNECT
+  ) {
     mutation.mutate(
       { path: { projectId: project.id } },
       {
         onSuccess(data) {
           localStorage.setItem(GIT_CONNECT_PROJECT_KEY, String(project.id));
+          if (intent) {
+            localStorage.setItem(GIT_CONNECT_INTENT_KEY, intent);
+          } else {
+            localStorage.removeItem(GIT_CONNECT_INTENT_KEY);
+          }
           window.location.href = data.url;
         },
       }
@@ -36,6 +48,7 @@ export const useGoToGitHub = () => {
   return {
     signIn: () => go(authorizeUrl),
     changeAccess: () => go(installUrl),
+    reconnect: () => go(installUrl, GIT_CONNECT_INTENT_RECONNECT),
     isLoading: authorizeUrl.isLoading || installUrl.isLoading,
   };
 };
