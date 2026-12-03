@@ -3866,7 +3866,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4405,7 +4406,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -8710,7 +8712,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
