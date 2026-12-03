@@ -6814,4 +6814,41 @@
     <changeSet author="danielkrizan (generated)" id="1796217114155-13">
         <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="git_repository_connection" constraintName="FKh115evtf7ijepqmcxvkpptnsf" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="project" validate="true"/>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-1">
+        <addColumn tableName="git_branch_mapping">
+            <column defaultValueNumeric="0" name="failed_attempts" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-2">
+        <addColumn tableName="git_branch_mapping">
+            <column name="last_change_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-3">
+        <addColumn tableName="git_branch_mapping">
+            <column name="last_failed_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-4">
+        <addColumn tableName="git_branch_mapping">
+            <column name="next_push_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-5">
+        <addColumn tableName="git_branch_mapping">
+            <column name="pending_since" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-6">
+        <addColumn tableName="git_repository_connection">
+            <column defaultValue="MANUAL" name="push_schedule" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796305330041-7">
+        <createIndex indexName="IDXk6itkkkvm56n8j2rdfuul9v4q" tableName="git_branch_mapping">
+            <column name="next_push_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

@@ -11,6 +11,7 @@ import jakarta.persistence.FetchType
 import jakarta.persistence.Index
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnDefault
 import java.util.Date
 
 @Entity
@@ -18,6 +19,7 @@ import java.util.Date
   indexes = [
     Index(columnList = "connection_id"),
     Index(columnList = "branch_id"),
+    Index(columnList = "next_push_at"),
   ],
 )
 class GitBranchMapping(
@@ -41,4 +43,17 @@ class GitBranchMapping(
 
   @Column(columnDefinition = "text")
   var lastErrorDetail: String? = null
+
+  /** When the first change arrived that no push has covered yet. */
+  var pendingSince: Date? = null
+
+  var lastChangeAt: Date? = null
+
+  var lastFailedAt: Date? = null
+
+  @ColumnDefault("0")
+  var failedAttempts: Int = 0
+
+  /** When the checker pushes this branch by itself. Null means no automatic push is planned. */
+  var nextPushAt: Date? = null
 }
