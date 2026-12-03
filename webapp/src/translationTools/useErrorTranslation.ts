@@ -687,6 +687,11 @@ export function useErrorTranslation() {
           'The path needs {placeholder} and must stay inside the repository',
           { placeholder: '{languageTag}' }
         );
+      case 'git_branch_already_connected':
+        return t(
+          'git_branch_already_connected',
+          'This branch of the repository is already connected'
+        );
       case 'git_format_not_supported':
         return t(
           'git_format_not_supported',
@@ -703,10 +708,7 @@ export function useErrorTranslation() {
           'The file in the repository has a different structure'
         );
       case 'git_provider_access_lost':
-        return t(
-          'git_provider_access_lost',
-          'Tolgee lost access to the repository'
-        );
+        return t('git_provider_access_lost', 'Access was revoked on GitHub');
       case 'git_branch_not_found':
         return t('git_branch_not_found', 'The Git branch does not exist');
       case 'git_provider_request_failed':
