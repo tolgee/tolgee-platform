@@ -27,6 +27,7 @@ class GitHubConnectService(
   private val gitHubProvider: GitHubProvider,
   private val availableRepositoryRepository: GitAvailableRepositoryRepository,
   private val projectService: ProjectService,
+  private val gitPushSchedulingService: GitPushSchedulingService,
 ) {
   private val github get() = tolgeeProperties.git.github
 
@@ -67,6 +68,7 @@ class GitHubConnectService(
         .findAllByOrganizationIdAndProvider(organization.id, GitProvider.GITHUB)
         .associateBy { it.repositoryId }
     pushable.forEach { save(known[it.id] ?: newEntry(organization), it) }
+    gitPushSchedulingService.onRepositoriesRefreshed(organization.id, pushable)
   }
 
   fun availableRepositories(projectId: Long): List<GitAvailableRepository> {
@@ -95,7 +97,7 @@ class GitHubConnectService(
     val repository = getAvailableRepository(projectId, repositoryId)
     return providerCall {
       gitHubProvider.listBranchNames(GitRepositoryRef(repository.installationId, repository.fullName))
-    }
+    }.filterNot { GitPushService.isPushBranch(it) }
   }
 
   private fun save(
