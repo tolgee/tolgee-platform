@@ -4,6 +4,9 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.ThirdPartyAuthType
+import jakarta.persistence.EntityManager
+import java.time.Duration
+import java.util.Date
 
 class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
   companion object {
@@ -13,6 +16,26 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
     const val RECOVERY_CODE = "aaaa-bbbb-cccc-dddd"
     const val UNVERIFIED_USERNAME = "passkeys_unverified_user"
     const val RESET_USERNAME = "passkeys-reset@tolgee.test"
+    const val PROMPT_USERNAME = "passkeys_prompt_user"
+    const val PROMPT_TOTP_USERNAME = "passkeys_prompt_totp_user"
+    val TOTP_USERNAMES = listOf(TOTP_USERNAME, PROMPT_TOTP_USERNAME)
+    val PROMPT_USERNAMES = listOf(PROMPT_USERNAME, PROMPT_TOTP_USERNAME)
+    private val PROMPT_USER_AGE: Duration = Duration.ofDays(8)
+
+    /**
+     * Auditing overwrites createdAt when the account is stored, and only accounts older than
+     * PasskeyService.PROMPT_MIN_ACCOUNT_AGE are offered a passkey, so the prompt users have to be aged afterwards.
+     */
+    fun ageStoredPromptUsers(
+      entityManager: EntityManager,
+      now: Date,
+    ) {
+      entityManager
+        .createNativeQuery("update user_account set created_at = :createdAt where username in (:usernames)")
+        .setParameter("createdAt", Date.from(now.toInstant().minus(PROMPT_USER_AGE)))
+        .setParameter("usernames", PROMPT_USERNAMES)
+        .executeUpdate()
+    }
   }
 
   lateinit var otherUser: UserAccount
@@ -21,6 +44,8 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
   lateinit var thirdPartyUser: UserAccount
   lateinit var memberUser: UserAccount
   lateinit var adminUser: UserAccount
+  lateinit var promptUser: UserAccount
+  lateinit var promptTotpUser: UserAccount
 
   init {
     root.apply {
@@ -70,6 +95,18 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
       addUserAccount {
         username = RESET_USERNAME
         name = "Reset"
+      }
+      addUserAccount {
+        username = PROMPT_USERNAME
+        name = "Prompt"
+        promptUser = this
+      }
+      addUserAccount {
+        username = PROMPT_TOTP_USERNAME
+        name = "Prompt totp"
+        totpKey = TOTP_KEY
+        mfaRecoveryCodes = listOf(RECOVERY_CODE)
+        promptTotpUser = this
       }
       addUserAccount {
         username = "passkeys_managed_user"

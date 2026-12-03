@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
+import io.tolgee.dtos.security.passkey.PasskeyPromptSkippedRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
@@ -101,6 +102,21 @@ class UserPasskeyController(
   fun confirmPasskeysReview() {
     refuseWhenImpersonating()
     passkeyService.confirmReview(authenticationFacade.authenticatedUserEntity)
+  }
+
+  @PutMapping("/prompt-skipped")
+  @Operation(
+    summary = "Skip passkey prompt",
+    description =
+      "Records that the user declined the offer to add a passkey. " +
+        "The offer is not made again on the same occasion for 90 days.",
+  )
+  fun skipPasskeyPrompt(
+    @RequestBody @Valid
+    dto: PasskeyPromptSkippedRequestDto,
+  ) {
+    refuseWhenImpersonating()
+    passkeyService.skipPrompt(authenticationFacade.authenticatedUserEntity, dto.trigger!!)
   }
 
   @PostMapping("/authentication-options")

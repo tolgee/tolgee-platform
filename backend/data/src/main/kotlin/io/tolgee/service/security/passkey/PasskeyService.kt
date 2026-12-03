@@ -3,10 +3,12 @@ package io.tolgee.service.security.passkey
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
+import io.tolgee.dtos.queryResults.UserAccountView
 import io.tolgee.dtos.security.passkey.AuthenticatorSelectionJson
 import io.tolgee.dtos.security.passkey.CredentialDescriptorJson
 import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
+import io.tolgee.dtos.security.passkey.PasskeyPromptTrigger
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsModel
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationOptionsRequestDto
 import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
@@ -34,6 +36,7 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
+import java.time.Duration
 
 @Service
 class PasskeyService(
@@ -195,6 +198,34 @@ class PasskeyService(
   }
 
   @Transactional
+  fun skipPrompt(
+    user: UserAccount,
+    trigger: PasskeyPromptTrigger,
+  ) {
+    userAccountService.setPasskeyPromptSkipped(user.id, trigger, currentDateProvider.date)
+  }
+
+  fun isPromptDue(
+    user: UserAccountView,
+    trigger: PasskeyPromptTrigger,
+  ): Boolean {
+    val now = currentDateProvider.date.toInstant()
+    val createdAt = user.createdAt ?: return false
+    if (user.accountType == UserAccount.AccountType.MANAGED || !user.hasPassword || user.hasPasskeys) {
+      return false
+    }
+    if (createdAt.toInstant().plus(PROMPT_MIN_ACCOUNT_AGE).isAfter(now)) {
+      return false
+    }
+    val skippedAt =
+      when (trigger) {
+        PasskeyPromptTrigger.SIGN_IN -> user.passkeyPromptSignInSkippedAt
+        PasskeyPromptTrigger.STEP_UP -> user.passkeyPromptStepUpSkippedAt
+      } ?: return true
+    return !skippedAt.toInstant().plus(PROMPT_SKIP_DURATION).isAfter(now)
+  }
+
+  @Transactional
   fun createAuthenticationOptions(user: UserAccount): PasskeyAuthenticationOptionsModel {
     val relyingParty = relyingPartyProvider.get()
     val allowCredentials = credentialDescriptors(user)
@@ -327,5 +358,7 @@ class PasskeyService(
     private const val RESIDENT_KEY_REQUIRED = "required"
     private const val DEFAULT_NAME = "Passkey"
     const val MAX_PASSKEYS_PER_USER = 20
+    val PROMPT_MIN_ACCOUNT_AGE: Duration = Duration.ofDays(7)
+    val PROMPT_SKIP_DURATION: Duration = Duration.ofDays(90)
   }
 }

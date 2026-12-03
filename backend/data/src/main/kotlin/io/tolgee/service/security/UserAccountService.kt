@@ -13,6 +13,7 @@ import io.tolgee.dtos.request.UserUpdateRequestDto
 import io.tolgee.dtos.request.task.UserAccountFilters
 import io.tolgee.dtos.request.userAccount.UserAccountPermissionsFilters
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
+import io.tolgee.dtos.security.passkey.PasskeyPromptTrigger
 import io.tolgee.events.OnUserCountChanged
 import io.tolgee.events.user.OnUserCreated
 import io.tolgee.events.user.OnUserDeleted
@@ -595,6 +596,19 @@ class UserAccountService(
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
   fun clearPasskeysReviewRequired(userId: Long) {
     userAccountRepository.clearPasskeysReviewRequired(userId)
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
+  fun setPasskeyPromptSkipped(
+    userId: Long,
+    trigger: PasskeyPromptTrigger,
+    skippedAt: Date,
+  ) {
+    when (trigger) {
+      PasskeyPromptTrigger.SIGN_IN -> userAccountRepository.setPasskeyPromptSignInSkippedAt(userId, skippedAt)
+      PasskeyPromptTrigger.STEP_UP -> userAccountRepository.setPasskeyPromptStepUpSkippedAt(userId, skippedAt)
+    }
   }
 
   private fun updateUserEmail(

@@ -4,6 +4,7 @@ import io.tolgee.api.IUserAccount
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
+import java.util.Date
 
 class UserAccountView(
   val id: Long,
@@ -19,6 +20,10 @@ class UserAccountView(
   val hasPasskeys: Boolean,
   val passkeysReviewRequired: Boolean,
   val profileVisibility: ProfileVisibility,
+  val createdAt: Date?,
+  val hasPassword: Boolean,
+  val passkeyPromptSignInSkippedAt: Date?,
+  val passkeyPromptStepUpSkippedAt: Date?,
 ) : IUserAccount {
   companion object {
     fun fromEntity(
@@ -39,6 +44,10 @@ class UserAccountView(
         hasPasskeys = hasPasskeys,
         passkeysReviewRequired = entity.passkeysReviewRequired,
         profileVisibility = entity.profileVisibility,
+        createdAt = entity.createdAt,
+        hasPassword = !entity.password.isNullOrEmpty(),
+        passkeyPromptSignInSkippedAt = entity.passkeyPromptSignInSkippedAt,
+        passkeyPromptStepUpSkippedAt = entity.passkeyPromptStepUpSkippedAt,
       )
     }
   }

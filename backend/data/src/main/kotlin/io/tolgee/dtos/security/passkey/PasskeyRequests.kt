@@ -127,6 +127,17 @@ data class PasskeyRenameRequestDto(
   val name: String = "",
 )
 
+enum class PasskeyPromptTrigger {
+  SIGN_IN,
+  STEP_UP,
+}
+
+data class PasskeyPromptSkippedRequestDto(
+  @field:NotNull
+  @Schema(description = "The occasion on which the user declined the offer to add a passkey")
+  val trigger: PasskeyPromptTrigger? = null,
+)
+
 const val PASSKEY_NAME_MAX_LENGTH = 100
 const val PASSKEY_CHALLENGE_ID_MAX_LENGTH = 36
 const val PASSKEY_CREDENTIAL_ID_MAX_LENGTH = 1400

@@ -1,0 +1,211 @@
+package io.tolgee.api.v2.controllers.passkey
+
+import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.data.PasskeysTestData
+import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
+import io.tolgee.fixtures.andIsBadRequest
+import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.UserAccount
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.Date
+
+class PasskeyPromptTest : AbstractPasskeyTest() {
+  @BeforeEach
+  fun ageAndSignInPromptUser() {
+    executeInNewTransaction {
+      PasskeysTestData.ageStoredPromptUsers(entityManager, Date())
+    }
+    loginAs(testData.promptUser)
+  }
+
+  @Test
+  fun `prompt is due on both triggers for an old enough user without a passkey`() {
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `prompt is due for an old enough user with TOTP`() {
+    loginAs(testData.promptTotpUser)
+
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `prompt is not due for a freshly created user until the account is 7 days old`() {
+    loginAs(user)
+    assertPrompt(signIn = false, stepUp = false)
+
+    setForcedDate(daysFromNow(6))
+    assertPrompt(signIn = false, stepUp = false)
+
+    setForcedDate(daysFromNow(8))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `prompt is not due for a user with a passkey`() {
+    register(PasskeyTestAuthenticator())
+
+    assertPrompt(signIn = false, stepUp = false)
+  }
+
+  @Test
+  fun `prompt is not due for a managed user`() {
+    setForcedDate(daysFromNow(8))
+
+    loginAs(testData.managedUser)
+
+    assertPrompt(signIn = false, stepUp = false)
+  }
+
+  @Test
+  fun `prompt is not due for a user without a password`() {
+    setForcedDate(daysFromNow(8))
+
+    loginAs(testData.thirdPartyUser)
+
+    assertPrompt(signIn = false, stepUp = false)
+  }
+
+  @Test
+  fun `skipped sign-in prompt is due again after 90 days`() {
+    skip("SIGN_IN")
+    assertPrompt(signIn = false, stepUp = true)
+
+    setForcedDate(daysFromNow(89))
+    assertPrompt(signIn = false, stepUp = true)
+
+    setForcedDate(daysFromNow(91))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `skipped step-up prompt is due again after 90 days`() {
+    skip("STEP_UP")
+    assertPrompt(signIn = true, stepUp = false)
+
+    setForcedDate(daysFromNow(89))
+    assertPrompt(signIn = true, stepUp = false)
+
+    setForcedDate(daysFromNow(91))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `triggers are skipped independently`() {
+    skip("SIGN_IN")
+    setForcedDate(daysFromNow(60))
+    skip("STEP_UP")
+    assertPrompt(signIn = false, stepUp = false)
+
+    setForcedDate(daysFromNow(91))
+    assertPrompt(signIn = true, stepUp = false)
+
+    setForcedDate(daysFromNow(151))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `skipping stores the time of the skipped trigger only`() {
+    val now = daysFromNow(1)
+    setForcedDate(now)
+
+    skip("STEP_UP")
+
+    persistedPromptUser().let {
+      it.passkeyPromptStepUpSkippedAt.assert.hasSameTimeAs(now)
+      it.passkeyPromptSignInSkippedAt.assert.isNull()
+    }
+  }
+
+  @Test
+  fun `skipping again restarts the 90 days`() {
+    skip("SIGN_IN")
+    setForcedDate(daysFromNow(91))
+    skip("SIGN_IN")
+
+    setForcedDate(daysFromNow(150))
+
+    assertPrompt(signIn = false, stepUp = true)
+  }
+
+  @Test
+  fun `skipping works with a non-super token`() {
+    useNonSuperToken()
+
+    skip("SIGN_IN")
+
+    assertPrompt(signIn = false, stepUp = true)
+  }
+
+  @Test
+  fun `skipping does not skip the prompt of another user`() {
+    loginAs(testData.promptTotpUser)
+    skip("SIGN_IN")
+
+    loginAs(testData.promptUser)
+
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `admin impersonating a user cannot skip the prompt`() {
+    user = testData.promptUser
+    impersonateUserAsAdmin()
+
+    performAuthPut(SKIP_URL, mapOf("trigger" to "SIGN_IN"))
+      .andIsForbidden
+      .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
+
+    persistedPromptUser().passkeyPromptSignInSkippedAt.assert.isNull()
+  }
+
+  @Test
+  fun `unknown trigger is refused`() {
+    performAuthPut(SKIP_URL, mapOf("trigger" to "SIGN_UP")).andIsBadRequest
+
+    assertNothingSkipped()
+  }
+
+  @Test
+  fun `missing trigger is refused`() {
+    performAuthPut(SKIP_URL, mapOf<String, Any?>()).andIsBadRequest
+
+    assertNothingSkipped()
+  }
+
+  private fun skip(trigger: String) {
+    performAuthPut(SKIP_URL, mapOf("trigger" to trigger)).andIsOk
+  }
+
+  private fun assertPrompt(
+    signIn: Boolean,
+    stepUp: Boolean,
+  ) {
+    performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+      node("passkeyPrompt").isEqualTo(mapOf("signIn" to signIn, "stepUp" to stepUp))
+    }
+  }
+
+  private fun assertNothingSkipped() {
+    persistedPromptUser().let {
+      it.passkeyPromptSignInSkippedAt.assert.isNull()
+      it.passkeyPromptStepUpSkippedAt.assert.isNull()
+    }
+  }
+
+  private fun persistedPromptUser(): UserAccount = persistedUser(testData.promptUser.id)
+
+  private fun daysFromNow(days: Long) = Date(testStart.time + Duration.ofDays(days).toMillis())
+
+  private val testStart = Date()
+
+  companion object {
+    private const val SKIP_URL = "/v2/user/passkeys/prompt-skipped"
+  }
+}

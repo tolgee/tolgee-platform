@@ -1394,6 +1394,10 @@ export interface paths {
     /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
     post: operations["getPasskeyAuthenticationOptions"];
   };
+  "/v2/user/passkeys/prompt-skipped": {
+    /** Records that the user declined the offer to add a passkey. The offer is not made again on the same occasion for 90 days. */
+    put: operations["skipPasskeyPrompt"];
+  };
   "/v2/user/passkeys/registration-options": {
     /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
     post: operations["getPasskeyRegistrationOptions"];
@@ -5587,6 +5591,19 @@ export interface components {
       lastUsedAt?: number;
       name: string;
     };
+    PasskeyPromptModel: {
+      /** @description Whether to offer adding a passkey after the user signed in with their password */
+      signIn: boolean;
+      /** @description Whether to offer adding a passkey after the user confirmed a sensitive operation without a passkey */
+      stepUp: boolean;
+    };
+    PasskeyPromptSkippedRequestDto: {
+      /**
+       * @description The occasion on which the user declined the offer to add a passkey
+       * @enum {string}
+       */
+      trigger: "SIGN_IN" | "STEP_UP";
+    };
     /** @description The PublicKeyCredential returned by navigator.credentials.create(), serialized with toJSON() */
     PasskeyRegistrationCredentialDto: {
       /** @description Base64url encoded credential id */
@@ -5971,6 +5988,7 @@ export interface components {
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
+      passkeyPrompt: components["schemas"]["PasskeyPromptModel"];
       passkeysReviewRequired: boolean;
       /** @enum {string} */
       profileVisibility: "PUBLIC" | "PRIVATE" | "DEFAULT";
@@ -32643,6 +32661,50 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Records that the user declined the offer to add a passkey. The offer is not made again on the same occasion for 90 days. */
+  skipPasskeyPrompt: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyPromptSkippedRequestDto"];
       };
     };
   };

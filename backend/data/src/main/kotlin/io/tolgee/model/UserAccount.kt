@@ -75,6 +75,12 @@ data class UserAccount(
   @ColumnDefault("false")
   var passkeysReviewRequired: Boolean = false
 
+  @Column(name = "passkey_prompt_sign_in_skipped_at")
+  var passkeyPromptSignInSkippedAt: Date? = null
+
+  @Column(name = "passkey_prompt_step_up_skipped_at")
+  var passkeyPromptStepUpSkippedAt: Date? = null
+
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null
 
