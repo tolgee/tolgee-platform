@@ -197,11 +197,15 @@ describe('Glossary panel', () => {
           }
         )
       );
+      cy.intercept('GET', '**/v2/projects/*/glossaries').as(
+        'projectGlossaries'
+      );
       const view = new E2TranslationsView();
       view.visit(projectId);
 
       view.getTranslationCell('key_with_term', 'en').click();
       view.openGlossaryPanel();
+      cy.wait('@projectGlossaries');
 
       gcy('glossary-term-preview-container').should('exist');
       gcy('glossary-term-preview-glossary-name').should('not.exist');
