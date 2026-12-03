@@ -3,10 +3,6 @@ package io.tolgee.component.automations
 import io.tolgee.activity.ActivityService
 import io.tolgee.batch.events.OnBatchJobFinalized
 import io.tolgee.events.OnProjectActivityStoredEvent
-import io.tolgee.model.Language
-import io.tolgee.model.Project
-import io.tolgee.model.key.Key
-import io.tolgee.model.translation.Translation
 import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
@@ -34,7 +30,7 @@ class AutomationActivityListener(
 
     automationsBatchJobCreator.executeActivityAutomation(projectId, activityType, event.activityRevision.id)
 
-    if (isTranslationDataModification(event)) {
+    if (event.activityRevision.isTranslationDataModification()) {
       automationsBatchJobCreator.executeTranslationDataModificationAutomation(projectId, event.activityRevision.id)
     }
   }
@@ -55,17 +51,6 @@ class AutomationActivityListener(
 
     if (revision.isTranslationModification) {
       automationsBatchJobCreator.executeTranslationDataModificationAutomation(projectId, revision.id)
-    }
-  }
-
-  private fun isTranslationDataModification(event: OnProjectActivityStoredEvent): Boolean {
-    return event.activityRevision.modifiedEntities.any { modifiedEntity ->
-      arrayOf(
-        Translation::class,
-        Key::class,
-        Language::class,
-        Project::class,
-      ).any { allowedClass -> allowedClass.simpleName == modifiedEntity.entityClass }
     }
   }
 }
