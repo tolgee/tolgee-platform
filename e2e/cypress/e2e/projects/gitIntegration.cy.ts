@@ -1,5 +1,8 @@
 import { visitProjectDeveloperContentDelivery } from '../../common/shared';
-import { gitIntegrationTestData } from '../../common/apiCalls/testData/testData';
+import {
+  gitIntegrationStatesTestData,
+  gitIntegrationTestData,
+} from '../../common/apiCalls/testData/testData';
 import { login, setProperty } from '../../common/apiCalls/common';
 import { setFeature } from '../../common/features';
 import { E2GitView } from '../../compounds/git/E2GitView';
@@ -46,6 +49,16 @@ describe('Git integration', () => {
     view.shouldBeEmpty();
   });
 
+  it('offers the push rhythm when connecting', () => {
+    view.visit(projectId);
+    view.openConnectAnotherDialog().shouldOfferSchedules(4);
+  });
+
+  it('shows the rhythm on the card', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').shouldHaveSchedule('MANUAL');
+  });
+
   it('is read-only without the feature', () => {
     setFeature('GIT_INTEGRATION', false);
     view.visit(projectId);
@@ -57,6 +70,39 @@ describe('Git integration', () => {
     setGitHubApp(null);
     view.visit(projectId);
     view.shouldShowNotConfigured();
+  });
+});
+
+describe('Git integration, branch states', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationStatesTestData.clean();
+    gitIntegrationStatesTestData.generateStandard().then((response) => {
+      login('test_username');
+      view.visit(response.body.projects[0].id);
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationStatesTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows a branch whose changes wait', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .shouldHaveSchedule('QUIET')
+      .shouldHaveStatus('waiting');
+  });
+
+  it('offers to reconnect after lost access', () => {
+    view
+      .repositoryCard('tolgee/web')
+      .shouldHaveStatus('failing-access')
+      .shouldOfferReconnect();
   });
 });
 
