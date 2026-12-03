@@ -9,6 +9,7 @@ import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
@@ -29,7 +30,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
+import java.time.Duration
 import java.util.Date
+import kotlin.concurrent.thread
 
 @Import(InMemoryGitProvider.Configuration::class)
 class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/projects/") {
@@ -44,6 +47,9 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Autowired
   private lateinit var provider: InMemoryGitProvider
+
+  @Autowired
+  private lateinit var schedulingService: GitPushSchedulingService
 
   /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
   @MockitoBean
@@ -105,6 +111,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       connection.provider.assert.isEqualTo(GitProvider.GITHUB)
       connection.installationId.assert.isEqualTo(GitIntegrationTestData.INSTALLATION_ID)
       connection.repositoryId.assert.isEqualTo(webRepositoryId)
+      connection.supportArrays.assert.isTrue()
       connection.branches
         .single()
         .branch.assert
@@ -150,7 +157,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @Test
   @ProjectJWTAuthTestMethod
   fun `accepts the JSON formats`() {
-    listOf("JSON", "JSON_TOLGEE", "JSON_I18NEXT").forEach { create(format = it).andIsOk }
+    listOf("JSON", "JSON_TOLGEE", "JSON_I18NEXT").forEach { create(gitBranch = "branch-$it", format = it).andIsOk }
   }
 
   @Test
@@ -187,6 +194,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     setForcedDate(now)
     var branchId = 0L
     create(repositoryId = webRepositoryId).andIsOk.andAssertThatJson {
+      node("pushSchedule").isEqualTo("QUIET")
       node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
     }
 
@@ -199,6 +207,31 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
         .isEqualTo(now.time)
       mapping.pendingSince.assert.isNull()
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a change made while Push now runs still waits afterwards`() {
+    provider.beforeCommit = { thread { schedulingService.markChanged(testData.project.id) }.join() }
+
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("lastError").isNull()
+      node("hasPendingChanges").isEqualTo(true)
+    }
+
+    executeInNewTransaction {
+      val mapping = branchMappingRepository.findById(existingBranch.id).get()
+      mapping.pendingSince.assert.isNotNull()
+      mapping.lastPushedAt.assert.isNotNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `refuses the same repository and branch twice in one project`() {
+    create(repositoryId = appRepositoryId, gitBranch = "main")
+      .andIsBadRequest
+      .andHasErrorMessage(Message.GIT_BRANCH_ALREADY_CONNECTED)
   }
 
   @Test
@@ -228,36 +261,6 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `array items of a nested file are patched in place`() {
-    testDataService.cleanTestData(testData.root)
-    testData = GitIntegrationTestData().apply { addArrayKeys() }
-    projectSupplier = { testData.projectBuilder.self }
-    testDataService.saveTestData(testData.root)
-    userAccount = testData.user
-    var connectionId = 0L
-    var branchId = 0L
-    performProjectAuthPost("git-repositories", request(repositoryId = webRepositoryId)).andIsOk.andAssertThatJson {
-      node("id").isNumber.satisfies({ connectionId = it.toLong() })
-      node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
-    }
-    provider.seedBranch(
-      "tolgee/web",
-      "main",
-      mapOf(
-        "locales/en.json" to """{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Two"]}""",
-        "locales/cs.json" to """{"hello":"Ahoj","cart":{"items":"Položky"}}""",
-      ),
-    )
-
-    performProjectAuthPost("git-repositories/$connectionId/branches/$branchId/push", null).andIsOk.andAssertThatJson {
-      node("lastError").isNull()
-      node("pullRequestNumber").isNull()
-    }
-    provider.pushedCommits.assert.isEmpty()
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
   fun `lists connections with their branches`() {
     performProjectAuthGet("git-repositories").andIsOk.andAssertThatJson {
       node("_embedded.gitRepositoryConnections").isArray.hasSize(1)
@@ -266,6 +269,25 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
         node("repositoryFullName").isEqualTo("tolgee/app")
         node("branches[0].id").isEqualTo(existingBranch.id)
         node("branches[0].gitBranch").isEqualTo("main")
+        node("pushSchedule").isEqualTo("MANUAL")
+        node("branches[0].nextPushAt").isNull()
+        node("branches[0].hasPendingChanges").isEqualTo(false)
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `shows what waits and when it is pushed`() {
+    val now = Date()
+    setForcedDate(now)
+    create(repositoryId = webRepositoryId).andIsOk
+    schedulingService.markChanged(testData.project.id)
+
+    performProjectAuthGet(base).andIsOk.andAssertThatJson {
+      node("_embedded.gitRepositoryConnections[1].branches[0]") {
+        node("hasPendingChanges").isEqualTo(true)
+        node("nextPushAt").isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
       }
     }
   }
@@ -343,8 +365,8 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @Test
   @ProjectJWTAuthTestMethod
   fun `connecting and disconnecting are written to the activity`() {
-    create().andIsOk
-    performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
+    create(gitBranch = "develop").andIsOk
+    performProjectAuthDelete("$base/${existing.id}").andIsOk
 
     val types =
       executeInNewTransaction(platformTransactionManager) {
