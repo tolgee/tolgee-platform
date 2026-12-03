@@ -5,15 +5,18 @@ import io.tolgee.component.LockingProvider
 import io.tolgee.component.SchedulingManager
 import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.ee.service.gitIntegration.GitPushService
+import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -50,11 +53,15 @@ class GitPushSchedulerTest : AbstractSpringTest() {
   @Autowired
   lateinit var lockingProvider: LockingProvider
 
+  @Autowired
+  lateinit var connectionService: GitRepositoryConnectionService
+
   lateinit var testData: GitIntegrationTestData
 
   private val repository = "tolgee/app"
   private val mappingId get() = testData.branchMapping.self.id
   private val now = Date()
+  private val due = Date(now.time - 1000)
 
   @BeforeEach
   fun setup() {
@@ -77,13 +84,12 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Test
   fun `a due branch is pushed and a branch that is not due is not`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId, Date(now.time + 60_000))
+    saveTestData { setDue(Date(now.time + 60_000)) }
     schedulingService.findDueIds().assert.isEmpty()
     scheduler.pushDue(mappingId)
     provider.pullRequests.assert.isEmpty()
 
-    makeDue(mappingId)
+    currentDateProvider.move(Duration.ofMinutes(2))
     scheduler.run()
 
     waitForNotThrowing(timeout = 10_000) { provider.pullRequests.assert.hasSize(1) }
@@ -91,9 +97,37 @@ class GitPushSchedulerTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `the first push comes by itself after connecting`() {
+    saveTestData()
+    provider.seedBranch("tolgee/web", "main", mapOf("README.md" to "readme"))
+    val request =
+      GitRepositoryConnectionRequest().apply {
+        repositoryId = testData.otherAvailableRepository.self.repositoryId
+        gitBranch = "main"
+        fileStructureTemplate = "i18n/{languageTag}.json"
+        commitMessage = "i18n: update translations"
+      }
+    val connected =
+      executeInNewTransaction(platformTransactionManager) {
+        connectionService
+          .create(projectService.get(testData.project.id), request)
+          .branches
+          .single()
+          .id
+      }
+
+    schedulingService.findDueIds().assert.containsExactly(connected)
+    scheduler.pushDue(connected)
+
+    provider.pullRequests
+      .single()
+      .repository.assert
+      .isEqualTo("tolgee/web")
+  }
+
+  @Test
   fun `a branch whose lock is taken is skipped`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId)
+    saveTestData { setDue(due) }
 
     lockingProvider.withLocking(GitPushService.lockName(mappingId)) {
       thread { scheduler.pushDue(mappingId) }.join()
@@ -106,31 +140,23 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Test
   fun `many due branches are each pushed once`() {
-    val added = mutableListOf<Long>()
-    save {
-      setSchedule(GitPushSchedule.QUIET)
-      addConnections(5)
+    saveTestData {
+      setDue(due)
+      addConnections(5, dueAt = due)
     }
     (1..5).forEach { provider.seedBranch("tolgee/repo-$it", "main", mapOf("README.md" to "readme")) }
-    schedulingService
-      .let { branchMappingRepository.findAllByProjectId(testData.project.id) }
-      .forEach {
-        added.add(it.id)
-        makeDue(it.id)
-      }
 
     scheduler.run()
     scheduler.run()
 
     waitForNotThrowing(timeout = 20_000) { schedulingService.findDueIds().assert.isEmpty() }
-    waitForNotThrowing(timeout = 20_000) { provider.pullRequests.assert.hasSize(added.size) }
-    provider.pushedCommits.assert.hasSize(added.size)
+    waitForNotThrowing(timeout = 20_000) { provider.pullRequests.assert.hasSize(6) }
+    provider.pushedCommits.assert.hasSize(6)
   }
 
   @Test
   fun `without the feature nothing is pushed and the branch is looked at again in an hour`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId)
+    saveTestData { setDue(due) }
     enabledFeaturesProvider.forceEnabled = emptySet()
 
     scheduler.pushDue(mappingId)
@@ -145,8 +171,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Test
   fun `without GitHub settings nothing is pushed`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId)
+    saveTestData { setDue(due) }
     configureGitHubApp(null)
 
     scheduler.pushDue(mappingId)
@@ -160,11 +185,10 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Test
   fun `a push that never finished is due again`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId)
-    provider.failNextCall = IllegalStateException("the instance died")
+    saveTestData { setDue(due) }
+    provider.failNextCall = InstanceDied()
 
-    scheduler.pushDue(mappingId)
+    assertThatThrownBy { scheduler.pushDue(mappingId) }.isInstanceOf(InstanceDied::class.java)
 
     schedulingService.findDueIds().assert.contains(mappingId)
     mapping(mappingId).lastError.assert.isNull()
@@ -175,8 +199,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Test
   fun `a branch of a deleted project is not pushed`() {
-    save { setSchedule(GitPushSchedule.QUIET) }
-    makeDue(mappingId)
+    saveTestData { setDue(due) }
     executeInNewTransaction(platformTransactionManager) { projectService.deleteProject(testData.project.id) }
 
     schedulingService.findDueIds().assert.isEmpty()
@@ -185,22 +208,12 @@ class GitPushSchedulerTest : AbstractSpringTest() {
     provider.pushedCommits.assert.isEmpty()
   }
 
-  private fun save(change: GitIntegrationTestData.() -> Unit) {
-    testData = GitIntegrationTestData().apply(change)
-    testDataService.saveTestData(testData.root)
-  }
+  /** Not an Exception, so nothing catches it: the push ends without storing anything. */
+  private class InstanceDied : Error("the instance died")
 
-  private fun makeDue(
-    id: Long,
-    at: Date = Date(now.time - 1000),
-  ) {
-    executeInNewTransaction(platformTransactionManager) {
-      val mapping = mapping(id)
-      mapping.pendingSince = Date(now.time - 60_000)
-      mapping.lastChangeAt = mapping.pendingSince
-      mapping.nextPushAt = at
-      branchMappingRepository.save(mapping)
-    }
+  private fun saveTestData(prepare: GitIntegrationTestData.() -> Unit = {}) {
+    testData = GitIntegrationTestData().apply(prepare)
+    testDataService.saveTestData(testData.root)
   }
 
   private fun mapping(id: Long): GitBranchMapping = branchMappingRepository.findById(id).get()

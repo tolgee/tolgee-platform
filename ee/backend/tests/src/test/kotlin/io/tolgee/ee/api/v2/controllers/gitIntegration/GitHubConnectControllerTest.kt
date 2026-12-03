@@ -16,7 +16,10 @@ import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.gitIntegration.GitAvailableRepository
 import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitAvailableRepositoryRepository
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
@@ -33,6 +36,7 @@ import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.web.util.UriComponentsBuilder
+import java.util.Date
 
 class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
@@ -40,6 +44,9 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Autowired
   private lateinit var availableRepositoryRepository: GitAvailableRepositoryRepository
+
+  @Autowired
+  private lateinit var connectionRepository: GitRepositoryConnectionRepository
 
   @MockitoBean
   @Autowired
@@ -64,6 +71,7 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
     enabledFeaturesProvider.forceEnabled = null
     configureGitHubApp(null)
@@ -134,6 +142,20 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `the return gives the project's connections the new installation and name`() {
+    mockGitHub(GitHubRepository(appRepositoryId, "tolgee/app-renamed", 99, "main"))
+
+    performReturn(state()).andIsOk
+
+    executeInNewTransaction {
+      val connection = connectionRepository.findById(testData.connection.self.id).get()
+      connection.installationId.assert.isEqualTo(99)
+      connection.repositoryFullName.assert.isEqualTo("tolgee/app-renamed")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `the list of another organization is neither shown nor changed`() {
     mockGitHub(GitHubRepository(3001, "tolgee/new", 77, "main"))
     val foreignOrganizationId =
@@ -193,6 +215,20 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
       node("[0].name").isEqualTo("main")
       node("[1].name").isEqualTo("develop")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `leaves out the branches Tolgee pushes to`() {
+    whenever(gitHubProvider.listBranchNames(GitRepositoryRef(77, "tolgee/app")))
+      .doReturn(listOf("main", "tolgee/5/main", "tolgee/12/release/1.0", "tolgee/feature", "tolgee-docs"))
+
+    performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
+      isArray.hasSize(3)
+      node("[0].name").isEqualTo("main")
+      node("[1].name").isEqualTo("tolgee/feature")
+      node("[2].name").isEqualTo("tolgee-docs")
     }
   }
 

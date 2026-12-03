@@ -1,5 +1,6 @@
 package io.tolgee.ee.service.gitIntegration
 
+import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.exceptions.BadRequestException
@@ -7,17 +8,20 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.Project
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.Date
 
 @Service
 class GitRepositoryConnectionService(
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val gitHubConnectService: GitHubConnectService,
+  private val currentDateProvider: CurrentDateProvider,
 ) {
   fun findAll(projectId: Long): List<GitRepositoryConnection> {
     return connectionRepository.findAllByProjectId(projectId)
@@ -47,6 +51,7 @@ class GitRepositoryConnectionService(
     checkFormat(dto.format)
     checkPath(dto.fileStructureTemplate)
     val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
+    checkNotConnected(project.id, repository.repositoryId, dto.gitBranch)
     val connection =
       GitRepositoryConnection(project).apply {
         provider = repository.provider
@@ -56,11 +61,16 @@ class GitRepositoryConnectionService(
         commitMessage = dto.commitMessage
         format = dto.format
         structureDelimiter = dto.structureDelimiter
+        pushSchedule = dto.pushSchedule
         supportArrays = dto.structureDelimiter != null
         fileStructureTemplate = dto.fileStructureTemplate
       }
     connectionRepository.save(connection)
-    val mapping = GitBranchMapping(connection).apply { gitBranch = dto.gitBranch }
+    val mapping =
+      GitBranchMapping(connection).apply {
+        gitBranch = dto.gitBranch
+        nextPushAt = firstPushAt(dto.pushSchedule)
+      }
     branchMappingRepository.save(mapping)
     connection.branches.add(mapping)
     return connection
@@ -74,6 +84,24 @@ class GitRepositoryConnectionService(
     val connection = get(projectId, id)
     branchMappingRepository.deleteAll(connection.branches)
     connectionRepository.delete(connection)
+  }
+
+  private fun firstPushAt(schedule: GitPushSchedule): Date? {
+    if (schedule == GitPushSchedule.MANUAL) return null
+    return currentDateProvider.date
+  }
+
+  /** Two connections of one branch would share the Tolgee branch and overwrite each other's pull request. */
+  private fun checkNotConnected(
+    projectId: Long,
+    repositoryId: Long,
+    gitBranch: String,
+  ) {
+    val isConnected =
+      connectionRepository
+        .findAllByProjectId(projectId)
+        .any { it.repositoryId == repositoryId && it.branches.any { branch -> branch.gitBranch == gitBranch } }
+    if (isConnected) throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
   }
 
   private fun checkFormat(format: ExportFormat) {
