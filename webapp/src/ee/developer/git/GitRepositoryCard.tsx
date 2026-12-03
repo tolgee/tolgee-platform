@@ -17,9 +17,12 @@ import { useTimeDistance } from 'tg.hooks/useTimeDistance';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
+import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
 import { GitBranchChip } from './GitBranchChip';
+import { useGoToGitHub } from './gitConnect';
 import { findGitFormat } from './gitFormats';
+import { GitScheduleBadge } from './gitSchedule';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 type BranchModel = components['schemas']['GitBranchMappingModel'];
@@ -96,7 +99,7 @@ export const GitRepositoryCard = ({ data, canPush, canManage }: Props) => {
       message: (
         <T
           keyName="git_disconnect_dialog_message"
-          defaultValue="Tolgee stops opening pull requests in <b>{repository}</b>. Open pull requests stay as they are."
+          defaultValue="No more pull requests will be opened in <b>{repository}</b>. Open pull requests stay as they are."
           params={{ repository: data.repositoryFullName, b: <b /> }}
         />
       ),
@@ -128,6 +131,7 @@ export const GitRepositoryCard = ({ data, canPush, canManage }: Props) => {
         <Typography fontWeight={700} noWrap>
           {data.repositoryFullName}
         </Typography>
+        <GitScheduleBadge schedule={data.pushSchedule} />
         <Typography
           variant="body2"
           color="text.secondary"
@@ -153,6 +157,7 @@ export const GitRepositoryCard = ({ data, canPush, canManage }: Props) => {
           connection={data}
           branch={branch}
           canPush={canPush}
+          canManage={canManage}
         />
       ))}
     </StyledCard>
@@ -163,12 +168,20 @@ type BranchRowProps = {
   connection: ConnectionModel;
   branch: BranchModel;
   canPush: boolean;
+  canManage: boolean;
 };
 
-const BranchRow = ({ connection, branch, canPush }: BranchRowProps) => {
+const BranchRow = ({
+  connection,
+  branch,
+  canPush,
+  canManage,
+}: BranchRowProps) => {
   const project = useProject();
   const messaging = useMessage();
   const { t } = useTranslate();
+  const gitHub = useGoToGitHub();
+  const status = statusOf(branch);
 
   const pushMutation = useApiMutation({
     url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push',
@@ -191,12 +204,7 @@ const BranchRow = ({ connection, branch, canPush }: BranchRowProps) => {
             messaging.error(<TranslatedError code={result.lastError} />);
             return;
           }
-          messaging.success(
-            <PushResult
-              number={result.pullRequestNumber}
-              isNew={result.pullRequestNumber !== branch.pullRequestNumber}
-            />
-          );
+          messaging.success(<PushResult before={branch} after={result} />);
         },
       }
     );
@@ -208,12 +216,23 @@ const BranchRow = ({ connection, branch, canPush }: BranchRowProps) => {
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
           <GitBranchChip name={branch.gitBranch} />
           <BranchStatus
-            branch={branch}
+            status={status}
             repository={connection.repositoryFullName}
           />
         </Box>
-        <BranchNote branch={branch} />
+        <BranchNote status={status} branch={branch} />
       </Box>
+      {status === 'failing-access' && canManage && (
+        <LoadingButton
+          size="small"
+          color="primary"
+          onClick={gitHub.reconnect}
+          loading={gitHub.isLoading}
+          data-cy="git-reconnect-button"
+        >
+          {t('git_reconnect_button', 'Reconnect')}
+        </LoadingButton>
+      )}
       <LoadingButton
         size="small"
         color="primary"
@@ -230,15 +249,31 @@ const BranchRow = ({ connection, branch, canPush }: BranchRowProps) => {
   );
 };
 
-const PushResult = ({ number, isNew }: { number?: number; isNew: boolean }) => {
+const PushResult = ({
+  before,
+  after,
+}: {
+  before: BranchModel;
+  after: BranchModel;
+}) => {
+  const number = after.pullRequestNumber;
   if (!number) {
     return <T keyName="git_status_up_to_date" defaultValue="Up to date" />;
   }
-  if (isNew) {
+  if (number !== before.pullRequestNumber) {
     return (
       <T
         keyName="git_push_pull_request_opened"
         defaultValue="Pull request #{number} opened"
+        params={{ number: String(number) }}
+      />
+    );
+  }
+  if (after.lastPushedAt === before.lastPushedAt) {
+    return (
+      <T
+        keyName="git_push_pull_request_up_to_date"
+        defaultValue="Pull request #{number} is up to date"
         params={{ number: String(number) }}
       />
     );
@@ -252,32 +287,48 @@ const PushResult = ({ number, isNew }: { number?: number; isNew: boolean }) => {
   );
 };
 
-type StatusKind = 'failing' | 'pull-request' | 'up-to-date' | 'never';
+type StatusKind =
+  | 'failing-access'
+  | 'failing'
+  | 'never'
+  | 'waiting-pull-request'
+  | 'waiting'
+  | 'pull-request'
+  | 'up-to-date';
 
 function statusOf(branch: BranchModel): StatusKind {
+  const hasPullRequest = Boolean(
+    branch.pullRequestNumber && branch.pullRequestUrl
+  );
+  if (branch.lastError === 'git_provider_access_lost') return 'failing-access';
   if (branch.lastError) return 'failing';
-  if (branch.pullRequestNumber && branch.pullRequestUrl) return 'pull-request';
-  if (branch.lastPushedAt) return 'up-to-date';
-  return 'never';
+  if (!branch.lastPushedAt) return 'never';
+  if (branch.hasPendingChanges && hasPullRequest) return 'waiting-pull-request';
+  if (branch.hasPendingChanges) return 'waiting';
+  if (hasPullRequest) return 'pull-request';
+  return 'up-to-date';
 }
 
 const BranchStatus = ({
-  branch,
+  status,
   repository,
 }: {
-  branch: BranchModel;
+  status: StatusKind;
   repository: string;
 }) => {
-  const status = statusOf(branch);
+  const isFailing = status === 'failing' || status === 'failing-access';
+  const hasPullRequest =
+    status === 'pull-request' || status === 'waiting-pull-request';
+  const isWaiting = status === 'waiting' || status === 'never';
 
   return (
     <StyledStatus
-      sx={{ color: status === 'failing' ? 'error.main' : undefined }}
+      sx={{ color: isFailing ? 'error.main' : undefined }}
       data-cy="git-branch-status"
       data-cy-status={status}
     >
-      {status === 'failing' && <AlertCircle width={18} height={18} />}
-      {status === 'pull-request' && (
+      {isFailing && <AlertCircle width={18} height={18} />}
+      {hasPullRequest && (
         <Box display="flex" color="info.main">
           <GitPullRequest width={18} height={18} />
         </Box>
@@ -287,23 +338,29 @@ const BranchStatus = ({
           <CheckCircle width={18} height={18} />
         </Box>
       )}
-      {status === 'never' && (
+      {isWaiting && (
         <Box display="flex" color="text.secondary">
           <Clock width={18} height={18} />
         </Box>
       )}
-      {status === 'failing' && (
+      {isFailing && (
         <T
           keyName="git_status_failing"
           defaultValue="Can't push to {repository}"
           params={{ repository }}
         />
       )}
-      {status === 'pull-request' && (
+      {hasPullRequest && (
         <T keyName="git_status_pull_request_open" defaultValue="PR open" />
       )}
       {status === 'up-to-date' && (
         <T keyName="git_status_up_to_date" defaultValue="Up to date" />
+      )}
+      {status === 'waiting' && (
+        <T
+          keyName="git_status_changes_waiting"
+          defaultValue="Changes waiting"
+        />
       )}
       {status === 'never' && (
         <T
@@ -315,36 +372,90 @@ const BranchStatus = ({
   );
 };
 
-const BranchNote = ({ branch }: { branch: BranchModel }) => {
-  const timeDistance = useTimeDistance();
-  const status = statusOf(branch);
+const PullRequestLink = ({ branch }: { branch: BranchModel }) => (
+  <StyledPullRequestLink
+    href={branch.pullRequestUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    underline="always"
+    data-cy="git-pull-request-link"
+  >
+    #{branch.pullRequestNumber}
+    <LinkExternal01 width={13} height={13} />
+  </StyledPullRequestLink>
+);
 
-  if (status === 'failing') {
+type BranchNoteProps = {
+  status: StatusKind;
+  branch: BranchModel;
+};
+
+const BranchNote = ({ status, branch }: BranchNoteProps) => {
+  const timeDistance = useTimeDistance();
+  const { t } = useTranslate();
+  const translateError = useErrorTranslation();
+  // A push that is due but not finished yet would read as "1 minute ago".
+  const nextPush =
+    branch.nextPushAt &&
+    (branch.nextPushAt > Date.now()
+      ? timeDistance(branch.nextPushAt)
+      : t('time_difference_right_now', 'now'));
+
+  if (status === 'failing' || status === 'failing-access') {
+    const cause = translateError(branch.lastError!);
     return (
       <>
         <StyledNote>
-          <TranslatedError code={branch.lastError!} />
+          {nextPush
+            ? t('git_status_failing_retrying', '{cause}. Retrying {time}.', {
+                cause,
+                time: nextPush,
+              })
+            : cause}
         </StyledNote>
-        {branch.lastErrorDetail && (
+        {status === 'failing' && branch.lastErrorDetail && (
           <StyledNote>{branch.lastErrorDetail}</StyledNote>
         )}
       </>
     );
   }
 
+  if (status === 'waiting-pull-request') {
+    return (
+      <StyledNote>
+        <PullRequestLink branch={branch} />
+        {nextPush ? (
+          <T
+            keyName="git_status_updates_at"
+            defaultValue="updates {time}"
+            params={{ time: nextPush }}
+          />
+        ) : (
+          <T
+            keyName="git_status_changes_waiting_note"
+            defaultValue="changes waiting"
+          />
+        )}
+      </StyledNote>
+    );
+  }
+
+  if (status === 'waiting' && nextPush) {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_opens_at"
+          defaultValue="PR opens {time}."
+          params={{ time: nextPush }}
+        />
+      </StyledNote>
+    );
+  }
+
   if (status === 'pull-request') {
     return (
       <StyledNote>
-        <StyledPullRequestLink
-          href={branch.pullRequestUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          underline="always"
-          data-cy="git-pull-request-link"
-        >
-          #{branch.pullRequestNumber}
-          <LinkExternal01 width={13} height={13} />
-        </StyledPullRequestLink>
+        <PullRequestLink branch={branch} />
         <T
           keyName="git_status_updated_at"
           defaultValue="updated {time}"
