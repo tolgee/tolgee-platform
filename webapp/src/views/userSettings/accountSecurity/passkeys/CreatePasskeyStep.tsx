@@ -10,16 +10,18 @@ type Props = {
 };
 
 export const CreatePasskeyStep = ({ registration, onClose }: Props) => {
-  const { creating } = registration;
+  const { creating, failure } = registration;
 
   return (
     <>
-      <Alert severity="success" data-cy="passkey-add-confirmed">
-        <T
-          keyName="passkey-add-create-message"
-          defaultValue="Confirmed. Create your passkey now."
-        />
-      </Alert>
+      {!failure && (
+        <Alert severity="success" data-cy="passkey-add-confirmed">
+          <T
+            keyName="passkey-add-create-message"
+            defaultValue="Confirmed. Create your passkey now."
+          />
+        </Alert>
+      )}
       <Box display="flex" justifyContent="flex-end" gap={1}>
         <Button
           onClick={onClose}
