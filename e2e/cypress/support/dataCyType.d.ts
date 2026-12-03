@@ -782,6 +782,9 @@ declare namespace DataCy {
         "passkey-item-rename": true;
         "passkey-item-synced": true;
         "passkey-not-supported": true;
+        "passkey-prompt-add": true;
+        "passkey-prompt-dialog": true;
+        "passkey-prompt-not-now": true;
         "passkey-rename-dialog": true;
         "passkey-rename-input": true;
         "passkeys-list": true;
@@ -991,6 +994,7 @@ declare namespace DataCy {
         "qa-settings-row": true;
         "qa-settings-select": true;
         "quick-start-action": true;
+        "quick-start-close": true;
         "quick-start-dialog": true;
         "quick-start-finish-action": true;
         "quick-start-finish-step": true;

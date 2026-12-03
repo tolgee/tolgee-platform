@@ -20,7 +20,9 @@ import {
   removeVirtualAuthenticators,
   setVirtualAuthenticatorUserVerified,
   switchToAnotherDevice,
+  useNonSuperToken,
   virtualAuthenticatorCredentials,
+  visitWithoutPasskeyAutofill,
 } from '../../common/passkeys';
 import { E2AddPasskeyDialog } from '../../compounds/userSettings/E2AddPasskeyDialog';
 import { E2PasskeysReviewDialog } from '../../compounds/userSettings/E2PasskeysReviewDialog';
@@ -180,8 +182,11 @@ describe('Passkeys', () => {
       addDialog.getUsePasswordButton().click();
       addDialog.confirmWithPassword(PASSWORD);
       addDialog.getStep('create').should('be.visible');
+      addDialog.getConfirmedMessage().should('be.visible');
       addDialog.getCreateButton().click();
       addDialog.getCreateError().should('be.visible');
+      addDialog.getConfirmedMessage().should('not.exist');
+      addDialog.getCreateButton().should('be.enabled');
       addDialog.getStep('create').should('be.visible');
       gcy('passkey-item').should('have.length', 1);
     });
@@ -459,12 +464,6 @@ describe('Passkeys', () => {
   }
 });
 
-function useNonSuperToken(username: string) {
-  passkeysTestData.getNonSuperToken(username).then((token) => {
-    window.localStorage.setItem('jwtToken', token);
-  });
-}
-
 function visitAccountSecurity() {
   cy.visit(HOST + '/account/security');
   gcy('passkeys-settings').should('be.visible');
@@ -500,10 +499,6 @@ function renamePasskey(name: string) {
   gcyAdvanced({ value: 'passkey-item', name }).should('be.visible');
 }
 
-/**
- * The virtual authenticator answers the username field's autofill request right away, so it is turned off unless
- * the test is about it.
- */
 function logoutAndVisitLogin({ autofill = false } = {}) {
   cy.then(() => logout());
   cy.intercept('POST', '**/api/public/passkey/authentication-options').as(
@@ -515,15 +510,6 @@ function logoutAndVisitLogin({ autofill = false } = {}) {
     visitWithoutPasskeyAutofill(HOST + '/login');
   }
   cy.wait('@loginOptions');
-}
-
-function visitWithoutPasskeyAutofill(url: string) {
-  cy.visit(url, {
-    onBeforeLoad(win) {
-      win.PublicKeyCredential.isConditionalMediationAvailable = () =>
-        Promise.resolve(false);
-    },
-  });
 }
 
 function assertProjectDeleted() {
