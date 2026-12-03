@@ -32,4 +32,16 @@ interface GitRepositoryConnectionRepository : JpaRepository<GitRepositoryConnect
     projectId: Long,
     id: Long,
   ): GitRepositoryConnection?
+
+  @Query(
+    """
+    select distinct c from GitRepositoryConnection c
+      left join fetch c.branches
+    where c.project.organizationOwner.id = :organizationId and c.repositoryId in :repositoryIds
+  """,
+  )
+  fun findAllByOrganizationIdAndRepositoryIdIn(
+    organizationId: Long,
+    repositoryIds: Collection<Long>,
+  ): List<GitRepositoryConnection>
 }

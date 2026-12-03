@@ -49,6 +49,11 @@ class GitRepositoryConnection(
   @ActivityLoggedProp
   var commitMessage: String = ""
 
+  @Enumerated(EnumType.STRING)
+  @ColumnDefault("'MANUAL'")
+  @ActivityLoggedProp
+  var pushSchedule: GitPushSchedule = GitPushSchedule.MANUAL
+
   @OneToMany(mappedBy = "connection", orphanRemoval = true)
   var branches: MutableList<GitBranchMapping> = mutableListOf()
 

@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import java.util.Date
 
 @Repository
 @Lazy
@@ -22,4 +23,22 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
     connectionId: Long,
     id: Long,
   ): GitBranchMapping?
+
+  @Query(
+    """
+    from GitBranchMapping m
+      join fetch m.connection c
+    where c.project.id = :projectId
+  """,
+  )
+  fun findAllByProjectId(projectId: Long): List<GitBranchMapping>
+
+  @Query(
+    """
+    select m.id from GitBranchMapping m
+    where m.nextPushAt <= :now and m.connection.project.deletedAt is null
+    order by m.nextPushAt
+  """,
+  )
+  fun findDueIds(now: Date): List<Long>
 }
