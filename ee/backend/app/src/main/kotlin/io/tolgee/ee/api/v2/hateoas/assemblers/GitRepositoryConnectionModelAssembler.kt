@@ -23,6 +23,7 @@ class GitRepositoryConnectionModelAssembler :
       structureDelimiter = entity.structureDelimiter,
       fileStructureTemplate = entity.fileStructureTemplate,
       commitMessage = entity.commitMessage,
+      pushSchedule = entity.pushSchedule,
       branches = entity.branches.sortedBy { it.id }.map { toBranchModel(it) },
     )
   }
@@ -37,6 +38,8 @@ class GitRepositoryConnectionModelAssembler :
       pullRequestUrl = entity.pullRequestUrl,
       lastError = entity.lastError,
       lastErrorDetail = entity.lastErrorDetail,
+      nextPushAt = entity.nextPushAt?.time,
+      hasPendingChanges = entity.pendingSince != null,
     )
   }
 }
