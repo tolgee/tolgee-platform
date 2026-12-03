@@ -1,3 +1,10 @@
+# [3.252.0](https://github.com/tolgee/tolgee-platform/compare/v3.251.1...v3.252.0) (2026-12-03)
+
+
+### Features
+
+* insert glossary terms at the cursor and show their source glossary ([#4117](https://github.com/tolgee/tolgee-platform/issues/4117)) ([d1afe10](https://github.com/tolgee/tolgee-platform/commit/d1afe1067e4f8def8425892ce79f85cbecba27d6))
+
 ## [3.251.1](https://github.com/tolgee/tolgee-platform/compare/v3.251.0...v3.251.1) (2026-12-03)
 
 
