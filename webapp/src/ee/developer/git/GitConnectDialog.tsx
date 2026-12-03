@@ -287,6 +287,8 @@ const ConnectFields = ({
     method: 'get',
     path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
     options: { enabled: values.repositoryId !== '' },
+    // The default branch is already offered, so a failed list must not take over the page.
+    fetchOptions: { disableAutoErrorHandle: true },
   });
 
   const branchNames = branchesLoadable.data?.map((branch) => branch.name) ?? [];
@@ -339,31 +341,41 @@ const ConnectFields = ({
         </StyledHelp>
       </StyledWide>
 
-      <Select
-        name="gitBranch"
-        label={
-          <LabelHint
-            title={t(
-              'git_connect_branch_hint',
-              'Translations go to this Git branch.'
+      <Box display="grid" alignContent="start">
+        <Select
+          name="gitBranch"
+          label={
+            <LabelHint
+              title={t(
+                'git_connect_branch_hint',
+                'Translations go to this Git branch.'
+              )}
+            >
+              {t('git_connect_branch', 'Git branch')}
+            </LabelHint>
+          }
+          minHeight={false}
+          data-cy="git-connect-branch-select"
+        >
+          {branchOptions.map((branch) => (
+            <MenuItem
+              key={branch}
+              value={branch}
+              data-cy="git-connect-branch-item"
+            >
+              {branch}
+            </MenuItem>
+          ))}
+        </Select>
+        {branchesLoadable.isError && (
+          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
+            {t(
+              'git_connect_branches_error',
+              'Could not load the branches from GitHub.'
             )}
-          >
-            {t('git_connect_branch', 'Git branch')}
-          </LabelHint>
-        }
-        minHeight={false}
-        data-cy="git-connect-branch-select"
-      >
-        {branchOptions.map((branch) => (
-          <MenuItem
-            key={branch}
-            value={branch}
-            data-cy="git-connect-branch-item"
-          >
-            {branch}
-          </MenuItem>
-        ))}
-      </Select>
+          </StyledHelp>
+        )}
+      </Box>
 
       <StyledWide>
         <StyledInputLabel>
