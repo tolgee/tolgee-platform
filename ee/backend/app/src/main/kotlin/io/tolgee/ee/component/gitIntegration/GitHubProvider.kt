@@ -290,7 +290,8 @@ class GitHubProvider(
     query: Map<String, String>,
   ): URI {
     val builder = UriComponentsBuilder.fromUriString(url)
-    query.forEach { (name, value) -> builder.queryParam(name, UriUtils.encodeQueryParam(value, Charsets.UTF_8)) }
+    // Strict encoding: a plus sign left as it is would reach GitHub as a space.
+    query.forEach { (name, value) -> builder.queryParam(name, UriUtils.encode(value, Charsets.UTF_8)) }
     return builder.build(true).toUri()
   }
 
