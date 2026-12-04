@@ -116,6 +116,10 @@ The docs cover all aspects of using Tolgee. Some highlights include:
 
 ![Integration guides](Tolgee-integration.gif)
 
+To run a self-hosted Tolgee instance on your own server with [Appdonia](https://appdonia.com):
+
+[![Deploy on Appdonia](https://appdonia.com/images/badges/deploy-on-appdonia.svg)](https://appdonia.com/self-host/tolgee)
+
 ## Report a Bug
 
 For filing bugs, suggesting improvements, or requesting new features, please open an [issue](https://github.com/tolgee/tolgee-platform/issues).
