@@ -117,7 +117,8 @@ export const BatchOperationDialog = ({
         <Box display="flex" justifyContent="space-between" mt={1}>
           <Box>
             <T
-              keyName="batch_operation_progress"
+              keyName="batch_operation_progress_plural"
+              defaultValue="{totalItems, plural, one {{progress, number}/# item} other {{progress, number}/# items}}"
               params={{
                 totalItems: data.totalItems,
                 progress: data.progress,

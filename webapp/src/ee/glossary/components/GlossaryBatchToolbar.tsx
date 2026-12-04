@@ -35,7 +35,8 @@ export const GlossaryBatchToolbar: React.VFC<Props> = ({
       title: <T keyName="glossary_term_batch_delete_confirmation_title" />,
       message: (
         <T
-          keyName="glossary_term_batch_delete_confirmation_message"
+          keyName="glossary_term_batch_delete_confirmation_message_plural"
+          defaultValue="{count, plural, one {Do you really want to delete the selected term?} other {Do you really want to delete all (#) selected terms?}}"
           params={{ count: selectionService.selected.length }}
         />
       ),

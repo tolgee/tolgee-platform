@@ -45,10 +45,14 @@ export const PrefilterFailedJob = ({ jobId }: Props) => {
           <Box>{translateType(data.type)}</Box>
 
           <Box>
-            {t('batch_operation_progress', {
-              totalItems: data.totalItems,
-              progress: data.progress,
-            })}
+            {t(
+              'batch_operation_progress_plural',
+              '{totalItems, plural, one {{progress, number}/# item} other {{progress, number}/# items}}',
+              {
+                totalItems: data.totalItems,
+                progress: data.progress,
+              }
+            )}
           </Box>
 
           <Box color={getStatusColor(data.status)}>

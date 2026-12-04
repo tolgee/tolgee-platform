@@ -85,9 +85,9 @@ export const MonthlyCreditCapacity = ({
       </Typography>
       <Typography variant="body2" color="text.secondary" gutterBottom>
         <T
-          keyName="llm_provider_pricing_monthly_capacity_description"
-          defaultValue="Estimated number of strings you can translate to a single language with your monthly {credits} MT credits."
-          params={{ credits: formatNumber(includedMtCredits) }}
+          keyName="llm_provider_pricing_monthly_capacity_description_plural"
+          defaultValue="{credits, plural, one {Estimated number of strings you can translate to a single language with your monthly # MT credit.} other {Estimated number of strings you can translate to a single language with your monthly # MT credits.}}"
+          params={{ credits: includedMtCredits }}
         />
       </Typography>
       <Table size="small" data-cy="llm-provider-pricing-monthly-capacity-table">
