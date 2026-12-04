@@ -6,6 +6,7 @@ import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.testing.assert
@@ -21,7 +22,7 @@ import java.util.Date
 
 /** Pushes that need test data of their own; the first line of each test says which. */
 @SpringBootTest
-@Import(InMemoryGitProvider.Configuration::class)
+@Import(InMemoryGitProviderConfiguration::class)
 class GitPushServiceScenariosTest : AbstractSpringTest() {
   /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
   @MockitoBean
