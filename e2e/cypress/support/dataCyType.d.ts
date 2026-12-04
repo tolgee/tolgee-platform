@@ -346,8 +346,9 @@ declare namespace DataCy {
         "community-setup-step": true;
         "community-share-close": true;
         "community-share-dialog": true;
+        "community-share-dialog-close": true;
+        "community-share-done": true;
         "community-share-link": true;
-        "community-share-mark-shared": true;
         "community-share-snippet": true;
         "community-share-tab-html": true;
         "community-share-tab-markdown": true;

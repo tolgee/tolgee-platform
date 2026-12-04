@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Switch, Tab, Tabs, Typography } from '@mui/material';
+import { Box, Tab, Tabs } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 
 import { FieldLabel } from 'tg.component/FormField';
@@ -12,15 +12,9 @@ type Format = 'markdown' | 'html';
 
 type Props = {
   projectId: number;
-  shared: boolean;
-  onSharedChange: (shared: boolean) => void;
 };
 
-export const CommunityShareContent = ({
-  projectId,
-  shared,
-  onSharedChange,
-}: Props) => {
+export const CommunityShareContent = ({ projectId }: Props) => {
   const { t } = useTranslate();
   const [format, setFormat] = useState<Format>('markdown');
 
@@ -75,29 +69,6 @@ export const CommunityShareContent = ({
         <ClipboardCopyInput
           value={snippets[format]}
           inputProps={{ 'data-cy': 'community-share-snippet' }}
-        />
-      </Box>
-      <Box
-        display="flex"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={2}
-      >
-        <Box display="grid">
-          <Typography variant="body2">
-            {t('community_share_mark_shared', 'Mark as shared')}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" fontSize={13}>
-            {t(
-              'community_share_mark_shared_hint',
-              'Your team will see it’s shared.'
-            )}
-          </Typography>
-        </Box>
-        <Switch
-          checked={shared}
-          onChange={(_, value) => onSharedChange(value)}
-          data-cy="community-share-mark-shared"
         />
       </Box>
     </Box>

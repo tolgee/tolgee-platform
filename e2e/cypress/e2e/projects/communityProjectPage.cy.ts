@@ -261,14 +261,27 @@ describe('Community project page', () => {
     );
   });
 
-  it('marks the project page as shared', () => {
+  it('marks the project page as shared, then offers only Close', () => {
     visitSettings();
     settings.openEditor('share');
     gcy('community-share-link')
       .invoke('val')
       .should('contain', `/projects/${projectId}/community`);
-    gcy('community-share-mark-shared').find('input').click();
+    gcy('community-share-done').click();
+    gcy('community-share-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'true');
+
+    settings.openEditor('share');
+    gcy('community-share-done').should('not.exist');
     gcy('community-share-close').click();
-    settings.getItemStates(true).should('have.length', 1);
+    gcy('community-share-dialog').should('not.exist');
+  });
+
+  it('leaves the share step undone when the dialog is closed', () => {
+    visitSettings();
+    settings.openEditor('share');
+    gcy('community-share-dialog-close').click();
+    gcy('community-share-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'false');
   });
 });
