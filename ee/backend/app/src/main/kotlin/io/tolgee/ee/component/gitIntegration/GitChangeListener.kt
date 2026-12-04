@@ -42,8 +42,6 @@ class GitChangeListener(
     markChanged(revision.projectId ?: return)
   }
 
-  // ponytail: one indexed query per change in every project. Cache "this project has connections"
-  // if it shows up in profiles.
   private fun markChanged(projectId: Long) {
     runCatching { schedulingService.markChanged(projectId) }
       .onFailure { logger.warn("Could not schedule the Git push of project $projectId", it) }
