@@ -1,3 +1,10 @@
+## [3.253.1](https://github.com/tolgee/tolgee-platform/compare/v3.253.0...v3.253.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* use plurals for count-dependent texts ([#4116](https://github.com/tolgee/tolgee-platform/issues/4116)) ([1e52b11](https://github.com/tolgee/tolgee-platform/commit/1e52b119f413371de639fd0b1768b14072292880)), closes [tolgee/billing#360](https://github.com/tolgee/billing/issues/360)
+
 # [3.253.0](https://github.com/tolgee/tolgee-platform/compare/v3.252.1...v3.253.0) (2026-12-04)
 
 
