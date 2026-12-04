@@ -1,15 +1,18 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
-import org.springframework.boot.test.context.TestConfiguration
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Primary
 
 /**
- * A Git provider that lives in memory, for tests. A commit holds the whole file tree, the way
- * Git does. Its methods run one at a time, because the checker pushes on two threads.
+ * A Git provider that lives in memory, for tests and for the E2E backend. A commit holds the whole
+ * file tree, the way Git does. Its methods run one at a time, because the checker pushes on two
+ * threads.
+ *
+ * With [initialFiles] a branch that nobody created starts with those files, so the E2E backend,
+ * which cannot seed a repository, has something to compare with.
  */
-class InMemoryGitProvider : GitProviderInterface {
+class InMemoryGitProvider(
+  private val initialFiles: Map<String, String> = emptyMap(),
+) : GitProviderInterface {
   class Commit(
     val sha: String,
     val parent: String?,
@@ -98,7 +101,7 @@ class InMemoryGitProvider : GitProviderInterface {
     branch: String,
   ): String {
     failIfAsked(repo)
-    return branches[key(repo.fullName, branch)] ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
+    return tipOf(repo, branch) ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
   }
 
   @Synchronized
@@ -108,6 +111,15 @@ class InMemoryGitProvider : GitProviderInterface {
   ): String? {
     failIfAsked(repo)
     return branches[key(repo.fullName, branch)]
+  }
+
+  private fun tipOf(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): String? {
+    val existing = branches[key(repo.fullName, branch)]
+    if (existing != null || initialFiles.isEmpty()) return existing
+    return seedBranch(repo.fullName, branch, initialFiles).sha
   }
 
   @Synchronized
@@ -224,11 +236,4 @@ class InMemoryGitProvider : GitProviderInterface {
     repository: String,
     branch: String,
   ) = "$repository:$branch"
-
-  @TestConfiguration
-  class Configuration {
-    @Bean
-    @Primary
-    fun inMemoryGitProvider() = InMemoryGitProvider()
-  }
 }
