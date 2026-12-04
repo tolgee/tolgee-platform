@@ -246,6 +246,23 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `finds the open pull request of a branch with a plus sign`() {
+    expectInstallationToken()
+    val query =
+      mapOf(
+        "head" to "tolgee:tolgee/1/release+web",
+        "base" to "release+web",
+        "state" to "open",
+        "per_page" to "1",
+      )
+    expect(HttpMethod.GET, "/repos/tolgee/app/pulls", query)
+      .andRespond(json("""[{"number":7,"html_url":"https://github.com/tolgee/app/pull/7"}]"""))
+
+    assertThat(provider.findOpenPullRequest(repo, "tolgee/1/release+web", "release+web"))
+      .isEqualTo(GitPullRequest(7, "https://github.com/tolgee/app/pull/7"))
+  }
+
+  @Test
   fun `opens a pull request and updates its description`() {
     expectInstallationToken()
     expect(HttpMethod.POST, "/repos/tolgee/app/pulls")

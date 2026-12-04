@@ -12,6 +12,8 @@ import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.Date
@@ -22,6 +24,7 @@ class GitRepositoryConnectionService(
   private val branchMappingRepository: GitBranchMappingRepository,
   private val gitHubConnectService: GitHubConnectService,
   private val currentDateProvider: CurrentDateProvider,
+  private val entityManager: EntityManager,
 ) {
   fun findAll(projectId: Long): List<GitRepositoryConnection> {
     return connectionRepository.findAllByProjectId(projectId)
@@ -50,6 +53,7 @@ class GitRepositoryConnectionService(
   ): GitRepositoryConnection {
     checkFormat(dto.format)
     checkPath(dto.fileStructureTemplate)
+    lockProject(project.id)
     val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
     checkNotConnected(project.id, repository.repositoryId, dto.gitBranch)
     val connection =
@@ -89,6 +93,16 @@ class GitRepositoryConnectionService(
   private fun firstPushAt(schedule: GitPushSchedule): Date? {
     if (schedule == GitPushSchedule.MANUAL) return null
     return currentDateProvider.date
+  }
+
+  /**
+   * One at a time per project, on the project as it is now. Without it two requests could connect
+   * the same branch, and a transfer to another organization (which locks the project too) could
+   * miss a connection that is being created.
+   */
+  private fun lockProject(projectId: Long) {
+    val project = entityManager.find(Project::class.java, projectId) ?: throw NotFoundException()
+    entityManager.refresh(project, LockModeType.PESSIMISTIC_WRITE)
   }
 
   /** Two connections of one branch would share the Tolgee branch and overwrite each other's pull request. */

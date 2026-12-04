@@ -26,16 +26,16 @@ export const GitHubCallbackHandler = () => {
   });
 
   useEffect(() => {
-    const projectId = Number(localStorage.getItem(GIT_CONNECT_PROJECT_KEY));
+    const projectId = Number(sessionStorage.getItem(GIT_CONNECT_PROJECT_KEY));
     if (!projectId) {
       history.replace(LINKS.PROJECTS.build());
       return;
     }
     const gitTab = LINKS.PROJECT_GIT.build({ [PARAMS.PROJECT_ID]: projectId });
     const isReconnect =
-      localStorage.getItem(GIT_CONNECT_INTENT_KEY) ===
+      sessionStorage.getItem(GIT_CONNECT_INTENT_KEY) ===
       GIT_CONNECT_INTENT_RECONNECT;
-    localStorage.removeItem(GIT_CONNECT_INTENT_KEY);
+    sessionStorage.removeItem(GIT_CONNECT_INTENT_KEY);
     const { code, state } = search;
 
     if (typeof code !== 'string' || typeof state !== 'string') {
