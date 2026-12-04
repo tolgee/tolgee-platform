@@ -26,7 +26,6 @@ import io.tolgee.model.passkey.UserPasskey
 import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.passkey.WebauthnChallengeType
 import io.tolgee.repository.passkey.UserPasskeyRepository
-import io.tolgee.service.security.IdentityProof
 import io.tolgee.service.security.IdentityProofService
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
@@ -69,10 +68,7 @@ class PasskeyService(
     requireCanManagePasskeys(user)
     val relyingParty = relyingPartyProvider.get()
     requireBelowPasskeyLimit(user)
-    identityProofService.requireProofForNewLoginCredential(
-      user,
-      IdentityProof(password = proof.password, otp = proof.otp, passkey = proof.passkey),
-    )
+    identityProofService.requireProofForNewLoginCredential(user, proof.password, proof.otp)
     val userHandle = lockUser(user).getOrCreateUserHandle()
     val challenge = challengeService.create(user, WebauthnChallengeType.REGISTRATION)
     return PasskeyRegistrationOptionsModel(

@@ -1399,7 +1399,7 @@ export interface paths {
     put: operations["skipPasskeyPrompt"];
   };
   "/v2/user/passkeys/registration-options": {
-    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
     post: operations["getPasskeyRegistrationOptions"];
   };
   "/v2/user/passkeys/review-confirmed": {
@@ -5555,6 +5555,7 @@ export interface components {
       response: components["schemas"]["PasskeyAssertionResponseDto"];
       type?: string;
     };
+    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
     PasskeyAssertionDto: {
       /** @description The challengeId returned together with the authentication options */
       challengeId: string;
@@ -5622,8 +5623,7 @@ export interface components {
     PasskeyRegistrationOptionsRequestDto: {
       /** @description TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted. */
       otp?: string;
-      passkey?: components["schemas"]["PasskeyAssertionDto"];
-      /** @description Current password, required unless an assertion of one of the user's passkeys is sent as `passkey` */
+      /** @description Current password, always required */
       password?: string;
     };
     PasskeyRegistrationRequestDto: {
@@ -32720,7 +32720,7 @@ export interface operations {
       };
     };
   };
-  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password (and TOTP code when enabled) or with an assertion of an existing passkey. */
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
   getPasskeyRegistrationOptions: {
     responses: {
       /** OK */

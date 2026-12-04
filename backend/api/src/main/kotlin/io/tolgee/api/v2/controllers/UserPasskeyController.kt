@@ -48,8 +48,8 @@ class UserPasskeyController(
     summary = "Get passkey registration options",
     description =
       "Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. " +
-        "The caller proves their identity with the current password (and TOTP code when enabled) " +
-        "or with an assertion of an existing passkey.",
+        "The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. " +
+        "An existing passkey is not accepted as a proof.",
   )
   @RateLimited(5, isAuthentication = true)
   fun getPasskeyRegistrationOptions(

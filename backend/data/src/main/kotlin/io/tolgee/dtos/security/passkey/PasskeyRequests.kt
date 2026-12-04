@@ -110,15 +110,11 @@ data class PasskeyRegistrationRequestDto(
 
 data class PasskeyRegistrationOptionsRequestDto(
   @field:Size(max = PASSKEY_PROOF_PASSWORD_MAX_LENGTH)
-  @Schema(
-    description = "Current password, required unless an assertion of one of the user's passkeys is sent as `passkey`",
-  )
+  @Schema(description = "Current password, always required")
   val password: String? = null,
   @field:Size(max = PASSKEY_PROOF_OTP_MAX_LENGTH)
   @Schema(description = "TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted.")
   val otp: String? = null,
-  @field:Valid
-  val passkey: PasskeyAssertionDto? = null,
 )
 
 data class PasskeyRenameRequestDto(

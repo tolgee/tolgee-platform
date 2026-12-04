@@ -48,26 +48,11 @@ class IdentityProofService(
 
   fun requireProofForNewLoginCredential(
     user: UserAccount,
-    proof: IdentityProof,
+    password: String?,
+    otp: String?,
   ) {
-    val passkey = proof.passkey
-    if (passkey != null) {
-      requirePasskeyAssertion(user, passkey)
-      return
-    }
-    mfaService.requireCredentials(user, proof.password.orEmpty())
-    requireTotpCode(user, proof.otp)
-  }
-
-  private fun requirePasskeyAssertion(
-    user: UserAccount,
-    passkey: PasskeyAssertionDto,
-  ) {
-    try {
-      passkeyService.verifyAssertion(user, passkey)
-    } catch (e: AuthenticationException) {
-      throw PermissionException(e.tolgeeMessage ?: Message.INVALID_PASSKEY)
-    }
+    mfaService.requireCredentials(user, password.orEmpty())
+    requireTotpCode(user, otp)
   }
 
   private fun requireTotpCode(
