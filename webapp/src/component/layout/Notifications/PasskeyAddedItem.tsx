@@ -18,6 +18,7 @@ type PasskeyAddedItemProps = NotificationItemProps;
 export const PasskeyAddedItem: FunctionComponent<
   React.PropsWithChildren<PasskeyAddedItemProps>
 > = ({ notification, ...props }) => {
+  const user = notification.originatingUser;
   return (
     <NotificationItem
       notification={notification}
@@ -27,8 +28,9 @@ export const PasskeyAddedItem: FunctionComponent<
       <StyledContent>
         <span>
           <T
-            keyName="notifications-passkey-added-self"
-            defaultValue="You added a passkey to your account"
+            keyName="notifications-passkey-added"
+            defaultValue="<b>{name}</b> added a passkey"
+            params={{ name: user?.name || user?.username || '', b: <b /> }}
           />
         </span>
         <Button
