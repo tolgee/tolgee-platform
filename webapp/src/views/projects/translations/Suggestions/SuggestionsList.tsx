@@ -222,7 +222,8 @@ export const SuggestionsList = ({
           if (data.declined.length) {
             messageService.success(
               <T
-                keyName="suggestion_accepted_other_declined"
+                keyName="suggestion_accepted_other_declined_plural"
+                defaultValue="{declinedCount, plural, one {Suggestion accepted, other variant declined} other {Suggestion accepted, other variants declined (#)}}"
                 params={{ declinedCount: data.declined.length }}
               />
             );

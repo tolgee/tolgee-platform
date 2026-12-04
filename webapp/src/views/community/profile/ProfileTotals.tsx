@@ -102,7 +102,11 @@ export const ProfileTotals = ({ profile }: Props) => {
               }
             >
               <StyledBillingHint>
-                {t('community_profile_suggestions', 'Suggestions')}
+                {t(
+                  'community_profile_suggestions_count',
+                  '{count, plural, one {Suggestion} other {Suggestions}}',
+                  { count: profile.suggested }
+                )}
               </StyledBillingHint>
             </Tooltip>
           </StyledLabel>
@@ -110,7 +114,11 @@ export const ProfileTotals = ({ profile }: Props) => {
         <StyledTile>
           <StyledValue>{formatNumber(profile.accepted)}</StyledValue>
           <StyledLabel>
-            {t('community_profile_accepted', 'Accepted')}
+            {t(
+              'community_profile_accepted_count',
+              '{count, plural, one {Accepted} other {Accepted}}',
+              { count: profile.accepted }
+            )}
           </StyledLabel>
         </StyledTile>
         <StyledTile>
@@ -159,7 +167,11 @@ export const ProfileTotals = ({ profile }: Props) => {
               }
             >
               <StyledBillingHint>
-                {t('community_profile_contributions', 'Contributions')}
+                {t(
+                  'community_profile_contributions_count',
+                  '{count, plural, one {Contribution} other {Contributions}}',
+                  { count: profile.contributions }
+                )}
               </StyledBillingHint>
             </Tooltip>
           </StyledLabel>
