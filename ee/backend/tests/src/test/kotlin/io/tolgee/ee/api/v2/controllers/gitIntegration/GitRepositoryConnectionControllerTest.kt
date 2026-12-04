@@ -10,6 +10,7 @@ import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.ee.service.gitIntegration.GitPushService
 import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
@@ -41,7 +42,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-@Import(InMemoryGitProvider.Configuration::class)
+@Import(InMemoryGitProviderConfiguration::class)
 class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
   private lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
