@@ -29,7 +29,7 @@ import java.util.Date
 import kotlin.concurrent.thread
 
 @SpringBootTest
-@Import(InMemoryGitProvider.Configuration::class)
+@Import(InMemoryGitProviderConfiguration::class)
 class GitPushSchedulerTest : AbstractSpringTest() {
   /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
   @MockitoBean
