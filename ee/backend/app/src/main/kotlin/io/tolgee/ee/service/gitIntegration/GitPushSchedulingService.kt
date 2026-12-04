@@ -3,6 +3,7 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitPushTiming
+import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
@@ -24,8 +25,7 @@ class GitPushSchedulingService(
   fun markChanged(projectId: Long) {
     val now = currentDateProvider.date
     branchMappingRepository.findAllByProjectId(projectId).forEach { mapping ->
-      // A push may be storing its result on the same row right now.
-      entityManager.refresh(mapping, LockModeType.PESSIMISTIC_WRITE)
+      lockFresh(mapping)
       mapping.pendingSince = mapping.pendingSince ?: now
       mapping.lastChangeAt = now
       mapping.nextPushAt =
@@ -52,6 +52,7 @@ class GitPushSchedulingService(
   @Transactional
   fun postpone(branchMappingId: Long) {
     val mapping = branchMappingRepository.findById(branchMappingId).orElse(null) ?: return
+    lockFresh(mapping)
     mapping.nextPushAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
     branchMappingRepository.save(mapping)
   }
@@ -75,11 +76,21 @@ class GitPushSchedulingService(
       connection.repositoryFullName = repository.fullName
       connectionRepository.save(connection)
       if (connection.pushSchedule == GitPushSchedule.MANUAL) return@forEach
-      connection.branches.filter { it.lastError != null }.forEach { mapping ->
+      connection.branches.forEach { mapping ->
+        lockFresh(mapping)
+        if (mapping.lastError == null) return@forEach
         mapping.nextPushAt = now
         branchMappingRepository.save(mapping)
       }
     }
+  }
+
+  /**
+   * A push or a change may be storing to the same row right now. Saving writes every column, so
+   * without the fresh row and the lock this write would put old values back.
+   */
+  private fun lockFresh(mapping: GitBranchMapping) {
+    entityManager.refresh(mapping, LockModeType.PESSIMISTIC_WRITE)
   }
 
   companion object {

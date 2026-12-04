@@ -12,6 +12,7 @@ import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -20,6 +21,8 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
+import java.util.Date
+import kotlin.concurrent.thread
 
 class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
@@ -40,6 +43,7 @@ class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
 
@@ -56,6 +60,38 @@ class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
         .pendingSince.assert
         .isNotNull()
     }
+  }
+
+  @Test
+  fun `a change is marked only after it is committed`() {
+    // Saving the test data is a change too; let its marking arrive before the clock is set.
+    waitForNotThrowing(timeout = 10_000) { lastChangeAt().assert.isNotNull() }
+    val changedAt = Date(1_900_000_000_000L)
+    setForcedDate(changedAt)
+    val revision =
+      ActivityRevision().apply {
+        projectId = testData.projectBuilder.self.id
+        modifiedEntities.add(ActivityModifiedEntity(this, "Translation", 1))
+      }
+
+    executeInNewTransaction(platformTransactionManager) {
+      applicationContext.publishEvent(OnProjectActivityStoredEvent(this, revision))
+      Thread.sleep(1500)
+      lastChangeAt()!!.time.assert.isNotEqualTo(changedAt.time)
+    }
+
+    waitForNotThrowing(timeout = 10_000) { lastChangeAt()!!.time.assert.isEqualTo(changedAt.time) }
+  }
+
+  private fun lastChangeAt(): Date? {
+    var result: Date? = null
+    thread {
+      result =
+        executeInNewTransaction(platformTransactionManager) {
+          branchMappingRepository.findById(testData.branchMapping.self.id).get().lastChangeAt
+        }
+    }.join()
+    return result
   }
 
   @Test
