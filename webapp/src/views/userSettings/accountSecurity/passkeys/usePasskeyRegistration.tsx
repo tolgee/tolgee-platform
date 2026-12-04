@@ -86,11 +86,6 @@ export function usePasskeyRegistration({
     setStep('create');
   }
 
-  function clearConfirmError() {
-    optionsLoadable.reset();
-    setFailure(undefined);
-  }
-
   async function createPasskey() {
     const challenge = challengeRef.current;
     if (creatingRef.current || !challenge) return;
@@ -181,7 +176,6 @@ export function usePasskeyRegistration({
     open,
     close,
     confirm,
-    clearConfirmError,
     createPasskey,
   };
 }
