@@ -14,7 +14,7 @@ export const usePanelData = () => {
   const activeVariant = useTranslationsSelector((c) => c.cursor?.activeVariant);
   const translations = useTranslationsSelector((c) => c.translations);
   const languages = useTranslationsSelector((c) => c.languages);
-  const { setEditValueString, appendEditValueString } =
+  const { setEditValueString, insertEditValueAtCursor } =
     useTranslationsActions();
 
   const keyData = useMemo(() => {
@@ -51,7 +51,7 @@ export const usePanelData = () => {
     editingFullValue: keyData?.keyIsPlural ? editingFullValue : undefined,
     isModified,
     setValue: setEditValueString,
-    appendValue: appendEditValueString,
+    insertValue: insertEditValueAtCursor,
     editEnabled: language
       ? canEditProtectedBranch &&
         ((projectPermissions.satisfiesLanguageAccess(

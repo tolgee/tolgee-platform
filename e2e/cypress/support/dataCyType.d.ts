@@ -509,6 +509,7 @@ declare namespace DataCy {
         "glossary-term-preview-edit-button": true;
         "glossary-term-preview-edit-input": true;
         "glossary-term-preview-empty-description": true;
+        "glossary-term-preview-glossary-name": true;
         "glossary-term-preview-save-button": true;
         "glossary-term-preview-source-text": true;
         "glossary-term-preview-target-text": true;
@@ -1245,6 +1246,7 @@ declare namespace DataCy {
         "translations-filter-apply-for-expand": true;
         "translations-filter-apply-for-language": true;
         "translations-filter-apply-no-base": true;
+        "translations-filter-auto-translated-by": true;
         "translations-filter-select": true;
         "translations-filter-select-clear": true;
         "translations-filter-task-status": true;

@@ -121,6 +121,9 @@ class LlmPropertiesService(
     if (listEntry.maxTokens != LlmProvider.MAX_TOKENS_DEFAULT) {
       base.maxTokens = listEntry.maxTokens
     }
+    if (listEntry.thinking != LlmProvider.THINKING_DEFAULT) {
+      base.thinking = listEntry.thinking
+    }
     return base
   }
 

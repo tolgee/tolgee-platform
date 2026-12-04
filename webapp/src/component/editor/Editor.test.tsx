@@ -99,4 +99,21 @@ describe('Editor value sync', () => {
 
     expect(view.state.doc.toString()).toBe('external');
   });
+
+  it('puts the cursor at the end of a value set by the parent', () => {
+    const view = editorRef.current!;
+
+    act(() => setParentValue('external'));
+
+    expect(view.state.selection.main.head).toBe('external'.length);
+  });
+
+  it('applies a parent value with CRLF line breaks', () => {
+    const view = editorRef.current!;
+
+    act(() => setParentValue('a\r\nb'));
+
+    expect(view.state.doc.toString()).toBe('a\nb');
+    expect(view.state.selection.main.head).toBe(3);
+  });
 });

@@ -1,3 +1,31 @@
+## [3.252.1](https://github.com/tolgee/tolgee-platform/compare/v3.252.0...v3.252.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep Slack key messages within the 100 attachment limit ([#4039](https://github.com/tolgee/tolgee-platform/issues/4039)) ([ed82993](https://github.com/tolgee/tolgee-platform/commit/ed82993a1a04dc8b8fc099345c899c99c813018b)), closes [#3953](https://github.com/tolgee/tolgee-platform/issues/3953)
+
+# [3.252.0](https://github.com/tolgee/tolgee-platform/compare/v3.251.1...v3.252.0) (2026-12-03)
+
+
+### Features
+
+* insert glossary terms at the cursor and show their source glossary ([#4117](https://github.com/tolgee/tolgee-platform/issues/4117)) ([d1afe10](https://github.com/tolgee/tolgee-platform/commit/d1afe1067e4f8def8425892ce79f85cbecba27d6))
+
+## [3.251.1](https://github.com/tolgee/tolgee-platform/compare/v3.251.0...v3.251.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* Anthropic provider gets a thinking setting ([#4065](https://github.com/tolgee/tolgee-platform/issues/4065)) ([2f5bdca](https://github.com/tolgee/tolgee-platform/commit/2f5bdca293756bb2e3809d3eb9bffe9613ac43d2))
+
+# [3.251.0](https://github.com/tolgee/tolgee-platform/compare/v3.250.1...v3.251.0) (2026-12-02)
+
+
+### Features
+
+* filter auto-translated keys by translation memory or machine translation ([#4009](https://github.com/tolgee/tolgee-platform/issues/4009)) ([45933a2](https://github.com/tolgee/tolgee-platform/commit/45933a2e88b572bd13b6f2e80eb5266ade9c7d2c)), closes [#4005](https://github.com/tolgee/tolgee-platform/issues/4005)
+
 ## [3.250.1](https://github.com/tolgee/tolgee-platform/compare/v3.250.0...v3.250.1) (2026-12-01)
 
 

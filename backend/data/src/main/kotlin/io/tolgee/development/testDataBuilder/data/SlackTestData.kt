@@ -212,6 +212,18 @@ class SlackTestData {
     }
   }
 
+  fun addLanguagesOverSlackAttachmentLimit() {
+    (1..100).forEach { number ->
+      val languageTag = "x-%03d".format(number)
+      val languageName = "Language $languageTag"
+      projectBuilder.addLanguage {
+        tag = languageTag
+        name = languageName
+        originalName = languageName
+      }
+    }
+  }
+
   fun subscribeToFrenchTranslationChangesOnly() {
     slackConfig.isGlobalSubscription = false
     slackConfigBuilder.addPreference {

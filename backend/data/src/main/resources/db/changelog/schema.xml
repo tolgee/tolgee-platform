@@ -6572,6 +6572,23 @@
             <column name="target_product" type="JSONB"/>
         </addColumn>
     </changeSet>
+    <changeSet author="dkrizan" id="1795088372000-1">
+        <addColumn tableName="llm_provider">
+            <column name="thinking" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1795088372000-2">
+        <update tableName="llm_provider">
+            <column name="thinking" value="disabled"/>
+            <where>type = 'ANTHROPIC'</where>
+        </update>
+        <rollback>
+            <update tableName="llm_provider">
+                <column name="thinking" valueComputed="NULL"/>
+                <where>type = 'ANTHROPIC'</where>
+            </update>
+        </rollback>
+    </changeSet>
     <changeSet author="jancizmar" id="passkeys-1">
         <createTable tableName="user_passkey">
             <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
