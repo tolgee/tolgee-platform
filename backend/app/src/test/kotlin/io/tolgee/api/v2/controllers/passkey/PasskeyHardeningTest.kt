@@ -98,7 +98,6 @@ class PasskeyHardeningTest : AbstractPasskeyTest() {
       )
     oversizedAssertions.forEach {
       performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to it)).andIsBadRequest
-      performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to it)).andIsBadRequest
       performPost("/api/public/passkey/login", it).andIsBadRequest
     }
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to "a".repeat(1001))).andIsBadRequest

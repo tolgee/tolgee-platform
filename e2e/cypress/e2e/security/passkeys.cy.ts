@@ -153,33 +153,36 @@ describe('Passkeys', () => {
       gcy('mfa-disable-button').should('be.visible');
     });
 
-    it('adds a second passkey after confirming with the first one', () => {
+    it('adds a second passkey with the password, without a passkey option', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       registerPasskey();
 
-      cy.intercept('POST', '**/v2/user/passkeys/authentication-options').as(
-        'stepUpOptions'
+      cy.intercept(
+        'POST',
+        '**/v2/user/passkeys/authentication-options',
+        cy.spy().as('stepUpOptions')
       );
       addDialog.open();
-      cy.wait('@stepUpOptions');
-      addDialog.getPasswordInput().should('not.exist');
-      addDialog.getPasskeyButton().click();
+      addDialog.getPasswordInput().should('be.visible');
+      addDialog.getPasskeyButton().should('not.exist');
+      addDialog.getUsePasskeyLink().should('not.exist');
+      addDialog.confirmWithPassword(PASSWORD);
       addDialog.getStep('create').should('be.visible');
 
       switchToAnotherDevice();
       addDialog.create();
       gcy('passkey-item').should('have.length', 2);
       virtualAuthenticatorCredentials().should('have.length', 1);
+      cy.get('@stepUpOptions').should('not.have.been.called');
     });
 
-    it('lets a user with a passkey confirm with the password instead', () => {
+    it('reports a passkey that already is on the device', () => {
       login(USER, PASSWORD);
       visitAccountSecurity();
       registerPasskey();
 
       addDialog.open();
-      addDialog.getUsePasswordButton().click();
       addDialog.confirmWithPassword(PASSWORD);
       addDialog.getStep('create').should('be.visible');
       addDialog.getConfirmedMessage().should('be.visible');

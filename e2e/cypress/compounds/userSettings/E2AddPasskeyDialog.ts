@@ -26,8 +26,8 @@ export class E2AddPasskeyDialog {
     return this.getRoot().findDcy('sensitive-dialog-passkey-button');
   }
 
-  getUsePasswordButton() {
-    return this.getRoot().findDcy('sensitive-dialog-use-code');
+  getUsePasskeyLink() {
+    return this.getRoot().findDcy('sensitive-dialog-use-passkey');
   }
 
   getConfirmError() {

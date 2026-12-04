@@ -98,69 +98,55 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `assertion of an existing passkey is a proof, also for a TOTP user`() {
-    loginAs(testData.totpUser)
-    val authenticator = PasskeyTestAuthenticator()
-    register(authenticator)
+  fun `user with a passkey adds another one with the password`() {
+    register(PasskeyTestAuthenticator())
     useNonSuperToken()
 
-    val options =
-      mapper.readTree(
-        performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to stepUpAssertion(authenticator)))
-          .andIsOk.andGetContentAsString,
-      )
-    val credential = PasskeyTestAuthenticator().create(options["options"].toString())
-    performAuthPost(
-      "/v2/user/passkeys",
-      mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential),
-    ).andIsOk
+    registerWithProof(mapOf("password" to PASSWORD))
+
+    passkeyCount(user).assert.isEqualTo(2)
+  }
+
+  @Test
+  fun `TOTP user with a passkey adds another one with the password and a code`() {
+    loginAs(testData.totpUser)
+    register(PasskeyTestAuthenticator())
+    resetTotpReplayProtection()
+    useNonSuperToken()
+
+    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD))
+      .andIsForbidden
+      .andHasErrorMessage(Message.MFA_ENABLED)
+    registerWithProof(mapOf("password" to PASSWORD, "otp" to validOtp()))
 
     passkeyCount(testData.totpUser).assert.isEqualTo(2)
   }
 
   @Test
-  fun `passkey assertion cannot be replayed as a proof`() {
+  fun `assertion of an existing passkey alone is not a proof`() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
     val assertion = stepUpAssertion(authenticator)
-    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to assertion)).andIsOk
+    val challengesBefore = challengeCount(user)
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to assertion))
       .andIsForbidden
-      .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
-    challengeCount(user).assert.isEqualTo(1)
+      .andHasErrorMessage(Message.BAD_CREDENTIALS)
+
+    challengeCount(user).assert.isEqualTo(challengesBefore)
+    performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to assertion)).andIsOk
   }
 
   @Test
-  fun `invalid passkey assertion is refused even with the right password`() {
+  fun `assertion of an existing passkey does not replace the 2FA code`() {
+    loginAs(testData.totpUser)
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
-    val tampered = stepUpAssertion(authenticator).withResponseField("userHandle", randomBase64Url())
-
-    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to tampered, "password" to PASSWORD))
-      .andIsForbidden
-      .andHasErrorMessage(Message.INVALID_PASSKEY)
-    challengeCount(user).assert.isEqualTo(0)
-  }
-
-  @Test
-  fun `assertion of another user's passkey is refused`() {
-    val othersAuthenticator = PasskeyTestAuthenticator()
-    register(othersAuthenticator)
-    val othersCredential = stepUpAssertion(othersAuthenticator)["credential"]
-
-    loginAs(testData.otherUser)
-    register(PasskeyTestAuthenticator())
-    val ownChallengeId = stepUpOptions()["challengeId"].asString()
-    val passkeysBefore = passkeyCount(testData.otherUser)
 
     performAuthPost(
       REGISTRATION_OPTIONS_URL,
-      mapOf("passkey" to mapOf("challengeId" to ownChallengeId, "credential" to othersCredential)),
-    ).andIsForbidden.andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
-
-    challengeCount(testData.otherUser).assert.isEqualTo(0)
-    passkeyCount(testData.otherUser).assert.isEqualTo(passkeysBefore)
+      mapOf("password" to PASSWORD, "passkey" to stepUpAssertion(authenticator)),
+    ).andIsForbidden.andHasErrorMessage(Message.MFA_ENABLED)
   }
 
   @Test
@@ -170,8 +156,7 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("passkey" to loginAssertion(authenticator)))
       .andIsForbidden
-      .andHasErrorMessage(Message.PASSKEY_CHALLENGE_EXPIRED)
-    challengeCount(user).assert.isEqualTo(0)
+      .andHasErrorMessage(Message.BAD_CREDENTIALS)
   }
 
   @Test
@@ -222,6 +207,15 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
 
     loginAs(user)
     performAuthPost("/v2/user/passkeys", body).andIsOk
+  }
+
+  private fun registerWithProof(proof: Map<String, Any?>) {
+    val options = mapper.readTree(performAuthPost(REGISTRATION_OPTIONS_URL, proof).andIsOk.andGetContentAsString)
+    val credential = PasskeyTestAuthenticator().create(options["options"].toString())
+    performAuthPost(
+      "/v2/user/passkeys",
+      mapOf("challengeId" to options["challengeId"].asString(), "credential" to credential),
+    ).andIsOk
   }
 
   private fun validOtp() = mfaService.generateStringCode(PasskeysTestData.TOTP_KEY)
