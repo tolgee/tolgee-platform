@@ -10,6 +10,7 @@ class InternalProperties {
   var showVersion: Boolean = false
   var fakeMtProviders: Boolean = false
   var fakeLlmProviders: Boolean = false
+  var fakeGitProvider: Boolean = false
 
   /**
    * When true it fakes checking user sso token for validity
