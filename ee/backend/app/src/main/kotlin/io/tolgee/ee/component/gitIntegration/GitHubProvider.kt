@@ -191,8 +191,6 @@ class GitHubProvider(
         .map { it.get("id").asLong() }
     val result = mutableListOf<GitHubRepository>()
     installations.forEach { installationId ->
-      // ponytail: at most MAX_REPOSITORIES are read and there is no search. Add search when
-      // someone has more repositories than that.
       pages(limit = { result.size >= MAX_REPOSITORIES }) { page ->
         val repositories =
           userGet(
