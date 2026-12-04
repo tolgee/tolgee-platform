@@ -60,7 +60,9 @@ class GitPushScheduler(
    */
   fun pushDue(branchMappingId: Long) {
     reporting("Git push of branch mapping $branchMappingId failed") {
-      lockingProvider.withLockingIfFree(GitPushService.lockName(branchMappingId), LOCK_LEASE) {
+      // No lease: a lock that expires under a long push lets a second push move the branch,
+      // and the first one then puts older files back.
+      lockingProvider.tryWithLocking(GitPushService.lockName(branchMappingId), Duration.ZERO) {
         pushUnderLock(branchMappingId)
       }
     }
@@ -96,8 +98,5 @@ class GitPushScheduler(
   companion object {
     const val EXECUTOR = "gitPushExecutor"
     private val PERIOD: Duration = Duration.ofMinutes(1)
-
-    // Longer than the slowest push we expect; a push that outlives it could run twice.
-    private val LOCK_LEASE: Duration = Duration.ofMinutes(10)
   }
 }

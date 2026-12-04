@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.Duration
 import java.util.Date
+import kotlin.concurrent.thread
 
 @SpringBootTest
 class GitPushSchedulingServiceTest : AbstractSpringTest() {
@@ -179,6 +180,28 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a return from GitHub keeps what a push stored meanwhile`() {
+    saveTestData(GitPushSchedule.QUIET) { setFailing() }
+    val pushedAt = Date(t0.time - 1000)
+
+    executeInNewTransaction(platformTransactionManager) {
+      mapping()
+      thread { storePush(pushedAt) }.join()
+      schedulingService.onRepositoriesRefreshed(
+        organizationId,
+        listOf(GitHubRepository(appRepositoryId, "tolgee/app", 77, "main")),
+      )
+    }
+
+    mapping()
+      .lastPushedAt!!
+      .time.assert
+      .isEqualTo(pushedAt.time)
+    mapping().lastError.assert.isNull()
+    mapping().nextPushAt.assert.isNull()
+  }
+
+  @Test
   fun `finds what is due`() {
     saveTestData(GitPushSchedule.QUIET)
     schedulingService.markChanged(testData.project.id)
@@ -207,4 +230,14 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
   private fun after(minutes: Long) = t0.time + Duration.ofMinutes(minutes).toMillis()
 
   private fun mapping(): GitBranchMapping = branchMappingRepository.findById(testData.branchMapping.self.id).get()
+
+  /** What a push that succeeds on another thread writes to the branch. */
+  private fun storePush(pushedAt: Date) {
+    executeInNewTransaction(platformTransactionManager) {
+      val mapping = mapping()
+      mapping.lastError = null
+      mapping.lastPushedAt = pushedAt
+      branchMappingRepository.save(mapping)
+    }
+  }
 }
