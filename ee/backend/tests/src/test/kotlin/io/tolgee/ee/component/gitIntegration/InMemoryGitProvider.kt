@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Primary
 
 /**
  * A Git provider that lives in memory, for tests. A commit holds the whole file tree, the way
- * Git does.
+ * Git does. Its methods run one at a time, because the checker pushes on two threads.
  */
 class InMemoryGitProvider : GitProviderInterface {
   class Commit(
@@ -18,6 +18,7 @@ class InMemoryGitProvider : GitProviderInterface {
   )
 
   class PullRequest(
+    val repository: String,
     val number: Int,
     val head: String,
     val base: String,
@@ -31,20 +32,30 @@ class InMemoryGitProvider : GitProviderInterface {
 
   /** Commits made through [commitFiles], which is what Tolgee uses; seeding does not count. */
   val pushedCommits = mutableListOf<Commit>()
-  var failNextCall: GitProviderException? = null
+  var failNextCall: Throwable? = null
+
+  /** Every call for these repositories fails with lost access. */
+  val unreachableRepositories = mutableSetOf<String>()
+
+  /** Runs inside [commitFiles], while a push is talking to the provider. */
+  var beforeCommit: (() -> Unit)? = null
 
   private val branches = mutableMapOf<String, String>()
   private var counter = 0
 
+  @Synchronized
   fun reset() {
     commits.clear()
     pullRequests.clear()
     pushedCommits.clear()
     branches.clear()
     failNextCall = null
+    unreachableRepositories.clear()
+    beforeCommit = null
     counter = 0
   }
 
+  @Synchronized
   fun seedBranch(
     repository: String,
     branch: String,
@@ -56,11 +67,21 @@ class InMemoryGitProvider : GitProviderInterface {
     return commit
   }
 
+  @Synchronized
   fun tip(
     repository: String,
     branch: String,
   ): Commit? = branches[key(repository, branch)]?.let { commits.getValue(it) }
 
+  @Synchronized
+  fun deleteBranch(
+    repository: String,
+    branch: String,
+  ) {
+    branches.remove(key(repository, branch))
+  }
+
+  @Synchronized
   fun merge(
     repository: String,
     number: Int,
@@ -71,53 +92,81 @@ class InMemoryGitProvider : GitProviderInterface {
     pullRequest.open = false
   }
 
+  @Synchronized
   override fun getBranchTip(
     repo: GitRepositoryRef,
     branch: String,
   ): String {
-    failIfAsked()
+    failIfAsked(repo)
     return branches[key(repo.fullName, branch)] ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
   }
 
+  @Synchronized
+  override fun findBranchTip(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): String? {
+    failIfAsked(repo)
+    return branches[key(repo.fullName, branch)]
+  }
+
+  @Synchronized
+  override fun getCommit(
+    repo: GitRepositoryRef,
+    sha: String,
+  ): GitCommitInfo {
+    failIfAsked(repo)
+    val commit = commits.getValue(sha)
+    return GitCommitInfo(commit.sha, "tree${commit.files.hashCode()}", commit.parent)
+  }
+
+  @Synchronized
   override fun getFile(
     repo: GitRepositoryRef,
     path: String,
     ref: String,
   ): String? {
-    failIfAsked()
+    failIfAsked(repo)
     return commits.getValue(ref).files[path]
   }
 
+  @Synchronized
   override fun commitFiles(
     repo: GitRepositoryRef,
     parentSha: String,
     files: Map<String, String>,
     message: String,
   ): String {
-    failIfAsked()
+    failIfAsked(repo)
+    beforeCommit?.invoke()
     val commit = newCommit(parentSha, commits.getValue(parentSha).files + files, message)
     pushedCommits.add(commit)
     return commit.sha
   }
 
+  @Synchronized
   override fun setBranch(
     repo: GitRepositoryRef,
     branch: String,
     sha: String,
   ) {
-    failIfAsked()
+    failIfAsked(repo)
     branches[key(repo.fullName, branch)] = sha
   }
 
+  @Synchronized
   override fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,
     base: String,
   ): GitPullRequest? {
-    failIfAsked()
-    return pullRequests.find { it.open && it.head == head && it.base == base }?.toResult()
+    failIfAsked(repo)
+    return pullRequests
+      .find { it.repository == repo.fullName && it.open && it.head == head && it.base == base }
+      ?.toResult()
   }
 
+  @Synchronized
   override fun openPullRequest(
     repo: GitRepositoryRef,
     head: String,
@@ -125,19 +174,29 @@ class InMemoryGitProvider : GitProviderInterface {
     title: String,
     body: String,
   ): GitPullRequest {
-    failIfAsked()
-    val pullRequest = PullRequest(pullRequests.size + 1, head, base, title, body)
+    failIfAsked(repo)
+    val pullRequest = PullRequest(repo.fullName, pullRequests.size + 1, head, base, title, body)
     pullRequests.add(pullRequest)
     return pullRequest.toResult()
   }
 
+  @Synchronized
   override fun updatePullRequestBody(
     repo: GitRepositoryRef,
     number: Int,
     body: String,
   ) {
-    failIfAsked()
+    failIfAsked(repo)
     pullRequests.single { it.number == number }.body = body
+  }
+
+  @Synchronized
+  override fun closePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+  ) {
+    failIfAsked(repo)
+    pullRequests.single { it.number == number }.open = false
   }
 
   private fun PullRequest.toResult() = GitPullRequest(number, "https://git.example/pull/$number")
@@ -152,7 +211,10 @@ class InMemoryGitProvider : GitProviderInterface {
     return commit
   }
 
-  private fun failIfAsked() {
+  private fun failIfAsked(repo: GitRepositoryRef) {
+    if (repo.fullName in unreachableRepositories) {
+      throw GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, "Not Found")
+    }
     val failure = failNextCall ?: return
     failNextCall = null
     throw failure

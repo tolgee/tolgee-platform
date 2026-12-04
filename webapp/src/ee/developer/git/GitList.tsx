@@ -29,6 +29,9 @@ export const GitList = () => {
     search[GIT_CONNECT_OPEN_PARAM] === '1'
   );
 
+  const [loadedProjectId, setLoadedProjectId] = useState<number>();
+  const loaded = loadedProjectId === project.id;
+
   function closeConnect() {
     setConnectOpen(false);
     history.replace(location.pathname);
@@ -44,7 +47,18 @@ export const GitList = () => {
     url: '/v2/projects/{projectId}/git-repositories',
     method: 'get',
     path: { projectId: project.id },
-    options: { enabled: isConfigured },
+    options: {
+      enabled: isConfigured,
+      refetchInterval: 30_000,
+      noGlobalLoading: true,
+      onSuccess: () => setLoadedProjectId(project.id),
+    },
+    // Only the first load may report a failure. A failed background refresh keeps the list as it
+    // is; the global error dialog would otherwise reopen every 30 seconds over an open dialog.
+    fetchOptions: {
+      disableAutoErrorHandle: loaded,
+      disableErrorNotification: loaded,
+    },
   });
 
   if (!isConfigured) {
@@ -102,7 +116,7 @@ export const GitList = () => {
       <Box pb={5}>
         {t(
           'git_hint',
-          'Tolgee opens a pull request in your repository when translations are ready, with only the strings that changed. Keys created in Tolgee are added to the files too.'
+          'A pull request is opened in your repository when translations are ready, with only the strings that changed. Keys created in Tolgee are added to the files too.'
         )}
       </Box>
 

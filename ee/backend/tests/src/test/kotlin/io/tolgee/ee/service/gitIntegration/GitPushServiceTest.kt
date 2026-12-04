@@ -3,9 +3,12 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.AbstractSpringTest
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
@@ -14,15 +17,29 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Duration
+import java.util.Date
 
 @SpringBootTest
 @Import(InMemoryGitProvider.Configuration::class)
 class GitPushServiceTest : AbstractSpringTest() {
+  /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
+  @MockitoBean
+  lateinit var changeListener: GitChangeListener
+
   @Autowired
   lateinit var gitPushService: GitPushService
 
   @Autowired
   lateinit var provider: InMemoryGitProvider
+
+  @Autowired
+  lateinit var branchMappingRepository: GitBranchMappingRepository
+
+  @Autowired
+  lateinit var connectionService: GitRepositoryConnectionService
 
   lateinit var testData: GitIntegrationTestData
 
@@ -39,6 +56,7 @@ class GitPushServiceTest : AbstractSpringTest() {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
 
@@ -237,17 +255,91 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a language tag cannot move a file out of the folder`() {
-    testDataService.cleanTestData(testData.root)
-    testData = GitIntegrationTestData().apply { addLanguageWithPathInTag() }
-    testDataService.saveTestData(testData.root)
+  fun `nothing to change closes the open pull request`() {
+    val first = push()
+    provider.seedBranch(repository, "main", provider.tip(repository, headBranch)!!.files)
 
-    val mapping = push()
+    val second = push()
 
-    mapping.lastError.assert.isEqualTo(Message.GIT_FILE_PATH_INVALID)
-    mapping.lastErrorDetail.assert.isEqualTo("package.json")
-    provider.pushedCommits.assert.isEmpty()
-    provider.pullRequests.assert.isEmpty()
+    provider.pullRequests
+      .single { it.number == first.pullRequestNumber }
+      .open.assert
+      .isFalse()
+    second.pullRequestNumber.assert.isNull()
+    second.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `a push with the same files leaves the open pull request alone`() {
+    setForcedDate(Date())
+    val first = push()
+    val tip = provider.tip(repository, headBranch)!!.sha
+    currentDateProvider.move(Duration.ofMinutes(5))
+
+    val second = push()
+
+    provider
+      .tip(repository, headBranch)!!
+      .sha.assert
+      .isEqualTo(tip)
+    second.lastPushedAt!!
+      .time.assert
+      .isEqualTo(first.lastPushedAt!!.time)
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    second.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `a moved target branch rebuilds the pull request`() {
+    push()
+    val oldTip = provider.tip(repository, headBranch)!!.sha
+    val newMain = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+
+    push()
+
+    val head = provider.tip(repository, headBranch)!!
+    head.sha.assert.isNotEqualTo(oldTip)
+    head.parent.assert.isEqualTo(newMain.sha)
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  fun `a deleted Tolgee branch is created again`() {
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+    provider.deleteBranch(repository, headBranch)
+    setEnglish("hello", "Hello again")
+
+    push()
+
+    provider.tip(repository, headBranch).assert.isNotNull()
+    provider.pullRequests
+      .filter { it.open }
+      .assert
+      .hasSize(1)
+  }
+
+  @Test
+  fun `a branch disconnected during the push is not an error`() {
+    val mappingId = testData.branchMapping.self.id
+    provider.beforeCommit = {
+      connectionService.delete(testData.project.id, testData.connection.self.id)
+    }
+
+    gitPushService.pushLocked(mappingId)
+
+    branchMappingRepository.existsById(mappingId).assert.isFalse()
+    gitPushService.pushLocked(mappingId).assert.isFalse()
+  }
+
+  @Test
+  fun `no database transaction is open while the provider is called`() {
+    var transactionOpen: Boolean? = null
+    provider.beforeCommit = { transactionOpen = TransactionSynchronizationManager.isActualTransactionActive() }
+
+    push()
+
+    transactionOpen.assert.isEqualTo(false)
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)

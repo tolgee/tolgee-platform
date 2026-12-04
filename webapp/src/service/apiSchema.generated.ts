@@ -3722,7 +3722,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3897,6 +3898,8 @@ export interface components {
     };
     GitBranchMappingModel: {
       gitBranch: string;
+      /** @description Whether translation data changed since the last push */
+      hasPendingChanges: boolean;
       /** Format: int64 */
       id: number;
       /**
@@ -4259,7 +4262,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -4267,6 +4271,11 @@ export interface components {
        * @description Time of the last successful push
        */
       lastPushedAt?: number;
+      /**
+       * Format: int64
+       * @description When Tolgee pushes this branch by itself, or null when no push is planned
+       */
+      nextPushAt?: number;
       /** Format: int32 */
       pullRequestNumber?: number;
       pullRequestUrl?: string;
@@ -4316,6 +4325,11 @@ export interface components {
       id: number;
       /** @enum {string} */
       provider: "GITHUB";
+      /**
+       * @description When Tolgee pushes changes by itself
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
       /** @example tolgee/tolgee-platform */
       repositoryFullName: string;
       structureDelimiter?: string;
@@ -4348,6 +4362,11 @@ export interface components {
         | "APPLE_SDK";
       /** @description The Git branch translations are pushed to. */
       gitBranch: string;
+      /**
+       * @description When Tolgee pushes changes by itself.
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
       /**
        * Format: int64
        * @description Id of the repository at the Git provider. It has to be in the organization's list of available repositories.
@@ -8301,7 +8320,8 @@ export interface components {
         | "git_provider_access_lost"
         | "git_branch_not_found"
         | "git_provider_request_failed"
-        | "git_format_not_supported";
+        | "git_format_not_supported"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

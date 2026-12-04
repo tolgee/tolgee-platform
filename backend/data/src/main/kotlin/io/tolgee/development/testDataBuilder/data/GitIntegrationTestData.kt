@@ -1,8 +1,13 @@
 package io.tolgee.development.testDataBuilder.data
 
+import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.builders.GitBranchMappingBuilder
+import io.tolgee.development.testDataBuilder.builders.GitRepositoryConnectionBuilder
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import java.util.Date
 
 class GitIntegrationTestData : BaseTestData() {
   val organizationBuilder = userAccountBuilder.defaultOrganizationBuilder
@@ -98,6 +103,129 @@ class GitIntegrationTestData : BaseTestData() {
       gitBranch = "main"
     }
 
+  fun setSchedule(schedule: GitPushSchedule) {
+    connection.self.pushSchedule = schedule
+  }
+
+  /** A change waits on [branchMapping]; it is pushed at [nextPushAt], if a push is planned. */
+  fun setPending(
+    since: Date,
+    nextPushAt: Date? = null,
+  ) {
+    branchMapping.self.apply {
+      pendingSince = since
+      lastChangeAt = since
+      this.nextPushAt = nextPushAt
+    }
+  }
+
+  /** An automatic [connection] whose waiting change is pushed at [at]. */
+  fun setDue(at: Date) {
+    setSchedule(GitPushSchedule.QUIET)
+    setPending(Date(at.time - 60_000), at)
+  }
+
+  /** The last push of [branchMapping] failed because the repository could not be reached. */
+  fun setFailing(
+    attempts: Int = 1,
+    failedAt: Date? = null,
+  ) {
+    branchMapping.self.apply {
+      lastError = Message.GIT_PROVIDER_ACCESS_LOST
+      failedAttempts = attempts
+      lastFailedAt = failedAt
+    }
+  }
+
+  /** The same repository and branch as [connection], connected again and never pushed. */
+  lateinit var sameBranchAgain: GitBranchMappingBuilder
+
+  fun addSameBranchAgain() {
+    sameBranchAgain =
+      projectBuilder
+        .addGitRepositoryConnection {
+          installationId = INSTALLATION_ID
+          repositoryId = 1001
+          repositoryFullName = "tolgee/app"
+          commitMessage = "i18n: update translations"
+          format = ExportFormat.JSON
+          fileStructureTemplate = "i18n/{languageTag}.json"
+        }.addBranch { gitBranch = "main" }
+  }
+
+  /**
+   * More repositories of the same project, each with its `main` branch and an automatic rhythm.
+   * With [dueAt] each has a waiting change that is pushed then.
+   */
+  fun addConnections(
+    count: Int,
+    dueAt: Date? = null,
+  ) = (1..count).map { index ->
+    projectBuilder
+      .addGitRepositoryConnection {
+        installationId = INSTALLATION_ID
+        repositoryId = 3000L + index
+        repositoryFullName = "tolgee/repo-$index"
+        commitMessage = "i18n: update translations"
+        format = ExportFormat.JSON
+        fileStructureTemplate = "i18n/{languageTag}.json"
+        pushSchedule = GitPushSchedule.QUIET
+      }.addBranch {
+        gitBranch = "main"
+        pendingSince = dueAt?.let { Date(it.time - 60_000) }
+        lastChangeAt = pendingSince
+        nextPushAt = dueAt
+      }
+  }
+
+  /** A project of the other organization that is connected to the same repository as [connection]. */
+  lateinit var connectionOfOtherOrganization: GitRepositoryConnectionBuilder
+
+  fun addConnectionOfOtherOrganization() {
+    connectionOfOtherOrganization =
+      root
+        .addProject {
+          name = "Other organization's project"
+          organizationOwner = otherOrganizationUserBuilder.defaultOrganizationBuilder.self
+        }.addGitRepositoryConnection {
+          installationId = 55
+          repositoryId = 1001
+          repositoryFullName = "tolgee/app"
+          commitMessage = "i18n: update translations"
+          format = ExportFormat.JSON
+          fileStructureTemplate = "i18n/{languageTag}.json"
+          pushSchedule = GitPushSchedule.QUIET
+        }
+  }
+
+  /** A branch whose changes wait for the next push, and a second repository that lost access. */
+  fun addBranchStates() {
+    val now = Date()
+    connection.self.pushSchedule = GitPushSchedule.QUIET
+    branchMapping.self.apply {
+      lastPushedAt = Date(now.time - 3_600_000)
+      pendingSince = now
+      lastChangeAt = now
+      nextPushAt = Date(now.time + 660_000)
+    }
+    projectBuilder
+      .addGitRepositoryConnection {
+        installationId = INSTALLATION_ID
+        repositoryId = 1002
+        repositoryFullName = "tolgee/web"
+        commitMessage = "i18n: update translations"
+        format = ExportFormat.JSON
+        fileStructureTemplate = "i18n/{languageTag}.json"
+        pushSchedule = GitPushSchedule.HOURLY
+      }.addBranch {
+        gitBranch = "main"
+        lastError = Message.GIT_PROVIDER_ACCESS_LOST
+        lastErrorDetail = "This GitHub App installation is currently suspended."
+        lastFailedAt = now
+        failedAttempts = 1
+      }
+  }
+
   fun addLanguageWithPathInTag() {
     projectBuilder.addLanguage {
       name = "Path"
@@ -106,7 +234,9 @@ class GitIntegrationTestData : BaseTestData() {
     helloKey.addTranslation(PATH_LANGUAGE_TAG, "outside")
   }
 
+  /** Keys that make an array in a nested file, on a [connection] that writes arrays. */
   fun addArrayKeys() {
+    connection.self.supportArrays = true
     projectBuilder.addKey("steps[0]").addTranslation("en", "One")
     projectBuilder.addKey("steps[1]").addTranslation("en", "Two")
   }

@@ -31,6 +31,11 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
 import { useGoToGitHub } from './gitConnect';
 import { GIT_FORMATS } from './gitFormats';
+import {
+  GIT_SCHEDULES,
+  GitPushSchedule,
+  GitScheduleLabel,
+} from './gitSchedule';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 
@@ -39,6 +44,7 @@ type Values = {
   gitBranch: string;
   fileStructureTemplate: string;
   format: string;
+  pushSchedule: GitPushSchedule;
   commitMessage: string;
 };
 
@@ -158,6 +164,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
             gitBranch: first.defaultBranch,
             fileStructureTemplate: '',
             format: 'generic_structured_json',
+            pushSchedule: 'QUIET',
             commitMessage: 'i18n: update translations',
           }}
           validationSchema={Validation.GIT_CONNECT_FORM(t)}
@@ -173,6 +180,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
                     gitBranch: values.gitBranch,
                     fileStructureTemplate: values.fileStructureTemplate,
                     commitMessage: values.commitMessage,
+                    pushSchedule: values.pushSchedule,
                     format: format.format,
                     structureDelimiter: format.defaultStructureDelimiter ?? '',
                   },
@@ -279,6 +287,8 @@ const ConnectFields = ({
     method: 'get',
     path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
     options: { enabled: values.repositoryId !== '' },
+    // The default branch is already offered, so a failed list must not take over the page.
+    fetchOptions: { disableAutoErrorHandle: true },
   });
 
   const branchNames = branchesLoadable.data?.map((branch) => branch.name) ?? [];
@@ -331,31 +341,41 @@ const ConnectFields = ({
         </StyledHelp>
       </StyledWide>
 
-      <Select
-        name="gitBranch"
-        label={
-          <LabelHint
-            title={t(
-              'git_connect_branch_hint',
-              'Translations go to this Git branch.'
+      <Box display="grid" alignContent="start">
+        <Select
+          name="gitBranch"
+          label={
+            <LabelHint
+              title={t(
+                'git_connect_branch_hint',
+                'Translations go to this Git branch.'
+              )}
+            >
+              {t('git_connect_branch', 'Git branch')}
+            </LabelHint>
+          }
+          minHeight={false}
+          data-cy="git-connect-branch-select"
+        >
+          {branchOptions.map((branch) => (
+            <MenuItem
+              key={branch}
+              value={branch}
+              data-cy="git-connect-branch-item"
+            >
+              {branch}
+            </MenuItem>
+          ))}
+        </Select>
+        {branchesLoadable.isError && (
+          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
+            {t(
+              'git_connect_branches_error',
+              'Could not load the branches from GitHub.'
             )}
-          >
-            {t('git_connect_branch', 'Git branch')}
-          </LabelHint>
-        }
-        minHeight={false}
-        data-cy="git-connect-branch-select"
-      >
-        {branchOptions.map((branch) => (
-          <MenuItem
-            key={branch}
-            value={branch}
-            data-cy="git-connect-branch-item"
-          >
-            {branch}
-          </MenuItem>
-        ))}
-      </Select>
+          </StyledHelp>
+        )}
+      </Box>
 
       <StyledWide>
         <StyledInputLabel>
@@ -388,7 +408,24 @@ const ConnectFields = ({
         </StyledFiles>
       </StyledWide>
 
-      <StyledWide sx={{ mt: -1 }}>
+      <Select
+        name="pushSchedule"
+        label={t('git_connect_schedule', 'Push changes')}
+        minHeight={false}
+        data-cy="git-connect-schedule-select"
+      >
+        {GIT_SCHEDULES.map((schedule) => (
+          <MenuItem
+            key={schedule}
+            value={schedule}
+            data-cy="git-connect-schedule-item"
+          >
+            <GitScheduleLabel schedule={schedule} />
+          </MenuItem>
+        ))}
+      </Select>
+
+      <StyledWide>
         <StyledAdvancedHeader
           onClick={() => setAdvancedOpen(!advancedOpen)}
           data-cy="git-connect-advanced-toggle"
