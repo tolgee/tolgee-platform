@@ -1,0 +1,329 @@
+package io.tolgee.ee.api.v2.controllers.gitIntegration
+
+import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.activity.data.ActivityType
+import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
+import io.tolgee.fixtures.andIsBadRequest
+import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.node
+import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
+import org.springframework.test.web.servlet.ResultActions
+
+@Import(InMemoryGitProvider.Configuration::class)
+class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/projects/") {
+  @Autowired
+  private lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
+
+  @Autowired
+  private lateinit var connectionRepository: GitRepositoryConnectionRepository
+
+  @Autowired
+  private lateinit var branchMappingRepository: GitBranchMappingRepository
+
+  @Autowired
+  private lateinit var provider: InMemoryGitProvider
+
+  lateinit var testData: GitIntegrationTestData
+
+  private val existing get() = testData.connection.self
+  private val existingBranch get() = testData.branchMapping.self
+  private val pushUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/push"
+
+  @BeforeEach
+  fun setup() {
+    testData = GitIntegrationTestData()
+    projectSupplier = { testData.projectBuilder.self }
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.user
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.GIT_INTEGRATION)
+    configureGitHubApp("set")
+    provider.reset()
+    provider.seedBranch("tolgee/app", "main", mapOf("README.md" to "readme"))
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+    enabledFeaturesProvider.forceEnabled = null
+    configureGitHubApp(null)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `creates a connection for an available repository`() {
+    var id = 0L
+    create(repositoryId = 1002, gitBranch = "develop").andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ id = it.toLong() })
+      node("provider").isEqualTo("GITHUB")
+      node("repositoryFullName").isEqualTo("tolgee/web")
+      node("format").isEqualTo("JSON")
+      node("fileStructureTemplate").isEqualTo("locales/{languageTag}.json")
+      node("structureDelimiter").isEqualTo(".")
+      node("commitMessage").isEqualTo("chore: translations")
+      node("branches").isArray.hasSize(1)
+      node("branches[0].gitBranch").isEqualTo("develop")
+      node("branches[0].tolgeeBranchName").isNull()
+      node("branches[0].lastPushedAt").isNull()
+      node("branches[0].pullRequestNumber").isNull()
+      node("branches[0].lastError").isNull()
+    }
+
+    executeInNewTransaction(platformTransactionManager) {
+      val connection = connectionRepository.findById(id).get()
+      connection.provider.assert.isEqualTo(GitProvider.GITHUB)
+      connection.installationId.assert.isEqualTo(GitIntegrationTestData.INSTALLATION_ID)
+      connection.repositoryId.assert.isEqualTo(1002)
+      connection.branches
+        .single()
+        .branch.assert
+        .isNull()
+    }
+  }
+
+  @Test
+  fun `a user who never went to GitHub can connect a repository from the list`() {
+    loginAsUser(testData.manager)
+    performAuthPost(projectUrl("git-repositories"), request(repositoryId = 1002)).andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `refuses a repository outside the organization's list`() {
+    listOf(9999L, 2001L).forEach {
+      create(repositoryId = it).andIsBadRequest.andHasErrorMessage(Message.GIT_REPOSITORY_NOT_ALLOWED)
+    }
+    connectionRepository.findAllByProjectId(testData.project.id).assert.hasSize(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `refuses a path that could leave its folder or has no language`() {
+    listOf(
+      "../x/{languageTag}.json",
+      "i18n/../../{languageTag}.json",
+      "/abs/{languageTag}.json",
+      "a\\b/{languageTag}.json",
+      "i18n/all.json",
+    ).forEach {
+      create(fileStructureTemplate = it).andIsBadRequest.andHasErrorMessage(Message.GIT_FILE_PATH_INVALID)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `refuses a format that is not JSON`() {
+    create(format = "ANDROID_XML").andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `accepts the JSON formats`() {
+    listOf("JSON", "JSON_TOLGEE", "JSON_I18NEXT").forEach { create(format = it).andIsOk }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an empty structure delimiter gives flat files`() {
+    var connectionId = 0L
+    var branchId = 0L
+    performProjectAuthPost("git-repositories", request(repositoryId = 1002) + mapOf("structureDelimiter" to ""))
+      .andIsOk
+      .andAssertThatJson {
+        node("id").isNumber.satisfies({ connectionId = it.toLong() })
+        node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
+        node("structureDelimiter").isNull()
+      }
+    provider.seedBranch("tolgee/web", "main", mapOf("README.md" to "readme"))
+
+    performProjectAuthPost("git-repositories/$connectionId/branches/$branchId/push", null).andIsOk.andAssertThatJson {
+      node("lastError").isNull()
+    }
+
+    provider
+      .tip("tolgee/web", "tolgee/${testData.project.id}/main")!!
+      .files["locales/en.json"]
+      .assert
+      .contains("\"cart.items\": \"Items\"")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `array items of a nested file are patched in place`() {
+    testDataService.cleanTestData(testData.root)
+    testData = GitIntegrationTestData().apply { addArrayKeys() }
+    projectSupplier = { testData.projectBuilder.self }
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.user
+    var connectionId = 0L
+    var branchId = 0L
+    performProjectAuthPost("git-repositories", request(repositoryId = 1002)).andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ connectionId = it.toLong() })
+      node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
+    }
+    provider.seedBranch(
+      "tolgee/web",
+      "main",
+      mapOf(
+        "locales/en.json" to """{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Two"]}""",
+        "locales/cs.json" to """{"hello":"Ahoj","cart":{"items":"Položky"}}""",
+      ),
+    )
+
+    performProjectAuthPost("git-repositories/$connectionId/branches/$branchId/push", null).andIsOk.andAssertThatJson {
+      node("lastError").isNull()
+      node("pullRequestNumber").isNull()
+    }
+    provider.pushedCommits.assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `lists connections with their branches`() {
+    performProjectAuthGet("git-repositories").andIsOk.andAssertThatJson {
+      node("_embedded.gitRepositoryConnections").isArray.hasSize(1)
+      node("_embedded.gitRepositoryConnections[0]") {
+        node("id").isEqualTo(existing.id)
+        node("repositoryFullName").isEqualTo("tolgee/app")
+        node("branches[0].id").isEqualTo(existingBranch.id)
+        node("branches[0].gitBranch").isEqualTo("main")
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `deletes a connection with its branches`() {
+    performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
+
+    connectionRepository.existsById(existing.id).assert.isFalse()
+    branchMappingRepository.existsById(existingBranch.id).assert.isFalse()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `push returns the updated branch`() {
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("id").isEqualTo(existingBranch.id)
+      node("gitBranch").isEqualTo("main")
+      node("pullRequestNumber").isEqualTo(1)
+      node("pullRequestUrl").isEqualTo("https://git.example/pull/1")
+      node("lastPushedAt").isNumber
+      node("lastError").isNull()
+    }
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `push returns the stored cause`() {
+    provider.seedBranch("tolgee/app", "main", mapOf("i18n/en.json" to "{"))
+
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("lastError").isEqualTo("git_repository_file_invalid")
+      node("lastErrorDetail").isEqualTo("i18n/en.json")
+      node("pullRequestNumber").isNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `push of a branch of another connection is not found`() {
+    performProjectAuthPost("git-repositories/${existing.id + 999}/branches/${existingBranch.id}/push", null).andExpect {
+      it.response.status.assert
+        .isEqualTo(404)
+    }
+  }
+
+  @Test
+  fun `pushing needs the push permission, connecting and disconnecting the manage permission`() {
+    loginAsUser(testData.translator)
+    performAuthGet(projectUrl("git-repositories")).andIsForbidden
+    performAuthPost(projectUrl(pushUrl), null).andIsForbidden
+    performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
+    performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
+
+    loginAsUser(testData.pusher)
+    performAuthGet(projectUrl("git-repositories")).andIsOk
+    performAuthPost(projectUrl(pushUrl), null).andIsOk
+    performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
+    performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connecting and pushing need the feature, listing and disconnecting do not`() {
+    enabledFeaturesProvider.forceEnabled = setOf()
+
+    create().andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
+    performProjectAuthPost(pushUrl, null).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
+    performProjectAuthGet("git-repositories").andIsOk
+    performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connecting and disconnecting are written to the activity`() {
+    create().andIsOk
+    performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
+
+    val types =
+      executeInNewTransaction(platformTransactionManager) {
+        entityManager
+          .createQuery(
+            "select ar.type from ActivityRevision ar where ar.projectId = :projectId",
+            ActivityType::class.java,
+          ).setParameter("projectId", testData.project.id)
+          .resultList
+      }
+    types.assert.contains(ActivityType.GIT_REPOSITORY_CONNECT, ActivityType.GIT_REPOSITORY_DISCONNECT)
+  }
+
+  private fun create(
+    repositoryId: Long = 1001,
+    gitBranch: String = "main",
+    fileStructureTemplate: String = "locales/{languageTag}.json",
+    format: String = "JSON",
+  ): ResultActions =
+    performProjectAuthPost("git-repositories", request(repositoryId, gitBranch, fileStructureTemplate, format))
+
+  private fun request(
+    repositoryId: Long = 1001,
+    gitBranch: String = "main",
+    fileStructureTemplate: String = "locales/{languageTag}.json",
+    format: String = "JSON",
+  ) = mapOf(
+    "repositoryId" to repositoryId,
+    "gitBranch" to gitBranch,
+    "fileStructureTemplate" to fileStructureTemplate,
+    "format" to format,
+    "commitMessage" to "chore: translations",
+  )
+
+  private fun projectUrl(path: String) = "/v2/projects/${testData.project.id}/$path"
+
+  private fun configureGitHubApp(prefix: String?) {
+    val github = tolgeeProperties.git.github
+    github.appId = prefix?.let { "$it-app-id" }
+    github.appSlug = prefix?.let { "$it-app-slug" }
+    github.privateKey = prefix?.let { "$it-private-key" }
+    github.clientId = prefix?.let { "$it-client-id" }
+    github.clientSecret = prefix?.let { "$it-client-secret" }
+  }
+}

@@ -54,6 +54,7 @@ export type EntityEnum =
   | 'Params'
   | 'ContentDeliveryConfig'
   | 'WebhookConfig'
+  | 'GitRepositoryConnection'
   | 'ContentStorage'
   | 'Task'
   | 'Label'

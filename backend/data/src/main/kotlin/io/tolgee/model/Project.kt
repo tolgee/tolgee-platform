@@ -10,6 +10,7 @@ import io.tolgee.model.contentDelivery.ContentStorage
 import io.tolgee.model.enums.SourceChangeAction
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Namespace
@@ -147,6 +148,9 @@ class Project(
 
   @OneToMany(orphanRemoval = true, mappedBy = "project")
   var webhookConfigs: MutableList<WebhookConfig> = mutableListOf()
+
+  @OneToMany(orphanRemoval = true, mappedBy = "project")
+  var gitRepositoryConnections: MutableList<GitRepositoryConnection> = mutableListOf()
 
   @OneToMany(fetch = FetchType.LAZY, orphanRemoval = true, mappedBy = "project")
   var slackConfigs: MutableList<SlackConfig> = mutableListOf()

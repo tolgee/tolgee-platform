@@ -28,6 +28,8 @@ import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.views.ProjectView
 import io.tolgee.model.views.ProjectWithLanguagesView
 import io.tolgee.repository.ProjectRepository
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.AiPlaygroundResultService
@@ -102,6 +104,14 @@ class ProjectService(
   @set:Autowired
   @set:Lazy
   lateinit var keyService: KeyService
+
+  @set:Autowired
+  @set:Lazy
+  lateinit var gitRepositoryConnectionRepository: GitRepositoryConnectionRepository
+
+  @set:Autowired
+  @set:Lazy
+  lateinit var gitBranchMappingRepository: GitBranchMappingRepository
 
   @set:Autowired
   @set:Lazy
@@ -603,9 +613,17 @@ class ProjectService(
       translationMemoryManagementService.unassignAllSharedTmsByProject(projectId)
       translationMemoryManagementService.moveProjectTmToOrganization(projectId, organization)
       slackConfigCleanupService.deleteProjectConfigsOnOrganizationWorkspaces(projectId, project.organizationOwner.id)
+      deleteGitRepositoryConnections(projectId)
     }
     project.organizationOwner = organization
     save(project)
+  }
+
+  /** A connection relies on the repository list of the organization the project is leaving. */
+  private fun deleteGitRepositoryConnections(projectId: Long) {
+    val connections = gitRepositoryConnectionRepository.findAllByProjectId(projectId)
+    gitBranchMappingRepository.deleteAll(connections.flatMap { it.branches })
+    gitRepositoryConnectionRepository.deleteAll(connections)
   }
 
   @Transactional(readOnly = true)

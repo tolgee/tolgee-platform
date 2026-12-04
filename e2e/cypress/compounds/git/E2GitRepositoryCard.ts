@@ -1,0 +1,50 @@
+import { confirmStandard, gcyAdvanced } from '../../common/shared';
+import { waitForGlobalLoading } from '../../common/loading';
+
+export class E2GitRepositoryCard {
+  constructor(private name: string) {}
+
+  get root() {
+    return gcyAdvanced({ value: 'git-repository-card', name: this.name });
+  }
+
+  shouldExist() {
+    this.root.should('be.visible');
+    return this;
+  }
+
+  shouldNotExist() {
+    this.root.should('not.exist');
+    return this;
+  }
+
+  shouldHaveBranch(branch: string) {
+    this.root
+      .findDcyAdvanced({ value: 'git-branch-row', branch })
+      .should('be.visible');
+    return this;
+  }
+
+  shouldHaveStatus(status: string) {
+    this.root
+      .findDcyAdvanced({ value: 'git-branch-status', status })
+      .should('be.visible');
+    return this;
+  }
+
+  shouldAllowPush() {
+    this.root.findDcy('git-push-button').should('be.enabled');
+    return this;
+  }
+
+  shouldNotAllowPush() {
+    this.root.findDcy('git-push-button').should('be.disabled');
+    return this;
+  }
+
+  disconnect() {
+    this.root.findDcy('git-disconnect-button').click();
+    confirmStandard();
+    waitForGlobalLoading();
+  }
+}
