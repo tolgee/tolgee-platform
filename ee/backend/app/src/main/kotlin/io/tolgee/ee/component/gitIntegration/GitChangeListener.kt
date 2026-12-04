@@ -7,7 +7,6 @@ import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.events.OnProjectActivityStoredEvent
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
-import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionalEventListener
@@ -21,7 +20,9 @@ class GitChangeListener(
   private val schedulingService: GitPushSchedulingService,
   private val activityService: ActivityService,
 ) : Logging {
-  @EventListener
+  // After the commit: a push that starts before the change is committed would export the old
+  // text and then clear what waits.
+  @TransactionalEventListener(fallbackExecution = true)
   @Async("automationAsyncExecutor")
   fun listen(event: OnProjectActivityStoredEvent) {
     val revision = event.activityRevision
