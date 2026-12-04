@@ -1,7 +1,10 @@
 import { useProject } from 'tg.hooks/useProject';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 
-/** Remembers which project started the trip to GitHub, because GitHub returns to one fixed address. */
+/**
+ * Remembers which project started the trip to GitHub, because GitHub returns to one fixed address.
+ * Kept per browser tab: a second tab that starts its own trip must not change where this one returns.
+ */
 export const GIT_CONNECT_PROJECT_KEY = 'gitConnectProjectId';
 
 /** Says why the user went to GitHub, so the return knows whether to open the Connect dialog. */
@@ -33,11 +36,11 @@ export const useGoToGitHub = () => {
       { path: { projectId: project.id } },
       {
         onSuccess(data) {
-          localStorage.setItem(GIT_CONNECT_PROJECT_KEY, String(project.id));
+          sessionStorage.setItem(GIT_CONNECT_PROJECT_KEY, String(project.id));
           if (intent) {
-            localStorage.setItem(GIT_CONNECT_INTENT_KEY, intent);
+            sessionStorage.setItem(GIT_CONNECT_INTENT_KEY, intent);
           } else {
-            localStorage.removeItem(GIT_CONNECT_INTENT_KEY);
+            sessionStorage.removeItem(GIT_CONNECT_INTENT_KEY);
           }
           window.location.href = data.url;
         },
