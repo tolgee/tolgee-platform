@@ -21,8 +21,6 @@ class GitHubAppAuth(
     RsaPrivateKeyReader.read(checkNotNull(tolgeeProperties.git.github.privateKey))
   }
 
-  // ponytail: tokens are kept per node, so every node asks GitHub for its own. Move them to the
-  // shared cache if the number of token requests ever matters.
   private val installationTokens = ConcurrentHashMap<Long, InstallationToken>()
 
   fun appJwt(): String {
