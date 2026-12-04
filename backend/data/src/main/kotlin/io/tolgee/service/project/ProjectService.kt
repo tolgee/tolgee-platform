@@ -55,6 +55,7 @@ import io.tolgee.util.SlugGenerator
 import io.tolgee.util.nullIfBlank
 import io.tolgee.util.withoutSort
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
@@ -607,6 +608,8 @@ class ProjectService(
     organizationId: Long,
   ) {
     val project = get(projectId)
+    // Before the connections are read: one that is being created right now waits for this lock.
+    entityManager.lock(project, LockModeType.PESSIMISTIC_WRITE)
     val organization = organizationService.find(organizationId) ?: throw NotFoundException()
     if (project.organizationOwner.id != organization.id) {
       glossaryCleanupService.unassignFromAllProjects(project)

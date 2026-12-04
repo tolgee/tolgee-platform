@@ -6,16 +6,20 @@ import io.tolgee.component.SchedulingManager
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
+import io.tolgee.ee.service.gitIntegration.GitPushService
+import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
+import io.tolgee.model.Project
 import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
@@ -23,6 +27,7 @@ import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
+import jakarta.persistence.LockModeType
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -32,6 +37,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
 import java.time.Duration
 import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 @Import(InMemoryGitProvider.Configuration::class)
@@ -50,6 +57,9 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Autowired
   private lateinit var schedulingService: GitPushSchedulingService
+
+  @Autowired
+  private lateinit var connectionService: GitRepositoryConnectionService
 
   /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
   @MockitoBean
@@ -233,7 +243,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @ProjectJWTAuthTestMethod
   fun `connects manually without scheduling`() {
     var branchId = 0L
-    performProjectAuthPost(base, request(repositoryId = 1002) + mapOf("pushSchedule" to "MANUAL"))
+    performProjectAuthPost("git-repositories", request(repositoryId = 1002) + mapOf("pushSchedule" to "MANUAL"))
       .andIsOk
       .andAssertThatJson { node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() }) }
 
@@ -248,7 +258,66 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @Test
   @ProjectJWTAuthTestMethod
   fun `refuses an unknown rhythm`() {
-    performProjectAuthPost(base, request(repositoryId = 1002) + mapOf("pushSchedule" to "WEEKLY")).andIsBadRequest
+    performProjectAuthPost(
+      "git-repositories",
+      request(repositoryId = 1002) + mapOf("pushSchedule" to "WEEKLY"),
+    ).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connecting waits while the project row is held`() {
+    val held = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val holder =
+      thread {
+        executeInNewTransaction(platformTransactionManager) {
+          entityManager.find(Project::class.java, testData.project.id, LockModeType.PESSIMISTIC_WRITE)
+          held.countDown()
+          release.await(20, TimeUnit.SECONDS)
+        }
+      }
+    held.await(10, TimeUnit.SECONDS)
+    var status = 0
+    val connecting = thread { status = create(gitBranch = "develop").andReturn().response.status }
+
+    connecting.join(1500)
+    val waited = connecting.isAlive
+    release.countDown()
+    holder.join()
+    connecting.join(10_000)
+
+    waited.assert.isTrue()
+    status.assert.isEqualTo(200)
+  }
+
+  @Test
+  fun `moving the project also removes a connection that is being created`() {
+    val otherOrganizationId = testData.otherOrganizationUserBuilder.defaultOrganizationBuilder.self.id
+    val created = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val connecting =
+      thread {
+        executeInNewTransaction(platformTransactionManager) {
+          connectionService.create(projectService.get(testData.project.id), connectionRequest(repositoryId = 1002))
+          created.countDown()
+          release.await(20, TimeUnit.SECONDS)
+        }
+      }
+    created.await(10, TimeUnit.SECONDS)
+    val moving =
+      thread {
+        executeInNewTransaction(platformTransactionManager) {
+          projectService.transferToOrganization(testData.project.id, otherOrganizationId)
+        }
+      }
+
+    moving.join(1500)
+    release.countDown()
+    connecting.join()
+    moving.join(10_000)
+
+    connectionRepository.findAllByProjectId(testData.project.id).assert.isEmpty()
   }
 
   @Test
@@ -276,7 +345,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     create(repositoryId = 1002).andIsOk
     schedulingService.markChanged(testData.project.id)
 
-    performProjectAuthGet(base).andIsOk.andAssertThatJson {
+    performProjectAuthGet("git-repositories").andIsOk.andAssertThatJson {
       node("_embedded.gitRepositoryConnections[1].branches[0]") {
         node("hasPendingChanges").isEqualTo(true)
         node("nextPushAt").isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
@@ -358,7 +427,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @ProjectJWTAuthTestMethod
   fun `connecting and disconnecting are written to the activity`() {
     create(gitBranch = "develop").andIsOk
-    performProjectAuthDelete("$base/${existing.id}").andIsOk
+    performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
 
     val types =
       executeInNewTransaction(platformTransactionManager) {
@@ -392,6 +461,14 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     "format" to format,
     "commitMessage" to "chore: translations",
   )
+
+  private fun connectionRequest(repositoryId: Long) =
+    GitRepositoryConnectionRequest().apply {
+      this.repositoryId = repositoryId
+      gitBranch = "main"
+      fileStructureTemplate = "locales/{languageTag}.json"
+      commitMessage = "chore: translations"
+    }
 
   private fun projectUrl(path: String) = "/v2/projects/${testData.project.id}/$path"
 
