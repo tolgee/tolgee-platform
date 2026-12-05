@@ -5,6 +5,7 @@ import io.tolgee.development.testDataBuilder.builders.slack.SlackUserConnectionB
 import io.tolgee.model.AuthProviderChangeRequest
 import io.tolgee.model.EmailVerification
 import io.tolgee.model.Pat
+import io.tolgee.model.QuickStart
 import io.tolgee.model.UserAccount
 import io.tolgee.model.UserPreferences
 import io.tolgee.model.notifications.Notification
@@ -24,6 +25,7 @@ class UserAccountBuilder(
     var userPreferences: UserPreferencesBuilder? = null
     var authProviderChangeRequest: AuthProviderChangeRequestBuilder? = null
     var emailVerification: EmailVerificationBuilder? = null
+    var quickStart: QuickStartBuilder? = null
     var pats: MutableList<PatBuilder> = mutableListOf()
     var slackUserConnections: MutableList<SlackUserConnectionBuilder> = mutableListOf()
     var notifications: MutableList<NotificationBuilder> = mutableListOf()
@@ -53,6 +55,16 @@ class UserAccountBuilder(
     val builder = EmailVerificationBuilder(this)
     ft(builder.self)
     data.emailVerification = builder
+    return builder
+  }
+
+  fun setQuickStart(ft: FT<QuickStart>): QuickStartBuilder {
+    val builder = QuickStartBuilder(this)
+    if (::defaultOrganizationBuilder.isInitialized) {
+      builder.self.organization = defaultOrganizationBuilder.self
+    }
+    ft(builder.self)
+    data.quickStart = builder
     return builder
   }
 

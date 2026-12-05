@@ -1,8 +1,5 @@
 package io.tolgee.development.testDataBuilder.data
 
-import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
-import io.tolgee.model.Organization
-import io.tolgee.model.QuickStart
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
@@ -37,17 +34,6 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
         .setParameter("usernames", PROMPT_USERNAMES)
         .executeUpdate()
     }
-
-    fun openStoredQuickStartGuide(
-      entityManager: EntityManager,
-      data: TestDataBuilder,
-    ) {
-      val user = data.data.userAccounts.single { it.self.username == PROMPT_QUICK_START_USERNAME }
-      val quickStart = QuickStart(entityManager.getReference(UserAccount::class.java, user.self.id))
-      quickStart.organization =
-        entityManager.getReference(Organization::class.java, user.defaultOrganizationBuilder.self.id)
-      entityManager.persist(quickStart)
-    }
   }
 
   lateinit var otherUser: UserAccount
@@ -58,6 +44,7 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
   lateinit var adminUser: UserAccount
   lateinit var promptUser: UserAccount
   lateinit var promptTotpUser: UserAccount
+  lateinit var promptQuickStartUser: UserAccount
 
   init {
     root.apply {
@@ -123,6 +110,9 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
       addUserAccount {
         username = PROMPT_QUICK_START_USERNAME
         name = "Prompt quick start"
+        promptQuickStartUser = this
+      }.setQuickStart {
+        open = true
       }
       addUserAccount {
         username = "passkeys_managed_user"

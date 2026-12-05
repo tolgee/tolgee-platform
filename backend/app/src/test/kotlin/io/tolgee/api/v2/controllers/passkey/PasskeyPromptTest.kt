@@ -60,6 +60,17 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
   }
 
   @Test
+  fun `quick start user has an open quick start guide and a due prompt`() {
+    loginAs(testData.promptQuickStartUser)
+
+    performAuthGet("/v2/preferred-organization").andIsOk.andAssertThatJson {
+      node("quickStart.open").isEqualTo(true)
+      node("quickStart.finished").isEqualTo(false)
+    }
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
   fun `prompt is not due for a managed user`() {
     setForcedDate(daysFromNow(8))
 
