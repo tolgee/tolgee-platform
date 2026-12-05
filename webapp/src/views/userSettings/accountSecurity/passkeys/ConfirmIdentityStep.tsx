@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
@@ -11,7 +12,8 @@ type Props = {
 
 export const ConfirmIdentityStep = ({ registration }: Props) => {
   const user = useUser();
-  const mfaEnabled = Boolean(user?.mfaEnabled);
+  const [serverAsksForOtp, setServerAsksForOtp] = useState(false);
+  const askOtp = Boolean(user?.mfaEnabled) || serverAsksForOtp;
 
   return (
     <Box>
@@ -23,15 +25,25 @@ export const ConfirmIdentityStep = ({ registration }: Props) => {
       </Typography>
       <ConfirmIdentityForm
         askPassword
-        askOtp={mfaEnabled}
+        askOtp={askOtp}
+        otpHint={
+          <span data-cy="passkey-add-otp-hint">
+            <T
+              keyName="passkey-add-confirm-otp-hint"
+              defaultValue="Enter the code from your authenticator app. Recovery codes are not accepted here."
+            />
+          </span>
+        }
         submitLabel={
           <T keyName="passkey-add-confirm-submit" defaultValue="Continue" />
         }
         saveActionLoadable={registration.confirmLoadable}
         onSubmit={({ password, otp }) => {
           registration
-            .confirm({ password, otp: mfaEnabled ? otp : undefined })
-            .catch(() => {});
+            .confirm({ password, otp: askOtp ? otp : undefined })
+            .catch((e) => {
+              if (e?.code === 'mfa_enabled') setServerAsksForOtp(true);
+            });
         }}
         onCancel={registration.close}
       />

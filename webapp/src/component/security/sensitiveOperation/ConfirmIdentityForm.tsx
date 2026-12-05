@@ -13,6 +13,7 @@ export type ConfirmIdentityValues = { password: string; otp: string };
 type Props = {
   askPassword: boolean;
   askOtp: boolean;
+  otpHint?: ReactNode;
   intro?: ReactNode;
   submitLabel: ReactNode;
   saveActionLoadable: LoadableType;
@@ -24,6 +25,7 @@ type Props = {
 export const ConfirmIdentityForm = ({
   askPassword,
   askOtp,
+  otpHint,
   intro,
   submitLabel,
   saveActionLoadable,
@@ -63,6 +65,7 @@ export const ConfirmIdentityForm = ({
             name="otp"
             autoComplete="one-time-code"
             label={<T keyName="account-security-mfa-otp-code" />}
+            helperText={otpHint}
             variant="standard"
             minHeight={false}
           />

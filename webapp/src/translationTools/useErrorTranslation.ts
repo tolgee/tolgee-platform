@@ -21,6 +21,11 @@ export function useErrorTranslation() {
         return t('user_account_disabled');
       case 'invalid_otp_code':
         return t('invalid_otp_code');
+      case 'otp_code_already_used':
+        return t(
+          'otp_code_already_used',
+          'This code was already used. Wait for your authenticator app to show a new one.'
+        );
       case 'invitation_code_does_not_exist_or_expired':
         return t('invitation_code_does_not_exist_or_expired');
       case 'invitation_email_mismatch':
