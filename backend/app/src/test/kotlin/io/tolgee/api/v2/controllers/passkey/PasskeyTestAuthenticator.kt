@@ -9,14 +9,20 @@ import com.webauthn4j.test.authenticator.webauthn.WebAuthnAuthenticatorAdaptor
 import com.webauthn4j.test.client.ClientPlatform
 import java.util.Base64
 
+interface PasskeyAuthenticator {
+  fun create(optionsJson: String): Map<String, Any?>
+
+  fun get(optionsJson: String): Map<String, Any?>
+}
+
 class PasskeyTestAuthenticator(
   origin: String = DEFAULT_ORIGIN,
-) {
+) : PasskeyAuthenticator {
   private val objectConverter = ObjectConverter()
   val authenticator = PackedAuthenticator()
   val clientPlatform = ClientPlatform(Origin(origin), WebAuthnAuthenticatorAdaptor(authenticator))
 
-  fun create(optionsJson: String): Map<String, Any?> {
+  override fun create(optionsJson: String): Map<String, Any?> {
     val options =
       objectConverter.jsonConverter.readValue(optionsJson, PublicKeyCredentialCreationOptions::class.java)!!
     val credential = clientPlatform.create(options)
@@ -36,7 +42,7 @@ class PasskeyTestAuthenticator(
     )
   }
 
-  fun get(optionsJson: String): Map<String, Any?> {
+  override fun get(optionsJson: String): Map<String, Any?> {
     val options =
       objectConverter.jsonConverter.readValue(optionsJson, PublicKeyCredentialRequestOptions::class.java)!!
     val credential = clientPlatform.get(options)

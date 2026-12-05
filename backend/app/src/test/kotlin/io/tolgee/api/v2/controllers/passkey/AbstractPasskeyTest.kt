@@ -92,14 +92,14 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
   protected fun loginOptions(): JsonNode =
     mapper.readTree(performPost("/api/public/passkey/authentication-options", null).andIsOk.andGetContentAsString)
 
-  protected fun stepUpAssertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
+  protected fun stepUpAssertion(authenticator: PasskeyAuthenticator): Map<String, Any?> =
     assertionFor(authenticator, stepUpOptions())
 
-  protected fun loginAssertion(authenticator: PasskeyTestAuthenticator): Map<String, Any?> =
+  protected fun loginAssertion(authenticator: PasskeyAuthenticator): Map<String, Any?> =
     assertionFor(authenticator, loginOptions())
 
   protected fun assertionFor(
-    authenticator: PasskeyTestAuthenticator,
+    authenticator: PasskeyAuthenticator,
     options: JsonNode,
     optionsJson: String = options["options"].toString(),
   ): Map<String, Any?> =
@@ -109,7 +109,7 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
     )
 
   protected fun registrationBody(
-    authenticator: PasskeyTestAuthenticator,
+    authenticator: PasskeyAuthenticator,
     name: String? = null,
   ): Map<String, Any?> {
     val options = registrationOptions()
@@ -118,7 +118,7 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
   }
 
   protected fun register(
-    authenticator: PasskeyTestAuthenticator,
+    authenticator: PasskeyAuthenticator,
     name: String? = null,
   ): JsonNode {
     val response = performAuthPost("/v2/user/passkeys", registrationBody(authenticator, name)).andIsOk
