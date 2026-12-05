@@ -299,8 +299,7 @@ export const useAuthService = (
         trigger: 'SIGN_IN',
         userId: tokenService.getUserId(response!.accessToken),
         invitationAccepted,
-        recoveryCodeUsed:
-          Boolean(credentials.otp) && !TOTP_CODE.test(credentials.otp!),
+        recoveryCodeUsed: !!credentials.otp && !TOTP_CODE.test(credentials.otp),
       });
     },
     async loginWithPasskey(request: PasskeyAssertion) {
