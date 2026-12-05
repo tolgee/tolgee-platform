@@ -18,11 +18,11 @@ const SHOWABLE: PasskeyPromptRules = {
   onboardingSurveyActive: false,
   quickStartGuideOpen: false,
   invitationPending: false,
+  invitationAccepted: false,
+  recoveryCodeUsed: false,
   passkeysReviewDue: false,
   signInPromptShownInSession: false,
-  sensitiveOperationDialogOpen: false,
-  confirmationDialogOpen: false,
-  otherDialogOpen: false,
+  screenFreeOfDialogs: true,
 };
 
 describe('decidePasskeyPrompt', () => {
@@ -45,6 +45,8 @@ describe('decidePasskeyPrompt', () => {
     ['the onboarding survey is active', { onboardingSurveyActive: true }],
     ['the quick start guide is open', { quickStartGuideOpen: true }],
     ['an invitation is pending', { invitationPending: true }],
+    ['the sign-in accepted an invitation', { invitationAccepted: true }],
+    ['the sign-in used a recovery code', { recoveryCodeUsed: true }],
     ['the passkey review is due', { passkeysReviewDue: true }],
     ['the event belongs to another user', { eventOfAnotherUser: true }],
   ])('drops the event when %s', (_, rule) => {
@@ -58,12 +60,7 @@ describe('decidePasskeyPrompt', () => {
 
   it.each<[string, Partial<PasskeyPromptRules>]>([
     ['the user is not loaded yet', { userLoaded: false }],
-    [
-      'the sensitive operation dialog is open',
-      { sensitiveOperationDialogOpen: true },
-    ],
-    ['the global confirmation is open', { confirmationDialogOpen: true }],
-    ['another dialog is open', { otherDialogOpen: true }],
+    ['a dialog is or just was on the screen', { screenFreeOfDialogs: false }],
   ])('waits while %s', (_, rule) => {
     expect(decidePasskeyPrompt('SIGN_IN', { ...SHOWABLE, ...rule })).toBe(
       'wait'
@@ -84,7 +81,7 @@ describe('decidePasskeyPrompt', () => {
       decidePasskeyPrompt('STEP_UP', {
         ...SHOWABLE,
         hasPasskeys: true,
-        otherDialogOpen: true,
+        screenFreeOfDialogs: false,
       })
     ).toBe('drop');
   });
@@ -98,7 +95,8 @@ const state = vi.hoisted(() => ({
   passkeysAvailable: true,
   impersonated: false,
   webAuthnSupported: true,
-  otherDialogOpen: false,
+  screenFreeOfDialogs: true,
+  dialogWatchEnabled: undefined as boolean | undefined,
   acceptingInvitation: false,
   consume: vi.fn(),
 }));
@@ -127,10 +125,12 @@ vi.mock(
   () => ({ usePasskeysAvailableForUser: () => state.passkeysAvailable })
 );
 
-vi.mock(
-  'tg.views/userSettings/accountSecurity/passkeys/useOtherDialogOpen',
-  () => ({ useOtherDialogOpen: () => state.otherDialogOpen })
-);
+vi.mock('tg.hooks/useNoMuiDialogForAWhile', () => ({
+  useNoMuiDialogForAWhile: ({ enabled }: { enabled: boolean }) => {
+    state.dialogWatchEnabled = enabled;
+    return state.screenFreeOfDialogs;
+  },
+}));
 
 describe('usePasskeyPrompt', () => {
   let root: Root | undefined;
@@ -146,8 +146,12 @@ describe('usePasskeyPrompt', () => {
     act(() => root!.render(<Harness />));
   };
 
-  const fire = (trigger: Trigger, userId = 1) => {
-    state.context.auth.passkeyPromptEvent = { trigger, userId };
+  const fire = (
+    trigger: Trigger,
+    userId = 1,
+    facts: { invitationAccepted?: boolean; recoveryCodeUsed?: boolean } = {}
+  ) => {
+    state.context.auth.passkeyPromptEvent = { trigger, userId, ...facts };
     render();
   };
 
@@ -167,16 +171,14 @@ describe('usePasskeyPrompt', () => {
       auth: {
         passkeyPromptEvent: undefined,
         invitationCode: undefined,
-        superTokenNeeded: false,
       },
       initialData: { isFetching: false, onboardingSurveyVersion: undefined },
       quickStartGuide: { open: false },
-      confirmationDialog: undefined,
     };
     state.passkeysAvailable = true;
     state.impersonated = false;
     state.webAuthnSupported = true;
-    state.otherDialogOpen = false;
+    state.screenFreeOfDialogs = true;
     state.acceptingInvitation = false;
     state.consume.mockReset();
     state.consume.mockImplementation(() => {
@@ -272,6 +274,16 @@ describe('usePasskeyPrompt', () => {
     expectDropped();
   });
 
+  it('stays quiet after a sign-in that accepted an invitation', () => {
+    fire('SIGN_IN', 1, { invitationAccepted: true });
+    expectDropped();
+  });
+
+  it('stays quiet after a sign-in with a recovery code', () => {
+    fire('SIGN_IN', 1, { recoveryCodeUsed: true });
+    expectDropped();
+  });
+
   it('stays quiet while the passkey review is due', () => {
     state.user!.passkeysReviewRequired = true;
     fire('SIGN_IN');
@@ -300,25 +312,24 @@ describe('usePasskeyPrompt', () => {
     expect(prompt.trigger).toBe('SIGN_IN');
   });
 
-  it('waits until the sensitive operation dialog, the confirmation and other dialogs are closed', () => {
-    state.context.auth.superTokenNeeded = true;
-    state.context.confirmationDialog = { open: true };
-    state.otherDialogOpen = true;
+  it('waits until the screen is free of dialogs', () => {
+    state.screenFreeOfDialogs = false;
     fire('STEP_UP');
-    expect(prompt.trigger).toBeUndefined();
-
-    state.context.auth.superTokenNeeded = false;
-    render();
-    expect(prompt.trigger).toBeUndefined();
-
-    state.context.confirmationDialog = { open: false };
-    render();
     expect(prompt.trigger).toBeUndefined();
     expect(state.consume).not.toHaveBeenCalled();
 
-    state.otherDialogOpen = false;
+    state.screenFreeOfDialogs = true;
     render();
     expect(prompt.trigger).toBe('STEP_UP');
+  });
+
+  it('watches the dialogs only while an event waits', () => {
+    render();
+    expect(state.dialogWatchEnabled).toBe(false);
+
+    state.screenFreeOfDialogs = false;
+    fire('SIGN_IN');
+    expect(state.dialogWatchEnabled).toBe(true);
   });
 
   it('does not show the step-up prompt after the sign-in prompt in the same session', () => {

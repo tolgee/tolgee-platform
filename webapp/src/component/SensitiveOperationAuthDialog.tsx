@@ -58,7 +58,6 @@ export const SensitiveOperationAuthDialog = () => {
         </Typography>
         {passkeyUsable && !codeMode ? (
           <ConfirmIdentityPasskeyPane
-            startAutomatically
             submit={async (passkey) => {
               const response = await superTokenMutation.mutateAsync({
                 content: { 'application/json': { passkey } },
@@ -100,7 +99,7 @@ export const SensitiveOperationAuthDialog = () => {
                 {
                   onSuccess(res) {
                     superTokenRequestSuccess(res.accessToken!, {
-                      confirmedWithPassword: true,
+                      confirmedWithoutPasskey: true,
                     });
                   },
                 }

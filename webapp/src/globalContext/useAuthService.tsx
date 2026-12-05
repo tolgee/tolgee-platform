@@ -34,7 +34,11 @@ export type PasskeyPromptTrigger = 'SIGN_IN' | 'STEP_UP';
 export type PasskeyPromptEvent = {
   trigger: PasskeyPromptTrigger;
   userId: number | undefined;
+  invitationAccepted?: boolean;
+  recoveryCodeUsed?: boolean;
 };
+
+const TOTP_CODE = /^\d{6}$/;
 
 export const INVITATION_CODE_STORAGE_KEY = 'invitationCode';
 export const INVITATION_EMAIL_STORAGE_KEY = 'invitationEmail';
@@ -289,14 +293,15 @@ export const useAuthService = (
           },
         }
       );
-      const invitationInPlay = Boolean(getInvitationCode());
+      const invitationAccepted = Boolean(getInvitationCode());
       await handleAfterLogin(response!);
-      if (!invitationInPlay) {
-        setPasskeyPromptEvent({
-          trigger: 'SIGN_IN',
-          userId: tokenService.getUserId(response!.accessToken),
-        });
-      }
+      setPasskeyPromptEvent({
+        trigger: 'SIGN_IN',
+        userId: tokenService.getUserId(response!.accessToken),
+        invitationAccepted,
+        recoveryCodeUsed:
+          Boolean(credentials.otp) && !TOTP_CODE.test(credentials.otp!),
+      });
     },
     async loginWithPasskey(request: PasskeyAssertion) {
       const response = await passkeyLoginLoadable.mutateAsync(
@@ -408,12 +413,12 @@ export const useAuthService = (
     },
     async superTokenRequestSuccess(
       token: string,
-      { confirmedWithPassword = false } = {}
+      { confirmedWithoutPasskey = false } = {}
     ) {
       setJwtToken(token);
       const retried = superTokenAfter.map(({ onSuccess }) => onSuccess());
       setSuperTokenAfter([]);
-      if (!confirmedWithPassword) {
+      if (!confirmedWithoutPasskey) {
         return;
       }
       const wentThrough = await Promise.all(retried);

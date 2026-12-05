@@ -15,7 +15,6 @@ import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 
 type Props = {
   submit: (assertion: PasskeyAssertion) => Promise<unknown>;
-  startAutomatically?: boolean;
   fallbackLabel: ReactNode;
   onUseFallback: () => void;
   onCancel: () => void;
@@ -23,7 +22,6 @@ type Props = {
 
 export const ConfirmIdentityPasskeyPane = ({
   submit,
-  startAutomatically,
   fallbackLabel,
   onUseFallback,
   onCancel,
@@ -39,7 +37,7 @@ export const ConfirmIdentityPasskeyPane = ({
   const { pending, failure, start, abort } = usePasskeyAssertion({
     fetchOptions: () => passkeyOptionsMutation.mutateAsync({}),
     submit,
-    startAutomatically,
+    startAutomatically: true,
   });
 
   function leave(callback: () => void) {

@@ -12,8 +12,8 @@ import type {
   PasskeyPromptTrigger,
 } from 'tg.globalContext/useAuthService';
 import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
+import { useNoMuiDialogForAWhile } from 'tg.hooks/useNoMuiDialogForAWhile';
 import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
-import { useOtherDialogOpen } from 'tg.views/userSettings/accountSecurity/passkeys/useOtherDialogOpen';
 
 const SIGN_IN_PROMPT_SHOWN_FOR_KEY = 'passkeyPromptShownAfterSignInFor';
 
@@ -30,68 +30,16 @@ export type PasskeyPromptRules = {
   onboardingSurveyActive: boolean;
   quickStartGuideOpen: boolean;
   invitationPending: boolean;
+  invitationAccepted: boolean;
+  recoveryCodeUsed: boolean;
   passkeysReviewDue: boolean;
   signInPromptShownInSession: boolean;
 
-  sensitiveOperationDialogOpen: boolean;
-  confirmationDialogOpen: boolean;
-  otherDialogOpen: boolean;
+  screenFreeOfDialogs: boolean;
 };
 
 export type PasskeyPromptDecision = 'show' | 'wait' | 'drop';
 
-export function decidePasskeyPrompt(
-  trigger: PasskeyPromptTrigger,
-  rules: PasskeyPromptRules
-): PasskeyPromptDecision {
-  if (rules.eventOfAnotherUser) return 'drop';
-  if (!rules.userLoaded) return 'wait';
-
-  const neverShown =
-    !rules.passkeysAvailable ||
-    !rules.eligibleOnServer ||
-    rules.hasPasskeys ||
-    !rules.webAuthnSupported ||
-    rules.impersonated;
-  if (neverShown) return 'drop';
-
-  const staysQuiet =
-    rules.onboardingSurveyActive ||
-    rules.quickStartGuideOpen ||
-    rules.invitationPending ||
-    rules.passkeysReviewDue ||
-    (trigger === 'STEP_UP' && rules.signInPromptShownInSession);
-  if (staysQuiet) return 'drop';
-
-  const anotherDialogOpen =
-    rules.sensitiveOperationDialogOpen ||
-    rules.confirmationDialogOpen ||
-    rules.otherDialogOpen;
-  if (anotherDialogOpen) return 'wait';
-
-  return 'show';
-}
-
-function wasSignInPromptShownInSession(userId: number | undefined) {
-  try {
-    return sessionStorage.getItem(SIGN_IN_PROMPT_SHOWN_FOR_KEY) === `${userId}`;
-  } catch (e) {
-    return false;
-  }
-}
-
-function rememberSignInPromptShown(userId: number | undefined) {
-  try {
-    sessionStorage.setItem(SIGN_IN_PROMPT_SHOWN_FOR_KEY, `${userId}`);
-  } catch (e) {
-    // the session rule only spares the user a second prompt
-  }
-}
-
-/**
- * Turns the "just signed in with a password" / "just confirmed with a password" event of the global context
- * into at most one shown prompt. The event is consumed either way.
- */
 export const usePasskeyPrompt = () => {
   const user = useUser();
   const { consumePasskeyPromptEvent } = useGlobalActions();
@@ -105,13 +53,9 @@ export const usePasskeyPrompt = () => {
   const quickStartGuideOpen = useGlobalContext((c) => c.quickStartGuide.open);
   const invitationCode = useGlobalContext((c) => c.auth.invitationCode);
   const acceptingInvitation = useRouteMatch(LINKS.ACCEPT_INVITATION.template);
-  const sensitiveOperationDialogOpen = useGlobalContext(
-    (c) => c.auth.superTokenNeeded
-  );
-  const confirmationDialogOpen = useGlobalContext((c) =>
-    Boolean(c.confirmationDialog?.open)
-  );
-  const otherDialogOpen = useOtherDialogOpen(Boolean(event));
+  const screenFreeOfDialogs = useNoMuiDialogForAWhile({
+    enabled: Boolean(event),
+  });
   const [shown, setShown] = useState<PasskeyPromptEvent>();
 
   const trigger = event?.trigger;
@@ -131,13 +75,12 @@ export const usePasskeyPrompt = () => {
       impersonated,
       onboardingSurveyActive: Boolean(onboardingSurveyVersion),
       quickStartGuideOpen: Boolean(quickStartGuideOpen),
-      invitationPending:
-        Boolean(invitationCode) || Boolean(acceptingInvitation),
+      invitationPending: Boolean(invitationCode || acceptingInvitation),
+      invitationAccepted: Boolean(event?.invitationAccepted),
+      recoveryCodeUsed: Boolean(event?.recoveryCodeUsed),
       passkeysReviewDue: Boolean(user?.passkeysReviewRequired),
       signInPromptShownInSession: wasSignInPromptShownInSession(user?.id),
-      sensitiveOperationDialogOpen,
-      confirmationDialogOpen,
-      otherDialogOpen,
+      screenFreeOfDialogs,
     });
 
   useEffect(() => {
@@ -158,3 +101,49 @@ export const usePasskeyPrompt = () => {
     close: () => setShown(undefined),
   };
 };
+
+export function decidePasskeyPrompt(
+  trigger: PasskeyPromptTrigger,
+  rules: PasskeyPromptRules
+): PasskeyPromptDecision {
+  if (rules.eventOfAnotherUser) return 'drop';
+  if (!rules.userLoaded) return 'wait';
+
+  const neverShown =
+    !rules.passkeysAvailable ||
+    !rules.eligibleOnServer ||
+    rules.hasPasskeys ||
+    !rules.webAuthnSupported ||
+    rules.impersonated;
+  if (neverShown) return 'drop';
+
+  const staysQuiet =
+    rules.onboardingSurveyActive ||
+    rules.quickStartGuideOpen ||
+    rules.invitationPending ||
+    rules.invitationAccepted ||
+    rules.recoveryCodeUsed ||
+    rules.passkeysReviewDue ||
+    (trigger === 'STEP_UP' && rules.signInPromptShownInSession);
+  if (staysQuiet) return 'drop';
+
+  if (!rules.screenFreeOfDialogs) return 'wait';
+
+  return 'show';
+}
+
+function wasSignInPromptShownInSession(userId: number | undefined) {
+  try {
+    return sessionStorage.getItem(SIGN_IN_PROMPT_SHOWN_FOR_KEY) === `${userId}`;
+  } catch (e) {
+    return false;
+  }
+}
+
+function rememberSignInPromptShown(userId: number | undefined) {
+  try {
+    sessionStorage.setItem(SIGN_IN_PROMPT_SHOWN_FOR_KEY, `${userId}`);
+  } catch (e) {
+    return;
+  }
+}
