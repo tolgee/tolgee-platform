@@ -22,6 +22,10 @@ export class E2AddPasskeyDialog {
     return this.getRoot().findDcy('sensitive-dialog-otp-input');
   }
 
+  getOtpHint() {
+    return this.getRoot().findDcy('passkey-add-otp-hint');
+  }
+
   getPasskeyButton() {
     return this.getRoot().findDcy('sensitive-dialog-passkey-button');
   }
@@ -30,8 +34,11 @@ export class E2AddPasskeyDialog {
     return this.getRoot().findDcy('sensitive-dialog-use-passkey');
   }
 
-  getConfirmError() {
-    return this.getRoot().findDcy('error-message');
+  getConfirmError(code?: string) {
+    if (code === undefined) {
+      return this.getRoot().findDcy('error-message');
+    }
+    return this.getRoot().findDcyAdvanced({ value: 'error-message', code });
   }
 
   getConfirmedMessage() {

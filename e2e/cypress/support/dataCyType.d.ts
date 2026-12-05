@@ -723,6 +723,7 @@ declare namespace DataCy {
         "notifications-list": true;
         "notifications-list-item": true;
         "notifications-passkey-added-review": true;
+        "notifications-passkey-added-user": true;
         "notifications-settings-icon": true;
         "notistack-snackbar": true;
         "oauth2-consent": true;
@@ -775,6 +776,7 @@ declare namespace DataCy {
         "passkey-add-create-button": true;
         "passkey-add-dialog": true;
         "passkey-add-error": true;
+        "passkey-add-otp-hint": true;
         "passkey-delete-name": true;
         "passkey-item": true;
         "passkey-item-delete": true;

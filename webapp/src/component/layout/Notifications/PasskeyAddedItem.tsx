@@ -30,7 +30,10 @@ export const PasskeyAddedItem: FunctionComponent<
           <T
             keyName="notifications-passkey-added"
             defaultValue="<b>{name}</b> added a passkey"
-            params={{ name: user?.name || user?.username || '', b: <b /> }}
+            params={{
+              name: user?.name || user?.username || '',
+              b: <b data-cy="notifications-passkey-added-user" />,
+            }}
           />
         </span>
         <Button

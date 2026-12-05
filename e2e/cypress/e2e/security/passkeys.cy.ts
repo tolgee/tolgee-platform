@@ -9,7 +9,7 @@ import {
   logout,
   requestPasswordReset,
 } from '../../common/apiCalls/common';
-import { loginViaForm } from '../../common/login';
+import { assertSignedIn, loginViaForm } from '../../common/login';
 import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 import { notifications } from '../../common/notifications';
@@ -24,17 +24,21 @@ import {
   virtualAuthenticatorCredentials,
   visitWithoutPasskeyAutofill,
 } from '../../common/passkeys';
+import { E2AccountSecurity } from '../../compounds/userSettings/E2AccountSecurity';
 import { E2AddPasskeyDialog } from '../../compounds/userSettings/E2AddPasskeyDialog';
 import { E2PasskeysReviewDialog } from '../../compounds/userSettings/E2PasskeysReviewDialog';
 
 const USER = 'passkeys_user';
+
 const TOTP_USER = 'passkeys_totp_user';
 const UNVERIFIED_USER = 'passkeys_unverified_user';
 const EMAIL_USER = 'passkeys-reset@tolgee.test';
+const EMAIL_USER_NAME = 'Reset';
 const PASSWORD = 'admin';
 const NEW_PASSWORD = 'super_new_password!1';
 const DEVICE_NAME = /^Chrome on (macOS|Linux|Windows|ChromeOS)$/;
 
+const accountSecurity = new E2AccountSecurity();
 const addDialog = new E2AddPasskeyDialog();
 const reviewDialog = new E2PasskeysReviewDialog();
 
@@ -65,11 +69,12 @@ describe('Passkeys', () => {
   describe('account security', () => {
     it('adds a passkey named after the browser and leaves 2FA alone', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
+      accountSecurity.visit();
       gcy('mfa-enable-button').should('be.visible');
 
       addDialog.open();
       addDialog.getOtpInput().should('not.exist');
+      addDialog.getOtpHint().should('not.exist');
       addDialog.getPasskeyButton().should('not.exist');
       addDialog.confirmWithPassword(PASSWORD);
       addDialog.getStep('create').should('be.visible');
@@ -92,17 +97,31 @@ describe('Passkeys', () => {
       gcy('passkey-item').should('have.length', 1);
     });
 
+    it('notifies the user, who gets to account security from the notification', () => {
+      login(EMAIL_USER, PASSWORD);
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
+
+      notifications.getNotifications().should('have.length', 1);
+      gcy('notifications-passkey-added-user').should(
+        'have.text',
+        EMAIL_USER_NAME
+      );
+      gcy('notifications-passkey-added-review').click();
+      cy.location().its('pathname').should('eq', '/account/security');
+    });
+
     it('renames a passkey', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
       renamePasskey('Home desktop');
     });
 
     it('deletes a passkey after confirming its name', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
       renamePasskey('Work laptop');
 
       gcy('passkey-item-delete').click();
@@ -120,7 +139,7 @@ describe('Passkeys', () => {
 
     it('shows a wrong password in the dialog and creates nothing', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
+      accountSecurity.visit();
 
       addDialog.open();
       addDialog.confirmWithPassword('wrong password');
@@ -137,11 +156,12 @@ describe('Passkeys', () => {
 
     it('asks a TOTP user for the password and the 2FA code', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
-      visitAccountSecurity();
+      accountSecurity.visit();
 
       addDialog.open();
+      addDialog.getOtpHint().should('be.visible');
       addDialog.confirmWithPassword(PASSWORD, '000000');
-      addDialog.getConfirmError().should('be.visible');
+      addDialog.getConfirmError('invalid_otp_code').should('be.visible');
       addDialog.getStep('confirm').should('be.visible');
       virtualAuthenticatorCredentials().should('have.length', 0);
 
@@ -155,8 +175,8 @@ describe('Passkeys', () => {
 
     it('adds a second passkey with the password, without a passkey option', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       cy.intercept(
         'POST',
@@ -179,8 +199,8 @@ describe('Passkeys', () => {
 
     it('reports a passkey that already is on the device', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       addDialog.open();
       addDialog.confirmWithPassword(PASSWORD);
@@ -196,7 +216,7 @@ describe('Passkeys', () => {
 
     it('keeps the create step open when the browser prompt fails', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
+      accountSecurity.visit();
 
       addDialog.open();
       addDialog.confirmWithPassword(PASSWORD);
@@ -214,7 +234,7 @@ describe('Passkeys', () => {
 
     it('leaves no passkey on the device when the dialog is cancelled', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
+      accountSecurity.visit();
 
       addDialog.open();
       addDialog.cancel();
@@ -231,10 +251,10 @@ describe('Passkeys', () => {
     describe('after a password change', () => {
       it('asks to review the passkeys and removes one there', () => {
         login(USER, PASSWORD);
-        visitAccountSecurity();
-        registerPasskey();
+        accountSecurity.visit();
+        accountSecurity.registerPasskey(PASSWORD);
 
-        changePassword(PASSWORD, NEW_PASSWORD);
+        accountSecurity.changePassword(PASSWORD, NEW_PASSWORD);
         reviewDialog.getPasskeys().should('have.length', 1);
         reviewDialog.getRenameButton().should('not.exist');
 
@@ -251,10 +271,10 @@ describe('Passkeys', () => {
 
       it('keeps the passkeys the user confirms as their own', () => {
         login(USER, PASSWORD);
-        visitAccountSecurity();
-        registerPasskey();
+        accountSecurity.visit();
+        accountSecurity.registerPasskey(PASSWORD);
 
-        changePassword(PASSWORD, NEW_PASSWORD);
+        accountSecurity.changePassword(PASSWORD, NEW_PASSWORD);
         reviewDialog.getPasskeys().should('have.length', 1);
         reviewDialog.confirm();
         gcy('passkey-item').should('have.length', 1);
@@ -266,9 +286,9 @@ describe('Passkeys', () => {
 
       it('does not ask a user without passkeys', () => {
         login(USER, PASSWORD);
-        visitAccountSecurity();
+        accountSecurity.visit();
 
-        changePassword(PASSWORD, NEW_PASSWORD);
+        accountSecurity.changePassword(PASSWORD, NEW_PASSWORD);
         gcy('passkeys-settings').should('be.visible');
         reviewDialog.assertClosed();
       });
@@ -281,8 +301,8 @@ describe('Passkeys', () => {
 
       it('asks to review the passkeys in any browser the user signs in from', () => {
         login(EMAIL_USER, PASSWORD);
-        visitAccountSecurity();
-        registerPasskey();
+        accountSecurity.visit();
+        accountSecurity.registerPasskey(PASSWORD);
 
         cy.then(() => logout());
         requestPasswordReset(EMAIL_USER);
@@ -331,12 +351,12 @@ describe('Passkeys', () => {
   describe('sign in', () => {
     it('signs in with the passkey button without a password', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       logoutAndVisitLogin();
       gcy('login-passkey-button').click();
-      assertLoggedIn();
+      assertSignedIn();
 
       cy.visit(`${HOST}/projects/${projectId}/manage/edit/advanced`);
       gcy('project-settings-delete-button').click();
@@ -346,38 +366,38 @@ describe('Passkeys', () => {
 
     it('signs in from the username field autofill', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       logoutAndVisitLogin({ autofill: true });
-      assertLoggedIn();
+      assertSignedIn();
     });
 
     it('signs a TOTP user in without asking for a code', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
-      visitAccountSecurity();
-      registerPasskey({ totp: true });
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD, passkeysTestData.getTotp);
       gcy('mfa-disable-button').should('be.visible');
 
       logoutAndVisitLogin();
       gcy('login-passkey-button').click();
-      assertLoggedIn();
+      assertSignedIn();
     });
 
     it('still signs in with the password only', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       logoutAndVisitLogin();
       loginViaForm(USER, PASSWORD);
-      assertLoggedIn();
+      assertSignedIn();
     });
 
     it('refuses a disabled account', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
       passkeysTestData.disableUser(USER);
 
       logoutAndVisitLogin();
@@ -395,8 +415,8 @@ describe('Passkeys', () => {
   describe('sensitive operations', () => {
     it('asks for the passkey right away', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
 
       deleteProjectWithNonSuperToken();
       assertProjectDeleted();
@@ -404,8 +424,8 @@ describe('Passkeys', () => {
 
     it('confirms the operation with the passkey button', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
       const prompt = blockAutomaticPasskeyPrompt();
 
       deleteProjectWithNonSuperToken();
@@ -419,8 +439,8 @@ describe('Passkeys', () => {
 
     it('falls back to the password', () => {
       login(USER, PASSWORD);
-      visitAccountSecurity();
-      registerPasskey();
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD);
       blockAutomaticPasskeyPrompt();
 
       deleteProjectWithNonSuperToken();
@@ -434,8 +454,8 @@ describe('Passkeys', () => {
 
     it('falls back to the 2FA code for a TOTP user', () => {
       passkeysTestData.getTotp().then((otp) => login(TOTP_USER, PASSWORD, otp));
-      visitAccountSecurity();
-      registerPasskey({ totp: true });
+      accountSecurity.visit();
+      accountSecurity.registerPasskey(PASSWORD, passkeysTestData.getTotp);
       blockAutomaticPasskeyPrompt();
 
       useNonSuperToken(TOTP_USER);
@@ -467,34 +487,6 @@ describe('Passkeys', () => {
   }
 });
 
-function visitAccountSecurity() {
-  cy.visit(HOST + '/account/security');
-  gcy('passkeys-settings').should('be.visible');
-}
-
-function registerPasskey({ totp = false } = {}) {
-  addDialog.open();
-  if (totp) {
-    passkeysTestData.getTotp().then((otp) => {
-      addDialog.confirmWithPassword(PASSWORD, otp);
-    });
-  } else {
-    addDialog.confirmWithPassword(PASSWORD);
-  }
-  addDialog.create();
-  gcy('passkey-item').should('have.length', 1);
-}
-
-function changePassword(currentPassword: string, newPassword: string) {
-  gcy('account-security-current-password-input').type(currentPassword);
-  gcy('account-security-new-password-input').type(newPassword);
-  cy.intercept('PUT', '**/v2/user/password').as('passwordChange');
-  gcy('account-security-change-password')
-    .findDcy('global-form-save-button')
-    .click();
-  cy.wait('@passwordChange').its('response.statusCode').should('eq', 200);
-}
-
 function renamePasskey(name: string) {
   gcy('passkey-item-rename').click();
   gcy('passkey-rename-input').clear().type(name);
@@ -518,10 +510,4 @@ function logoutAndVisitLogin({ autofill = false } = {}) {
 function assertProjectDeleted() {
   gcy('sensitive-protection-dialog').should('not.exist');
   cy.location().its('pathname').should('not.contain', '/manage/edit/advanced');
-}
-
-function assertLoggedIn() {
-  waitForGlobalLoading();
-  gcy('login-button').should('not.exist');
-  gcy('global-user-menu-button').should('be.visible');
 }

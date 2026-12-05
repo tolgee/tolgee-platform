@@ -3,11 +3,7 @@ import { waitForGlobalLoading } from '../../common/loading';
 
 type Trigger = 'SIGN_IN' | 'STEP_UP';
 
-/**
- * The app decides about the prompt shortly after the sign-in or the confirmed operation settles, so its absence
- * can only be asserted after giving it this time.
- */
-const DECISION_TIME_MS = 1500;
+const WAIT_BEFORE_ASSERTING_NO_PROMPT_MS = 1500;
 
 export class E2PasskeyPrompt {
   getRoot() {
@@ -24,7 +20,7 @@ export class E2PasskeyPrompt {
 
   assertNotShown() {
     waitForGlobalLoading();
-    cy.wait(DECISION_TIME_MS);
+    cy.wait(WAIT_BEFORE_ASSERTING_NO_PROMPT_MS);
     this.getRoot().should('not.exist');
   }
 

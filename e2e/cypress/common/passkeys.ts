@@ -55,6 +55,23 @@ export const blockAutomaticPasskeyPrompt = () => {
   };
 };
 
+export const useNonSuperToken = (username: string) =>
+  passkeysTestData.getNonSuperToken(username).then((token) => {
+    window.localStorage.setItem('jwtToken', token);
+  });
+
+/**
+ * The virtual authenticator answers the username field's autofill request right away, so it is turned off unless
+ * the test is about it.
+ */
+export const visitWithoutPasskeyAutofill = (url: string) =>
+  cy.visit(url, {
+    onBeforeLoad(win) {
+      win.PublicKeyCredential.isConditionalMediationAvailable = () =>
+        Promise.resolve(false);
+    },
+  });
+
 /** Chrome rejects WebAuthn requests of a page without focus, and Cypress' synthetic clicks do not focus it. */
 function enableFocusEmulation() {
   return cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -72,20 +89,3 @@ function cdp(command: string, params: Record<string, unknown> = {}) {
     })
   );
 }
-
-export const useNonSuperToken = (username: string) =>
-  passkeysTestData.getNonSuperToken(username).then((token) => {
-    window.localStorage.setItem('jwtToken', token);
-  });
-
-/**
- * The virtual authenticator answers the username field's autofill request right away, so it is turned off unless
- * the test is about it.
- */
-export const visitWithoutPasskeyAutofill = (url: string) =>
-  cy.visit(url, {
-    onBeforeLoad(win) {
-      win.PublicKeyCredential.isConditionalMediationAvailable = () =>
-        Promise.resolve(false);
-    },
-  });

@@ -8,6 +8,12 @@ import {
   enableRegistration,
 } from './apiCalls/common';
 
+export const assertSignedIn = () => {
+  waitForGlobalLoading();
+  gcy('login-button').should('not.exist');
+  gcy('global-user-menu-button').should('be.visible');
+};
+
 const loginWithFakeThirdPartyService = (
   service: string,
   username: string,
