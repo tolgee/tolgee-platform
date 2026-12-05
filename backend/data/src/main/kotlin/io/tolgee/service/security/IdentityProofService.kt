@@ -74,7 +74,18 @@ class IdentityProofService(
     try {
       userAccountService.consumeTotpCode(user, otp)
     } catch (e: AuthenticationException) {
-      throw PermissionException(Message.INVALID_OTP_CODE)
+      throw PermissionException(rejectedTotpCodeMessage(user, otp))
     }
+  }
+
+  private fun rejectedTotpCodeMessage(
+    user: UserAccount,
+    otp: String,
+  ): Message {
+    val key = user.totpKey ?: return Message.INVALID_OTP_CODE
+    if (mfaService.validateTotpCode(key, otp)) {
+      return Message.OTP_CODE_ALREADY_USED
+    }
+    return Message.INVALID_OTP_CODE
   }
 }

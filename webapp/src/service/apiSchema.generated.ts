@@ -3727,7 +3727,8 @@ export interface components {
         | "passkey_already_registered"
         | "no_passkeys_registered"
         | "passkey_not_found"
-        | "too_many_passkeys";
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -7941,7 +7942,8 @@ export interface components {
         | "passkey_already_registered"
         | "no_passkeys_registered"
         | "passkey_not_found"
-        | "too_many_passkeys";
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

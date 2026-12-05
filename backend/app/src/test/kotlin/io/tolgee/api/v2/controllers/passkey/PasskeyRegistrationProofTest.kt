@@ -80,8 +80,37 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
 
     performAuthPost(REGISTRATION_OPTIONS_URL, proof)
       .andIsForbidden
-      .andHasErrorMessage(Message.INVALID_OTP_CODE)
+      .andHasErrorMessage(Message.OTP_CODE_ALREADY_USED)
     challengeCount(testData.totpUser).assert.isEqualTo(1)
+  }
+
+  @Test
+  fun `code already used for a sensitive operation is reported as used and the next code is accepted`() {
+    loginAs(testData.totpUser)
+    val otp = validOtp()
+    performAuthPost("/v2/user/generate-super-token", mapOf("otp" to otp)).andIsOk
+
+    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD, "otp" to otp))
+      .andIsForbidden
+      .andHasErrorMessage(Message.OTP_CODE_ALREADY_USED)
+    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD, "otp" to wrongOtp()))
+      .andIsForbidden
+      .andHasErrorMessage(Message.INVALID_OTP_CODE)
+    challengeCount(testData.totpUser).assert.isEqualTo(0)
+
+    val nextOtp = mfaService.generateStringCode(PasskeysTestData.TOTP_KEY, timeSlotOffset = 1)
+    performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD, "otp" to nextOtp)).andIsOk
+    challengeCount(testData.totpUser).assert.isEqualTo(1)
+  }
+
+  @Test
+  fun `replayed code keeps the errors of the sensitive operation and MFA endpoints`() {
+    loginAs(testData.totpUser)
+    val otp = validOtp()
+    performAuthPost("/v2/user/generate-super-token", mapOf("otp" to otp)).andIsOk
+
+    performAuthPost("/v2/user/generate-super-token", mapOf("otp" to otp))
+      .andHasErrorMessage(Message.INVALID_OTP_CODE)
   }
 
   @Test
