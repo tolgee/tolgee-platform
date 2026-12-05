@@ -22,8 +22,6 @@ class UserAccountView(
   val profileVisibility: ProfileVisibility,
   val createdAt: Date?,
   val hasPassword: Boolean,
-  val passkeyPromptSignInSkippedAt: Date?,
-  val passkeyPromptStepUpSkippedAt: Date?,
 ) : IUserAccount {
   companion object {
     fun fromEntity(
@@ -46,8 +44,6 @@ class UserAccountView(
         profileVisibility = entity.profileVisibility,
         createdAt = entity.createdAt,
         hasPassword = !entity.password.isNullOrEmpty(),
-        passkeyPromptSignInSkippedAt = entity.passkeyPromptSignInSkippedAt,
-        passkeyPromptStepUpSkippedAt = entity.passkeyPromptStepUpSkippedAt,
       )
     }
   }

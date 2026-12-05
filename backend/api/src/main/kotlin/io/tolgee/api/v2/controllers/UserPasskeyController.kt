@@ -16,6 +16,8 @@ import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.ratelimit.RateLimited
+import io.tolgee.service.security.passkey.PasskeyAuthenticationService
+import io.tolgee.service.security.passkey.PasskeyPromptService
 import io.tolgee.service.security.passkey.PasskeyService
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
@@ -36,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController
 class UserPasskeyController(
   private val authenticationFacade: AuthenticationFacade,
   private val passkeyService: PasskeyService,
+  private val passkeyAuthenticationService: PasskeyAuthenticationService,
+  private val passkeyPromptService: PasskeyPromptService,
   private val passkeyModelAssembler: PasskeyModelAssembler,
 ) {
   @GetMapping("")
@@ -116,7 +120,7 @@ class UserPasskeyController(
     dto: PasskeyPromptSkippedRequestDto,
   ) {
     refuseWhenImpersonating()
-    passkeyService.skipPrompt(authenticationFacade.authenticatedUserEntity, dto.trigger!!)
+    passkeyPromptService.skip(authenticationFacade.authenticatedUser.id, dto.trigger!!)
   }
 
   @PostMapping("/authentication-options")
@@ -130,7 +134,7 @@ class UserPasskeyController(
   @BypassForcedSsoAuthentication
   @RateLimited(5, isAuthentication = true)
   fun getPasskeyAuthenticationOptions(): PasskeyAuthenticationOptionsModel =
-    passkeyService.createAuthenticationOptions(authenticationFacade.authenticatedUserEntity)
+    passkeyAuthenticationService.createAuthenticationOptions(authenticationFacade.authenticatedUserEntity)
 
   private fun refuseWhenImpersonating() {
     if (authenticationFacade.actingUser != null) {

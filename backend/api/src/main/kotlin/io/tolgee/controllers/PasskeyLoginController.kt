@@ -10,7 +10,7 @@ import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.payload.JwtAuthenticationResponse
 import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.UserCredentialsService
-import io.tolgee.service.security.passkey.PasskeyService
+import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.PostMapping
@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController
 @AuthenticationTag
 class PasskeyLoginController(
   private val tolgeeProperties: TolgeeProperties,
-  private val passkeyService: PasskeyService,
+  private val passkeyAuthenticationService: PasskeyAuthenticationService,
   private val userCredentialsService: UserCredentialsService,
   private val jwtService: JwtService,
 ) {
@@ -38,7 +38,7 @@ class PasskeyLoginController(
   @RateLimited(5, isAuthentication = true)
   fun getPasskeyLoginOptions(): PasskeyAuthenticationOptionsModel {
     checkNativeAuthenticationEnabled()
-    return passkeyService.createLoginOptions()
+    return passkeyAuthenticationService.createLoginOptions()
   }
 
   @Operation(summary = "Sign in with a passkey", description = "Verifies the passkey assertion and returns a super JWT")
@@ -49,7 +49,7 @@ class PasskeyLoginController(
     assertion: PasskeyAssertionDto,
   ): JwtAuthenticationResponse {
     checkNativeAuthenticationEnabled()
-    val userAccount = passkeyService.verifyLoginAssertion(assertion)
+    val userAccount = passkeyAuthenticationService.verifyLoginAssertion(assertion)
     userCredentialsService.checkCanSignInWithoutPassword(userAccount)
     return JwtAuthenticationResponse(jwtService.emitToken(userAccount.id, isSuper = true))
   }

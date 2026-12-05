@@ -11,7 +11,7 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
-import io.tolgee.service.security.passkey.PasskeyService
+import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired
 
 class PasskeySuperTokenTest : AbstractPasskeyTest() {
   @Autowired
-  private lateinit var passkeyService: PasskeyService
+  private lateinit var passkeyAuthenticationService: PasskeyAuthenticationService
 
   @Test
   fun `step-up assertion is rejected when passkeys become unavailable`() {
@@ -215,7 +215,7 @@ class PasskeySuperTokenTest : AbstractPasskeyTest() {
       )
 
     listOf(withoutCredential, withoutResponse).forEach { assertion ->
-      assertThrows<AuthenticationException> { passkeyService.verifyAssertion(persistedUser(), assertion) }
+      assertThrows<AuthenticationException> { passkeyAuthenticationService.verifyAssertion(persistedUser(), assertion) }
         .assert
         .matches({ it.tolgeeMessage == Message.INVALID_PASSKEY }, "INVALID_PASSKEY")
     }

@@ -6692,7 +6692,7 @@
         </addColumn>
     </changeSet>
     <changeSet author="jancizmar" id="passkeys-12">
-        <addColumn tableName="user_account">
+        <addColumn tableName="user_preferences">
             <column name="passkey_prompt_sign_in_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
             <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
         </addColumn>

@@ -37,6 +37,9 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
   @Query("select count(p) > 0 from UserPasskey p where p.credentialId = :credentialId")
   fun existsByCredentialId(credentialId: ByteArray): Boolean
 
+  @Query("select count(p) > 0 from UserPasskey p where p.userAccount.id = :userAccountId")
+  fun existsByUserAccountId(userAccountId: Long): Boolean
+
   @Query("select count(p) from UserPasskey p where p.userAccount.id = :userAccountId")
   fun countByUserAccountId(userAccountId: Long): Long
 

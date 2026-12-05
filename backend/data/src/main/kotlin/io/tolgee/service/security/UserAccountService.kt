@@ -13,7 +13,6 @@ import io.tolgee.dtos.request.UserUpdateRequestDto
 import io.tolgee.dtos.request.task.UserAccountFilters
 import io.tolgee.dtos.request.userAccount.UserAccountPermissionsFilters
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
-import io.tolgee.dtos.security.passkey.PasskeyPromptTrigger
 import io.tolgee.events.OnUserCountChanged
 import io.tolgee.events.user.OnUserCreated
 import io.tolgee.events.user.OnUserDeleted
@@ -32,13 +31,13 @@ import io.tolgee.model.views.ExtendedUserAccountInProject
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.organization.OrganizationService
-import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
@@ -100,8 +99,7 @@ class UserAccountService(
   private lateinit var oauth2AuthorizationService: OAuth2AuthorizationService
 
   @Autowired
-  @Lazy
-  private lateinit var passkeyService: PasskeyService
+  private lateinit var userPasskeyRepository: UserPasskeyRepository
 
   private val emailValidator = EmailValidator()
 
@@ -587,7 +585,7 @@ class UserAccountService(
   }
 
   private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
-    if (passkeyService.hasPasskeys(userAccount.id)) {
+    if (userPasskeyRepository.existsByUserAccountId(userAccount.id)) {
       userAccount.passkeysReviewRequired = true
     }
   }
@@ -596,19 +594,6 @@ class UserAccountService(
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
   fun clearPasskeysReviewRequired(userId: Long) {
     userAccountRepository.clearPasskeysReviewRequired(userId)
-  }
-
-  @Transactional
-  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
-  fun setPasskeyPromptSkipped(
-    userId: Long,
-    trigger: PasskeyPromptTrigger,
-    skippedAt: Date,
-  ) {
-    when (trigger) {
-      PasskeyPromptTrigger.SIGN_IN -> userAccountRepository.setPasskeyPromptSignInSkippedAt(userId, skippedAt)
-      PasskeyPromptTrigger.STEP_UP -> userAccountRepository.setPasskeyPromptStepUpSkippedAt(userId, skippedAt)
-    }
   }
 
   private fun updateUserEmail(

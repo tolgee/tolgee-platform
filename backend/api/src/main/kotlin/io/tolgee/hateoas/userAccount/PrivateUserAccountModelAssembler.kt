@@ -7,20 +7,21 @@ import io.tolgee.dtos.security.passkey.PasskeyPromptTrigger
 import io.tolgee.hateoas.passkey.PasskeyPromptModel
 import io.tolgee.model.UserAccount
 import io.tolgee.service.AvatarService
-import io.tolgee.service.security.passkey.PasskeyService
+import io.tolgee.service.security.passkey.PasskeyPromptService
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport
 import org.springframework.stereotype.Component
 
 @Component
 class PrivateUserAccountModelAssembler(
   private val avatarService: AvatarService,
-  private val passkeyService: PasskeyService,
+  private val passkeyPromptService: PasskeyPromptService,
 ) : RepresentationModelAssemblerSupport<UserAccountView, PrivateUserAccountModel>(
     V2UserController::class.java,
     PrivateUserAccountModel::class.java,
   ) {
   override fun toModel(view: UserAccountView): PrivateUserAccountModel {
     val avatar = avatarService.getAvatarLinks(view.avatarHash)
+    val duePasskeyPrompts = passkeyPromptService.findDuePrompts(view)
 
     return PrivateUserAccountModel(
       id = view.id,
@@ -33,8 +34,8 @@ class PrivateUserAccountModelAssembler(
       passkeysReviewRequired = view.passkeysReviewRequired,
       passkeyPrompt =
         PasskeyPromptModel(
-          signIn = passkeyService.isPromptDue(view, PasskeyPromptTrigger.SIGN_IN),
-          stepUp = passkeyService.isPromptDue(view, PasskeyPromptTrigger.STEP_UP),
+          signIn = PasskeyPromptTrigger.SIGN_IN in duePasskeyPrompts,
+          stepUp = PasskeyPromptTrigger.STEP_UP in duePasskeyPrompts,
         ),
       avatar = avatar,
       accountType = view.accountType ?: UserAccount.AccountType.LOCAL,

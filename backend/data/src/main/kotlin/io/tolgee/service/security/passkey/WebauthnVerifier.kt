@@ -185,6 +185,7 @@ class WebauthnVerifier : Logging {
 
   companion object {
     val SUPPORTED_ALGORITHMS = listOf(COSEAlgorithmIdentifier.ES256, COSEAlgorithmIdentifier.RS256)
+    const val USER_VERIFICATION = "required"
     private const val USER_VERIFICATION_REQUIRED = true
     private const val USER_PRESENCE_REQUIRED = true
   }

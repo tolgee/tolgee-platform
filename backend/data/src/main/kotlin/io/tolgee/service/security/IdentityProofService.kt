@@ -7,7 +7,7 @@ import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
-import io.tolgee.service.security.passkey.PasskeyService
+import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 
@@ -19,7 +19,7 @@ class IdentityProof(
 
 @Service
 class IdentityProofService(
-  private val passkeyService: PasskeyService,
+  private val passkeyAuthenticationService: PasskeyAuthenticationService,
   private val mfaService: MfaService,
   private val userAccountService: UserAccountService,
   private val passwordEncoder: PasswordEncoder,
@@ -31,7 +31,7 @@ class IdentityProofService(
   ) {
     val passkey = proof.passkey
     if (passkey != null) {
-      passkeyService.verifyAssertion(user, passkey)
+      passkeyAuthenticationService.verifyAssertion(user, passkey)
       return
     }
 

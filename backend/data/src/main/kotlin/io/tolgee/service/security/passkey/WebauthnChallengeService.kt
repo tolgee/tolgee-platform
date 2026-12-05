@@ -88,6 +88,7 @@ class WebauthnChallengeService(
 
   companion object {
     const val LIFETIME_MINUTES = 5
+    const val LIFETIME_MILLIS = LIFETIME_MINUTES * 60_000L
     const val MAX_LIVE_PER_USER_AND_TYPE = 5
     private const val CHALLENGE_BYTES = 32
   }

@@ -7,14 +7,19 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.model.UserAccount
+import io.tolgee.model.UserPreferences
+import io.tolgee.repository.UserPreferencesRepository
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
 import java.util.Date
 
 class PasskeyPromptTest : AbstractPasskeyTest() {
+  @Autowired
+  private lateinit var userPreferencesRepository: UserPreferencesRepository
+
   @BeforeEach
   fun ageAndSignInPromptUser() {
     executeInNewTransaction {
@@ -117,10 +122,31 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
 
     skip("STEP_UP")
 
-    persistedPromptUser().let {
-      it.passkeyPromptStepUpSkippedAt.assert.hasSameTimeAs(now)
-      it.passkeyPromptSignInSkippedAt.assert.isNull()
+    promptUserPreferences().let {
+      it?.passkeyPromptStepUpSkippedAt.assert.hasSameTimeAs(now)
+      it?.passkeyPromptSignInSkippedAt.assert.isNull()
     }
+  }
+
+  @Test
+  fun `skipping keeps the other preferences of the user`() {
+    performAuthPut("/v2/user-preferences/set-language/de", null).andIsOk
+
+    skip("SIGN_IN")
+
+    promptUserPreferences()?.language.assert.isEqualTo("de")
+    assertPrompt(signIn = false, stepUp = true)
+  }
+
+  @Test
+  fun `skipped prompt cannot be reset through the client storage of user preferences`() {
+    skip("SIGN_IN")
+
+    listOf("passkeyPromptSignInSkippedAt", "passkey_prompt_sign_in_skipped_at").forEach { field ->
+      performAuthPut("/v2/user-preferences/storage/$field", "0").andIsOk
+    }
+
+    assertPrompt(signIn = false, stepUp = true)
   }
 
   @Test
@@ -162,7 +188,7 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
       .andIsForbidden
       .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
 
-    persistedPromptUser().passkeyPromptSignInSkippedAt.assert.isNull()
+    promptUserPreferences()?.passkeyPromptSignInSkippedAt.assert.isNull()
   }
 
   @Test
@@ -193,13 +219,14 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
   }
 
   private fun assertNothingSkipped() {
-    persistedPromptUser().let {
-      it.passkeyPromptSignInSkippedAt.assert.isNull()
-      it.passkeyPromptStepUpSkippedAt.assert.isNull()
+    promptUserPreferences().let {
+      it?.passkeyPromptSignInSkippedAt.assert.isNull()
+      it?.passkeyPromptStepUpSkippedAt.assert.isNull()
     }
   }
 
-  private fun persistedPromptUser(): UserAccount = persistedUser(testData.promptUser.id)
+  private fun promptUserPreferences(): UserPreferences? =
+    userPreferencesRepository.findById(testData.promptUser.id).orElse(null)
 
   private fun daysFromNow(days: Long) = Date(testStart.time + Duration.ofDays(days).toMillis())
 

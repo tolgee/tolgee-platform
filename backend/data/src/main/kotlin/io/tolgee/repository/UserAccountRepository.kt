@@ -193,20 +193,6 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   @Query("update UserAccount ua set ua.passkeysReviewRequired = false where ua.id = :id")
   fun clearPasskeysReviewRequired(id: Long)
 
-  @Modifying
-  @Query("update UserAccount ua set ua.passkeyPromptSignInSkippedAt = :skippedAt where ua.id = :id")
-  fun setPasskeyPromptSignInSkippedAt(
-    id: Long,
-    skippedAt: Date,
-  )
-
-  @Modifying
-  @Query("update UserAccount ua set ua.passkeyPromptStepUpSkippedAt = :skippedAt where ua.id = :id")
-  fun setPasskeyPromptStepUpSkippedAt(
-    id: Long,
-    skippedAt: Date,
-  )
-
   @Query(
     """
   select new io.tolgee.dtos.queryResults.UserAccountView(
@@ -224,9 +210,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     ua.passkeysReviewRequired,
     ua.profileVisibility,
     ua.createdAt,
-    case when ua.password is not null and ua.password <> '' then true else false end,
-    ua.passkeyPromptSignInSkippedAt,
-    ua.passkeyPromptStepUpSkippedAt
+    case when ua.password is not null and ua.password <> '' then true else false end
   ) from UserAccount ua
   left join ua.emailVerification ev
   where ua.id = :userAccountId and ua.deletedAt is null and ua.disabledAt is null
