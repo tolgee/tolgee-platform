@@ -53,6 +53,7 @@ class PasskeysE2eDataController(
 
   override fun afterTestDataStored(data: TestDataBuilder) {
     PasskeysTestData.ageStoredPromptUsers(entityManager, currentDateProvider.date)
+    PasskeysTestData.openStoredQuickStartGuide(entityManager, data)
   }
 
   override val testData: TestDataBuilder

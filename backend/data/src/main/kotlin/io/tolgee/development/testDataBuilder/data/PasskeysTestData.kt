@@ -1,5 +1,8 @@
 package io.tolgee.development.testDataBuilder.data
 
+import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
+import io.tolgee.model.Organization
+import io.tolgee.model.QuickStart
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
@@ -19,13 +22,11 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
     const val PROMPT_USERNAME = "passkeys_prompt_user"
     const val PROMPT_TOTP_USERNAME = "passkeys_prompt_totp_user"
     val TOTP_USERNAMES = listOf(TOTP_USERNAME, PROMPT_TOTP_USERNAME)
-    val PROMPT_USERNAMES = listOf(PROMPT_USERNAME, PROMPT_TOTP_USERNAME)
+    const val PROMPT_QUICK_START_USERNAME = "passkeys_prompt_quick_start_user"
+    val PROMPT_USERNAMES = listOf(PROMPT_USERNAME, PROMPT_TOTP_USERNAME, PROMPT_QUICK_START_USERNAME)
     private val PROMPT_USER_AGE: Duration = Duration.ofDays(8)
 
-    /**
-     * Auditing overwrites createdAt when the account is stored, and only accounts older than
-     * PasskeyService.PROMPT_MIN_ACCOUNT_AGE are offered a passkey, so the prompt users have to be aged afterwards.
-     */
+    /** Auditing overwrites createdAt on persist, so the age is set after storing. */
     fun ageStoredPromptUsers(
       entityManager: EntityManager,
       now: Date,
@@ -35,6 +36,17 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
         .setParameter("createdAt", Date.from(now.toInstant().minus(PROMPT_USER_AGE)))
         .setParameter("usernames", PROMPT_USERNAMES)
         .executeUpdate()
+    }
+
+    fun openStoredQuickStartGuide(
+      entityManager: EntityManager,
+      data: TestDataBuilder,
+    ) {
+      val user = data.data.userAccounts.single { it.self.username == PROMPT_QUICK_START_USERNAME }
+      val quickStart = QuickStart(entityManager.getReference(UserAccount::class.java, user.self.id))
+      quickStart.organization =
+        entityManager.getReference(Organization::class.java, user.defaultOrganizationBuilder.self.id)
+      entityManager.persist(quickStart)
     }
   }
 
@@ -107,6 +119,10 @@ class PasskeysTestData : BaseTestData("passkeys_user", "Passkeys project") {
         totpKey = TOTP_KEY
         mfaRecoveryCodes = listOf(RECOVERY_CODE)
         promptTotpUser = this
+      }
+      addUserAccount {
+        username = PROMPT_QUICK_START_USERNAME
+        name = "Prompt quick start"
       }
       addUserAccount {
         username = "passkeys_managed_user"
