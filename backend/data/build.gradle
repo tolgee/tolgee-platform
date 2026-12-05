@@ -198,6 +198,7 @@ dependencies {
     implementation libs.hibernateTypes
     liquibaseRuntime libs.hibernateTypes
     implementation 'com.eatthepath:java-otp:0.4.0'
+    implementation libs.webauthn4jCore
     implementation libs.postHog
     implementation libs.micrometerPrometheus
     implementation 'org.dom4j:dom4j:2.1.4'

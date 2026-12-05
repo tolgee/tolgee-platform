@@ -22,6 +22,7 @@ import {
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
 import { ApiError } from 'tg.service/http/ApiError';
+import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -34,6 +35,12 @@ type Credentials = { username: string; password: string };
 type LoginViewCredentialsProps = {
   credentialsRef: RefObject<Credentials>;
   onMfaEnabled: () => void;
+  passkey?: {
+    pending: boolean;
+    conditionalAvailable: boolean;
+    start: () => void;
+    clearFailure: () => void;
+  };
 };
 
 export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
@@ -53,6 +60,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
   const hasNonNativeAuthMethods =
     oAuthServices.length > 0 || organizationsSsoEnabled || globalSsoEnabled;
   const noLoginMethods = !nativeEnabled && !hasNonNativeAuthMethods;
+  const passkey = props.passkey;
 
   const customLogoUrl = remoteConfig.authMethods?.ssoGlobal.customLogoUrl;
   const customLoginText = remoteConfig.authMethods?.ssoGlobal.customLoginText;
@@ -123,8 +131,26 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
               </Box>
             )}
 
-            {nativeEnabled && hasNonNativeAuthMethods && (
+            {nativeEnabled && (hasNonNativeAuthMethods || passkey) && (
               <Box height="0px" mt={5} />
+            )}
+
+            {passkey && (
+              <PasskeyButton
+                pending={passkey.pending}
+                iconPosition="end"
+                size="medium"
+                variant="outlined"
+                sx={{ mb: 1 }}
+                color="inherit"
+                onClick={passkey.start}
+                data-cy="login-passkey-button"
+              >
+                <T
+                  keyName="login-passkey-button"
+                  defaultValue="Sign in with a passkey"
+                />
+              </PasskeyButton>
             )}
 
             {(organizationsSsoEnabled || globalSsoEnabled) && (
@@ -182,6 +208,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
       }
       onSubmit={(data) => {
         if (data.username && data.password) {
+          passkey?.clearFailure();
           props.credentialsRef.current!.username = data.username;
           props.credentialsRef.current!.password = data.password;
           login(data).catch((e: ApiError) => {
@@ -198,7 +225,11 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
             name="username"
             label={<T keyName="login_email_label" />}
             minHeight={false}
-            autoComplete="username email"
+            autoComplete={
+              passkey?.conditionalAvailable
+                ? 'username webauthn'
+                : 'username email'
+            }
           />
           <TextField
             name="password"

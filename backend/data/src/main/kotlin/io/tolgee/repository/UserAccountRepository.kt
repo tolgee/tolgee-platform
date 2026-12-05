@@ -150,6 +150,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
      ua.password = null, 
      ua.totpKey = null, 
      ua.mfaRecoveryCodes = null,
+     ua.webauthnUserHandle = null,
      ua.thirdPartyAuthId = null,
      ua.thirdPartyAuthType = null,
      ua.avatarHash = null,
@@ -188,6 +189,10 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     newTimeStep: Long,
   ): Int
 
+  @Modifying
+  @Query("update UserAccount ua set ua.passkeysReviewRequired = false where ua.id = :id")
+  fun clearPasskeysReviewRequired(id: Long)
+
   @Query(
     """
   select new io.tolgee.dtos.queryResults.UserAccountView(
@@ -201,7 +206,11 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     ua.role,
     ua.isInitialUser,
     ua.totpKey,
-    ua.profileVisibility
+    case when exists (select p.id from UserPasskey p where p.userAccount.id = ua.id) then true else false end,
+    ua.passkeysReviewRequired,
+    ua.profileVisibility,
+    ua.createdAt,
+    case when ua.password is not null and ua.password <> '' then true else false end
   ) from UserAccount ua
   left join ua.emailVerification ev
   where ua.id = :userAccountId and ua.deletedAt is null and ua.disabledAt is null

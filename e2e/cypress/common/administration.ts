@@ -1,17 +1,18 @@
 import { HOST } from './constants';
+import { gcyAdvanced } from './shared';
 
 export const visitAdministration = () => {
   cy.visit(`${HOST}/administration/organizations`);
 };
 
-export function getUserListItem(userName = 'John User') {
-  return cy.contains(userName).closestDcy('administration-users-list-item');
+export function getUserListItem(username = 'user@user.com') {
+  return gcyAdvanced({ value: 'administration-users-list-item', username });
 }
 
-export function debugUserAccount(userName?: string) {
+export function debugUserAccount(username?: string) {
   visitAdministration();
   cy.gcy('settings-menu-item').contains('Users').click();
-  getUserListItem(userName)
+  getUserListItem(username)
     .findDcy('administration-user-debug-account')
     .click();
 }

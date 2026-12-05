@@ -21,6 +21,11 @@ export function useErrorTranslation() {
         return t('user_account_disabled');
       case 'invalid_otp_code':
         return t('invalid_otp_code');
+      case 'otp_code_already_used':
+        return t(
+          'otp_code_already_used',
+          'This code was already used. Wait for your authenticator app to show a new one.'
+        );
       case 'invitation_code_does_not_exist_or_expired':
         return t('invitation_code_does_not_exist_or_expired');
       case 'invitation_email_mismatch':
@@ -625,6 +630,41 @@ export function useErrorTranslation() {
         return t(
           'review_prompt_cannot_translate',
           'A review prompt cannot be used to translate'
+        );
+      case 'invalid_passkey':
+        return t(
+          'invalid_passkey',
+          'This passkey could not be verified. Try again or use another method.'
+        );
+      case 'passkey_challenge_expired':
+        return t(
+          'passkey_challenge_expired',
+          'The passkey request expired. Try again.'
+        );
+      case 'passkey_already_registered':
+        return t(
+          'passkey_already_registered',
+          'This passkey is already registered.'
+        );
+      case 'no_passkeys_registered':
+        return t(
+          'no_passkeys_registered',
+          'There are no passkeys registered for this account.'
+        );
+      case 'passkey_not_found':
+        return t(
+          'passkey_not_found',
+          'This passkey is not registered. It may have been removed.'
+        );
+      case 'too_many_passkeys':
+        return t(
+          'too_many_passkeys',
+          'You have reached the maximum number of passkeys. Remove one to add another.'
+        );
+      case 'passkeys_not_available':
+        return t(
+          'passkeys_not_available',
+          'Passkeys are not available on this server.'
         );
       default:
         return code;

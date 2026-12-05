@@ -17,6 +17,7 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.TenantService
 import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.util.addMinutes
 import org.apache.commons.lang3.time.DateUtils
 import org.springframework.context.annotation.Lazy
@@ -36,6 +37,7 @@ class AuthProviderChangeService(
   private val organizationRoleService: OrganizationRoleService,
   private val currentDateProvider: CurrentDateProvider,
   private val authenticationFacade: AuthenticationFacade,
+  private val passkeyService: PasskeyService,
   @Suppress("SelfReferenceConstructorParameter") @Lazy
   private val self: AuthProviderChangeService,
 ) {
@@ -219,6 +221,9 @@ class AuthProviderChangeService(
     password = null
     totpKey = null
     mfaRecoveryCodes = emptyList()
+    webauthnUserHandle = null
+    passkeysReviewRequired = false
+    passkeyService.deleteAllForUser(id)
     userAccountService.save(this)
   }
 

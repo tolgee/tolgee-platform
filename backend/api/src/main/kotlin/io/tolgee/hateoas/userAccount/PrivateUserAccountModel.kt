@@ -1,6 +1,7 @@
 package io.tolgee.hateoas.userAccount
 
 import io.tolgee.dtos.Avatar
+import io.tolgee.hateoas.passkey.PasskeyPromptModel
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
@@ -15,6 +16,9 @@ data class PrivateUserAccountModel(
   val domain: String?,
   var emailAwaitingVerification: String?,
   var mfaEnabled: Boolean,
+  val hasPasskeys: Boolean,
+  val passkeysReviewRequired: Boolean,
+  val passkeyPrompt: PasskeyPromptModel,
   var avatar: Avatar?,
   var accountType: UserAccount.AccountType,
   var thirdPartyAuthType: ThirdPartyAuthType?,

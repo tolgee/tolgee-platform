@@ -218,6 +218,7 @@ class TestDataService(
 
   private fun saveOrganizationData(builder: TestDataBuilder) {
     saveAllOrganizations(builder)
+    saveQuickStarts(builder)
     saveOrganizationDependants(builder)
   }
 
@@ -653,6 +654,12 @@ class TestDataService(
 
   private fun saveEmailVerifications(data: List<EmailVerificationBuilder>) {
     data.forEach { entityManager.persist(it.self) }
+  }
+
+  private fun saveQuickStarts(builder: TestDataBuilder) {
+    builder.data.userAccounts
+      .mapNotNull { it.data.quickStart }
+      .forEach { entityManager.persist(it.self) }
   }
 
   private fun saveUserPats(data: List<PatBuilder>) {
