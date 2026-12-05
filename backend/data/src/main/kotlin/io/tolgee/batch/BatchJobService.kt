@@ -197,9 +197,11 @@ class BatchJobService(
   ): BatchJob? {
     debouncingKey ?: return null
     val job = batchJobRepository.findBatchJobByDebouncingKey(debouncingKey) ?: return null
-    job.lastDebouncingEvent = currentDateProvider.date
-    job.debounceDurationInMs = debounceDuration?.toMillis()
-    cachingBatchJobService.saveJob(job)
+    val updated =
+      batchJobRepository.updateDebouncingIfPending(job.id, currentDateProvider.date, debounceDuration?.toMillis())
+    if (updated == 0) return null
+    cachingBatchJobService.evictJobCache(job.id)
+    entityManager.refresh(job)
     return job
   }
 

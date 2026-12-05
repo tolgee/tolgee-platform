@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.Date
@@ -118,4 +119,18 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
   """,
   )
   fun findBatchJobByDebouncingKey(debouncingKey: String): BatchJob?
+
+  @Modifying
+  @Query(
+    """
+    update BatchJob j
+    set j.lastDebouncingEvent = :now, j.debounceDurationInMs = :durationMs
+    where j.id = :id and j.status = 'PENDING'
+  """,
+  )
+  fun updateDebouncingIfPending(
+    id: Long,
+    now: Date,
+    durationMs: Long?,
+  ): Int
 }
