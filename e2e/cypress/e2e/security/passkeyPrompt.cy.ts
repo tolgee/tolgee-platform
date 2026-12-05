@@ -16,8 +16,7 @@ import {
 } from '../../common/apiCalls/common';
 import { getUserListItem } from '../../common/administration';
 import { assertSignedIn, loginViaForm } from '../../common/login';
-import { gcy } from '../../common/shared';
-import { getInput } from '../../common/xPath';
+import { gcy, gcyAdvanced } from '../../common/shared';
 import {
   addVirtualAuthenticator,
   blockAutomaticPasskeyPrompt,
@@ -397,13 +396,7 @@ function signInWithOtp(
 ) {
   cy.then(() => logout());
   visitWithoutPasskeyAutofill(HOST + '/login');
-  cy.xpath(getInput('username')).type(username);
-  cy.xpath(getInput('password')).type(PASSWORD);
-  gcy('login-button').click();
-  getOtp().then((code) => {
-    cy.xpath(getInput('otp')).type(code);
-  });
-  gcy('login-button').click();
+  getOtp().then((otp) => loginViaForm(username, PASSWORD, otp));
   assertSignedIn();
 }
 
@@ -433,5 +426,5 @@ function submitSensitiveDialog() {
 
 function assertTokenCreated(description: string) {
   gcy('pat-list-item-alert').should('be.visible');
-  gcy('pat-list-item-description').contains(description).should('be.visible');
+  gcyAdvanced({ value: 'pat-list-item', description }).should('be.visible');
 }

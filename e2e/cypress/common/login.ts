@@ -148,7 +148,11 @@ export const loginWithFake = (
   }
 };
 
-export const loginViaForm = (username = USERNAME, password = PASSWORD) => {
+export const loginViaForm = (
+  username = USERNAME,
+  password = PASSWORD,
+  otp?: string
+) => {
   cy.xpath('//input[@name="username"]')
     .type(username)
     .should('have.value', username);
@@ -156,6 +160,10 @@ export const loginViaForm = (username = USERNAME, password = PASSWORD) => {
     .type(password)
     .should('have.value', password);
   cy.gcy('login-button').click();
+  if (otp) {
+    cy.xpath('//input[@name="otp"]').type(otp).should('have.value', otp);
+    cy.gcy('login-button').click();
+  }
   return waitForGlobalLoading();
 };
 
