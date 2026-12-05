@@ -4,6 +4,7 @@ import io.tolgee.development.testDataBuilder.FT
 import io.tolgee.development.testDataBuilder.builders.slack.SlackUserConnectionBuilder
 import io.tolgee.model.AuthProviderChangeRequest
 import io.tolgee.model.EmailVerification
+import io.tolgee.model.Organization
 import io.tolgee.model.Pat
 import io.tolgee.model.QuickStart
 import io.tolgee.model.UserAccount
@@ -60,12 +61,14 @@ class UserAccountBuilder(
 
   fun setQuickStart(ft: FT<QuickStart>): QuickStartBuilder {
     val builder = QuickStartBuilder(this)
-    if (::defaultOrganizationBuilder.isInitialized) {
-      builder.self.organization = defaultOrganizationBuilder.self
-    }
     ft(builder.self)
     data.quickStart = builder
     return builder
+  }
+
+  fun defaultOrganizationOrNull(): Organization? {
+    if (!::defaultOrganizationBuilder.isInitialized) return null
+    return defaultOrganizationBuilder.self
   }
 
   fun addPat(ft: FT<Pat>) = addOperation(data.pats, ft)
