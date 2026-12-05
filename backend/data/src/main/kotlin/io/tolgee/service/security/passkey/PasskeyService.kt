@@ -184,7 +184,7 @@ class PasskeyService(
   }
 
   private fun requireCanManagePasskeys(user: UserAccount) {
-    if (user.accountType == UserAccount.AccountType.MANAGED || user.password.isNullOrEmpty()) {
+    if (!canManagePasskeys(user.accountType, hasPassword = !user.password.isNullOrEmpty())) {
       throw BadRequestException(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
     }
   }
@@ -218,5 +218,10 @@ class PasskeyService(
     private const val RESIDENT_KEY_REQUIRED = "required"
     private const val DEFAULT_NAME = "Passkey"
     const val MAX_PASSKEYS_PER_USER = 20
+
+    fun canManagePasskeys(
+      accountType: UserAccount.AccountType?,
+      hasPassword: Boolean,
+    ): Boolean = accountType != UserAccount.AccountType.MANAGED && hasPassword
   }
 }

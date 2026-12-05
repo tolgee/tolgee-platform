@@ -3,7 +3,6 @@ package io.tolgee.service.security.passkey
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.dtos.queryResults.UserAccountView
 import io.tolgee.dtos.security.passkey.PasskeyPromptTrigger
-import io.tolgee.model.UserAccount
 import io.tolgee.model.UserPreferences
 import io.tolgee.repository.UserPreferencesRepository
 import io.tolgee.service.security.UserPreferencesService
@@ -28,8 +27,8 @@ class PasskeyPromptService(
   }
 
   fun findDuePrompts(user: UserAccountView): Set<PasskeyPromptTrigger> {
-    val canAddPasskey = user.accountType != UserAccount.AccountType.MANAGED && user.hasPassword && !user.hasPasskeys
-    if (!canAddPasskey) return emptySet()
+    if (!PasskeyService.canManagePasskeys(user.accountType, user.hasPassword)) return emptySet()
+    if (user.hasPasskeys) return emptySet()
     val createdAt = user.createdAt ?: return emptySet()
     val now = currentDateProvider.date.toInstant()
     if (createdAt.toInstant() + PROMPT_MIN_ACCOUNT_AGE > now) return emptySet()
