@@ -3101,6 +3101,8 @@
   "project_settings_public_hint": "Make this project publicly discoverable and open to community translation suggestions. Only the organization owner can change this.",
   "project_settings_public_label": "Make this project public",
   "project_settings_public_section_title": "Public project",
+  "project_settings_qa_category_technical": "Syntax & format",
+  "project_settings_qa_category_text": "Text",
   "project_settings_qa_enabled_description": "Enable automated quality assurance checks for translations in this project.",
   "project_settings_qa_enabled_toggle": "Enable QA checks",
   "project_settings_qa_global_description": "Quality checks help you catch easily missed errors. You can customize settings for the entire project or add exceptions for specific languages. Warnings show issues, while errors block saving the translation.",
