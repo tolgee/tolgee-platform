@@ -7,7 +7,9 @@ import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.data.translationSuggestion.CreateTranslationSuggestionRequest
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.service.notification.work.NotificationWorkRunner
+import io.tolgee.service.notification.work.NotificationPendingRepository
+import io.tolgee.service.notification.work.NotificationRevisionExpander
+import io.tolgee.service.notification.work.NotificationWorkBudget
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
@@ -23,7 +25,10 @@ class NotificationExpansionEeTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var jdbcTemplate: JdbcTemplate
 
   @Autowired
-  lateinit var runner: NotificationWorkRunner
+  lateinit var expander: NotificationRevisionExpander
+
+  @Autowired
+  lateinit var notificationPendingRepository: NotificationPendingRepository
 
   @Autowired
   lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
@@ -96,7 +101,11 @@ class NotificationExpansionEeTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   private fun processPending() {
-    executeInNewTransaction { runner.run(testData.project.id) }
+    executeInNewTransaction {
+      notificationPendingRepository
+        .findPendingRevisions(testData.project.id, 100)
+        .forEach { expander.expandRevisionWithinBudget(it, NotificationWorkBudget(System.nanoTime(), 10_000)) }
+    }
   }
 
   private fun items(): List<List<Any?>> =

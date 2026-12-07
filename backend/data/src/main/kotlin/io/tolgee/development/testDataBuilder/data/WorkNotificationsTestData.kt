@@ -3,12 +3,15 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.LanguageBuilder
+import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
+import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.enums.aiReview.AiReviewStatus
 
 class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var german: LanguageBuilder
@@ -16,6 +19,10 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var cartTotal: KeyBuilder
   lateinit var cartEmpty: KeyBuilder
   lateinit var cartPay: KeyBuilder
+  lateinit var cartTotalDe: TranslationBuilder
+  lateinit var cartTotalFr: TranslationBuilder
+  lateinit var cartEmptyDe: TranslationBuilder
+  lateinit var cartPayDe: TranslationBuilder
   lateinit var mainBranch: Branch
   lateinit var featureBranch: Branch
   val anna get() = user
@@ -65,11 +72,11 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
       cartTotal =
         addKey("cart.total") {
           addTranslation("en", "Total")
-          addTranslation("de", "Summe")
-          addTranslation("fr", "Total")
+          cartTotalDe = addTranslation("de", "Summe")
+          cartTotalFr = addTranslation("fr", "Total")
         }
-      cartEmpty = addKey("cart.empty") { addTranslation("de", "Leer") }
-      cartPay = addKey("cart.pay") { addTranslation("de", "Bezahlen") }
+      cartEmpty = addKey("cart.empty") { cartEmptyDe = addTranslation("de", "Leer") }
+      cartPay = addKey("cart.pay") { cartPayDe = addTranslation("de", "Bezahlen") }
     }
   }
 
@@ -80,6 +87,27 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
       hidden = true
       author = null
     }
+  }
+
+  fun addJob(
+    jobType: BatchJobType,
+    jobStatus: BatchJobStatus = BatchJobStatus.RUNNING,
+  ): BatchJob =
+    projectBuilder
+      .addBatchJob {
+        type = jobType
+        status = jobStatus
+        hidden = true
+        author = null
+      }.self
+
+  fun addPendingAiReview(translation: TranslationBuilder) {
+    translation.addAiReview { status = AiReviewStatus.PENDING }
+  }
+
+  fun enableQa(qaOffLanguage: LanguageBuilder) {
+    project.useQaChecks = true
+    qaOffLanguage.setQaConfig { enabled = false }
   }
 
   fun enableSuggestions() {

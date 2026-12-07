@@ -31,4 +31,11 @@ class NotificationsProperties {
 
   @DocProperty(description = "How many pending changes one run reads at once.")
   var pageSize: Int = 500
+
+  @DocProperty(
+    description =
+      "How long a change waits for a QA or AI review flag to clear when no job works on it. " +
+        "After this time it is notified anyway.",
+  )
+  var flagWaitLimitInMs: Long = 14_400_000 // 4 hours
 }
