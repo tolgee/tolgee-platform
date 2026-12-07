@@ -1,6 +1,8 @@
 import { confirmStandard, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
+import { E2GitPreviewDialog } from './E2GitPreviewDialog';
+
 export class E2GitRepositoryCard {
   constructor(private name: string) {}
 
@@ -51,6 +53,16 @@ export class E2GitRepositoryCard {
 
   shouldOfferReconnect() {
     this.root.findDcy('git-reconnect-button').should('be.visible');
+    return this;
+  }
+
+  openPreview(): E2GitPreviewDialog {
+    this.root.findDcy('git-preview-button').click();
+    return new E2GitPreviewDialog();
+  }
+
+  shouldNotOfferPreview() {
+    this.root.findDcy('git-preview-button').should('not.exist');
     return this;
   }
 
