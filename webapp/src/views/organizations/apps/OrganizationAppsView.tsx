@@ -9,6 +9,7 @@ import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { apps } from 'tg.ee';
 import { OwnedAppsSection } from 'tg.views/organizations/apps/ownedApps/OwnedAppsSection';
 import { OwnedAppDetailView } from 'tg.views/organizations/apps/ownedApps/OwnedAppDetailView';
+import { RegisteredAppsSection } from 'tg.views/organizations/apps/registeredApps/RegisteredAppsSection';
 
 const StyledTabs = styled(Tabs)`
   margin-bottom: -1px;
@@ -78,7 +79,14 @@ export const OrganizationAppsView: FunctionComponent<
       )}
 
       <Box display="grid" gap={2} mt={ownedTabVisible ? 2 : 0}>
-        {tab === 'installed' && apps.map((App, index) => <App key={index} />)}
+        {tab === 'installed' && (
+          <>
+            {apps.map((App, index) => (
+              <App key={index} />
+            ))}
+            {config.appsEnabled && <RegisteredAppsSection />}
+          </>
+        )}
 
         {tab === 'owned' && (
           <OwnedAppsSection organizationId={organization.id} />
