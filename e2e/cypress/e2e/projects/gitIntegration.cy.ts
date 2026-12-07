@@ -106,6 +106,46 @@ describe('Git integration, branch states', () => {
   });
 });
 
+describe('Git integration, preview', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationTestData.clean();
+    gitIntegrationTestData.generateStandard().then((response) => {
+      login('test_username');
+      view.visit(response.body.projects[0].id);
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows what a push would change', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .openPreview()
+      .shouldTarget('tolgee/app:main')
+      .shouldHaveFiles(1)
+      .shouldHaveFile('i18n/en.json');
+  });
+
+  it('pushes from the preview', () => {
+    const card = view.repositoryCard('tolgee/app');
+    card.openPreview().shouldHaveFile('i18n/en.json').push();
+    card.shouldHaveStatus('pull-request');
+  });
+
+  it('has no preview once nothing waits', () => {
+    const card = view.repositoryCard('tolgee/app');
+    card.openPreview().push();
+    card.shouldHaveStatus('pull-request').shouldNotOfferPreview();
+  });
+});
+
 function setGitHubApp(value: string | null) {
   ['appId', 'appSlug', 'privateKey', 'clientId', 'clientSecret'].forEach(
     (name) => setProperty(`git.github.${name}`, value)
