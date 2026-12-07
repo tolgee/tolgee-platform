@@ -86,6 +86,7 @@ enum class BatchJobType(
     maxRetries = 3,
     processor = AutoTranslateChunkProcessor::class,
     defaultExclusive = false,
+    systemActor = SystemActor.AI_TRANSLATOR,
   ),
   DELETE_KEYS(
     activityType = ActivityType.KEY_SOFT_DELETE,
