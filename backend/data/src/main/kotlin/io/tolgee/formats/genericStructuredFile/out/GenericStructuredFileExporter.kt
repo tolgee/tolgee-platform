@@ -24,6 +24,7 @@ class GenericStructuredFileExporter(
   private val messageFormat: ExportMessageFormat,
   private val customPrettyPrinter: CustomPrettyPrinter,
   private val filePathProvider: ExportFilePathProvider,
+  private val keepArrayPositions: Boolean = false,
 ) : FileExporter {
   val result: LinkedHashMap<String, StructureModelBuilder> = LinkedHashMap()
 
@@ -190,6 +191,7 @@ class GenericStructuredFileExporter(
         structureDelimiter = exportParams.structureDelimiter,
         supportArrays = supportArrays,
         rootKeyIsLanguageTag = rootKeyIsLanguageTag,
+        keepArrayPositions = keepArrayPositions,
       )
     }
   }
