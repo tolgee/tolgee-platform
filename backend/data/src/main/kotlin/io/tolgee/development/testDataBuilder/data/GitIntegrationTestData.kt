@@ -6,6 +6,7 @@ import io.tolgee.development.testDataBuilder.builders.GitRepositoryConnectionBui
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import java.util.Date
 
@@ -237,11 +238,21 @@ class GitIntegrationTestData : BaseTestData() {
     helloKey.addTranslation(PATH_LANGUAGE_TAG, "outside")
   }
 
-  /** Keys that make an array in a nested file, on a [connection] that writes arrays. */
-  fun addArrayKeys() {
+  /**
+   * Three keys that make an array in a nested file, on a [connection] that writes arrays. With
+   * [notReviewedItem] every item is reviewed except the one at that index.
+   */
+  fun addArrayKeys(notReviewedItem: Int? = null) {
     connection.self.supportArrays = true
-    projectBuilder.addKey("steps[0]").addTranslation("en", "One")
-    projectBuilder.addKey("steps[1]").addTranslation("en", "Two")
+    listOf("One", "Two", "Three").forEachIndexed { index, text ->
+      val translation = projectBuilder.addKey("steps[$index]").addTranslation("en", text).self
+      if (notReviewedItem != null && index != notReviewedItem) translation.state = TranslationState.REVIEWED
+    }
+  }
+
+  /** The [connection] pushes only reviewed strings; every string of the project is translated. */
+  fun setReviewedOnly() {
+    connection.self.filterState = listOf(TranslationState.REVIEWED)
   }
 
   companion object {

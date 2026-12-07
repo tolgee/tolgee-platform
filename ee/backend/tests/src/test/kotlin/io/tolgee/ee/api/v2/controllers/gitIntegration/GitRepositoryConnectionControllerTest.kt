@@ -74,6 +74,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   private val existing get() = testData.connection.self
   private val existingBranch get() = testData.branchMapping.self
   private val pushUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/push"
+  private val previewUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/preview"
 
   @BeforeEach
   fun setup() {
@@ -413,12 +414,14 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     loginAsUser(testData.translator)
     performAuthGet(projectUrl("git-repositories")).andIsForbidden
     performAuthPost(projectUrl(pushUrl), null).andIsForbidden
+    performAuthGet(projectUrl(previewUrl)).andIsForbidden
     performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
     performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
 
     loginAsUser(testData.pusher)
     performAuthGet(projectUrl("git-repositories")).andIsOk
     performAuthPost(projectUrl(pushUrl), null).andIsOk
+    performAuthGet(projectUrl(previewUrl)).andIsOk
     performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
     performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
   }
@@ -430,6 +433,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
     create().andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
     performProjectAuthPost(pushUrl, null).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
+    performProjectAuthGet(previewUrl).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
     performProjectAuthGet("git-repositories").andIsOk
     performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
   }
