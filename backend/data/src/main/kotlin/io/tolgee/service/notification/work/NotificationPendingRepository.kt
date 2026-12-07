@@ -1,5 +1,6 @@
 package io.tolgee.service.notification.work
 
+import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.util.getLongOrNull
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -221,6 +222,189 @@ class NotificationPendingRepository(
     )
   }
 
+  /** Jobs the project's items wait for that are completed or whose row is gone. Loose index scan. */
+  fun findEndedWaitingJobIds(projectId: Long): List<Long> =
+    jdbcTemplate
+      .queryForList(
+        """
+        with recursive w(job_id) as (
+          (select waiting_for_job_id from notification_pending_item
+           where project_id = ? and waiting_for_job_id is not null order by waiting_for_job_id limit 1)
+          union all
+          select (
+            select waiting_for_job_id from notification_pending_item
+            where project_id = ? and waiting_for_job_id is not null and waiting_for_job_id > w.job_id
+            order by waiting_for_job_id limit 1
+          )
+          from w where w.job_id is not null
+        )
+        select w.job_id from w
+        where w.job_id is not null
+        and not exists (select 1 from tolgee_batch_job b where b.id = w.job_id and b.status = any(?))
+        """,
+        Long::class.java,
+        projectId,
+        projectId,
+        UNFINISHED_JOB_STATUSES,
+      ).filterNotNull()
+
+  fun findUnfinishedJobs(
+    projectId: Long,
+    types: Collection<String>,
+  ): List<Pair<Long, String>> =
+    jdbcTemplate.query(
+      "select id, type from tolgee_batch_job where project_id = ? and type = any(?) and status = any(?)",
+      { rs, _ -> rs.getLong("id") to rs.getString("type") },
+      projectId,
+      types.toTypedArray(),
+      UNFINISHED_JOB_STATUSES,
+    )
+
+  fun findDueItems(
+    projectId: Long,
+    now: Date,
+    endedJobIds: List<Long>,
+    limit: Int,
+  ): List<DueItem> =
+    jdbcTemplate.query(
+      """
+      select i.id, i.type, i.item_id, i.key_id, i.language_id, i.created_at, i.flag_wait_since,
+        coalesce(t.qa_checks_stale, false) as qa_stale,
+        exists (
+          select 1 from translation_ai_review r
+          where r.translation_id = t.id and (r.status = 'PENDING' or r.re_review_requested)
+        ) as ai_review_pending
+      from notification_pending_item i
+      left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
+      where i.project_id = ?
+      and (i.recheck_after <= ? or i.waiting_for_job_id = any(?))
+      order by i.id
+      limit ?
+      """,
+      { rs, _ ->
+        DueItem(
+          id = rs.getLong("id"),
+          type = rs.getString("type"),
+          itemId = rs.getLong("item_id"),
+          keyId = rs.getLong("key_id"),
+          languageId = rs.getLong("language_id"),
+          createdAt = Date(rs.getTimestamp("created_at").time),
+          flagWaitSince = rs.getTimestamp("flag_wait_since")?.let { Date(it.time) },
+          qaStale = rs.getBoolean("qa_stale"),
+          aiReviewPending = rs.getBoolean("ai_review_pending"),
+        )
+      },
+      projectId,
+      Timestamp(now.time),
+      endedJobIds.toTypedArray(),
+      limit,
+    )
+
+  fun setJobWaits(waits: Map<Long, Long>) {
+    if (waits.isEmpty()) return
+    jdbcTemplate.update(
+      """
+      update notification_pending_item i
+      set waiting_for_job_id = v.job_id, recheck_after = null, flag_wait_since = null
+      from unnest(?::bigint[], ?::bigint[]) as v(id, job_id)
+      where i.id = v.id
+      """,
+      waits.keys.toTypedArray(),
+      waits.values.toTypedArray(),
+    )
+  }
+
+  fun setFlagWaits(waits: List<FlagWait>) {
+    if (waits.isEmpty()) return
+    jdbcTemplate.update(
+      """
+      update notification_pending_item i
+      set waiting_for_job_id = null, flag_wait_since = cast(v.since as timestamp),
+        recheck_after = cast(v.recheck_after as timestamp)
+      from unnest(?::bigint[], ?::text[], ?::text[]) as v(id, since, recheck_after)
+      where i.id = v.id
+      """,
+      waits.map { it.id }.toTypedArray(),
+      waits.map { Timestamp(it.since.time).toString() }.toTypedArray(),
+      waits.map { Timestamp(it.recheckAfter.time).toString() }.toTypedArray(),
+    )
+  }
+
+  fun deleteItems(ids: List<Long>) {
+    if (ids.isEmpty()) return
+    jdbcTemplate.update("delete from notification_pending_item where id = any(?)", ids.toTypedArray())
+  }
+
+  /** The earliest `recheck_after` of each project. Loose index scan over the recheck index. */
+  fun findEarliestRechecks(): List<ProjectRecheck> =
+    jdbcTemplate.query(
+      """
+      with recursive p(id) as (
+        (select project_id from notification_pending_item where recheck_after is not null
+         order by project_id limit 1)
+        union all
+        select (
+          select project_id from notification_pending_item
+          where recheck_after is not null and project_id > p.id order by project_id limit 1
+        )
+        from p where p.id is not null
+      )
+      select p.id as project_id,
+        (select min(recheck_after) from notification_pending_item i
+         where i.project_id = p.id and i.recheck_after is not null) as earliest
+      from p where p.id is not null
+      """,
+    ) { rs, _ ->
+      ProjectRecheck(rs.getLong("project_id"), Date(rs.getTimestamp("earliest").time))
+    }
+
+  /** Projects with an item waiting for a completed or missing job. Loose index scan over the waiting index. */
+  fun findProjectIdsWithEndedJobWaits(): Set<Long> =
+    jdbcTemplate
+      .queryForList(
+        """
+        with recursive w(project_id, job_id) as (
+          (select project_id, waiting_for_job_id from notification_pending_item
+           where waiting_for_job_id is not null order by project_id, waiting_for_job_id limit 1)
+          union all
+          select n.project_id, n.waiting_for_job_id
+          from w cross join lateral (
+            select project_id, waiting_for_job_id from notification_pending_item
+            where waiting_for_job_id is not null and (project_id, waiting_for_job_id) > (w.project_id, w.job_id)
+            order by project_id, waiting_for_job_id limit 1
+          ) n
+        )
+        select distinct w.project_id from w
+        where not exists (select 1 from tolgee_batch_job b where b.id = w.job_id and b.status = any(?))
+        """,
+        Long::class.java,
+        UNFINISHED_JOB_STATUSES,
+      ).filterNotNull()
+      .toSet()
+
+  data class DueItem(
+    val id: Long,
+    val type: String,
+    val itemId: Long,
+    val keyId: Long,
+    val languageId: Long,
+    val createdAt: Date,
+    val flagWaitSince: Date?,
+    val qaStale: Boolean,
+    val aiReviewPending: Boolean,
+  )
+
+  data class FlagWait(
+    val id: Long,
+    val since: Date,
+    val recheckAfter: Date,
+  )
+
+  data class ProjectRecheck(
+    val projectId: Long,
+    val earliest: Date,
+  )
+
   data class ExpandedPage(
     val rowCount: Int,
     val lastEntityClass: String?,
@@ -232,4 +416,12 @@ class NotificationPendingRepository(
     val oldest: Date,
     val newest: Date,
   )
+
+  companion object {
+    private val UNFINISHED_JOB_STATUSES =
+      BatchJobStatus.entries
+        .filter { !it.completed }
+        .map { it.name }
+        .toTypedArray()
+  }
 }
