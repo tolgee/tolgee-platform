@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
+import { createTheme, ThemeProvider } from '@mui/material';
 
 import {
   useAppIframe,
@@ -32,7 +33,8 @@ describe('useAppIframe messaging', () => {
   let root: Root;
   let container: HTMLDivElement;
   let result: { current: UseAppIframeResult };
-  let rerender: () => void;
+  let rerender: (opts?: UseAppIframeOptions) => void;
+  let rerenderWithMode: (mode: 'light' | 'dark') => void;
   let postMessage: ReturnType<
     typeof vi.fn<(message: any, target?: any) => void>
   >;
@@ -49,6 +51,28 @@ describe('useAppIframe messaging', () => {
       act(() => {
         root.render(<Probe opts={{ ...opts }} />);
       });
+  };
+
+  const renderWithMode = (
+    mode: 'light' | 'dark',
+    options: UseAppIframeOptions = OPTIONS
+  ) => {
+    const Probe = ({ opts }: { opts: UseAppIframeOptions }) => {
+      result.current = useAppIframe(opts);
+      return null;
+    };
+    const renderMode = (nextMode: 'light' | 'dark') =>
+      act(() => {
+        root.render(
+          <ThemeProvider
+            theme={createTheme({ palette: { mode: nextMode } as any })}
+          >
+            <Probe opts={{ ...options }} />
+          </ThemeProvider>
+        );
+      });
+    renderMode(mode);
+    rerenderWithMode = renderMode;
   };
 
   const attachIframe = () => {
@@ -168,6 +192,51 @@ describe('useAppIframe messaging', () => {
     expect(postMessage.mock.calls.map(([, origin]) => origin)).toContain(
       APP_ORIGIN
     );
+  });
+
+  it('sends no init to a new page after a switch until that page posts ready', () => {
+    render();
+    attachIframe();
+    dispatchFromApp({ type: 'tolgee-app:ready' });
+    expect(
+      sentMessages().filter((m) => m.type === 'tolgee-app:init')
+    ).toHaveLength(1);
+
+    tokenState.token = 'token-2';
+    rerender({ ...OPTIONS, installId: 9, entry: 'other.html' });
+    expect(
+      sentMessages().filter((m) => m.type === 'tolgee-app:init')
+    ).toHaveLength(1);
+    expect(
+      sentMessages().filter((m) => m.type === 'tolgee-app:token-changed')
+    ).toHaveLength(0);
+
+    dispatchFromApp({ type: 'tolgee-app:ready' });
+    const inits = sentMessages().filter((m) => m.type === 'tolgee-app:init');
+    expect(inits).toHaveLength(2);
+    expect(inits[1].token).toBe('token-2');
+  });
+
+  it('posts no theme-changed before init was sent', () => {
+    renderWithMode('light');
+    attachIframe();
+    rerenderWithMode('dark');
+    expect(
+      sentMessages().filter((m) => m.type === 'tolgee-app:theme-changed')
+    ).toHaveLength(0);
+  });
+
+  it('posts exactly one theme-changed when the palette mode changes after init', () => {
+    renderWithMode('light');
+    attachIframe();
+    dispatchFromApp({ type: 'tolgee-app:ready' });
+    rerenderWithMode('dark');
+
+    const themeChanged = sentMessages().filter(
+      (m) => m.type === 'tolgee-app:theme-changed'
+    );
+    expect(themeChanged).toHaveLength(1);
+    expect(themeChanged[0].theme.mode).toBe('dark');
   });
 
   it('sends no token-changed before init was ever sent', () => {
