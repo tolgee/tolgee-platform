@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Box, Button, Link, styled, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import {
@@ -22,6 +23,7 @@ import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 import { GitBranchChip } from './GitBranchChip';
 import { useGoToGitHub } from './gitConnect';
 import { findGitFormat } from './gitFormats';
+import { GitPreviewDialog } from './GitPreviewDialog';
 import { GitScheduleBadge } from './gitSchedule';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -182,6 +184,11 @@ const BranchRow = ({
   const { t } = useTranslate();
   const gitHub = useGoToGitHub();
   const status = statusOf(branch);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const nothingWaits = status === 'up-to-date' || status === 'pull-request';
+  const pushLabel = branch.pullRequestNumber
+    ? t('git_update_pull_request_button', 'Update PR')
+    : t('git_push_button', 'Push now');
 
   const pushMutation = useApiMutation({
     url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push',
@@ -200,6 +207,7 @@ const BranchRow = ({
       },
       {
         onSuccess(result) {
+          setPreviewOpen(false);
           if (result.lastError) {
             messaging.error(<TranslatedError code={result.lastError} />);
             return;
@@ -233,6 +241,16 @@ const BranchRow = ({
           {t('git_reconnect_button', 'Reconnect')}
         </LoadingButton>
       )}
+      {!nothingWaits && (
+        <Button
+          size="small"
+          onClick={() => setPreviewOpen(true)}
+          disabled={!canPush}
+          data-cy="git-preview-button"
+        >
+          {t('git_preview_button', 'Preview')}
+        </Button>
+      )}
       <LoadingButton
         size="small"
         color="primary"
@@ -241,10 +259,18 @@ const BranchRow = ({
         disabled={!canPush}
         data-cy="git-push-button"
       >
-        {branch.pullRequestNumber
-          ? t('git_update_pull_request_button', 'Update PR')
-          : t('git_push_button', 'Push now')}
+        {pushLabel}
       </LoadingButton>
+      {previewOpen && (
+        <GitPreviewDialog
+          connection={connection}
+          branch={branch}
+          pushLabel={pushLabel}
+          isPushing={pushMutation.isLoading}
+          onPush={handlePush}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </StyledRow>
   );
 };
