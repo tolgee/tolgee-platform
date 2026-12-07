@@ -204,6 +204,7 @@ declare namespace DataCy {
         "api-key-list-item-regenerate-button": true;
         "api-keys-create-edit-dialog": true;
         "api-keys-project-select-item": true;
+        "app-chips-item": true;
         "app-credentials-client-id": true;
         "app-credentials-client-secret": true;
         "app-credentials-copy-now": true;
@@ -211,6 +212,7 @@ declare namespace DataCy {
         "app-credentials-delivery-failed": true;
         "app-credentials-webhook-secret": true;
         "app-register-error": true;
+        "app-register-error-detail": true;
         "apps-alpha-banner": true;
         "apps-alpha-chip": true;
         "apps-register-docs-link": true;
@@ -800,6 +802,7 @@ declare namespace DataCy {
         "owned-app-manifest-failure-details": true;
         "owned-app-remove-everywhere": true;
         "owned-app-secret-revoke": true;
+        "owned-app-secret-revoke-only-expiring-warning": true;
         "owned-app-secrets-client-id": true;
         "owned-app-secrets-item": true;
         "owned-app-secrets-item-value": true;

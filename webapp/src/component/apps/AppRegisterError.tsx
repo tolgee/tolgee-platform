@@ -19,12 +19,14 @@ export const AppRegisterError = ({ error, dataCy }: Props) => {
   );
 
   return (
-    <Alert severity="error" sx={{ mb: 2 }} data-cy={dataCy}>
+    <Alert severity="error" sx={{ mb: 2 }} data-cy={dataCy} data-cy-code={code}>
       <AppRegisterErrorMessage code={code} />
       {code === 'app_manifest_invalid' && details.length > 0 && (
         <Box component="ul" sx={{ mt: 1, mb: 0, pl: 3 }}>
           {details.map((detail, index) => (
-            <li key={index}>{detail}</li>
+            <li key={index} data-cy="app-register-error-detail">
+              {detail}
+            </li>
           ))}
         </Box>
       )}

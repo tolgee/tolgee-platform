@@ -106,6 +106,8 @@ export const AppChips = ({
             size="small"
             color={color}
             variant={variant}
+            data-cy="app-chips-item"
+            data-cy-id={item.id}
             label={<StyledChipLabel>{item.label}</StyledChipLabel>}
           />
         ))}

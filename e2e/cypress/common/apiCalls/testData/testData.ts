@@ -291,3 +291,5 @@ export function getInvitationsByProjectIdFromTestData(
 }
 
 export const qaTestData = generateTestDataObject('qa');
+
+export const appsTestData = generateTestDataObject('apps');

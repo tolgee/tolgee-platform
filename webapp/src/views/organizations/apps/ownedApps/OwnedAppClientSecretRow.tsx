@@ -83,7 +83,7 @@ export const OwnedAppClientSecretRow = ({
             params={{ value: secret.name }}
           />
           {lastExpiry !== undefined && (
-            <Box mt={1}>
+            <Box mt={1} data-cy="owned-app-secret-revoke-only-expiring-warning">
               <T
                 keyName="owned_app_secret_revoke_only_expiring_warning"
                 defaultValue="Every remaining secret expires by {date}. Rotate again before then, or the app loses access."
