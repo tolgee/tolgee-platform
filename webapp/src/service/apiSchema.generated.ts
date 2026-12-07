@@ -6209,7 +6209,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -8432,7 +8432,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
