@@ -345,6 +345,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
         node("pushSchedule").isEqualTo("MANUAL")
         node("branches[0].nextPushAt").isNull()
         node("branches[0].hasPendingChanges").isEqualTo(false)
+        node("branches[0].pullRequestChanges").isEqualTo(0)
       }
     }
   }
