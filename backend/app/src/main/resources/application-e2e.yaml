@@ -2,6 +2,10 @@ spring:
   jpa:
     show-sql: true
 tolgee:
+  apps:
+    enabled: true
+    # Manifests in e2e are served by an in-JVM HTTP server on 127.0.0.1 (E2eAppManifestHost).
+    allow-local-addresses: true
   llm:
     enabled: true
     providers:
