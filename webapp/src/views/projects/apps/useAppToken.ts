@@ -32,19 +32,20 @@ export function useAppToken(
 
   return {
     token,
-    failed: isAppTokenFailed(
+    failed: isAppTokenFailed({
       organizationId,
-      Boolean(tokenLoadable.error),
-      token
-    ),
+      hasMintError: Boolean(tokenLoadable.error),
+      heldToken: token,
+    }),
   };
 }
 
-export function isAppTokenFailed(
-  organizationId: number | null,
-  hasMintError: boolean,
-  heldToken: string | null
-): boolean {
+export function isAppTokenFailed(options: {
+  organizationId: number | null;
+  hasMintError: boolean;
+  heldToken: string | null;
+}): boolean {
+  const { organizationId, hasMintError, heldToken } = options;
   return organizationId === null || (hasMintError && !heldToken);
 }
 

@@ -27,6 +27,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyReceivedRef = useRef(false);
   const sentTokenRef = useRef<string | null>(null);
+  const initSent = () => sentTokenRef.current !== null;
 
   const appOrigin = useMemo(() => safeOrigin(baseUrl), [baseUrl]);
   const iframeSrc = useMemo(
@@ -82,14 +83,13 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
     return () => window.removeEventListener('message', handler);
   }, [appOrigin, token, apiUrl, organizationId, projectId, appTheme]);
 
-  // Covers a token that arrives only after the app's 'tolgee-app:ready'.
   useEffect(() => {
-    if (!readyReceivedRef.current || sentTokenRef.current !== null) return;
+    if (!readyReceivedRef.current || initSent()) return;
     sendInit();
   }, [token, appOrigin]);
 
   useEffect(() => {
-    if (sentTokenRef.current === null || !appOrigin || !token) return;
+    if (!initSent() || !appOrigin || !token) return;
     if (token === sentTokenRef.current) return;
     sentTokenRef.current = token;
     iframeRef.current?.contentWindow?.postMessage(
@@ -99,7 +99,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
   }, [token, appOrigin]);
 
   useEffect(() => {
-    if (sentTokenRef.current === null || !appOrigin) return;
+    if (!initSent() || !appOrigin) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'tolgee-app:theme-changed', theme: appTheme },
       appOrigin

@@ -6,7 +6,6 @@ import { AppDashboardPage } from 'tg.component/apps/appModules';
 
 type ProjectAppModel = components['schemas']['ProjectAppModel'];
 
-/** Reports APP_OPENED once per resolved page; an unresolved module key reports nothing. */
 export function useReportAppPageOpened(
   app: ProjectAppModel | undefined,
   page: AppDashboardPage | undefined

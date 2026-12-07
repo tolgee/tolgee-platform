@@ -15,8 +15,7 @@ export type AppDashboardPage = {
   entry: string;
 };
 
-// '.' and '..' survive encodeURIComponent and collapse as URL dot segments,
-// so a link built from them routes somewhere else.
+// encodeURIComponent keeps '.'/'..', which URLs collapse as dot segments
 const isRoutableModuleKey = (key: string) => key !== '.' && key !== '..';
 
 export const getDashboardPages = (app: AppWithModules): AppDashboardPage[] =>
