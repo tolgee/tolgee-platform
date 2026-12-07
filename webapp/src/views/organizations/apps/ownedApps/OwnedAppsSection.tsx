@@ -78,6 +78,7 @@ export const OwnedAppsSection = ({ organizationId }: Props) => {
           <Button
             variant="contained"
             color="primary"
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
             startIcon={<Plus width={19} height={19} />}
             data-cy="organization-owned-apps-register"
             onClick={() => setRegisterOpen(true)}

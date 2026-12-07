@@ -113,6 +113,7 @@ export const InstalledAppsSection = () => {
             data-cy="organization-installed-apps-install-button"
             variant="contained"
             color="primary"
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
             startIcon={<Plus width={19} height={19} />}
             onClick={() => setDialogOpen(true)}
           >
