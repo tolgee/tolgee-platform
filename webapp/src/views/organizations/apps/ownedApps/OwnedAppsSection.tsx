@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, Typography, styled } from '@mui/material';
+import { Plus } from '@untitled-ui/icons-react';
 import { T } from '@tolgee/react';
 
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -77,6 +78,7 @@ export const OwnedAppsSection = ({ organizationId }: Props) => {
           <Button
             variant="contained"
             color="primary"
+            startIcon={<Plus width={19} height={19} />}
             data-cy="organization-owned-apps-register"
             onClick={() => setRegisterOpen(true)}
           >

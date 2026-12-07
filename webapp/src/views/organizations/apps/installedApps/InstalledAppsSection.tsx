@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, Typography, styled } from '@mui/material';
+import { Plus } from '@untitled-ui/icons-react';
 import { T } from '@tolgee/react';
 
 import { useOrganization } from 'tg.views/organizations/useOrganization';
@@ -112,6 +113,7 @@ export const InstalledAppsSection = () => {
             data-cy="organization-installed-apps-install-button"
             variant="contained"
             color="primary"
+            startIcon={<Plus width={19} height={19} />}
             onClick={() => setDialogOpen(true)}
           >
             <T
