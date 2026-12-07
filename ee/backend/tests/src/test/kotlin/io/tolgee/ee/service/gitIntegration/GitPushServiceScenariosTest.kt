@@ -3,13 +3,16 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.AbstractSpringTest
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.dtos.request.export.ExportParams
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.service.export.ExportService
 import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -17,6 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 import java.time.Duration
 import java.util.Date
 
@@ -36,6 +41,9 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var provider: InMemoryGitProvider
+
+  @Autowired
+  lateinit var exportService: ExportService
 
   lateinit var testData: GitIntegrationTestData
 
@@ -74,7 +82,7 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
       repository,
       "main",
       mapOf(
-        "i18n/en.json" to """{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Old"]}""",
+        "i18n/en.json" to """{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Old","Three"]}""",
         "i18n/cs.json" to """{"hello":"Ahoj","cart":{"items":"Položky"}}""",
       ),
     )
@@ -85,7 +93,59 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
       .tip(repository, GitPushService.pushBranchName(testData.project.id, "main"))!!
       .files["i18n/en.json"]
       .assert
-      .isEqualTo("""{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Two"]}""")
+      .isEqualTo("""{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Two","Three"]}""")
+  }
+
+  @Test
+  fun `an array item outside the connection's states keeps its place and the items after it`() {
+    saveTestData {
+      addArrayKeys(notReviewedItem = 1)
+      setReviewedOnly()
+    }
+    seed(en = """{"hello":"Hello","cart":{"items":"Items"},"steps":["Old one","Old two","Old three"]}""")
+
+    push().lastError.assert.isNull()
+
+    pushed("i18n/en.json")
+      .assert
+      .isEqualTo("""{"hello":"Hello","cart":{"items":"Items"},"steps":["One","Old two","Three"]}""")
+  }
+
+  @Test
+  fun `an array item that is not pushed is null in a new file`() {
+    saveTestData {
+      addArrayKeys(notReviewedItem = 1)
+      setReviewedOnly()
+    }
+
+    push().lastError.assert.isNull()
+
+    val english = jacksonObjectMapper().readValue<Map<String, Any?>>(pushed("i18n/en.json"))
+    english.assert.containsEntry("steps", listOf("One", null, "Three"))
+  }
+
+  @Test
+  fun `a string outside the connection's states is not pushed`() {
+    saveTestData { setReviewedOnly() }
+
+    push().lastError.assert.isNull()
+
+    provider.pushedCommits.assert.isEmpty()
+  }
+
+  @Test
+  fun `a first push writes the exported file as it is`() {
+    saveTestData()
+
+    push().lastError.assert.isNull()
+
+    val exported =
+      executeInNewTransaction(platformTransactionManager) {
+        exportService
+          .export(testData.project.id, ExportParams(fileStructureTemplate = "i18n/{languageTag}.json"))
+          .mapValues { (_, stream) -> stream.readBytes().toString(Charsets.UTF_8) }
+      }
+    pushed("i18n/en.json").assert.isEqualTo(exported.getValue("i18n/en.json"))
   }
 
   @Test
@@ -190,6 +250,18 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
+
+  /** What the repository holds on the target branch before the push. */
+  private fun seed(en: String) {
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to en))
+  }
+
+  private fun pushed(path: String): String {
+    return provider
+      .tip(repository, GitPushService.pushBranchName(testData.project.id, "main"))!!
+      .files
+      .getValue(path)
+  }
 
   private fun after(minutes: Long) = now.time + Duration.ofMinutes(minutes).toMillis()
 }
