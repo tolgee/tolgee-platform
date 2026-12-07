@@ -48,6 +48,13 @@ class AppsE2eDataController(
     manifestHost.reset()
   }
 
+  @GetMapping("/manifest-host/{key}/init-report")
+  fun getInitReport(
+    @PathVariable key: String,
+  ): Map<String, String?> {
+    return mapOf("report" to manifestHost.initReportFor(key))
+  }
+
   private fun parseAppId(manifest: String): String? {
     return try {
       objectMapper.readTree(manifest).get("id")?.asString()

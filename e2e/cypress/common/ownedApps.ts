@@ -21,7 +21,7 @@ export type OwnerOrganization = {
   slug: string;
 };
 
-type OwnedAppsTestData = Pick<
+export type OwnedAppsTestData = Pick<
   typeof appsTestData,
   'clean' | 'generateStandard'
 >;
@@ -98,7 +98,7 @@ export const appManifest = (key: string, overrides: ManifestOverrides = {}) =>
 export const resetManifestHost = () =>
   internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
 
-const getOwnerOrganization = (
+export const getOwnerOrganization = (
   data: TestDataStandardResponse
 ): OwnerOrganization => {
   const organization = data.organizations.find(
