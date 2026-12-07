@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Tooltip, useTheme } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
@@ -67,8 +68,8 @@ type AvatarProps = {
 };
 
 export const SystemActorAvatar = ({ systemActor }: AvatarProps) => {
-  if (systemActor === 'AI_REVIEWER') {
-    return <AiReviewerAvatar />;
+  if (systemActor === 'AI_REVIEWER' || systemActor === 'AI_TRANSLATOR') {
+    return <AiActorAvatar />;
   }
   return null;
 };
@@ -86,9 +87,48 @@ export const SystemActorLabel = ({
   dataCySpans = true,
   full = false,
 }: LabelProps) => {
+  const { t } = useTranslate();
+  const startedByParams = {
+    actor: <span data-cy="activity-system-actor" data-cy-started-by="true" />,
+    startedby: <span data-cy="activity-started-by" />,
+    name: authorName,
+  };
+
   if (systemActor === 'AI_REVIEWER') {
     return (
-      <AiReviewerLabel
+      <AiActorLabel
+        label={t('activity_system_actor_ai_reviewer')}
+        fullLabel={
+          <T
+            keyName="activity_ai_reviewer_started_by"
+            params={startedByParams}
+          />
+        }
+        tooltip={t('activity_ai_reviewer_started_by_tooltip', {
+          name: authorName,
+        })}
+        authorName={authorName}
+        dataCySpans={dataCySpans}
+        full={full}
+      />
+    );
+  }
+  if (systemActor === 'AI_TRANSLATOR') {
+    return (
+      <AiActorLabel
+        label={t('activity_system_actor_ai_translator', 'Tolgee AI')}
+        fullLabel={
+          <T
+            keyName="activity_ai_translator_started_by"
+            defaultValue="<actor>Tolgee AI</actor> · <startedby>started by {name}</startedby>"
+            params={startedByParams}
+          />
+        }
+        tooltip={t(
+          'activity_ai_translator_started_by_tooltip',
+          'Tolgee AI started by {name}',
+          { name: authorName }
+        )}
         authorName={authorName}
         dataCySpans={dataCySpans}
         full={full}
@@ -98,40 +138,32 @@ export const SystemActorLabel = ({
   return null;
 };
 
-const AiReviewerAvatar = () => {
+const AiActorAvatar = () => {
   const theme = useTheme();
   return <Stars width={24} height={24} color={theme.palette.secondary.main} />;
 };
 
-type AiReviewerLabelProps = {
+type AiActorLabelProps = {
+  label: string;
+  fullLabel: ReactNode;
+  tooltip: string;
   authorName?: string;
   dataCySpans: boolean;
   full: boolean;
 };
 
-const AiReviewerLabel = ({
+const AiActorLabel = ({
+  label,
+  fullLabel,
+  tooltip,
   authorName,
   dataCySpans,
   full,
-}: AiReviewerLabelProps) => {
-  const { t } = useTranslate();
-
+}: AiActorLabelProps) => {
   if (full && authorName) {
-    return (
-      <T
-        keyName="activity_ai_reviewer_started_by"
-        params={{
-          actor: (
-            <span data-cy="activity-system-actor" data-cy-started-by="true" />
-          ),
-          startedby: <span data-cy="activity-started-by" />,
-          name: authorName,
-        }}
-      />
-    );
+    return <>{fullLabel}</>;
   }
 
-  const label = t('activity_system_actor_ai_reviewer');
   const content = dataCySpans ? (
     <span
       data-cy="activity-system-actor"
@@ -148,10 +180,7 @@ const AiReviewerLabel = ({
   }
 
   return (
-    <Tooltip
-      title={t('activity_ai_reviewer_started_by_tooltip', { name: authorName })}
-      disableInteractive
-    >
+    <Tooltip title={tooltip} disableInteractive>
       {content}
     </Tooltip>
   );
