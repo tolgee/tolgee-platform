@@ -39,7 +39,7 @@ type EmptyMessageTranslation = {
 
 type AddFirstResourceMessageProps = {
   title: EmptyMessageTranslation;
-  message: EmptyMessageTranslation;
+  message?: EmptyMessageTranslation;
   button?: EmptyMessageTranslation & {
     dataCy: string;
     onClick?: () => void;
@@ -62,7 +62,7 @@ export const EmptyResourceMessage: React.VFC<AddFirstResourceMessageProps> = ({
           {/* @tolgee-ignore — key is supplied by the caller via the `title` prop */}
           <T {...title} />
         </Typography>
-        {button?.onClick && (
+        {message && (
           <Typography mt={2}>
             {/* @tolgee-ignore — key is supplied by the caller via the `message` prop */}
             <T {...message} />

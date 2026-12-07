@@ -13,9 +13,11 @@ export const AddFirstTranslationMemoryMessage: React.VFC<
       title={{
         keyName: 'translation_memories_list_empty_title',
       }}
-      message={{
-        keyName: 'translation_memories_list_empty_message',
-      }}
+      message={
+        onCreateClick && {
+          keyName: 'translation_memories_list_empty_message',
+        }
+      }
       button={{
         keyName: 'translation_memories_add_first_button',
         dataCy: 'translation-memories-empty-add-button',

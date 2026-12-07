@@ -3,9 +3,9 @@ import {
   glossaryTestData,
 } from '../../common/apiCalls/testData/testData';
 import { login } from '../../common/apiCalls/common';
-import { HOST } from '../../common/constants';
 import { gcy } from '../../common/shared';
 import { TestDataStandardResponse } from '../../common/apiCalls/testData/generator';
+import { E2TranslationsView } from '../../compounds/E2TranslationsView';
 import { E2GlossariesView } from '../../compounds/glossaries/E2GlossariesView';
 
 describe('Empty list permission banner', () => {
@@ -51,7 +51,7 @@ describe('Empty list permission banner', () => {
 
   it('is not shown to a member when the search finds nothing', () => {
     login('EmptyOrgMember');
-    visitTranslations('?search=nothing');
+    visitTranslations('nothing');
     gcy('global-empty-state').should('be.visible');
     gcy('empty-list-permission-banner').should('not.exist');
   });
@@ -59,8 +59,8 @@ describe('Empty list permission banner', () => {
   const visitGlossaries = () =>
     new E2GlossariesView().findAndVisit(data, 'Unaffiliated');
 
-  const visitTranslations = (query = '') => {
+  const visitTranslations = (search?: string) => {
     const project = getProjectByNameFromTestData(data, 'TheEmptyProject');
-    cy.visit(`${HOST}/projects/${project.id}/translations${query}`);
+    new E2TranslationsView().visit(project.id, { search });
   };
 });

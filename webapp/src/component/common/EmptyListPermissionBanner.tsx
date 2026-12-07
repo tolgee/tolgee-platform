@@ -1,7 +1,10 @@
 import { Alert } from '@mui/material';
 import { T } from '@tolgee/react';
 
-import { useIsAdmin, usePreferredOrganization } from 'tg.globalContext/helpers';
+import {
+  useIsAdminOrSupporter,
+  usePreferredOrganization,
+} from 'tg.globalContext/helpers';
 
 type Props = {
   organizationId: number | undefined;
@@ -12,15 +15,18 @@ export const EmptyListPermissionBanner = ({
   organizationId,
   managedBy,
 }: Props) => {
-  const isAdmin = useIsAdmin();
+  const isAdminOrSupporter = useIsAdminOrSupporter();
   const { preferredOrganization } = usePreferredOrganization();
 
-  // The preferred organization catches up with the URL only after the page renders;
-  // until then, the role and features callers derive from it are another organization's.
-  const organizationReady =
-    preferredOrganization && preferredOrganization.id === organizationId;
+  // Right after navigation, callers' role and features still come from the previous organization.
+  const isPreferredOrganization = preferredOrganization?.id === organizationId;
 
-  if (isAdmin || !organizationReady || preferredOrganization.limitedView) {
+  if (
+    isAdminOrSupporter ||
+    !preferredOrganization ||
+    !isPreferredOrganization ||
+    preferredOrganization.limitedView
+  ) {
     return null;
   }
 

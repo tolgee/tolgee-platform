@@ -105,10 +105,14 @@ export const Translations = () => {
     }
   }, [sidePanelWidth, quickStartEnabled]);
 
+  const loading = isLoading || isFetching;
+  const showPermissionBanner =
+    !canAdd && !prefilter && translations && !loading;
+
   const renderPlaceholder = () =>
     memoizedFiltersOrSearchApplied ? (
       <EmptyListMessage
-        loading={isLoading || isFetching}
+        loading={loading}
         hint={
           <Button onClick={handleClearFilters} color="primary">
             <T keyName="translations_nothing_found_action" />
@@ -118,7 +122,7 @@ export const Translations = () => {
         <T keyName="translations_nothing_found" />
       </EmptyListMessage>
     ) : prefilter?.task && prefilter.taskFilterNotDone ? (
-      <EmptyState loading={isLoading || isFetching}>
+      <EmptyState loading={loading}>
         <TaskAllDonePlaceholder
           taskNumber={prefilter.task}
           projectId={project.id}
@@ -126,14 +130,14 @@ export const Translations = () => {
       </EmptyState>
     ) : (
       <div>
-        {!canAdd && !prefilter && translations && !isLoading && !isFetching && (
+        {showPermissionBanner && (
           <EmptyListPermissionBanner
             organizationId={project.organizationOwner?.id}
             managedBy="project"
           />
         )}
         <EmptyListMessage
-          loading={isLoading || isFetching}
+          loading={loading}
           hint={
             canAdd && (
               <>

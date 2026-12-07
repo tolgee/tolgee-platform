@@ -80,11 +80,10 @@ export const TranslationMemoriesListView = () => {
   const canCreate = useIsOrganizationOwnerOrMaintainer();
 
   const isLoading = featureEnabled && tms.isLoading;
-  const isEmpty =
-    !isLoading && (items?.length ?? 0) === 0 && !search && typeFilter === 'ALL';
+  const hasActiveFilter = search !== '' || typeFilter !== 'ALL';
+  const isEmpty = !isLoading && !items?.length && !hasActiveFilter;
 
   const totalElements = tms.data?.page?.totalElements ?? 0;
-  const hasActiveFilter = search !== '' || typeFilter !== 'ALL';
   // Keep the toolbar while filtering so the user can always clear the filter —
   // otherwise a filter that empties the list would hide its own off switch.
   const showToolbar = totalElements > 5 || hasActiveFilter;

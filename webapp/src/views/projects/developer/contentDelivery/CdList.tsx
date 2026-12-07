@@ -46,9 +46,8 @@ export const CdList = () => {
 
   const listEmpty = listSize === 0;
 
-  const canAdd =
-    (isFeatureEnabled || listEmpty) &&
-    satisfiesPermission('content-delivery.manage');
+  const canManage = satisfiesPermission('content-delivery.manage');
+  const canAdd = (isFeatureEnabled || listEmpty) && canManage;
 
   if (!contentDeliveryConfigured) {
     return <CdNotConfiguredAlert />;
@@ -118,17 +117,16 @@ export const CdList = () => {
           renderItem={(item) => <CdItem data={item} />}
           onPageChange={(val) => setPage(val)}
           emptyPlaceholder={
-            <>
-              {!satisfiesPermission('content-delivery.manage') && (
-                <EmptyListPermissionBanner
-                  organizationId={project.organizationOwner?.id}
-                  managedBy="project"
-                />
-              )}
+            canManage ? (
               <Box display="flex" justifyContent="center">
                 <T keyName="global_empty_list_message" />
               </Box>
-            </>
+            ) : (
+              <EmptyListPermissionBanner
+                organizationId={project.organizationOwner?.id}
+                managedBy="project"
+              />
+            )
           }
         />
 

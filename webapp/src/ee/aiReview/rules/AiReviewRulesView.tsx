@@ -186,21 +186,21 @@ export const AiReviewRulesView = () => {
                   {t('ai_review_rules_empty_message')}
                 </Typography>
                 {canEdit && (
-                  <Typography color={theme.palette.text.secondary}>
-                    {t('ai_review_rules_empty_description')}
-                  </Typography>
-                )}
-                {canEdit && (
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    startIcon={<Plus width={19} height={19} />}
-                    onClick={() => setCreateOpen(true)}
-                    disabled={!project.useAiReview}
-                    data-cy="ai-review-add-rule-button"
-                  >
-                    {t('ai_review_add_rule')}
-                  </Button>
+                  <>
+                    <Typography color={theme.palette.text.secondary}>
+                      {t('ai_review_rules_empty_description')}
+                    </Typography>
+                    <Button
+                      color="primary"
+                      variant="contained"
+                      startIcon={<Plus width={19} height={19} />}
+                      onClick={() => setCreateOpen(true)}
+                      disabled={!project.useAiReview}
+                      data-cy="ai-review-add-rule-button"
+                    >
+                      {t('ai_review_add_rule')}
+                    </Button>
+                  </>
                 )}
               </Box>
             </EmptyState>
