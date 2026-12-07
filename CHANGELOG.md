@@ -1,3 +1,10 @@
+## [3.254.1](https://github.com/tolgee/tolgee-platform/compare/v3.254.0...v3.254.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* bump vite, cross-spawn and websocket-driver in webapp ([#4137](https://github.com/tolgee/tolgee-platform/issues/4137)) ([3485128](https://github.com/tolgee/tolgee-platform/commit/34851286b0cf15223d3c1d13219083d57939550c))
+
 # [3.254.0](https://github.com/tolgee/tolgee-platform/compare/v3.253.1...v3.254.0) (2026-12-07)
 
 
