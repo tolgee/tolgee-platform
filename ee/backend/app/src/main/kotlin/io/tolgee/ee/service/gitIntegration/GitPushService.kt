@@ -10,13 +10,11 @@ import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitPullRequest
 import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
-import io.tolgee.ee.component.gitIntegration.JsonFilePatcher
-import io.tolgee.ee.component.gitIntegration.JsonPatchException
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
-import io.tolgee.service.export.ExportService
 import io.tolgee.util.Logging
 import io.tolgee.util.PathSecurity
 import io.tolgee.util.executeInNewTransaction
@@ -29,7 +27,7 @@ import java.util.Date
 
 @Service
 class GitPushService(
-  private val exportService: ExportService,
+  private val planner: GitPushPlanner,
   private val gitProvider: GitProviderInterface,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val currentDateProvider: CurrentDateProvider,
@@ -50,6 +48,30 @@ class GitPushService(
   }
 
   /**
+   * What a push would add to what the repository already has: compared with the open pull request
+   * when there is one, otherwise with the target branch. It takes no lock and stores nothing, so it
+   * may run while a push runs. A failure is thrown, not stored on the branch.
+   */
+  fun preview(branchMappingId: Long): List<GitPlannedFile> {
+    val job = load(branchMappingId) ?: throw NotFoundException()
+    try {
+      val plan = planner.plan(job.request)
+      return filesComparedWithPullRequest(job, plan) ?: plan.files
+    } catch (e: GitProviderException) {
+      throw BadRequestException(e.messageCode, listOfNotNull(e.detail))
+    }
+  }
+
+  private fun filesComparedWithPullRequest(
+    job: PushJob,
+    plan: GitPushPlan,
+  ): List<GitPlannedFile>? {
+    gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch) ?: return null
+    val pullRequestTip = gitProvider.findBranchTip(job.repo, job.headBranch) ?: return null
+    return planner.filesComparedWith(plan, job.repo, pullRequestTip)
+  }
+
+  /**
    * The caller holds the branch's lock. No database transaction is open while the provider is
    * called. Returns false when the branch is no longer connected.
    */
@@ -65,16 +87,19 @@ class GitPushService(
       val connection = mapping.connection
       PushJob(
         mappingId = mapping.id,
-        repo = GitRepositoryRef(connection.installationId, connection.repositoryFullName),
-        gitBranch = mapping.gitBranch,
+        request =
+          GitPushRequest(
+            repo = GitRepositoryRef(connection.installationId, connection.repositoryFullName),
+            gitBranch = mapping.gitBranch,
+            projectId = connection.project.id,
+            exportParams =
+              ExportParams().apply {
+                copyPropsFrom(connection)
+                filterBranch = mapping.branch?.name
+              },
+            folder = folderOf(connection.fileStructureTemplate.orEmpty()),
+          ),
         headBranch = pushBranchName(connection.project.id, mapping.gitBranch),
-        projectId = connection.project.id,
-        exportParams =
-          ExportParams().apply {
-            copyPropsFrom(connection)
-            filterBranch = mapping.branch?.name
-          },
-        folder = folderOf(connection.fileStructureTemplate.orEmpty()),
         commitMessage = connection.commitMessage,
         lastChangeAt = mapping.lastChangeAt,
       )
@@ -107,16 +132,16 @@ class GitPushService(
   }
 
   private fun pushChanges(job: PushJob): Outcome {
-    val exported = export(job)
-    val tip = gitProvider.getBranchTip(job.repo, job.gitBranch)
-    val changes = exported.mapNotNull { (path, content) -> changeFor(job.repo, tip, path, content) }
+    val plan = planner.plan(job.request)
+    val tip = plan.targetTip
+    val changes = plan.files
     val open = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
     if (changes.isEmpty()) {
       open?.let { gitProvider.closePullRequest(job.repo, it.number) }
       return Outcome.NothingToPush
     }
 
-    val commit = gitProvider.commitFiles(job.repo, tip, changes.associate { it.path to it.content }, job.commitMessage)
+    val commit = gitProvider.commitFiles(job.repo, tip, changes.associate { it.path to it.after }, job.commitMessage)
     if (open != null && isAlreadyThere(job, tip, commit)) return Outcome.AlreadyCurrent(open)
     gitProvider.setBranch(job.repo, job.headBranch, commit)
 
@@ -214,19 +239,6 @@ class GitPushService(
     )
   }
 
-  private fun export(job: PushJob): Map<String, String> {
-    return executeInNewTransaction(transactionManager, readOnly = true) {
-      exportService
-        .export(job.projectId, job.exportParams)
-        .entries
-        .associate { (path, stream) ->
-          val relative = path.trimStart('/')
-          if (!relative.startsWith(job.folder)) throw GitProviderException(Message.GIT_FILE_PATH_INVALID, relative)
-          relative to stream.use { it.readBytes().toString(Charsets.UTF_8) }
-        }
-    }
-  }
-
   /**
    * The folder named in the path template, with a trailing slash. A language tag or a namespace
    * is free text and may hold "..", so every exported file is checked against this folder.
@@ -237,55 +249,21 @@ class GitPushService(
     return "$folder/"
   }
 
-  private fun changeFor(
-    repo: GitRepositoryRef,
-    tip: String,
-    path: String,
-    exported: String,
-  ): FileChange? {
-    val existing = gitProvider.getFile(repo, path, tip)
-    try {
-      if (existing == null) {
-        return FileChange(path, exported, changedKeys = 0, addedKeys = JsonFilePatcher.patch("{}", exported).addedKeys)
-      }
-      val patched = JsonFilePatcher.patch(existing, exported)
-      if (patched.content == existing) return null
-      return FileChange(path, patched.content, patched.changedKeys, patched.addedKeys)
-    } catch (e: JsonPatchException) {
-      throw GitProviderException(e.reason.toMessage(), path)
-    }
-  }
-
-  private fun JsonPatchException.Reason.toMessage(): Message {
-    return when (this) {
-      JsonPatchException.Reason.INVALID_JSON -> Message.GIT_REPOSITORY_FILE_INVALID
-      JsonPatchException.Reason.STRUCTURE_CONFLICT -> Message.GIT_REPOSITORY_FILE_CONFLICT
-    }
-  }
-
-  private fun describe(changes: List<FileChange>): String {
+  private fun describe(changes: List<GitPlannedFile>): String {
     val lines = changes.joinToString("\n") { "- `${it.path}`: ${it.changedKeys} changed, ${it.addedKeys} added" }
     return "Translations updated by Tolgee.\n\n$lines\n"
   }
 
-  private class FileChange(
-    val path: String,
-    val content: String,
-    val changedKeys: Int,
-    val addedKeys: Int,
-  )
-
   private class PushJob(
     val mappingId: Long,
-    val repo: GitRepositoryRef,
-    val gitBranch: String,
+    val request: GitPushRequest,
     val headBranch: String,
-    val projectId: Long,
-    val exportParams: ExportParams,
-    val folder: String,
     val commitMessage: String,
     val lastChangeAt: Date?,
-  )
+  ) {
+    val repo get() = request.repo
+    val gitBranch get() = request.gitBranch
+  }
 
   private sealed class Outcome {
     class Pushed(
