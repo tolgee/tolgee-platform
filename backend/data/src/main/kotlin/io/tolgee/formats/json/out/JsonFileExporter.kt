@@ -19,6 +19,7 @@ class JsonFileExporter(
   val objectMapper: ObjectMapper,
   customPrettyPrinter: CustomPrettyPrinter,
   filePathProvider: ExportFilePathProvider,
+  keepArrayPositions: Boolean = false,
 ) : FileExporter {
   private val messageFormat =
     when (exportParams.format) {
@@ -39,6 +40,7 @@ class JsonFileExporter(
       messageFormat = messageFormat,
       customPrettyPrinter = customPrettyPrinter,
       filePathProvider = filePathProvider,
+      keepArrayPositions = keepArrayPositions,
     )
 
   private val supportArrays
