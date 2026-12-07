@@ -10,6 +10,7 @@ import {
   useEnabledFeatures,
   useIsOrganizationOwnerOrMaintainer,
 } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { TranslationMemoryListItem } from 'tg.ee.module/translationMemory/components/list/TranslationMemoryListItem';
 import { TranslationMemoriesEmptyListMessage } from 'tg.ee.module/translationMemory/components/list/TranslationMemoriesEmptyListMessage';
@@ -128,10 +129,18 @@ export const TranslationMemoriesListView = () => {
         {featureEnabled ? (
           <>
             {isEmpty ? (
-              <TranslationMemoriesEmptyListMessage
-                loading={tms.isFetching}
-                onCreateClick={canCreate ? onCreate : undefined}
-              />
+              <>
+                {!canCreate && tms.isSuccess && !tms.isFetching && (
+                  <EmptyListPermissionBanner
+                    organizationId={organization!.id}
+                    managedBy="organization"
+                  />
+                )}
+                <TranslationMemoriesEmptyListMessage
+                  loading={tms.isFetching}
+                  onCreateClick={canCreate ? onCreate : undefined}
+                />
+              </>
             ) : (
               <>
                 {showToolbar && (

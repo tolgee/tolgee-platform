@@ -17,6 +17,7 @@ import { useSelectionService } from 'tg.service/useSelectionService';
 import { useIsOrganizationOwnerOrMaintainer } from 'tg.globalContext/helpers';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
 import { ScrollArrows } from 'tg.component/entriesList/ScrollArrows';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import {
   Container as ListContainer,
@@ -331,9 +332,20 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
                   <T keyName="translation_memory_entries_nothing_found" />
                 </EmptyListMessage>
               ) : (
-                <StyledEmpty>
-                  {t('translation_memory_entries_empty')}
-                </StyledEmpty>
+                <>
+                  {!canManage &&
+                    !isProjectTm &&
+                    !targetLanguageTag &&
+                    entries.isSuccess && (
+                      <EmptyListPermissionBanner
+                        organizationId={organizationId}
+                        managedBy="organization"
+                      />
+                    )}
+                  <StyledEmpty>
+                    {t('translation_memory_entries_empty')}
+                  </StyledEmpty>
+                </>
               )
             ) : (
               <ReactList

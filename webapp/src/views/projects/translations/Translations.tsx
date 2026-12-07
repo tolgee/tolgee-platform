@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
@@ -79,7 +80,7 @@ export const Translations = () => {
 
   const translationsEmpty = !translations?.length;
 
-  const canAdd = projectPermissions.satisfiesPermission('keys.edit');
+  const canAdd = projectPermissions.satisfiesPermission('keys.create');
 
   const [_, setNewDialog] = useUrlSearchState('create', {
     defaultVal: 'false',
@@ -124,32 +125,40 @@ export const Translations = () => {
         />
       </EmptyState>
     ) : (
-      <EmptyListMessage
-        loading={isLoading || isFetching}
-        hint={
-          canAdd && (
-            <>
-              <Button onClick={handleAddTranslation} color="primary">
-                <T keyName="translations_no_translations_action" />
-              </Button>
-              <Box display="inline" p={1}>
-                |
-              </Box>
-              <Button
-                component={Link}
-                to={LINKS.PROJECT_INTEGRATE.build({
-                  [PARAMS.PROJECT_ID]: project.id,
-                })}
-                color="primary"
-              >
-                <T keyName="translations_no_translations_integrate" />
-              </Button>
-            </>
-          )
-        }
-      >
-        <T keyName="translations_no_translations" />
-      </EmptyListMessage>
+      <div>
+        {!canAdd && !prefilter && translations && !isLoading && !isFetching && (
+          <EmptyListPermissionBanner
+            organizationId={project.organizationOwner?.id}
+            managedBy="project"
+          />
+        )}
+        <EmptyListMessage
+          loading={isLoading || isFetching}
+          hint={
+            canAdd && (
+              <>
+                <Button onClick={handleAddTranslation} color="primary">
+                  <T keyName="translations_no_translations_action" />
+                </Button>
+                <Box display="inline" p={1}>
+                  |
+                </Box>
+                <Button
+                  component={Link}
+                  to={LINKS.PROJECT_INTEGRATE.build({
+                    [PARAMS.PROJECT_ID]: project.id,
+                  })}
+                  color="primary"
+                >
+                  <T keyName="translations_no_translations_integrate" />
+                </Button>
+              </>
+            )
+          }
+        >
+          <T keyName="translations_no_translations" />
+        </EmptyListMessage>
+      </div>
     );
 
   return (
