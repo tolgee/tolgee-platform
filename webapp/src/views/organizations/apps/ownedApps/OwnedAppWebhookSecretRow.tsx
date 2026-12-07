@@ -79,7 +79,7 @@ export const OwnedAppWebhookSecretRow = ({
         </>
       }
     >
-      <Box data-cy="owned-app-webhook-secret-row">
+      <Box data-cy="owned-app-webhook-secret-row" minWidth={0}>
         {revealed && secretLoadable.data ? (
           <Box display="flex" alignItems="center" gap={0.5} minWidth={0}>
             <StyledEllipsisMono
