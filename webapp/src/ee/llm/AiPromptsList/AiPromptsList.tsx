@@ -2,6 +2,7 @@ import { Box, Button, ListProps, PaperProps } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
 
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
 import { useProject } from 'tg.hooks/useProject';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -49,7 +50,17 @@ export const AiPromptsList = () => {
       <PaginatedHateoasList
         onPageChange={setPage}
         loadable={promptsLoadable}
-        emptyPlaceholder={<AiPromptsEmptyState />}
+        emptyPlaceholder={
+          <>
+            {!satisfiesPermission('prompts.edit') && (
+              <EmptyListPermissionBanner
+                organizationId={project.organizationOwner?.id}
+                managedBy="project"
+              />
+            )}
+            <AiPromptsEmptyState />
+          </>
+        }
         listComponentProps={
           {
             sx: {

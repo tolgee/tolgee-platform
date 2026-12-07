@@ -13,6 +13,7 @@ import {
   useEnabledFeatures,
   useIsOrganizationOwnerOrMaintainer,
 } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 
 const StyledWrapper = styled('div')`
@@ -99,10 +100,18 @@ export const GlossariesListView = () => {
             loadable={glossaries}
             renderItem={(g) => <GlossaryListItem key={g.id} glossary={g} />}
             emptyPlaceholder={
-              <GlossariesEmptyListMessage
-                loading={glossaries.isFetching}
-                onCreateClick={canCreate ? onCreate : undefined}
-              />
+              <>
+                {!canCreate && !search && !glossaries.isFetching && (
+                  <EmptyListPermissionBanner
+                    organizationId={organization!.id}
+                    managedBy="organization"
+                  />
+                )}
+                <GlossariesEmptyListMessage
+                  loading={glossaries.isFetching}
+                  onCreateClick={canCreate ? onCreate : undefined}
+                />
+              </>
             }
           />
         ) : (

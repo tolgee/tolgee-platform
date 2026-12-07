@@ -12,6 +12,7 @@ import { Plus } from '@untitled-ui/icons-react';
 import { confirmation } from 'tg.hooks/confirmation';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { DOCS_ROOT } from 'tg.constants/docLinks';
 import { useReportOnce } from 'tg.hooks/useReportEvent';
@@ -161,11 +162,19 @@ export const ProjectSettingsLabels = () => {
             listComponent={TableGrid}
             data-cy="project-settings-labels-list"
             emptyPlaceholder={
-              <Box m={2} display="flex" justifyContent="center">
-                <Typography color="textSecondary">
-                  {t('project_settings_no_labels_yet')}
-                </Typography>
-              </Box>
+              <>
+                {!canManageLabels && (
+                  <EmptyListPermissionBanner
+                    organizationId={project.organizationOwner?.id}
+                    managedBy="project"
+                  />
+                )}
+                <Box m={2} display="flex" justifyContent="center">
+                  <Typography color="textSecondary">
+                    {t('project_settings_no_labels_yet')}
+                  </Typography>
+                </Box>
+              </>
             }
             renderItem={(l: LabelModel) => (
               <LabelItem

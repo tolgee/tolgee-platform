@@ -4,6 +4,7 @@ import {
   Content as ListContent,
   VerticalScroll as ListVerticalScroll,
 } from 'tg.component/entriesList/entriesListChrome';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import { Button, styled, useTheme } from '@mui/material';
 import { T } from '@tolgee/react';
@@ -15,6 +16,7 @@ import {
   GlossaryViewListRow,
 } from 'tg.ee.module/glossary/components/GlossaryViewListRow';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useGlossary } from 'tg.ee.module/glossary/hooks/useGlossary';
 import { SelectionService } from 'tg.service/useSelectionService';
 import { components } from 'tg.service/apiSchema.generated';
 import { useResizeObserver } from 'usehooks-ts';
@@ -55,6 +57,7 @@ export const GlossaryTermsList = ({
   verticalScrollRef,
   search,
 }: Props) => {
+  const glossary = useGlossary();
   const containerRef = useRef<HTMLDivElement>(null);
   const reactListRef = useRef<ReactList>(null);
 
@@ -135,6 +138,12 @@ export const GlossaryTermsList = ({
 
     return (
       <ListContainer data-cy="translations-view-table">
+        {!onCreateTerm && total === 0 && (
+          <EmptyListPermissionBanner
+            organizationId={glossary.organizationOwner.id}
+            managedBy="organization"
+          />
+        )}
         <GlossaryEmptyListMessage
           loading={loading}
           onCreateTerm={onCreateTerm}

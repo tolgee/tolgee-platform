@@ -415,6 +415,7 @@ declare namespace DataCy {
         "edit-pat-dialog-description-input": true;
         "edit-pat-dialog-title": true;
         "email-verified-message": true;
+        "empty-list-permission-banner": true;
         "empty-scope-dialog": true;
         "error-message": true;
         "expiration-date-field": true;

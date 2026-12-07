@@ -63,10 +63,12 @@ export const EmptyResourceMessage: React.VFC<AddFirstResourceMessageProps> = ({
           {/* @tolgee-ignore — key is supplied by the caller via the `title` prop */}
           <T {...title} />
         </Typography>
-        <Typography mt={2}>
-          {/* @tolgee-ignore — key is supplied by the caller via the `message` prop */}
-          <T {...message} />
-        </Typography>
+        {button?.onClick && (
+          <Typography mt={2}>
+            {/* @tolgee-ignore — key is supplied by the caller via the `message` prop */}
+            <T {...message} />
+          </Typography>
+        )}
       </StyledText>
 
       {image && (

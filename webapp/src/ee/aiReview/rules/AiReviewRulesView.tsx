@@ -4,6 +4,7 @@ import { DOCS_LINKS } from 'tg.constants/docLinks';
 import { useTranslate } from '@tolgee/react';
 import { Plus } from '@untitled-ui/icons-react';
 
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyState } from 'tg.component/common/EmptyState';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { ProjectLanguagesProvider } from 'tg.hooks/ProjectLanguagesProvider';
@@ -173,6 +174,12 @@ export const AiReviewRulesView = () => {
               )}
             </Box>
           </Box>
+          {!canEdit && rulesLoadable.isSuccess && rules.length === 0 && (
+            <EmptyListPermissionBanner
+              organizationId={project.organizationOwner?.id}
+              managedBy="project"
+            />
+          )}
           {rules.length === 0 ? (
             <EmptyState>
               <Box
@@ -185,12 +192,14 @@ export const AiReviewRulesView = () => {
                 <Typography variant="h4">
                   {t('ai_review_rules_empty_message', 'No AI review rules yet')}
                 </Typography>
-                <Typography color={theme.palette.text.secondary}>
-                  {t(
-                    'ai_review_rules_empty_description',
-                    'Create a rule to let the AI review new translations for you.'
-                  )}
-                </Typography>
+                {canEdit && (
+                  <Typography color={theme.palette.text.secondary}>
+                    {t(
+                      'ai_review_rules_empty_description',
+                      'Create a rule to let the AI review new translations for you.'
+                    )}
+                  </Typography>
+                )}
                 {canEdit && (
                   <Button
                     color="primary"

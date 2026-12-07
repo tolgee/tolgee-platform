@@ -38,7 +38,19 @@ class GlossaryTestData {
 
         addProject(defaultOrganizationBuilder.self) {
           name = "TheEmptyProject"
-        }.self
+        }.build {
+          self.baseLanguage = addEnglish().self
+        }
+
+        defaultOrganizationBuilder.build {
+          addRole {
+            user =
+              addUserAccount {
+                username = "EmptyOrgMember"
+              }.self
+            type = OrganizationRoleType.MEMBER
+          }
+        }
       }
 
       addUserAccount {

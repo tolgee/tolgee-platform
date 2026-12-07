@@ -8,6 +8,7 @@ import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasL
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -117,9 +118,17 @@ export const CdList = () => {
           renderItem={(item) => <CdItem data={item} />}
           onPageChange={(val) => setPage(val)}
           emptyPlaceholder={
-            <Box display="flex" justifyContent="center">
-              <T keyName="global_empty_list_message" />
-            </Box>
+            <>
+              {!satisfiesPermission('content-delivery.manage') && (
+                <EmptyListPermissionBanner
+                  organizationId={project.organizationOwner?.id}
+                  managedBy="project"
+                />
+              )}
+              <Box display="flex" justifyContent="center">
+                <T keyName="global_empty_list_message" />
+              </Box>
+            </>
           }
         />
 
