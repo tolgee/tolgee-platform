@@ -15,16 +15,15 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
-import { useIsEmailVerified } from 'tg.globalContext/helpers';
-import { useUserTasks } from '../globalContext/useUserTasks';
-import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
-import { SlackApp } from '../ee/organizationApps/SlackApp';
 import {
   useConfig,
   useEnabledFeatures,
-  useIsAdminOrSupporter,
-  useIsBeingImpersonated,
-} from '../globalContext/helpers';
+  useIsEmailVerified,
+} from 'tg.globalContext/helpers';
+import { useQaChecksEnabled } from 'tg.ee.module/qa/hooks/useQaChecksEnabled';
+import { useUserTasks } from '../globalContext/useUserTasks';
+import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
+import { SlackApp } from '../ee/organizationApps/SlackApp';
 import { ProjectTasksView } from '../ee/task/views/projectTasks/ProjectTasksView';
 import { addOperations } from '../views/projects/translations/BatchOperations/operations';
 import { OperationTaskCreate } from '../ee/batchOperations/OperationTaskCreate';
@@ -228,14 +227,10 @@ export const useAddBatchOperations = () => {
   const canAssignLabels = satisfiesPermission('translation-labels.assign');
   const taskFeature = isEnabled('TASKS');
   const labelFeature = isEnabled('TRANSLATION_LABELS');
-  const qaChecksFeature = isEnabled('QA_CHECKS');
   const orderTranslationsFeature = isEnabled('ORDER_TRANSLATION');
-  const qaChecksProjectFeature = qaChecksFeature && project.useQaChecks;
+  const qaChecksEnabled = useQaChecksEnabled();
   const aiReviewFeature = isEnabled('AI_REVIEW');
   const canBatchMachine = satisfiesPermission('translations.batch-machine');
-  const isAdminOrSupporter = useIsAdminOrSupporter();
-  const isBeingImpersonated = useIsBeingImpersonated();
-  const hasPrivilegedAccess = isAdminOrSupporter || isBeingImpersonated;
   const { t } = useTranslate();
 
   return addOperations([
@@ -250,19 +245,6 @@ export const useAddBatchOperations = () => {
         },
       ],
       placement: { position: 'after', value: 'machine_translate' },
-    },
-    {
-      items: [
-        {
-          id: 'qa_recheck',
-          label: t('batch_operations_qa_recheck'),
-          divider: true,
-          enabled: canEditTranslations,
-          hidden: !qaChecksProjectFeature || !hasPrivilegedAccess,
-          component: OperationQaRecheck,
-        },
-      ],
-      placement: { position: 'after', value: 'clear_translations' },
     },
     {
       items: [
@@ -296,6 +278,19 @@ export const useAddBatchOperations = () => {
           enabled: canEditTasks,
           hidden: !orderTranslationsFeature,
           component: OperationOrderTranslation,
+        },
+      ],
+      placement: { position: 'after', value: 'export_translations' },
+    },
+    {
+      items: [
+        {
+          id: 'qa_recheck',
+          label: t('batch_operations_rerun_qa_checks', 'Rerun QA checks'),
+          divider: true,
+          enabled: canEditTranslations,
+          hidden: !qaChecksEnabled,
+          component: OperationQaRecheck,
         },
       ],
       placement: { position: 'after', value: 'export_translations' },
