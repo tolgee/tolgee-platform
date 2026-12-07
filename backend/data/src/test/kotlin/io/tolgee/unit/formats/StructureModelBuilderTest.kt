@@ -166,6 +166,40 @@ class StructureModelBuilderTest {
   }
 
   @Test
+  fun `an array with a missing item is packed by default`() {
+    arrayOf("steps[0]" to "One", "steps[2]" to "Three")
+      .build(keepArrayPositions = false)
+      .isEqualTo("""{"steps":["One","Three"]}""")
+  }
+
+  @Test
+  fun `an array keeps its positions when asked`() {
+    arrayOf("steps[0]" to "One", "steps[2]" to "Three")
+      .build(keepArrayPositions = true)
+      .isEqualTo("""{"steps":["One",null,"Three"]}""")
+  }
+
+  @Test
+  fun `a nested array keeps its positions when asked`() {
+    arrayOf("a.steps[1].title" to "Second")
+      .build(keepArrayPositions = true)
+      .isEqualTo("""{"a":{"steps":[null,{"title":"Second"}]}}""")
+  }
+
+  @Test
+  fun `an array with a far index is packed even when asked`() {
+    arrayOf("steps[0]" to "One", "steps[50000]" to "Far")
+      .build(keepArrayPositions = true)
+      .isEqualTo("""{"steps":["One","Far"]}""")
+  }
+
+  private fun Array<Pair<String, String>>.build(keepArrayPositions: Boolean): JsonAssert.ConfigurableJsonAssert {
+    val builder = StructureModelBuilder('.', true, keepArrayPositions = keepArrayPositions)
+    forEach { (key, text) -> builder.addValue("en", key, text) }
+    return assertThatJson(jacksonObjectMapper().writeValueAsString(builder.result))
+  }
+
+  @Test
   fun `adds multiple items to root array`() {
     listOf("[10]", "[11]").testResult('.', true) {
       isArray.hasSize(2)
