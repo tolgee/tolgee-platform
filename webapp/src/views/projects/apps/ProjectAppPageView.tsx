@@ -1,5 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { Box, CircularProgress, styled, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  CircularProgress,
+  styled,
+  Typography,
+} from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { useParams } from 'react-router-dom';
 
@@ -7,10 +12,15 @@ import { BaseProjectView } from 'tg.views/projects/BaseProjectView';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
-import { useReportEvent } from 'tg.hooks/useReportEvent';
-import { useAppIframeMessaging } from 'tg.views/projects/apps/useAppIframeMessaging';
+import { getDashboardPages } from 'tg.component/apps/appModules';
+import { useAppIframe } from 'tg.views/projects/apps/useAppIframe';
+import { useReportAppPageOpened } from 'tg.views/projects/apps/useReportAppPageOpened';
 
 const LOADING_MIN_HEIGHT = 400;
+
+// allow-same-origin is safe only while apps are served from a non-Tolgee origin.
+const APP_IFRAME_SANDBOX =
+  'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation';
 
 const StyledIframe = styled('iframe')`
   width: 100%;
@@ -20,9 +30,10 @@ const StyledIframe = styled('iframe')`
   display: block;
 `;
 
-const StyledMissing = styled('div')`
+const StyledMessage = styled('div')`
   display: grid;
   gap: ${({ theme }) => theme.spacing(1)};
+  justify-items: start;
   padding: ${({ theme }) => theme.spacing(3)};
   border: 1px dashed ${({ theme }) => theme.palette.divider};
   border-radius: ${({ theme }) => theme.shape.borderRadius}px;
@@ -44,38 +55,20 @@ export const ProjectAppPageView = () => {
   const app = apps.data?._embedded?.projectApps?.find(
     (item) => item.id === installId
   );
-  const module = app?.modules?.['project-dashboard-page']?.find(
-    (m) => m.key === moduleKey
-  );
+  const page =
+    app && getDashboardPages(app).find((p) => p.moduleKey === moduleKey);
 
-  // Reports opening an app's dashboard page to analytics (grouped by organization
-  // in PostHog), once per app page — re-fired when the user opens a different app
-  // or page, not on the iframe's hourly token refresh.
-  const reportEvent = useReportEvent();
-  const reportedKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${installId}:${moduleKey}`;
-    if (app && reportedKeyRef.current !== key) {
-      reportedKeyRef.current = key;
-      reportEvent('APP_OPENED', {
-        appId: app.appId,
-        appName: app.name,
-        installId,
-      });
-    }
-  }, [app, installId, moduleKey]);
+  useReportAppPageOpened(app, installId, moduleKey);
 
-  // Full-page dashboard iframe — it goes through the shared messaging so it
-  // gets the context token, theme, and theme changes.
-  const { iframeRef, iframeSrc } = useAppIframeMessaging({
+  const { iframeRef, iframeSrc, tokenFailed } = useAppIframe({
     installId,
     projectId: project.id,
     organizationId: project.organizationOwner?.id ?? null,
     baseUrl: app?.baseUrl ?? '',
-    entry: module?.entry ?? '',
+    entry: page?.entry ?? '',
   });
 
-  const title = module?.title ?? t('project_app_page_fallback_title', 'App');
+  const title = page?.title ?? t('project_app_page_fallback_title', 'App');
 
   const loadingPlaceholder = (
     <Box
@@ -88,6 +81,90 @@ export const ProjectAppPageView = () => {
       <CircularProgress />
     </Box>
   );
+
+  const getContent = () => {
+    if (apps.isLoading) {
+      return loadingPlaceholder;
+    }
+
+    if (apps.error) {
+      return (
+        <StyledMessage data-cy="project-app-page-error">
+          <Typography variant="h6">
+            <T
+              keyName="project_app_page_load_error"
+              defaultValue="Failed to load this project's apps"
+            />
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <T
+              keyName="project_app_page_load_error_description"
+              defaultValue="Something went wrong while loading the apps enabled for this project. Try again."
+            />
+          </Typography>
+          <Button
+            data-cy="project-app-page-retry"
+            variant="outlined"
+            onClick={() => apps.refetch()}
+          >
+            <T keyName="project_app_page_retry" defaultValue="Retry" />
+          </Button>
+        </StyledMessage>
+      );
+    }
+
+    if (!app || !page) {
+      return (
+        <StyledMessage data-cy="project-app-page-missing">
+          <Typography variant="h6">
+            <T
+              keyName="project_app_page_unknown"
+              defaultValue="Unknown app page"
+            />
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <T
+              keyName="project_app_page_unknown_description"
+              defaultValue="This app is no longer enabled for this project, or the requested page doesn't exist."
+            />
+          </Typography>
+        </StyledMessage>
+      );
+    }
+
+    if (tokenFailed) {
+      return (
+        <StyledMessage data-cy="project-app-page-token-error">
+          <Typography variant="h6">
+            <T
+              keyName="project_app_page_token_error"
+              defaultValue="The app cannot be authorized"
+            />
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <T
+              keyName="project_app_page_token_error_description"
+              defaultValue="Tolgee couldn't issue a token for this app, so it cannot access your data. Reload the page to try again."
+            />
+          </Typography>
+        </StyledMessage>
+      );
+    }
+
+    if (!iframeSrc) {
+      return loadingPlaceholder;
+    }
+
+    return (
+      <StyledIframe
+        ref={iframeRef}
+        data-cy="project-app-page-iframe"
+        src={iframeSrc}
+        sandbox={APP_IFRAME_SANDBOX}
+        title={title}
+      />
+    );
+  };
 
   return (
     <BaseProjectView
@@ -105,42 +182,7 @@ export const ProjectAppPageView = () => {
         ],
       ]}
     >
-      {apps.isLoading ? (
-        loadingPlaceholder
-      ) : !app || !module ? (
-        <StyledMissing data-cy="project-app-page-missing">
-          <Typography variant="h6">
-            <T
-              keyName="project_app_page_unknown"
-              defaultValue="Unknown app page"
-            />
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            <T
-              keyName="project_app_page_unknown_description"
-              defaultValue="This app is no longer enabled for this project, or the requested page doesn't exist."
-            />
-          </Typography>
-        </StyledMissing>
-      ) : !iframeSrc ? (
-        loadingPlaceholder
-      ) : (
-        <StyledIframe
-          ref={iframeRef}
-          data-cy="project-app-page-iframe"
-          src={iframeSrc}
-          // `allow-same-origin` is required so the app can load its own
-          // assets (scripts, fetches) from its origin without CORS rejections.
-          // Isolation from the Tolgee parent is enforced by the app running
-          // on a different origin (per-app subdomain in prod, localhost:5180
-          // vs localhost:3824 in dev) — NOT by null-origin sandboxing.
-          // allow-popups(+-to-escape-sandbox) lets in-app links / window.open open a
-          // normal (non-sandboxed) new tab; allow-top-navigation-by-user-activation lets a
-          // click navigate the whole Tolgee window (e.g. target="_top" links).
-          sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-          title={title}
-        />
-      )}
+      {getContent()}
     </BaseProjectView>
   );
 };

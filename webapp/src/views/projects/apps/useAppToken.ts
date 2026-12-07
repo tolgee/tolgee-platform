@@ -4,10 +4,15 @@ import { tokenService } from 'tg.service/TokenService';
 const REFRESH_MARGIN_MS = 60_000;
 const MIN_REFRESH_INTERVAL_MS = 5_000;
 
+export type AppTokenResult = {
+  token: string | null;
+  failed: boolean;
+};
+
 export function useAppToken(
   organizationId: number | null,
   installId: number
-): string | null {
+): AppTokenResult {
   const tokenLoadable = useApiQuery({
     url: '/v2/organizations/{organizationId}/apps/{installId}/token',
     method: 'post',
@@ -22,14 +27,14 @@ export function useAppToken(
     },
   });
 
-  return tokenLoadable.data?.token ?? null;
+  return {
+    token: tokenLoadable.data?.token ?? null,
+    failed: organizationId === null || Boolean(tokenLoadable.error),
+  };
 }
 
-/**
- * App tokens expire (`tolgee.apps.token-expiration`) while the iframe stays open, so the
- * next mint is scheduled off the token's own `exp` rather than a hardcoded lifetime.
- */
-function getRefreshDelay(token: string | undefined): number | false {
+/** Token lifetime comes from the server's `tolgee.apps.token-expiration`. */
+export function getRefreshDelay(token: string | undefined): number | false {
   if (!token) {
     return false;
   }
