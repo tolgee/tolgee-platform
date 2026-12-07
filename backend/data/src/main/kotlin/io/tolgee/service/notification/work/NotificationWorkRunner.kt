@@ -27,12 +27,16 @@ class NotificationWorkRunner(
   fun run(projectId: Long) {
     if (!tryLockProject(projectId)) return
     val budget = NotificationWorkBudget(System.nanoTime(), budgetLimitMs())
-    do {
+    var started = false
+    while (true) {
       val page = notificationPendingRepository.findPendingRevisions(projectId, notificationsProperties.pageSize)
+      if (page.isEmpty()) return
       page.forEach { revision ->
+        if (started && budget.isUsedUp()) return
+        started = true
         if (!expandSafely(revision, budget)) return
       }
-    } while (page.isNotEmpty() && !budget.isUsedUp())
+    }
   }
 
   private fun expandSafely(
