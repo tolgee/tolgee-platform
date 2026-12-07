@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -18,6 +18,7 @@ import { AppSummary } from 'tg.component/apps/AppSummary';
 import { AppScopeChips } from 'tg.component/apps/AppScopeChips';
 import { AppRegisterError } from 'tg.component/apps/AppRegisterError';
 import { INSTALLED_APPS_INVALIDATE_PREFIXES } from 'tg.views/organizations/apps/installedApps/installedAppsConstants';
+import { diffScopes } from 'tg.views/organizations/apps/installedApps/diffScopes';
 
 type AppInstallModel = components['schemas']['AppInstallModel'];
 type AppManifestPreviewModel = components['schemas']['AppManifestPreviewModel'];
@@ -110,49 +111,40 @@ export const RefreshAppDialog = ({
               />
             </Box>
 
-            {added.length > 0 && (
-              <Box mb={2}>
-                <Typography variant="body2" mb={1}>
-                  <T
-                    keyName="app_refresh_added_scopes"
-                    defaultValue="New permissions requested:"
-                  />
-                </Typography>
-                <AppScopeChips
-                  scopes={added}
-                  color="warning"
-                  dataCy="app-refresh-scope-added"
+            <ScopeGroup
+              scopes={added}
+              dataCy="app-refresh-scope-added"
+              chipProps={{ color: 'warning' }}
+              heading={
+                <T
+                  keyName="app_refresh_added_scopes"
+                  defaultValue="New permissions requested:"
                 />
-              </Box>
-            )}
+              }
+            />
 
-            {removed.length > 0 && (
-              <Box mb={2}>
-                <Typography variant="body2" mb={1}>
-                  <T
-                    keyName="app_refresh_removed_scopes"
-                    defaultValue="Permissions no longer requested:"
-                  />
-                </Typography>
-                <AppScopeChips
-                  scopes={removed}
-                  variant="outlined"
-                  dataCy="app-refresh-scope-removed"
+            <ScopeGroup
+              scopes={removed}
+              dataCy="app-refresh-scope-removed"
+              chipProps={{ variant: 'outlined' }}
+              heading={
+                <T
+                  keyName="app_refresh_removed_scopes"
+                  defaultValue="Permissions no longer requested:"
                 />
-              </Box>
-            )}
+              }
+            />
 
-            {kept.length > 0 && (
-              <Box mb={1}>
-                <Typography variant="body2" mb={1}>
-                  <T
-                    keyName="app_refresh_kept_scopes"
-                    defaultValue="Permissions already granted:"
-                  />
-                </Typography>
-                <AppScopeChips scopes={kept} dataCy="app-refresh-scope-kept" />
-              </Box>
-            )}
+            <ScopeGroup
+              scopes={kept}
+              dataCy="app-refresh-scope-kept"
+              heading={
+                <T
+                  keyName="app_refresh_kept_scopes"
+                  defaultValue="Permissions already granted:"
+                />
+              }
+            />
 
             {added.length === 0 &&
               kept.length === 0 &&
@@ -190,12 +182,29 @@ export const RefreshAppDialog = ({
   );
 };
 
-function diffScopes(granted: string[], requested: string[]) {
-  const grantedSet = new Set(granted);
-  const requestedSet = new Set(requested);
-  return {
-    added: requested.filter((scope) => !grantedSet.has(scope)),
-    kept: requested.filter((scope) => grantedSet.has(scope)),
-    removed: granted.filter((scope) => !requestedSet.has(scope)),
+const ScopeGroup = ({
+  scopes,
+  heading,
+  dataCy,
+  chipProps,
+}: {
+  scopes: string[];
+  heading: React.ReactNode;
+  dataCy: string;
+  chipProps?: {
+    color?: 'default' | 'info' | 'warning';
+    variant?: 'filled' | 'outlined';
   };
-}
+}) => {
+  if (scopes.length === 0) {
+    return null;
+  }
+  return (
+    <Box mb={2}>
+      <Typography variant="body2" mb={1}>
+        {heading}
+      </Typography>
+      <AppScopeChips scopes={scopes} dataCy={dataCy} {...chipProps} />
+    </Box>
+  );
+};

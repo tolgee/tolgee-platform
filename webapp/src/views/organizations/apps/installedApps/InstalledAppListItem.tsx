@@ -39,7 +39,10 @@ export const InstalledAppListItem = ({
   onRemove,
   removeDisabled,
 }: Props) => (
-  <StyledItem data-cy="installed-apps-item" data-cy-app-id={item.appId}>
+  <StyledItem
+    data-cy="organization-installed-apps-item"
+    data-cy-app-id={item.appId}
+  >
     <StyledItemMeta>
       <AppSummary
         name={item.name}
@@ -58,7 +61,7 @@ export const InstalledAppListItem = ({
             </>
           ),
         }))}
-        dataCy="installed-apps-item-modules"
+        dataCy="organization-installed-apps-item-modules"
         label={
           <T keyName="installed_apps_pages_chips_label" defaultValue="Pages" />
         }
@@ -78,7 +81,7 @@ export const InstalledAppListItem = ({
       <AppScopeChips
         scopes={item.scopes}
         variant="outlined"
-        dataCy="installed-apps-item-scopes"
+        dataCy="organization-installed-apps-item-scopes"
         label={
           <T
             keyName="installed_apps_scopes_chips_label"
@@ -102,7 +105,7 @@ export const InstalledAppListItem = ({
         <AppScopeChips
           scopes={item.pendingScopes}
           color="warning"
-          dataCy="installed-apps-item-pending-scopes"
+          dataCy="organization-installed-apps-item-pending-scopes"
           label={
             <T
               keyName="installed_apps_pending_scopes_chips_label"
@@ -127,7 +130,10 @@ export const InstalledAppListItem = ({
           />
         }
       >
-        <IconButton data-cy="installed-apps-item-refresh" onClick={onRefresh}>
+        <IconButton
+          data-cy="organization-installed-apps-item-refresh"
+          onClick={onRefresh}
+        >
           <RefreshCcw01 />
         </IconButton>
       </Tooltip>
@@ -140,7 +146,7 @@ export const InstalledAppListItem = ({
         }
       >
         <IconButton
-          data-cy="installed-apps-item-remove"
+          data-cy="organization-installed-apps-item-remove"
           onClick={onRemove}
           disabled={removeDisabled}
         >

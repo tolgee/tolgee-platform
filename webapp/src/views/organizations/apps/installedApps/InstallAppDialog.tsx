@@ -243,13 +243,13 @@ export const InstallAppDialog = ({ open, onClose }: Props) => {
               params={{ name: issuedApp.name }}
             />
           }
-          okLabel={
+          closeLabelWhenDelivered={
             <T
               keyName="app_install_registered_credentials_ok"
               defaultValue="OK"
             />
           }
-          closeLabel={
+          closeLabelWhenNotDelivered={
             <T
               keyName="app_install_registered_credentials_close"
               defaultValue="I saved them"

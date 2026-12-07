@@ -23,8 +23,8 @@ export const shouldBlockCredentialsDismiss = (
 type Props = {
   credentials: AppIssuedCredentials;
   intro: React.ReactNode;
-  okLabel: React.ReactNode;
-  closeLabel: React.ReactNode;
+  closeLabelWhenDelivered: React.ReactNode;
+  closeLabelWhenNotDelivered: React.ReactNode;
   onClose: () => void;
   dataCy: string;
   closeDataCy: string;
@@ -33,8 +33,8 @@ type Props = {
 export const AppRegisterCredentialsStep = ({
   credentials,
   intro,
-  okLabel,
-  closeLabel,
+  closeLabelWhenDelivered,
+  closeLabelWhenNotDelivered,
   onClose,
   dataCy,
   closeDataCy,
@@ -59,7 +59,9 @@ export const AppRegisterCredentialsStep = ({
         color="primary"
         onClick={onClose}
       >
-        {credentials.delivery?.delivered ? okLabel : closeLabel}
+        {credentials.delivery?.delivered
+          ? closeLabelWhenDelivered
+          : closeLabelWhenNotDelivered}
       </Button>
     </DialogActions>
   </>

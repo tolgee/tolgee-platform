@@ -191,10 +191,10 @@ export const OwnedAppRegisterDialog = ({ open, onClose }: Props) => {
               params={{ name: issuedApp.name }}
             />
           }
-          okLabel={
+          closeLabelWhenDelivered={
             <T keyName="owned_apps_register_credentials_ok" defaultValue="OK" />
           }
-          closeLabel={
+          closeLabelWhenNotDelivered={
             <T
               keyName="owned_apps_register_credentials_close"
               defaultValue="I saved them"
