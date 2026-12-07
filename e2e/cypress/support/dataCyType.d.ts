@@ -845,6 +845,7 @@ declare namespace DataCy {
         "project-dashboard-words-count": true;
         "project-delete-button": true;
         "project-leave-button": true;
+        "project-list-item-link": true;
         "project-list-languages": true;
         "project-list-more-button": true;
         "project-list-org-name": true;
