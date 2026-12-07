@@ -1,6 +1,3 @@
-import { login } from '../../../common/apiCalls/common';
-import { appsTestData } from '../../../common/apiCalls/testData/testData';
-import { HOST } from '../../../common/constants';
 import {
   confirmHardMode,
   confirmStandard,
@@ -9,55 +6,58 @@ import {
 } from '../../../common/shared';
 import {
   appManifest,
-  getOwnerOrganization,
+  cleanupOwnedAppsData,
+  fillLiveSecretsToCap,
   hostManifest,
-  OWNED_APPS_OWNER,
   registerAppViaApi,
-  resetManifestHost,
+  rejectLifecycleDeliveries,
   rotateSecretViaApi,
+  setupOwnedAppsData,
+  LIFECYCLE_REJECTS_DELIVERY,
 } from '../../../common/ownedApps';
+import { E2OwnedAppDetail } from '../../../compounds/E2OwnedAppDetail';
 
 describe('Owned app detail', () => {
   let organizationId: number;
   let organizationSlug: string;
 
+  const detail = new E2OwnedAppDetail();
+
   beforeEach(() => {
-    appsTestData.clean();
-    resetManifestHost();
-    appsTestData.generateStandard().then((res) => {
-      const organization = getOwnerOrganization(res.body);
+    setupOwnedAppsData().then((organization) => {
       organizationId = organization.id;
       organizationSlug = organization.slug;
     });
-    login(OWNED_APPS_OWNER);
   });
 
   after(() => {
-    appsTestData.clean();
-    resetManifestHost();
+    cleanupOwnedAppsData();
   });
 
   const registerApp = (key: string, lifecycleStatus = 200) =>
     hostManifest(key, appManifest(key), lifecycleStatus).then(
       ({ manifestUrl }) =>
-        registerAppViaApi(organizationId, manifestUrl).then((res) => ({
-          appId: res.body.id as number,
-          manifestUrl,
-        }))
+        registerAppViaApi(organizationId, manifestUrl).then(
+          (res) => res.body.id as number
+        )
     );
 
-  const visitDetail = (appId: number) => {
-    cy.visit(`${HOST}/organizations/${organizationSlug}/apps/owned/${appId}`);
-    gcy('owned-app-detail').should('be.visible');
+  const assertDisclosureBannerSuppressed = () => {
+    gcy('client-secret-rotation-new').should('be.visible');
+    gcy('client-secret-rotation-new')
+      .findDcy('app-credentials-delivered')
+      .should('not.exist');
+    gcy('client-secret-rotation-new')
+      .findDcy('app-credentials-delivery-failed')
+      .should('not.exist');
   };
 
   it('rotates the client secret with a 7 day grace and reports delivery', () => {
-    registerApp('rotate-ok').then(({ appId }) => {
-      visitDetail(appId);
+    registerApp('rotate-ok').then((appId) => {
+      detail.visit(organizationSlug, appId);
       cy.intercept('POST', '**/secrets/rotate').as('rotate');
 
-      gcy('owned-app-secrets-rotate').click();
-      gcy('client-secret-rotation-dialog').should('be.visible');
+      detail.openClientSecretRotation();
       gcy('client-secret-rotation-grace-week').click();
       gcy('client-secret-rotation-rotate').click();
 
@@ -70,6 +70,7 @@ describe('Owned app detail', () => {
       gcy('client-secret-rotation-new')
         .findDcy('app-credentials-client-secret')
         .should('be.visible');
+      assertDisclosureBannerSuppressed();
 
       gcy('client-secret-rotation-close').click();
       gcy('client-secret-rotation-dialog').should('not.exist');
@@ -78,11 +79,11 @@ describe('Owned app detail', () => {
   });
 
   it('rotates the client secret with the default grace when delivery fails', () => {
-    registerApp('rotate-grace', 500).then(({ appId }) => {
-      visitDetail(appId);
+    registerApp('rotate-grace', LIFECYCLE_REJECTS_DELIVERY).then((appId) => {
+      detail.visit(organizationSlug, appId);
       cy.intercept('POST', '**/secrets/rotate').as('rotate');
 
-      gcy('owned-app-secrets-rotate').click();
+      detail.openClientSecretRotation();
       gcy('client-secret-rotation-rotate').click();
 
       cy.wait('@rotate').its('request.body.graceSeconds').should('eq', 86400);
@@ -91,17 +92,25 @@ describe('Owned app detail', () => {
         value: 'client-secret-rotation-outcome',
         delivered: 'false',
       }).should('be.visible');
+      gcy('client-secret-rotation-new')
+        .findDcy('app-credentials-client-secret')
+        .should('be.visible');
+      assertDisclosureBannerSuppressed();
+
+      cy.get('body').type('{esc}');
+      gcy('client-secret-rotation-dialog').should('be.visible');
+
       gcy('client-secret-rotation-close').click();
+      gcy('client-secret-rotation-dialog').should('not.exist');
     });
   });
 
   it('warns in the dialog when the live secret cap is reached', () => {
-    registerApp('rotate-cap').then(({ appId }) => {
-      rotateSecretViaApi(organizationId, appId);
-      rotateSecretViaApi(organizationId, appId);
-      visitDetail(appId);
+    registerApp('rotate-cap').then((appId) => {
+      fillLiveSecretsToCap(organizationId, appId);
+      detail.visit(organizationSlug, appId);
 
-      gcy('owned-app-secrets-rotate').click();
+      detail.openClientSecretRotation();
       gcy('client-secret-rotation-rotate').click();
 
       gcy('client-secret-rotation-cap-warning').should('be.visible');
@@ -111,11 +120,10 @@ describe('Owned app detail', () => {
   });
 
   it('rotates the webhook secret and reports delivery', () => {
-    registerApp('webhook-ok').then(({ appId }) => {
-      visitDetail(appId);
+    registerApp('webhook-ok').then((appId) => {
+      detail.visit(organizationSlug, appId);
 
-      gcy('owned-app-webhook-secret-rotate').click();
-      gcy('webhook-secret-rotation-dialog').should('be.visible');
+      detail.openWebhookSecretRotation();
       gcy('webhook-secret-rotation-rotate').click();
 
       gcy('webhook-secret-rotation-new')
@@ -131,11 +139,11 @@ describe('Owned app detail', () => {
   });
 
   it('shows the failed delivery outcome on webhook secret rotation and blocks dismissal', () => {
-    registerApp('webhook-fail').then(({ appId }) => {
-      hostManifest('webhook-fail', appManifest('webhook-fail'), 500);
-      visitDetail(appId);
+    registerApp('webhook-fail').then((appId) => {
+      rejectLifecycleDeliveries('webhook-fail');
+      detail.visit(organizationSlug, appId);
 
-      gcy('owned-app-webhook-secret-rotate').click();
+      detail.openWebhookSecretRotation();
       gcy('webhook-secret-rotation-rotate').click();
 
       gcy('webhook-secret-rotation-new')
@@ -151,9 +159,9 @@ describe('Owned app detail', () => {
   });
 
   it('revokes a secret with force=false and warns when only expiring secrets remain', () => {
-    registerApp('revoke').then(({ appId }) => {
+    registerApp('revoke').then((appId) => {
       rotateSecretViaApi(organizationId, appId);
-      visitDetail(appId);
+      detail.visit(organizationSlug, appId);
 
       gcy('owned-app-secrets-item').should('have.length', 2);
       cy.intercept('DELETE', '**/secrets/*').as('revoke');
@@ -175,8 +183,8 @@ describe('Owned app detail', () => {
   });
 
   it('remove everywhere is gated by the hard-mode confirmation and redirects to the list', () => {
-    registerApp('remove').then(({ appId }) => {
-      visitDetail(appId);
+    registerApp('remove').then((appId) => {
+      detail.visit(organizationSlug, appId);
 
       gcy('owned-app-remove-everywhere').click();
       gcy('global-confirmation-confirm').should('be.disabled');

@@ -70,6 +70,7 @@ export const ClientSecretRotationDialog = ({
     );
 
   const delivered = result?.delivery?.delivered === true;
+  const showsRotationOutcome = Boolean(result?.previousExpiresAt);
   const previousExpiry = result?.previousExpiresAt
     ? formatDate(result.previousExpiresAt, {
         dateStyle: 'medium',
@@ -104,38 +105,32 @@ export const ClientSecretRotationDialog = ({
       <DialogContent>
         {result ? (
           <>
-            {result.previousExpiresAt &&
-              (delivered ? (
-                <Alert
-                  severity="success"
-                  sx={{ mb: 2 }}
-                  data-cy="client-secret-rotation-outcome"
-                  data-cy-delivered="true"
-                >
+            {showsRotationOutcome && (
+              <Alert
+                severity={delivered ? 'success' : 'info'}
+                sx={{ mb: 2 }}
+                data-cy="client-secret-rotation-outcome"
+                data-cy-delivered={String(delivered)}
+              >
+                {delivered ? (
                   <T
                     keyName="client_secret_rotation_outcome_delivered"
                     defaultValue="The new secret was delivered to {name} and is shown here once in case you keep your own record. The previous secret keeps working until {date}; revoke it from the list once you have confirmed the app switched."
                     params={{ name: appName, date: previousExpiry }}
                   />
-                </Alert>
-              ) : (
-                <Alert
-                  severity="info"
-                  sx={{ mb: 2 }}
-                  data-cy="client-secret-rotation-outcome"
-                  data-cy-delivered="false"
-                >
+                ) : (
                   <T
                     keyName="client_secret_rotation_outcome_grace"
                     defaultValue="The app didn't accept the new secret automatically, so copy it into your app by hand. The previous secret keeps working until {date}, then stops on its own."
                     params={{ date: previousExpiry }}
                   />
-                </Alert>
-              ))}
+                )}
+              </Alert>
+            )}
             <AppCredentialsDisclosure
               clientSecret={result.secret?.secret}
               delivery={result.delivery}
-              hideStatusBanner={Boolean(result.previousExpiresAt)}
+              hideStatusBanner={showsRotationOutcome}
               dataCy="client-secret-rotation-new"
             />
           </>

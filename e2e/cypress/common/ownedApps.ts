@@ -1,12 +1,24 @@
-import { internalFetch, v2apiFetch } from './apiCalls/common';
+import { internalFetch, login, v2apiFetch } from './apiCalls/common';
+import { appsTestData } from './apiCalls/testData/testData';
 import { TestDataStandardResponse } from './apiCalls/testData/generator';
 
 export const OWNED_APPS_OWNER = 'apps-test-owner@test.com';
 
+// Mirrors AppsE2eDataController: only apps with this id prefix are removed on clean.
+export const TEST_APP_ID_PREFIX = 'e2e-';
+
+export const LIFECYCLE_REJECTS_DELIVERY = 500;
+
+// Mirrors AppSecretService.MAX_LIVE_SECRETS.
+export const MAX_LIVE_SECRETS = 3;
+
 export type HostedManifest = {
-  host: string;
-  baseUrl: string;
   manifestUrl: string;
+};
+
+export type OwnerOrganization = {
+  id: number;
+  slug: string;
 };
 
 type ManifestOverrides = {
@@ -19,7 +31,7 @@ type ManifestOverrides = {
 
 export const appManifest = (key: string, overrides: ManifestOverrides = {}) =>
   JSON.stringify({
-    id: `e2e-${key}`,
+    id: `${TEST_APP_ID_PREFIX}${key}`,
     name: `E2E ${key}`,
     version: '1.0.0',
     baseUrl: `{{host}}/${key}`,
@@ -42,8 +54,25 @@ export const hostManifest = (
     body: { manifest, lifecycleStatus },
   }).then((res) => res.body as HostedManifest);
 
+export const rejectLifecycleDeliveries = (key: string) =>
+  hostManifest(key, appManifest(key), LIFECYCLE_REJECTS_DELIVERY);
+
 export const resetManifestHost = () =>
   internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
+
+export const setupOwnedAppsData = () => {
+  appsTestData.clean();
+  resetManifestHost();
+  return appsTestData.generateStandard().then((res) => {
+    const organization = getOwnerOrganization(res.body);
+    return login(OWNED_APPS_OWNER).then(() => organization);
+  });
+};
+
+export const cleanupOwnedAppsData = () => {
+  appsTestData.clean();
+  resetManifestHost();
+};
 
 export const registerAppViaApi = (
   organizationId: number,
@@ -67,7 +96,15 @@ export const rotateSecretViaApi = (
     }
   );
 
-export const getOwnerOrganization = (data: TestDataStandardResponse) => {
+export const fillLiveSecretsToCap = (organizationId: number, appId: number) => {
+  for (let i = 0; i < MAX_LIVE_SECRETS - 1; i++) {
+    rotateSecretViaApi(organizationId, appId);
+  }
+};
+
+const getOwnerOrganization = (
+  data: TestDataStandardResponse
+): OwnerOrganization => {
   const organization = data.organizations.find(
     (o) => o.name === OWNED_APPS_OWNER
   );

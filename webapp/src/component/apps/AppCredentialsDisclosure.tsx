@@ -18,7 +18,6 @@ type Props = {
   webhookSecret?: string;
   delivery?: DeliveryOutcome;
   dataCy: string;
-  /** The caller renders its own combined status message instead. */
   hideStatusBanner?: boolean;
   deliveryFailedSeverity?: 'warning' | 'info';
 };
