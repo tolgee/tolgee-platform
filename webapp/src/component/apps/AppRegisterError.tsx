@@ -62,6 +62,15 @@ const AppRegisterErrorMessage = ({ code }: { code: string }) => {
     );
   }
 
+  if (code === 'app_already_installed') {
+    return (
+      <T
+        keyName="app_already_installed"
+        defaultValue="This app is already installed in the organization."
+      />
+    );
+  }
+
   if (code === 'app_already_registered') {
     return (
       <T

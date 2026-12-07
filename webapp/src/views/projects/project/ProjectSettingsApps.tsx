@@ -1,4 +1,11 @@
-import { Box, styled, Switch, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  CircularProgress,
+  styled,
+  Switch,
+  Typography,
+} from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
@@ -80,6 +87,41 @@ export const ProjectSettingsApps = () => {
           />
         </Typography>
       </Box>
+
+      {apps.isLoading && (
+        <Box
+          display="flex"
+          justifyContent="center"
+          py={2}
+          data-cy="project-settings-apps-loading"
+        >
+          <CircularProgress size={24} />
+        </Box>
+      )}
+
+      {Boolean(apps.error) && (
+        <Box
+          display="flex"
+          alignItems="center"
+          gap={2}
+          data-cy="project-settings-apps-error"
+        >
+          <Typography variant="body2" color="text.secondary">
+            <T
+              keyName="project_settings_apps_load_error"
+              defaultValue="Failed to load apps. Try again."
+            />
+          </Typography>
+          <Button
+            size="small"
+            variant="outlined"
+            data-cy="project-settings-apps-retry"
+            onClick={() => apps.refetch()}
+          >
+            <T keyName="project_settings_apps_retry" defaultValue="Retry" />
+          </Button>
+        </Box>
+      )}
 
       {!apps.isLoading && !apps.error && items.length === 0 && (
         <StyledEmpty data-cy="project-settings-apps-empty">

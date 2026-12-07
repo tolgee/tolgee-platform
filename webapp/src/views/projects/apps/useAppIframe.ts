@@ -80,7 +80,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [appOrigin, token, apiUrl, organizationId, projectId]);
+  }, [appOrigin, token, apiUrl, organizationId, projectId, appTheme]);
 
   useEffect(() => {
     if (initSentRef.current) return;

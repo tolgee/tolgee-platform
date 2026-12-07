@@ -209,7 +209,7 @@ export const ProjectMenu = () => {
           linkTo={LINKS.PROJECT_APP_PAGE.build({
             [PARAMS.PROJECT_ID]: project.id,
             [PARAMS.APP_INSTALL_ID]: page.installId,
-            [PARAMS.APP_MODULE_KEY]: page.moduleKey,
+            [PARAMS.APP_MODULE_KEY]: encodeURIComponent(page.moduleKey),
           })}
           text={page.title}
           icon={<AppIcon icon={page.icon} />}

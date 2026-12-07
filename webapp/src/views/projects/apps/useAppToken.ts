@@ -3,6 +3,7 @@ import { tokenService } from 'tg.service/TokenService';
 
 const REFRESH_MARGIN_MS = 60_000;
 const MIN_REFRESH_INTERVAL_MS = 5_000;
+const FALLBACK_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 export type AppTokenResult = {
   token: string | null;
@@ -27,13 +28,16 @@ export function useAppToken(
     },
   });
 
+  const token = tokenLoadable.data?.token ?? null;
+
   return {
-    token: tokenLoadable.data?.token ?? null,
-    failed: organizationId === null || Boolean(tokenLoadable.error),
+    token,
+    // A failed re-mint while a minted token is still held is not fatal: the app keeps the
+    // current token and the next scheduled attempt retries.
+    failed: organizationId === null || (Boolean(tokenLoadable.error) && !token),
   };
 }
 
-/** Token lifetime comes from the server's `tolgee.apps.token-expiration`. */
 export function getRefreshDelay(token: string | undefined): number | false {
   if (!token) {
     return false;
@@ -42,10 +46,10 @@ export function getRefreshDelay(token: string | undefined): number | false {
   try {
     expiration = tokenService.parseJwt(token).exp;
   } catch (e) {
-    return false;
+    return FALLBACK_REFRESH_INTERVAL_MS;
   }
   if (!expiration) {
-    return false;
+    return FALLBACK_REFRESH_INTERVAL_MS;
   }
   return Math.max(
     expiration * 1000 - Date.now() - REFRESH_MARGIN_MS,

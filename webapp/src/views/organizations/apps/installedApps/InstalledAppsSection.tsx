@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Box, Button, Typography, styled } from '@mui/material';
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Typography,
+  styled,
+} from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { useOrganization } from 'tg.views/organizations/useOrganization';
@@ -30,7 +36,7 @@ const StyledHeader = styled('div')`
   gap: ${({ theme }) => theme.spacing(2)};
 `;
 
-const StyledEmpty = styled('div')`
+const StyledRow = styled('div')`
   border-top: 1px solid ${({ theme }) => theme.palette.divider};
   padding: ${({ theme }) => theme.spacing(1.75, 2.5)};
 `;
@@ -88,7 +94,7 @@ export const InstalledAppsSection = () => {
 
   return (
     <>
-      <StyledContainer data-cy="installed-apps-section">
+      <StyledContainer data-cy="organization-installed-apps-section">
         <StyledHeader>
           <Box minWidth={0}>
             <Box display="flex" alignItems="center" gap={1}>
@@ -108,7 +114,7 @@ export const InstalledAppsSection = () => {
             </Typography>
           </Box>
           <Button
-            data-cy="installed-apps-install-button"
+            data-cy="organization-installed-apps-install-button"
             variant="contained"
             color="primary"
             onClick={() => setDialogOpen(true)}
@@ -120,19 +126,58 @@ export const InstalledAppsSection = () => {
           </Button>
         </StyledHeader>
 
+        {apps.isLoading && (
+          <StyledRow>
+            <Box
+              display="flex"
+              justifyContent="center"
+              py={2}
+              data-cy="organization-installed-apps-loading"
+            >
+              <CircularProgress size={24} />
+            </Box>
+          </StyledRow>
+        )}
+
+        {Boolean(apps.error) && (
+          <StyledRow>
+            <Box
+              display="flex"
+              alignItems="center"
+              gap={2}
+              data-cy="organization-installed-apps-error"
+            >
+              <Typography variant="body2" color="text.secondary">
+                <T
+                  keyName="installed_apps_load_error"
+                  defaultValue="Failed to load installed apps. Try again."
+                />
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                data-cy="organization-installed-apps-retry"
+                onClick={() => apps.refetch()}
+              >
+                <T keyName="installed_apps_retry" defaultValue="Retry" />
+              </Button>
+            </Box>
+          </StyledRow>
+        )}
+
         {!apps.isLoading && !apps.error && items.length === 0 && (
-          <StyledEmpty>
+          <StyledRow>
             <Typography
               variant="body2"
               color="text.secondary"
-              data-cy="installed-apps-empty"
+              data-cy="organization-installed-apps-empty"
             >
               <T
                 keyName="installed_apps_empty"
                 defaultValue="No apps are installed for this organization yet. Install one from its manifest URL with the Install app button."
               />
             </Typography>
-          </StyledEmpty>
+          </StyledRow>
         )}
 
         {items.map((item) => (

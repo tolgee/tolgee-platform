@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   Box,
   Button,
@@ -44,7 +45,7 @@ export const ProjectAppPageView = () => {
   const { t } = useTranslate();
   const params = useParams<Record<string, string>>();
   const installId = Number(params[PARAMS.APP_INSTALL_ID]);
-  const moduleKey = params[PARAMS.APP_MODULE_KEY];
+  const moduleKey = safeDecode(params[PARAMS.APP_MODULE_KEY]);
 
   const apps = useApiQuery({
     url: '/v2/projects/{projectId}/apps/enabled',
@@ -58,7 +59,7 @@ export const ProjectAppPageView = () => {
   const page =
     app && getDashboardPages(app).find((p) => p.moduleKey === moduleKey);
 
-  useReportAppPageOpened(app, installId, moduleKey);
+  useReportAppPageOpened(page ? app : undefined, installId, moduleKey);
 
   const { iframeRef, iframeSrc, tokenFailed } = useAppIframe({
     installId,
@@ -89,65 +90,70 @@ export const ProjectAppPageView = () => {
 
     if (apps.error) {
       return (
-        <StyledMessage data-cy="project-app-page-error">
-          <Typography variant="h6">
+        <AppPageMessage
+          dataCy="project-app-page-error"
+          title={
             <T
               keyName="project_app_page_load_error"
               defaultValue="Failed to load this project's apps"
             />
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
+          }
+          description={
             <T
               keyName="project_app_page_load_error_description"
               defaultValue="Something went wrong while loading the apps enabled for this project. Try again."
             />
-          </Typography>
-          <Button
-            data-cy="project-app-page-retry"
-            variant="outlined"
-            onClick={() => apps.refetch()}
-          >
-            <T keyName="project_app_page_retry" defaultValue="Retry" />
-          </Button>
-        </StyledMessage>
+          }
+          action={
+            <Button
+              data-cy="project-app-page-retry"
+              variant="outlined"
+              onClick={() => apps.refetch()}
+            >
+              <T keyName="project_app_page_retry" defaultValue="Retry" />
+            </Button>
+          }
+        />
       );
     }
 
     if (!app || !page) {
       return (
-        <StyledMessage data-cy="project-app-page-missing">
-          <Typography variant="h6">
+        <AppPageMessage
+          dataCy="project-app-page-missing"
+          title={
             <T
               keyName="project_app_page_unknown"
               defaultValue="Unknown app page"
             />
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
+          }
+          description={
             <T
               keyName="project_app_page_unknown_description"
               defaultValue="This app is no longer enabled for this project, or the requested page doesn't exist."
             />
-          </Typography>
-        </StyledMessage>
+          }
+        />
       );
     }
 
     if (tokenFailed) {
       return (
-        <StyledMessage data-cy="project-app-page-token-error">
-          <Typography variant="h6">
+        <AppPageMessage
+          dataCy="project-app-page-token-error"
+          title={
             <T
               keyName="project_app_page_token_error"
               defaultValue="The app cannot be authorized"
             />
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
+          }
+          description={
             <T
               keyName="project_app_page_token_error_description"
               defaultValue="Tolgee couldn't issue a token for this app, so it cannot access your data. Reload the page to try again."
             />
-          </Typography>
-        </StyledMessage>
+          }
+        />
       );
     }
 
@@ -177,7 +183,7 @@ export const ProjectAppPageView = () => {
           LINKS.PROJECT_APP_PAGE.build({
             [PARAMS.PROJECT_ID]: project.id,
             [PARAMS.APP_INSTALL_ID]: installId,
-            [PARAMS.APP_MODULE_KEY]: moduleKey,
+            [PARAMS.APP_MODULE_KEY]: encodeURIComponent(moduleKey),
           }),
         ],
       ]}
@@ -186,3 +192,31 @@ export const ProjectAppPageView = () => {
     </BaseProjectView>
   );
 };
+
+const AppPageMessage = ({
+  title,
+  description,
+  action,
+  dataCy,
+}: {
+  title: React.ReactNode;
+  description: React.ReactNode;
+  action?: React.ReactNode;
+  dataCy: string;
+}) => (
+  <StyledMessage data-cy={dataCy}>
+    <Typography variant="h6">{title}</Typography>
+    <Typography variant="body2" color="text.secondary">
+      {description}
+    </Typography>
+    {action}
+  </StyledMessage>
+);
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}

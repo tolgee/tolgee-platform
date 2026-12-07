@@ -76,9 +76,9 @@ export const ProjectRouter = () => {
           <IntegrateView />
         </PrivateRoute>
 
-        <Route exact path={LINKS.PROJECT_APP_PAGE.template}>
+        <PrivateRoute exact path={LINKS.PROJECT_APP_PAGE.template}>
           <ProjectAppPageView />
-        </Route>
+        </PrivateRoute>
 
         <Route exact path={LINKS.PROJECT_DASHBOARD.template}>
           <DashboardView />
