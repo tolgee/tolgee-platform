@@ -1,8 +1,10 @@
 package io.tolgee.development.testDataBuilder.data
 
+import io.tolgee.batch.data.BatchJobType
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.LanguageBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
+import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.enums.ProjectPermissionType
 
 class WorkNotificationsTestData : BaseTestData("anna", "work") {
@@ -63,6 +65,15 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
         }
       cartEmpty = addKey("cart.empty") { addTranslation("de", "Leer") }
       cartPay = addKey("cart.pay") { addTranslation("de", "Bezahlen") }
+    }
+  }
+
+  fun addFailedHiddenJob(jobType: BatchJobType) {
+    projectBuilder.addBatchJob {
+      type = jobType
+      status = BatchJobStatus.FAILED
+      hidden = true
+      author = null
     }
   }
 }

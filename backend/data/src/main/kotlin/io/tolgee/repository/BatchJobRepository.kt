@@ -1,5 +1,6 @@
 package io.tolgee.repository
 
+import io.tolgee.batch.data.BatchJobType
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.views.JobErrorMessagesView
@@ -40,7 +41,8 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
     select j from BatchJob j
     left join fetch j.author
     left join fetch j.activityRevision
-    where j.project.id = :projectId and (j.hidden = false or j.status = 'FAILED')
+    where j.project.id = :projectId
+    and (j.hidden = false or (j.status = 'FAILED' and j.type not in :quietFailureTypes))
     and (:userAccountId is null or j.author.id = :userAccountId)
     and (j.status not in :completedStatuses or j.updatedAt > :oneHourAgo)
     order by j.updatedAt
@@ -51,6 +53,7 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
     userAccountId: Long?,
     oneHourAgo: Date,
     completedStatuses: List<BatchJobStatus>,
+    quietFailureTypes: List<BatchJobType>,
   ): List<BatchJob>
 
   @Query(
