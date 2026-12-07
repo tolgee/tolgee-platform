@@ -6,6 +6,7 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
+import io.tolgee.model.views.WorkRecipientRowView
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -40,9 +41,9 @@ private const val PROJECT_PERMISSIONS_CTE = """
             pe.scopes,
             pe.project_id,
             pe.type,
-            array_remove(array_agg(pe_view.view_languages_id), null)          as view_languages,
-            array_remove(array_agg(pe_edit.languages_id), null)               as edit_languages,
-            array_remove(array_agg(pe_state.state_change_languages_id), null) as state_languages
+            array_remove(array_agg(distinct pe_view.view_languages_id), null) as view_languages,
+            array_remove(array_agg(distinct pe_edit.languages_id), null) as edit_languages,
+            array_remove(array_agg(distinct pe_state.state_change_languages_id), null) as state_languages
         from permission pe
                  left join permission_view_languages pe_view on pe.id = pe_view.permission_id
                  left join permission_languages pe_edit on pe.id = pe_edit.permission_id
@@ -98,6 +99,15 @@ private const val PROJECT_PERMISSIONS_MAIN = """
             or lower(ua.username) like lower(concat('%', cast(:search as text),'%'))
         )
     )
+"""
+
+/** Lets the planner start from the project's members, not from every user of the instance. */
+private const val PROJECT_MEMBER_IDS = """
+    select pm.user_id from permission pm where pm.project_id = :projectId and pm.user_id is not null
+    union
+    select om.user_id from organization_role om
+        join project op on op.organization_owner_id = om.organization_id
+    where op.id = :projectId
 """
 
 @Repository
@@ -406,6 +416,26 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   """,
   )
   fun findDemoByUsernames(usernames: List<String>): List<UserAccount>
+
+  @Query(
+    nativeQuery = true,
+    value =
+      PROJECT_PERMISSIONS_CTE + """
+    select ua.id as "userId", o_r.type as "organizationRole", pe.id as "permissionId", pe.type as "permissionType",
+        array_to_string(pe.scopes, ',') as "scopes",
+        array_to_string(pe.edit_languages, ',') as "editLanguages",
+        array_to_string(pe.state_languages, ',') as "stateLanguages",
+        array_to_string(pe.view_languages, ',') as "viewLanguages"
+    from user_account ua
+        left join projectPermissions pe on pe.user_id = ua.id
+        left join project p on p.id = :projectId
+        left join organization_role o_r on o_r.user_id = ua.id and o_r.organization_id = p.organization_owner_id
+    where ua.id in ($PROJECT_MEMBER_IDS)
+        and (pe.project_id = :projectId or o_r.user_id is not null)
+        and ua.deleted_at is null and ua.disabled_at is null
+    """,
+  )
+  fun findWorkRecipientRows(projectId: Long): List<WorkRecipientRowView>
 
   @Query(
     nativeQuery = true,

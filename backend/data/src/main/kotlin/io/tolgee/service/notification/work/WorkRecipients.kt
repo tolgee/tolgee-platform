@@ -1,0 +1,144 @@
+package io.tolgee.service.notification.work
+
+import io.tolgee.dtos.ComputedPermissionDto
+import io.tolgee.dtos.cacheable.IPermission
+import io.tolgee.dtos.cacheable.PermissionDto
+import io.tolgee.dtos.cacheable.ProjectDto
+import io.tolgee.exceptions.LanguageNotPermittedException
+import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.Scope
+import io.tolgee.model.notifications.NotificationAudience
+import io.tolgee.model.views.WorkRecipientRowView
+import io.tolgee.repository.UserAccountRepository
+import io.tolgee.service.language.LanguageService
+import io.tolgee.service.project.ProjectService
+import io.tolgee.service.security.PermissionService
+import org.springframework.stereotype.Component
+
+@Component
+class WorkRecipients(
+  private val userAccountRepository: UserAccountRepository,
+  private val permissionService: PermissionService,
+  private val projectService: ProjectService,
+  private val languageService: LanguageService,
+) {
+  fun load(projectId: Long): List<WorkRecipient> {
+    val project = projectService.getDto(projectId)
+    val basePermission =
+      permissionService.find(organizationId = project.organizationOwnerId)
+        ?: throw IllegalStateException("Organization has no base permission")
+    val languageIds = languageService.getProjectLanguages(projectId).map { it.id }
+    return userAccountRepository
+      .findWorkRecipientRows(projectId)
+      .distinctBy { it.userId }
+      .map { row -> toRecipient(row, project, basePermission, languageIds) }
+  }
+
+  private fun toRecipient(
+    row: WorkRecipientRowView,
+    project: ProjectDto,
+    basePermission: IPermission,
+    languageIds: List<Long>,
+  ): WorkRecipient {
+    val userId = row.userId
+    val permission =
+      permissionService.computeProjectPermission(
+        organizationRole = row.organizationRole?.let { OrganizationRoleType.entries[it] },
+        organizationBasePermission = basePermission,
+        directPermission = directPermission(row, userId, project.id),
+        isProjectPublic = project.public,
+        asScopedCredential = false,
+        isGuest = false,
+      )
+    return WorkRecipient(
+      userId = userId,
+      editLanguageIds =
+        permittedLanguages(permission, Scope.TRANSLATIONS_EDIT, languageIds) {
+          permission.checkTranslatePermitted(it)
+        },
+      reviewLanguageIds =
+        permittedLanguages(permission, Scope.TRANSLATIONS_STATE_EDIT, languageIds) {
+          permission.checkStateChangePermitted(it)
+        },
+    )
+  }
+
+  private fun directPermission(
+    row: WorkRecipientRowView,
+    userId: Long,
+    projectId: Long,
+  ): PermissionDto? {
+    val permissionId = row.permissionId ?: return null
+    val type = row.permissionType?.let { ProjectPermissionType.valueOf(it) }
+    val scopes = parseList(row.scopes).map { Scope.valueOf(it) }
+    return PermissionDto(
+      id = permissionId,
+      userId = userId,
+      invitationId = null,
+      scopes = scopes.ifEmpty { null }?.toTypedArray() ?: type?.availableScopes ?: emptyArray(),
+      projectId = projectId,
+      organizationId = null,
+      translateLanguageIds = parseIds(row.editLanguages),
+      type = type,
+      granular = scopes.isNotEmpty(),
+      viewLanguageIds = parseIds(row.viewLanguages),
+      stateChangeLanguageIds = parseIds(row.stateLanguages),
+      // Work notifications check only edit and state-change rights.
+      suggestLanguageIds = null,
+      suggestManageLanguageIds = null,
+    )
+  }
+
+  private fun permittedLanguages(
+    permission: ComputedPermissionDto,
+    scope: Scope,
+    languageIds: List<Long>,
+    check: (Long) -> Unit,
+  ): Set<Long> {
+    if (scope !in permission.expandedScopes) return emptySet()
+    return languageIds.filter { isPermitted(it, check) }.toSet()
+  }
+
+  private fun isPermitted(
+    languageId: Long,
+    check: (Long) -> Unit,
+  ): Boolean {
+    try {
+      check(languageId)
+      return true
+    } catch (e: LanguageNotPermittedException) {
+      return false
+    }
+  }
+
+  private fun parseList(value: String?): List<String> = value?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+
+  private fun parseIds(value: String?): Set<Long> = parseList(value).map { it.toLong() }.toSet()
+}
+
+class WorkRecipient(
+  val userId: Long,
+  val editLanguageIds: Set<Long>,
+  val reviewLanguageIds: Set<Long>,
+) {
+  /** All languages the person can edit, until notification settings exist. */
+  val notificationLanguageIds: Set<Long> get() = editLanguageIds
+
+  fun canEdit(languageId: Long) = languageId in editLanguageIds
+
+  fun canReview(languageId: Long) = languageId in reviewLanguageIds
+
+  fun canAccept(languageId: Long) = canEdit(languageId) && canReview(languageId)
+
+  /** A new key has language 0 and goes to everybody who can edit at least one notification language. */
+  fun includes(item: ClassifiedItem): Boolean {
+    if (item.languageId == 0L) return notificationLanguageIds.isNotEmpty()
+    if (item.languageId !in notificationLanguageIds) return false
+    return when (item.audience) {
+      NotificationAudience.EDIT -> canEdit(item.languageId)
+      NotificationAudience.REVIEW -> canReview(item.languageId)
+      NotificationAudience.ACCEPT -> canAccept(item.languageId)
+    }
+  }
+}

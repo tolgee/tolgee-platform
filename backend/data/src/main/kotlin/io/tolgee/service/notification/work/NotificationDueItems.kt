@@ -1,13 +1,10 @@
 package io.tolgee.service.notification.work
 
 import io.tolgee.component.CurrentDateProvider
-import io.tolgee.configuration.tolgee.NotificationsProperties
-import io.tolgee.constants.Feature
-import io.tolgee.repository.qa.LanguageQaConfigRepository
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
 import io.tolgee.service.notification.work.NotificationPendingRepository.FlagWait
-import io.tolgee.service.project.ProjectFeatureGuard
-import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.Date
@@ -18,9 +15,8 @@ class NotificationDueItems(
   private val notificationPendingRepository: NotificationPendingRepository,
   private val notificationBusyTargets: NotificationBusyTargets,
   private val currentDateProvider: CurrentDateProvider,
-  private val projectService: ProjectService,
-  private val projectFeatureGuard: ProjectFeatureGuard,
-  private val languageQaConfigRepository: LanguageQaConfigRepository,
+  private val notificationProjectFlags: NotificationProjectFlags,
+  private val workItemClassifier: WorkItemClassifier,
 ) {
   fun process(
     projectId: Long,
@@ -45,7 +41,7 @@ class NotificationDueItems(
   ) {
     val jobWaits = mutableMapOf<Long, Long>()
     val flagWaits = mutableListOf<FlagWait>()
-    val ready = mutableListOf<Long>()
+    val ready = mutableListOf<DueItem>()
     page.forEach { item ->
       val jobId = context.busyTargets.blockingJobId(item.keyId, item.languageId, translationId(item))
       if (jobId != null) {
@@ -57,15 +53,19 @@ class NotificationDueItems(
         flagWaits.add(flagWait)
         return@forEach
       }
-      ready.add(item.id)
+      ready.add(item)
     }
     notificationPendingRepository.setJobWaits(jobWaits)
     notificationPendingRepository.setFlagWaits(flagWaits)
-    onReady(ready)
+    countAndDeleteReadyItems(ready, context.flags)
   }
 
-  private fun onReady(itemIds: List<Long>) {
-    notificationPendingRepository.deleteItems(itemIds)
+  private fun countAndDeleteReadyItems(
+    items: List<DueItem>,
+    flags: ProjectFlags,
+  ) {
+    workItemClassifier.classify(items, flags)
+    notificationPendingRepository.deleteItems(items.map { it.id })
   }
 
   private fun flagWait(
@@ -86,34 +86,21 @@ class NotificationDueItems(
     context: RunContext,
   ): Boolean {
     if (item.aiReviewPending) return true
-    return item.qaStale && context.qaOn && item.languageId !in context.qaDisabledLanguageIds
+    return item.qaStale && context.flags.isQaOn(item.languageId)
   }
 
   private fun translationId(item: DueItem): Long? =
     item.itemId.takeIf { item.type == "TRANSLATIONS_TO_CHECK" }
 
-  private fun loadContext(projectId: Long): RunContext {
-    val project = projectService.getDto(projectId)
-    val qaOn = project.useQaChecks && projectFeatureGuard.isFeatureEnabled(Feature.QA_CHECKS, project)
-    return RunContext(
+  private fun loadContext(projectId: Long): RunContext =
+    RunContext(
       busyTargets = notificationBusyTargets.load(projectId),
-      qaOn = qaOn,
-      qaDisabledLanguageIds = qaDisabledLanguageIds(projectId, qaOn),
+      flags = notificationProjectFlags.load(projectId),
     )
-  }
-
-  private fun qaDisabledLanguageIds(
-    projectId: Long,
-    qaOn: Boolean,
-  ): Set<Long> {
-    if (!qaOn) return emptySet()
-    return languageQaConfigRepository.findDisabledLanguageIds(projectId)
-  }
 
   private class RunContext(
     val busyTargets: BusyTargets,
-    val qaOn: Boolean,
-    val qaDisabledLanguageIds: Set<Long>,
+    val flags: ProjectFlags,
   )
 
   companion object {

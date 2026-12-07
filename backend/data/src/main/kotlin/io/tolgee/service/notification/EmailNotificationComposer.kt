@@ -32,5 +32,10 @@ class EmailNotificationComposer(
 
       NotificationType.PASSWORD_CHANGED,
       -> passwordChangedEmailComposer
+
+      NotificationType.NEW_KEYS,
+      NotificationType.TRANSLATIONS_TO_CHECK,
+      NotificationType.SUGGESTIONS,
+      -> throw IllegalStateException("Work notifications are emailed only in the summary")
     }.composeEmail(notification)
 }

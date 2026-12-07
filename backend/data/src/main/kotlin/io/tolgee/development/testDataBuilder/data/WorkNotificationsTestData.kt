@@ -5,13 +5,21 @@ import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.LanguageBuilder
 import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
+import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.branching.Branch
+import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.enums.TranslationSuggestionState
 import io.tolgee.model.enums.aiReview.AiReviewStatus
+import io.tolgee.model.enums.qa.QaIssueState
+import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationType
+import java.util.Date
 
 class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var german: LanguageBuilder
@@ -104,6 +112,72 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   fun addPendingAiReview(translation: TranslationBuilder) {
     translation.addAiReview { status = AiReviewStatus.PENDING }
   }
+
+  fun addGermanCase(
+    keyName: String,
+    text: String?,
+    state: TranslationState = TranslationState.TRANSLATED,
+    outdated: Boolean = false,
+    aiReviewStatus: AiReviewStatus? = null,
+    openQaIssue: Boolean = false,
+  ): TranslationBuilder {
+    lateinit var translation: TranslationBuilder
+    projectBuilder.addKey(keyName) {
+      translation = addTranslation("de", text)
+      translation.self.state = state
+      translation.self.outdated = outdated
+    }
+    aiReviewStatus?.let { status -> translation.addAiReview { this.status = status } }
+    if (openQaIssue) translation.addQaIssue { this.state = QaIssueState.OPEN }
+    return translation
+  }
+
+  fun addGermanSuggestion(suggestionState: TranslationSuggestionState): TranslationSuggestion =
+    cartPay
+      .addSuggestion {
+        author = tom.self
+        language = german.self
+        translation = "Vorschlag"
+        state = suggestionState
+      }.self
+
+  fun addOrganizationMember(): UserAccountBuilder {
+    val olga = root.addUserAccount { username = "olga" }
+    userAccountBuilder.defaultOrganizationBuilder.apply {
+      self.basePermission.type = ProjectPermissionType.TRANSLATE
+      addRole {
+        user = olga.self
+        type = OrganizationRoleType.MEMBER
+      }
+    }
+    return olga
+  }
+
+  fun addReviewOnlyMember(): UserAccountBuilder {
+    val rita = root.addUserAccount { username = "rita" }
+    projectBuilder.addPermission {
+      user = rita.self
+      type = null
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW, Scope.TRANSLATIONS_STATE_EDIT)
+      stateChangeLanguages = mutableSetOf(german.self)
+    }
+    return rita
+  }
+
+  fun addDeletedAndDisabledEditors(): List<UserAccountBuilder> =
+    listOf("deleted", "disabled").map { name ->
+      val builder =
+        root.addUserAccount {
+          username = name
+          if (name == "deleted") deletedAt = Date()
+          if (name == "disabled") disabledAt = Date()
+        }
+      projectBuilder.addPermission {
+        user = builder.self
+        type = ProjectPermissionType.TRANSLATE
+      }
+      builder
+    }
 
   fun enableQa(qaOffLanguage: LanguageBuilder) {
     project.useQaChecks = true
