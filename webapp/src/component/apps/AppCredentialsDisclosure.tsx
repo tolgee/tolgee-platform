@@ -18,6 +18,9 @@ type Props = {
   webhookSecret?: string;
   delivery?: DeliveryOutcome;
   dataCy: string;
+  /** The caller renders its own combined status message instead. */
+  hideStatusBanner?: boolean;
+  deliveryFailedSeverity?: 'warning' | 'info';
 };
 
 const Field = ({
@@ -44,12 +47,14 @@ export const AppCredentialsDisclosure = ({
   webhookSecret,
   delivery,
   dataCy,
+  hideStatusBanner,
+  deliveryFailedSeverity = 'warning',
 }: Props) => {
   const hasClientSecret = Boolean(clientSecret);
 
   return (
     <Box data-cy={dataCy}>
-      {delivery?.delivered ? (
+      {hideStatusBanner ? null : delivery?.delivered ? (
         <Alert
           severity="success"
           sx={{ mb: 2 }}
@@ -69,7 +74,7 @@ export const AppCredentialsDisclosure = ({
         </Alert>
       ) : delivery?.attempted ? (
         <Alert
-          severity="warning"
+          severity={deliveryFailedSeverity}
           sx={{ mb: 2 }}
           data-cy="app-credentials-delivery-failed"
         >

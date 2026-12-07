@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Alert,
-  Box,
   Button,
   Dialog,
   DialogActions,
@@ -105,34 +104,40 @@ export const ClientSecretRotationDialog = ({
       <DialogContent>
         {result ? (
           <>
-            <Box mb={2}>
-              <AppCredentialsDisclosure
-                clientSecret={result.secret?.secret}
-                delivery={result.delivery}
-                dataCy="client-secret-rotation-new"
-              />
-            </Box>
             {result.previousExpiresAt &&
               (delivered ? (
                 <Alert
                   severity="success"
+                  sx={{ mb: 2 }}
                   data-cy="client-secret-rotation-outcome"
+                  data-cy-delivered="true"
                 >
                   <T
                     keyName="client_secret_rotation_outcome_delivered"
-                    defaultValue="The new secret was delivered to {name}. The previous one keeps working until {date}. Revoke it from the list once you have confirmed the app switched."
+                    defaultValue="The new secret was delivered to {name} and is shown here once in case you keep your own record. The previous secret keeps working until {date}; revoke it from the list once you have confirmed the app switched."
                     params={{ name: appName, date: previousExpiry }}
                   />
                 </Alert>
               ) : (
-                <Alert severity="info" data-cy="client-secret-rotation-outcome">
+                <Alert
+                  severity="info"
+                  sx={{ mb: 2 }}
+                  data-cy="client-secret-rotation-outcome"
+                  data-cy-delivered="false"
+                >
                   <T
                     keyName="client_secret_rotation_outcome_grace"
-                    defaultValue="Copy the new secret into your app. The previous secret keeps working until {date}, then stops on its own."
+                    defaultValue="The app didn't accept the new secret automatically, so copy it into your app by hand. The previous secret keeps working until {date}, then stops on its own."
                     params={{ date: previousExpiry }}
                   />
                 </Alert>
               ))}
+            <AppCredentialsDisclosure
+              clientSecret={result.secret?.secret}
+              delivery={result.delivery}
+              hideStatusBanner={Boolean(result.previousExpiresAt)}
+              dataCy="client-secret-rotation-new"
+            />
           </>
         ) : (
           <>

@@ -85,6 +85,7 @@ export const WebhookSecretRotationDialog = ({
             <AppCredentialsDisclosure
               webhookSecret={rotated.secret}
               delivery={rotated.delivery}
+              deliveryFailedSeverity="info"
               dataCy="webhook-secret-rotation-new"
             />
           </Box>
