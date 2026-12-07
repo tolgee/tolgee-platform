@@ -1,17 +1,11 @@
-import {
-  Box,
-  Button,
-  CircularProgress,
-  styled,
-  Switch,
-  Typography,
-} from '@mui/material';
+import { Box, styled, Switch, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
 import { AppSummary } from 'tg.component/apps/AppSummary';
 import { AppsAlphaChip } from 'tg.component/apps/AppsAlphaBadge';
+import { AppsLoadState } from 'tg.component/apps/AppsLoadState';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -64,9 +58,11 @@ export const ProjectSettingsApps = () => {
 
   const toggle = (installId: number, enable: boolean) => {
     const request = { path: { projectId: project.id, installId } };
-    return enable
-      ? enableMutation.mutate(request)
-      : disableMutation.mutate(request);
+    if (enable) {
+      enableMutation.mutate(request);
+    } else {
+      disableMutation.mutate(request);
+    }
   };
 
   const items = apps.data?._embedded?.projectApps ?? [];
@@ -88,40 +84,23 @@ export const ProjectSettingsApps = () => {
         </Typography>
       </Box>
 
-      {apps.isLoading && (
-        <Box
-          display="flex"
-          justifyContent="center"
-          py={2}
-          data-cy="project-settings-apps-loading"
-        >
-          <CircularProgress size={24} />
-        </Box>
-      )}
-
-      {Boolean(apps.error) && (
-        <Box
-          display="flex"
-          alignItems="center"
-          gap={2}
-          data-cy="project-settings-apps-error"
-        >
-          <Typography variant="body2" color="text.secondary">
-            <T
-              keyName="project_settings_apps_load_error"
-              defaultValue="Failed to load apps. Try again."
-            />
-          </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            data-cy="project-settings-apps-retry"
-            onClick={() => apps.refetch()}
-          >
-            <T keyName="project_settings_apps_retry" defaultValue="Retry" />
-          </Button>
-        </Box>
-      )}
+      <AppsLoadState
+        loading={apps.isLoading}
+        error={Boolean(apps.error)}
+        onRetry={() => apps.refetch()}
+        errorMessage={
+          <T
+            keyName="project_settings_apps_load_error"
+            defaultValue="Failed to load apps. Try again."
+          />
+        }
+        retryLabel={
+          <T keyName="project_settings_apps_retry" defaultValue="Retry" />
+        }
+        loadingDataCy="project-settings-apps-loading"
+        errorDataCy="project-settings-apps-error"
+        retryDataCy="project-settings-apps-retry"
+      />
 
       {!apps.isLoading && !apps.error && items.length === 0 && (
         <StyledEmpty data-cy="project-settings-apps-empty">

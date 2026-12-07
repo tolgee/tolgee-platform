@@ -1,11 +1,5 @@
 import { useState } from 'react';
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Typography,
-  styled,
-} from '@mui/material';
+import { Box, Button, Typography, styled } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { useOrganization } from 'tg.views/organizations/useOrganization';
@@ -18,6 +12,7 @@ import { RefreshAppDialog } from 'tg.views/organizations/apps/installedApps/Refr
 import { InstalledAppListItem } from 'tg.views/organizations/apps/installedApps/InstalledAppListItem';
 import { INSTALLED_APPS_INVALIDATE_PREFIXES } from 'tg.views/organizations/apps/installedApps/installedAppsConstants';
 import { AppsAlphaChip } from 'tg.component/apps/AppsAlphaBadge';
+import { AppsLoadState } from 'tg.component/apps/AppsLoadState';
 
 type AppInstallModel = components['schemas']['AppInstallModel'];
 
@@ -126,42 +121,25 @@ export const InstalledAppsSection = () => {
           </Button>
         </StyledHeader>
 
-        {apps.isLoading && (
+        {(apps.isLoading || Boolean(apps.error)) && (
           <StyledRow>
-            <Box
-              display="flex"
-              justifyContent="center"
-              py={2}
-              data-cy="organization-installed-apps-loading"
-            >
-              <CircularProgress size={24} />
-            </Box>
-          </StyledRow>
-        )}
-
-        {Boolean(apps.error) && (
-          <StyledRow>
-            <Box
-              display="flex"
-              alignItems="center"
-              gap={2}
-              data-cy="organization-installed-apps-error"
-            >
-              <Typography variant="body2" color="text.secondary">
+            <AppsLoadState
+              loading={apps.isLoading}
+              error={Boolean(apps.error)}
+              onRetry={() => apps.refetch()}
+              errorMessage={
                 <T
                   keyName="installed_apps_load_error"
                   defaultValue="Failed to load installed apps. Try again."
                 />
-              </Typography>
-              <Button
-                size="small"
-                variant="outlined"
-                data-cy="organization-installed-apps-retry"
-                onClick={() => apps.refetch()}
-              >
+              }
+              retryLabel={
                 <T keyName="installed_apps_retry" defaultValue="Retry" />
-              </Button>
-            </Box>
+              }
+              loadingDataCy="organization-installed-apps-loading"
+              errorDataCy="organization-installed-apps-error"
+              retryDataCy="organization-installed-apps-retry"
+            />
           </StyledRow>
         )}
 

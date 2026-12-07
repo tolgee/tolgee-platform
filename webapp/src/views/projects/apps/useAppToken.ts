@@ -32,10 +32,20 @@ export function useAppToken(
 
   return {
     token,
-    // A failed re-mint while a minted token is still held is not fatal: the app keeps the
-    // current token and the next scheduled attempt retries.
-    failed: organizationId === null || (Boolean(tokenLoadable.error) && !token),
+    failed: isAppTokenFailed(
+      organizationId,
+      Boolean(tokenLoadable.error),
+      token
+    ),
   };
+}
+
+export function isAppTokenFailed(
+  organizationId: number | null,
+  hasMintError: boolean,
+  heldToken: string | null
+): boolean {
+  return organizationId === null || (hasMintError && !heldToken);
 }
 
 export function getRefreshDelay(token: string | undefined): number | false {

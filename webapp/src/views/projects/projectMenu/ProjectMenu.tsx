@@ -10,7 +10,7 @@ import {
   UploadCloud02,
   User01,
 } from '@untitled-ui/icons-react';
-import { Link, LINKS, PARAMS } from 'tg.constants/links';
+import { getProjectAppPageUrl, Link, LINKS, PARAMS } from 'tg.constants/links';
 import { useConfig } from 'tg.globalContext/helpers';
 
 import { SideMenu } from './SideMenu';
@@ -206,11 +206,11 @@ export const ProjectMenu = () => {
       {enabledAppPages.map((page) => (
         <SideMenuItem
           key={`app-${page.installId}-${page.moduleKey}`}
-          linkTo={LINKS.PROJECT_APP_PAGE.build({
-            [PARAMS.PROJECT_ID]: project.id,
-            [PARAMS.APP_INSTALL_ID]: page.installId,
-            [PARAMS.APP_MODULE_KEY]: encodeURIComponent(page.moduleKey),
-          })}
+          linkTo={getProjectAppPageUrl(
+            project.id,
+            page.installId,
+            page.moduleKey
+          )}
           text={page.title}
           icon={<AppIcon icon={page.icon} />}
           data-cy="project-menu-item-app"

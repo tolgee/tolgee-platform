@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Box,
   Button,
-  CircularProgress,
   DialogActions,
   DialogContent,
   Typography,
@@ -10,6 +9,7 @@ import {
 import { T } from '@tolgee/react';
 
 import LoadingButton from 'tg.component/common/form/LoadingButton';
+import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 
@@ -88,11 +88,7 @@ export const RefreshAppDialog = ({
       }
     >
       <DialogContent data-cy="app-refresh-content">
-        {previewMutation.isLoading && (
-          <Box display="flex" justifyContent="center" py={4}>
-            <CircularProgress size={24} />
-          </Box>
-        )}
+        {previewMutation.isLoading && <BoxLoading />}
 
         <AppRegisterError
           error={previewMutation.error}
@@ -191,10 +187,10 @@ const ScopeGroup = ({
   scopes: string[];
   heading: React.ReactNode;
   dataCy: string;
-  chipProps?: {
-    color?: 'default' | 'info' | 'warning';
-    variant?: 'filled' | 'outlined';
-  };
+  chipProps?: Pick<
+    React.ComponentProps<typeof AppScopeChips>,
+    'color' | 'variant'
+  >;
 }) => {
   if (scopes.length === 0) {
     return null;

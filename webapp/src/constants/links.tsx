@@ -572,3 +572,22 @@ export const getGlossaryTermSearchUrl = (
     [PARAMS.GLOSSARY_ID]: glossaryId,
   })}?search=${encodedSearch}`;
 };
+
+export const getProjectAppPageUrl = (
+  projectId: number,
+  installId: number,
+  moduleKey: string
+) =>
+  LINKS.PROJECT_APP_PAGE.build({
+    [PARAMS.PROJECT_ID]: projectId,
+    [PARAMS.APP_INSTALL_ID]: installId,
+    [PARAMS.APP_MODULE_KEY]: encodeURIComponent(moduleKey),
+  });
+
+export const decodeProjectAppModuleKey = (param: string) => {
+  try {
+    return decodeURIComponent(param);
+  } catch {
+    return param;
+  }
+};

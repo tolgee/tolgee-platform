@@ -25,7 +25,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
 
   const { token, failed: tokenFailed } = useAppToken(organizationId, installId);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const initSentRef = useRef(false);
+  const readyReceivedRef = useRef(false);
   const sentTokenRef = useRef<string | null>(null);
 
   const appOrigin = useMemo(() => safeOrigin(baseUrl), [baseUrl]);
@@ -56,12 +56,11 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
       },
       appOrigin
     );
-    initSentRef.current = true;
     sentTokenRef.current = token;
   };
 
   useEffect(() => {
-    initSentRef.current = false;
+    readyReceivedRef.current = false;
     sentTokenRef.current = null;
   }, [installId, iframeSrc]);
 
@@ -75,6 +74,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
       if (!data || typeof data !== 'object') return;
 
       if (data.type === 'tolgee-app:ready') {
+        readyReceivedRef.current = true;
         sendInit();
       }
     };
@@ -82,13 +82,14 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
     return () => window.removeEventListener('message', handler);
   }, [appOrigin, token, apiUrl, organizationId, projectId, appTheme]);
 
+  // Covers a token that arrives only after the app's 'tolgee-app:ready'.
   useEffect(() => {
-    if (initSentRef.current) return;
+    if (!readyReceivedRef.current || sentTokenRef.current !== null) return;
     sendInit();
   }, [token, appOrigin]);
 
   useEffect(() => {
-    if (!initSentRef.current || !appOrigin || !token) return;
+    if (sentTokenRef.current === null || !appOrigin || !token) return;
     if (token === sentTokenRef.current) return;
     sentTokenRef.current = token;
     iframeRef.current?.contentWindow?.postMessage(
@@ -98,7 +99,7 @@ export function useAppIframe(options: UseAppIframeOptions): UseAppIframeResult {
   }, [token, appOrigin]);
 
   useEffect(() => {
-    if (!initSentRef.current || !appOrigin) return;
+    if (sentTokenRef.current === null || !appOrigin) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'tolgee-app:theme-changed', theme: appTheme },
       appOrigin

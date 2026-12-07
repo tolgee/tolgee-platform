@@ -10,7 +10,11 @@ import { T, useTranslate } from '@tolgee/react';
 import { useParams } from 'react-router-dom';
 
 import { BaseProjectView } from 'tg.views/projects/BaseProjectView';
-import { LINKS, PARAMS } from 'tg.constants/links';
+import {
+  decodeProjectAppModuleKey,
+  getProjectAppPageUrl,
+  PARAMS,
+} from 'tg.constants/links';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
 import { getDashboardPages } from 'tg.component/apps/appModules';
@@ -45,7 +49,7 @@ export const ProjectAppPageView = () => {
   const { t } = useTranslate();
   const params = useParams<Record<string, string>>();
   const installId = Number(params[PARAMS.APP_INSTALL_ID]);
-  const moduleKey = safeDecode(params[PARAMS.APP_MODULE_KEY]);
+  const moduleKey = decodeProjectAppModuleKey(params[PARAMS.APP_MODULE_KEY]);
 
   const apps = useApiQuery({
     url: '/v2/projects/{projectId}/apps/enabled',
@@ -59,7 +63,7 @@ export const ProjectAppPageView = () => {
   const page =
     app && getDashboardPages(app).find((p) => p.moduleKey === moduleKey);
 
-  useReportAppPageOpened(page ? app : undefined, installId, moduleKey);
+  useReportAppPageOpened(app, page);
 
   const { iframeRef, iframeSrc, tokenFailed } = useAppIframe({
     installId,
@@ -178,14 +182,7 @@ export const ProjectAppPageView = () => {
       stretch
       windowTitle={title}
       navigation={[
-        [
-          title,
-          LINKS.PROJECT_APP_PAGE.build({
-            [PARAMS.PROJECT_ID]: project.id,
-            [PARAMS.APP_INSTALL_ID]: installId,
-            [PARAMS.APP_MODULE_KEY]: encodeURIComponent(moduleKey),
-          }),
-        ],
+        [title, getProjectAppPageUrl(project.id, installId, moduleKey)],
       ]}
     >
       {getContent()}
@@ -212,11 +209,3 @@ const AppPageMessage = ({
     {action}
   </StyledMessage>
 );
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
