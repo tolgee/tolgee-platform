@@ -479,6 +479,15 @@ declare namespace DataCy {
         "git-disconnect-button": true;
         "git-empty": true;
         "git-not-configured": true;
+        "git-preview-button": true;
+        "git-preview-close-button": true;
+        "git-preview-dialog": true;
+        "git-preview-empty": true;
+        "git-preview-error": true;
+        "git-preview-file": true;
+        "git-preview-push-button": true;
+        "git-preview-summary": true;
+        "git-preview-target": true;
         "git-pull-request-link": true;
         "git-push-button": true;
         "git-reconnect-button": true;
