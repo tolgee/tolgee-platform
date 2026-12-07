@@ -11,13 +11,18 @@ import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { components } from 'tg.service/apiSchema.generated';
+import { ApiError } from 'tg.service/http/ApiError';
 import { AppRegisterDialogShell } from 'tg.component/apps/AppRegisterDialogShell';
 import { AppRegisterUrlStep } from 'tg.component/apps/AppRegisterUrlStep';
 import { AppRegisterConsentStep } from 'tg.component/apps/AppRegisterConsentStep';
-import { AppCredentialsDisclosure } from 'tg.component/apps/AppCredentialsDisclosure';
+import {
+  AppRegisterCredentialsStep,
+  shouldBlockCredentialsDismiss,
+} from 'tg.component/apps/AppRegisterCredentialsStep';
 import { AppRegisterError } from 'tg.component/apps/AppRegisterError';
 import { useAppRegisterState } from 'tg.component/apps/useAppRegisterState';
 import { OWNED_APPS_PREFIX } from 'tg.views/organizations/apps/ownedApps/ownedAppsConstants';
+import { INSTALLED_APPS_INVALIDATE_PREFIXES } from 'tg.views/organizations/apps/installedApps/installedAppsConstants';
 
 type AppRegisteredModel = components['schemas']['AppRegisteredModel'];
 
@@ -27,12 +32,11 @@ type Props = {
 };
 
 const INVALIDATE_PREFIXES = [
-  '/v2/organizations/{organizationId}/apps',
+  ...INSTALLED_APPS_INVALIDATE_PREFIXES,
   OWNED_APPS_PREFIX,
-  '/v2/projects/{projectId}/apps',
 ] as const;
 
-export const RegisterAppDialog = ({ open, onClose }: Props) => {
+export const InstallAppDialog = ({ open, onClose }: Props) => {
   const organization = useOrganization();
   const { t } = useTranslate();
   const [notRegistered, setNotRegistered] = useState(false);
@@ -82,63 +86,50 @@ export const RegisterAppDialog = ({ open, onClose }: Props) => {
     );
   };
 
+  const consentRequest = () => ({
+    path: { organizationId: organization!.id },
+    content: {
+      'application/json': {
+        manifestUrl: state.manifestUrl,
+        manifestHash: state.preview!.manifestHash,
+        install: true,
+      },
+    },
+  });
+
   const handleInstall = () => {
     if (!organization || !state.preview) return;
-    installMutation.mutate(
-      {
-        path: { organizationId: organization.id },
-        content: {
-          'application/json': {
-            manifestUrl: state.manifestUrl,
-            manifestHash: state.preview.manifestHash,
-            install: true,
-          },
-        },
+    installMutation.mutate(consentRequest(), {
+      onSuccess: () => state.close(),
+      onError: (error) => {
+        if (error.code === 'app_not_registered') {
+          setNotRegistered(true);
+          return;
+        }
+        if (error.code === 'app_manifest_changed') {
+          state.back();
+        }
       },
-      {
-        onSuccess: () => state.close(),
-        onError: (error) => {
-          if (error.code === 'app_not_registered') {
-            setNotRegistered(true);
-            return;
-          }
-          if (error.code === 'app_manifest_changed') {
-            state.back();
-          }
-        },
-      }
-    );
+    });
   };
 
   const handleRegister = () => {
     if (!organization || !state.preview) return;
-    registerMutation.mutate(
-      {
-        path: { organizationId: organization.id },
-        content: {
-          'application/json': {
-            manifestUrl: state.manifestUrl,
-            manifestHash: state.preview.manifestHash,
-            install: true,
-          },
-        },
+    registerMutation.mutate(consentRequest(), {
+      onSuccess: (data) => {
+        if (data.clientSecret) {
+          setIssuedApp(data);
+          return;
+        }
+        state.close();
       },
-      {
-        onSuccess: (data) => {
-          if (data.clientSecret) {
-            setIssuedApp(data);
-            return;
-          }
-          state.close();
-        },
-        onError: (error) => {
-          if (error.code === 'app_manifest_changed') {
-            setNotRegistered(false);
-            state.back();
-          }
-        },
-      }
-    );
+      onError: (error) => {
+        if (error.code === 'app_manifest_changed') {
+          setNotRegistered(false);
+          state.back();
+        }
+      },
+    });
   };
 
   const getScreen = () => {
@@ -152,7 +143,9 @@ export const RegisterAppDialog = ({ open, onClose }: Props) => {
     previewMutation.isLoading ||
     installMutation.isLoading ||
     registerMutation.isLoading ||
-    (screen === 'credentials' && issuedApp?.delivery?.delivered !== true);
+    (screen === 'credentials' &&
+      issuedApp !== null &&
+      shouldBlockCredentialsDismiss(issuedApp));
 
   return (
     <AppRegisterDialogShell
@@ -230,90 +223,96 @@ export const RegisterAppDialog = ({ open, onClose }: Props) => {
       )}
 
       {screen === 'not-registered' && (
-        <>
-          <DialogContent data-cy="app-install-not-registered">
-            <AppRegisterError
-              error={registerMutation.error}
-              dataCy="app-register-error"
-            />
-            <Typography variant="body1" mb={1}>
-              <T
-                keyName="app_install_not_registered_message"
-                defaultValue="{name} is not registered on this Tolgee server yet, so it cannot be installed."
-                params={{ name: state.preview?.name ?? state.manifestUrl }}
-              />
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              <T
-                keyName="app_install_not_registered_explanation"
-                defaultValue="Registering it makes this organization the app's owner: you get its app-level credentials, you can rotate them, and you can remove the app from every organization that installs it. It is then installed here as well."
-              />
-            </Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              data-cy="app-install-not-registered-cancel"
-              onClick={state.close}
-              disabled={registerMutation.isLoading}
-            >
-              <T keyName="global_cancel_button" defaultValue="Cancel" />
-            </Button>
-            <LoadingButton
-              data-cy="app-install-not-registered-register"
-              variant="contained"
-              color="primary"
-              loading={registerMutation.isLoading}
-              onClick={handleRegister}
-            >
-              <T
-                keyName="app_install_not_registered_register"
-                defaultValue="Register now"
-              />
-            </LoadingButton>
-          </DialogActions>
-        </>
+        <NotRegisteredStep
+          name={state.preview?.name ?? state.manifestUrl}
+          error={registerMutation.error}
+          loading={registerMutation.isLoading}
+          onCancel={state.close}
+          onRegister={handleRegister}
+        />
       )}
 
       {screen === 'credentials' && issuedApp && (
-        <>
-          <DialogContent>
-            <Typography variant="body2" mb={2}>
-              <T
-                keyName="app_install_registered_credentials_intro"
-                defaultValue="{name} is registered and installed. Tolgee also sends these credentials to the app's base URL."
-                params={{ name: issuedApp.name }}
-              />
-            </Typography>
-            <AppCredentialsDisclosure
-              clientId={issuedApp.clientId}
-              clientSecret={issuedApp.clientSecret}
-              webhookSecret={issuedApp.webhookSecret}
-              delivery={issuedApp.delivery}
-              dataCy="app-install-registered-credentials"
+        <AppRegisterCredentialsStep
+          credentials={issuedApp}
+          onClose={state.close}
+          intro={
+            <T
+              keyName="app_install_registered_credentials_intro"
+              defaultValue="{name} is registered and installed. Tolgee also sends these credentials to the app's base URL."
+              params={{ name: issuedApp.name }}
             />
-          </DialogContent>
-          <DialogActions>
-            <Button
-              data-cy="app-install-registered-credentials-close"
-              variant="contained"
-              color="primary"
-              onClick={state.close}
-            >
-              {issuedApp.delivery?.delivered ? (
-                <T
-                  keyName="app_install_registered_credentials_ok"
-                  defaultValue="OK"
-                />
-              ) : (
-                <T
-                  keyName="app_install_registered_credentials_close"
-                  defaultValue="I saved them"
-                />
-              )}
-            </Button>
-          </DialogActions>
-        </>
+          }
+          okLabel={
+            <T
+              keyName="app_install_registered_credentials_ok"
+              defaultValue="OK"
+            />
+          }
+          closeLabel={
+            <T
+              keyName="app_install_registered_credentials_close"
+              defaultValue="I saved them"
+            />
+          }
+          dataCy="app-install-registered-credentials"
+          closeDataCy="app-install-registered-credentials-close"
+        />
       )}
     </AppRegisterDialogShell>
   );
 };
+
+const NotRegisteredStep = ({
+  name,
+  error,
+  loading,
+  onCancel,
+  onRegister,
+}: {
+  name: string;
+  error: ApiError | null | undefined;
+  loading: boolean;
+  onCancel: () => void;
+  onRegister: () => void;
+}) => (
+  <>
+    <DialogContent data-cy="app-install-not-registered">
+      <AppRegisterError error={error} dataCy="app-register-error" />
+      <Typography variant="body1" mb={1}>
+        <T
+          keyName="app_install_not_registered_message"
+          defaultValue="{name} is not registered on this Tolgee server yet, so it cannot be installed."
+          params={{ name }}
+        />
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        <T
+          keyName="app_install_not_registered_explanation"
+          defaultValue="Registering it makes this organization the app's owner: you get its app-level credentials, you can rotate them, and you can remove the app from every organization that installs it. It is then installed here as well."
+        />
+      </Typography>
+    </DialogContent>
+    <DialogActions>
+      <Button
+        data-cy="app-install-not-registered-cancel"
+        onClick={onCancel}
+        disabled={loading}
+      >
+        <T keyName="global_cancel_button" defaultValue="Cancel" />
+      </Button>
+      <LoadingButton
+        data-cy="app-install-not-registered-register"
+        variant="contained"
+        color="primary"
+        loading={loading}
+        onClick={onRegister}
+      >
+        <T
+          keyName="app_install_not_registered_register"
+          defaultValue="Register now"
+        />
+      </LoadingButton>
+    </DialogActions>
+  </>
+);

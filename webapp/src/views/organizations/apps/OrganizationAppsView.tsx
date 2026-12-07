@@ -9,7 +9,7 @@ import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { apps } from 'tg.ee';
 import { OwnedAppsSection } from 'tg.views/organizations/apps/ownedApps/OwnedAppsSection';
 import { OwnedAppDetailView } from 'tg.views/organizations/apps/ownedApps/OwnedAppDetailView';
-import { RegisteredAppsSection } from 'tg.views/organizations/apps/registeredApps/RegisteredAppsSection';
+import { InstalledAppsSection } from 'tg.views/organizations/apps/installedApps/InstalledAppsSection';
 
 const StyledTabs = styled(Tabs)`
   margin-bottom: -1px;
@@ -84,7 +84,7 @@ export const OrganizationAppsView: FunctionComponent<
             {apps.map((App, index) => (
               <App key={index} />
             ))}
-            {config.appsEnabled && <RegisteredAppsSection />}
+            {config.appsEnabled && <InstalledAppsSection />}
           </>
         )}
 

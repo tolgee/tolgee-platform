@@ -27,6 +27,7 @@ import { useBranchLinks } from 'tg.component/branching/useBranchLinks';
 import { useIsGuest } from 'tg.globalContext/helpers';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { AppIcon } from 'tg.component/apps/AppIcon';
+import { getDashboardPages } from 'tg.component/apps/appModules';
 
 export const canOpenProjectSettings = (
   satisfiesPermission: (
@@ -180,14 +181,7 @@ export const ProjectMenu = () => {
 
   const enabledAppPages = (
     enabledApps.data?._embedded?.projectApps ?? []
-  ).flatMap((app) =>
-    (app.modules?.['project-dashboard-page'] ?? []).map((module) => ({
-      installId: app.id,
-      moduleKey: module.key,
-      title: module.title,
-      icon: module.icon,
-    }))
-  );
+  ).flatMap(getDashboardPages);
 
   return (
     <SideMenu>

@@ -3,10 +3,8 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Typography,
 } from '@mui/material';
 import { T } from '@tolgee/react';
@@ -15,9 +13,11 @@ import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 
+import { AppRegisterDialogShell } from 'tg.component/apps/AppRegisterDialogShell';
 import { AppSummary } from 'tg.component/apps/AppSummary';
 import { AppScopeChips } from 'tg.component/apps/AppScopeChips';
 import { AppRegisterError } from 'tg.component/apps/AppRegisterError';
+import { INSTALLED_APPS_INVALIDATE_PREFIXES } from 'tg.views/organizations/apps/installedApps/installedAppsConstants';
 
 type AppInstallModel = components['schemas']['AppInstallModel'];
 type AppManifestPreviewModel = components['schemas']['AppManifestPreviewModel'];
@@ -44,10 +44,7 @@ export const RefreshAppDialog = ({
   const refreshMutation = useApiMutation({
     url: '/v2/organizations/{organizationId}/apps/{installId}/refresh',
     method: 'post',
-    invalidatePrefix: [
-      '/v2/organizations/{organizationId}/apps',
-      '/v2/projects/{projectId}/apps',
-    ],
+    invalidatePrefix: [...INSTALLED_APPS_INVALIDATE_PREFIXES],
   });
 
   useEffect(() => {
@@ -74,27 +71,21 @@ export const RefreshAppDialog = ({
     );
   };
 
-  const currentScopes = new Set(install.scopes);
-  const requested = preview?.requestedScopes ?? [];
-  const requestedScopes = new Set(requested);
-  const addedScopes = requested.filter((scope) => !currentScopes.has(scope));
-  const keptScopes = requested.filter((scope) => currentScopes.has(scope));
-  const removedScopes = install.scopes.filter(
-    (scope) => !requestedScopes.has(scope)
+  const { added, kept, removed } = diffScopes(
+    install.scopes,
+    preview?.requestedScopes ?? []
   );
 
   return (
-    <Dialog
+    <AppRegisterDialogShell
       open
       onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      data-cy="app-refresh-dialog"
-    >
-      <DialogTitle>
+      disableDismiss={refreshMutation.isLoading}
+      dataCy="app-refresh-dialog"
+      title={
         <T keyName="app_refresh_dialog_title" defaultValue="Refresh app" />
-      </DialogTitle>
-
+      }
+    >
       <DialogContent data-cy="app-refresh-content">
         {previewMutation.isLoading && (
           <Box display="flex" justifyContent="center" py={4}>
@@ -119,7 +110,7 @@ export const RefreshAppDialog = ({
               />
             </Box>
 
-            {addedScopes.length > 0 && (
+            {added.length > 0 && (
               <Box mb={2}>
                 <Typography variant="body2" mb={1}>
                   <T
@@ -128,14 +119,14 @@ export const RefreshAppDialog = ({
                   />
                 </Typography>
                 <AppScopeChips
-                  scopes={addedScopes}
+                  scopes={added}
                   color="warning"
                   dataCy="app-refresh-scope-added"
                 />
               </Box>
             )}
 
-            {removedScopes.length > 0 && (
+            {removed.length > 0 && (
               <Box mb={2}>
                 <Typography variant="body2" mb={1}>
                   <T
@@ -144,14 +135,14 @@ export const RefreshAppDialog = ({
                   />
                 </Typography>
                 <AppScopeChips
-                  scopes={removedScopes}
+                  scopes={removed}
                   variant="outlined"
                   dataCy="app-refresh-scope-removed"
                 />
               </Box>
             )}
 
-            {keptScopes.length > 0 && (
+            {kept.length > 0 && (
               <Box mb={1}>
                 <Typography variant="body2" mb={1}>
                   <T
@@ -159,21 +150,20 @@ export const RefreshAppDialog = ({
                     defaultValue="Permissions already granted:"
                   />
                 </Typography>
-                <AppScopeChips
-                  scopes={keptScopes}
-                  dataCy="app-refresh-scope-kept"
-                />
+                <AppScopeChips scopes={kept} dataCy="app-refresh-scope-kept" />
               </Box>
             )}
 
-            {requested.length === 0 && removedScopes.length === 0 && (
-              <Typography variant="body2" color="text.secondary">
-                <T
-                  keyName="app_refresh_no_scopes"
-                  defaultValue="This app does not request any permissions."
-                />
-              </Typography>
-            )}
+            {added.length === 0 &&
+              kept.length === 0 &&
+              removed.length === 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  <T
+                    keyName="app_refresh_no_scopes"
+                    defaultValue="This app does not request any permissions."
+                  />
+                </Typography>
+              )}
           </>
         )}
       </DialogContent>
@@ -196,6 +186,16 @@ export const RefreshAppDialog = ({
           <T keyName="app_refresh_submit" defaultValue="Approve & update" />
         </LoadingButton>
       </DialogActions>
-    </Dialog>
+    </AppRegisterDialogShell>
   );
 };
+
+function diffScopes(granted: string[], requested: string[]) {
+  const grantedSet = new Set(granted);
+  const requestedSet = new Set(requested);
+  return {
+    added: requested.filter((scope) => !grantedSet.has(scope)),
+    kept: requested.filter((scope) => grantedSet.has(scope)),
+    removed: granted.filter((scope) => !requestedSet.has(scope)),
+  };
+}

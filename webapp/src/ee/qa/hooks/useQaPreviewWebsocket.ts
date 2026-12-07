@@ -8,6 +8,7 @@ import {
   WsMessage,
 } from 'tg.ee.module/qa/models/QaPreviewWsModels';
 import { getPluralVariants } from '@tginternal/editor';
+import { getAbsoluteApiUrl } from 'tg.service/http/getAbsoluteApiUrl';
 
 export const useQaPreviewWebsocket = ({
   projectId,
@@ -40,9 +41,7 @@ export const useQaPreviewWebsocket = ({
     if (!enabled || !jwtToken) return;
 
     // in format http(s)://host:port
-    const url = new URL(
-      import.meta.env.VITE_APP_API_URL || window.location.origin
-    );
+    const url = new URL(getAbsoluteApiUrl());
     const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${url.host}/ws/qa-preview`;
     const ws = new WebSocket(wsUrl);

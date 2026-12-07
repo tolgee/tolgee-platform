@@ -56,12 +56,10 @@ export const ProjectSettingsApps = () => {
   });
 
   const toggle = (installId: number, enable: boolean) => {
-    const path = { projectId: project.id, installId };
-    if (enable) {
-      enableMutation.mutate({ path });
-      return;
-    }
-    disableMutation.mutate({ path });
+    const request = { path: { projectId: project.id, installId } };
+    return enable
+      ? enableMutation.mutate(request)
+      : disableMutation.mutate(request);
   };
 
   const items = apps.data?._embedded?.projectApps ?? [];

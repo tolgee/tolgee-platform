@@ -47,8 +47,8 @@ type Props = {
   matchAsPrefix?: boolean | string;
   hidden?: boolean;
   'data-cy': string;
+  'data-cy-app-install'?: string | number;
   quickStart?: SideMenuItemQuickStart;
-  [dataCyAttr: `data-cy-${string}`]: string | number | undefined;
 };
 
 export type SideMenuItemQuickStart = Omit<
@@ -74,10 +74,6 @@ export function SideMenuItem({
   );
 
   const matchesExactly = match.pathname === linkTo;
-
-  const dataCySiblingProps = Object.fromEntries(
-    Object.entries(props).filter(([key]) => key.startsWith('data-cy-'))
-  );
 
   function wrapWithQuickStart(children: React.ReactNode) {
     if (quickStart) {
@@ -106,7 +102,7 @@ export function SideMenuItem({
         >
           <Link
             data-cy={props['data-cy']}
-            {...dataCySiblingProps}
+            data-cy-app-install={props['data-cy-app-install']}
             aria-label={text}
             to={linkTo as string}
             tabIndex={hidden ? -1 : undefined}

@@ -17,6 +17,7 @@ import { useIntegrateState } from 'tg.views/projects/integrate/useIntegrateState
 import { useProject } from 'tg.hooks/useProject';
 import { BaseProjectView } from '../BaseProjectView';
 import { useReportEvent } from 'tg.hooks/useReportEvent';
+import { getAbsoluteApiUrl } from 'tg.service/http/getAbsoluteApiUrl';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import { QuickStartHighlight } from 'tg.component/layout/QuickStartGuide/QuickStartHighlight';
 
@@ -137,11 +138,7 @@ export const IntegrateView: FunctionComponent<
                               },
                             })
                         )
-                        .replace(
-                          API_URL_PLACEHOLDER,
-                          import.meta.env.VITE_APP_API_URL ||
-                            window.location.origin
-                        )
+                        .replace(API_URL_PLACEHOLDER, getAbsoluteApiUrl())
                         .replace(PROJECT_ID, String(project.id));
                     }}
                     content={selectedWeapon.guide}
