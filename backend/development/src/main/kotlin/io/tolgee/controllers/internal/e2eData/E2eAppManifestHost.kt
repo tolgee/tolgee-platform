@@ -12,11 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Real HTTP host for app traffic cy.intercept cannot reach (backend-side fetches, cross-origin iframe). */
 @Component
 class E2eAppManifestHost(
-  /**
-   * Fixed and bound on all interfaces, and advertised as `localhost:<port>`, so the same URL works
-   * for the backend inside the dockerized e2e container and for the browser on the host; the port
-   * must stay published in e2e/docker-compose.yml.
-   */
+  /** Must stay published in e2e/docker-compose.yml. */
   @Value("\${tolgee.internal.e2e-app-host-port:8203}")
   private val port: Int,
 ) {
@@ -35,7 +31,7 @@ class E2eAppManifestHost(
 
   private val serverDelegate =
     lazy {
-      HttpServer.create(InetSocketAddress("0.0.0.0", port), 0).apply {
+      HttpServer.create(InetSocketAddress(port), 0).apply {
         createContext("/") { exchange -> handle(exchange) }
         start()
       }
@@ -43,7 +39,7 @@ class E2eAppManifestHost(
 
   private val server: HttpServer by serverDelegate
 
-  val host: String get() = "http://localhost:${server.address.port}"
+  val host: String get() = "http://127.0.0.1:${server.address.port}"
 
   fun baseUrlFor(key: String) = "$host/$key"
 
@@ -92,13 +88,21 @@ class E2eAppManifestHost(
       when (segments.drop(1).joinToString("/")) {
         "manifest.json" -> respondManifest(exchange, key)
         "tolgee/lifecycle" -> respondLifecycle(exchange, key)
-        "page" -> respond(exchange, 200, pages[key] ?: DEFAULT_APP_PAGE_HTML, "text/html")
+        "page" -> respondPage(exchange, key)
         "report" -> recordMessage(exchange, key)
         else -> respond(exchange, 404, "not found")
       }
     } finally {
       exchange.close()
     }
+  }
+
+  private fun respondPage(
+    exchange: HttpExchange,
+    key: String,
+  ) {
+    val page = pages[key] ?: return respond(exchange, 404, "no page hosted for this key")
+    respond(exchange, 200, page, "text/html")
   }
 
   private fun respondManifest(
@@ -141,31 +145,5 @@ class E2eAppManifestHost(
 
   companion object {
     const val HOST_PLACEHOLDER = "{{host}}"
-
-    // Fallback when a spec supplies no page; the canonical source is e2e/cypress/common/projectApps.ts.
-    private val DEFAULT_APP_PAGE_HTML =
-      """
-      <!doctype html>
-      <html>
-      <body>
-      <p>e2e app dashboard page</p>
-      <script>
-        window.addEventListener('message', (event) => {
-          const data = event.data;
-          if (!data || typeof data.type !== 'string' || !data.type.startsWith('tolgee-app:')) {
-            return;
-          }
-          const { token, ...rest } = data;
-          fetch('report', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...rest, tokenPresent: Boolean(token) }),
-          });
-        });
-        window.parent.postMessage({ type: 'tolgee-app:ready' }, '*');
-      </script>
-      </body>
-      </html>
-      """.trimIndent()
   }
 }

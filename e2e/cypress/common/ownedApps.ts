@@ -34,14 +34,6 @@ type ManifestOverrides = {
   scopes?: string[];
 };
 
-export const seedAndLogin = (data: OwnedAppsTestData = appsTestData) => {
-  data.clean();
-  resetManifestHost();
-  return data
-    .generateStandard()
-    .then((res) => login(OWNED_APPS_OWNER).then(() => res.body));
-};
-
 export const setupOwnedAppsData = (data: OwnedAppsTestData = appsTestData) =>
   seedAndLogin(data).then(getOwnerOrganization);
 
@@ -50,6 +42,14 @@ export const cleanupOwnedAppsData = (
 ) => {
   data.clean();
   resetManifestHost();
+};
+
+export const seedAndLogin = (data: OwnedAppsTestData = appsTestData) => {
+  data.clean();
+  resetManifestHost();
+  return data
+    .generateStandard()
+    .then((res) => login(OWNED_APPS_OWNER).then(() => res.body));
 };
 
 export const registerAppViaApi = (

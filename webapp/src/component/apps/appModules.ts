@@ -15,7 +15,6 @@ export type AppDashboardPage = {
   entry: string;
 };
 
-// encodeURIComponent keeps '.'/'..', which URLs collapse as dot segments
 const isRoutableModuleKey = (key: string) => key !== '.' && key !== '..';
 
 export const getDashboardPages = (app: AppWithModules): AppDashboardPage[] =>
