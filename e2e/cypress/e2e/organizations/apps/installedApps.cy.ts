@@ -59,7 +59,10 @@ describe('Installed apps', () => {
   });
 
   it('refreshes the app manifest and approves the scope diff', () => {
-    hostManifest('pending', appManifest('pending')).then(() => {
+    hostManifest(
+      'pending',
+      appManifest('pending', { scopes: ['translations.view', 'keys.view'] })
+    ).then(() => {
       visitList();
 
       getItem('pending')

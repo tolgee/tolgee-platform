@@ -7,9 +7,10 @@ import {
 } from '../../../common/ownedApps';
 import {
   findSeededInstallId,
+  hostAppPage,
   setupProjectAppsData,
-  waitForAppInitReport,
-} from '../../../common/installedApps';
+  waitForAppMessage,
+} from '../../../common/projectApps';
 
 describe('Project apps enablement', () => {
   let organizationId: number;
@@ -44,6 +45,7 @@ describe('Project apps enablement', () => {
     });
 
   it('enabling an app adds its page to the menu and the page completes the init handshake', () => {
+    hostAppPage('dash');
     findSeededInstallId(organizationId, 'dash').then((installId) => {
       visitSettings();
 
@@ -56,8 +58,9 @@ describe('Project apps enablement', () => {
         .invoke('attr', 'src')
         .should('contain', '/dash/page');
 
-      waitForAppInitReport('dash').then((report) => {
+      waitForAppMessage('dash', 'tolgee-app:init').then((report) => {
         expect(report.tokenPresent).to.eq(true);
+        expect(report.protocolVersion).to.eq(1);
         expect(report.projectId).to.eq(projectId);
         expect(report.organizationId).to.eq(organizationId);
       });

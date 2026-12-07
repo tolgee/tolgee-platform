@@ -6,10 +6,6 @@ import io.tolgee.development.testDataBuilder.builders.OrganizationBuilder
 import io.tolgee.model.enums.Scope
 import org.springframework.stereotype.Component
 
-/**
- * Seeds registered apps and installs whose manifest URL, base URL and dashboard-page entry all
- * point at [E2eAppManifestHost], so live manifest fetches and the dashboard iframe work end to end.
- */
 @Component
 class E2eConsumerAppSeeder(
   private val manifestHost: E2eAppManifestHost,
@@ -26,7 +22,13 @@ class E2eConsumerAppSeeder(
       name = appName
       baseUrl = manifestHost.baseUrlFor(key)
       manifestUrl = manifestHost.manifestUrlFor(key)
-      manifestJson = dashboardManifestJson(id, appName, key)
+      manifestJson =
+        AppBuilder.manifestJsonFor(
+          appId = id,
+          name = appName,
+          baseUrl = manifestHost.baseUrlFor(key),
+          entry = manifestHost.pageEntryFor(key),
+        )
       manifestScopes = scopes
     }
   }
@@ -40,14 +42,4 @@ class E2eConsumerAppSeeder(
       app = appBuilder.self
       grantedScopes = granted
     }
-
-  private fun dashboardManifestJson(
-    id: String,
-    name: String,
-    key: String,
-  ): String =
-    "{\"id\":\"$id\",\"name\":\"$name\",\"version\":\"0.1.0\"," +
-      "\"baseUrl\":\"${manifestHost.baseUrlFor(key)}\"," +
-      "\"modules\":{\"project-dashboard-page\":" +
-      "[{\"key\":\"home\",\"title\":\"Home\",\"icon\":\"🏠\",\"entry\":\"${manifestHost.pageEntryFor(key)}\"}]}}"
 }

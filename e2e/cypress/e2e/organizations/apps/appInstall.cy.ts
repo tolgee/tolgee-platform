@@ -1,3 +1,4 @@
+import { v2apiFetch } from '../../../common/apiCalls/common';
 import { appsInstallFlowTestData } from '../../../common/apiCalls/testData/testData';
 import { gcy, gcyAdvanced } from '../../../common/shared';
 import {
@@ -11,12 +12,14 @@ import {
 import { E2InstallAppDialog } from '../../../compounds/E2InstallAppDialog';
 
 describe('App install dialog', () => {
+  let organizationId: number;
   let organizationSlug: string;
 
   const dialog = new E2InstallAppDialog();
 
   beforeEach(() => {
     setupOwnedAppsData(appsInstallFlowTestData).then((organization) => {
+      organizationId = organization.id;
       organizationSlug = organization.slug;
     });
   });
@@ -104,6 +107,15 @@ describe('App install dialog', () => {
 
       dialog.getDialog().should('not.exist');
       getInstalledItem('newapp').should('not.exist');
+      assertNotRegistered('newapp');
     });
   });
+
+  const assertNotRegistered = (key: string) =>
+    v2apiFetch(`organizations/${organizationId}/owned-apps`).then((res) => {
+      const apps: { appId: string }[] = res.body?._embedded?.ownedApps ?? [];
+      expect(apps.map((a) => a.appId)).to.not.include(
+        `${TEST_APP_ID_PREFIX}${key}`
+      );
+    });
 });

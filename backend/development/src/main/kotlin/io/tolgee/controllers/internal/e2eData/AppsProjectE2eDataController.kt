@@ -4,14 +4,13 @@ import io.tolgee.controllers.internal.InternalController
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.AppsTestData
 import io.tolgee.model.enums.Scope
-import org.springframework.web.bind.annotation.GetMapping
 
-/** Seeds the project-enablement e2e spec: one install left disabled and one enabled for the project. Kept apart from [AppsE2eDataController]: see ServerAppsLimitGuard. */
+/** Separate from [AppsE2eDataController] because of ServerAppsLimitGuard. */
 @InternalController(["internal/e2e-data/apps-project"])
 class AppsProjectE2eDataController(
-  private val testAppsRemover: E2eTestAppsRemover,
+  testAppsRemover: E2eTestAppsRemover,
   private val seeder: E2eConsumerAppSeeder,
-) : AbstractE2eDataController() {
+) : AbstractAppsE2eDataController(testAppsRemover) {
   override val testData: TestDataBuilder
     get() {
       val data = AppsTestData()
@@ -26,10 +25,4 @@ class AppsProjectE2eDataController(
 
       return data.root
     }
-
-  @GetMapping(value = ["/clean"])
-  override fun cleanup(): Any? {
-    testAppsRemover.removeTestApps()
-    return super.cleanup()
-  }
 }

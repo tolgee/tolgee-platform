@@ -44,10 +44,12 @@ class AppBuilder(
     fun manifestJsonFor(
       appId: String,
       name: String,
+      baseUrl: String = "https://app.example.com",
+      entry: String = "/",
     ): String =
       "{\"id\":\"$appId\",\"name\":\"$name\",\"version\":\"0.1.0\"," +
-        "\"baseUrl\":\"https://app.example.com\"," +
+        "\"baseUrl\":\"$baseUrl\"," +
         "\"modules\":{\"project-dashboard-page\":" +
-        "[{\"key\":\"home\",\"title\":\"Home\",\"icon\":\"🏠\",\"entry\":\"/\"}]}}"
+        "[{\"key\":\"home\",\"title\":\"Home\",\"icon\":\"🏠\",\"entry\":\"$entry\"}]}}"
   }
 }
