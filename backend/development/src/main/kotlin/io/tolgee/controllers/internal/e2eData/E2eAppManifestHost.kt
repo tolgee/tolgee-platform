@@ -3,17 +3,23 @@ package io.tolgee.controllers.internal.e2eData
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import jakarta.annotation.PreDestroy
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * Serves app manifests, lifecycle-delivery responses and a dashboard page over real HTTP, because
- * the backend JVM fetches the manifests itself and the dashboard iframe needs a non-Tolgee origin —
- * both out of `cy.intercept`'s reach.
- */
+/** Real HTTP host for app traffic cy.intercept cannot reach (backend-side fetches, cross-origin iframe). */
 @Component
-class E2eAppManifestHost {
+class E2eAppManifestHost(
+  /**
+   * Fixed and bound on all interfaces, and advertised as `localhost:<port>`, so the same URL works
+   * for the backend inside the dockerized e2e container and for the browser on the host; the port
+   * must stay published in e2e/docker-compose.yml.
+   */
+  @Value("\${tolgee.internal.e2e-app-host-port:8203}")
+  private val port: Int,
+) {
   private class Entry(
     val manifest: String,
     val lifecycleStatus: Int,
@@ -24,11 +30,12 @@ class E2eAppManifestHost {
   )
 
   private val entries = ConcurrentHashMap<String, Entry>()
-  private val initReports = ConcurrentHashMap<String, String>()
+  private val pages = ConcurrentHashMap<String, String>()
+  private val messages = ConcurrentHashMap<String, CopyOnWriteArrayList<String>>()
 
   private val serverDelegate =
     lazy {
-      HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+      HttpServer.create(InetSocketAddress("0.0.0.0", port), 0).apply {
         createContext("/") { exchange -> handle(exchange) }
         start()
       }
@@ -36,7 +43,7 @@ class E2eAppManifestHost {
 
   private val server: HttpServer by serverDelegate
 
-  val host: String get() = "http://127.0.0.1:${server.address.port}"
+  val host: String get() = "http://localhost:${server.address.port}"
 
   fun baseUrlFor(key: String) = "$host/$key"
 
@@ -53,11 +60,19 @@ class E2eAppManifestHost {
     return HostedManifest(manifestUrl = manifestUrlFor(key))
   }
 
-  fun initReportFor(key: String): String? = initReports[key]
+  fun putPage(
+    key: String,
+    html: String,
+  ) {
+    pages[key] = html
+  }
+
+  fun messagesFor(key: String): List<String> = messages[key] ?: emptyList()
 
   fun reset() {
     entries.clear()
-    initReports.clear()
+    pages.clear()
+    messages.clear()
   }
 
   @PreDestroy
@@ -77,8 +92,8 @@ class E2eAppManifestHost {
       when (segments.drop(1).joinToString("/")) {
         "manifest.json" -> respondManifest(exchange, key)
         "tolgee/lifecycle" -> respondLifecycle(exchange, key)
-        "page" -> respond(exchange, 200, DASHBOARD_PAGE_HTML, "text/html")
-        "report" -> recordInitReport(exchange, key)
+        "page" -> respond(exchange, 200, pages[key] ?: DEFAULT_APP_PAGE_HTML, "text/html")
+        "report" -> recordMessage(exchange, key)
         else -> respond(exchange, 404, "not found")
       }
     } finally {
@@ -102,11 +117,13 @@ class E2eAppManifestHost {
     respond(exchange, entry.lifecycleStatus, "{}")
   }
 
-  private fun recordInitReport(
+  private fun recordMessage(
     exchange: HttpExchange,
     key: String,
   ) {
-    initReports[key] = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
+    messages
+      .computeIfAbsent(key) { CopyOnWriteArrayList() }
+      .add(exchange.requestBody.readBytes().toString(Charsets.UTF_8))
     respond(exchange, 200, "{}")
   }
 
@@ -125,12 +142,8 @@ class E2eAppManifestHost {
   companion object {
     const val HOST_PLACEHOLDER = "{{host}}"
 
-    /**
-     * Implements the app side of the iframe protocol (see webapp's useAppIframe): posts
-     * `tolgee-app:ready`, and reports the received `tolgee-app:init` back to this host over HTTP,
-     * where the spec can read it — Cypress cannot look inside a cross-origin iframe.
-     */
-    private val DASHBOARD_PAGE_HTML =
+    // Fallback when a spec supplies no page; the canonical source is e2e/cypress/common/projectApps.ts.
+    private val DEFAULT_APP_PAGE_HTML =
       """
       <!doctype html>
       <html>
@@ -139,16 +152,14 @@ class E2eAppManifestHost {
       <script>
         window.addEventListener('message', (event) => {
           const data = event.data;
-          if (!data || data.type !== 'tolgee-app:init') return;
+          if (!data || typeof data.type !== 'string' || !data.type.startsWith('tolgee-app:')) {
+            return;
+          }
+          const { token, ...rest } = data;
           fetch('report', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tokenPresent: Boolean(data.token),
-              protocolVersion: data.protocolVersion,
-              projectId: data.projectId,
-              organizationId: data.organizationId,
-            }),
+            body: JSON.stringify({ ...rest, tokenPresent: Boolean(token) }),
           });
         });
         window.parent.postMessage({ type: 'tolgee-app:ready' }, '*');

@@ -13,18 +13,12 @@ import tools.jackson.databind.ObjectMapper
 
 @InternalController(["internal/e2e-data/apps"])
 class AppsE2eDataController(
-  private val testAppsRemover: E2eTestAppsRemover,
+  testAppsRemover: E2eTestAppsRemover,
   private val manifestHost: E2eAppManifestHost,
   private val objectMapper: ObjectMapper,
-) : AbstractE2eDataController() {
+) : AbstractAppsE2eDataController(testAppsRemover) {
   override val testData: TestDataBuilder
     get() = AppsTestData().root
-
-  @GetMapping(value = ["/clean"])
-  override fun cleanup(): Any? {
-    testAppsRemover.removeTestApps()
-    return super.cleanup()
-  }
 
   @PutMapping("/manifest-host/{key}")
   fun hostManifest(
@@ -43,16 +37,24 @@ class AppsE2eDataController(
     return ResponseEntity.ok(manifestHost.put(key, request.manifest, request.lifecycleStatus))
   }
 
+  @PutMapping("/manifest-host/{key}/page")
+  fun hostAppPage(
+    @PathVariable key: String,
+    @RequestBody request: HostAppPageRequest,
+  ) {
+    manifestHost.putPage(key, request.html)
+  }
+
+  @GetMapping("/manifest-host/{key}/messages")
+  fun getAppMessages(
+    @PathVariable key: String,
+  ): Map<String, List<String>> {
+    return mapOf("messages" to manifestHost.messagesFor(key))
+  }
+
   @DeleteMapping("/manifest-host")
   fun resetManifestHost() {
     manifestHost.reset()
-  }
-
-  @GetMapping("/manifest-host/{key}/init-report")
-  fun getInitReport(
-    @PathVariable key: String,
-  ): Map<String, String?> {
-    return mapOf("report" to manifestHost.initReportFor(key))
   }
 
   private fun parseAppId(manifest: String): String? {
@@ -66,5 +68,9 @@ class AppsE2eDataController(
   data class HostManifestRequest(
     val manifest: String,
     val lifecycleStatus: Int = 200,
+  )
+
+  data class HostAppPageRequest(
+    val html: String,
   )
 }
