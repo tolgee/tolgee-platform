@@ -18,12 +18,12 @@ describe('getRefreshDelay', () => {
     expect(getRefreshDelay(undefined)).toBe(false);
   });
 
-  it('returns false for an unparsable token', () => {
-    expect(getRefreshDelay('not-a-jwt')).toBe(false);
+  it('falls back to a fixed delay for an unparsable token', () => {
+    expect(getRefreshDelay('not-a-jwt')).toBe(300_000);
   });
 
-  it('returns false when the token carries no exp', () => {
-    expect(getRefreshDelay(tokenWithPayload({ sub: '1' }))).toBe(false);
+  it('falls back to a fixed delay when the token carries no exp', () => {
+    expect(getRefreshDelay(tokenWithPayload({ sub: '1' }))).toBe(300_000);
   });
 
   it('schedules the mint a minute before the exp', () => {
