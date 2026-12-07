@@ -1,3 +1,10 @@
+# [3.254.0](https://github.com/tolgee/tolgee-platform/compare/v3.253.1...v3.254.0) (2026-12-07)
+
+
+### Features
+
+* make the rerun QA checks batch operation available to all users ([#4135](https://github.com/tolgee/tolgee-platform/issues/4135)) ([6a5d552](https://github.com/tolgee/tolgee-platform/commit/6a5d55272fd5f6eab7d94177b62ddf83430b226c)), closes [#3703](https://github.com/tolgee/tolgee-platform/issues/3703)
+
 ## [3.253.1](https://github.com/tolgee/tolgee-platform/compare/v3.253.0...v3.253.1) (2026-12-04)
 
 
