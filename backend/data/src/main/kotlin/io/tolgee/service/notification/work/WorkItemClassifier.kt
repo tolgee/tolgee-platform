@@ -1,0 +1,218 @@
+package io.tolgee.service.notification.work
+
+import io.sentry.Sentry
+import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.enums.TranslationSuggestionState
+import io.tolgee.model.enums.aiReview.AiReviewStatus
+import io.tolgee.model.notifications.NotificationAudience
+import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.WorkReason
+import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
+import io.tolgee.util.Logging
+import io.tolgee.util.getLongOrNull
+import io.tolgee.util.logger
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Component
+import java.sql.ResultSet
+
+@Component
+class WorkItemClassifier(
+  private val jdbcTemplate: JdbcTemplate,
+) : Logging {
+  fun classify(
+    items: List<DueItem>,
+    flags: ProjectFlags,
+  ): List<ClassifiedItem> {
+    if (items.isEmpty()) return emptyList()
+    val states = loadStates(items)
+    return items
+      .mapNotNull { item -> classifySafely(item, states[item.id], flags)?.let { item to it } }
+      .groupBy({ it.second }, { it.first })
+      .map { (work, pending) -> work.toClassifiedItem(pending) }
+  }
+
+  private fun classifySafely(
+    item: DueItem,
+    state: ItemState?,
+    flags: ProjectFlags,
+  ): Work? {
+    try {
+      return classify(item, state, flags)
+    } catch (e: Exception) {
+      logger.error("Cannot classify pending notification item ${item.id}, dropping it", e)
+      Sentry.captureException(e)
+      return null
+    }
+  }
+
+  private fun classify(
+    item: DueItem,
+    state: ItemState?,
+    flags: ProjectFlags,
+  ): Work? {
+    if (state == null || !state.keyExists) return null
+    return when (item.type) {
+      NotificationType.NEW_KEYS.name ->
+        Work(
+          type = NotificationType.NEW_KEYS,
+          itemId = item.keyId,
+          keyId = item.keyId,
+          languageId = KEY_LEVEL_LANGUAGE_ID,
+          audience = NotificationAudience.EDIT,
+          reason = null,
+        )
+      NotificationType.TRANSLATIONS_TO_CHECK.name -> classifyTranslation(item, state, flags)
+      NotificationType.SUGGESTIONS.name -> classifySuggestion(item, state)
+      else -> null
+    }
+  }
+
+  private fun classifyTranslation(
+    item: DueItem,
+    state: ItemState,
+    flags: ProjectFlags,
+  ): Work? {
+    val languageId = state.languageId ?: return null
+    if (!state.languageExists) return null
+    if (state.text.isNullOrEmpty()) return clearedAsNewKey(item, languageId)
+    if (state.aiReviewStatus == AiReviewStatus.APPROVED && state.translationState == TranslationState.REVIEWED) {
+      return null
+    }
+    val reason = reason(state, languageId, flags) ?: return null
+    return Work(
+      NotificationType.TRANSLATIONS_TO_CHECK,
+      item.itemId,
+      item.keyId,
+      languageId,
+      audienceOf(reason),
+      reason,
+    )
+  }
+
+  private fun clearedAsNewKey(
+    item: DueItem,
+    languageId: Long,
+  ): Work? {
+    if (!item.cleared) return null
+    return Work(NotificationType.NEW_KEYS, item.keyId, item.keyId, languageId, NotificationAudience.EDIT, null)
+  }
+
+  private fun reason(
+    state: ItemState,
+    languageId: Long,
+    flags: ProjectFlags,
+  ): WorkReason? {
+    if (state.outdated) return WorkReason.OUTDATED
+    if (state.openQaIssue && flags.isQaOn(languageId)) return WorkReason.QA_ISSUE
+    if (state.aiReviewStatus in LOW_SCORE_STATUSES) return WorkReason.LOW_SCORE
+    if (state.translationState == TranslationState.TRANSLATED && flags.usesReviews) return WorkReason.NOT_REVIEWED
+    return null
+  }
+
+  private fun audienceOf(reason: WorkReason): NotificationAudience =
+    when (reason) {
+      WorkReason.NOT_REVIEWED -> NotificationAudience.REVIEW
+      WorkReason.OUTDATED, WorkReason.QA_ISSUE, WorkReason.LOW_SCORE -> NotificationAudience.EDIT
+    }
+
+  private fun classifySuggestion(
+    item: DueItem,
+    state: ItemState,
+  ): Work? {
+    val languageId = state.languageId ?: return null
+    if (!state.languageExists || state.suggestionState != TranslationSuggestionState.ACTIVE) return null
+    return Work(NotificationType.SUGGESTIONS, item.itemId, item.keyId, languageId, NotificationAudience.ACCEPT, null)
+  }
+
+  private fun loadStates(items: List<DueItem>): Map<Long, ItemState> =
+    jdbcTemplate
+      .query(
+        """
+        select i.pending_id,
+          k.id is not null and k.deleted_at is null
+            and (k.branch_id is null or (b.is_default and b.deleted_at is null)) as key_exists,
+          coalesce(t.language_id, s.language_id) as language_id,
+          l.id is not null and l.deleted_at is null as language_exists,
+          t.text, t.state, coalesce(t.outdated, false) as outdated, r.status as ai_review_status,
+          exists (
+            select 1 from translation_qa_issue q where q.translation_id = t.id and q.state = 'OPEN'
+          ) as open_qa_issue,
+          s.state as suggestion_state
+        from unnest(?::bigint[], ?::text[], ?::bigint[], ?::bigint[]) as i(pending_id, type, item_id, key_id)
+        left join key k on k.id = i.key_id
+        left join branch b on b.id = k.branch_id
+        left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
+        left join translation_ai_review r on r.translation_id = t.id
+        left join translation_suggestion s on i.type = 'SUGGESTIONS' and s.id = i.item_id
+        left join language l on l.id = coalesce(t.language_id, s.language_id)
+        """,
+        { rs, _ -> rs.getLong("pending_id") to toItemState(rs) },
+        items.map { it.id }.toTypedArray(),
+        items.map { it.type }.toTypedArray(),
+        items.map { it.itemId }.toTypedArray(),
+        items.map { it.keyId }.toTypedArray(),
+      ).toMap()
+
+  private fun toItemState(rs: ResultSet) =
+    ItemState(
+      keyExists = rs.getBoolean("key_exists"),
+      languageId = rs.getLongOrNull("language_id"),
+      languageExists = rs.getBoolean("language_exists"),
+      text = rs.getString("text"),
+      translationState = (rs.getObject("state") as Int?)?.let { TranslationState.entries[it] },
+      outdated = rs.getBoolean("outdated"),
+      aiReviewStatus = rs.getString("ai_review_status")?.let { AiReviewStatus.valueOf(it) },
+      openQaIssue = rs.getBoolean("open_qa_issue"),
+      suggestionState = rs.getString("suggestion_state")?.let { TranslationSuggestionState.valueOf(it) },
+    )
+
+  private class ItemState(
+    val keyExists: Boolean,
+    val languageId: Long?,
+    val languageExists: Boolean,
+    val text: String?,
+    val translationState: TranslationState?,
+    val outdated: Boolean,
+    val aiReviewStatus: AiReviewStatus?,
+    val openQaIssue: Boolean,
+    val suggestionState: TranslationSuggestionState?,
+  )
+
+  private data class Work(
+    val type: NotificationType,
+    val itemId: Long,
+    val keyId: Long,
+    val languageId: Long,
+    val audience: NotificationAudience,
+    val reason: WorkReason?,
+  ) {
+    fun toClassifiedItem(pending: List<DueItem>) =
+      ClassifiedItem(
+        pendingIds = pending.map { it.id },
+        type = type,
+        itemId = itemId,
+        keyId = keyId,
+        languageId = languageId,
+        audience = audience,
+        reason = reason,
+        authorIds = pending.filter { it.systemActor == null }.mapNotNull { it.authorId }.toSet(),
+        hasSystemActor = pending.any { it.systemActor != null },
+      )
+  }
+
+  companion object {
+    private val LOW_SCORE_STATUSES = setOf(AiReviewStatus.BELOW_THRESHOLD, AiReviewStatus.SCORE_ONLY_FAIL)
+  }
+}
+
+data class ClassifiedItem(
+  val pendingIds: List<Long>,
+  val type: NotificationType,
+  val itemId: Long,
+  val keyId: Long,
+  val languageId: Long,
+  val audience: NotificationAudience,
+  val reason: WorkReason?,
+  val authorIds: Set<Long>,
+  val hasSystemActor: Boolean,
+)

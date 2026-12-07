@@ -5165,7 +5165,10 @@ export interface components {
         | "MFA_ENABLED"
         | "MFA_DISABLED"
         | "PASSKEY_ADDED"
-        | "PASSWORD_CHANGED";
+        | "PASSWORD_CHANGED"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS";
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -5190,7 +5193,12 @@ export interface components {
        * @example TASKS
        * @enum {string}
        */
-      group: "ACCOUNT_SECURITY" | "TASKS";
+      group:
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS";
     };
     NotificationsMarkSeenRequest: {
       /**

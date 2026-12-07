@@ -184,11 +184,12 @@ export const NotificationsPopup: React.FC<
         </StyledHeaderItem>
         {notifications?.map((notification, i) => {
           const Component = notificationComponents[notification.type];
+          if (!Component) {
+            return null;
+          }
 
           return (
-            Boolean(Component) && (
-              <Component notification={notification} key={notification.id} />
-            )
+            <Component notification={notification} key={notification.id} />
           );
         })}
         {notifications?.length === 0 && (

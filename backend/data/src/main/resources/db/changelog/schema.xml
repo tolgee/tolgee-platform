@@ -6831,4 +6831,20 @@
             </sql>
         </rollback>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-review-day">
+        <createTable tableName="notification_review_day">
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_review_day_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="day" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="count" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="notification_review_day" columnNames="project_id, day"
+                       constraintName="notification_review_day_pk"/>
+    </changeSet>
 </databaseChangeLog>

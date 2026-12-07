@@ -183,6 +183,18 @@ class NotificationPendingRepository(
         from items i
         join activity_revision ar on ar.id = :revisionId
         returning 1
+      ),
+      review_days as (
+        insert into notification_review_day (project_id, day, count)
+        select :projectId, cast(ar.timestamp as date), r.count
+        from (
+          select count(*) as count from kept k
+          where k.entity_class = 'Translation' and k.modifications -> 'state' ->> 'new' = 'REVIEWED'
+        ) r
+        join activity_revision ar on ar.id = :revisionId and ar.system_actor is null
+        where r.count > 0
+        on conflict (project_id, day) do update set count = notification_review_day.count + excluded.count
+        returning 1
       )
       select
         (select count(*) from page) as row_count,
@@ -208,6 +220,17 @@ class NotificationPendingRepository(
         lastEntityId = rs.getLongOrNull("last_id"),
       )
     }!!
+
+  fun countReviewsSince(
+    projectId: Long,
+    since: Date,
+  ): Int =
+    jdbcTemplate.queryForObject(
+      "select coalesce(sum(count), 0) from notification_review_day where project_id = ? and day >= ?",
+      Int::class.java,
+      projectId,
+      java.sql.Date(since.time),
+    )!!
 
   fun updateCursor(
     revisionId: Long,
@@ -269,6 +292,7 @@ class NotificationPendingRepository(
     jdbcTemplate.query(
       """
       select i.id, i.type, i.item_id, i.key_id, i.language_id, i.created_at, i.flag_wait_since,
+        i.cleared, i.author_id, i.system_actor,
         coalesce(t.qa_checks_stale, false) as qa_stale,
         exists (
           select 1 from translation_ai_review r
@@ -292,6 +316,9 @@ class NotificationPendingRepository(
           flagWaitSince = rs.getTimestamp("flag_wait_since")?.let { Date(it.time) },
           qaStale = rs.getBoolean("qa_stale"),
           aiReviewPending = rs.getBoolean("ai_review_pending"),
+          cleared = rs.getBoolean("cleared"),
+          authorId = rs.getLongOrNull("author_id"),
+          systemActor = rs.getString("system_actor"),
         )
       },
       projectId,
@@ -392,6 +419,9 @@ class NotificationPendingRepository(
     val flagWaitSince: Date?,
     val qaStale: Boolean,
     val aiReviewPending: Boolean,
+    val cleared: Boolean,
+    val authorId: Long?,
+    val systemActor: String?,
   )
 
   data class FlagWait(

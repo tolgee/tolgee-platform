@@ -9,9 +9,11 @@ import { components } from 'tg.service/apiSchema.generated';
 import { NotificationItemProps } from 'tg.component/layout/Notifications/NotificationItem';
 import React from 'react';
 
-type NotificationsComponentMap = Record<
-  components['schemas']['NotificationModel']['type'],
-  React.FC<React.PropsWithChildren<NotificationItemProps>>
+type NotificationsComponentMap = Partial<
+  Record<
+    components['schemas']['NotificationModel']['type'],
+    React.FC<React.PropsWithChildren<NotificationItemProps>>
+  >
 >;
 
 export const notificationComponents: NotificationsComponentMap = {
