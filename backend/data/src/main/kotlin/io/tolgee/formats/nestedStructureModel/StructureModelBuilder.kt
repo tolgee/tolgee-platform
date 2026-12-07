@@ -17,6 +17,8 @@ class StructureModelBuilder(
   private var structureDelimiter: Char?,
   private var supportArrays: Boolean,
   private val rootKeyIsLanguageTag: Boolean = false,
+  /** An array item stays at the index its key names, with null where an item is missing. */
+  private val keepArrayPositions: Boolean = false,
 ) {
   private var model: StructuredModelItem? = null
 
@@ -34,16 +36,21 @@ class StructureModelBuilder(
           }
         }
 
-      is ArrayStructuredModelItem ->
-        mutableListOf<Any?>().also { theList ->
-          this.entries.sortedBy { it.key }.forEach {
-            theList.add(it.value.toMapOrList())
-          }
-        }
+      is ArrayStructuredModelItem -> this.toList()
 
       is ValueStructuredModelItem -> this.value
       else -> throw IllegalStateException("Uknown model type")
     }
+  }
+
+  private fun ArrayStructuredModelItem.toList(): List<Any?> {
+    val items = entries.sortedBy { it.key }
+    val packed = items.map { it.value.toMapOrList() }
+    val length = (items.lastOrNull()?.key ?: -1) + 1
+    if (!keepArrayPositions || length - items.size > MAX_ARRAY_GAPS) return packed
+    val positioned = arrayOfNulls<Any?>(length)
+    items.forEachIndexed { order, item -> positioned[item.key] = packed[order] }
+    return positioned.toList()
   }
 
   fun addValue(
@@ -343,5 +350,10 @@ class StructureModelBuilder(
       (node.parent as MutableMap<String, Any>).put(it, replacingObjectItem)
       return
     }
+  }
+
+  companion object {
+    /** A key like `a[2000000000]` must not make the export allocate a list of that length. */
+    private const val MAX_ARRAY_GAPS = 1000
   }
 }

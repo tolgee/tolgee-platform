@@ -27,9 +27,14 @@ class ExportService(
   private val objectMapper: ObjectMapper,
   private val branchService: BranchService,
 ) : Logging {
+  /**
+   * @param keepArrayPositions see [io.tolgee.formats.nestedStructureModel.StructureModelBuilder].
+   * Only JSON exports support it.
+   */
   fun export(
     projectId: Long,
     exportParams: IExportParams,
+    keepArrayPositions: Boolean = false,
   ): Map<String, InputStream> {
     traceLogExportInfo(exportParams, projectId)
     validateBranch(projectId, exportParams)
@@ -51,6 +56,7 @@ class ExportService(
           baseTranslationsProvider = baseTranslationsProvider,
           baseLanguage,
           projectIcuPlaceholdersSupport = project.icuPlaceholders,
+          keepArrayPositions = keepArrayPositions,
         ).produceFiles()
         .also {
           publishBusinessEvent(projectId)
