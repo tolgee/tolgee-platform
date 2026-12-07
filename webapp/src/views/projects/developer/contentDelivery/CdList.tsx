@@ -122,10 +122,18 @@ export const CdList = () => {
                 <T keyName="global_empty_list_message" />
               </Box>
             ) : (
-              <EmptyListPermissionBanner
-                organizationId={project.organizationOwner?.id}
-                managedBy="project"
-              />
+              <>
+                <EmptyListPermissionBanner
+                  organizationId={project.organizationOwner?.id}
+                  managedBy="project"
+                />
+                <Box display="flex" justifyContent="center">
+                  <T
+                    keyName="content_delivery_empty_message"
+                    defaultValue="No content delivery yet."
+                  />
+                </Box>
+              </>
             )
           }
         />
