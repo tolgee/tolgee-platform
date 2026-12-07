@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate
   properties = [
     "tolgee.batch.concurrency=1",
     "tolgee.notifications.run-budget-single-slot-in-ms=0",
-    "tolgee.notifications.page-size=1",
+    "tolgee.notifications.page-size=2",
   ],
 )
 class NotificationWorkSingleSlotTest : ProjectAuthControllerTest("/v2/projects/") {

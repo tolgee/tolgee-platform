@@ -5,7 +5,10 @@ import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.LanguageBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.model.batch.BatchJobStatus
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.SuggestionsMode
 
 class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var german: LanguageBuilder
@@ -13,6 +16,8 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var cartTotal: KeyBuilder
   lateinit var cartEmpty: KeyBuilder
   lateinit var cartPay: KeyBuilder
+  lateinit var mainBranch: Branch
+  lateinit var featureBranch: Branch
   val anna get() = user
   val tom: UserAccountBuilder = root.addUserAccount { username = "tom" }
   val eva: UserAccountBuilder = root.addUserAccount { username = "eva" }
@@ -75,5 +80,35 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
       hidden = true
       author = null
     }
+  }
+
+  fun enableSuggestions() {
+    project.suggestionsMode = SuggestionsMode.ENABLED
+  }
+
+  fun addBranches() {
+    project.useBranching = true
+    mainBranch = addBranchWithKey("main", isDefault = true, keyName = "main.key")
+    featureBranch = addBranchWithKey("feature", isDefault = false, keyName = "feature.key")
+  }
+
+  private fun addBranchWithKey(
+    branchName: String,
+    isDefault: Boolean,
+    keyName: String,
+  ): Branch {
+    val branch =
+      projectBuilder
+        .addBranch {
+          name = branchName
+          project = this@WorkNotificationsTestData.project
+          this.isDefault = isDefault
+        }.self
+    projectBuilder
+      .addKey {
+        name = keyName
+        this.branch = branch
+      }.build { addTranslation("de", "Text") }
+    return branch
   }
 }

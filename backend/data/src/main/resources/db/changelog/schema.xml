@@ -6770,4 +6770,65 @@
             </sql>
         </rollback>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item">
+        <createTable tableName="notification_pending_item">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cleared" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="author_id" type="BIGINT"/>
+            <column name="system_actor" type="VARCHAR(64)"/>
+            <column name="waiting_for_job_id" type="BIGINT"/>
+            <column name="recheck_after" type="TIMESTAMP"/>
+            <column name="flag_wait_since" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql dbms="postgresql">
+            CREATE INDEX notification_pending_item_recheck
+                ON notification_pending_item (project_id, recheck_after) WHERE recheck_after IS NOT NULL;
+            CREATE INDEX notification_pending_item_waiting_job
+                ON notification_pending_item (project_id, waiting_for_job_id) WHERE waiting_for_job_id IS NOT NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="notification_pending_item"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item-autovacuum">
+        <comment>
+            Rows here live only minutes, or hours while they wait for automatic work, so the
+            table gets many dead rows. Postgres defaults (scale_factor 0.2, threshold 50) vacuum
+            only after 20% of the table is dead. With 5% and 1000 dead rows, scans walk over
+            fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

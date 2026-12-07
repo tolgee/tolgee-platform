@@ -1,0 +1,268 @@
+package io.tolgee.service.notification.work
+
+import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
+import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
+import io.tolgee.fixtures.AuthorizedRequestFactory
+import io.tolgee.fixtures.andIsCreated
+import io.tolgee.fixtures.andIsOk
+import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.mock.web.MockPart
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+import tools.jackson.module.kotlin.jacksonObjectMapper
+
+class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
+  private lateinit var testData: WorkNotificationsTestData
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var runner: NotificationWorkRunner
+
+  private val notificationsProperties get() = tolgeeProperties.notifications
+
+  private var originalPageSize = 0
+  private var originalBudget = 0L
+
+  @BeforeEach
+  fun setup() {
+    originalPageSize = notificationsProperties.pageSize
+    originalBudget = notificationsProperties.runBudgetInMs
+    testData = WorkNotificationsTestData()
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.anna
+    projectSupplier = { testData.project }
+  }
+
+  @AfterEach
+  fun cleanup() {
+    notificationsProperties.pageSize = originalPageSize
+    notificationsProperties.runBudgetInMs = originalBudget
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `created key`() {
+    createKeyWithTranslations("new.key", mapOf("en" to "New"))
+    processPending()
+
+    val keyId = keyService.get(testData.project.id, "new.key", null).id
+    items().assert.contains(Item("NEW_KEYS", keyId, keyId, 0, false, testData.anna.id))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `restored key`() {
+    val keyId = testData.cartEmpty.self.id
+    performProjectAuthDelete("keys/$keyId").andIsOk
+    performProjectAuthPut("keys/trash/$keyId/restore").andIsOk
+    processPending()
+
+    items().assert.containsExactly(Item("NEW_KEYS", keyId, keyId, 0, false, testData.anna.id))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation text changed`() {
+    setText("de", "Gesamt")
+    processPending()
+
+    items().assert.containsExactly(translationItem("de", cleared = false))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation state changed`() {
+    val translationId = translationId("de")
+    performProjectAuthPut("translations/$translationId/set-state/REVIEWED").andIsOk
+    processPending()
+
+    items().assert.containsExactly(translationItem("de", cleared = false))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation outdated changed`() {
+    setText("en", "Sum")
+    processPending()
+
+    items().assert.contains(translationItem("de", cleared = false), translationItem("fr", cleared = false))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an imported base text change makes the other translations items`() {
+    importJson("en.json", mapOf("cart.total" to "Sum"), mapOf("forceMode" to "OVERRIDE")).andIsOk
+    processPending()
+
+    items().assert.contains(translationItem("de", cleared = false), translationItem("fr", cleared = false))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation cleared`() {
+    setText("de", "")
+    processPending()
+
+    items().assert.containsExactly(translationItem("de", cleared = true))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a deleted translation creates no item`() {
+    val keyId = testData.cartEmpty.self.id
+    performProjectAuthDelete("keys/$keyId").andIsOk
+    performProjectAuthDelete("keys/trash/$keyId").andIsOk
+    deletedTranslationRows().assert.isGreaterThan(0)
+    processPending()
+
+    items().assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a revision bigger than a page`() {
+    notificationsProperties.pageSize = 2
+    createKeyWithTranslations("big.key", mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand"))
+    processPending()
+
+    items().assert.hasSize(4)
+    pendingRevisionCount().assert.isEqualTo(0)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a budget stop continues from the cursor`() {
+    notificationsProperties.pageSize = 2
+    notificationsProperties.runBudgetInMs = 0
+    createKeyWithTranslations("big.key", mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand"))
+
+    processPending()
+    items().size.assert.isBetween(1, 3)
+    cursorEntityIds().single().assert.isNotNull()
+
+    repeat(5) { processPending() }
+    items().assert.hasSize(4)
+    items().toSet().assert.hasSize(4)
+    pendingRevisionCount().assert.isEqualTo(0)
+  }
+
+  data class Item(
+    val type: String,
+    val itemId: Long,
+    val keyId: Long,
+    val languageId: Long,
+    val cleared: Boolean,
+    val authorId: Long?,
+  )
+
+  private fun translationItem(
+    languageTag: String,
+    cleared: Boolean,
+  ): Item {
+    val language = testData.projectBuilder.getLanguageByTag(languageTag)!!.self
+    return Item(
+      "TRANSLATIONS_TO_CHECK",
+      translationId(languageTag),
+      testData.cartTotal.self.id,
+      language.id,
+      cleared,
+      testData.anna.id,
+    )
+  }
+
+  private fun translationId(languageTag: String): Long =
+    jdbcTemplate.queryForObject(
+      "select t.id from translation t join language l on l.id = t.language_id where t.key_id = ? and l.tag = ?",
+      Long::class.java,
+      testData.cartTotal.self.id,
+      languageTag,
+    )!!
+
+  private fun createKeyWithTranslations(
+    name: String,
+    translations: Map<String, String>,
+  ) {
+    performProjectAuthPost("keys", mapOf("name" to name, "translations" to translations)).andIsCreated
+  }
+
+  private fun setText(
+    languageTag: String,
+    text: String,
+  ) {
+    performProjectAuthPut(
+      "translations",
+      SetTranslationsWithKeyDto(key = "cart.total", translations = mapOf(languageTag to text)),
+    ).andIsOk
+  }
+
+  private fun importJson(
+    fileName: String,
+    content: Map<String, Any?>,
+    params: Map<String, Any?>,
+  ): ResultActions {
+    val mapper = jacksonObjectMapper()
+    val builder = MockMvcRequestBuilders.multipart("/v2/projects/${testData.project.id}/single-step-import")
+    builder.file(MockMultipartFile("files", fileName, "application/json", mapper.writeValueAsBytes(content)))
+    builder.part(MockPart("params", mapper.writeValueAsBytes(params)))
+    return mvc.perform(AuthorizedRequestFactory.addToken(builder))
+  }
+
+  private fun processPending() {
+    executeInNewTransaction { runner.run(testData.project.id) }
+  }
+
+  private fun items(): List<Item> =
+    jdbcTemplate.query(
+      """
+      select type, item_id, key_id, language_id, cleared, author_id
+      from notification_pending_item where project_id = ? order by id
+      """,
+      { rs, _ ->
+        Item(
+          rs.getString("type"),
+          rs.getLong("item_id"),
+          rs.getLong("key_id"),
+          rs.getLong("language_id"),
+          rs.getBoolean("cleared"),
+          rs.getObject("author_id") as Long?,
+        )
+      },
+      testData.project.id,
+    )
+
+  private fun pendingRevisionCount(): Int =
+    jdbcTemplate.queryForObject(
+      "select count(*) from notification_pending_revision where project_id = ?",
+      Int::class.java,
+      testData.project.id,
+    )!!
+
+  private fun cursorEntityIds(): List<Long?> =
+    jdbcTemplate.queryForList(
+      "select cursor_entity_id from notification_pending_revision where project_id = ?",
+      Long::class.java,
+      testData.project.id,
+    )
+
+  private fun deletedTranslationRows(): Int =
+    jdbcTemplate.queryForObject(
+      """
+      select count(*) from activity_modified_entity me
+      join activity_revision ar on ar.id = me.activity_revision_id
+      where ar.project_id = ? and me.entity_class = 'Translation' and me.revision_type = 2
+      """,
+      Int::class.java,
+      testData.project.id,
+    )!!
+}
