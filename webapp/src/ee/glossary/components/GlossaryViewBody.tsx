@@ -22,11 +22,17 @@ export const GlossaryViewBody: React.VFC<Props> = ({ onSearch, search }) => {
   const [selectedLanguages, setSelectedLanguages] =
     useSelectedGlossaryLanguages();
 
-  const { terms, total, loading, onFetchNextPageHint, getAllTermsIds } =
-    useGlossaryTerms({
-      search,
-      languageTags: selectedLanguages,
-    });
+  const {
+    terms,
+    total,
+    loading,
+    fetching,
+    onFetchNextPageHint,
+    getAllTermsIds,
+  } = useGlossaryTerms({
+    search,
+    languageTags: selectedLanguages,
+  });
 
   const selectionService = useSelectionService<number>({
     totalCount: total,
@@ -65,6 +71,7 @@ export const GlossaryViewBody: React.VFC<Props> = ({ onSearch, search }) => {
       <GlossaryTermsList
         terms={terms}
         loading={loading}
+        fetching={fetching}
         total={total}
         selectedLanguages={selectedLanguages}
         selectionService={selectionService}

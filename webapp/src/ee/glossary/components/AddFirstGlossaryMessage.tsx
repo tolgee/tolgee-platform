@@ -16,14 +16,16 @@ export const AddFirstGlossaryMessage: React.VFC<
       title={{
         keyName: 'glossaries_list_empty_title',
       }}
-      message={{
-        keyName: 'glossaries_list_empty_message',
-        params: {
-          bestPractice: (
-            <Link href="https://docs.tolgee.io/platform/glossaries/managing_glossaries" />
-          ),
-        },
-      }}
+      message={
+        onCreateClick && {
+          keyName: 'glossaries_list_empty_message',
+          params: {
+            bestPractice: (
+              <Link href="https://docs.tolgee.io/platform/glossaries/managing_glossaries" />
+            ),
+          },
+        }
+      }
       image={<EmptyImage />}
       imageHeight={height}
       button={{

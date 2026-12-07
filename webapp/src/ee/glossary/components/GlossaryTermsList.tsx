@@ -33,6 +33,7 @@ const StyleTermsCount = styled('div')`
 type Props = {
   terms: SimpleGlossaryTermWithTranslationsModel[];
   loading: boolean;
+  fetching: boolean;
   total?: number;
   selectedLanguages?: string[];
   selectionService: SelectionService<number>;
@@ -47,6 +48,7 @@ type Props = {
 export const GlossaryTermsList = ({
   terms,
   loading,
+  fetching,
   total,
   selectedLanguages,
   selectionService,
@@ -136,9 +138,11 @@ export const GlossaryTermsList = ({
       );
     }
 
+    const loadedEmpty = total === 0 && !fetching;
+
     return (
       <ListContainer data-cy="translations-view-table">
-        {!onCreateTerm && total === 0 && (
+        {!onCreateTerm && loadedEmpty && (
           <EmptyListPermissionBanner
             organizationId={glossary.organizationOwner.id}
             managedBy="organization"

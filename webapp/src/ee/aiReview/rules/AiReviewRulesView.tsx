@@ -193,24 +193,24 @@ export const AiReviewRulesView = () => {
                   {t('ai_review_rules_empty_message', 'No AI review rules yet')}
                 </Typography>
                 {canEdit && (
-                  <Typography color={theme.palette.text.secondary}>
-                    {t(
-                      'ai_review_rules_empty_description',
-                      'Create a rule to let the AI review new translations for you.'
-                    )}
-                  </Typography>
-                )}
-                {canEdit && (
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    startIcon={<Plus width={19} height={19} />}
-                    onClick={() => setCreateOpen(true)}
-                    disabled={!project.useAiReview}
-                    data-cy="ai-review-add-rule-button"
-                  >
-                    {t('ai_review_add_rule', 'Add rule')}
-                  </Button>
+                  <>
+                    <Typography color={theme.palette.text.secondary}>
+                      {t(
+                        'ai_review_rules_empty_description',
+                        'Create a rule to let the AI review new translations for you.'
+                      )}
+                    </Typography>
+                    <Button
+                      color="primary"
+                      variant="contained"
+                      startIcon={<Plus width={19} height={19} />}
+                      onClick={() => setCreateOpen(true)}
+                      disabled={!project.useAiReview}
+                      data-cy="ai-review-add-rule-button"
+                    >
+                      {t('ai_review_add_rule', 'Add rule')}
+                    </Button>
+                  </>
                 )}
               </Box>
             </EmptyState>
