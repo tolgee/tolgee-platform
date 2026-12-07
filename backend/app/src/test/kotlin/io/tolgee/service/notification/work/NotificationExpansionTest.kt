@@ -26,7 +26,10 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var jdbcTemplate: JdbcTemplate
 
   @Autowired
-  lateinit var runner: NotificationWorkRunner
+  lateinit var expander: NotificationRevisionExpander
+
+  @Autowired
+  lateinit var notificationPendingRepository: NotificationPendingRepository
 
   private val notificationsProperties get() = tolgeeProperties.notifications
 
@@ -219,7 +222,16 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   private fun processPending() {
-    executeInNewTransaction { runner.run(testData.project.id) }
+    executeInNewTransaction {
+      notificationPendingRepository
+        .findPendingRevisions(testData.project.id, 100)
+        .forEach {
+          expander.expandRevisionWithinBudget(
+            it,
+            NotificationWorkBudget(System.nanoTime(), notificationsProperties.runBudgetInMs),
+          )
+        }
+    }
   }
 
   private fun items(): List<Item> =

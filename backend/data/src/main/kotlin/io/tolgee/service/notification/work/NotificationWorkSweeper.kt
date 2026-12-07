@@ -39,9 +39,12 @@ class NotificationWorkSweeper(
   @Volatile
   var oldestPendingRevisionAt: Date? = null
 
+  @Volatile
+  var mostOverdueRecheckAt: Date? = null
+
   @PostConstruct
   fun registerMetrics() {
-    metrics.registerNotificationBacklog(::oldestPendingAgeSeconds)
+    metrics.registerNotificationBacklog({ ageSeconds(oldestPendingRevisionAt) }, { ageSeconds(mostOverdueRecheckAt) })
   }
 
   @EventListener(ApplicationReadyEvent::class)
@@ -65,10 +68,16 @@ class NotificationWorkSweeper(
     oldestPendingRevisionAt = times.minOfOrNull { it.oldest }
     warnWhenBacklogIsOld(times, now)
 
-    val blocked = notificationPendingRepository.findBlockedProjectIds(projectIds, failedAfter(now))
-    times
-      .filter { it.projectId !in blocked && isDue(it, now) }
-      .forEach { startJob(it.projectId) }
+    val rechecks = notificationPendingRepository.findEarliestRechecks()
+    val overdue = rechecks.filter { !it.earliest.after(now) }
+    mostOverdueRecheckAt = overdue.minOfOrNull { it.earliest }
+
+    val dueProjectIds =
+      times.filter { isDue(it, now) }.map { it.projectId }.toSet() +
+        overdue.map { it.projectId } +
+        notificationPendingRepository.findProjectIdsWithEndedJobWaits()
+    val blocked = notificationPendingRepository.findBlockedProjectIds(dueProjectIds.toList(), failedAfter(now))
+    (dueProjectIds - blocked).forEach { startJob(it) }
   }
 
   private fun isDue(
@@ -103,9 +112,9 @@ class NotificationWorkSweeper(
 
   private fun failedAfter(now: Date) = Date(now.time - notificationsProperties.failureBackoffInMs)
 
-  private fun oldestPendingAgeSeconds(): Double {
-    val oldest = oldestPendingRevisionAt ?: return 0.0
-    return (currentDateProvider.date.time - oldest.time) / 1000.0
+  private fun ageSeconds(since: Date?): Double {
+    if (since == null) return 0.0
+    return (currentDateProvider.date.time - since.time) / 1000.0
   }
 
   companion object {

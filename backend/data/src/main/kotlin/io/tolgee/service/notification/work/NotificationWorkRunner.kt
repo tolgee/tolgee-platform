@@ -17,6 +17,7 @@ class NotificationWorkRunner(
   private val entityManager: EntityManager,
   private val notificationPendingRepository: NotificationPendingRepository,
   private val expander: NotificationRevisionExpander,
+  private val dueItems: NotificationDueItems,
   private val notificationsProperties: NotificationsProperties,
   private val batchProperties: BatchProperties,
 ) : Logging {
@@ -27,14 +28,20 @@ class NotificationWorkRunner(
   fun run(projectId: Long) {
     if (!tryLockProject(projectId)) return
     val budget = NotificationWorkBudget(System.nanoTime(), budgetLimitMs())
-    var started = false
+    if (!expandPendingRevisionsWithinBudget(projectId, budget)) return
+    dueItems.process(projectId, budget)
+  }
+
+  private fun expandPendingRevisionsWithinBudget(
+    projectId: Long,
+    budget: NotificationWorkBudget,
+  ): Boolean {
     while (true) {
       val page = notificationPendingRepository.findPendingRevisions(projectId, notificationsProperties.pageSize)
-      if (page.isEmpty()) return
+      if (page.isEmpty()) return true
       page.forEach { revision ->
-        if (started && budget.isUsedUp()) return
-        started = true
-        if (!expandSafely(revision, budget)) return
+        if (!budget.tryStartUnit()) return false
+        if (!expandSafely(revision, budget)) return false
       }
     }
   }
