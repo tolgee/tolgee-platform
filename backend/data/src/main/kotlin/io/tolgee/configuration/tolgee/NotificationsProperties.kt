@@ -1,0 +1,34 @@
+package io.tolgee.configuration.tolgee
+
+import io.tolgee.configuration.annotations.DocProperty
+
+@DocProperty(
+  prefix = "tolgee.notifications",
+  description = "Configuration of work notifications.",
+  displayName = "Notifications",
+)
+class NotificationsProperties {
+  @DocProperty(description = "Whether the sweeper that starts notification work runs on this instance.")
+  var sweeperEnabled: Boolean = true
+
+  @DocProperty(description = "How often the sweeper looks for projects with new changes.")
+  var sweeperIntervalInMs: Long = 20_000
+
+  @DocProperty(description = "How long a project must have no new changes before its changes are processed.")
+  var quietTimeInMs: Long = 30_000
+
+  @DocProperty(description = "The longest time a change waits before it is processed, even when changes keep coming.")
+  var maxWaitInMs: Long = 120_000
+
+  @DocProperty(description = "How long one notification work run may take.")
+  var runBudgetInMs: Long = 10_000
+
+  @DocProperty(description = "How long one notification work run may take when tolgee.batch.concurrency is 1.")
+  var runBudgetSingleSlotInMs: Long = 2_000
+
+  @DocProperty(description = "How long the sweeper waits before it starts a project's work again after a failed run.")
+  var failureBackoffInMs: Long = 600_000
+
+  @DocProperty(description = "How many pending changes one run reads at once.")
+  var pageSize: Int = 500
+}

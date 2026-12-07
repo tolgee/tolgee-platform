@@ -1996,6 +1996,7 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
         | "NO_OP";
       /**
        * Format: int64
@@ -4455,6 +4456,7 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
         | "NO_OP";
     };
     JsonNode: {
