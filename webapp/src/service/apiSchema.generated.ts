@@ -4280,6 +4280,11 @@ export interface components {
        * @description When Tolgee pushes this branch by itself, or null when no push is planned
        */
       nextPushAt?: number;
+      /**
+       * Format: int32
+       * @description How many strings the pull request changes or adds, counted at the last push
+       */
+      pullRequestChanges: number;
       /** Format: int32 */
       pullRequestNumber?: number;
       pullRequestUrl?: string;

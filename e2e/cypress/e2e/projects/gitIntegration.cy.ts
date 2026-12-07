@@ -136,7 +136,7 @@ describe('Git integration, preview', () => {
   it('pushes from the preview', () => {
     const card = view.repositoryCard('tolgee/app');
     card.openPreview().shouldHaveFile('i18n/en.json').push();
-    card.shouldHaveStatus('pull-request');
+    card.shouldHaveStatus('pull-request').shouldHavePullRequestChanges(1);
   });
 
   it('has no preview once nothing waits', () => {
