@@ -39,6 +39,7 @@ class FileExporterFactory(
     baseTranslationsProvider: () -> List<ExportTranslationView>,
     baseLanguage: LanguageDto,
     projectIcuPlaceholdersSupport: Boolean,
+    keepArrayPositions: Boolean = false,
   ): FileExporter {
     return when (exportParams.format) {
       ExportFormat.CSV -> {
@@ -60,6 +61,7 @@ class FileExporterFactory(
           projectIcuPlaceholdersSupport = projectIcuPlaceholdersSupport,
           customPrettyPrinter = customPrettyPrinter,
           filePathProvider = getFilePathProvider(exportParams, data),
+          keepArrayPositions = keepArrayPositions,
         )
       }
 
