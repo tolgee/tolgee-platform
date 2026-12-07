@@ -1,0 +1,43 @@
+import { getRefreshDelay } from 'tg.views/projects/apps/useAppToken';
+
+const NOW = 1_700_000_000_000;
+
+const tokenWithPayload = (payload: Record<string, unknown>) =>
+  `header.${btoa(JSON.stringify(payload))}.signature`;
+
+describe('getRefreshDelay', () => {
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns false without a token', () => {
+    expect(getRefreshDelay(undefined)).toBe(false);
+  });
+
+  it('returns false for an unparsable token', () => {
+    expect(getRefreshDelay('not-a-jwt')).toBe(false);
+  });
+
+  it('returns false when the token carries no exp', () => {
+    expect(getRefreshDelay(tokenWithPayload({ sub: '1' }))).toBe(false);
+  });
+
+  it('schedules the mint a minute before the exp', () => {
+    const exp = NOW / 1000 + 3600;
+    expect(getRefreshDelay(tokenWithPayload({ exp }))).toBe(3600_000 - 60_000);
+  });
+
+  it('never schedules sooner than the 5s floor', () => {
+    const exp = NOW / 1000 + 30;
+    expect(getRefreshDelay(tokenWithPayload({ exp }))).toBe(5_000);
+  });
+
+  it('uses the floor for an already expired token', () => {
+    const exp = NOW / 1000 - 10;
+    expect(getRefreshDelay(tokenWithPayload({ exp }))).toBe(5_000);
+  });
+});
