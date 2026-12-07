@@ -6732,4 +6732,42 @@
             <column name="description" type="VARCHAR(500)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision">
+        <createTable tableName="notification_pending_revision">
+            <column name="revision_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fk_notification_pending_revision_revision"
+                             referencedTableName="activity_revision" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_revision_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="cursor_entity_class" type="VARCHAR(255)"/>
+            <column name="cursor_entity_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="notification_pending_revision" indexName="notification_pending_revision_project_created">
+            <column name="project_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision-autovacuum">
+        <comment>
+            Rows here live only seconds to minutes, so the table gets many dead rows.
+            Postgres defaults (scale_factor 0.2, threshold 50) vacuum only after 20% of the
+            table is dead. With 5% and 1000 dead rows, scans walk over fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_revision
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_revision
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
