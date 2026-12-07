@@ -30,7 +30,7 @@ describe('diffScopes', () => {
     });
   });
 
-  it('returns empty groups for identical sets', () => {
+  it('keeps every scope and adds or removes nothing when the sets are identical', () => {
     expect(diffScopes(['keys.view'], ['keys.view'])).toEqual({
       added: [],
       kept: ['keys.view'],

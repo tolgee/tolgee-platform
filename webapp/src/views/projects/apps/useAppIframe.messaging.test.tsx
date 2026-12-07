@@ -91,9 +91,27 @@ describe('useAppIframe messaging', () => {
   });
 
   it('sends no init before the app posts ready', () => {
+    tokenState.token = null;
     render();
     attachIframe();
+    tokenState.token = 'token-1';
+    rerender();
     expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it('sends init when the token arrives only after ready', () => {
+    tokenState.token = null;
+    render();
+    attachIframe();
+    dispatchFromApp({ type: 'tolgee-app:ready' });
+    expect(postMessage).not.toHaveBeenCalled();
+
+    tokenState.token = 'token-1';
+    rerender();
+
+    const inits = sentMessages().filter((m) => m.type === 'tolgee-app:init');
+    expect(inits).toHaveLength(1);
+    expect(inits[0].token).toBe('token-1');
   });
 
   it('ignores a ready message from a foreign origin', () => {

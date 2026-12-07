@@ -1,4 +1,7 @@
-import { getRefreshDelay } from 'tg.views/projects/apps/useAppToken';
+import {
+  getRefreshDelay,
+  isAppTokenFailed,
+} from 'tg.views/projects/apps/useAppToken';
 
 const NOW = 1_700_000_000_000;
 
@@ -39,5 +42,23 @@ describe('getRefreshDelay', () => {
   it('uses the floor for an already expired token', () => {
     const exp = NOW / 1000 - 10;
     expect(getRefreshDelay(tokenWithPayload({ exp }))).toBe(5_000);
+  });
+});
+
+describe('isAppTokenFailed', () => {
+  it('fails without an organization to mint for', () => {
+    expect(isAppTokenFailed(null, false, null)).toBe(true);
+  });
+
+  it('fails when minting errors before any token was held', () => {
+    expect(isAppTokenFailed(3, true, null)).toBe(true);
+  });
+
+  it('stays usable when a background re-mint fails while a token is held', () => {
+    expect(isAppTokenFailed(3, true, 'token-1')).toBe(false);
+  });
+
+  it('does not fail without an error', () => {
+    expect(isAppTokenFailed(3, false, null)).toBe(false);
   });
 });
