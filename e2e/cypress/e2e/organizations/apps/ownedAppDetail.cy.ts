@@ -1,3 +1,4 @@
+import { appsDetailTestData } from '../../../common/apiCalls/testData/testData';
 import {
   confirmHardMode,
   confirmStandard,
@@ -7,13 +8,12 @@ import {
 import {
   appManifest,
   cleanupOwnedAppsData,
-  fillLiveSecretsToCap,
+  findSeededAppId,
   hostManifest,
-  registerAppViaApi,
   rejectLifecycleDeliveries,
-  rotateSecretViaApi,
   setupOwnedAppsData,
   LIFECYCLE_REJECTS_DELIVERY,
+  MAX_LIVE_SECRETS,
 } from '../../../common/ownedApps';
 import { E2OwnedAppDetail } from '../../../compounds/E2OwnedAppDetail';
 
@@ -24,22 +24,19 @@ describe('Owned app detail', () => {
   const detail = new E2OwnedAppDetail();
 
   beforeEach(() => {
-    setupOwnedAppsData().then((organization) => {
+    setupOwnedAppsData(appsDetailTestData).then((organization) => {
       organizationId = organization.id;
       organizationSlug = organization.slug;
     });
   });
 
   after(() => {
-    cleanupOwnedAppsData();
+    cleanupOwnedAppsData(appsDetailTestData);
   });
 
-  const registerApp = (key: string, lifecycleStatus = 200) =>
-    hostManifest(key, appManifest(key), lifecycleStatus).then(
-      ({ manifestUrl }) =>
-        registerAppViaApi(organizationId, manifestUrl).then(
-          (res) => res.body.id as number
-        )
+  const prepareApp = (key: string, lifecycleStatus = 200) =>
+    hostManifest(key, appManifest(key), lifecycleStatus).then(() =>
+      findSeededAppId(organizationId, key)
     );
 
   const assertDisclosureBannerSuppressed = () => {
@@ -53,7 +50,7 @@ describe('Owned app detail', () => {
   };
 
   it('rotates the client secret with a 7 day grace and reports delivery', () => {
-    registerApp('rotate-ok').then((appId) => {
+    prepareApp('rotate-ok').then((appId) => {
       detail.visit(organizationSlug, appId);
       cy.intercept('POST', '**/secrets/rotate').as('rotate');
 
@@ -79,7 +76,7 @@ describe('Owned app detail', () => {
   });
 
   it('rotates the client secret with the default grace when delivery fails', () => {
-    registerApp('rotate-grace', LIFECYCLE_REJECTS_DELIVERY).then((appId) => {
+    prepareApp('rotate-grace', LIFECYCLE_REJECTS_DELIVERY).then((appId) => {
       detail.visit(organizationSlug, appId);
       cy.intercept('POST', '**/secrets/rotate').as('rotate');
 
@@ -106,9 +103,9 @@ describe('Owned app detail', () => {
   });
 
   it('warns in the dialog when the live secret cap is reached', () => {
-    registerApp('rotate-cap').then((appId) => {
-      fillLiveSecretsToCap(organizationId, appId);
+    prepareApp('rotate-cap').then((appId) => {
       detail.visit(organizationSlug, appId);
+      gcy('owned-app-secrets-item').should('have.length', MAX_LIVE_SECRETS);
 
       detail.openClientSecretRotation();
       gcy('client-secret-rotation-rotate').click();
@@ -120,7 +117,7 @@ describe('Owned app detail', () => {
   });
 
   it('rotates the webhook secret and reports delivery', () => {
-    registerApp('webhook-ok').then((appId) => {
+    prepareApp('webhook-ok').then((appId) => {
       detail.visit(organizationSlug, appId);
 
       detail.openWebhookSecretRotation();
@@ -139,7 +136,7 @@ describe('Owned app detail', () => {
   });
 
   it('shows the failed delivery outcome on webhook secret rotation and blocks dismissal', () => {
-    registerApp('webhook-fail').then((appId) => {
+    prepareApp('webhook-fail').then((appId) => {
       rejectLifecycleDeliveries('webhook-fail');
       detail.visit(organizationSlug, appId);
 
@@ -159,8 +156,7 @@ describe('Owned app detail', () => {
   });
 
   it('revokes a secret with force=false and warns when only expiring secrets remain', () => {
-    registerApp('revoke').then((appId) => {
-      rotateSecretViaApi(organizationId, appId);
+    prepareApp('revoke').then((appId) => {
       detail.visit(organizationSlug, appId);
 
       gcy('owned-app-secrets-item').should('have.length', 2);
@@ -183,7 +179,7 @@ describe('Owned app detail', () => {
   });
 
   it('remove everywhere is gated by the hard-mode confirmation and redirects to the list', () => {
-    registerApp('remove').then((appId) => {
+    prepareApp('remove').then((appId) => {
       detail.visit(organizationSlug, appId);
 
       gcy('owned-app-remove-everywhere').click();
@@ -191,7 +187,11 @@ describe('Owned app detail', () => {
       confirmHardMode();
 
       cy.url().should('match', /\/apps\/owned\/?$/);
-      gcy('organization-owned-apps-empty').should('be.visible');
+      gcy('organization-owned-apps-item').should('exist');
+      gcyAdvanced({
+        value: 'organization-owned-apps-item',
+        'app-id': 'e2e-remove',
+      }).should('not.exist');
     });
   });
 });

@@ -4,12 +4,12 @@ import { TestDataStandardResponse } from './apiCalls/testData/generator';
 
 export const OWNED_APPS_OWNER = 'apps-test-owner@test.com';
 
-// Mirrors AppsE2eDataController: only apps with this id prefix are removed on clean.
+// Mirrors E2eTestAppsRemover: only apps with this id prefix are removed on clean.
 export const TEST_APP_ID_PREFIX = 'e2e-';
 
 export const LIFECYCLE_REJECTS_DELIVERY = 500;
 
-// Mirrors AppSecretService.MAX_LIVE_SECRETS.
+// Mirrors AppSecretService.MAX_LIVE_SECRETS; the seeded rotate-cap app has this many.
 export const MAX_LIVE_SECRETS = 3;
 
 export type HostedManifest = {
@@ -20,6 +20,11 @@ export type OwnerOrganization = {
   id: number;
   slug: string;
 };
+
+type OwnedAppsTestData = Pick<
+  typeof appsTestData,
+  'clean' | 'generateStandard'
+>;
 
 type ManifestOverrides = {
   id?: string;
@@ -60,17 +65,19 @@ export const rejectLifecycleDeliveries = (key: string) =>
 export const resetManifestHost = () =>
   internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
 
-export const setupOwnedAppsData = () => {
-  appsTestData.clean();
+export const setupOwnedAppsData = (data: OwnedAppsTestData = appsTestData) => {
+  data.clean();
   resetManifestHost();
-  return appsTestData.generateStandard().then((res) => {
+  return data.generateStandard().then((res) => {
     const organization = getOwnerOrganization(res.body);
     return login(OWNED_APPS_OWNER).then(() => organization);
   });
 };
 
-export const cleanupOwnedAppsData = () => {
-  appsTestData.clean();
+export const cleanupOwnedAppsData = (
+  data: OwnedAppsTestData = appsTestData
+) => {
+  data.clean();
   resetManifestHost();
 };
 
@@ -83,24 +90,16 @@ export const registerAppViaApi = (
     body: { manifestUrl, install: true },
   });
 
-export const rotateSecretViaApi = (
-  organizationId: number,
-  appId: number,
-  graceSeconds = 86400
-) =>
-  v2apiFetch(
-    `organizations/${organizationId}/owned-apps/${appId}/secrets/rotate`,
-    {
-      method: 'POST',
-      body: { graceSeconds },
+export const findSeededAppId = (organizationId: number, key: string) =>
+  v2apiFetch(`organizations/${organizationId}/owned-apps`).then((res) => {
+    const apps: { id: number; appId: string }[] =
+      res.body?._embedded?.ownedApps ?? [];
+    const app = apps.find((a) => a.appId === `${TEST_APP_ID_PREFIX}${key}`);
+    if (!app) {
+      throw new Error(`Seeded app "${key}" not found in owned apps`);
     }
-  );
-
-export const fillLiveSecretsToCap = (organizationId: number, appId: number) => {
-  for (let i = 0; i < MAX_LIVE_SECRETS - 1; i++) {
-    rotateSecretViaApi(organizationId, appId);
-  }
-};
+    return app.id;
+  });
 
 const getOwnerOrganization = (
   data: TestDataStandardResponse

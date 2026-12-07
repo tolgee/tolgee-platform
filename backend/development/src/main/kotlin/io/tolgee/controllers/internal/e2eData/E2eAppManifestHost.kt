@@ -36,7 +36,7 @@ class E2eAppManifestHost {
 
   private val server: HttpServer by serverDelegate
 
-  private val host: String get() = "http://127.0.0.1:${server.address.port}"
+  val host: String get() = "http://127.0.0.1:${server.address.port}"
 
   fun put(
     key: String,
