@@ -34,7 +34,7 @@ export const EmptyListPermissionBanner = ({
     <Alert
       severity="info"
       data-cy="empty-list-permission-banner"
-      sx={{ mb: 2 }}
+      sx={{ mt: 1, mb: 2 }}
     >
       {managedBy === 'organization' ? (
         <T
