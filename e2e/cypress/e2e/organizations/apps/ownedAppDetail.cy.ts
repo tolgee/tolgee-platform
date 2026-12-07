@@ -10,10 +10,10 @@ import {
   cleanupOwnedAppsData,
   findSeededAppId,
   hostManifest,
-  rejectLifecycleDeliveries,
   setupOwnedAppsData,
   LIFECYCLE_REJECTS_DELIVERY,
   MAX_LIVE_SECRETS,
+  TEST_APP_ID_PREFIX,
 } from '../../../common/ownedApps';
 import { E2OwnedAppDetail } from '../../../compounds/E2OwnedAppDetail';
 
@@ -136,8 +136,7 @@ describe('Owned app detail', () => {
   });
 
   it('shows the failed delivery outcome on webhook secret rotation and blocks dismissal', () => {
-    prepareApp('webhook-fail').then((appId) => {
-      rejectLifecycleDeliveries('webhook-fail');
+    prepareApp('webhook-fail', LIFECYCLE_REJECTS_DELIVERY).then((appId) => {
       detail.visit(organizationSlug, appId);
 
       detail.openWebhookSecretRotation();
@@ -190,7 +189,7 @@ describe('Owned app detail', () => {
       gcy('organization-owned-apps-item').should('exist');
       gcyAdvanced({
         value: 'organization-owned-apps-item',
-        'app-id': 'e2e-remove',
+        'app-id': `${TEST_APP_ID_PREFIX}remove`,
       }).should('not.exist');
     });
   });

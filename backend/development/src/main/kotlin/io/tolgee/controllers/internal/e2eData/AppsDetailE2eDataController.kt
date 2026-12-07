@@ -9,11 +9,7 @@ import io.tolgee.service.apps.AppSecretService
 import org.springframework.web.bind.annotation.GetMapping
 import java.util.Date
 
-/**
- * Seeds one owned app per detail-view e2e scenario. Separate from [AppsE2eDataController]'s bare
- * data because the community edition caps server-wide registered apps at 3 — seeding these into
- * the register spec's data would make every registration fail the limit check.
- */
+/** Seeds one owned app per detail-view e2e scenario. Kept apart from [AppsE2eDataController]: see ServerAppsLimitGuard. */
 @InternalController(["internal/e2e-data/apps-detail"])
 class AppsDetailE2eDataController(
   private val testAppsRemover: E2eTestAppsRemover,
@@ -39,21 +35,21 @@ class AppsDetailE2eDataController(
     return super.cleanup()
   }
 
+  // The stored manifestJson intentionally differs from the manifest the host serves at manifestUrl.
   private fun seedApp(
     organization: OrganizationBuilder,
     key: String,
     liveSecrets: Int = 1,
     expiringSecrets: Int = 0,
   ) {
-    val host = manifestHost.host
     val id = "${E2eTestAppsRemover.TEST_APP_ID_PREFIX}$key"
     val appName = "E2E $key"
     val app =
       organization.addApp {
         appId = id
         name = appName
-        baseUrl = "$host/$key"
-        manifestUrl = "$host/$key/manifest.json"
+        baseUrl = manifestHost.baseUrlFor(key)
+        manifestUrl = manifestHost.manifestUrlFor(key)
         manifestJson = AppBuilder.manifestJsonFor(id, appName)
       }
     repeat(liveSecrets) { app.addSecret { } }

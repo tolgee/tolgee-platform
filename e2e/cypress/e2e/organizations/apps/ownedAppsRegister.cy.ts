@@ -7,6 +7,7 @@ import {
   LIFECYCLE_REJECTS_DELIVERY,
   registerAppViaApi,
   setupOwnedAppsData,
+  TEST_APP_ID_PREFIX,
 } from '../../../common/ownedApps';
 import { E2OwnedAppsRegisterDialog } from '../../../compounds/E2OwnedAppsRegisterDialog';
 
@@ -51,7 +52,7 @@ describe('Owned apps register dialog', () => {
       dialog.close();
       gcyAdvanced({
         value: 'organization-owned-apps-item',
-        'app-id': 'e2e-happy',
+        'app-id': `${TEST_APP_ID_PREFIX}happy`,
       }).should('be.visible');
     });
   });

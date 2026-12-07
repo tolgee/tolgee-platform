@@ -19,8 +19,6 @@ class E2eAppManifestHost {
   )
 
   data class HostedManifest(
-    val host: String,
-    val baseUrl: String,
     val manifestUrl: String,
   )
 
@@ -38,17 +36,17 @@ class E2eAppManifestHost {
 
   val host: String get() = "http://127.0.0.1:${server.address.port}"
 
+  fun baseUrlFor(key: String) = "$host/$key"
+
+  fun manifestUrlFor(key: String) = "${baseUrlFor(key)}/manifest.json"
+
   fun put(
     key: String,
     manifestTemplate: String,
     lifecycleStatus: Int,
   ): HostedManifest {
     entries[key] = Entry(manifestTemplate.replace(HOST_PLACEHOLDER, host), lifecycleStatus)
-    return HostedManifest(
-      host = host,
-      baseUrl = "$host/$key",
-      manifestUrl = "$host/$key/manifest.json",
-    )
+    return HostedManifest(manifestUrl = manifestUrlFor(key))
   }
 
   fun reset() {

@@ -34,37 +34,6 @@ type ManifestOverrides = {
   scopes?: string[];
 };
 
-export const appManifest = (key: string, overrides: ManifestOverrides = {}) =>
-  JSON.stringify({
-    id: `${TEST_APP_ID_PREFIX}${key}`,
-    name: `E2E ${key}`,
-    version: '1.0.0',
-    baseUrl: `{{host}}/${key}`,
-    scopes: ['translations.view', 'keys.view'],
-    modules: {
-      'project-dashboard-page': [
-        { key: 'home', title: 'Home', icon: '🏠', entry: '/' },
-      ],
-    },
-    ...overrides,
-  });
-
-export const hostManifest = (
-  key: string,
-  manifest: string,
-  lifecycleStatus = 200
-) =>
-  internalFetch(`e2e-data/apps/manifest-host/${key}`, {
-    method: 'PUT',
-    body: { manifest, lifecycleStatus },
-  }).then((res) => res.body as HostedManifest);
-
-export const rejectLifecycleDeliveries = (key: string) =>
-  hostManifest(key, appManifest(key), LIFECYCLE_REJECTS_DELIVERY);
-
-export const resetManifestHost = () =>
-  internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
-
 export const setupOwnedAppsData = (data: OwnedAppsTestData = appsTestData) => {
   data.clean();
   resetManifestHost();
@@ -100,6 +69,34 @@ export const findSeededAppId = (organizationId: number, key: string) =>
     }
     return app.id;
   });
+
+export const hostManifest = (
+  key: string,
+  manifest: string,
+  lifecycleStatus = 200
+) =>
+  internalFetch(`e2e-data/apps/manifest-host/${key}`, {
+    method: 'PUT',
+    body: { manifest, lifecycleStatus },
+  }).then((res) => res.body as HostedManifest);
+
+export const appManifest = (key: string, overrides: ManifestOverrides = {}) =>
+  JSON.stringify({
+    id: `${TEST_APP_ID_PREFIX}${key}`,
+    name: `E2E ${key}`,
+    version: '1.0.0',
+    baseUrl: `{{host}}/${key}`,
+    scopes: ['translations.view', 'keys.view'],
+    modules: {
+      'project-dashboard-page': [
+        { key: 'home', title: 'Home', icon: '🏠', entry: '/' },
+      ],
+    },
+    ...overrides,
+  });
+
+export const resetManifestHost = () =>
+  internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
 
 const getOwnerOrganization = (
   data: TestDataStandardResponse
