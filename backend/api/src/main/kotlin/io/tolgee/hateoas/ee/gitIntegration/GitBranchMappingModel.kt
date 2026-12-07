@@ -16,6 +16,8 @@ class GitBranchMappingModel(
   val lastPushedAt: Long?,
   val pullRequestNumber: Int?,
   val pullRequestUrl: String?,
+  @Schema(description = "How many strings the pull request changes or adds, counted at the last push")
+  val pullRequestChanges: Int,
   @Schema(description = "Why the last push failed, or null when it did not")
   val lastError: Message?,
   @Schema(description = "A detail of the failure, for example the path of the file or the provider's message")

@@ -38,6 +38,10 @@ class GitBranchMapping(
 
   var pullRequestUrl: String? = null
 
+  /** How many strings the pull request changes or adds, counted at the last push. */
+  @ColumnDefault("0")
+  var pullRequestChanges: Int = 0
+
   @Enumerated(EnumType.STRING)
   var lastError: Message? = null
 

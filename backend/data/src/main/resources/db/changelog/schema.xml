@@ -6851,4 +6851,11 @@
             <column name="next_push_at"/>
         </createIndex>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796660000000-1">
+        <addColumn tableName="git_branch_mapping">
+            <column defaultValueNumeric="0" name="pull_request_changes" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
