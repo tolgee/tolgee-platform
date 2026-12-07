@@ -284,6 +284,7 @@ class BatchJobService(
         userAccountId = getUserAccountIdForCurrentJobView(projectId),
         oneHourAgo = currentDateProvider.date.addMinutes(-60),
         completedStatuses = BatchJobStatus.entries.filter { it.completed },
+        quietFailureTypes = BatchJobType.entries.filter { it.hideFailures },
       )
 
     val progresses = getProgresses(jobs)

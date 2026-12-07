@@ -118,6 +118,8 @@ class TolgeeProperties(
   @NestedConfigurationProperty
   var batch: BatchProperties = BatchProperties(),
   @NestedConfigurationProperty
+  var notifications: NotificationsProperties = NotificationsProperties(),
+  @NestedConfigurationProperty
   var async: AsyncProperties = AsyncProperties(),
   @NestedConfigurationProperty
   var cache: CacheProperties = CacheProperties(),

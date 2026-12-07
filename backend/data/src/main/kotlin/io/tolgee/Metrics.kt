@@ -20,6 +20,14 @@ class Metrics(
       .register(meterRegistry)
   }
 
+  fun registerNotificationBacklog(oldestPendingAgeSeconds: () -> Double) {
+    Gauge
+      .builder("tolgee.notifications.pending.oldest.age.seconds", oldestPendingAgeSeconds) { it() }
+      .description("Age of the oldest change that work notifications did not process yet")
+      .strongReference(true)
+      .register(meterRegistry)
+  }
+
   // ==========================================================================
   // Rate Limiting Metrics
   // ==========================================================================
