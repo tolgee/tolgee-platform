@@ -693,6 +693,10 @@ export interface paths {
   "/v2/projects/{projectId}/git-repositories/{connectionId}": {
     delete: operations["disconnectGitRepository"];
   };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/preview": {
+    /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+    get: operations["previewGitPush"];
+  };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push": {
     /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. */
     post: operations["pushToGitBranch"];
@@ -4295,6 +4299,24 @@ export interface components {
     GitHubReturnRequest: {
       code: string;
       state: string;
+    };
+    /** @description The files a push would change right now, compared with the open pull request when there is one, otherwise with the target branch */
+    GitPreviewFileModel: {
+      /** Format: int32 */
+      addedKeys: number;
+      /** @description The file after the push, null when the file is too large */
+      after?: string;
+      /** @description The file as it is now, null when it is not there yet or when the file is too large */
+      before?: string;
+      /** Format: int32 */
+      changedKeys: number;
+      path: string;
+      /** @description True when the content is left out because of its size */
+      tooLarge: boolean;
+    };
+    GitPushPreviewModel: {
+      /** @description The files a push would change right now, compared with the open pull request when there is one, otherwise with the target branch */
+      files: components["schemas"]["GitPreviewFileModel"][];
     };
     GitRepositoryConnectionModel: {
       branches: components["schemas"]["GitBranchMappingModel"][];
@@ -20319,6 +20341,56 @@ export interface operations {
     responses: {
       /** OK */
       200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+  previewGitPush: {
+    parameters: {
+      path: {
+        connectionId: number;
+        branchMappingId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPushPreviewModel"];
+        };
+      };
       /** Bad Request */
       400: {
         content: {

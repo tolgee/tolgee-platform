@@ -6,10 +6,12 @@ import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
+import io.tolgee.ee.api.v2.hateoas.assemblers.GitPushPreviewModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitRepositoryConnectionModelAssembler
 import io.tolgee.ee.service.gitIntegration.GitPushService
 import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
+import io.tolgee.hateoas.ee.gitIntegration.GitPushPreviewModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.enums.Scope
 import io.tolgee.openApiDocs.OpenApiEeExtension
@@ -42,6 +44,7 @@ class GitRepositoryConnectionController(
   private val connectionService: GitRepositoryConnectionService,
   private val pushService: GitPushService,
   private val modelAssembler: GitRepositoryConnectionModelAssembler,
+  private val previewModelAssembler: GitPushPreviewModelAssembler,
   private val projectHolder: ProjectHolder,
 ) {
   @GetMapping("")
@@ -92,5 +95,23 @@ class GitRepositoryConnectionController(
   ): GitBranchMappingModel {
     val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
     return modelAssembler.toBranchModel(pushService.push(mapping.id))
+  }
+
+  @GetMapping("/{connectionId}/branches/{branchMappingId}/preview")
+  @Operation(
+    summary = "Preview a push to a Git branch",
+    description =
+      "Returns the files a push would change right now and the strings it would hold back. " +
+        "Nothing is pushed or stored.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_PUSH])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun previewGitPush(
+    @PathVariable connectionId: Long,
+    @PathVariable branchMappingId: Long,
+  ): GitPushPreviewModel {
+    val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
+    return previewModelAssembler.toModel(pushService.preview(mapping.id))
   }
 }

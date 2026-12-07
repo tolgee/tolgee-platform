@@ -42,6 +42,9 @@ class GitPushServiceTest : AbstractSpringTest() {
   @Autowired
   lateinit var connectionService: GitRepositoryConnectionService
 
+  @Autowired
+  lateinit var schedulingService: GitPushSchedulingService
+
   lateinit var testData: GitIntegrationTestData
 
   private val repository = "tolgee/app"
@@ -291,6 +294,41 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a preview after a push shows nothing`() {
+    push()
+
+    preview().assert.isEmpty()
+  }
+
+  @Test
+  fun `a preview with an open pull request shows what changed since the push`() {
+    push()
+    setEnglish("hello", "Hello again")
+    markChanged()
+
+    val english = preview().single { it.path == "i18n/en.json" }
+
+    english.before.assert.contains("\"hello\": \"Hello\"")
+    english.after.assert.contains("\"hello\": \"Hello again\"")
+  }
+
+  @Test
+  fun `a preview shows a file going back when Tolgee matches the repository again`() {
+    val seededEnglish = "{\"hello\":\"Hi\",\"cart\":{\"items\":\"Items\"}}"
+    val seededCzech = "{\"hello\":\"Ahoj\",\"cart\":{\"items\":\"Položky\"}}"
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to seededEnglish, "i18n/cs.json" to seededCzech))
+    push()
+    setEnglish("hello", "Hi")
+    markChanged()
+
+    val file = preview().single()
+
+    file.path.assert.isEqualTo("i18n/en.json")
+    file.before.assert.contains("Hello")
+    file.after.assert.isEqualTo(seededEnglish)
+  }
+
+  @Test
   fun `a moved target branch rebuilds the pull request`() {
     push()
     val oldTip = provider.tip(repository, headBranch)!!.sha
@@ -344,6 +382,13 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
+
+  private fun preview() = gitPushService.preview(testData.branchMapping.self.id)
+
+  /** The listener that does this in the application is replaced by a mock here. */
+  private fun markChanged() {
+    executeInNewTransaction(platformTransactionManager) { schedulingService.markChanged(testData.project.id) }
+  }
 
   private fun setEnglish(
     keyName: String,
