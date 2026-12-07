@@ -226,6 +226,7 @@ const BranchRow = ({
           <BranchStatus
             status={status}
             repository={connection.repositoryFullName}
+            changes={branch.pullRequestChanges}
           />
         </Box>
         <BranchNote status={status} branch={branch} />
@@ -338,9 +339,11 @@ function statusOf(branch: BranchModel): StatusKind {
 const BranchStatus = ({
   status,
   repository,
+  changes,
 }: {
   status: StatusKind;
   repository: string;
+  changes: number;
 }) => {
   const isFailing = status === 'failing' || status === 'failing-access';
   const hasPullRequest =
@@ -352,6 +355,7 @@ const BranchStatus = ({
       sx={{ color: isFailing ? 'error.main' : undefined }}
       data-cy="git-branch-status"
       data-cy-status={status}
+      data-cy-changes={changes}
     >
       {isFailing && <AlertCircle width={18} height={18} />}
       {hasPullRequest && (
@@ -376,8 +380,15 @@ const BranchStatus = ({
           params={{ repository }}
         />
       )}
-      {hasPullRequest && (
+      {hasPullRequest && changes === 0 && (
         <T keyName="git_status_pull_request_open" defaultValue="PR open" />
+      )}
+      {hasPullRequest && changes > 0 && (
+        <T
+          keyName="git_status_pull_request_open_changes"
+          defaultValue="PR open · {count, plural, one {# change} other {# changes}}"
+          params={{ count: changes }}
+        />
       )}
       {status === 'up-to-date' && (
         <T keyName="git_status_up_to_date" defaultValue="Up to date" />

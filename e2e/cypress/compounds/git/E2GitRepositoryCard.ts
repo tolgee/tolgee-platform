@@ -61,6 +61,13 @@ export class E2GitRepositoryCard {
     return new E2GitPreviewDialog();
   }
 
+  shouldHavePullRequestChanges(changes: number) {
+    this.root
+      .findDcyAdvanced({ value: 'git-branch-status', changes: String(changes) })
+      .should('be.visible');
+    return this;
+  }
+
   shouldNotOfferPreview() {
     this.root.findDcy('git-preview-button').should('not.exist');
     return this;

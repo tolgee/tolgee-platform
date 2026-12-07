@@ -274,6 +274,17 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a push remembers how many strings its pull request holds`() {
+    push().pullRequestChanges.assert.isEqualTo(4)
+
+    provider.merge(repository, provider.pullRequests.single().number)
+    push().pullRequestChanges.assert.isEqualTo(0)
+
+    setEnglish("hello", "Hello once more")
+    push().pullRequestChanges.assert.isEqualTo(1)
+  }
+
+  @Test
   fun `a push with the same files leaves the open pull request alone`() {
     setForcedDate(Date())
     val first = push()

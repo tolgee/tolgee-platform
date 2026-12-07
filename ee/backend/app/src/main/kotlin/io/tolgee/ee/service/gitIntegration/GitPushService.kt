@@ -142,17 +142,19 @@ class GitPushService(
     }
 
     val commit = gitProvider.commitFiles(job.repo, tip, changes.associate { it.path to it.after }, job.commitMessage)
-    if (open != null && isAlreadyThere(job, tip, commit)) return Outcome.AlreadyCurrent(open)
+    val changed = changes.sumOf { it.changedKeys + it.addedKeys }
+    if (open != null && isAlreadyThere(job, tip, commit)) return Outcome.AlreadyCurrent(open, changed)
     gitProvider.setBranch(job.repo, job.headBranch, commit)
 
     val description = describe(changes)
     if (open == null) {
       return Outcome.Pushed(
         gitProvider.openPullRequest(job.repo, job.headBranch, job.gitBranch, job.commitMessage, description),
+        changed,
       )
     }
     gitProvider.updatePullRequestBody(job.repo, open.number, description)
-    return Outcome.Pushed(open)
+    return Outcome.Pushed(open, changed)
   }
 
   /**
@@ -179,9 +181,10 @@ class GitPushService(
       val now = currentDateProvider.date
       when (outcome) {
         is Outcome.Failed -> storeFailure(mapping, outcome, now)
-        is Outcome.Pushed -> storeSuccess(mapping, job, outcome.pullRequest, now)
-        is Outcome.AlreadyCurrent -> storeSuccess(mapping, job, outcome.pullRequest, mapping.lastPushedAt ?: now)
-        Outcome.NothingToPush -> storeSuccess(mapping, job, null, now)
+        is Outcome.Pushed -> storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, now)
+        is Outcome.AlreadyCurrent ->
+          storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
+        Outcome.NothingToPush -> storeSuccess(mapping, job, null, 0, now)
       }
       branchMappingRepository.save(mapping)
     }
@@ -211,8 +214,10 @@ class GitPushService(
     mapping: GitBranchMapping,
     job: PushJob,
     pullRequest: GitPullRequest?,
+    pullRequestChanges: Int,
     pushedAt: Date?,
   ) {
+    mapping.pullRequestChanges = pullRequestChanges
     mapping.pullRequestNumber = pullRequest?.number
     mapping.pullRequestUrl = pullRequest?.url
     mapping.lastPushedAt = pushedAt
@@ -268,10 +273,12 @@ class GitPushService(
   private sealed class Outcome {
     class Pushed(
       val pullRequest: GitPullRequest,
+      val changes: Int,
     ) : Outcome()
 
     class AlreadyCurrent(
       val pullRequest: GitPullRequest,
+      val changes: Int,
     ) : Outcome()
 
     object NothingToPush : Outcome()
