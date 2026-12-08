@@ -57,26 +57,14 @@ class WorkNotificationCounter(
     run: WorkRun,
     item: ClassifiedItem,
     previous: List<MemoryRow>,
-    now: Date,
-  ): MemoryRow {
-    val newFor =
-      run.recipients!!.values.filter {
-        item.type.group in it.inAppGroups &&
-          it.includes(item) &&
-          isSomebodyElsesChange(item, it.userId) &&
-          !hasItem(run, it.userId, item, previous)
-      }
-    val row =
-      MemoryRow(
-        type = item.type.name,
-        itemId = item.itemId,
-        languageId = rowLanguageId(item),
-        audience = item.audience,
-        lastAddedAt = now,
-        skippedUserId = skippedUserId(run, item, previous),
-      )
-    newFor.forEach { run.add(it.userId, item.type, item.reason?.name) }
-    return row
+  ) {
+    val recipients = run.recipients.values.filter { it.includes(item) && isSomebodyElsesChange(item, it.userId) }
+    recipients
+      .filter { item.type.group in it.inAppGroups && !hasBellItem(run, it.userId, item, previous) }
+      .forEach { run.addBell(it.userId, item.type, item.reason?.name) }
+    recipients
+      .filter { item.type.group in it.summaryGroups && !hasSummaryItem(run, it.userId, item, previous) }
+      .forEach { run.addSummary(it.userId, item.type, item.reason?.name) }
   }
 
   private fun memoryRowOf(
@@ -99,29 +87,58 @@ class WorkNotificationCounter(
     userId: Long,
   ): Boolean = item.hasSystemActor || item.authorIds.any { it != userId }
 
-  private fun skippedUserId(
-    run: WorkRun,
+  private fun skippedAuthor(
     item: ClassifiedItem,
-    previous: List<MemoryRow>,
+    hasItem: (Long) -> Boolean,
   ): Long? {
     if (item.hasSystemActor) return null
     val author = item.authorIds.singleOrNull() ?: return null
-    if (hasItem(run, author, item, previous)) return null
+    if (hasItem(author)) return null
     return author
+  }
+
+  private fun hasBellItem(
+    run: WorkRun,
+    userId: Long,
+    item: ClassifiedItem,
+    previous: List<MemoryRow>,
+  ): Boolean {
+    if (userId !in run.recipients) return false
+    return hasItem(
+      run,
+      userId,
+      item,
+      previous.filter { it.skippedUserId != userId },
+      run.bellStartedAt(userId, item.type),
+    )
+  }
+
+  private fun hasSummaryItem(
+    run: WorkRun,
+    userId: Long,
+    item: ClassifiedItem,
+    previous: List<MemoryRow>,
+  ): Boolean {
+    if (userId !in run.recipients) return false
+    return hasItem(
+      run,
+      userId,
+      item,
+      previous.filter { it.skippedSummaryUserId != userId },
+      run.summarySince(userId, item.type),
+    )
   }
 
   private fun hasItem(
     run: WorkRun,
     userId: Long,
     item: ClassifiedItem,
-    previous: List<MemoryRow>,
+    rows: List<MemoryRow>,
+    since: Date,
   ): Boolean {
-    val recipient = run.recipients!![userId] ?: return false
-    val startedAt = run.startedAt(userId, item.type)
-    return previous.any { row ->
-      row.skippedUserId != userId &&
-        !row.lastAddedAt.before(startedAt) &&
-        recipient.includes(row.audience, includedLanguageId(row, item))
+    val recipient = run.recipients.getValue(userId)
+    return rows.any { row ->
+      !row.lastAddedAt.before(since) && recipient.includes(row.audience, includedLanguageId(row, item))
     }
   }
 
@@ -155,20 +172,17 @@ class WorkNotificationCounter(
   private fun loadRunData(run: WorkRun) {
     if (run.isLoaded) return
     run.recipients = workRecipients.load(run.projectId).associateBy { it.userId }
-    run.openStartedAt =
-      jdbcTemplate
-        .query(
-          """
-          select user_id, type, started_at from notification
-          where project_id = ? and ended_at is null and type in ${WorkNotificationWriter.WORK_TYPES_SQL}
-          """,
-          { rs, _ ->
-            (rs.getLong("user_id") to NotificationType.valueOf(rs.getString("type"))) to
-              Date(rs.getTimestamp("started_at").time)
-          },
-          run.projectId,
-        ).toMap()
-        .toMutableMap()
+    run.bellStartedAt =
+      userTypeDates(
+        "select user_id, type, started_at as at from notification " +
+          "where project_id = ? and ended_at is null and type in ${NotificationType.WORK_TYPES_SQL}",
+        run.projectId,
+      )
+    run.summarySince =
+      userTypeDates(
+        "select user_id, type, since as at from notification_summary_counter where project_id = ?",
+        run.projectId,
+      )
   }
 
   private fun loadMemory(
@@ -179,7 +193,8 @@ class WorkNotificationCounter(
     return jdbcTemplate
       .query(
         """
-        select n.type, n.item_id, n.language_id, n.audience, n.last_added_at, n.skipped_user_id
+        select n.type, n.item_id, n.language_id, n.audience, n.last_added_at, n.skipped_user_id,
+          n.skipped_summary_user_id
         from unnest(?::text[], ?::bigint[]) as p(type, item_id)
         join notification_item n on n.project_id = ? and n.type = p.type and n.item_id = p.item_id
         """,
@@ -190,7 +205,8 @@ class WorkNotificationCounter(
             languageId = rs.getLong("language_id"),
             audience = NotificationAudience.valueOf(rs.getString("audience")),
             lastAddedAt = Date(rs.getTimestamp("last_added_at").time),
-            skippedUserId = rs.getObject("skipped_user_id") as Long?,
+            skippedUserId = rs.getLongOrNull("skipped_user_id"),
+            skippedSummaryUserId = rs.getLongOrNull("skipped_summary_user_id"),
           )
         },
         pairs.map { it.first }.toTypedArray(),
@@ -208,12 +224,14 @@ class WorkNotificationCounter(
     if (rows.isEmpty()) return
     jdbcTemplate.update(
       """
-      insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at, skipped_user_id)
-      select ?, u.type, u.item_id, u.language_id, u.audience, ?, u.skipped_user_id
-      from unnest(?::text[], ?::bigint[], ?::bigint[], ?::text[], ?::bigint[])
-        as u(type, item_id, language_id, audience, skipped_user_id)
+      insert into notification_item
+        (project_id, type, item_id, language_id, audience, last_added_at, skipped_user_id, skipped_summary_user_id)
+      select ?, u.type, u.item_id, u.language_id, u.audience, ?, u.skipped_user_id, u.skipped_summary_user_id
+      from unnest(?::text[], ?::bigint[], ?::bigint[], ?::text[], ?::bigint[], ?::bigint[])
+        as u(type, item_id, language_id, audience, skipped_user_id, skipped_summary_user_id)
       on conflict (project_id, type, item_id, language_id, audience) do update
-      set last_added_at = excluded.last_added_at, skipped_user_id = excluded.skipped_user_id
+      set last_added_at = excluded.last_added_at, skipped_user_id = excluded.skipped_user_id,
+        skipped_summary_user_id = excluded.skipped_summary_user_id
       """,
       projectId,
       Timestamp(now.time),
@@ -222,6 +240,7 @@ class WorkNotificationCounter(
       rows.map { it.languageId }.toTypedArray(),
       rows.map { it.audience.name }.toTypedArray(),
       rows.map { it.skippedUserId }.toTypedArray(),
+      rows.map { it.skippedSummaryUserId }.toTypedArray(),
     )
   }
 
@@ -232,6 +251,7 @@ class WorkNotificationCounter(
     val audience: NotificationAudience,
     val lastAddedAt: Date,
     val skippedUserId: Long?,
+    val skippedSummaryUserId: Long?,
   ) {
     val key get() = listOf(type, itemId, languageId, audience)
   }

@@ -6952,4 +6952,38 @@
             <column name="time_zone" type="VARCHAR(64)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="bdshadow" id="user-account-summary-frequency">
+        <addColumn tableName="user_account">
+            <column name="summary_frequency" type="VARCHAR(32)" defaultValue="DAILY">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-summary-counter">
+        <createTable tableName="notification_summary_counter">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="since" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="notification_summary_counter" columnNames="user_id, project_id, type"
+                       constraintName="notification_summary_counter_pk"/>
+        <createIndex tableName="notification_summary_counter" indexName="notification_summary_counter_project_idx">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

@@ -11,6 +11,8 @@ import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.model.views.WorkRecipientRowView
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.notification.NotificationSettingsService
@@ -65,6 +67,7 @@ class WorkRecipients(
     return WorkRecipient(
       userId = userId,
       hasProjectEdit = Scope.PROJECT_EDIT in permission.expandedScopes,
+      hasSummary = row.summaryFrequency != SummaryFrequency.OFF.name,
       editLanguageIds =
         permittedLanguages(permission, Scope.TRANSLATIONS_EDIT, languageIds) {
           permission.checkTranslatePermitted(it)
@@ -136,6 +139,8 @@ class WorkRecipient(
   val hasProjectEdit: Boolean = false,
   val notificationLanguageIds: Set<Long> = editLanguageIds,
   val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
+  val hasSummary: Boolean = false,
+  val summaryGroups: Set<NotificationTypeGroup> = emptySet(),
 ) {
   fun withSettings(settings: SettingsSnapshot) =
     WorkRecipient(
@@ -143,10 +148,15 @@ class WorkRecipient(
       editLanguageIds = editLanguageIds,
       reviewLanguageIds = reviewLanguageIds,
       hasProjectEdit = hasProjectEdit,
+      hasSummary = hasSummary,
       notificationLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
       inAppGroups =
         SettingsSnapshot.WORK_GROUPS
           .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP, hasProjectEdit) }
+          .toSet(),
+      summaryGroups =
+        SettingsSnapshot.WORK_GROUPS
+          .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL, hasProjectEdit) }
           .toSet(),
     )
 
