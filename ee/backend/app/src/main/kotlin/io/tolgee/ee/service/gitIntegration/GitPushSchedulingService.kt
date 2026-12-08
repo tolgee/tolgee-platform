@@ -57,6 +57,40 @@ class GitPushSchedulingService(
     branchMappingRepository.save(mapping)
   }
 
+  fun findDueCheckIds(): List<Long> = branchMappingRepository.findDueCheckIds(currentDateProvider.date)
+
+  /** The organization of a branch whose check is due, or null when it is not due or no longer connected. */
+  fun findDueCheckOrganizationId(branchMappingId: Long): Long? {
+    return branchMappingRepository.findDueCheckOrganizationId(branchMappingId, currentDateProvider.date)
+  }
+
+  @Transactional
+  fun postponeCheck(branchMappingId: Long) {
+    val mapping = branchMappingRepository.findById(branchMappingId).orElse(null) ?: return
+    lockFresh(mapping)
+    mapping.nextCheckAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
+    branchMappingRepository.save(mapping)
+  }
+
+  /**
+   * Something became due without a change in Tolgee: translation files changed on the target
+   * branch, or a pull request that held changes back was released or merged. It is planned like a
+   * change, so a manual connection only shows that something waits. The caller holds the row.
+   */
+  fun planWaiting(mapping: GitBranchMapping) {
+    val now = currentDateProvider.date
+    mapping.pendingSince = mapping.pendingSince ?: now
+    mapping.nextPushAt =
+      GitPushTiming.nextPushAt(
+        now = now,
+        schedule = mapping.connection.pushSchedule,
+        pendingSince = mapping.pendingSince,
+        lastPushedAt = mapping.lastPushedAt,
+        lastFailedAt = mapping.lastFailedAt,
+        failedAttempts = mapping.failedAttempts,
+      )
+  }
+
   /**
    * After a return from GitHub. A reinstalled app has a new installation id and a repository may
    * have been renamed, so the organization's connections take both from the fresh list, and their

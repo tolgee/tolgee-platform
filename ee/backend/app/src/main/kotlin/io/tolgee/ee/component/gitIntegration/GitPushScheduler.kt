@@ -6,6 +6,7 @@ import io.tolgee.component.SchedulingManager
 import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Feature
+import io.tolgee.ee.service.gitIntegration.GitPullRequestTracker
 import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.ee.service.gitIntegration.GitPushService
 import io.tolgee.util.Logging
@@ -36,6 +37,7 @@ class GitPushExecutorConfiguration {
 class GitPushScheduler(
   private val schedulingService: GitPushSchedulingService,
   private val gitPushService: GitPushService,
+  private val pullRequestTracker: GitPullRequestTracker,
   private val lockingProvider: LockingProvider,
   private val enabledFeaturesProvider: EnabledFeaturesProvider,
   private val tolgeeProperties: TolgeeProperties,
@@ -52,6 +54,27 @@ class GitPushScheduler(
     reporting("Could not look for due Git pushes") {
       schedulingService.findDueIds().forEach { id -> executor.execute { pushDue(id) } }
     }
+    reporting("Could not look for due checks of Git pull requests") {
+      schedulingService.findDueCheckIds().forEach { id -> executor.execute { checkDue(id) } }
+    }
+  }
+
+  /** Looks at the open pull request of one branch, unless the branch is being pushed right now. */
+  fun checkDue(branchMappingId: Long) {
+    reporting("Check of the pull request of branch mapping $branchMappingId failed") {
+      lockingProvider.tryWithLocking(GitPushService.lockName(branchMappingId), Duration.ZERO) {
+        checkUnderLock(branchMappingId)
+      }
+    }
+  }
+
+  private fun checkUnderLock(branchMappingId: Long) {
+    val organizationId = schedulingService.findDueCheckOrganizationId(branchMappingId) ?: return
+    if (!isAllowed(organizationId)) {
+      schedulingService.postponeCheck(branchMappingId)
+      return
+    }
+    pullRequestTracker.checkLocked(branchMappingId)
   }
 
   /**
