@@ -1,5 +1,6 @@
-import { visitProjectDeveloperContentDelivery } from '../../common/shared';
+import { gcy, visitProjectDeveloperContentDelivery } from '../../common/shared';
 import {
+  gitIntegrationPullRequestStatesTestData,
   gitIntegrationStatesTestData,
   gitIntegrationTestData,
 } from '../../common/apiCalls/testData/testData';
@@ -103,6 +104,48 @@ describe('Git integration, branch states', () => {
       .repositoryCard('tolgee/web')
       .shouldHaveStatus('failing-access')
       .shouldOfferReconnect();
+  });
+});
+
+describe('Git integration, pull request states', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationPullRequestStatesTestData.clean();
+    gitIntegrationPullRequestStatesTestData
+      .generateStandard()
+      .then((response) => {
+        login('test_username');
+        view.visit(response.body.projects[0].id);
+      });
+  });
+
+  afterEach(() => {
+    gitIntegrationPullRequestStatesTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows a merged, an approved, a paused and a closed pull request', () => {
+    view.repositoryCard('tolgee/app').shouldHaveStatus('up-to-date');
+    view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
+    view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
+    view.repositoryCard('tolgee/repo-3').shouldHaveStatus('closed');
+  });
+
+  it('asks before updating an approved pull request', () => {
+    view.repositoryCard('tolgee/repo-1').clickPush();
+    gcy('global-confirmation-confirm').should('be.visible');
+    gcy('global-confirmation-cancel').click();
+    view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
+  });
+
+  it('asks before resuming the updates of a paused pull request', () => {
+    view.repositoryCard('tolgee/repo-2').clickPush();
+    gcy('global-confirmation-confirm').should('be.visible');
+    gcy('global-confirmation-cancel').click();
+    view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
   });
 });
 
