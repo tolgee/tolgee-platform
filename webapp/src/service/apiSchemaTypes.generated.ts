@@ -377,6 +377,7 @@ export type SetMachineTranslationSettingsDto = components['schemas']['SetMachine
 export type SetOrganizationRoleDto = components['schemas']['SetOrganizationRoleDto'];
 export type SetProjectPromptCustomizationRequest = components['schemas']['SetProjectPromptCustomizationRequest'];
 export type SetProjectPublicRequest = components['schemas']['SetProjectPublicRequest'];
+export type SetTimeZoneRequest = components['schemas']['SetTimeZoneRequest'];
 export type SetTranslationsResponseModel = components['schemas']['SetTranslationsResponseModel'];
 export type SetTranslationsStateStateRequest = components['schemas']['SetTranslationsStateStateRequest'];
 export type SetTranslationsWithKeyDto = components['schemas']['SetTranslationsWithKeyDto'];

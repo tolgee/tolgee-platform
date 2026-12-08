@@ -6952,4 +6952,9 @@
             <column name="user_id"/>
         </createIndex>
     </changeSet>
+    <changeSet author="bdshadow" id="user-preferences-time-zone">
+        <addColumn tableName="user_preferences">
+            <column name="time_zone" type="VARCHAR(64)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
