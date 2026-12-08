@@ -3,6 +3,7 @@ import { HOST } from '../../common/constants';
 import { passkeysTestData } from '../../common/apiCalls/testData/testData';
 import {
   deleteAllEmails,
+  disableEmailVerification,
   enableEmailVerification,
   getParsedResetPasswordEmail,
   login,
@@ -378,6 +379,10 @@ describe('Passkeys', () => {
     describe('with an unverified email', () => {
       beforeEach(() => {
         enableEmailVerification();
+      });
+
+      afterEach(() => {
+        disableEmailVerification();
       });
 
       it('keeps the user on account security without the passkeys section', () => {
