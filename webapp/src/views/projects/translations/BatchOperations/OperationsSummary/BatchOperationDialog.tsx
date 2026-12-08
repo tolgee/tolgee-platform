@@ -102,7 +102,7 @@ export const BatchOperationDialog = ({
       return;
     }
     if (data.errorMessage === 'credit_spending_limit_exceeded') {
-      incrementSpendingLimitErrors();
+      incrementSpendingLimitErrors(data.errorMessage);
       return;
     }
     // A batch job fails asynchronously, so its limit errors never pass through the HTTP handler.

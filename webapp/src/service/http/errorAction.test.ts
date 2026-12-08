@@ -32,7 +32,7 @@ describe('limit error routing', () => {
     'words_spending_limit_exceeded',
   ])('routes %s to the spending-limit dialog', (code) => {
     expect(errorAction(code)).toBe(true);
-    expect(incrementSpendingLimitErrors).toHaveBeenCalled();
+    expect(incrementSpendingLimitErrors).toHaveBeenCalledWith(code);
     expect(incrementPlanLimitErrors).not.toHaveBeenCalled();
   });
 

@@ -17,7 +17,7 @@ export const errorAction = (code: string) => {
     case 'seats_spending_limit_exceeded':
     case 'keys_spending_limit_exceeded':
     case 'words_spending_limit_exceeded':
-      globalContext.actions?.incrementSpendingLimitErrors();
+      globalContext.actions?.incrementSpendingLimitErrors(code);
       return true;
     default:
       return false;

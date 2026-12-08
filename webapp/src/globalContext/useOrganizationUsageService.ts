@@ -19,7 +19,10 @@ export const useOrganizationUsageService = ({
   );
   const [planLimitErrors, setPlanLimitErrors] = useState(0);
   const [planLimitErrorCode, setPlanLimitErrorCode] = useState<string>();
-  const [spendingLimitErrors, setSpendingLimitErrors] = useState(0);
+  const [spendingLimitError, setSpendingLimitError] = useState<{
+    count: number;
+    code?: string;
+  }>({ count: 0 });
 
   const usageEnabled =
     organization?.id !== undefined && enabled && isOrganizationMember;
@@ -49,8 +52,8 @@ export const useOrganizationUsageService = ({
     setPlanLimitErrors((v) => v + 1);
   };
 
-  const incrementSpendingLimitErrors = () => {
-    setSpendingLimitErrors((v) => v + 1);
+  const incrementSpendingLimitErrors = (code?: string) => {
+    setSpendingLimitError((error) => ({ count: error.count + 1, code }));
   };
 
   /**
@@ -61,12 +64,7 @@ export const useOrganizationUsageService = ({
     // Not a word limit: PlanLimitPopoverCloud reads this code to decide whether to offer the
     // word auto-upgrade, and it is never reset on its own.
     setPlanLimitErrorCode(undefined);
-    setPlanLimitErrors((v) => {
-      if (v > 0) {
-        return v;
-      }
-      return v + 1;
-    });
+    setPlanLimitErrors((v) => Math.max(v, 1));
   };
 
   /**
@@ -74,11 +72,11 @@ export const useOrganizationUsageService = ({
    * We don't want to disturb the translators that much with the error.
    */
   const increaseCreditSpendingLimitErrors = () => {
-    setSpendingLimitErrors((v) => {
-      if (v > 0) {
-        return v;
+    setSpendingLimitError((error) => {
+      if (error.count > 0) {
+        return error;
       }
-      return v + 1;
+      return { count: 1, code: 'credit_spending_limit_exceeded' };
     });
   };
 
@@ -89,17 +87,18 @@ export const useOrganizationUsageService = ({
   };
 
   useEffect(() => {
-    if (planLimitErrors || spendingLimitErrors) {
+    if (planLimitErrors || spendingLimitError.count) {
       refetchUsage();
     }
-  }, [planLimitErrors, spendingLimitErrors]);
+  }, [planLimitErrors, spendingLimitError.count]);
 
   return {
     state: {
       usage,
       planLimitErrors,
       planLimitErrorCode,
-      spendingLimitErrors,
+      spendingLimitErrors: spendingLimitError.count,
+      spendingLimitErrorCode: spendingLimitError.code,
     },
     actions: {
       refetchUsage,
