@@ -3,6 +3,8 @@ package io.tolgee.api.v2.controllers.passkey
 import io.tolgee.api.isMfaEnabled
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
+import io.tolgee.dtos.security.passkey.PasskeyRegistrationRequestDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -15,12 +17,18 @@ import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
 import java.util.Base64
 
 class UserPasskeyControllerTest : AbstractPasskeyTest() {
+  @Autowired
+  private lateinit var passkeyService: PasskeyService
+
   @Test
   fun `returns registration options for a discoverable passkey with user verification`() {
     performAuthPost(REGISTRATION_OPTIONS_URL, passwordProof()).andIsOk.andAssertThatJson {
@@ -358,6 +366,29 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
+  fun `account that became managed while its registration was in flight cannot register`() {
+    val body = registrationBody(PasskeyTestAuthenticator())
+    val loadedBeforeTheChange = persistedUser()
+    executeInNewTransaction {
+      userAccountService.get(user.id).let {
+        it.accountType = UserAccount.AccountType.MANAGED
+        userAccountService.save(it)
+      }
+    }
+
+    assertThrows<BadRequestException> {
+      passkeyService.register(
+        loadedBeforeTheChange,
+        mapper.convertValue(body, PasskeyRegistrationRequestDto::class.java),
+      )
+    }.assert.matches(
+      { it.tolgeeMessage == Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE },
+      "OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE",
+    )
+    passkeyCount(user).assert.isEqualTo(0)
+  }
+
+  @Test
   fun `admin impersonating a user cannot rename a passkey`() {
     val id = register(PasskeyTestAuthenticator(), name = "First")["id"].asLong()
     impersonateUserAsAdmin()
@@ -414,12 +445,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `password login of a user with passkeys does not ask for a second factor`() {
-    register(PasskeyTestAuthenticator())
-    performPost("/api/public/generatetoken", mapOf("username" to user.username, "password" to PASSWORD)).andIsOk
-  }
-
-  @Test
   fun `saving an account loaded before its user handle was created keeps the handle`() {
     val loadedBeforeTheHandle = persistedUser()
     val handle = registrationOptions()["options"]["user"]["id"].asString()
@@ -427,6 +452,12 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     executeInNewTransaction { userAccountService.save(loadedBeforeTheHandle) }
 
     persistedUser().webauthnUserHandle.assert.isEqualTo(Base64.getUrlDecoder().decode(handle))
+  }
+
+  @Test
+  fun `password login of a user with passkeys does not ask for a second factor`() {
+    register(PasskeyTestAuthenticator())
+    performPost("/api/public/generatetoken", mapOf("username" to user.username, "password" to PASSWORD)).andIsOk
   }
 
   @Test

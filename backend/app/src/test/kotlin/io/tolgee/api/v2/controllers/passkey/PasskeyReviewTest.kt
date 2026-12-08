@@ -7,10 +7,17 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.UserAccount
+import io.tolgee.service.security.passkey.PasskeyService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 class PasskeyReviewTest : AbstractPasskeyTest() {
+  @Autowired
+  private lateinit var passkeyService: PasskeyService
+
   @Test
   fun `password change requires a review of passkeys`() {
     register(PasskeyTestAuthenticator())
@@ -116,6 +123,26 @@ class PasskeyReviewTest : AbstractPasskeyTest() {
     executeInNewTransaction { userAccountService.save(loadedBeforeTheChange) }
 
     persistedUser().passkeysReviewRequired.assert.isTrue()
+  }
+
+  @Test
+  fun `deleting the last two passkeys at once clears the review`() {
+    val firstId = register(PasskeyTestAuthenticator())["id"].asLong()
+    val secondId = register(PasskeyTestAuthenticator())["id"].asLong()
+    changePassword()
+    val account = persistedUser()
+
+    val concurrentDelete =
+      executeInNewTransaction {
+        passkeyService.delete(account, firstId)
+        CompletableFuture
+          .runAsync { passkeyService.delete(account, secondId) }
+          .also { runCatching { it.get(1, TimeUnit.SECONDS) } }
+      }
+    concurrentDelete.get(10, TimeUnit.SECONDS)
+
+    passkeyCount(user).assert.isEqualTo(0)
+    persistedUser().passkeysReviewRequired.assert.isFalse()
   }
 
   private fun changePassword() {

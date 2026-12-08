@@ -98,7 +98,7 @@ class PasskeyService(
     val challenge =
       challengeService.consume(user, dto.challengeId, WebauthnChallengeType.REGISTRATION)
         ?: throw BadRequestException(Message.PASSKEY_CHALLENGE_EXPIRED)
-    lockUser(user)
+    requireCanManagePasskeys(lockUser(user))
     requireBelowPasskeyLimit(user)
     val credential = dto.credential ?: throw BadRequestException(Message.INVALID_PASSKEY)
     val response = credential.response ?: throw BadRequestException(Message.INVALID_PASSKEY)
@@ -164,6 +164,7 @@ class PasskeyService(
     user: UserAccount,
     id: Long,
   ) {
+    lockUser(user)
     val passkey = userPasskeyRepository.findByIdAndUserAccountId(id, user.id) ?: throw NotFoundException()
     userPasskeyRepository.delete(passkey)
     if (!userPasskeyRepository.existsByUserAccountId(user.id)) {
