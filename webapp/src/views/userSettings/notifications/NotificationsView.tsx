@@ -1,50 +1,101 @@
 import React from 'react';
 import { LINKS } from 'tg.constants/links';
 import { BaseUserSettingsView } from 'tg.views/userSettings/BaseUserSettingsView';
-import { useTranslate } from '@tolgee/react';
-import { Box, styled } from '@mui/material';
-import { SettingsRow } from 'tg.views/userSettings/notifications/SettingsRow';
-import { useApiQuery } from 'tg.service/http/useQueryApi';
-import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { T, useTranslate } from '@tolgee/react';
+import { Box, Button, styled, Tooltip } from '@mui/material';
+import { InfoCircle } from '@untitled-ui/icons-react';
+import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+import { messageService } from 'tg.service/MessageService';
+import {
+  Channel,
+  ChannelRow,
+} from 'tg.views/userSettings/notifications/ChannelRow';
+import {
+  StyledColumnHeader,
+  StyledSectionTitle,
+} from './notificationsTableStyles';
+import { NotificationProjectsSection } from './NotificationProjectsSection';
+import { isGlobalProject } from './projectSettingsRules';
+import {
+  NotificationKind,
+  useNotificationKinds,
+} from 'tg.views/userSettings/notifications/useNotificationKinds';
 
 const StyledRoot = styled(Box)`
   display: grid;
-  grid-template-columns: 1fr 120px 120px;
+  grid-template-columns: 1fr 72px 72px;
   grid-auto-rows: auto;
-  grid-row-gap: 10px;
+  grid-row-gap: ${({ theme }) => theme.spacing(1.5)};
+  padding-bottom: ${({ theme }) => theme.spacing(8)};
 `;
 
-const StyledTableHeader = styled(Box)`
-  color: ${({ theme }) => theme.palette.text.secondary};
-  font-size: 13px;
-  text-align: center;
+const StyledSectionSpacer = styled(Box)`
+  grid-column: 1 / -1;
+  height: ${({ theme }) => theme.spacing(3)};
 `;
 
 export const NotificationsView: React.FC<
   React.PropsWithChildren<unknown>
 > = () => {
   const { t } = useTranslate();
-  const { isEnabled } = useEnabledFeatures();
+  const kinds = useNotificationKinds();
 
   const settingsLoadable = useApiQuery({
     url: '/v2/notification-settings',
     method: 'get',
     options: { keepPreviousData: true },
   });
-
+  const projectsLoadable = useApiQuery({
+    url: '/v2/notification-settings/projects',
+    method: 'get',
+    options: { keepPreviousData: true },
+  });
+  const settingMutation = useApiMutation({
+    url: '/v2/notification-settings',
+    method: 'put',
+  });
   const settings = settingsLoadable.data;
+  const projects = projectsLoadable.data;
+  const confirmReset = useResetNotificationSettings();
 
-  if (!settings) {
+  if (!settings || !projects) {
     return null;
   }
 
-  const tasksEnabled = isEnabled('TASKS');
+  const change = async (
+    kind: NotificationKind,
+    channel: Channel,
+    enabled: boolean
+  ) => {
+    await settingMutation.mutateAsync({
+      content: {
+        'application/json': { group: kind.group, channel, enabled },
+      },
+    });
+    messageService.success(
+      <T keyName="settings_notifications_message_saved" />
+    );
+    settingsLoadable.refetch();
+  };
+
+  const renderRow = (kind: NotificationKind) => (
+    <ChannelRow
+      key={kind.group}
+      label={kind.label}
+      description={kind.description}
+      inApp={{ checked: settings[kind.settingsKey].inApp }}
+      email={{ checked: settings[kind.settingsKey].email }}
+      onChange={(channel, enabled) => change(kind, channel, enabled)}
+      dataCyType={kind.group}
+    />
+  );
 
   return (
     <BaseUserSettingsView
       windowTitle={t('settings_notifications_title')}
       title={t('settings_notifications_title')}
-      loading={settingsLoadable.isFetching}
+      titleVariant="h4"
+      loading={settingsLoadable.isFetching || projectsLoadable.isFetching}
       navigation={[
         [
           t('user_menu_notifications'),
@@ -52,34 +103,83 @@ export const NotificationsView: React.FC<
         ],
       ]}
       hideChildrenOnLoading={false}
+      customButtons={[
+        <Button
+          key="reset"
+          color="inherit"
+          sx={{
+            color: 'text.primary',
+            mr: -2,
+            visibility: settings.customized ? 'visible' : 'hidden',
+          }}
+          onClick={confirmReset}
+          data-cy="notifications-settings-reset"
+        >
+          {t('settings_notifications_reset', 'Reset to defaults')}
+        </Button>,
+      ]}
     >
       <StyledRoot>
-        <Box></Box>
-        <StyledTableHeader>
+        <Box />
+        <StyledColumnHeader>
           {t('settings_notifications_channel_in_app')}
-        </StyledTableHeader>
-        <StyledTableHeader>
+        </StyledColumnHeader>
+        <StyledColumnHeader>
           {t('settings_notifications_channel_email')}
-        </StyledTableHeader>
-        <SettingsRow
-          description={t('settings_notifications_account_security_description')}
-          subdescription={t(
+        </StyledColumnHeader>
+        {kinds.filter((kind) => kind.group === 'TASKS').map(renderRow)}
+        <ChannelRow
+          label={t('settings_notifications_account_security_description')}
+          description={t(
             'settings_notifications_account_security_subdescription'
           )}
-          group="ACCOUNT_SECURITY"
-          channels={settings.accountSecurity}
-          disabledInApp={true}
-          disabledEmail={true}
-          afterChange={() => settingsLoadable.refetch()}
+          inApp={{
+            checked: settings.accountSecurity.inApp,
+            disabledReason: t(
+              'settings_notifications_tooltip_cannot_be_turned_off'
+            ),
+          }}
+          email={{
+            checked: settings.accountSecurity.email,
+            disabledReason: t(
+              'settings_notifications_tooltip_cannot_be_turned_off'
+            ),
+          }}
+          onChange={() => {}}
+          dataCyType="ACCOUNT_SECURITY"
         />
-        {tasksEnabled && (
-          <SettingsRow
-            description={t('settings_notifications_tasks_description')}
-            subdescription={t('settings_notifications_tasks_subdescription')}
-            group="TASKS"
-            channels={settings.tasks}
-            afterChange={() => settingsLoadable.refetch()}
-          />
+
+        {projects.length > 0 && (
+          <>
+            <StyledSectionSpacer />
+            <StyledSectionTitle display="flex" alignItems="center" gap={0.5}>
+              {t('settings_notifications_group_my_work', 'Work for you')}
+              <Tooltip
+                title={t(
+                  'settings_notifications_my_work_languages_hint',
+                  'Covers the languages you can translate. You can change them for each project below.'
+                )}
+                disableInteractive
+              >
+                <Box display="flex" color="text.secondary">
+                  <InfoCircle width={16} height={16} />
+                </Box>
+              </Tooltip>
+            </StyledSectionTitle>
+            <StyledColumnHeader>
+              {t('settings_notifications_channel_in_app')}
+            </StyledColumnHeader>
+            <StyledColumnHeader>
+              {t('settings_notifications_channel_email')}
+            </StyledColumnHeader>
+            {kinds.filter((kind) => kind.group !== 'TASKS').map(renderRow)}
+
+            <StyledSectionSpacer />
+            <StyledSectionTitle gridColumn="1 / -1" py={1}>
+              {t('settings_notifications_group_projects', 'Projects')}
+            </StyledSectionTitle>
+            <NotificationProjectsSection projects={projects} />
+          </>
         )}
       </StyledRoot>
     </BaseUserSettingsView>
