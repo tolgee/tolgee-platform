@@ -1,3 +1,10 @@
+## [3.254.2](https://github.com/tolgee/tolgee-platform/compare/v3.254.1...v3.254.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* open projects from the project list in a new tab on middle click ([#4138](https://github.com/tolgee/tolgee-platform/issues/4138)) ([7f8a879](https://github.com/tolgee/tolgee-platform/commit/7f8a8799ec9a356c393f1242f50ecacc25cd0c75))
+
 ## [3.254.1](https://github.com/tolgee/tolgee-platform/compare/v3.254.0...v3.254.1) (2026-12-07)
 
 
