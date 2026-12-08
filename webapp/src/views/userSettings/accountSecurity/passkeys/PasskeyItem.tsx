@@ -1,11 +1,4 @@
-import {
-  Box,
-  Chip,
-  IconButton,
-  styled,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, IconButton, styled, Tooltip, Typography } from '@mui/material';
 import { Edit02, Key01, Trash01 } from '@untitled-ui/icons-react';
 import { T, useTranslate } from '@tolgee/react';
 
@@ -154,20 +147,6 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
           )}
         </Typography>
       </Box>
-      {passkey.backedUp && (
-        <Tooltip
-          title={t(
-            'passkey-synced-hint',
-            'This passkey is synced across your devices by your password manager or platform account.'
-          )}
-        >
-          <Chip
-            size="small"
-            data-cy="passkey-item-synced"
-            label={t('passkey-synced-label', 'Synced')}
-          />
-        </Tooltip>
-      )}
       <Tooltip title={t('passkey-delete-tooltip', 'Delete passkey')}>
         <IconButton
           size="small"

@@ -783,7 +783,6 @@ declare namespace DataCy {
         "passkey-item-details": true;
         "passkey-item-name": true;
         "passkey-item-rename": true;
-        "passkey-item-synced": true;
         "passkey-not-supported": true;
         "passkey-prompt-add": true;
         "passkey-prompt-dialog": true;
