@@ -33,23 +33,12 @@ class GitPullRequestRulesTest {
         status(State.MERGED, head = "other", mergedAt = at(5)),
         Merged(at(5)),
       ),
+      Case("closed", facts(), status(State.CLOSED, closedAt = at(5)), Closed(at(5))),
       Case(
-        "closed after the last change",
-        facts(lastChangeAt = at(0)),
-        status(State.CLOSED, closedAt = at(5)),
-        Closed(false),
-      ),
-      Case(
-        "closed before the last change",
-        facts(lastChangeAt = at(9)),
-        status(State.CLOSED, closedAt = at(5)),
-        Closed(true),
-      ),
-      Case(
-        "closed, nothing ever changed",
-        facts(lastChangeAt = null),
-        status(State.CLOSED, closedAt = at(5)),
-        Closed(false),
+        "closed wins over a foreign tip",
+        facts(),
+        status(State.CLOSED, head = "other", closedAt = at(5)),
+        Closed(at(5)),
       ),
       Case("the tip is Tolgee's commit", facts(), status(), Open(OPEN, "ours", "target", false)),
       Case(
@@ -163,7 +152,7 @@ class GitPullRequestRulesTest {
   fun `a connection at the root of the repository takes any changed file`() {
     val decision =
       GitPullRequestRules.decide(
-        facts = GitPullRequestFacts("ours", "old", null, folder = ""),
+        facts = GitPullRequestFacts("ours", "old", folder = ""),
         status = status(),
         parentsOf = { error("not expected") },
         compare = { _, _ -> GitComparison(true, listOf("README.md")) },
@@ -177,8 +166,7 @@ class GitPullRequestRulesTest {
   private fun facts(
     pushed: String? = "ours",
     checked: String? = "target",
-    lastChangeAt: Date? = null,
-  ) = GitPullRequestFacts(pushed, checked, lastChangeAt, folder = "i18n/")
+  ) = GitPullRequestFacts(pushed, checked, folder = "i18n/")
 
   private fun status(
     state: State = State.OPEN,

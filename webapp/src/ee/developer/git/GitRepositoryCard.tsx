@@ -220,7 +220,10 @@ const BranchRow = ({
             return;
           }
           // Nothing was pushed: the row shows why.
-          if (isHeldState(result.pullRequestState) && !confirmed) return;
+          const state = result.pullRequestState;
+          if (state === 'PAUSED' || (state === 'APPROVED' && !confirmed)) {
+            return;
+          }
           messaging.success(<PushResult before={branch} after={result} />);
         },
       }
