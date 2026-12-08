@@ -62,10 +62,10 @@ class NotificationService(
     if (notification.type.group == NotificationTypeGroup.TASKS && notification.linkedTask == null) {
       throw IllegalArgumentException("Task notification must have a linked task")
     }
-    if (notificationSettingsService.getSettingValue(notification, NotificationChannel.EMAIL)) {
+    if (isEnabled(notification, NotificationChannel.EMAIL)) {
       emailNotificationsService.sendEmailNotification(notification)
     }
-    if (notificationSettingsService.getSettingValue(notification, NotificationChannel.IN_APP)) {
+    if (isEnabled(notification, NotificationChannel.IN_APP)) {
       notificationRepository.save(notification)
       applicationEventPublisher.publishEvent(
         OnNotificationsChangedForUser(
@@ -75,6 +75,17 @@ class NotificationService(
       )
     }
   }
+
+  private fun isEnabled(
+    notification: Notification,
+    channel: NotificationChannel,
+  ) = notificationSettingsService.isEnabled(
+    notification.user.id,
+    notification.project?.id,
+    notification.type.group,
+    channel,
+    hasProjectEdit = false,
+  )
 
   @Transactional
   fun markNotificationsAsSeen(

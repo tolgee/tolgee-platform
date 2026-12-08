@@ -2,17 +2,27 @@ package io.tolgee.api.v2.controllers.notification
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.dtos.request.notification.NotificationProjectSettingsRequest
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.hateoas.notification.NotificationProjectSettingsModel
 import io.tolgee.hateoas.notification.NotificationSettingModel
 import io.tolgee.hateoas.notification.NotificationSettingsModelAssembler
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.service.notification.NotificationProjectSettingsService
 import io.tolgee.service.notification.NotificationSettingsService
+import io.tolgee.service.notification.ProjectNotificationSetting
+import io.tolgee.service.notification.work.WorkRecipients
+import io.tolgee.service.project.ProjectService
+import io.tolgee.service.security.PermissionService
 import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.CrossOrigin
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -30,11 +40,18 @@ class NotificationSettingsController(
   private val notificationSettingsService: NotificationSettingsService,
   private val authenticationFacade: AuthenticationFacade,
   private val notificationSettingsModelAssembler: NotificationSettingsModelAssembler,
+  private val projectService: ProjectService,
+  private val permissionService: PermissionService,
+  private val languageService: LanguageService,
+  private val workRecipients: WorkRecipients,
 ) {
   @GetMapping
   @Operation(
     summary = "Get notification settings",
-    description = "Returns notification settings of the currently logged in user",
+    description =
+      "Returns the global notification settings of the currently logged in user. " +
+        "A global value of false turns the channel off in every project. True only means it is not " +
+        "switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects.",
   )
   @AllowApiAccess
   fun getNotificationsSettings(): NotificationSettingModel {
@@ -58,5 +75,53 @@ class NotificationSettingsController(
       request.channel,
       request.enabled,
     )
+  }
+
+  @GetMapping("/projects")
+  @Operation(
+    summary = "Get project notification settings",
+    description = "Returns the notification settings of each project the currently logged in user can access",
+  )
+  @AllowApiAccess
+  fun getProjectSettings(): List<NotificationProjectSettingsModel> =
+    notificationProjectSettingsService
+      .getAll(authenticationFacade.authenticatedUserEntity)
+      .map { NotificationProjectSettingsModel.of(it) }
+
+  @PutMapping("/projects/{projectId}")
+  @Operation(summary = "Save project notification settings", description = "Mute, languages and overrides of a project")
+  @AllowApiAccess
+  fun putProjectSettings(
+    @PathVariable projectId: Long,
+    @RequestBody request: NotificationProjectSettingsRequest,
+  ) {
+    val user = authenticationFacade.authenticatedUserEntity
+    if (permissionService.getProjectPermissionScopesNoApiKey(projectId, user.id).isNullOrEmpty()) {
+      throw NotFoundException()
+    }
+    if (request.overrides?.containsKey(NotificationTypeGroup.ACCOUNT_SECURITY) == true) {
+      throw BadRequestException("Account security settings cannot be changed.")
+    }
+    notificationSettingsService.saveProjectSetting(
+      user,
+      projectService.get(projectId),
+      ProjectNotificationRule(
+        muted = request.muted,
+        languageIds = request.languageIds,
+        overrides =
+          request.overrides?.entries?.associate { (group, channels) ->
+            group.name to channels.mapKeys { it.key.name }
+          },
+      ),
+    )
+  }
+
+  @DeleteMapping("/projects/{projectId}")
+  @Operation(summary = "Reset project notification settings", description = "The project follows the global settings")
+  @AllowApiAccess
+  fun deleteProjectSettings(
+    @PathVariable projectId: Long,
+  ) {
+    notificationSettingsService.deleteProjectSetting(authenticationFacade.authenticatedUser.id, projectId)
   }
 }

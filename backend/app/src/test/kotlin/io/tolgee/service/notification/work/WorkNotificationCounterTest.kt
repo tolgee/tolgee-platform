@@ -360,6 +360,26 @@ class WorkNotificationCounterTest : AbstractSpringTest() {
     return Mockito.mockingDetails(jdbcTemplate).invocations.size
   }
 
+  @Test
+  fun `count skips a muted project and narrows to project languages`() {
+    projectSetting(testData.eva.self, ProjectNotificationRule(muted = true))
+    projectSetting(testData.tom.self, ProjectNotificationRule(languageIds = listOf(testData.french.self.id)))
+
+    changed(testData.cartTotalDe, testData.jana)
+    count()
+
+    numberOf(testData.eva.self.id, TRANSLATIONS_TO_CHECK).assert.isNull()
+    numberOf(testData.tom.self.id, TRANSLATIONS_TO_CHECK).assert.isNull()
+    numberOf(testData.anna.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
+  }
+
+  private fun projectSetting(
+    user: UserAccount,
+    setting: ProjectNotificationRule,
+  ) {
+    executeInNewTransaction { notificationSettingsService.saveProjectSetting(user, testData.project, setting) }
+  }
+
   private fun count() {
     executeInNewTransaction { runner.run(testData.project.id) }
   }
