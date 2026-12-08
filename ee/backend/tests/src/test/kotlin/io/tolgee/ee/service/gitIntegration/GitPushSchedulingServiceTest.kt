@@ -212,6 +212,20 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
     schedulingService.findDueIds().assert.containsExactly(testData.branchMapping.self.id)
   }
 
+  @Test
+  fun `a branch with a due check is found once its time has come`() {
+    saveTestData(GitPushSchedule.QUIET) { setOpenPullRequest(checkAt = t0) }
+
+    branchMappingRepository.findDueCheckIds(Date(t0.time - 60_000)).assert.isEmpty()
+    branchMappingRepository.findDueCheckIds(t0).assert.containsExactly(testData.branchMapping.self.id)
+    branchMappingRepository
+      .findDueCheckOrganizationId(
+        testData.branchMapping.self.id,
+        t0,
+      ).assert
+      .isEqualTo(organizationId)
+  }
+
   private fun saveTestData(
     schedule: GitPushSchedule,
     prepare: GitIntegrationTestData.() -> Unit = {},
