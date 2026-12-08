@@ -20,7 +20,10 @@ vi.mock('tg.component/security/passkeys/webauthn', async (original) => ({
   ...webauthn,
 }));
 
-import { usePasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
+import {
+  CONDITIONAL_RETRY_DELAY_MS,
+  usePasskeyAssertion,
+} from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 const CHALLENGE = {
   challengeId: 'challenge-1',
@@ -29,12 +32,13 @@ const CHALLENGE = {
 const CREDENTIAL = { id: 'credential-1' };
 
 const submit = vi.fn();
+const fetchOptions = vi.fn();
 let root: Root | undefined;
 let assertion: ReturnType<typeof usePasskeyAssertion>;
 
 function Probe() {
   assertion = usePasskeyAssertion({
-    fetchOptions: () => Promise.resolve(CHALLENGE as any),
+    fetchOptions,
     submit,
   });
   return null;
@@ -56,12 +60,14 @@ describe('usePasskeyAssertion', () => {
 
   beforeEach(() => {
     webauthn.getPasskeyAssertion.mockResolvedValue(CREDENTIAL);
+    fetchOptions.mockResolvedValue(CHALLENGE);
   });
 
   afterEach(() => {
     act(() => root?.unmount());
     root = undefined;
     vi.clearAllMocks();
+    vi.useRealTimers();
   });
 
   it('submits the assertion with its challenge', async () => {
@@ -116,5 +122,37 @@ describe('usePasskeyAssertion', () => {
     expect(submit).not.toHaveBeenCalled();
     expect(webauthn.signalUnknownPasskey).not.toHaveBeenCalled();
     expect(assertion.failure).toBeUndefined();
+  });
+
+  describe('conditional sign-in whose options request fails', () => {
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      webauthn.getPasskeyAssertion.mockReturnValue(new Promise(() => {}));
+      fetchOptions
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('offline'));
+      await renderWithPrefetchedChallenge();
+      await act(async () => assertion.startConditional());
+      expect(fetchOptions).toHaveBeenCalledTimes(2);
+      expect(webauthn.getPasskeyAssertion).not.toHaveBeenCalled();
+    });
+
+    it('is retried after a delay', async () => {
+      await act(() => vi.advanceTimersByTimeAsync(CONDITIONAL_RETRY_DELAY_MS));
+
+      expect(webauthn.getPasskeyAssertion).toHaveBeenCalledWith(
+        CHALLENGE.options,
+        expect.anything(),
+        'conditional'
+      );
+    });
+
+    it('is not retried once the conditional sign-in is stopped', async () => {
+      act(() => assertion.stopConditional());
+      await act(() => vi.advanceTimersByTimeAsync(CONDITIONAL_RETRY_DELAY_MS));
+
+      expect(fetchOptions).toHaveBeenCalledTimes(2);
+      expect(webauthn.getPasskeyAssertion).not.toHaveBeenCalled();
+    });
   });
 });

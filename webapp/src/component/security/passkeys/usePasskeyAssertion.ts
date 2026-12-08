@@ -38,6 +38,7 @@ type AttemptKind = {
 type Attempt = AttemptKind & { controller: AbortController };
 
 const CONDITIONAL_REARM_DELAY_MS = 1000;
+export const CONDITIONAL_RETRY_DELAY_MS = 5000;
 
 export function usePasskeyAssertion({
   fetchOptions,
@@ -130,7 +131,13 @@ export function usePasskeyAssertion({
         );
         requestAssertion(fetched, attempt);
       },
-      () => finishIfCurrent(attempt)
+      () => {
+        if (!finishIfCurrent(attempt)) return;
+        conditionalTimerRef.current = setTimeout(
+          armConditional,
+          CONDITIONAL_RETRY_DELAY_MS
+        );
+      }
     );
   }
 
