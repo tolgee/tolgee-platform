@@ -408,19 +408,16 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   )
   fun findDemoByUsernames(usernames: List<String>): List<UserAccount>
 
-  /**
-   * One row per project member: user id, organization role (ordinal), and the direct permission
-   * (id, type, scopes, edit, state-change and view languages as comma-separated ids).
-   */
   @Query(
     nativeQuery = true,
     value =
       PROJECT_PERMISSIONS_CTE + """
-    select ua.id, o_r.type as organization_role, pe.id as permission_id, pe.type as permission_type,
-        array_to_string(pe.scopes, ',') as scopes,
-        array_to_string(pe.edit_languages, ',') as edit_languages,
-        array_to_string(pe.state_languages, ',') as state_languages,
-        array_to_string(pe.view_languages, ',') as view_languages
+    select ua.id as "userId", o_r.type as "organizationRole", pe.id as "permissionId", pe.type as "permissionType",
+        array_to_string(pe.scopes, ',') as "scopes",
+        array_to_string(pe.edit_languages, ',') as "editLanguages",
+        array_to_string(pe.state_languages, ',') as "stateLanguages",
+        array_to_string(pe.view_languages, ',') as "viewLanguages",
+        ua.summary_frequency as "summaryFrequency"
     from user_account ua
         left join projectPermissions pe on pe.user_id = ua.id
         left join project p on p.id = :projectId
