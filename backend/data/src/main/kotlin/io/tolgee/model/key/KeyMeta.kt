@@ -14,6 +14,7 @@ import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.service.branching.chooseThreeWay
 import io.tolgee.service.branching.isConflictingThreeWay
 import io.tolgee.service.branching.mergeSetsWithBase
+import io.tolgee.util.nullIfEmpty
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EntityListeners
@@ -116,20 +117,22 @@ class KeyMeta(
 
   override fun hasChanged(snapshot: KeyMetaSnapshot): Boolean {
     val tagNames = this.tags.map { it.name }.toSet()
-    return this.description != snapshot.description || this.custom != snapshot.custom || tagNames != snapshot.tags
+    return this.description.orEmpty() != snapshot.description.orEmpty() ||
+      this.custom != snapshot.custom ||
+      tagNames != snapshot.tags
   }
 
   override fun isConflicting(
     source: KeyMeta,
     snapshot: KeyMetaSnapshot,
   ): Boolean {
-    if (isConflictingThreeWay(source.description, this.description, snapshot.description)) {
-      return true
-    }
-    if (isConflictingThreeWay(source.custom, this.custom, snapshot.custom)) {
-      return true
-    }
-    return false
+    val isDescriptionConflicting =
+      isConflictingThreeWay(
+        source.description.orEmpty(),
+        this.description.orEmpty(),
+        snapshot.description.orEmpty(),
+      )
+    return isDescriptionConflicting || isConflictingThreeWay(source.custom, this.custom, snapshot.custom)
   }
 
   override fun merge(
@@ -137,7 +140,7 @@ class KeyMeta(
     snapshot: KeyMetaSnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ) {
-    this.description = chooseThreeWay(source.description, this.description, snapshot?.description, resolution)
+    this.description = mergeDescription(source, snapshot, resolution)
     this.custom = chooseThreeWay(source.custom, this.custom, snapshot?.custom, resolution)
 
     val snapshotTags = snapshot?.tags?.toSet().orEmpty()
@@ -151,5 +154,21 @@ class KeyMeta(
 
     this.tags.clear()
     this.tags.addAll(finalTags)
+  }
+
+  private fun mergeDescription(
+    source: KeyMeta,
+    snapshot: KeyMetaSnapshot?,
+    resolution: BranchKeyMergeResolutionType,
+  ): String? {
+    val merged =
+      chooseThreeWay(
+        source.description.orEmpty(),
+        this.description.orEmpty(),
+        snapshot?.description.orEmpty(),
+        resolution,
+      )
+    if (merged == this.description.orEmpty()) return this.description
+    return merged?.nullIfEmpty
   }
 }

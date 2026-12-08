@@ -1,6 +1,7 @@
 package io.tolgee.service
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.development.testDataBuilder.data.BlankKeyDescriptionTestData
 import io.tolgee.development.testDataBuilder.data.KeysTestData
 import io.tolgee.development.testDataBuilder.data.NamespacesTestData
 import io.tolgee.development.testDataBuilder.data.TranslationsTestData
@@ -91,6 +92,18 @@ class ExportServiceTest : AbstractSpringTest() {
 
     assertThat(result).hasSize(1)
     assertThat(result[0].key.id).isNotEqualTo(testData.aKey.id)
+  }
+
+  @Test
+  fun `exports blank description as no description`() {
+    val testData = BlankKeyDescriptionTestData()
+    testDataService.saveTestData(testData.root)
+
+    val exportParams = ExportParams(filterState = null)
+    val result = ExportDataProvider(applicationContext, exportParams, testData.project.id).data
+
+    assertThat(result).hasSize(2)
+    assertThat(result).allMatch { it.description == null && it.key.description == null }
   }
 
   @Test

@@ -161,9 +161,9 @@ class QueryGlobalFiltering(
   ): Predicate {
     val like = patternLike(field, pattern)
     if (!nullable) return negateIfNeeded(like, negated)
-    if (!negated) return like
+    if (!negated) return cb.and(cb.isNotNullOrEmpty(field), like)
     // `NOT (NULL LIKE x)` is NULL and drops the row — keys without the joined value must match
-    return cb.or(cb.isNull(field), cb.not(like))
+    return cb.or(cb.isNullOrEmpty(field), cb.not(like))
   }
 
   private fun applyTranslationPatterns(
@@ -276,13 +276,13 @@ class QueryGlobalFiltering(
 
   private fun filterHasDescription() {
     if (params.filterHasDescription == true) {
-      queryBase.whereConditions.add(cb.isNotNullOrBlank(queryBase.descriptionExpression))
+      queryBase.whereConditions.add(cb.isNotNullOrEmpty(queryBase.descriptionExpression))
     }
   }
 
   private fun filterHasNoDescription() {
     if (params.filterHasNoDescription == true) {
-      queryBase.whereConditions.add(cb.isNullOrBlank(queryBase.descriptionExpression))
+      queryBase.whereConditions.add(cb.isNullOrEmpty(queryBase.descriptionExpression))
     }
   }
 
