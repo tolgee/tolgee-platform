@@ -68,8 +68,6 @@ export function usePasskeyRegistration({
   }
 
   function close() {
-    browserPromptRef.current?.abort();
-    setCreatingState(false);
     resetTo(undefined);
   }
 
@@ -120,7 +118,6 @@ export function usePasskeyRegistration({
       });
     } catch (e) {
       if (attempt !== attemptRef.current) return;
-      setCreatingState(false);
       backToConfirm(toPasskeyFailure(e));
       return;
     }
@@ -149,6 +146,8 @@ export function usePasskeyRegistration({
     reason?: PasskeyFailure
   ) {
     attemptRef.current += 1;
+    browserPromptRef.current?.abort();
+    setCreatingState(false);
     forgetChallenge();
     optionsLoadable.reset();
     setFailure(reason);
