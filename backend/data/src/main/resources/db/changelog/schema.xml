@@ -6858,4 +6858,41 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-1">
+        <addColumn tableName="git_branch_mapping">
+            <column name="checked_target_sha" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-2">
+        <addColumn tableName="git_branch_mapping">
+            <column name="next_check_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-3">
+        <addColumn tableName="git_branch_mapping">
+            <column name="pull_request_merged_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-4">
+        <addColumn tableName="git_branch_mapping">
+            <column name="pull_request_state" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-5">
+        <addColumn tableName="git_branch_mapping">
+            <column name="pushed_commit_sha" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796735445618-6">
+        <createIndex indexName="IDXoyt9w46xqmp05yo8jklgln7t6" tableName="git_branch_mapping">
+            <column name="next_check_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan" id="1796735445618-7">
+        <sql>
+            update git_branch_mapping
+            set pull_request_state = 'OPEN', next_check_at = now()
+            where pull_request_number is not null
+        </sql>
+    </changeSet>
 </databaseChangeLog>

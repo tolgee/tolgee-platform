@@ -7,6 +7,7 @@ import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import java.util.Date
 
@@ -106,6 +107,20 @@ class GitIntegrationTestData : BaseTestData() {
     connection.addBranch {
       gitBranch = "main"
     }
+
+  /** [branchMapping] has an open pull request whose state is read again at [checkAt]. */
+  fun setOpenPullRequest(
+    number: Int = 1,
+    checkAt: Date? = null,
+  ) {
+    branchMapping.self.apply {
+      lastPushedAt = Date()
+      pullRequestNumber = number
+      pullRequestUrl = "https://git.example/pull/$number"
+      pullRequestState = GitPullRequestState.OPEN
+      nextCheckAt = checkAt
+    }
+  }
 
   fun setSchedule(schedule: GitPushSchedule) {
     connection.self.pushSchedule = schedule
