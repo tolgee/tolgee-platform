@@ -37,5 +37,12 @@ class NotificationsProperties {
       "How long a change waits for a QA or AI review flag to clear when no job works on it. " +
         "After this time it is notified anyway.",
   )
-  var flagWaitLimitInMs: Long = 14_400_000 // 4 hours
+  var flagWaitLimitInMs: Long = 4 * 60 * 60 * 1000L
+
+  @DocProperty(
+    description =
+      "How long a person must be away from the web app before their open work notifications end. " +
+        "The next activity in the web app ends them.",
+  )
+  var awayTimeInMs: Long = 1_800_000 // 30 minutes
 }
