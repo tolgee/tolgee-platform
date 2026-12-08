@@ -1,10 +1,12 @@
 package io.tolgee.api.v2.controllers
 
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.ApiKeysTestData
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
 import io.tolgee.dtos.request.apiKey.CreateApiKeyDto
 import io.tolgee.dtos.request.apiKey.V2EditApiKeyDto
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
@@ -78,6 +80,19 @@ class ApiKeyControllerTest : AuthorizedControllerTest() {
       node("projectName").isEqualTo("test_project")
       node("scopes").isArray.isEqualTo("""[ "screenshots.upload", "translations.view" ]""")
     }
+  }
+
+  @Test
+  fun `a server admin cannot put an organization scope on a project API key`() {
+    userAccount = testData.adminsPat.userAccount
+    performAuthPost(
+      "/v2/api-keys",
+      mapOf(
+        "projectId" to testData.projectBuilder.self.id,
+        "scopes" to setOf(Scope.ORGANIZATION_MEMBERS_MANAGE.value),
+      ),
+    ).andIsBadRequest
+      .andHasErrorMessage(Message.ORGANIZATION_SCOPE_NOT_ASSIGNABLE_TO_PROJECT)
   }
 
   @Test

@@ -113,14 +113,6 @@ class OrganizationRoleService(
     }
   }
 
-  /** The organization-level scopes the user holds, derived from their role (empty for a non-member). */
-  fun getOrganizationScopes(
-    userId: Long,
-    organizationId: Long,
-  ): Set<Scope> {
-    return findType(userId, organizationId)?.availableScopes?.toSet() ?: emptySet()
-  }
-
   /**
    * Throws unless the current user holds [scope] on the organization. Server admins always pass. The
    * programmatic counterpart of [io.tolgee.security.authorization.RequiresOrganizationScopes] for
@@ -139,6 +131,14 @@ class OrganizationRoleService(
       return
     }
     throw PermissionException(message)
+  }
+
+  /** The organization-level scopes the user holds, derived from their role (empty for a non-member). */
+  fun getOrganizationScopes(
+    userId: Long,
+    organizationId: Long,
+  ): Set<Scope> {
+    return findType(userId, organizationId)?.availableScopes?.toSet() ?: emptySet()
   }
 
   fun hasAnyOrganizationRole(
