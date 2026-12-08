@@ -1,3 +1,4 @@
+import { MouseEvent } from 'react';
 import {
   Box,
   Grid,
@@ -26,6 +27,7 @@ import { QaBadge } from 'tg.ee';
 const StyledContainer = styled('div', {
   shouldForwardProp: (prop) => prop !== 'isPublicVariant',
 })<{ isPublicVariant?: boolean }>`
+  position: relative;
   display: grid;
   grid-template-columns: ${({ theme, isPublicVariant }) =>
     isPublicVariant
@@ -104,12 +106,17 @@ const StyledStats = styled('div')`
   @container (max-width: 850px) {
     margin: 0px;
   }
+  & .bar {
+    position: relative;
+    z-index: 1;
+  }
 `;
 
 const StyledLanguages = styled('div')`
   grid-area: languages;
-  @container (max-width: 850px) {
-    justify-content: flex-start;
+  & > * > * {
+    position: relative;
+    z-index: 1;
   }
 `;
 
@@ -125,6 +132,23 @@ const StyledProjectName = styled(Typography)`
   word-break: break-word;
 `;
 
+const StyledStretchedLink = styled(Link)`
+  color: inherit;
+  text-decoration: none;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: 2px solid ${({ theme }) => theme.palette.primary.main};
+    outline-offset: -2px;
+  }
+`;
+
 const StyledLogo = styled('div')`
   position: relative;
   width: fit-content;
@@ -132,6 +156,7 @@ const StyledLogo = styled('div')`
 
 const StyledCommunityBadge = styled('div')`
   position: absolute;
+  z-index: 1;
   right: ${({ theme }) => theme.spacing(-0.75)};
   bottom: ${({ theme }) => theme.spacing(-0.75)};
   display: flex;
@@ -175,21 +200,28 @@ const DashboardProjectListItem = ({ variant = 'default', ...p }: Props) => {
     'Community project'
   );
 
+  const projectUrl = (
+    isPublicVariant ? LINKS.PROJECT_COMMUNITY : LINKS.PROJECT_DASHBOARD
+  ).build({ [PARAMS.PROJECT_ID]: p.id });
+
+  const openProjectUnlessLinkClicked = (e: MouseEvent<HTMLDivElement>) => {
+    const clickedLink = (e.target as Element).closest('a');
+    if (clickedLink) {
+      return;
+    }
+    if (e.metaKey || e.ctrlKey) {
+      window.open(projectUrl, '_blank');
+      return;
+    }
+    history.push(projectUrl);
+  };
+
   const content = (
     <StyledContainer
       data-cy="dashboard-projects-list-item"
       data-cy-name={p.name}
       isPublicVariant={isPublicVariant}
-      onClick={() =>
-        history.push(
-          (isPublicVariant
-            ? LINKS.PROJECT_COMMUNITY
-            : LINKS.PROJECT_DASHBOARD
-          ).build({
-            [PARAMS.PROJECT_ID]: p.id,
-          })
-        )
-      }
+      onClick={openProjectUnlessLinkClicked}
     >
       <StyledImage>
         <StyledLogo>
@@ -216,7 +248,11 @@ const DashboardProjectListItem = ({ variant = 'default', ...p }: Props) => {
         </StyledLogo>
       </StyledImage>
       <StyledTitle>
-        <StyledProjectName variant="h3">{p.name}</StyledProjectName>
+        <StyledProjectName variant="h3">
+          <StyledStretchedLink to={projectUrl} data-cy="project-list-item-link">
+            {p.name}
+          </StyledStretchedLink>
+        </StyledProjectName>
         {p.public && p.organizationOwner?.name && (
           <StyledOrganizationName
             variant="body2"
