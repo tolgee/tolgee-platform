@@ -182,6 +182,9 @@ export interface paths {
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
   };
+  "/v2/notification/{id}": {
+    get: operations["getNotification"];
+  };
   "/v2/notifications-mark-seen": {
     put: operations["markNotificationsAsSeen"];
   };
@@ -5207,9 +5210,13 @@ export interface components {
       createdAt?: number;
       /** Format: int64 */
       id: number;
+      link?: string;
       linkedTask?: components["schemas"]["TaskModel"];
+      /** Format: int32 */
+      number: number;
       originatingUser?: components["schemas"]["SimpleUserAccountModel"];
       project?: components["schemas"]["SimpleProjectModel"];
+      reasonCounts?: { [key: string]: number };
       /** @enum {string} */
       type:
         | "TASK_ASSIGNED"
@@ -5222,6 +5229,8 @@ export interface components {
         | "NEW_KEYS"
         | "TRANSLATIONS_TO_CHECK"
         | "SUGGESTIONS";
+      /** Format: int64 */
+      updatedAt?: number;
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -11659,6 +11668,53 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["NotificationSettingsRequest"];
+      };
+    };
+  };
+  getNotification: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };
@@ -21974,6 +22030,8 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22281,6 +22339,8 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22632,6 +22692,8 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -28854,6 +28916,8 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -29373,6 +29437,8 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */

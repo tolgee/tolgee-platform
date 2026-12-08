@@ -33,9 +33,14 @@ class NotificationService(
       userId,
       pageable,
       filters,
-      cursor?.get("createdAt")?.value?.let { Timestamp.from(Instant.ofEpochMilli(it.toLong())) },
+      cursor?.get("updatedAt")?.value?.let { Timestamp.from(Instant.ofEpochMilli(it.toLong())) },
       cursor?.get("id")?.value?.toLong(),
     )
+
+  fun findOfUser(
+    userId: Long,
+    notificationId: Long,
+  ): Notification? = notificationRepository.findByIdAndUserId(notificationId, userId)
 
   fun getCountOfUnseenNotifications(userId: Long): Int =
     notificationRepository

@@ -59,13 +59,14 @@ const StyledProject = styled(StyledTime)`
 export type NotificationItemProps = {
   notification: components['schemas']['NotificationModel'];
   destinationUrl?: string;
+  icon?: React.ReactNode;
 } & ListItemButtonProps;
 
 export const NotificationItem: React.FC<
   React.PropsWithChildren<NotificationItemProps>
-> = ({ notification, key, destinationUrl, children }) => {
+> = ({ notification, key, destinationUrl, icon, children }) => {
   const timeDistance = useTimeDistance();
-  const createdAt = notification?.createdAt || '';
+  const createdAt = notification?.updatedAt || notification?.createdAt || '';
   const originatingUser = notification?.originatingUser;
   const project = notification?.project;
   const formatDate = useDateFormatter();
@@ -78,7 +79,8 @@ export const NotificationItem: React.FC<
       data-cy="notifications-list-item"
     >
       <StyledAvatar>
-        {originatingUser && (
+        {icon}
+        {!icon && originatingUser && (
           <AvatarImg
             owner={{
               name: originatingUser.name,

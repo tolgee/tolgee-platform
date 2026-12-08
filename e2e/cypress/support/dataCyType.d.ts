@@ -749,6 +749,9 @@ declare namespace DataCy {
         "notifications-list-item": true;
         "notifications-passkey-added-user": true;
         "notifications-settings-icon": true;
+        "notifications-work-count": true;
+        "notifications-work-item": true;
+        "notifications-work-reason": true;
         "notistack-snackbar": true;
         "oauth2-consent": true;
         "oauth2-consent-allow": true;
@@ -1315,6 +1318,8 @@ declare namespace DataCy {
         "translations-language-select-item": true;
         "translations-language-select-none": true;
         "translations-namespace-banner": true;
+        "translations-notification-prefilter": true;
+        "translations-notification-prefilter-unavailable": true;
         "translations-outdated-clear-button": true;
         "translations-outdated-indicator": true;
         "translations-row": true;

@@ -208,6 +208,7 @@ export const ICON_MEANINGS: {
     TranslationMemoryAlt: { means: 'Not used in the app at the moment.' },
     BackTranslation: { means: 'Not used in the app at the moment.' },
     Suggestion: { means: 'Not used in the app at the moment.' },
+    SuggestionsToDecide: { means: 'Suggestions that wait for a decision.' },
     OtherLanguages: { means: 'Not used in the app at the moment.' },
     Translation: { means: 'Not used in the app at the moment.' },
     QaCheck: { means: 'A quality-assurance check.' },
