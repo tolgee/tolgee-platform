@@ -286,6 +286,35 @@ describe('Passkeys', () => {
         reviewDialog.assertClosed();
       });
 
+      it('offers a retry instead of the confirmation when the passkeys fail to load', () => {
+        login(USER, PASSWORD);
+        accountSecurity.visit();
+        accountSecurity.registerPasskey(PASSWORD);
+        accountSecurity.changePassword(PASSWORD, NEW_PASSWORD);
+        reviewDialog.getPasskeys().should('have.length', 1);
+
+        let failing = true;
+        cy.intercept('GET', '**/v2/user/passkeys', (req) => {
+          if (failing) {
+            req.reply({
+              statusCode: 400,
+              body: { code: 'unexpected_error_occurred' },
+            });
+          }
+        });
+        cy.reload();
+        reviewDialog.getLoadError().should('be.visible');
+        reviewDialog.getEmptyMessage().should('not.exist');
+        reviewDialog.getConfirmButton().should('not.exist');
+
+        cy.then(() => {
+          failing = false;
+        });
+        reviewDialog.retry();
+        reviewDialog.getPasskeys().should('have.length', 1);
+        reviewDialog.confirm();
+      });
+
       it('does not ask a user without passkeys', () => {
         login(USER, PASSWORD);
         accountSecurity.visit();

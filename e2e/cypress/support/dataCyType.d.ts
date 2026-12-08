@@ -794,6 +794,8 @@ declare namespace DataCy {
         "passkeys-review-confirm": true;
         "passkeys-review-dialog": true;
         "passkeys-review-empty": true;
+        "passkeys-review-error": true;
+        "passkeys-review-retry": true;
         "passkeys-settings": true;
         "past-due-banner": true;
         "past-due-banner-update-payment-link": true;

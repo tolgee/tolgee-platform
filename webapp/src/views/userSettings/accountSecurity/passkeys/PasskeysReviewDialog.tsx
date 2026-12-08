@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
   Dialog,
   DialogActions,
@@ -14,6 +15,7 @@ import { useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
+import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { PasskeyList } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyList';
 import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
 
@@ -76,6 +78,16 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
         </Typography>
         {passkeysLoadable.isLoading ? (
           <BoxLoading />
+        ) : passkeysLoadable.isError ? (
+          <Alert
+            severity="error"
+            sx={{ mt: 2 }}
+            data-cy="passkeys-review-error"
+          >
+            <TranslatedError
+              code={passkeysLoadable.error?.code || 'unexpected_error_occurred'}
+            />
+          </Alert>
         ) : passkeys.length > 0 ? (
           <PasskeyList passkeys={passkeys} />
         ) : (
@@ -90,22 +102,35 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
         )}
       </DialogContent>
       <DialogActions>
-        <LoadingButton
-          variant="contained"
-          color="primary"
-          loading={confirming}
-          onClick={confirm}
-          data-cy="passkeys-review-confirm"
-        >
-          {passkeys.length > 0 || passkeysLoadable.isLoading ? (
-            <T
-              keyName="passkeys-review-confirm"
-              defaultValue="These are mine"
-            />
-          ) : (
-            <T keyName="global_close_button" />
-          )}
-        </LoadingButton>
+        {passkeysLoadable.isError ? (
+          <LoadingButton
+            variant="contained"
+            color="primary"
+            loading={passkeysLoadable.isFetching}
+            onClick={() => passkeysLoadable.refetch()}
+            data-cy="passkeys-review-retry"
+          >
+            <T keyName="global_retry_button" defaultValue="Retry" />
+          </LoadingButton>
+        ) : (
+          <LoadingButton
+            variant="contained"
+            color="primary"
+            loading={confirming}
+            disabled={!passkeysLoadable.isSuccess}
+            onClick={confirm}
+            data-cy="passkeys-review-confirm"
+          >
+            {passkeys.length > 0 || passkeysLoadable.isLoading ? (
+              <T
+                keyName="passkeys-review-confirm"
+                defaultValue="These are mine"
+              />
+            ) : (
+              <T keyName="global_close_button" />
+            )}
+          </LoadingButton>
+        )}
       </DialogActions>
     </Dialog>
   );

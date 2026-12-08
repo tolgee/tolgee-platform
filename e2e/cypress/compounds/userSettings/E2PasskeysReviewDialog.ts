@@ -17,13 +17,25 @@ export class E2PasskeysReviewDialog {
     return this.getRoot().findDcy('passkeys-review-empty');
   }
 
+  getLoadError() {
+    return this.getRoot().findDcy('passkeys-review-error');
+  }
+
+  getConfirmButton() {
+    return this.getRoot().findDcy('passkeys-review-confirm');
+  }
+
+  retry() {
+    this.getRoot().findDcy('passkeys-review-retry').click();
+  }
+
   deletePasskey() {
     this.getRoot().findDcy('passkey-item-delete').click();
     gcy('global-confirmation-confirm').click();
   }
 
   confirm() {
-    this.getRoot().findDcy('passkeys-review-confirm').click();
+    this.getConfirmButton().click();
     this.assertClosed();
   }
 
