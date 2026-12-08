@@ -312,3 +312,7 @@ export const qaTestData = generateTestDataObject('qa');
 
 export const appsTestData = generateTestDataObject('apps');
 export const appsDetailTestData = generateTestDataObject('apps-detail');
+export const appsInstalledTestData = generateTestDataObject('apps-installed');
+export const appsInstallFlowTestData =
+  generateTestDataObject('apps-install-flow');
+export const appsProjectTestData = generateTestDataObject('apps-project');

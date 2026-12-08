@@ -3,6 +3,7 @@ package io.tolgee.mcp
 import io.tolgee.AbstractSpringTest
 import io.tolgee.activity.ActivityHandlerInterceptor
 import io.tolgee.security.authentication.AdminAccessInterceptor
+import io.tolgee.security.authentication.AppAccessInterceptor
 import io.tolgee.security.authentication.AuthenticationInterceptor
 import io.tolgee.security.authentication.EmailValidationInterceptor
 import io.tolgee.security.authentication.GuestAccessInterceptor
@@ -30,6 +31,8 @@ class McpInterceptorCoverageTest : AbstractSpringTest() {
       ReadOnlyModeInterceptor::class.java,
       FeatureAuthorizationInterceptor::class.java,
       ActivityHandlerInterceptor::class.java,
+      // McpRequestContext.denyAppTokens
+      AppAccessInterceptor::class.java,
     )
 
   private val notApplicableToMcp =

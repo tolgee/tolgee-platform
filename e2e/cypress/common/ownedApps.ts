@@ -21,7 +21,7 @@ export type OwnerOrganization = {
   slug: string;
 };
 
-type OwnedAppsTestData = Pick<
+export type OwnedAppsTestData = Pick<
   typeof appsTestData,
   'clean' | 'generateStandard'
 >;
@@ -34,20 +34,22 @@ type ManifestOverrides = {
   scopes?: string[];
 };
 
-export const setupOwnedAppsData = (data: OwnedAppsTestData = appsTestData) => {
-  data.clean();
-  resetManifestHost();
-  return data.generateStandard().then((res) => {
-    const organization = getOwnerOrganization(res.body);
-    return login(OWNED_APPS_OWNER).then(() => organization);
-  });
-};
+export const setupOwnedAppsData = (data: OwnedAppsTestData = appsTestData) =>
+  seedAndLogin(data).then(getOwnerOrganization);
 
 export const cleanupOwnedAppsData = (
   data: OwnedAppsTestData = appsTestData
 ) => {
   data.clean();
   resetManifestHost();
+};
+
+export const seedAndLogin = (data: OwnedAppsTestData = appsTestData) => {
+  data.clean();
+  resetManifestHost();
+  return data
+    .generateStandard()
+    .then((res) => login(OWNED_APPS_OWNER).then(() => res.body));
 };
 
 export const registerAppViaApi = (
@@ -98,7 +100,7 @@ export const appManifest = (key: string, overrides: ManifestOverrides = {}) =>
 export const resetManifestHost = () =>
   internalFetch('e2e-data/apps/manifest-host', { method: 'DELETE' });
 
-const getOwnerOrganization = (
+export const getOwnerOrganization = (
   data: TestDataStandardResponse
 ): OwnerOrganization => {
   const organization = data.organizations.find(

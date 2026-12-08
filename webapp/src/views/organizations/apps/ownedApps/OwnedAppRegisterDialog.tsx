@@ -1,10 +1,4 @@
 import { useState } from 'react';
-import {
-  Button,
-  DialogActions,
-  DialogContent,
-  Typography,
-} from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { useOrganization } from 'tg.views/organizations/useOrganization';
@@ -13,7 +7,10 @@ import { components } from 'tg.service/apiSchema.generated';
 import { AppRegisterDialogShell } from 'tg.component/apps/AppRegisterDialogShell';
 import { AppRegisterUrlStep } from 'tg.component/apps/AppRegisterUrlStep';
 import { AppRegisterConsentStep } from 'tg.component/apps/AppRegisterConsentStep';
-import { AppCredentialsDisclosure } from 'tg.component/apps/AppCredentialsDisclosure';
+import {
+  AppRegisterCredentialsStep,
+  shouldBlockCredentialsDismiss,
+} from 'tg.component/apps/AppRegisterCredentialsStep';
 import { AppRegisterError } from 'tg.component/apps/AppRegisterError';
 import { useAppRegisterState } from 'tg.component/apps/useAppRegisterState';
 import { OWNED_APPS_PREFIX } from 'tg.views/organizations/apps/ownedApps/ownedAppsConstants';
@@ -97,7 +94,9 @@ export const OwnedAppRegisterDialog = ({ open, onClose }: Props) => {
   const disableDismiss =
     previewMutation.isLoading ||
     registerMutation.isLoading ||
-    (screen === 'credentials' && issuedApp?.delivery?.delivered !== true);
+    (screen === 'credentials' &&
+      issuedApp !== null &&
+      shouldBlockCredentialsDismiss(issuedApp));
 
   return (
     <AppRegisterDialogShell
@@ -182,44 +181,28 @@ export const OwnedAppRegisterDialog = ({ open, onClose }: Props) => {
       )}
 
       {screen === 'credentials' && issuedApp && (
-        <>
-          <DialogContent>
-            <Typography variant="body2" mb={2}>
-              <T
-                keyName="owned_apps_register_credentials_intro"
-                defaultValue="{name} is registered and installed. Tolgee also sends these credentials to the app's base URL."
-                params={{ name: issuedApp.name }}
-              />
-            </Typography>
-            <AppCredentialsDisclosure
-              clientId={issuedApp.clientId}
-              clientSecret={issuedApp.clientSecret}
-              webhookSecret={issuedApp.webhookSecret}
-              delivery={issuedApp.delivery}
-              dataCy="owned-apps-register-credentials"
+        <AppRegisterCredentialsStep
+          credentials={issuedApp}
+          onClose={state.close}
+          intro={
+            <T
+              keyName="owned_apps_register_credentials_intro"
+              defaultValue="{name} is registered and installed. Tolgee also sends these credentials to the app's base URL."
+              params={{ name: issuedApp.name }}
             />
-          </DialogContent>
-          <DialogActions>
-            <Button
-              data-cy="owned-apps-register-credentials-close"
-              variant="contained"
-              color="primary"
-              onClick={state.close}
-            >
-              {issuedApp.delivery?.delivered ? (
-                <T
-                  keyName="owned_apps_register_credentials_ok"
-                  defaultValue="OK"
-                />
-              ) : (
-                <T
-                  keyName="owned_apps_register_credentials_close"
-                  defaultValue="I saved them"
-                />
-              )}
-            </Button>
-          </DialogActions>
-        </>
+          }
+          closeLabelWhenDelivered={
+            <T keyName="owned_apps_register_credentials_ok" defaultValue="OK" />
+          }
+          closeLabelWhenNotDelivered={
+            <T
+              keyName="owned_apps_register_credentials_close"
+              defaultValue="I saved them"
+            />
+          }
+          dataCy="owned-apps-register-credentials"
+          closeDataCy="owned-apps-register-credentials-close"
+        />
       )}
     </AppRegisterDialogShell>
   );

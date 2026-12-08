@@ -6,15 +6,14 @@ import io.tolgee.development.testDataBuilder.builders.OrganizationBuilder
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.AppsTestData
 import io.tolgee.service.apps.AppSecretService
-import org.springframework.web.bind.annotation.GetMapping
 import java.util.Date
 
-/** Seeds one owned app per detail-view e2e scenario. Kept apart from [AppsE2eDataController]: see ServerAppsLimitGuard. */
+/** Separate from [AppsE2eDataController] because of ServerAppsLimitGuard. */
 @InternalController(["internal/e2e-data/apps-detail"])
 class AppsDetailE2eDataController(
-  private val testAppsRemover: E2eTestAppsRemover,
+  testAppsRemover: E2eTestAppsRemover,
   private val manifestHost: E2eAppManifestHost,
-) : AbstractE2eDataController() {
+) : AbstractAppsE2eDataController(testAppsRemover) {
   override val testData: TestDataBuilder
     get() {
       val data = AppsTestData()
@@ -28,12 +27,6 @@ class AppsDetailE2eDataController(
       seedApp(organization, "remove")
       return data.root
     }
-
-  @GetMapping(value = ["/clean"])
-  override fun cleanup(): Any? {
-    testAppsRemover.removeTestApps()
-    return super.cleanup()
-  }
 
   // The stored manifestJson intentionally differs from the manifest the host serves at manifestUrl.
   private fun seedApp(
