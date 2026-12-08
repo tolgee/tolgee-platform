@@ -373,6 +373,101 @@ class WorkNotificationCounterTest : AbstractSpringTest() {
     numberOf(testData.anna.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
   }
 
+  @Test
+  fun `counted once per period and own changes skipped`() {
+    changedBy(testData.cartTotalDe, testData.anna.id)
+    count()
+    summaryOf(testData.anna.id).assert.isNull()
+
+    changed(testData.cartTotalDe, testData.tom)
+    count()
+    moveCurrentDate(Duration.ofMinutes(20))
+    changed(testData.cartTotalDe, testData.tom)
+    count()
+
+    summaryOf(testData.anna.id).assert.isEqualTo(1)
+    summaryReasonsOf(testData.anna.id).assert.isEqualTo(reasonsOf(testData.anna.id))
+  }
+
+  @Test
+  fun `bell and summary disagree after a summary reset`() {
+    changed(testData.cartTotalDe, testData.tom)
+    count()
+    numberOf(testData.anna.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
+    summaryOf(testData.anna.id).assert.isEqualTo(1)
+
+    moveCurrentDate(Duration.ofMinutes(30))
+    resetSummary(testData.anna.id)
+
+    moveCurrentDate(Duration.ofMinutes(30))
+    changedBy(testData.cartTotalDe, testData.anna.id)
+    count()
+    skippedUserOf(testData.cartTotalDe).assert.isNull()
+    skippedSummaryUserOf(testData.cartTotalDe).assert.isEqualTo(testData.anna.id)
+
+    moveCurrentDate(Duration.ofMinutes(30))
+    changed(testData.cartTotalDe, testData.tom)
+    count()
+    numberOf(testData.anna.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
+    summaryOf(testData.anna.id).assert.isEqualTo(1)
+  }
+
+  @Test
+  fun `no counter with the summary off or for a project not in the summary`() {
+    executeInNewTransaction {
+      summaryScheduleService.setFrequency(userAccountService.get(testData.anna.id), SummaryFrequency.OFF)
+    }
+    projectSetting(
+      testData.eva.self,
+      ProjectNotificationRule(overrides = mapOf("TRANSLATIONS_TO_CHECK" to mapOf("EMAIL" to true))),
+    )
+
+    changed(testData.cartTotalDe, testData.jana)
+    count()
+
+    numberOf(testData.anna.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
+    numberOf(testData.tom.self.id, TRANSLATIONS_TO_CHECK).assert.isEqualTo(1)
+    summaryOf(testData.anna.id).assert.isNull()
+    summaryOf(testData.tom.self.id).assert.isNull()
+    summaryOf(testData.eva.self.id).assert.isEqualTo(1)
+  }
+
+  private fun summaryOf(userId: Long): Int? =
+    jdbcTemplate
+      .queryForList(
+        "select number from notification_summary_counter where user_id = ? and project_id = ? and type = ?",
+        Int::class.java,
+        userId,
+        testData.project.id,
+        TRANSLATIONS_TO_CHECK.name,
+      ).singleOrNull()
+
+  private fun summaryReasonsOf(userId: Long): Map<String, Int> =
+    parseReasons(
+      jdbcTemplate.queryForObject(
+        "select reason_counts::text from notification_summary_counter where user_id = ? and type = ?",
+        String::class.java,
+        userId,
+        TRANSLATIONS_TO_CHECK.name,
+      ),
+    )
+
+  private fun resetSummary(userId: Long) {
+    jdbcTemplate.update(
+      "update notification_summary_counter set number = 0, reason_counts = null, since = ? where user_id = ?",
+      Timestamp(currentDateProvider.date.time),
+      userId,
+    )
+  }
+
+  private fun skippedSummaryUserOf(translation: TranslationBuilder): Long? =
+    jdbcTemplate
+      .queryForList(
+        "select skipped_summary_user_id from notification_item where type = 'TRANSLATIONS_TO_CHECK' and item_id = ?",
+        Long::class.java,
+        translation.self.id,
+      ).single()
+
   private fun projectSetting(
     user: UserAccount,
     setting: ProjectNotificationRule,
@@ -479,18 +574,20 @@ class WorkNotificationCounterTest : AbstractSpringTest() {
       userId,
     )
 
-  private fun reasonsOf(userId: Long): Map<String, Int> {
-    val json =
+  private fun reasonsOf(userId: Long): Map<String, Int> =
+    parseReasons(
       jdbcTemplate.queryForObject(
         "select reason_counts::text from notification where user_id = ? and type = ? and ended_at is null",
         String::class.java,
         userId,
         TRANSLATIONS_TO_CHECK.name,
-      )
-    return objectMapper.readValue(json, Map::class.java).mapKeys { it.key as String }.mapValues {
+      ),
+    )
+
+  private fun parseReasons(json: String?): Map<String, Int> =
+    objectMapper.readValue(json, Map::class.java).mapKeys { it.key as String }.mapValues {
       (it.value as Number).toInt()
     }
-  }
 
   private fun skippedUserOf(translation: TranslationBuilder): Long? =
     jdbcTemplate
