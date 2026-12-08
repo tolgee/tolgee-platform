@@ -6911,4 +6911,9 @@
             </sql>
         </rollback>
     </changeSet>
+    <changeSet author="bdshadow" id="user-account-last-web-activity">
+        <addColumn tableName="user_account">
+            <column name="last_web_activity_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

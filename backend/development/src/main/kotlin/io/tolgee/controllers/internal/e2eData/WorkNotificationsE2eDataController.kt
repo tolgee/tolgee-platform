@@ -40,6 +40,11 @@ class WorkNotificationsE2eDataController(
     }
 
   override fun afterTestDataStored(data: TestDataBuilder) {
+    jdbcTemplate.update(
+      "update user_account set last_web_activity_at = ? where id = ?",
+      Timestamp(currentDateProvider.date.time),
+      current.eva.self.id,
+    )
     listOf(current.cartEmpty, current.cartPay).forEach { key ->
       jdbcTemplate.update(
         "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at) " +

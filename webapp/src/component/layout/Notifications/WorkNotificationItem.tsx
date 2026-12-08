@@ -6,9 +6,12 @@ import {
   NotificationItem,
   NotificationItemProps,
 } from 'tg.component/layout/Notifications/NotificationItem';
-import { components } from 'tg.service/apiSchema.generated';
-
-type NotificationModel = components['schemas']['NotificationModel'];
+import { useApiMutation } from 'tg.service/http/useQueryApi';
+import {
+  workCountLabel,
+  workReasonLabel,
+  workReasons,
+} from 'tg.component/layout/Notifications/WorkNotificationLabels';
 
 const WORK_ICONS: Record<string, ReactNode> = {
   NEW_KEYS: <Key01 />,
@@ -33,12 +36,18 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
   ...props
 }) => {
   const reasons = workReasons(notification);
+  const closeMutation = useApiMutation({
+    url: '/v2/notifications/{id}/close',
+    method: 'put',
+    fetchOptions: { disableAutoErrorHandle: true },
+  });
 
   return (
     <NotificationItem
       notification={notification}
       destinationUrl={notification.link}
       icon={WORK_ICONS[notification.type]}
+      onClick={() => closeMutation.mutate({ path: { id: notification.id } })}
       {...props}
     >
       <Box data-cy="notifications-work-item" data-cy-type={notification.type}>
