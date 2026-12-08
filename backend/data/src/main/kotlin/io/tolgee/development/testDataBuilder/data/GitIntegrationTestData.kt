@@ -108,20 +108,6 @@ class GitIntegrationTestData : BaseTestData() {
       gitBranch = "main"
     }
 
-  /** [branchMapping] has an open pull request whose state is read again at [checkAt]. */
-  fun setOpenPullRequest(
-    number: Int = 1,
-    checkAt: Date? = null,
-  ) {
-    branchMapping.self.apply {
-      lastPushedAt = Date()
-      pullRequestNumber = number
-      pullRequestUrl = "https://git.example/pull/$number"
-      pullRequestState = GitPullRequestState.OPEN
-      nextCheckAt = checkAt
-    }
-  }
-
   fun setSchedule(schedule: GitPushSchedule) {
     connection.self.pushSchedule = schedule
   }
@@ -251,8 +237,10 @@ class GitIntegrationTestData : BaseTestData() {
    */
   fun addPullRequestStates() {
     val now = Date()
-    setOpenPullRequest(number = 1)
     branchMapping.self.apply {
+      lastPushedAt = Date(now.time - 10_800_000)
+      pullRequestNumber = 1
+      pullRequestUrl = "https://git.example/pull/1"
       pullRequestState = GitPullRequestState.MERGED
       pullRequestMergedAt = Date(now.time - 7_200_000)
     }
