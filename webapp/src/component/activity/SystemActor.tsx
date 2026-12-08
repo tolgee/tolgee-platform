@@ -1,5 +1,6 @@
 import { Tooltip, useTheme } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
+import { GitBranch01 } from '@untitled-ui/icons-react';
 
 import { Stars } from 'tg.component/CustomIcons';
 import { components } from 'tg.service/apiSchema.generated';
@@ -70,6 +71,9 @@ export const SystemActorAvatar = ({ systemActor }: AvatarProps) => {
   if (systemActor === 'AI_REVIEWER') {
     return <AiReviewerAvatar />;
   }
+  if (systemActor === 'GIT_INTEGRATION') {
+    return <GitIntegrationAvatar />;
+  }
   return null;
 };
 
@@ -95,12 +99,33 @@ export const SystemActorLabel = ({
       />
     );
   }
+  if (systemActor === 'GIT_INTEGRATION') {
+    return <GitIntegrationLabel dataCySpans={dataCySpans} />;
+  }
   return null;
 };
 
 const AiReviewerAvatar = () => {
   const theme = useTheme();
   return <Stars width={24} height={24} color={theme.palette.secondary.main} />;
+};
+
+const GitIntegrationAvatar = () => {
+  const theme = useTheme();
+  return (
+    <GitBranch01 width={24} height={24} color={theme.palette.text.secondary} />
+  );
+};
+
+const GitIntegrationLabel = ({ dataCySpans }: { dataCySpans: boolean }) => {
+  const { t } = useTranslate();
+  const label = t('activity_system_actor_git_integration', 'Git integration');
+  if (!dataCySpans) return <span>{label}</span>;
+  return (
+    <span data-cy="activity-system-actor" data-cy-started-by="false">
+      {label}
+    </span>
+  );
 };
 
 type AiReviewerLabelProps = {
