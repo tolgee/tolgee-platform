@@ -123,7 +123,7 @@ class GitPullRequestRulesTest {
         "the target moved, a translation file changed",
         facts(checked = "old"),
         status(),
-        Open(OPEN, "ours", "target", true),
+        Open(OPEN, "ours", "old", true),
         comparisons = mapOf(("old" to "target") to GitComparison(true, listOf("README.md", "i18n/en.json"))),
       ),
       Case(
@@ -137,7 +137,7 @@ class GitPullRequestRulesTest {
         "the target moved, the changed files are not known",
         facts(checked = "old"),
         status(),
-        Open(OPEN, "ours", "target", true),
+        Open(OPEN, "ours", "old", true),
         comparisons = mapOf(("old" to "target") to GitComparison(false, null)),
       ),
     )
@@ -169,7 +169,7 @@ class GitPullRequestRulesTest {
         compare = { _, _ -> GitComparison(true, listOf("README.md")) },
       )
 
-    assertThat(decision).isEqualTo(Open(OPEN, "ours", "target", true))
+    assertThat(decision).isEqualTo(Open(OPEN, "ours", "old", true))
   }
 
   private fun at(minutes: Int) = Date(t0 + minutes * 60_000L)
