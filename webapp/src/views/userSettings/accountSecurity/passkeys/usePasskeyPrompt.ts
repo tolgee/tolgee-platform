@@ -6,7 +6,7 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
-import { useIsBeingImpersonated, useUser } from 'tg.globalContext/helpers';
+import { useUser } from 'tg.globalContext/helpers';
 import type {
   PasskeyPromptEvent,
   PasskeyPromptTrigger,
@@ -25,7 +25,6 @@ export type PasskeyPromptRules = {
   eligibleOnServer: boolean;
   hasPasskeys: boolean;
   webAuthnSupported: boolean;
-  impersonated: boolean;
 
   onboardingSurveyActive: boolean;
   quickStartGuideOpen: boolean;
@@ -46,7 +45,6 @@ export const usePasskeyPrompt = () => {
   const event = useGlobalContext((c) => c.auth.passkeyPromptEvent);
   const userFetching = useGlobalContext((c) => c.initialData.isFetching);
   const passkeysAvailable = usePasskeysAvailableForUser();
-  const impersonated = useIsBeingImpersonated();
   const onboardingSurveyVersion = useGlobalContext(
     (c) => c.initialData.onboardingSurveyVersion
   );
@@ -72,7 +70,6 @@ export const usePasskeyPrompt = () => {
       ),
       hasPasskeys: Boolean(user?.hasPasskeys),
       webAuthnSupported: isWebAuthnSupported(),
-      impersonated,
       onboardingSurveyActive: Boolean(onboardingSurveyVersion),
       quickStartGuideOpen: Boolean(quickStartGuideOpen),
       invitationPending: Boolean(invitationCode || acceptingInvitation),
@@ -113,8 +110,7 @@ export function decidePasskeyPrompt(
     !rules.passkeysAvailable ||
     !rules.eligibleOnServer ||
     rules.hasPasskeys ||
-    !rules.webAuthnSupported ||
-    rules.impersonated;
+    !rules.webAuthnSupported;
   if (neverShown) return 'drop';
 
   const staysQuiet =

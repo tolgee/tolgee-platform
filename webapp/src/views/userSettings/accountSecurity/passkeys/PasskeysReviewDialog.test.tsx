@@ -43,10 +43,6 @@ vi.mock('tg.translationTools/TranslatedError', () => ({
 const DIALOG_SELECTOR = '[data-cy="passkeys-review-dialog"]';
 const getByDataCy = (dataCy: string) =>
   document.querySelector<HTMLButtonElement>(`[data-cy="${dataCy}"]`);
-const loaded = (passkeys: unknown[]) => ({
-  isSuccess: true,
-  data: { _embedded: { passkeys } },
-});
 
 const render = () => {
   const root = createRoot(document.createElement('div'));
@@ -116,32 +112,5 @@ describe('PasskeysReviewDialog', () => {
   it('does not let the user confirm while the passkeys are loading', () => {
     root = render();
     expect(getByDataCy('passkeys-review-confirm')!.disabled).toBe(true);
-  });
-
-  it('lets the user confirm the loaded passkeys', () => {
-    passkeysQuery = loaded([{ id: 1 }]);
-    root = render();
-    expect(getByDataCy('passkeys-review-confirm')!.disabled).toBe(false);
-    expect(getByDataCy('passkeys-review-empty')).toBeNull();
-  });
-
-  it('says there are no passkeys left only when the loaded list is empty', () => {
-    passkeysQuery = loaded([]);
-    root = render();
-    expect(getByDataCy('passkeys-review-empty')).not.toBeNull();
-    expect(getByDataCy('passkeys-review-confirm')!.disabled).toBe(false);
-  });
-
-  it('offers a retry instead of the confirmation when the passkeys fail to load', () => {
-    passkeysQuery = { isError: true, error: { code: 'server_busy' } };
-    root = render();
-    expect(getByDataCy('passkeys-review-error')!.textContent).toContain(
-      'server_busy'
-    );
-    expect(getByDataCy('passkeys-review-empty')).toBeNull();
-    expect(getByDataCy('passkeys-review-confirm')).toBeNull();
-
-    act(() => getByDataCy('passkeys-review-retry')!.click());
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

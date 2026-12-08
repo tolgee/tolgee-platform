@@ -14,7 +14,6 @@ const SHOWABLE: PasskeyPromptRules = {
   eligibleOnServer: true,
   hasPasskeys: false,
   webAuthnSupported: true,
-  impersonated: false,
   onboardingSurveyActive: false,
   quickStartGuideOpen: false,
   invitationPending: false,
@@ -41,7 +40,6 @@ describe('decidePasskeyPrompt', () => {
     ],
     ['the user already has a passkey', { hasPasskeys: true }],
     ['the browser does not support WebAuthn', { webAuthnSupported: false }],
-    ['the session is impersonated', { impersonated: true }],
     ['the onboarding survey is active', { onboardingSurveyActive: true }],
     ['the quick start guide is open', { quickStartGuideOpen: true }],
     ['an invitation is pending', { invitationPending: true }],
@@ -93,7 +91,6 @@ const state = vi.hoisted(() => ({
   user: undefined as Record<string, unknown> | undefined,
   context: {} as Record<string, any>,
   passkeysAvailable: true,
-  impersonated: false,
   webAuthnSupported: true,
   screenFreeOfDialogs: true,
   dialogWatchEnabled: undefined as boolean | undefined,
@@ -103,7 +100,6 @@ const state = vi.hoisted(() => ({
 
 vi.mock('tg.globalContext/helpers', () => ({
   useUser: () => state.user,
-  useIsBeingImpersonated: () => state.impersonated,
 }));
 
 vi.mock('tg.globalContext/GlobalContext', () => ({
@@ -176,7 +172,6 @@ describe('usePasskeyPrompt', () => {
       quickStartGuide: { open: false },
     };
     state.passkeysAvailable = true;
-    state.impersonated = false;
     state.webAuthnSupported = true;
     state.screenFreeOfDialogs = true;
     state.acceptingInvitation = false;
@@ -241,12 +236,6 @@ describe('usePasskeyPrompt', () => {
   it('stays closed in a browser without WebAuthn', () => {
     state.webAuthnSupported = false;
     fire('SIGN_IN');
-    expectDropped();
-  });
-
-  it('stays closed in an impersonated session', () => {
-    state.impersonated = true;
-    fire('STEP_UP');
     expectDropped();
   });
 

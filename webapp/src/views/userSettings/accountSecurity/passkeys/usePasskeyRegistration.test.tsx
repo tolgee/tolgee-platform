@@ -346,4 +346,65 @@ describe('usePasskeyRegistration', () => {
     expect(mocks.register).not.toHaveBeenCalled();
     expect(registration.step).toBeUndefined();
   });
+
+  it('shows no failure when the closed browser prompt rejects', async () => {
+    let rejectPrompt: (error: unknown) => void = () => {};
+    mocks.createPasskeyCredential.mockReturnValue(
+      new Promise((_, reject) => {
+        rejectPrompt = reject;
+      })
+    );
+    await openAndConfirm();
+    let creation: Promise<void>;
+    act(() => {
+      creation = registration.createPasskey();
+    });
+    act(() => registration.close());
+
+    await act(async () => {
+      rejectPrompt(new DOMException('aborted', 'AbortError'));
+      await creation;
+    });
+    expect(registration.failure).toBeUndefined();
+    expect(registration.step).toBeUndefined();
+  });
+
+  describe('closed while the passkey is being stored', () => {
+    let finishStoring: { resolve: () => void; reject: (e: unknown) => void };
+    let creation: Promise<void>;
+
+    beforeEach(async () => {
+      mocks.register.mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          finishStoring = { resolve, reject };
+        })
+      );
+      await openAndConfirm();
+      await act(async () => {
+        creation = registration.createPasskey();
+      });
+      expect(mocks.register).toHaveBeenCalledTimes(1);
+      act(() => registration.close());
+    });
+
+    it('stays closed when storing fails', async () => {
+      await act(async () => {
+        finishStoring.reject({ code: 'passkey_challenge_expired' });
+        await creation;
+      });
+      expect(registration.step).toBeUndefined();
+      expect(registration.failure).toBeUndefined();
+    });
+
+    it('still lists the stored passkey and leaves a reopened dialog open', async () => {
+      await act(async () => registration.open());
+      await act(async () => {
+        finishStoring.resolve();
+        await creation;
+      });
+      expect(onRegistered).toHaveBeenCalledTimes(1);
+      expect(mocks.success).toHaveBeenCalledTimes(1);
+      expect(registration.step).toEqual('confirm');
+    });
+  });
 });

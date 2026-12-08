@@ -22,6 +22,7 @@ vi.mock('tg.component/security/passkeys/webauthn', async (original) => ({
 
 import {
   CONDITIONAL_RETRY_DELAY_MS,
+  conditionalRetryDelayMs,
   usePasskeyAssertion,
 } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
@@ -154,5 +155,13 @@ describe('usePasskeyAssertion', () => {
       expect(fetchOptions).toHaveBeenCalledTimes(2);
       expect(webauthn.getPasskeyAssertion).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('conditionalRetryDelayMs', () => {
+  it('doubles with every failure up to five minutes', () => {
+    expect(conditionalRetryDelayMs(0)).toBe(CONDITIONAL_RETRY_DELAY_MS);
+    expect(conditionalRetryDelayMs(3)).toBe(8 * CONDITIONAL_RETRY_DELAY_MS);
+    expect(conditionalRetryDelayMs(30)).toBe(5 * 60_000);
   });
 });

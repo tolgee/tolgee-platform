@@ -119,16 +119,17 @@ export function usePasskeyRegistration({
         },
       });
     } catch (e) {
+      if (attempt !== attemptRef.current) return;
       setCreatingState(false);
       backToConfirm(toPasskeyFailure(e));
       return;
     }
-    setCreatingState(false);
-    close();
     messageService.success(
       <T keyName="passkey-added-success" defaultValue="Passkey added" />
     );
     onRegistered().catch(() => {});
+    if (attempt !== attemptRef.current) return;
+    close();
   }
 
   function onChallengeExpired() {

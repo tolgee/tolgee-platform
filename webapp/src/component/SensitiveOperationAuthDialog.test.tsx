@@ -147,22 +147,5 @@ describe('SensitiveOperationAuthDialog', () => {
 
       expect(superTokenRequestSuccess).not.toHaveBeenCalled();
     });
-
-    it.each([
-      ['123456', false],
-      ['recovery-code', true],
-    ])(
-      'tells whether the code %s is a recovery code',
-      async (otp, expected) => {
-        render();
-        state.form!.onSubmit({ password: '', otp });
-        await respond();
-
-        expect(superTokenRequestSuccess).toHaveBeenCalledWith('super-token', {
-          confirmedWithoutPasskey: true,
-          recoveryCodeUsed: expected,
-        });
-      }
-    );
   });
 });

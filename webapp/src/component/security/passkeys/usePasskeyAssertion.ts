@@ -39,6 +39,13 @@ type Attempt = AttemptKind & { controller: AbortController };
 
 const CONDITIONAL_REARM_DELAY_MS = 1000;
 export const CONDITIONAL_RETRY_DELAY_MS = 5000;
+const CONDITIONAL_RETRY_MAX_DELAY_MS = 5 * 60_000;
+
+export const conditionalRetryDelayMs = (failures: number) =>
+  Math.min(
+    CONDITIONAL_RETRY_DELAY_MS * 2 ** failures,
+    CONDITIONAL_RETRY_MAX_DELAY_MS
+  );
 
 export function usePasskeyAssertion({
   fetchOptions,
@@ -53,6 +60,7 @@ export function usePasskeyAssertion({
   const attemptRef = useRef<Attempt>();
   const conditionalWantedRef = useRef(false);
   const conditionalTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const conditionalFailuresRef = useRef(0);
   const challenge = usePrefetchedChallenge(fetchOptions, enabled);
 
   useEffect(() => {
@@ -125,6 +133,7 @@ export function usePasskeyAssertion({
     challenge.obtain().then(
       (fetched) => {
         if (!isCurrent(attempt)) return;
+        conditionalFailuresRef.current = 0;
         conditionalTimerRef.current = setTimeout(
           armConditional,
           challenge.remainingMs() + CONDITIONAL_REARM_DELAY_MS
@@ -135,7 +144,7 @@ export function usePasskeyAssertion({
         if (!finishIfCurrent(attempt)) return;
         conditionalTimerRef.current = setTimeout(
           armConditional,
-          CONDITIONAL_RETRY_DELAY_MS
+          conditionalRetryDelayMs(conditionalFailuresRef.current++)
         );
       }
     );

@@ -125,6 +125,7 @@ export const useAuthService = (
   );
   const [userId, setUserId] = useState<number>();
   const signInAttemptRef = useRef(0);
+  const appliedSignInAttemptRef = useRef(0);
   const [passkeyPromptEvent, setPasskeyPromptEvent] =
     useState<PasskeyPromptEvent>();
   const [invitationCode, _setInvitationCode, getInvitationCode] =
@@ -298,7 +299,8 @@ export const useAuthService = (
           },
         }
       );
-      if (attempt !== signInAttemptRef.current) return;
+      if (attempt < appliedSignInAttemptRef.current) return;
+      appliedSignInAttemptRef.current = attempt;
       const invitationAccepted = Boolean(getInvitationCode());
       await handleAfterLogin(response!);
       setPasskeyPromptEvent({
@@ -322,7 +324,8 @@ export const useAuthService = (
           },
         }
       );
-      if (attempt !== signInAttemptRef.current) return;
+      if (attempt < appliedSignInAttemptRef.current) return;
+      appliedSignInAttemptRef.current = attempt;
       await handleAfterLogin(response!);
     },
     async loginWithOAuthCode(type: string, code: string, domain?: string) {

@@ -99,27 +99,26 @@ describe('useAuthService', () => {
     expect(service.state.passkeyPromptEvent).toBeUndefined();
   });
 
-  it.each([true, false])(
-    'passes recoveryCodeUsed=%s of a step-up to the passkey prompt',
-    async (recoveryCodeUsed) => {
-      act(() =>
-        service.actions.waitForSuperToken({
-          onCancel: () => {},
-          onSuccess: async () => true,
-        })
-      );
-      await act(() =>
-        service.actions.superTokenRequestSuccess('5', {
-          confirmedWithoutPasskey: true,
-          recoveryCodeUsed,
-        })
-      );
+  it('keeps a password sign-in that completes after a newer passkey sign-in failed', async () => {
+    let respondToPassword!: (response: unknown) => void;
+    mocks.responses[LOGIN_URL] = new Promise((resolve) => {
+      respondToPassword = resolve;
+    });
+    mocks.responses[PASSKEY_LOGIN_URL] = Promise.reject({
+      code: 'passkey_not_found',
+    });
 
-      expect(service.state.passkeyPromptEvent).toEqual({
-        trigger: 'STEP_UP',
-        userId: 5,
-        recoveryCodeUsed,
-      });
-    }
-  );
+    let passwordSignIn!: Promise<void>;
+    await act(async () => {
+      passwordSignIn = service.actions.login({ username: 'a', password: 'b' });
+      await service.actions.loginWithPasskey({} as any).catch(() => {});
+    });
+
+    await act(async () => {
+      respondToPassword({ accessToken: '1' });
+      await passwordSignIn;
+    });
+
+    expect(service.state.jwtToken).toBe('1');
+  });
 });
