@@ -85,8 +85,12 @@ class UserPasskeyController(
     @PathVariable id: Long,
     @RequestBody @Valid
     dto: PasskeyRenameRequestDto,
-  ): PasskeyModel =
-    passkeyModelAssembler.toModel(passkeyService.rename(authenticationFacade.authenticatedUserEntity, id, dto.name))
+  ): PasskeyModel {
+    refuseWhenImpersonating()
+    return passkeyModelAssembler.toModel(
+      passkeyService.rename(authenticationFacade.authenticatedUserEntity, id, dto.name),
+    )
+  }
 
   @DeleteMapping("/{id}")
   @Operation(summary = "Delete passkey")

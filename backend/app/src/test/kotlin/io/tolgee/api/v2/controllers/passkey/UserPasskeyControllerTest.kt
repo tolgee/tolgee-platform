@@ -358,6 +358,22 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
+  fun `admin impersonating a user cannot rename a passkey`() {
+    val id = register(PasskeyTestAuthenticator(), name = "First")["id"].asLong()
+    impersonateUserAsAdmin()
+
+    performAuthPut("/v2/user/passkeys/$id", mapOf("name" to "Renamed"))
+      .andIsForbidden
+      .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
+
+    passkeyRepository
+      .findAllByUserAccountId(user.id)
+      .single()
+      .name.assert
+      .isEqualTo("First")
+  }
+
+  @Test
   fun `passkeys are disabled without a usable front end url`() {
     listOf(null, "http://dummy-url.com", "https://192.168.1.10").forEach { frontEndUrl ->
       withFrontEndUrl(frontEndUrl) {
