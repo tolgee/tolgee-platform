@@ -39,6 +39,9 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   lateinit var schedulingService: GitPushSchedulingService
 
   @Autowired
+  lateinit var pullRequestTracker: GitPullRequestTracker
+
+  @Autowired
   lateinit var branchMappingRepository: GitBranchMappingRepository
 
   @Autowired
@@ -320,6 +323,161 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     second.pullRequestNumber.assert.isNull()
     second.nextCheckAt.assert.isNull()
   }
+
+  @Test
+  fun `a branch without an open pull request is not checked`() {
+    saveTestData()
+
+    check().assert.isFalse()
+  }
+
+  @Test
+  fun `a check notices an approval`() {
+    saveTestData()
+    val first = push()
+    val tip = headTip()
+    provider.approve(first.pullRequestNumber!!)
+
+    check().assert.isTrue()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    headTip().assert.isEqualTo(tip)
+  }
+
+  @Test
+  fun `a check notices a person's commit`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+  }
+
+  @Test
+  fun `a check notices that the approval is gone and plans the waiting changes`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+    mapping().nextPushAt.assert.isNull()
+    provider.dismissApproval(first.pullRequestNumber!!)
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt.assert.isNotNull()
+  }
+
+  @Test
+  fun `a released pull request on a manual connection only shows that changes wait`() {
+    saveTestData()
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+    push()
+    provider.dismissApproval(first.pullRequestNumber!!)
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a check notices a close and drops the planned push`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    changeEnglish("Hello again")
+    currentDateProvider.move(Duration.ofMinutes(1))
+    provider.close(first.pullRequestNumber!!)
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.CLOSED)
+    mapping.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    mapping.pendingSince.assert.isNull()
+    mapping.nextPushAt.assert.isNull()
+    mapping.nextCheckAt.assert.isNull()
+  }
+
+  @Test
+  fun `a check keeps the push of a change made after the close`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.close(first.pullRequestNumber!!)
+    currentDateProvider.move(Duration.ofMinutes(1))
+    changeEnglish("Hello again")
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.CLOSED)
+    mapping.nextPushAt.assert.isNotNull()
+  }
+
+  @Test
+  fun `a check plans a rebuild only when translation files changed on the target`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    push()
+    val readme = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+
+    check()
+
+    mapping().pendingSince.assert.isNull()
+    mapping().checkedTargetSha.assert.isEqualTo(readme.sha)
+
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "{\"hello\":\"By a developer\"}"))
+    check()
+
+    val mapping = mapping()
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt.assert.isNotNull()
+    mapping.checkedTargetSha.assert.isEqualTo(readme.sha)
+  }
+
+  @Test
+  fun `a check does not move a push that is planned already`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    push()
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "{\"hello\":\"By a developer\"}"))
+    check()
+    val planned = mapping().nextPushAt!!.time
+
+    currentDateProvider.move(Duration.ofMinutes(5))
+    check()
+
+    mapping()
+      .nextPushAt!!
+      .time.assert
+      .isEqualTo(planned)
+  }
+
+  @Test
+  fun `a failing check changes nothing but its next try`() {
+    saveTestData()
+    push()
+    currentDateProvider.move(Duration.ofMinutes(1))
+    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, "Bad credentials")
+
+    check().assert.isTrue()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping.lastError.assert.isNull()
+    mapping.nextCheckAt!!
+      .time.assert
+      .isEqualTo(now.time + 6 * 60_000)
+  }
+
+  private fun check(): Boolean = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
 
   private fun saveTestData(prepare: GitIntegrationTestData.() -> Unit = {}) {
     testData = GitIntegrationTestData().apply(prepare)
