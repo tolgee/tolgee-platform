@@ -48,6 +48,10 @@ class InMemoryGitProvider(
   /** Runs inside [commitFiles], while a push is talking to the provider. */
   var beforeCommit: (() -> Unit)? = null
 
+  /** Fail once, after a push has moved its branch. */
+  var failOpenPullRequest: Throwable? = null
+  var failUpdatePullRequestBody: Throwable? = null
+
   /** The time a close or a merge gets. */
   var now: () -> Date = { Date() }
 
@@ -64,6 +68,8 @@ class InMemoryGitProvider(
     unreachableRepositories.clear()
     beforeCommit = null
     now = { Date() }
+    failOpenPullRequest = null
+    failUpdatePullRequestBody = null
     counter = 0
   }
 
@@ -256,6 +262,10 @@ class InMemoryGitProvider(
     body: String,
   ): GitPullRequest {
     failIfAsked(repo)
+    failOpenPullRequest?.let {
+      failOpenPullRequest = null
+      throw it
+    }
     val pullRequest = PullRequest(repo.fullName, pullRequests.size + 1, head, base, title, body)
     pullRequests.add(pullRequest)
     return pullRequest.toResult()
@@ -268,6 +278,10 @@ class InMemoryGitProvider(
     body: String,
   ) {
     failIfAsked(repo)
+    failUpdatePullRequestBody?.let {
+      failUpdatePullRequestBody = null
+      throw it
+    }
     pullRequests.single { it.number == number }.body = body
   }
 

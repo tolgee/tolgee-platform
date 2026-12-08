@@ -29,7 +29,10 @@ sealed class GitPullRequestDecision {
     val state: GitPullRequestState,
     val pushedCommitSha: String?,
     val checkedTargetSha: String?,
-    /** Translation files changed on the target branch since it was last judged. */
+    /**
+     * Translation files changed on the target branch since it was last judged. The pull request
+     * has to be rebuilt on the new tip even when its files come out the same, or it would conflict.
+     */
     val targetChanged: Boolean,
   ) : GitPullRequestDecision()
 }
@@ -61,7 +64,9 @@ object GitPullRequestRules {
     }
     val paths = compare(checked, status.targetTip).changedPaths
     val changed = paths == null || paths.any { it.startsWith(facts.folder) }
-    return GitPullRequestDecision.Open(GitPullRequestState.OPEN, own, status.targetTip, changed)
+    // A changed target stays unjudged until a push has rebuilt the pull request on it.
+    val judged = checked.takeIf { changed } ?: status.targetTip
+    return GitPullRequestDecision.Open(GitPullRequestState.OPEN, own, judged, changed)
   }
 
   /** The target tip that was judged stays, so nothing is missed once the pull request is released. */
