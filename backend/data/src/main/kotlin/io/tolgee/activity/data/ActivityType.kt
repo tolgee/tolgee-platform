@@ -1,5 +1,6 @@
 package io.tolgee.activity.data
 
+import io.tolgee.activity.GitPullRequestMergedParamsProvider
 import io.tolgee.activity.PublicParamsProvider
 import io.tolgee.batch.BatchActivityParamsProvider
 import io.tolgee.batch.BranchMergeActivityParamsProvider
@@ -134,4 +135,5 @@ enum class ActivityType(
   QA_ISSUE_UNIGNORE,
   GIT_REPOSITORY_CONNECT,
   GIT_REPOSITORY_DISCONNECT,
+  GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class, saveWithoutModification = true),
 }
