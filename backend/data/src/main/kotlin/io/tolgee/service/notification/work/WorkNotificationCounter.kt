@@ -61,7 +61,10 @@ class WorkNotificationCounter(
   ): MemoryRow {
     val newFor =
       run.recipients!!.values.filter {
-        it.includes(item) && isSomebodyElsesChange(item, it.userId) && !hasItem(run, it.userId, item, previous)
+        item.type.group in it.inAppGroups &&
+          it.includes(item) &&
+          isSomebodyElsesChange(item, it.userId) &&
+          !hasItem(run, it.userId, item, previous)
       }
     val row =
       MemoryRow(

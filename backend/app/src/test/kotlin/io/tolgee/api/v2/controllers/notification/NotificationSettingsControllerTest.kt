@@ -3,6 +3,8 @@ package io.tolgee.api.v2.controllers.notification
 import io.tolgee.development.testDataBuilder.data.TaskTestData
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andIsBadRequest
+import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
@@ -14,6 +16,7 @@ import io.tolgee.service.notification.NotificationService
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
 import io.tolgee.testing.assertions.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -33,6 +36,11 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
     testData = TaskTestData()
     testDataService.saveTestData(testData.root)
     loginAsUser(testData.user.username)
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -87,6 +95,58 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
 
     notificationTestUtil.assertNoInAppNotifications()
     notificationTestUtil.assertNoEmailNotifications()
+  }
+
+  @Test
+  fun `task notification respects project mute`() {
+    performAuthPut(
+      "/v2/notification-settings/projects/${testData.project.id}",
+      content = mapOf("muted" to true),
+    ).andIsOk
+
+    dispatchNotification()
+
+    notificationTestUtil.assertNoInAppNotifications()
+    notificationTestUtil.assertNoEmailNotifications()
+  }
+
+  @Test
+  fun `project settings are saved, read and reset`() {
+    val projectPath = "/v2/notification-settings/projects/${testData.project.id}"
+    performAuthPut(
+      projectPath,
+      content =
+        mapOf(
+          "muted" to false,
+          "languageIds" to listOf(testData.englishLanguage.id),
+          "overrides" to mapOf("NEW_KEYS" to mapOf("EMAIL" to true)),
+        ),
+    ).andIsOk
+
+    performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
+      node("[0].projectId").isEqualTo(testData.project.id)
+      node("[0].muted").isEqualTo(false)
+      node("[0].languageIds").isArray.containsExactly(testData.englishLanguage.id)
+      node("[0].overrides.NEW_KEYS.EMAIL").isEqualTo(true)
+      node("[0].availableLanguages[0].tag").isEqualTo("en")
+      node("[0].defaults.NEW_KEYS.EMAIL").isEqualTo(true)
+      node("[0].defaults.COMMENTS.EMAIL").isEqualTo(true)
+    }
+
+    performAuthDelete(projectPath).andIsOk
+    performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
+      node("[0].languageIds").isNull()
+      node("[0].overrides").isNull()
+    }
+  }
+
+  @Test
+  fun `project settings cannot change account security or another project`() {
+    performAuthPut(
+      "/v2/notification-settings/projects/${testData.project.id}",
+      content = mapOf("muted" to false, "overrides" to mapOf("ACCOUNT_SECURITY" to mapOf("EMAIL" to false))),
+    ).andIsBadRequest
+    performAuthPut("/v2/notification-settings/projects/999999999", content = mapOf("muted" to true)).andIsNotFound
   }
 
   private fun disableChannel(channel: NotificationChannel) {

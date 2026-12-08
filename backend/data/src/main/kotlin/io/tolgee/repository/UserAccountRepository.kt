@@ -428,9 +428,31 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     where ua.id in ($PROJECT_MEMBER_IDS)
         and (pe.project_id = :projectId or o_r.user_id is not null)
         and ua.deleted_at is null and ua.disabled_at is null
+        and (cast(:userId as bigint) is null or ua.id = :userId)
     """,
   )
-  fun findWorkRecipientRows(projectId: Long): List<Array<Any?>>
+  fun findWorkRecipientRows(
+    projectId: Long,
+    userId: Long?,
+  ): List<WorkRecipientRowView>
+
+  @Query(
+    nativeQuery = true,
+    value = PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select ua.id" + MENTIONABLE_USERS_MAIN + "and ua.id in :ids",
+  )
+  fun findMentionableUserIdsAmong(
+    projectId: Long,
+    filterId: Collection<Long>,
+    scopes: String?,
+    projectRoles: Collection<String>,
+    viewLanguageId: Long?,
+    editLanguageId: Long?,
+    stateLanguageId: Long?,
+    withContributors: Boolean,
+    search: String?,
+    searchUsername: Boolean,
+    ids: Collection<Long>,
+  ): List<Long>
 
   @Query(
     nativeQuery = true,

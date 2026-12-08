@@ -15,6 +15,7 @@ import jakarta.persistence.Table
 @Table(
   indexes = [
     Index(columnList = "user_id"),
+    Index(columnList = "user_id, \"group\", channel", unique = true),
   ],
 )
 class NotificationSetting : StandardAuditModel() {
