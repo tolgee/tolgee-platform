@@ -66,6 +66,66 @@ export const useScopeTranslations = () => {
     'branch.management': t('permissions_item_branch_management'),
     'branch.protected-modify': t('permissions_item_branch_protected_modify'),
     'organization-quotas.view': t('permissions_item_organization_quotas_view'),
+    'organization-members.view': t(
+      'permissions_item_organization_members_view',
+      'View organization members'
+    ),
+    'organization-members.manage': t(
+      'permissions_item_organization_members_manage',
+      'Manage organization members'
+    ),
+    'organization-usage.view': t(
+      'permissions_item_organization_usage_view',
+      'View organization usage'
+    ),
+    'organization-projects.create': t(
+      'permissions_item_organization_projects_create',
+      'Create projects'
+    ),
+    'organization-settings.manage': t(
+      'permissions_item_organization_settings_manage',
+      'Manage organization settings'
+    ),
+    'organization.delete': t(
+      'permissions_item_organization_delete',
+      'Delete organization'
+    ),
+    'organization-slack.manage': t(
+      'permissions_item_organization_slack_manage',
+      'Manage Slack integration'
+    ),
+    'organization-ai.manage': t(
+      'permissions_item_organization_ai_manage',
+      'Manage AI settings'
+    ),
+    'organization-glossaries.manage': t(
+      'permissions_item_organization_glossaries_manage',
+      'Manage glossaries'
+    ),
+    'organization-glossary-terms.manage': t(
+      'permissions_item_organization_glossary_terms_manage',
+      'Manage glossary terms'
+    ),
+    'organization-translation-memory.view': t(
+      'permissions_item_organization_translation_memory_view',
+      'View translation memory'
+    ),
+    'organization-translation-memory.manage': t(
+      'permissions_item_organization_translation_memory_manage',
+      'Manage translation memory'
+    ),
+    'organization-translation-memory-entries.manage': t(
+      'permissions_item_organization_translation_memory_entries_manage',
+      'Manage translation memory entries'
+    ),
+    'organization-billing.view': t(
+      'permissions_item_organization_billing_view',
+      'View billing'
+    ),
+    'organization-billing.manage': t(
+      'permissions_item_organization_billing_manage',
+      'Manage billing'
+    ),
   };
 
   return {
