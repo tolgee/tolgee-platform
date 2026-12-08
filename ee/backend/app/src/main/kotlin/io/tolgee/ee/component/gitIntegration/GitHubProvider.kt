@@ -10,6 +10,8 @@ import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import java.time.Instant
+import java.util.Date
 
 data class GitHubRepository(
   val id: Long,
@@ -58,13 +60,8 @@ class GitHubProvider(
     sha: String,
   ): GitCommitInfo {
     val commit = get(repo, repoUri(repo, "/git/commits/$sha"))
-    val parent =
-      commit
-        .get("parents")
-        .firstOrNull()
-        ?.get("sha")
-        ?.asString()
-    return GitCommitInfo(commit.get("sha").asString(), commit.get("tree").get("sha").asString(), parent)
+    val parents = commit.get("parents").toList().map { it.get("sha").asString() }
+    return GitCommitInfo(commit.get("sha").asString(), commit.get("tree").get("sha").asString(), parents)
   }
 
   /** A repository removed from the app's selection answers 404 for its branches too. */
@@ -173,6 +170,90 @@ class GitHubProvider(
     number: Int,
   ) {
     call { http.json(HttpMethod.PATCH, repoUri(repo, "/pulls/$number"), token(repo), mapOf("state" to "closed")) }
+  }
+
+  override fun getPullRequestStatus(
+    repo: GitRepositoryRef,
+    number: Int,
+    head: String,
+    base: String,
+  ): GitPullRequestStatus {
+    val variables =
+      mapOf(
+        "owner" to repo.fullName.substringBefore('/'),
+        "name" to repo.fullName.substringAfter('/'),
+        "number" to number,
+        "head" to "refs/heads/$head",
+        "base" to "refs/heads/$base",
+      )
+    val body = mapOf("query" to STATUS_QUERY, "variables" to variables)
+    val answer = call { http.json(HttpMethod.POST, uri("$API/graphql", emptyMap()), token(repo), body) }
+    val repository = answer.get("data")?.get("repository")
+    val pullRequest = repository?.get("pullRequest")
+    if (pullRequest == null || pullRequest.isNull) {
+      val message =
+        answer
+          .get("errors")
+          ?.firstOrNull()
+          ?.get("message")
+          ?.asString()
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, message)
+    }
+    return GitPullRequestStatus(
+      state = GitPullRequestStatus.State.valueOf(pullRequest.get("state").asString()),
+      mergedAt = pullRequest.get("mergedAt").toDate(),
+      closedAt = pullRequest.get("closedAt").toDate(),
+      approved =
+        pullRequest
+          .get(
+            "latestOpinionatedReviews",
+          ).get("nodes")
+          .any { it.get("state").asString() == "APPROVED" },
+      headTip = repository.get("head").tip(),
+      targetTip = repository.get("base").tip() ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, base),
+    )
+  }
+
+  override fun compare(
+    repo: GitRepositoryRef,
+    base: String,
+    head: String,
+  ): GitComparison {
+    val comparison = get(repo, repoUri(repo, "/compare/$base...$head"))
+    val paths =
+      comparison
+        .get("files")
+        ?.toList()
+        .orEmpty()
+        .map { it.get("filename").asString() }
+    return GitComparison(
+      baseIsAncestor = comparison.get("status").asString() in ANCESTOR_STATUSES,
+      changedPaths = paths.takeIf { it.size < COMPARE_FILE_LIMIT },
+    )
+  }
+
+  override fun deleteBranch(
+    repo: GitRepositoryRef,
+    branch: String,
+  ) {
+    val token = token(repo)
+    try {
+      http.json(HttpMethod.DELETE, repoUri(repo, "/git/refs/heads/${encodePath(branch)}"), token)
+    } catch (e: GitHubHttpException) {
+      // Both mean the branch is not there: 422 for a missing reference, 404 for a missing path.
+      if (e.status == UNPROCESSABLE || e.status == NOT_FOUND) return
+      throw e.toProviderException()
+    }
+  }
+
+  private fun JsonNode?.toDate(): Date? {
+    if (this == null || isNull) return null
+    return Date.from(Instant.parse(asString()))
+  }
+
+  private fun JsonNode?.tip(): String? {
+    if (this == null || isNull) return null
+    return get("target").get("oid").asString()
   }
 
   /** Exchanges the code GitHub sent back after the user signed in for a token of that user. */
@@ -313,5 +394,24 @@ class GitHubProvider(
     private const val FORBIDDEN = 403
     private const val NOT_FOUND = 404
     private const val UNPROCESSABLE = 422
+
+    /** GitHub lists at most this many files in a comparison and does not say when it cut the list. */
+    private const val COMPARE_FILE_LIMIT = 300
+    private val ANCESTOR_STATUSES = setOf("ahead", "identical")
+    private val STATUS_QUERY =
+      """
+      query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!, ${'$'}head: String!, ${'$'}base: String!) {
+        repository(owner: ${'$'}owner, name: ${'$'}name) {
+          pullRequest(number: ${'$'}number) {
+            state
+            mergedAt
+            closedAt
+            latestOpinionatedReviews(first: 50) { nodes { state } }
+          }
+          head: ref(qualifiedName: ${'$'}head) { target { oid } }
+          base: ref(qualifiedName: ${'$'}base) { target { oid } }
+        }
+      }
+      """.trimIndent()
   }
 }

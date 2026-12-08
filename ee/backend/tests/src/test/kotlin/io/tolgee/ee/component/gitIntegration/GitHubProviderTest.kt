@@ -155,8 +155,165 @@ class GitHubProviderTest {
     expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/root")
       .andRespond(json("""{"sha":"root","tree":{"sha":"tree0"},"parents":[]}"""))
 
-    assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", "tree1", "parent1"))
-    assertThat(provider.getCommit(repo, "root")).isEqualTo(GitCommitInfo("root", "tree0", null))
+    assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", "tree1", listOf("parent1")))
+    val root = provider.getCommit(repo, "root")
+    assertThat(root).isEqualTo(GitCommitInfo("root", "tree0", emptyList()))
+    assertThat(root.parentSha).isNull()
+  }
+
+  @Test
+  fun `a merge commit lists both parents`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/merge")
+      .andRespond(json("""{"sha":"merge","tree":{"sha":"tree2"},"parents":[{"sha":"ours"},{"sha":"theirs"}]}"""))
+
+    val commit = provider.getCommit(repo, "merge")
+
+    assertThat(commit.parentShas).containsExactly("ours", "theirs")
+    assertThat(commit.parentSha).isEqualTo("ours")
+  }
+
+  @Test
+  fun `reads the status of a pull request in one request`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql")
+      .andExpect(jsonPath("$.variables.owner").value("tolgee"))
+      .andExpect(jsonPath("$.variables.name").value("app"))
+      .andExpect(jsonPath("$.variables.number").value(12))
+      .andExpect(jsonPath("$.variables.head").value("refs/heads/tolgee/5/main"))
+      .andExpect(jsonPath("$.variables.base").value("refs/heads/main"))
+      .andRespond(
+        json(
+          statusAnswer(
+            pullRequest =
+              """{"state":"OPEN","mergedAt":null,"closedAt":null,
+                "latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED"},{"state":"APPROVED"}]}}""",
+            head = """{"target":{"oid":"head1"}}""",
+          ),
+        ),
+      )
+
+    val status = provider.getPullRequestStatus(repo, 12, "tolgee/5/main", "main")
+
+    assertThat(status).isEqualTo(
+      GitPullRequestStatus(GitPullRequestStatus.State.OPEN, null, null, true, "head1", "base1"),
+    )
+    server.verify()
+  }
+
+  @Test
+  fun `a dismissed approval does not count and a missing head gives no tip`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(
+        statusAnswer(
+          pullRequest =
+            """{"state":"OPEN","mergedAt":null,"closedAt":null,
+              "latestOpinionatedReviews":{"nodes":[{"state":"DISMISSED"}]}}""",
+          head = "null",
+        ),
+      ),
+    )
+
+    val status = provider.getPullRequestStatus(repo, 12, "tolgee/5/main", "main")
+
+    assertThat(status.approved).isFalse()
+    assertThat(status.headTip).isNull()
+  }
+
+  @Test
+  fun `a merged pull request gives its merge time`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(
+        statusAnswer(
+          pullRequest =
+            """{"state":"MERGED","mergedAt":"2027-01-15T10:00:00Z","closedAt":"2027-01-15T10:00:00Z",
+              "latestOpinionatedReviews":{"nodes":[]}}""",
+          head = "null",
+        ),
+      ),
+    )
+
+    val status = provider.getPullRequestStatus(repo, 12, "tolgee/5/main", "main")
+
+    assertThat(status.state).isEqualTo(GitPullRequestStatus.State.MERGED)
+    assertThat(status.mergedAt).isEqualTo(Date.from(Instant.parse("2027-01-15T10:00:00Z")))
+    assertThat(status.closedAt).isEqualTo(status.mergedAt)
+  }
+
+  @Test
+  fun `a pull request GitHub does not know is a failed request`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(
+        """{"data":{"repository":{"pullRequest":null}},"errors":[{"message":"Could not resolve to a PullRequest"}]}""",
+      ),
+    )
+
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "Could not resolve to a PullRequest") {
+      provider.getPullRequestStatus(repo, 99, "tolgee/5/main", "main")
+    }
+  }
+
+  @Test
+  fun `a missing target branch is a missing branch`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(
+        """{"data":{"repository":{"pullRequest":{"state":"OPEN","mergedAt":null,"closedAt":null,
+          "latestOpinionatedReviews":{"nodes":[]}},"head":{"target":{"oid":"head1"}},"base":null}}}""",
+      ),
+    )
+
+    assertFails(Message.GIT_BRANCH_NOT_FOUND, "main") {
+      provider.getPullRequestStatus(repo, 12, "tolgee/5/main", "main")
+    }
+  }
+
+  @Test
+  fun `compare tells an ancestor and lists the changed paths`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new")
+      .andRespond(json("""{"status":"ahead","files":[{"filename":"i18n/en.json"},{"filename":"README.md"}]}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/a...b")
+      .andRespond(json("""{"status":"diverged","files":[]}"""))
+
+    assertThat(provider.compare(repo, "old", "new"))
+      .isEqualTo(GitComparison(true, listOf("i18n/en.json", "README.md")))
+    assertThat(provider.compare(repo, "a", "b")).isEqualTo(GitComparison(false, emptyList()))
+  }
+
+  @Test
+  fun `compare with 300 files does not know the paths`() {
+    expectInstallationToken()
+    val files = (1..300).joinToString(",") { """{"filename":"file$it"}""" }
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new")
+      .andRespond(json("""{"status":"identical","files":[$files]}"""))
+
+    val comparison = provider.compare(repo, "old", "new")
+
+    assertThat(comparison.baseIsAncestor).isTrue()
+    assertThat(comparison.changedPaths).isNull()
+  }
+
+  @Test
+  fun `deletes a branch and takes a missing one as done`() {
+    expectInstallationToken()
+    expect(
+      HttpMethod.DELETE,
+      "/repos/tolgee/app/git/refs/heads/tolgee/5/main",
+    ).andRespond(withStatus(HttpStatus.NO_CONTENT))
+    expect(HttpMethod.DELETE, "/repos/tolgee/app/git/refs/heads/gone")
+      .andRespond(error(HttpStatus.UNPROCESSABLE_ENTITY, "Reference does not exist"))
+    expect(HttpMethod.DELETE, "/repos/tolgee/app/git/refs/heads/gone-too")
+      .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    provider.deleteBranch(repo, "tolgee/5/main")
+    provider.deleteBranch(repo, "gone")
+    provider.deleteBranch(repo, "gone-too")
+
+    server.verify()
   }
 
   @Test
@@ -446,6 +603,13 @@ class GitHubProviderTest {
   }
 
   private fun json(body: String) = withSuccess(body, MediaType.APPLICATION_JSON)
+
+  private fun statusAnswer(
+    pullRequest: String,
+    head: String,
+  ): String {
+    return """{"data":{"repository":{"pullRequest":$pullRequest,"head":$head,"base":{"target":{"oid":"base1"}}}}}"""
+  }
 
   private fun error(
     status: HttpStatus,
