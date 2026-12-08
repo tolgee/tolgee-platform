@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import java.util.Date
 
 /**
  * A Git provider that lives in memory, for tests and for the E2E backend. A commit holds the whole
@@ -18,6 +19,7 @@ class InMemoryGitProvider(
     val parent: String?,
     val files: Map<String, String>,
     val message: String,
+    val secondParent: String? = null,
   )
 
   class PullRequest(
@@ -28,6 +30,9 @@ class InMemoryGitProvider(
     val title: String,
     var body: String,
     var open: Boolean = true,
+    var merged: Boolean = false,
+    var approved: Boolean = false,
+    var closedAt: Date? = null,
   )
 
   val commits = linkedMapOf<String, Commit>()
@@ -43,6 +48,9 @@ class InMemoryGitProvider(
   /** Runs inside [commitFiles], while a push is talking to the provider. */
   var beforeCommit: (() -> Unit)? = null
 
+  /** The time a close or a merge gets. */
+  var now: () -> Date = { Date() }
+
   private val branches = mutableMapOf<String, String>()
   private var counter = 0
 
@@ -55,6 +63,7 @@ class InMemoryGitProvider(
     failNextCall = null
     unreachableRepositories.clear()
     beforeCommit = null
+    now = { Date() }
     counter = 0
   }
 
@@ -93,6 +102,62 @@ class InMemoryGitProvider(
     val head = tip(repository, pullRequest.head)!!
     seedBranch(repository, pullRequest.base, head.files)
     pullRequest.open = false
+    pullRequest.merged = true
+    pullRequest.closedAt = now()
+  }
+
+  @Synchronized
+  fun approve(number: Int) {
+    pullRequests.single { it.number == number }.approved = true
+  }
+
+  @Synchronized
+  fun dismissApproval(number: Int) {
+    pullRequests.single { it.number == number }.approved = false
+  }
+
+  /** A person closes the pull request without merging it. */
+  @Synchronized
+  fun close(number: Int) {
+    val pullRequest = pullRequests.single { it.number == number }
+    pullRequest.open = false
+    pullRequest.closedAt = now()
+  }
+
+  @Synchronized
+  fun reopen(number: Int) {
+    val pullRequest = pullRequests.single { it.number == number }
+    pullRequest.open = true
+    pullRequest.closedAt = null
+  }
+
+  /** A commit that Tolgee did not make, on top of the branch. */
+  @Synchronized
+  fun commitByPerson(
+    repository: String,
+    branch: String,
+    files: Map<String, String>,
+  ): Commit {
+    val parent = branches.getValue(key(repository, branch))
+    val commit = newCommit(parent, commits.getValue(parent).files + files, "by a person")
+    branches[key(repository, branch)] = commit.sha
+    return commit
+  }
+
+  /** What "Update branch" does: a merge commit of the pull request's branch and its target. */
+  @Synchronized
+  fun updateBranch(
+    repository: String,
+    number: Int,
+  ): Commit {
+    val pullRequest = pullRequests.single { it.number == number }
+    val head = tip(repository, pullRequest.head)!!
+    val target = tip(repository, pullRequest.base)!!
+    val before = head.parent?.let { commits.getValue(it).files }.orEmpty()
+    val ownChanges = head.files.filter { (path, content) -> before[path] != content }
+    val commit = newCommit(head.sha, target.files + ownChanges, "Merge branch", target.sha)
+    branches[key(repository, pullRequest.head)] = commit.sha
+    return commit
   }
 
   @Synchronized
@@ -129,7 +194,11 @@ class InMemoryGitProvider(
   ): GitCommitInfo {
     failIfAsked(repo)
     val commit = commits.getValue(sha)
-    return GitCommitInfo(commit.sha, "tree${commit.files.hashCode()}", commit.parent)
+    return GitCommitInfo(
+      commit.sha,
+      "tree${commit.files.hashCode()}",
+      listOfNotNull(commit.parent, commit.secondParent),
+    )
   }
 
   @Synchronized
@@ -208,7 +277,66 @@ class InMemoryGitProvider(
     number: Int,
   ) {
     failIfAsked(repo)
-    pullRequests.single { it.number == number }.open = false
+    val pullRequest = pullRequests.single { it.number == number }
+    pullRequest.open = false
+    pullRequest.closedAt = now()
+  }
+
+  @Synchronized
+  override fun getPullRequestStatus(
+    repo: GitRepositoryRef,
+    number: Int,
+    head: String,
+    base: String,
+  ): GitPullRequestStatus {
+    failIfAsked(repo)
+    val pullRequest = pullRequests.single { it.repository == repo.fullName && it.number == number }
+    return GitPullRequestStatus(
+      state = stateOf(pullRequest),
+      mergedAt = pullRequest.closedAt.takeIf { pullRequest.merged },
+      closedAt = pullRequest.closedAt,
+      approved = pullRequest.approved,
+      headTip = branches[key(repo.fullName, head)],
+      targetTip = tipOf(repo, base) ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, base),
+    )
+  }
+
+  private fun stateOf(pullRequest: PullRequest): GitPullRequestStatus.State {
+    if (pullRequest.merged) return GitPullRequestStatus.State.MERGED
+    if (pullRequest.open) return GitPullRequestStatus.State.OPEN
+    return GitPullRequestStatus.State.CLOSED
+  }
+
+  @Synchronized
+  override fun compare(
+    repo: GitRepositoryRef,
+    base: String,
+    head: String,
+  ): GitComparison {
+    failIfAsked(repo)
+    val before = commits.getValue(base).files
+    val after = commits.getValue(head).files
+    val paths = (before.keys + after.keys).filter { before[it] != after[it] }
+    return GitComparison(isAncestor(base, head), paths)
+  }
+
+  private fun isAncestor(
+    ancestor: String,
+    sha: String?,
+  ): Boolean {
+    if (sha == null) return false
+    if (sha == ancestor) return true
+    val commit = commits.getValue(sha)
+    return isAncestor(ancestor, commit.parent) || isAncestor(ancestor, commit.secondParent)
+  }
+
+  @Synchronized
+  override fun deleteBranch(
+    repo: GitRepositoryRef,
+    branch: String,
+  ) {
+    failIfAsked(repo)
+    branches.remove(key(repo.fullName, branch))
   }
 
   private fun PullRequest.toResult() = GitPullRequest(number, "https://git.example/pull/$number")
@@ -217,8 +345,9 @@ class InMemoryGitProvider(
     parent: String?,
     files: Map<String, String>,
     message: String,
+    secondParent: String? = null,
   ): Commit {
-    val commit = Commit("sha${++counter}", parent, files, message)
+    val commit = Commit("sha${++counter}", parent, files, message, secondParent)
     commits[commit.sha] = commit
     return commit
   }

@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import java.util.Date
 
 data class GitRepositoryRef(
   val installationId: Long,
@@ -15,7 +16,28 @@ data class GitPullRequest(
 data class GitCommitInfo(
   val sha: String,
   val treeSha: String,
-  val parentSha: String?,
+  val parentShas: List<String>,
+) {
+  val parentSha: String? get() = parentShas.firstOrNull()
+}
+
+data class GitPullRequestStatus(
+  val state: State,
+  val mergedAt: Date?,
+  val closedAt: Date?,
+  /** At least one approving review that was not dismissed. */
+  val approved: Boolean,
+  /** The tip of the branch the pull request comes from, or null when that branch is gone. */
+  val headTip: String?,
+  val targetTip: String,
+) {
+  enum class State { OPEN, CLOSED, MERGED }
+}
+
+data class GitComparison(
+  val baseIsAncestor: Boolean,
+  /** The paths that differ between the two commits, or null when the provider cut the list. */
+  val changedPaths: List<String>?,
 )
 
 /**
@@ -90,5 +112,29 @@ interface GitProviderInterface {
   fun closePullRequest(
     repo: GitRepositoryRef,
     number: Int,
+  )
+
+  /**
+   * The tips come from the branches themselves. A provider may report the old head of a pull
+   * request for a moment after its branch moved.
+   */
+  fun getPullRequestStatus(
+    repo: GitRepositoryRef,
+    number: Int,
+    head: String,
+    base: String,
+  ): GitPullRequestStatus
+
+  /** Compares two commits. */
+  fun compare(
+    repo: GitRepositoryRef,
+    base: String,
+    head: String,
+  ): GitComparison
+
+  /** A branch that does not exist is not an error. */
+  fun deleteBranch(
+    repo: GitRepositoryRef,
+    branch: String,
   )
 }
