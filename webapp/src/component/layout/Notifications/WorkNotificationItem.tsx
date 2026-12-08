@@ -1,0 +1,68 @@
+import { FunctionComponent, ReactNode } from 'react';
+import { Box, styled } from '@mui/material';
+import { CheckCircle, Key01 } from '@untitled-ui/icons-react';
+import SuggestionIcon from 'tg.svgs/icons/suggestions-to-decide.svg?react';
+import {
+  NotificationItem,
+  NotificationItemProps,
+} from 'tg.component/layout/Notifications/NotificationItem';
+import { components } from 'tg.service/apiSchema.generated';
+
+type NotificationModel = components['schemas']['NotificationModel'];
+
+const WORK_ICONS: Record<string, ReactNode> = {
+  NEW_KEYS: <Key01 />,
+  TRANSLATIONS_TO_CHECK: <CheckCircle />,
+  SUGGESTIONS: <SuggestionIcon />,
+};
+
+const StyledCount = styled(Box)`
+  color: ${({ theme }) => theme.palette.primary.main};
+`;
+
+const StyledReasons = styled(Box)`
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: ${({ theme }) => theme.spacing(1)};
+  font-size: ${({ theme }) => theme.typography.caption.fontSize};
+  color: ${({ theme }) => theme.palette.text.secondary};
+`;
+
+export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
+  notification,
+  ...props
+}) => {
+  const reasons = workReasons(notification);
+
+  return (
+    <NotificationItem
+      notification={notification}
+      destinationUrl={notification.link}
+      icon={WORK_ICONS[notification.type]}
+      {...props}
+    >
+      <Box data-cy="notifications-work-item" data-cy-type={notification.type}>
+        <StyledCount
+          data-cy="notifications-work-count"
+          data-cy-count={notification.number}
+        >
+          {workCountLabel(notification.type, notification.number)}
+        </StyledCount>
+        {reasons.length > 0 && (
+          <StyledReasons>
+            {reasons.map((reason) => (
+              <Box
+                key={reason}
+                data-cy="notifications-work-reason"
+                data-cy-reason={reason}
+                data-cy-count={notification.reasonCounts![reason]}
+              >
+                {workReasonLabel(reason, notification.reasonCounts![reason])}
+              </Box>
+            ))}
+          </StyledReasons>
+        )}
+      </Box>
+    </NotificationItem>
+  );
+};

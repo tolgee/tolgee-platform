@@ -1,20 +1,44 @@
 package io.tolgee.api.v2.controllers.notification
 
+import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.NotificationsTestData
+import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.dtos.request.notification.NotificationsMarkSeenRequest
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.notification.NotificationRepository
+import io.tolgee.service.notification.work.WorkNotificationWriter
+import io.tolgee.service.notification.work.WorkRun
 import io.tolgee.testing.AuthorizedControllerTest
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActions
 import tools.jackson.databind.ObjectMapper
+import java.util.Date
 
 class NotificationControllerTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var notificationRepository: NotificationRepository
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var workNotificationWriter: WorkNotificationWriter
+
+  private var savedRoot: TestDataBuilder? = null
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
+    savedRoot?.let { testDataService.cleanTestData(it) }
+    savedRoot = null
+  }
 
   @Test
   fun `gets notifications from newest`() {
@@ -109,5 +133,121 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     assertThat(notifications.find { it.id == currentUserNotification1.id }?.seen).isTrue()
     assertThat(notifications.find { it.id == currentUserNotification2.id }?.seen).isTrue()
     assertThat(notifications.find { it.id == differentUserNotification.id }?.seen).isFalse()
+  }
+
+  @Test
+  fun `a grown notification comes first`() {
+    val testData = NotificationsTestData()
+    (101L..103).forEach { testData.generateNotificationWithTask(it) }
+    setForcedDate(Date(1_800_000_000_000))
+    save(testData.root)
+    loginAsUser(testData.user.username)
+
+    setForcedDate(Date(1_700_000_000_000))
+    writeWork(testData.user.id, testData.project.id)
+    performAuthGet("/v2/notification").andAssertThatJson {
+      node("_embedded.notificationModelList[3].type").isEqualTo("TRANSLATIONS_TO_CHECK")
+    }
+
+    setForcedDate(Date(1_900_000_000_000))
+    writeWork(testData.user.id, testData.project.id)
+    performAuthGet("/v2/notification").andAssertThatJson {
+      node("_embedded.notificationModelList[0].type").isEqualTo("TRANSLATIONS_TO_CHECK")
+      node("_embedded.notificationModelList[0].number").isEqualTo(2)
+      node("_embedded.notificationModelList[0].reasonCounts.OUTDATED").isEqualTo(2)
+      node("_embedded.notificationModelList[0].updatedAt").isEqualTo(1_900_000_000_000)
+    }
+  }
+
+  @Test
+  fun `cursor pages by last change with no missing or repeated rows`() {
+    val testData = NotificationsTestData()
+    (1L..25).forEach { testData.generateNotificationWithTask(it) }
+    save(testData.root)
+    loginAsUser(testData.user.username)
+    jdbcTemplate.update(
+      "update notification set updated_at = timestamp '2026-01-01' + ((id * 7) % 5) * interval '1 minute' " +
+        "where user_id = ?",
+      testData.user.id,
+    )
+    val expected =
+      jdbcTemplate.queryForList(
+        "select id from notification where user_id = ? order by updated_at desc, id desc",
+        Long::class.java,
+        testData.user.id,
+      )
+
+    val ids = mutableListOf<Long>()
+    var cursor: String? = null
+    do {
+      getNotificationsByCursor(cursor).andDo {
+        val body = ObjectMapper().readValue(it.response.contentAsString, Map::class.java)
+        val list = ((body["_embedded"] as Map<*, *>)["notificationModelList"] as List<*>)
+        ids.addAll(list.map { item -> ((item as Map<*, *>)["id"] as Number).toLong() })
+        cursor = body["nextCursor"] as String?
+      }
+    } while (cursor != null)
+
+    assertThat(ids).containsExactlyElementsOf(expected)
+  }
+
+  @Test
+  fun `gets one notification and not another user's`() {
+    val testData = NotificationsTestData()
+    val own = testData.generateNotificationWithTask(101)
+    val other =
+      testData.generateNotificationWithTask(102).apply {
+        user = testData.root.addUserAccountWithoutOrganization { username = "Different User" }.self
+      }
+    save(testData.root)
+    loginAsUser(testData.user.username)
+
+    performAuthGet("/v2/notification/${own.id}").andAssertThatJson {
+      node("id").isEqualTo(own.id)
+      node("linkedTask.name").isEqualTo("Notification task 101")
+    }
+    performAuthGet("/v2/notification/${other.id}").andIsNotFound
+  }
+
+  @Test
+  fun `project settings of a translator default work email off and list only their languages`() {
+    val testData = WorkNotificationsTestData()
+    save(testData.root)
+    loginAsUser(testData.jana.self.username)
+
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].defaults.NEW_KEYS.EMAIL").isEqualTo(false)
+      node("[0].defaults.NEW_KEYS.IN_APP").isEqualTo(true)
+      node("[0].defaults.COMMENTS.EMAIL").isEqualTo(true)
+      node("[0].availableLanguages").isArray.hasSize(1)
+      node("[0].availableLanguages[0].tag").isEqualTo("de")
+    }
+  }
+
+  @Test
+  fun `work notification link opens the person's languages`() {
+    val testData = WorkNotificationsTestData()
+    testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
+    save(testData.root)
+    loginAsUser(testData.jana.self.username)
+
+    performAuthGet("/v2/notification").andAssertThatJson {
+      node("_embedded.notificationModelList[0].link").isString.contains("languages=de&filters=")
+    }
+  }
+
+  private fun save(root: TestDataBuilder) {
+    testDataService.saveTestData(root)
+    savedRoot = root
+  }
+
+  private fun writeWork(
+    userId: Long,
+    projectId: Long,
+  ) {
+    val run = WorkRun(projectId, Date(currentDateProvider.date.time))
+    run.bellStartedAt = mutableMapOf()
+    run.addBell(userId, NotificationType.TRANSLATIONS_TO_CHECK, "OUTDATED")
+    executeInNewTransaction { workNotificationWriter.write(run) }
   }
 }

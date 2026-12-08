@@ -225,6 +225,13 @@ Pattern syntax and limits are the same as for `filterKeyPattern`.""",
   var filterFailedKeysOfJob: Long? = null
 
   @field:Parameter(
+    description =
+      "Select only keys counted by the work notification with provided id. " +
+        "A notification of another user selects no keys.",
+  )
+  var filterNotification: Long? = null
+
+  @field:Parameter(
     description = "Select only keys which are in specified task",
   )
   var filterTaskNumber: List<Long>? = null

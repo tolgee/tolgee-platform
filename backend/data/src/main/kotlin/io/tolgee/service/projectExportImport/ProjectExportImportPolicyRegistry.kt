@@ -86,6 +86,7 @@ import io.tolgee.model.slackIntegration.SlackMessageInfo
 import io.tolgee.model.slackIntegration.SlackUserConnection
 import io.tolgee.model.task.Task
 import io.tolgee.model.task.TaskKey
+import io.tolgee.model.temp.NotificationKey
 import io.tolgee.model.temp.UnsuccessfulJobKey
 import io.tolgee.model.translation.Label
 import io.tolgee.model.translation.Translation
@@ -202,6 +203,7 @@ object ProjectExportImportPolicyRegistry {
         TranslationMemoryProject::class,
         Notification::class,
         NotificationSetting::class,
+        NotificationKey::class,
         UploadedImage::class,
         TranslationAgency::class,
         InstanceId::class,

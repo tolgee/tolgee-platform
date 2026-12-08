@@ -88,6 +88,27 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
     }
   }
 
+  fun addWorkNotification(
+    recipient: UserAccountBuilder,
+    notificationType: NotificationType,
+    started: Date,
+    count: Int = 1,
+    ended: Date? = null,
+    reasons: Map<String, Int>? = null,
+  ): Notification =
+    recipient
+      .addNotification {
+        user = recipient.self
+        project = this@WorkNotificationsTestData.project
+        type = notificationType
+        number = count
+        startedAt = started
+        endedAt = ended
+        reasonCounts = reasons
+      }.self
+
+  fun addKeys(count: Int): List<KeyBuilder> = (1..count).map { projectBuilder.addKey("bulk.key.$it") }
+
   fun addFailedHiddenJob(jobType: BatchJobType) {
     projectBuilder.addBatchJob {
       type = jobType

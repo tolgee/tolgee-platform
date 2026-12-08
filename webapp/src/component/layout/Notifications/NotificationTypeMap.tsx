@@ -8,12 +8,11 @@ import { PasswordChangedItem } from 'tg.component/layout/Notifications/PasswordC
 import { components } from 'tg.service/apiSchema.generated';
 import { NotificationItemProps } from 'tg.component/layout/Notifications/NotificationItem';
 import React from 'react';
+import { WorkNotificationItem } from 'tg.component/layout/Notifications/WorkNotificationItem';
 
-type NotificationsComponentMap = Partial<
-  Record<
-    components['schemas']['NotificationModel']['type'],
-    React.FC<React.PropsWithChildren<NotificationItemProps>>
-  >
+type NotificationsComponentMap = Record<
+  components['schemas']['NotificationModel']['type'],
+  React.FC<React.PropsWithChildren<NotificationItemProps>>
 >;
 
 export const notificationComponents: NotificationsComponentMap = {
@@ -24,4 +23,7 @@ export const notificationComponents: NotificationsComponentMap = {
   MFA_DISABLED: MfaDisabledItem,
   PASSKEY_ADDED: PasskeyAddedItem,
   PASSWORD_CHANGED: PasswordChangedItem,
+  NEW_KEYS: WorkNotificationItem,
+  TRANSLATIONS_TO_CHECK: WorkNotificationItem,
+  SUGGESTIONS: WorkNotificationItem,
 };

@@ -16,4 +16,12 @@ enum class NotificationType(
   NEW_KEYS(NotificationTypeGroup.NEW_KEYS),
   TRANSLATIONS_TO_CHECK(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
   SUGGESTIONS(NotificationTypeGroup.SUGGESTIONS),
+  ;
+
+  companion object {
+    val WORK_TYPES = setOf(NEW_KEYS, TRANSLATIONS_TO_CHECK, SUGGESTIONS)
+
+    /** Must match the predicate of the `notification_open_work_uq` index, or `on conflict` finds no index. */
+    val WORK_TYPES_SQL = WORK_TYPES.joinToString(", ", "(", ")") { "'${it.name}'" }
+  }
 }
