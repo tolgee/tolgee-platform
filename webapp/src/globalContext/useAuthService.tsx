@@ -40,6 +40,9 @@ export type PasskeyPromptEvent = {
 
 const TOTP_CODE = /^\d{6}$/;
 
+export const isRecoveryCode = (otp: string | undefined) =>
+  !!otp && !TOTP_CODE.test(otp);
+
 export const INVITATION_CODE_STORAGE_KEY = 'invitationCode';
 export const INVITATION_EMAIL_STORAGE_KEY = 'invitationEmail';
 
@@ -302,7 +305,7 @@ export const useAuthService = (
         trigger: 'SIGN_IN',
         userId: tokenService.getUserId(response!.accessToken),
         invitationAccepted,
-        recoveryCodeUsed: !!credentials.otp && !TOTP_CODE.test(credentials.otp),
+        recoveryCodeUsed: isRecoveryCode(credentials.otp),
       });
     },
     async loginWithPasskey(request: PasskeyAssertion) {
@@ -417,7 +420,7 @@ export const useAuthService = (
     },
     async superTokenRequestSuccess(
       token: string,
-      { confirmedWithoutPasskey = false } = {}
+      { confirmedWithoutPasskey = false, recoveryCodeUsed = false } = {}
     ) {
       setJwtToken(token);
       const retried = superTokenAfter.map(({ onSuccess }) => onSuccess());
@@ -430,6 +433,7 @@ export const useAuthService = (
         setPasskeyPromptEvent({
           trigger: 'STEP_UP',
           userId: tokenService.getUserId(token),
+          recoveryCodeUsed,
         });
       }
     },

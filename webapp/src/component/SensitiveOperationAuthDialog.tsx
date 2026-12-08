@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
@@ -7,6 +7,7 @@ import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
+import { isRecoveryCode } from 'tg.globalContext/useAuthService';
 import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
 import { ConfirmIdentityPasskeyPane } from 'tg.component/security/sensitiveOperation/ConfirmIdentityPasskeyPane';
 import { ConfirmIdentityForm } from 'tg.component/security/sensitiveOperation/ConfirmIdentityForm';
@@ -21,6 +22,7 @@ export const SensitiveOperationAuthDialog = () => {
   const config = useConfig();
   const [codeMode, setCodeMode] = useState(false);
   const superTokenMutation = useSuperTokenMutation();
+  const cancelCountRef = useRef(0);
 
   // the requests waiting for the super token in the background should not show the loading indicator
   useLoadingRegister(dialogOpen && !superTokenMutation.isLoading);
@@ -42,6 +44,11 @@ export const SensitiveOperationAuthDialog = () => {
     setCodeMode(true);
   }
 
+  function cancel() {
+    cancelCountRef.current++;
+    superTokenRequestCancel();
+  }
+
   function showPasskeyPane() {
     superTokenMutation.reset();
     setCodeMode(false);
@@ -59,9 +66,11 @@ export const SensitiveOperationAuthDialog = () => {
         {passkeyUsable && !codeMode ? (
           <ConfirmIdentityPasskeyPane
             submit={async (passkey) => {
+              const cancelCount = cancelCountRef.current;
               const response = await superTokenMutation.mutateAsync({
                 content: { 'application/json': { passkey } },
               });
+              if (cancelCount !== cancelCountRef.current) return;
               superTokenRequestSuccess(response.accessToken!);
             }}
             fallbackLabel={
@@ -78,7 +87,7 @@ export const SensitiveOperationAuthDialog = () => {
               )
             }
             onUseFallback={showCodeForm}
-            onCancel={superTokenRequestCancel}
+            onCancel={cancel}
           />
         ) : (
           <ConfirmIdentityForm
@@ -94,18 +103,21 @@ export const SensitiveOperationAuthDialog = () => {
             submitLabel={<T keyName="sensitive-auth-submit-button" />}
             saveActionLoadable={superTokenMutation}
             onSubmit={(values) => {
+              const cancelCount = cancelCountRef.current;
               superTokenMutation.mutate(
                 { content: { 'application/json': values } },
                 {
                   onSuccess(res) {
+                    if (cancelCount !== cancelCountRef.current) return;
                     superTokenRequestSuccess(res.accessToken!, {
                       confirmedWithoutPasskey: true,
+                      recoveryCodeUsed: isRecoveryCode(values.otp),
                     });
                   },
                 }
               );
             }}
-            onCancel={superTokenRequestCancel}
+            onCancel={cancel}
             onUsePasskey={passkeyUsable ? showPasskeyPane : undefined}
           />
         )}

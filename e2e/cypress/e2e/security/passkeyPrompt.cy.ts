@@ -213,6 +213,17 @@ describe('Passkey prompt', () => {
       prompt.assertShown('STEP_UP');
     });
 
+    it('stays away after a recovery code', () => {
+      passkeysTestData
+        .getTotp()
+        .then((otp) => login(PROMPT_TOTP_USER, PASSWORD, otp));
+      createTokenWithNonSuperToken(PROMPT_TOTP_USER, 'Recovery token');
+      gcy('sensitive-dialog-otp-input').type(RECOVERY_CODE);
+      submitSensitiveDialog();
+      assertTokenCreated('Recovery token');
+      prompt.assertNotShown();
+    });
+
     it('comes back 90 days after "Not now"', () => {
       login(PROMPT_USER, PASSWORD);
       createTokenWithNonSuperToken(PROMPT_USER, 'First token');

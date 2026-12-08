@@ -98,4 +98,28 @@ describe('useAuthService', () => {
     expect(mocks.setToken).not.toHaveBeenCalledWith('1');
     expect(service.state.passkeyPromptEvent).toBeUndefined();
   });
+
+  it.each([true, false])(
+    'passes recoveryCodeUsed=%s of a step-up to the passkey prompt',
+    async (recoveryCodeUsed) => {
+      act(() =>
+        service.actions.waitForSuperToken({
+          onCancel: () => {},
+          onSuccess: async () => true,
+        })
+      );
+      await act(() =>
+        service.actions.superTokenRequestSuccess('5', {
+          confirmedWithoutPasskey: true,
+          recoveryCodeUsed,
+        })
+      );
+
+      expect(service.state.passkeyPromptEvent).toEqual({
+        trigger: 'STEP_UP',
+        userId: 5,
+        recoveryCodeUsed,
+      });
+    }
+  );
 });
