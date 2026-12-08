@@ -1,12 +1,15 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
+import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushConfirmation
@@ -477,7 +480,121 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .isEqualTo(now.time + 6 * 60_000)
   }
 
+  @Test
+  fun `a merge is recorded once`() {
+    saveTestData()
+    val first = push()
+    currentDateProvider.move(Duration.ofMinutes(3))
+    provider.merge(repository, first.pullRequestNumber!!)
+
+    check()
+    check()
+    push()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+    mapping.pullRequestMergedAt!!
+      .time.assert
+      .isEqualTo(now.time + 3 * 60_000)
+    mapping.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    mapping.nextCheckAt.assert.isNull()
+    val entry = mergeEntries().single()
+    entry.authorId.assert.isNull()
+    entry.systemActor.assert.isEqualTo(SystemActor.GIT_INTEGRATION)
+    entry.meta!!
+      .assert
+      .containsEntry("repository", repository)
+      .containsEntry("branch", "main")
+      .containsEntry("number", first.pullRequestNumber)
+      .containsEntry("url", first.pullRequestUrl)
+      .containsEntry("count", 4)
+  }
+
+  @Test
+  fun `a merge removes the branch`() {
+    saveTestData()
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+
+    check()
+
+    provider.tip(repository, headBranch).assert.isNull()
+  }
+
+  @Test
+  fun `a merge whose branch is gone already is recorded all the same`() {
+    saveTestData()
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+    provider.deleteBranch(repository, headBranch)
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+    mergeEntries().assert.hasSize(1)
+  }
+
+  @Test
+  fun `a merge plans the waiting changes by the schedule`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+    mapping().nextPushAt.assert.isNull()
+    provider.merge(repository, first.pullRequestNumber!!)
+
+    check()
+
+    mapping().nextPushAt.assert.isNotNull()
+  }
+
+  @Test
+  fun `a merge on a manual connection only shows that changes wait`() {
+    saveTestData()
+    val first = push()
+    changeEnglish("Hello again")
+    provider.merge(repository, first.pullRequestNumber!!)
+
+    check()
+
+    val mapping = mapping()
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a push that notices the merge opens the next pull request`() {
+    saveTestData()
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pullRequestNumber.assert.isNotEqualTo(first.pullRequestNumber)
+    second.pullRequestMergedAt.assert.isNull()
+    mergeEntries()
+      .single()
+      .meta!!
+      .assert
+      .containsEntry("number", first.pullRequestNumber)
+  }
+
   private fun check(): Boolean = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
+
+  private fun mergeEntries(): List<ActivityRevision> {
+    return executeInNewTransaction(platformTransactionManager) {
+      entityManager
+        .createQuery(
+          "from ActivityRevision r where r.projectId = :projectId and r.type = :type",
+          ActivityRevision::class.java,
+        ).setParameter("projectId", testData.project.id)
+        .setParameter("type", ActivityType.GIT_PULL_REQUEST_MERGED)
+        .resultList
+    }
+  }
 
   private fun saveTestData(prepare: GitIntegrationTestData.() -> Unit = {}) {
     testData = GitIntegrationTestData().apply(prepare)
