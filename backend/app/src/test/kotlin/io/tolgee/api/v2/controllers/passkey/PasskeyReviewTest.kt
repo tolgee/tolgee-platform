@@ -107,6 +107,17 @@ class PasskeyReviewTest : AbstractPasskeyTest() {
     assertReviewRequired(false)
   }
 
+  @Test
+  fun `saving an account loaded before the password change keeps the required review`() {
+    register(PasskeyTestAuthenticator())
+    val loadedBeforeTheChange = persistedUser()
+    changePassword()
+
+    executeInNewTransaction { userAccountService.save(loadedBeforeTheChange) }
+
+    persistedUser().passkeysReviewRequired.assert.isTrue()
+  }
+
   private fun changePassword() {
     performAuthPut(
       "/v2/user/password",

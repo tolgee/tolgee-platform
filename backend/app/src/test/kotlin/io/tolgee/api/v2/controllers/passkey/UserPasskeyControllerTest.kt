@@ -404,6 +404,16 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
   }
 
   @Test
+  fun `saving an account loaded before its user handle was created keeps the handle`() {
+    val loadedBeforeTheHandle = persistedUser()
+    val handle = registrationOptions()["options"]["user"]["id"].asString()
+
+    executeInNewTransaction { userAccountService.save(loadedBeforeTheHandle) }
+
+    persistedUser().webauthnUserHandle.assert.isEqualTo(Base64.getUrlDecoder().decode(handle))
+  }
+
+  @Test
   fun `passkeys do not enable TOTP endpoints`() {
     register(PasskeyTestAuthenticator())
 

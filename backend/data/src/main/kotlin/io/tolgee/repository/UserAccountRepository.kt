@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.util.Date
 import java.util.Optional
 
@@ -190,8 +191,20 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   ): Int
 
   @Modifying
-  @Query("update UserAccount ua set ua.passkeysReviewRequired = false where ua.id = :id")
-  fun clearPasskeysReviewRequired(id: Long)
+  @Transactional
+  @Query("update UserAccount ua set ua.passkeysReviewRequired = :required where ua.id = :id")
+  fun setPasskeysReviewRequired(
+    id: Long,
+    required: Boolean,
+  )
+
+  @Modifying
+  @Transactional
+  @Query("update UserAccount ua set ua.webauthnUserHandle = :handle where ua.id = :id")
+  fun setWebauthnUserHandle(
+    id: Long,
+    handle: ByteArray?,
+  )
 
   @Query(
     """

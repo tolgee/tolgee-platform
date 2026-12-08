@@ -224,6 +224,7 @@ class AuthProviderChangeService(
     webauthnUserHandle = null
     passkeysReviewRequired = false
     passkeyService.deleteAllForUser(id)
+    userAccountService.setWebauthnUserHandle(id, null)
     userAccountService.save(this)
   }
 

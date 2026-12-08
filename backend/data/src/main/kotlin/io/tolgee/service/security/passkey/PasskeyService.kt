@@ -205,6 +205,7 @@ class PasskeyService(
     webauthnUserHandle?.let { return it }
     val handle = ByteArray(USER_HANDLE_BYTES).also { secureRandom.nextBytes(it) }
     webauthnUserHandle = handle
+    userAccountService.setWebauthnUserHandle(id, handle)
     return handle
   }
 

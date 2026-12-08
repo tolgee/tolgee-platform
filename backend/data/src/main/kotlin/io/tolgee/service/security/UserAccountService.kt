@@ -585,15 +585,23 @@ class UserAccountService(
   }
 
   private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
-    if (userPasskeyRepository.existsByUserAccountId(userAccount.id)) {
-      userAccount.passkeysReviewRequired = true
-    }
+    if (!userPasskeyRepository.existsByUserAccountId(userAccount.id)) return
+    userAccount.passkeysReviewRequired = true
+    userAccountRepository.setPasskeysReviewRequired(userAccount.id, true)
   }
 
   @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
   fun clearPasskeysReviewRequired(userId: Long) {
-    userAccountRepository.clearPasskeysReviewRequired(userId)
+    userAccountRepository.setPasskeysReviewRequired(userId, false)
+  }
+
+  @Transactional
+  fun setWebauthnUserHandle(
+    userId: Long,
+    handle: ByteArray?,
+  ) {
+    userAccountRepository.setWebauthnUserHandle(userId, handle)
   }
 
   private fun updateUserEmail(
