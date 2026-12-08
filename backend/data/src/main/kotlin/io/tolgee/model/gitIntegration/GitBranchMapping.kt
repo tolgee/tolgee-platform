@@ -20,6 +20,7 @@ import java.util.Date
     Index(columnList = "connection_id"),
     Index(columnList = "branch_id"),
     Index(columnList = "next_push_at"),
+    Index(columnList = "next_check_at"),
   ],
 )
 class GitBranchMapping(
@@ -41,6 +42,21 @@ class GitBranchMapping(
   /** How many strings the pull request changes or adds, counted at the last push. */
   @ColumnDefault("0")
   var pullRequestChanges: Int = 0
+
+  /** Null when there never was a pull request, or when the last one was closed by a push. */
+  @Enumerated(EnumType.STRING)
+  var pullRequestState: GitPullRequestState? = null
+
+  var pullRequestMergedAt: Date? = null
+
+  /** The commit the last push put on the branch of the pull request. Another tip is someone else's. */
+  var pushedCommitSha: String? = null
+
+  /** The tip of the target branch that the open pull request was last judged against. */
+  var checkedTargetSha: String? = null
+
+  /** When the state of the open pull request is read again. Null when none is open. */
+  var nextCheckAt: Date? = null
 
   @Enumerated(EnumType.STRING)
   var lastError: Message? = null
