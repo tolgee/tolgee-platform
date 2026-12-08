@@ -65,10 +65,12 @@ export function isPasskeyAlreadyOnDeviceError(e: unknown) {
 }
 
 export async function createPasskeyCredential(
-  options: CreationOptionsJson
+  options: CreationOptionsJson,
+  signal?: AbortSignal
 ): Promise<PasskeyRegistrationCredential> {
   const credential = (await navigator.credentials.create({
     publicKey: parseCreationOptions(options),
+    signal,
   })) as CredentialWithJson | null;
   if (!credential) {
     throw new DOMException('No credential created', 'NotAllowedError');

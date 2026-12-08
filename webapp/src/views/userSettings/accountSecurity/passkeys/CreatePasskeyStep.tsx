@@ -23,11 +23,7 @@ export const CreatePasskeyStep = ({ registration, onClose }: Props) => {
         </Alert>
       )}
       <Box display="flex" justifyContent="flex-end" gap={1}>
-        <Button
-          onClick={onClose}
-          disabled={creating}
-          data-cy="global-form-cancel-button"
-        >
+        <Button onClick={onClose} data-cy="global-form-cancel-button">
           <T keyName="global_cancel_button" />
         </Button>
         <PasskeyButton

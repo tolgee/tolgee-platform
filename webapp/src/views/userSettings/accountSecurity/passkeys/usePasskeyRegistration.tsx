@@ -42,6 +42,7 @@ export function usePasskeyRegistration({
   const expiredRef = useRef(false);
   const attemptRef = useRef(0);
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const browserPromptRef = useRef<AbortController>();
   const supported = isWebAuthnSupported();
 
   const optionsLoadable = useApiMutation({
@@ -67,6 +68,8 @@ export function usePasskeyRegistration({
   }
 
   function close() {
+    browserPromptRef.current?.abort();
+    setCreatingState(false);
     resetTo(undefined);
   }
 
@@ -92,10 +95,14 @@ export function usePasskeyRegistration({
     setFailure(undefined);
     setCreatingState(true);
     const { challengeId, options } = challenge;
+    const attempt = attemptRef.current;
+    const browserPrompt = new AbortController();
+    browserPromptRef.current = browserPrompt;
     let credential: Awaited<ReturnType<typeof createPasskeyCredential>>;
     try {
-      credential = await createPasskeyCredential(options);
+      credential = await createPasskeyCredential(options, browserPrompt.signal);
     } catch (e) {
+      if (attempt !== attemptRef.current) return;
       setCreatingState(false);
       if (expiredRef.current) {
         backToConfirm(CHALLENGE_EXPIRED);
@@ -104,6 +111,7 @@ export function usePasskeyRegistration({
       }
       return;
     }
+    if (attempt !== attemptRef.current) return;
     try {
       await registerLoadable.mutateAsync({
         content: {

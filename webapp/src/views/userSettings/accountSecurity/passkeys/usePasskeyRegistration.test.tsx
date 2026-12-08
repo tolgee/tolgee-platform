@@ -134,7 +134,8 @@ describe('usePasskeyRegistration', () => {
     });
 
     expect(mocks.createPasskeyCredential).toHaveBeenCalledWith(
-      CHALLENGE.options
+      CHALLENGE.options,
+      expect.any(AbortSignal)
     );
     expect(mocks.register).toHaveBeenCalledWith({
       content: {
@@ -309,5 +310,34 @@ describe('usePasskeyRegistration', () => {
 
     expect(registration.step).toBeUndefined();
     expect(registration.failure).toBeUndefined();
+  });
+
+  it('closes while the browser prompt never answers, and ignores a late passkey', async () => {
+    let resolvePrompt: (credential: unknown) => void = () => {};
+    mocks.createPasskeyCredential.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePrompt = resolve;
+      })
+    );
+    await openAndConfirm();
+    let creation: Promise<void>;
+    act(() => {
+      creation = registration.createPasskey();
+    });
+    expect(registration.creating).toEqual(true);
+
+    act(() => registration.close());
+    expect(registration.step).toBeUndefined();
+    expect(registration.creating).toEqual(false);
+    const signal = mocks.createPasskeyCredential.mock
+      .calls[0][1] as AbortSignal;
+    expect(signal.aborted).toEqual(true);
+
+    await act(async () => {
+      resolvePrompt(CREDENTIAL);
+      await creation;
+    });
+    expect(mocks.register).not.toHaveBeenCalled();
+    expect(registration.step).toBeUndefined();
   });
 });
