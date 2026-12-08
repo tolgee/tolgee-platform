@@ -112,6 +112,7 @@ class NotificationController(
         event.newNotification?.let {
           NotificationModelAssembler(enhancers, PageImpl(listOf(it))).toModel(it)
         },
+        event.workNotificationsChanged,
       )
 
     val websocketEvent =

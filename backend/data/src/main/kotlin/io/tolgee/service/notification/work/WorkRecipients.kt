@@ -9,7 +9,6 @@ import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.NotificationAudience
-import io.tolgee.model.views.WorkRecipientRowView
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectService
@@ -31,7 +30,7 @@ class WorkRecipients(
     val languageIds = languageService.getProjectLanguages(projectId).map { it.id }
     return userAccountRepository
       .findWorkRecipientRows(projectId)
-      .distinctBy { it.userId }
+      .distinctBy { it[0] }
       .map { row -> toRecipient(row, project, basePermission, languageIds) }
   }
 
@@ -131,14 +130,18 @@ class WorkRecipient(
 
   fun canAccept(languageId: Long) = canEdit(languageId) && canReview(languageId)
 
-  /** A new key has language 0 and goes to everybody who can edit at least one notification language. */
-  fun includes(item: ClassifiedItem): Boolean {
-    if (item.languageId == 0L) return notificationLanguageIds.isNotEmpty()
-    if (item.languageId !in notificationLanguageIds) return false
-    return when (item.audience) {
-      NotificationAudience.EDIT -> canEdit(item.languageId)
-      NotificationAudience.REVIEW -> canReview(item.languageId)
-      NotificationAudience.ACCEPT -> canAccept(item.languageId)
+  fun includes(item: ClassifiedItem): Boolean = includes(item.audience, item.languageId)
+
+  fun includes(
+    audience: NotificationAudience,
+    languageId: Long,
+  ): Boolean {
+    if (languageId == KEY_LEVEL_LANGUAGE_ID) return notificationLanguageIds.isNotEmpty()
+    if (languageId !in notificationLanguageIds) return false
+    return when (audience) {
+      NotificationAudience.EDIT -> canEdit(languageId)
+      NotificationAudience.REVIEW -> canReview(languageId)
+      NotificationAudience.ACCEPT -> canAccept(languageId)
     }
   }
 }
