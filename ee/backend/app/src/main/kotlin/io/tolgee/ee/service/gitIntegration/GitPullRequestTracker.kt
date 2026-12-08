@@ -1,6 +1,8 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.sentry.Sentry
+import io.tolgee.activity.ActivityService
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
@@ -8,6 +10,8 @@ import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision
 import io.tolgee.ee.component.gitIntegration.GitPullRequestFacts
 import io.tolgee.ee.component.gitIntegration.GitPullRequestRules
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
+import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
@@ -30,6 +34,7 @@ class GitPullRequestTracker(
   private val entityManager: EntityManager,
   private val schedulingService: GitPushSchedulingService,
   private val currentDateProvider: CurrentDateProvider,
+  private val activityService: ActivityService,
 ) : Logging {
   /**
    * Looks at the open pull request of a branch and stores what happened to it. The caller holds
@@ -145,36 +150,93 @@ class GitPullRequestTracker(
 
   /**
    * Stores that the pull request was merged or closed. Only the first call for a pull request
-   * does anything, so a check and a push that both notice it record it once.
+   * does anything, so a check and a push that both notice it record it once. The caller holds the
+   * branch's push lock and has no transaction open.
    */
   fun storeEnded(
     branchMappingId: Long,
     decision: GitPullRequestDecision,
   ) {
-    executeInNewTransaction(transactionManager) {
-      val mapping = findLocked(branchMappingId) ?: return@executeInNewTransaction
-      if (mapping.pullRequestState?.isOpen != true) return@executeInNewTransaction
-      when (decision) {
-        is GitPullRequestDecision.Merged -> {
-          mapping.pullRequestState = GitPullRequestState.MERGED
-          mapping.pullRequestMergedAt = decision.mergedAt
-          if (mapping.pendingSince != null) schedulingService.planWaiting(mapping)
-        }
+    val merged =
+      executeInNewTransaction(transactionManager) {
+        val mapping = findLocked(branchMappingId) ?: return@executeInNewTransaction null
+        if (mapping.pullRequestState?.isOpen != true) return@executeInNewTransaction null
+        when (decision) {
+          is GitPullRequestDecision.Merged -> {
+            mapping.pullRequestState = GitPullRequestState.MERGED
+            mapping.pullRequestMergedAt = decision.mergedAt
+            if (mapping.pendingSince != null) schedulingService.planWaiting(mapping)
+          }
 
-        is GitPullRequestDecision.Closed -> {
-          mapping.pullRequestState = GitPullRequestState.CLOSED
-          if (!decision.keepPlannedPush) {
-            mapping.pendingSince = null
-            mapping.nextPushAt = null
+          is GitPullRequestDecision.Closed -> {
+            mapping.pullRequestState = GitPullRequestState.CLOSED
+            if (!decision.keepPlannedPush) {
+              mapping.pendingSince = null
+              mapping.nextPushAt = null
+            }
+          }
+
+          else -> {
+            return@executeInNewTransaction null
           }
         }
+        mapping.nextCheckAt = null
+        branchMappingRepository.save(mapping)
+        mergedOf(mapping).takeIf { decision is GitPullRequestDecision.Merged }
+      } ?: return
+    removeBranch(merged)
+    recordMerge(merged)
+  }
 
-        else -> return@executeInNewTransaction
-      }
-      mapping.nextCheckAt = null
-      branchMappingRepository.save(mapping)
+  private fun mergedOf(mapping: GitBranchMapping): MergedPullRequest {
+    val connection = mapping.connection
+    return MergedPullRequest(
+      repo = GitRepositoryRef(connection.installationId, connection.repositoryFullName),
+      headBranch = GitPushService.pushBranchName(connection.project.id, mapping.gitBranch),
+      projectId = connection.project.id,
+      organizationId = connection.project.organizationOwner.id,
+      meta =
+        mutableMapOf(
+          "repository" to connection.repositoryFullName,
+          "branch" to mapping.gitBranch,
+          "number" to mapping.pullRequestNumber,
+          "url" to mapping.pullRequestUrl,
+          "count" to mapping.pullRequestChanges,
+        ),
+    )
+  }
+
+  /** The provider may have removed the branch itself. A failure here must not undo the stored merge. */
+  private fun removeBranch(merged: MergedPullRequest) {
+    try {
+      gitProvider.deleteBranch(merged.repo, merged.headBranch)
+    } catch (e: GitProviderException) {
+      logger.warn("Could not remove the branch ${merged.headBranch} after its pull request was merged", e)
     }
   }
+
+  private fun recordMerge(merged: MergedPullRequest) {
+    executeInNewTransaction(transactionManager) {
+      val revision =
+        ActivityRevision().apply {
+          type = ActivityType.GIT_PULL_REQUEST_MERGED
+          systemActor = SystemActor.GIT_INTEGRATION
+          projectId = merged.projectId
+          organizationId = merged.organizationId
+          timestamp = currentDateProvider.date
+          meta = merged.meta
+        }
+      activityService.storeActivityData(revision, mutableMapOf())
+    }
+  }
+
+  private class MergedPullRequest(
+    val repo: GitRepositoryRef,
+    val headBranch: String,
+    val projectId: Long,
+    val organizationId: Long,
+    val meta: MutableMap<String, Any?>,
+  )
 
   private class Check(
     val repo: GitRepositoryRef,
