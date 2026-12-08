@@ -7,7 +7,6 @@ import java.util.Date
 class GitPullRequestFacts(
   val pushedCommitSha: String?,
   val checkedTargetSha: String?,
-  val lastChangeAt: Date?,
   /** The folder of the translation files, with a trailing slash, or empty for the repository root. */
   val folder: String,
 )
@@ -18,8 +17,7 @@ sealed class GitPullRequestDecision {
   ) : GitPullRequestDecision()
 
   data class Closed(
-    /** A change was made after the close, so the push planned for it stays. */
-    val keepPlannedPush: Boolean,
+    val closedAt: Date?,
   ) : GitPullRequestDecision()
 
   /** The branch is gone while the pull request is open. Nothing is known, so nothing changes. */
@@ -49,9 +47,7 @@ object GitPullRequestRules {
     compare: (base: String, head: String) -> GitComparison,
   ): GitPullRequestDecision {
     if (status.state == GitPullRequestStatus.State.MERGED) return GitPullRequestDecision.Merged(status.mergedAt)
-    if (status.state == GitPullRequestStatus.State.CLOSED) {
-      return GitPullRequestDecision.Closed(keepPlannedPush = changedAfter(facts.lastChangeAt, status.closedAt))
-    }
+    if (status.state == GitPullRequestStatus.State.CLOSED) return GitPullRequestDecision.Closed(status.closedAt)
     val tip = status.headTip ?: return GitPullRequestDecision.Unknown
     val own =
       ownCommit(facts.pushedCommitSha, tip, status.targetTip, parentsOf, compare)
@@ -92,13 +88,5 @@ object GitPullRequestRules {
     if (parents.size != 2 || parents[0] != stored) return null
     if (!compare(parents[1], targetTip).baseIsAncestor) return null
     return tip
-  }
-
-  private fun changedAfter(
-    lastChangeAt: Date?,
-    closedAt: Date?,
-  ): Boolean {
-    if (lastChangeAt == null || closedAt == null) return false
-    return lastChangeAt.after(closedAt)
   }
 }

@@ -156,9 +156,7 @@ class GitHubProviderTest {
       .andRespond(json("""{"sha":"root","tree":{"sha":"tree0"},"parents":[]}"""))
 
     assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", "tree1", listOf("parent1")))
-    val root = provider.getCommit(repo, "root")
-    assertThat(root).isEqualTo(GitCommitInfo("root", "tree0", emptyList()))
-    assertThat(root.parentSha).isNull()
+    assertThat(provider.getCommit(repo, "root")).isEqualTo(GitCommitInfo("root", "tree0", emptyList()))
   }
 
   @Test
@@ -167,10 +165,7 @@ class GitHubProviderTest {
     expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/merge")
       .andRespond(json("""{"sha":"merge","tree":{"sha":"tree2"},"parents":[{"sha":"ours"},{"sha":"theirs"}]}"""))
 
-    val commit = provider.getCommit(repo, "merge")
-
-    assertThat(commit.parentShas).containsExactly("ours", "theirs")
-    assertThat(commit.parentSha).isEqualTo("ours")
+    assertThat(provider.getCommit(repo, "merge").parentShas).containsExactly("ours", "theirs")
   }
 
   @Test

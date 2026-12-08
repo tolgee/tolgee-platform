@@ -168,7 +168,7 @@ class GitPushServiceTest : AbstractSpringTest() {
     provider.pushedCommits.assert.hasSize(1)
     second.pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
     second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
-    second.hasNoOpenPullRequest()
+    second.nextCheckAt.assert.isNull()
   }
 
   @Test
@@ -400,11 +400,6 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
-
-  private fun GitBranchMapping.hasNoOpenPullRequest() {
-    nextCheckAt.assert.isNull()
-    (pullRequestState?.isOpen ?: false).assert.isFalse()
-  }
 
   private fun preview() = gitPushService.preview(testData.branchMapping.self.id)
 
