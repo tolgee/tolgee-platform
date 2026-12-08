@@ -37,6 +37,8 @@ class GitRepositoryConnectionModelAssembler :
       pullRequestNumber = entity.pullRequestNumber,
       pullRequestUrl = entity.pullRequestUrl,
       pullRequestChanges = entity.pullRequestChanges,
+      pullRequestState = entity.pullRequestState,
+      pullRequestMergedAt = entity.pullRequestMergedAt?.time,
       lastError = entity.lastError,
       lastErrorDetail = entity.lastErrorDetail,
       nextPushAt = entity.nextPushAt?.time,
