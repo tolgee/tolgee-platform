@@ -187,39 +187,6 @@ class PasskeyHardeningTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `only the newest sign-in challenges of all callers are kept`() {
-    val limit = WebauthnChallengeService.MAX_LIVE_UNBOUND_PER_TYPE
-    deleteUnboundChallenges()
-    try {
-      executeInNewTransaction {
-        entityManager
-          .createNativeQuery(
-            """
-            insert into webauthn_challenge (id, challenge, type, expires_at, created_at, updated_at)
-            select 'filler-' || n, '\x00', 'LOGIN', now() + interval '1 minute' + n * interval '1 millisecond',
-              now(), now()
-            from generate_series(1, :count) n
-            """,
-          ).setParameter("count", limit)
-          .executeUpdate()
-      }
-      val authenticator = PasskeyTestAuthenticator()
-      register(authenticator)
-      val stepUpAssertion = stepUpAssertion(authenticator)
-
-      val loginAssertion = loginAssertion(authenticator)
-
-      challengeRepository.countUnbound(WebauthnChallengeType.LOGIN).assert.isEqualTo(limit.toLong())
-      challengeRepository.existsById("filler-1").assert.isFalse()
-      challengeRepository.existsById("filler-2").assert.isTrue()
-      performAuthPost("/v2/user/generate-super-token", mapOf("passkey" to stepUpAssertion)).andIsOk
-      performPost("/api/public/passkey/login", loginAssertion).andIsOk
-    } finally {
-      deleteUnboundChallenges()
-    }
-  }
-
-  @Test
   fun `the challenge cap is counted per type`() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
@@ -259,12 +226,6 @@ class PasskeyHardeningTest : AbstractPasskeyTest() {
       .andIsUnauthorized
       .andHasErrorMessage(Message.PASSKEYS_NOT_AVAILABLE)
     challengeCount(user).assert.isEqualTo(challengesBefore)
-  }
-
-  private fun deleteUnboundChallenges() {
-    executeInNewTransaction {
-      entityManager.createNativeQuery("delete from webauthn_challenge where user_account_id is null").executeUpdate()
-    }
   }
 
   private fun challengeCount(

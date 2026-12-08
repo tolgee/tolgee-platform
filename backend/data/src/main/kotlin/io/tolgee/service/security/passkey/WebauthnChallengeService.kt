@@ -8,7 +8,6 @@ import io.tolgee.repository.passkey.WebauthnChallengeRepository
 import io.tolgee.util.addMinutes
 import io.tolgee.util.executeInNewTransaction
 import jakarta.persistence.EntityManager
-import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
@@ -31,7 +30,7 @@ class WebauthnChallengeService(
   ): WebauthnChallenge {
     val now = currentDateProvider.date
     challengeRepository.deleteExpired(now)
-    makeRoomForNewChallenge(user, type)
+    user?.let { makeRoomForNewChallenge(it, type) }
     val challenge =
       WebauthnChallenge().apply {
         id = UUID.randomUUID().toString()
@@ -70,20 +69,12 @@ class WebauthnChallengeService(
   }
 
   private fun makeRoomForNewChallenge(
-    user: UserAccount?,
+    user: UserAccount,
     type: WebauthnChallengeType,
   ) {
-    if (user == null) return makeRoomForNewUnboundChallenge(type)
     val live = challengeRepository.findAllForUserOldestFirst(user.id, type)
     val keep = MAX_LIVE_PER_USER_AND_TYPE - 1
     challengeRepository.deleteAllInBatch(live.dropLast(keep))
-  }
-
-  private fun makeRoomForNewUnboundChallenge(type: WebauthnChallengeType) {
-    val excess = challengeRepository.countUnbound(type) - MAX_LIVE_UNBOUND_PER_TYPE + 1
-    if (excess <= 0) return
-    val oldest = challengeRepository.findUnboundIdsOldestFirst(type, Limit.of(excess.toInt()))
-    challengeRepository.deleteAllByIdInBatch(oldest)
   }
 
   private fun find(
@@ -99,7 +90,6 @@ class WebauthnChallengeService(
     const val LIFETIME_MINUTES = 5
     const val LIFETIME_MILLIS = LIFETIME_MINUTES * 60_000L
     const val MAX_LIVE_PER_USER_AND_TYPE = 5
-    const val MAX_LIVE_UNBOUND_PER_TYPE = 10_000
     private const val CHALLENGE_BYTES = 32
   }
 }
