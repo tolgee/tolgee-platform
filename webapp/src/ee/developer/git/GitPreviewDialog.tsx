@@ -68,6 +68,8 @@ type Props = {
   branch: BranchModel;
   pushLabel: string;
   isPushing: boolean;
+  /** False for a pull request that is only updated after a confirmation on the row. */
+  canPush: boolean;
   onPush: () => void;
   onClose: () => void;
 };
@@ -77,6 +79,7 @@ export const GitPreviewDialog = ({
   branch,
   pushLabel,
   isPushing,
+  canPush,
   onPush,
   onClose,
 }: Props) => {
@@ -164,7 +167,7 @@ export const GitPreviewDialog = ({
         <Button onClick={onClose} data-cy="git-preview-close-button">
           {t('global_close_button', 'Close')}
         </Button>
-        {diffs.length > 0 && (
+        {diffs.length > 0 && canPush && (
           <LoadingButton
             variant="contained"
             color="primary"
