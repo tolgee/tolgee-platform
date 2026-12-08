@@ -528,6 +528,17 @@ export const actionsConfiguration: Partial<
       WebhookConfig: [],
     },
   },
+  GIT_PULL_REQUEST_MERGED: {
+    label(params) {
+      return (
+        <T
+          keyName="activity_git_pull_request_merged"
+          defaultValue="Delivered {count, plural, one {# translation} other {# translations}} to {repository} {branch} (#{number})"
+          params={{ ...params, number: String(params?.number) }}
+        />
+      );
+    },
+  },
   GIT_REPOSITORY_CONNECT: {
     label(params) {
       return (
