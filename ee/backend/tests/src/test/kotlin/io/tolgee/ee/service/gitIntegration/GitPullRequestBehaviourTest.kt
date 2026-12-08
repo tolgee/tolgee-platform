@@ -1,0 +1,351 @@
+package io.tolgee.ee.service.gitIntegration
+
+import io.tolgee.AbstractSpringTest
+import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.ee.component.gitIntegration.GitChangeListener
+import io.tolgee.ee.component.gitIntegration.GitProviderException
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
+import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushConfirmation
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import java.time.Duration
+import java.util.Date
+
+/** What Tolgee does with a pull request once people work with it. */
+@SpringBootTest
+@Import(InMemoryGitProviderConfiguration::class)
+class GitPullRequestBehaviourTest : AbstractSpringTest() {
+  /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
+  @MockitoBean
+  lateinit var changeListener: GitChangeListener
+
+  @Autowired
+  lateinit var gitPushService: GitPushService
+
+  @Autowired
+  lateinit var schedulingService: GitPushSchedulingService
+
+  @Autowired
+  lateinit var branchMappingRepository: GitBranchMappingRepository
+
+  @Autowired
+  lateinit var provider: InMemoryGitProvider
+
+  lateinit var testData: GitIntegrationTestData
+
+  private val repository = "tolgee/app"
+  private val headBranch get() = GitPushService.pushBranchName(testData.project.id, "main")
+  private val now = Date()
+
+  @BeforeEach
+  fun setup() {
+    setForcedDate(now)
+    provider.reset()
+    provider.now = { currentDateProvider.date }
+    provider.seedBranch(repository, "main", mapOf("README.md" to "readme"))
+  }
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `a push remembers its commit and plans the first check`() {
+    saveTestData()
+
+    val mapping = push()
+
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping.pushedCommitSha.assert.isEqualTo(headTip())
+    mapping.checkedTargetSha.assert.isEqualTo(provider.tip(repository, "main")!!.sha)
+    mapping.nextCheckAt!!
+      .time.assert
+      .isEqualTo(now.time + 5 * 60_000)
+  }
+
+  @Test
+  fun `an approved pull request is left alone by a push`() {
+    saveTestData()
+    val first = push()
+    val tip = headTip()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    headTip().assert.isEqualTo(tip)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    second.pendingSince.assert.isNotNull()
+    second.nextPushAt.assert.isNull()
+    second.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `a confirmed push updates an approved pull request`() {
+    saveTestData()
+    val first = push()
+    val tip = headTip()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+
+    val second = push(GitPushConfirmation.APPROVED)
+
+    headTip().assert.isNotEqualTo(tip)
+    pushed("i18n/en.json").assert.contains("Hello again")
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pendingSince.assert.isNull()
+  }
+
+  @Test
+  fun `a commit by a person pauses the updates`() {
+    saveTestData()
+    push()
+    val theirs = provider.commitByPerson(repository, headBranch, mapOf("i18n/en.json" to "{\"hello\":\"By hand\"}"))
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    headTip().assert.isEqualTo(theirs.sha)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    second.pendingSince.assert.isNotNull()
+    second.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `confirming the approved update does not replace a person's commit`() {
+    saveTestData()
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    val theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+    changeEnglish("Hello again")
+
+    val second = push(GitPushConfirmation.APPROVED)
+
+    headTip().assert.isEqualTo(theirs.sha)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+  }
+
+  @Test
+  fun `resume replaces a person's commit even when no file differs`() {
+    saveTestData()
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    val theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+
+    val second = push(GitPushConfirmation.REPLACE_COMMITS)
+
+    headTip().assert.isNotEqualTo(theirs.sha)
+    provider
+      .tip(repository, headBranch)!!
+      .files.assert
+      .doesNotContainKey("notes.txt")
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pushedCommitSha.assert.isEqualTo(headTip())
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+  }
+
+  @Test
+  fun `updating the branch from its target does not pause`() {
+    saveTestData()
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    val merge = provider.updateBranch(repository, first.pullRequestNumber!!)
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pushedCommitSha.assert.isEqualTo(merge.sha)
+    headTip().assert.isEqualTo(merge.sha)
+
+    changeEnglish("Hello again")
+    val third = push()
+
+    third.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    pushed("i18n/en.json").assert.contains("Hello again")
+  }
+
+  @Test
+  fun `a push after its own failure is not read as a person's commit`() {
+    saveTestData()
+    provider.failOpenPullRequest = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    val failed = push()
+    failed.lastError.assert.isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+    failed.pushedCommitSha.assert.isEqualTo(headTip())
+
+    val first = push()
+    first.lastError.assert.isNull()
+    first.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+
+    changeEnglish("Hello again")
+    provider.failUpdatePullRequestBody = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    push().lastError.assert.isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+    changeEnglish("Hello once more")
+
+    val last = push()
+
+    last.lastError.assert.isNull()
+    last.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    pushed("i18n/en.json").assert.contains("Hello once more")
+  }
+
+  @Test
+  fun `a moved target with the same files leaves the pull request alone`() {
+    saveTestData()
+    push()
+    val tip = headTip()
+    val target = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+
+    val second = push()
+
+    headTip().assert.isEqualTo(tip)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.checkedTargetSha.assert.isEqualTo(target.sha)
+  }
+
+  @Test
+  fun `a moved target whose translation files changed rebuilds even when the files come out the same`() {
+    saveTestData()
+    push()
+    val tip = headTip()
+    val english = pushed("i18n/en.json")
+    val target = provider.seedBranch(repository, "main", mapOf("i18n/en.json" to english))
+
+    val second = push()
+
+    headTip().assert.isNotEqualTo(tip)
+    provider
+      .tip(repository, headBranch)!!
+      .parent.assert
+      .isEqualTo(target.sha)
+    second.checkedTargetSha.assert.isEqualTo(target.sha)
+  }
+
+  @Test
+  fun `a pull request closed by a person comes back with a push by hand`() {
+    saveTestData()
+    val first = push()
+    provider.close(first.pullRequestNumber!!)
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pullRequestNumber.assert.isNotEqualTo(first.pullRequestNumber)
+    provider.pullRequests
+      .count { it.open }
+      .assert
+      .isEqualTo(1)
+  }
+
+  @Test
+  fun `an automatic push planned before the close does not reopen the pull request`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    changeEnglish("Hello again")
+    currentDateProvider.move(Duration.ofMinutes(1))
+    provider.close(first.pullRequestNumber!!)
+
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.CLOSED)
+    mapping.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    mapping.pendingSince.assert.isNull()
+    mapping.nextPushAt.assert.isNull()
+    mapping.nextCheckAt.assert.isNull()
+    provider.pullRequests
+      .count { it.open }
+      .assert
+      .isEqualTo(0)
+  }
+
+  @Test
+  fun `an automatic push for a change after the close opens a new pull request`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.close(first.pullRequestNumber!!)
+    currentDateProvider.move(Duration.ofMinutes(1))
+    changeEnglish("Hello again")
+
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping.pullRequestNumber.assert.isNotEqualTo(first.pullRequestNumber)
+  }
+
+  @Test
+  fun `a reopened pull request is found again by the next push`() {
+    saveTestData()
+    val first = push()
+    provider.close(first.pullRequestNumber!!)
+    provider.reopen(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  fun `closing its own pull request leaves the branch up to date`() {
+    saveTestData()
+    val first = push()
+    val files = provider.tip(repository, headBranch)!!.files
+    provider.seedBranch(repository, "main", files)
+
+    val second = push()
+
+    provider.pullRequests
+      .single { it.number == first.pullRequestNumber }
+      .open.assert
+      .isFalse()
+    second.pullRequestState.assert.isNull()
+    second.pullRequestNumber.assert.isNull()
+    second.nextCheckAt.assert.isNull()
+  }
+
+  private fun saveTestData(prepare: GitIntegrationTestData.() -> Unit = {}) {
+    testData = GitIntegrationTestData().apply(prepare)
+    testDataService.saveTestData(testData.root)
+  }
+
+  private fun push(confirmed: GitPushConfirmation? = null): GitBranchMapping {
+    return gitPushService.push(testData.branchMapping.self.id, confirmed)
+  }
+
+  private fun mapping(): GitBranchMapping {
+    return executeInNewTransaction(platformTransactionManager) {
+      branchMappingRepository.findById(testData.branchMapping.self.id).get()
+    }
+  }
+
+  /** Changes a text and marks the branch as changed, which the mocked listener would do. */
+  private fun changeEnglish(text: String) {
+    executeInNewTransaction(platformTransactionManager) {
+      val key = keyService.find(testData.project.id, "hello", null)!!
+      translationService.setForKey(key, mapOf("en" to text))
+    }
+    executeInNewTransaction(platformTransactionManager) { schedulingService.markChanged(testData.project.id) }
+  }
+
+  private fun headTip(): String = provider.tip(repository, headBranch)!!.sha
+
+  private fun pushed(path: String): String = provider.tip(repository, headBranch)!!.files.getValue(path)
+}
