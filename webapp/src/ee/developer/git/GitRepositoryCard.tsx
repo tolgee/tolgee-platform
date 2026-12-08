@@ -4,9 +4,12 @@ import { T, useTranslate } from '@tolgee/react';
 import {
   AlertCircle,
   CheckCircle,
+  CheckVerified01,
   Clock,
   GitPullRequest,
   LinkExternal01,
+  PauseCircle,
+  SlashCircle01,
 } from '@untitled-ui/icons-react';
 
 import LoadingButton from 'tg.component/common/form/LoadingButton';
@@ -28,6 +31,7 @@ import { GitScheduleBadge } from './gitSchedule';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 type BranchModel = components['schemas']['GitBranchMappingModel'];
+type PushConfirmation = 'APPROVED' | 'REPLACE_COMMITS';
 
 const LIST_URL = '/v2/projects/{projectId}/git-repositories';
 
@@ -185,10 +189,12 @@ const BranchRow = ({
   const gitHub = useGoToGitHub();
   const status = statusOf(branch);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const nothingWaits = status === 'up-to-date' || status === 'pull-request';
-  const pushLabel = branch.pullRequestNumber
-    ? t('git_update_pull_request_button', 'Update PR')
-    : t('git_push_button', 'Push now');
+  const isHeld = status === 'approved' || status === 'paused';
+  const nothingWaits =
+    status === 'up-to-date' ||
+    status === 'pull-request' ||
+    (isHeld && !branch.hasPendingChanges);
+  const pushLabel = pushLabelOf(status, branch, t);
 
   const pushMutation = useApiMutation({
     url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push',
@@ -196,7 +202,7 @@ const BranchRow = ({
     invalidatePrefix: LIST_URL,
   });
 
-  function handlePush() {
+  function push(confirmed?: PushConfirmation) {
     pushMutation.mutate(
       {
         path: {
@@ -204,6 +210,7 @@ const BranchRow = ({
           connectionId: connection.id,
           branchMappingId: branch.id,
         },
+        query: { confirmed },
       },
       {
         onSuccess(result) {
@@ -212,10 +219,64 @@ const BranchRow = ({
             messaging.error(<TranslatedError code={result.lastError} />);
             return;
           }
+          // Nothing was pushed: the row shows why.
+          if (isHeldState(result.pullRequestState) && !confirmed) return;
           messaging.success(<PushResult before={branch} after={result} />);
         },
       }
     );
+  }
+
+  function handlePush() {
+    const params = {
+      number: String(branch.pullRequestNumber),
+      link: (
+        <Link
+          href={branch.pullRequestUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+        />
+      ),
+    };
+    if (status === 'approved') {
+      confirmation({
+        title: (
+          <T
+            keyName="git_update_approved_dialog_title"
+            defaultValue="Update approved pull request"
+          />
+        ),
+        message: (
+          <T
+            keyName="git_update_approved_dialog_message"
+            defaultValue="<link>PR #{number}</link> is approved. Updating it may dismiss the approval and runs CI again."
+            params={params}
+          />
+        ),
+        onConfirm: () => push('APPROVED'),
+      });
+      return;
+    }
+    if (status === 'paused') {
+      confirmation({
+        title: (
+          <T
+            keyName="git_resume_updates_dialog_title"
+            defaultValue="Resume updates"
+          />
+        ),
+        message: (
+          <T
+            keyName="git_resume_updates_dialog_message"
+            defaultValue="Commits that other people added to <link>PR #{number}</link> will be replaced."
+            params={params}
+          />
+        ),
+        onConfirm: () => push('REPLACE_COMMITS'),
+      });
+      return;
+    }
+    push();
   }
 
   return (
@@ -254,7 +315,7 @@ const BranchRow = ({
       )}
       <LoadingButton
         size="small"
-        color="primary"
+        color={status === 'approved' ? 'inherit' : 'primary'}
         onClick={handlePush}
         loading={pushMutation.isLoading}
         disabled={!canPush}
@@ -268,6 +329,7 @@ const BranchRow = ({
           branch={branch}
           pushLabel={pushLabel}
           isPushing={pushMutation.isLoading}
+          canPush={!isHeld}
           onPush={handlePush}
           onClose={() => setPreviewOpen(false)}
         />
@@ -284,7 +346,7 @@ const PushResult = ({
   after: BranchModel;
 }) => {
   const number = after.pullRequestNumber;
-  if (!number) {
+  if (!number || !isOpenState(after.pullRequestState)) {
     return <T keyName="git_status_up_to_date" defaultValue="Up to date" />;
   }
   if (number !== before.pullRequestNumber) {
@@ -318,18 +380,45 @@ type StatusKind =
   | 'failing-access'
   | 'failing'
   | 'never'
+  | 'paused'
+  | 'approved'
+  | 'closed'
   | 'waiting-pull-request'
   | 'waiting'
   | 'pull-request'
   | 'up-to-date';
 
+function isHeldState(state: BranchModel['pullRequestState']) {
+  return state === 'APPROVED' || state === 'PAUSED';
+}
+
+function isOpenState(state: BranchModel['pullRequestState']) {
+  return state === 'OPEN' || isHeldState(state);
+}
+
+function pushLabelOf(
+  status: StatusKind,
+  branch: BranchModel,
+  t: ReturnType<typeof useTranslate>['t']
+) {
+  if (status === 'paused') {
+    return t('git_resume_updates_button', 'Resume updates');
+  }
+  if (isOpenState(branch.pullRequestState)) {
+    return t('git_update_pull_request_button', 'Update PR');
+  }
+  return t('git_push_button', 'Push now');
+}
+
 function statusOf(branch: BranchModel): StatusKind {
-  const hasPullRequest = Boolean(
-    branch.pullRequestNumber && branch.pullRequestUrl
-  );
+  const state = branch.pullRequestState;
+  const hasPullRequest = state === 'OPEN';
   if (branch.lastError === 'git_provider_access_lost') return 'failing-access';
   if (branch.lastError) return 'failing';
   if (!branch.lastPushedAt) return 'never';
+  if (state === 'PAUSED') return 'paused';
+  if (state === 'APPROVED') return 'approved';
+  if (state === 'CLOSED' && !branch.hasPendingChanges) return 'closed';
   if (branch.hasPendingChanges && hasPullRequest) return 'waiting-pull-request';
   if (branch.hasPendingChanges) return 'waiting';
   if (hasPullRequest) return 'pull-request';
@@ -349,6 +438,7 @@ const BranchStatus = ({
   const hasPullRequest =
     status === 'pull-request' || status === 'waiting-pull-request';
   const isWaiting = status === 'waiting' || status === 'never';
+  const isMuted = status === 'paused' || status === 'closed';
 
   return (
     <StyledStatus
@@ -372,6 +462,42 @@ const BranchStatus = ({
         <Box display="flex" color="text.secondary">
           <Clock width={18} height={18} />
         </Box>
+      )}
+      {status === 'approved' && (
+        <Box display="flex" color="success.main">
+          <CheckVerified01 width={18} height={18} />
+        </Box>
+      )}
+      {isMuted && (
+        <Box display="flex" color="text.secondary">
+          {status === 'paused' ? (
+            <PauseCircle width={18} height={18} />
+          ) : (
+            <SlashCircle01 width={18} height={18} />
+          )}
+        </Box>
+      )}
+      {status === 'approved' && changes === 0 && (
+        <T
+          keyName="git_status_pull_request_approved"
+          defaultValue="PR approved"
+        />
+      )}
+      {status === 'approved' && changes > 0 && (
+        <T
+          keyName="git_status_pull_request_approved_changes"
+          defaultValue="PR approved · {count, plural, one {# change} other {# changes}}"
+          params={{ count: changes }}
+        />
+      )}
+      {status === 'paused' && (
+        <T keyName="git_status_paused" defaultValue="Updates paused" />
+      )}
+      {status === 'closed' && (
+        <T
+          keyName="git_status_pull_request_closed"
+          defaultValue="PR closed without merging"
+        />
       )}
       {isFailing && (
         <T
@@ -497,6 +623,58 @@ const BranchNote = ({ status, branch }: BranchNoteProps) => {
           keyName="git_status_updated_at"
           defaultValue="updated {time}"
           params={{ time: timeDistance(branch.lastPushedAt!) }}
+        />
+      </StyledNote>
+    );
+  }
+
+  if (status === 'approved') {
+    return (
+      <StyledNote>
+        <PullRequestLink branch={branch} />
+        {branch.hasPendingChanges && (
+          <T
+            keyName="git_status_changes_waiting_note"
+            defaultValue="changes waiting"
+          />
+        )}
+      </StyledNote>
+    );
+  }
+
+  if (status === 'paused') {
+    return (
+      <StyledNote>
+        <PullRequestLink branch={branch} />
+        <T keyName="git_status_paused_note" defaultValue="Someone committed." />
+      </StyledNote>
+    );
+  }
+
+  if (status === 'closed') {
+    return (
+      <StyledNote>
+        <PullRequestLink branch={branch} />
+        <T
+          keyName="git_status_closed_note"
+          defaultValue="Reopens on new changes."
+        />
+      </StyledNote>
+    );
+  }
+
+  if (
+    status === 'up-to-date' &&
+    branch.pullRequestState === 'MERGED' &&
+    branch.pullRequestMergedAt
+  ) {
+    return (
+      <StyledNote>
+        <PullRequestLink branch={branch} />
+        <T
+          keyName="git_status_merged_at"
+          defaultValue="merged {time}"
+          params={{ time: timeDistance(branch.pullRequestMergedAt) }}
         />
       </StyledNote>
     );
