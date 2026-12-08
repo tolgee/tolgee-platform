@@ -68,6 +68,12 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  /** Clicks the push button, whatever it is called for the branch's state. */
+  clickPush() {
+    this.root.findDcy('git-push-button').click();
+    return this;
+  }
+
   shouldNotOfferPreview() {
     this.root.findDcy('git-preview-button').should('not.exist');
     return this;
