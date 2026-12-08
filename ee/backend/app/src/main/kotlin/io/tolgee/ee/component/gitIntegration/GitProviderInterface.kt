@@ -17,9 +17,7 @@ data class GitCommitInfo(
   val sha: String,
   val treeSha: String,
   val parentShas: List<String>,
-) {
-  val parentSha: String? get() = parentShas.firstOrNull()
-}
+)
 
 data class GitPullRequestStatus(
   val state: State,

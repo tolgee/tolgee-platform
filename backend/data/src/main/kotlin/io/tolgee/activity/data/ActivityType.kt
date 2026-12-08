@@ -148,4 +148,5 @@ enum class ActivityType(
   companion object {
     val hiddenWithoutChanges = entries.filter { it.hideWithoutChanges }
   }
+  GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class),
 }

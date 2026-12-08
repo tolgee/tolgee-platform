@@ -119,6 +119,7 @@ class GitPushService(
         commitMessage = connection.commitMessage,
         lastChangeAt = mapping.lastChangeAt,
         pullRequestNumber = mapping.pullRequestNumber,
+        pullRequestUrl = mapping.pullRequestUrl,
         pullRequestState = mapping.pullRequestState,
         pushedCommitSha = mapping.pushedCommitSha,
         checkedTargetSha = mapping.checkedTargetSha,
@@ -158,15 +159,15 @@ class GitPushService(
     job: PushJob,
     progress: Progress,
   ): Outcome {
+    val current = currentPullRequest(job)
+    if (current.leftClosed) return Outcome.LeftClosed
+    val open = current.pullRequest
+    val decision = current.decision as? GitPullRequestDecision.Open
+    if (open != null && decision != null && isHeld(decision.state, job.confirmed)) return Outcome.Held(open, decision)
+
     val plan = planner.plan(job.request)
     val tip = plan.targetTip
     val changes = plan.files
-    val open = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
-    val ended = endedPullRequest(job, open)
-    if (ended is GitPullRequestDecision.Closed && !ended.keepPlannedPush && !job.byHand) return Outcome.LeftClosed
-
-    val decision = open?.let { decide(job, it.number) as? GitPullRequestDecision.Open }
-    if (open != null && decision != null && isHeld(decision.state, job.confirmed)) return Outcome.Held(open, decision)
     if (changes.isEmpty()) {
       open?.let { gitProvider.closePullRequest(job.repo, it.number) }
       return Outcome.NothingToPush
@@ -182,11 +183,12 @@ class GitPushService(
         changes = changed,
         state = decision?.state ?: GitPullRequestState.OPEN,
         pushedCommitSha = decision?.pushedCommitSha ?: job.pushedCommitSha,
-        targetTip = tip,
+        // An approved pull request keeps the target tip it was judged against, so a change of
+        // translation files there is still seen once the pull request is released.
+        checkedTargetSha = decision?.checkedTargetSha ?: tip,
       )
     }
-    gitProvider.setBranch(job.repo, job.headBranch, commit)
-    progress.movedTo = commit
+    moveBranch(job, commit, progress)
 
     val description = describe(changes)
     if (open == null) {
@@ -198,26 +200,52 @@ class GitPushService(
   }
 
   /**
-   * What became of the pull request this branch has stored as open, when the provider no longer
-   * lists it as open. A merge or a close is stored here, so it is recorded even if the push fails.
+   * The provider can apply the move and still report a failure, for example on a timeout. The
+   * next push would then read its own commit as a person's and pause, so the tip is looked at.
    */
-  private fun endedPullRequest(
+  private fun moveBranch(
     job: PushJob,
-    open: GitPullRequest?,
-  ): GitPullRequestDecision? {
-    val number = job.pullRequestNumber ?: return null
-    if (job.pullRequestState?.isOpen != true || number == open?.number) return null
-    val decision = decide(job, number)
-    if (decision !is GitPullRequestDecision.Merged && decision !is GitPullRequestDecision.Closed) return null
-    tracker.storeEnded(job.mappingId, decision)
-    return decision
+    commit: String,
+    progress: Progress,
+  ) {
+    try {
+      gitProvider.setBranch(job.repo, job.headBranch, commit)
+    } catch (e: Exception) {
+      val tip = runCatching { gitProvider.findBranchTip(job.repo, job.headBranch) }.getOrNull()
+      if (tip == commit) progress.movedTo = commit
+      throw e
+    }
+    progress.movedTo = commit
+  }
+
+  /**
+   * The open pull request to work with and what is known about it. The provider is asked by
+   * branch names, so a pull request that someone reopened is found again. A pull request this
+   * branch has stored as open and that is not found that way was merged, closed, or moved to
+   * another base branch: the first two are stored here, so they are recorded even if the push
+   * fails, and the third is still the pull request to respect.
+   */
+  private fun currentPullRequest(job: PushJob): CurrentPullRequest {
+    val listed = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
+    val storedNumber = job.pullRequestNumber.takeIf { job.pullRequestState?.isOpen == true }
+    if (storedNumber == null || storedNumber == listed?.number) {
+      return CurrentPullRequest(listed, listed?.let { decide(job, it.number) })
+    }
+    val decision = decide(job, storedNumber)
+    if (decision is GitPullRequestDecision.Merged || decision is GitPullRequestDecision.Closed) {
+      val pushStaysPlanned = tracker.storeEnded(job.mappingId, decision)
+      val leftClosed = decision is GitPullRequestDecision.Closed && !pushStaysPlanned && !job.byHand
+      return CurrentPullRequest(listed, listed?.let { decide(job, it.number) }, leftClosed)
+    }
+    if (listed != null) return CurrentPullRequest(listed, decide(job, listed.number))
+    return CurrentPullRequest(GitPullRequest(storedNumber, job.pullRequestUrl.orEmpty()), decision)
   }
 
   private fun decide(
     job: PushJob,
     number: Int,
   ): GitPullRequestDecision {
-    val facts = GitPullRequestFacts(job.pushedCommitSha, job.checkedTargetSha, job.lastChangeAt, job.request.folder)
+    val facts = GitPullRequestFacts(job.pushedCommitSha, job.checkedTargetSha, job.request.folder)
     return tracker.decide(job.repo, number, job.headBranch, job.gitBranch, facts)
   }
 
@@ -266,12 +294,12 @@ class GitPushService(
 
         is Outcome.Pushed -> {
           storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, now)
-          storeOpenPullRequest(mapping, GitPullRequestState.OPEN, outcome.commit, outcome.targetTip, now)
+          storeOpenPullRequest(mapping, GitPullRequestState.OPEN, outcome.commit, outcome.targetTip)
         }
 
         is Outcome.AlreadyCurrent -> {
           storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
-          storeOpenPullRequest(mapping, outcome.state, outcome.pushedCommitSha, outcome.targetTip, now)
+          storeOpenPullRequest(mapping, outcome.state, outcome.pushedCommitSha, outcome.checkedTargetSha)
         }
 
         Outcome.NothingToPush -> {
@@ -279,7 +307,7 @@ class GitPushService(
         }
 
         is Outcome.Held -> {
-          storeHeld(mapping, outcome, now)
+          storeHeld(mapping, outcome)
         }
 
         Outcome.LeftClosed -> {
@@ -307,28 +335,26 @@ class GitPushService(
     mapping: GitBranchMapping,
     state: GitPullRequestState,
     pushedCommitSha: String?,
-    targetTip: String,
-    now: Date,
+    checkedTargetSha: String,
   ) {
     mapping.pullRequestState = state
     mapping.pullRequestMergedAt = null
     mapping.pushedCommitSha = pushedCommitSha
-    mapping.checkedTargetSha = targetTip
-    mapping.nextCheckAt = Date(now.time + GitPullRequestTracker.CHECK_INTERVAL.toMillis())
+    mapping.checkedTargetSha = checkedTargetSha
+    mapping.nextCheckAt = tracker.nextCheckAt()
   }
 
   /** Nothing was pushed. What waits keeps waiting, and no push is planned until the state changes. */
   private fun storeHeld(
     mapping: GitBranchMapping,
     held: Outcome.Held,
-    now: Date,
   ) {
     mapping.pullRequestNumber = held.pullRequest.number
     mapping.pullRequestUrl = held.pullRequest.url
     mapping.pullRequestState = held.decision.state
     mapping.pushedCommitSha = held.decision.pushedCommitSha
     mapping.checkedTargetSha = held.decision.checkedTargetSha
-    mapping.nextCheckAt = Date(now.time + GitPullRequestTracker.CHECK_INTERVAL.toMillis())
+    mapping.nextCheckAt = tracker.nextCheckAt()
     mapping.nextPushAt = null
     mapping.lastError = null
     mapping.lastErrorDetail = null
@@ -397,6 +423,7 @@ class GitPushService(
     val commitMessage: String,
     val lastChangeAt: Date?,
     val pullRequestNumber: Int?,
+    val pullRequestUrl: String?,
     val pullRequestState: GitPullRequestState?,
     val pushedCommitSha: String?,
     val checkedTargetSha: String?,
@@ -412,6 +439,13 @@ class GitPushService(
     var movedTo: String? = null
   }
 
+  private class CurrentPullRequest(
+    val pullRequest: GitPullRequest?,
+    val decision: GitPullRequestDecision?,
+    /** A person closed the stored pull request and no push stays planned. */
+    val leftClosed: Boolean = false,
+  )
+
   private sealed class Outcome {
     class Pushed(
       val pullRequest: GitPullRequest,
@@ -425,7 +459,7 @@ class GitPushService(
       val changes: Int,
       val state: GitPullRequestState,
       val pushedCommitSha: String?,
-      val targetTip: String,
+      val checkedTargetSha: String,
     ) : Outcome()
 
     object NothingToPush : Outcome()
