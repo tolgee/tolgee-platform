@@ -7056,4 +7056,9 @@
         <addUniqueConstraint columnNames="user_id, group, channel" constraintName="IDXd5vx0y6cpxwj3c3lsl6gx4elv"
                              tableName="notification_setting"/>
     </changeSet>
+    <changeSet author="bdshadow" id="user-preferences-time-zone">
+        <addColumn tableName="user_preferences">
+            <column name="time_zone" type="VARCHAR(64)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

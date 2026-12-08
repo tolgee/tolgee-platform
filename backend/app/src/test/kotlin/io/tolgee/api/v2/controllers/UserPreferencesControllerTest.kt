@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers
 
 import io.tolgee.development.testDataBuilder.data.OrganizationTestData
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -23,6 +24,39 @@ class UserPreferencesControllerTest : AuthorizedControllerTest() {
     performAuthPut("/v2/user-preferences/set-language/de", null).andIsOk
     transactionTemplate.execute {
       assertThat(userAccountService.findActive(userAccount!!.username)?.preferences?.language).isEqualTo("de")
+    }
+  }
+
+  @Test
+  fun `sets a valid IANA time zone`() {
+    userAccount = testData.franta
+    performAuthPut("/v2/user-preferences/set-time-zone", mapOf("timeZone" to "Europe/Prague")).andIsOk
+    performAuthGet("/v2/user-preferences").andIsOk.andAssertThatJson {
+      node("timeZone").isEqualTo("Europe/Prague")
+    }
+  }
+
+  @Test
+  fun `rejects an invalid one`() {
+    userAccount = testData.franta
+    performAuthPut("/v2/user-preferences/set-time-zone", mapOf("timeZone" to "Mars/Olympus"))
+      .andIsBadRequest
+      .andAssertThatJson { node("code").isEqualTo("invalid_time_zone") }
+    performAuthGet("/v2/user-preferences").andIsOk.andAssertThatJson {
+      node("timeZone").isEqualTo(null)
+    }
+  }
+
+  @Test
+  fun `onlyIfEmpty does not overwrite`() {
+    userAccount = testData.franta
+    performAuthPut("/v2/user-preferences/set-time-zone", mapOf("timeZone" to "Europe/Prague")).andIsOk
+    performAuthPut(
+      "/v2/user-preferences/set-time-zone",
+      mapOf("timeZone" to "Asia/Tokyo", "onlyIfEmpty" to true),
+    ).andIsOk
+    performAuthGet("/v2/user-preferences").andIsOk.andAssertThatJson {
+      node("timeZone").isEqualTo("Europe/Prague")
     }
   }
 

@@ -365,6 +365,7 @@ enum class Message : MessageInterface {
   OTP_CODE_ALREADY_USED,
   GLOSSARY_NOT_EMPTY,
   ADMIN_ACCESS_NOT_ALLOWED_FROM_IP,
+  INVALID_TIME_ZONE,
   ;
 
   override val code: String
