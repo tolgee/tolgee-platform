@@ -23,9 +23,9 @@ import io.tolgee.model.enums.Scope
  * client: what a client may hold is decided by the user on the consent screen, not by its registration.
  */
 object OAuth2Scopes {
-  val SUPPORTED: List<String> = Scope.entries.map { it.value }
+  val SUPPORTED: List<String> = Scope.projectAssignable.map { it.value }
 
-  private val BY_VALUE = Scope.entries.associateBy { it.value }
+  private val BY_VALUE = Scope.projectAssignable.associateBy { it.value }
   private val BY_NAME = Scope.entries.associateBy { it.name }
 
   /** RFC 6749 §3.3: scope is a space-delimited, order-independent list. */

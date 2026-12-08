@@ -1,6 +1,8 @@
 package io.tolgee.unit
 
+import io.tolgee.dtos.ComputedPermissionDto
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.testing.assert
@@ -41,5 +43,11 @@ class OrganizationScopeIsolationTest {
   @Test
   fun `assertProjectAssignable allows a set of project scopes`() {
     Scope.assertProjectAssignable(setOf(Scope.TRANSLATIONS_VIEW, Scope.KEYS_EDIT, Scope.ADMIN))
+  }
+
+  @Test
+  fun `a server admin holding full project access is not treated as using the admin override`() {
+    val ownAccess = ComputedPermissionDto.ORGANIZATION_OWNER
+    ownAccess.getAdminOrSupporterPermissions(UserAccount.Role.ADMIN).assert.isSameAs(ownAccess)
   }
 }

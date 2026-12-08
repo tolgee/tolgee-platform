@@ -1,5 +1,6 @@
 package io.tolgee.security.oauth2
 
+import io.tolgee.model.enums.Scope
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 
@@ -60,5 +61,6 @@ class OAuth2ScopesTest {
     OAuth2Scopes.isSupported("translations.edit").assert.isTrue()
     OAuth2Scopes.isSupported("not.a.scope").assert.isFalse()
     OAuth2Scopes.isSupported("TRANSLATIONS_VIEW").assert.isFalse()
+    OAuth2Scopes.isSupported(Scope.ORGANIZATION_GLOSSARIES_MANAGE.value).assert.isFalse()
   }
 }
