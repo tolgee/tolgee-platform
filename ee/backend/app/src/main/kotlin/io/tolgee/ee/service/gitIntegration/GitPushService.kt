@@ -385,16 +385,6 @@ class GitPushService(
     )
   }
 
-  /**
-   * The folder named in the path template, with a trailing slash. A language tag or a namespace
-   * is free text and may hold "..", so every exported file is checked against this folder.
-   */
-  private fun folderOf(template: String): String {
-    val folder = PathSecurity.sanitizePath(template.substringBefore('{').substringBeforeLast('/', ""))
-    if (folder.isEmpty()) return ""
-    return "$folder/"
-  }
-
   private fun describe(changes: List<GitPlannedFile>): String {
     val lines = changes.joinToString("\n") { "- `${it.path}`: ${it.changedKeys} changed, ${it.addedKeys} added" }
     return "Translations updated by Tolgee.\n\n$lines\n"
@@ -465,6 +455,16 @@ class GitPushService(
     ): String = "tolgee/$projectId/$gitBranch"
 
     private val PUSH_BRANCH = Regex("tolgee/\\d+/.+")
+
+    /**
+     * The folder named in the path template, with a trailing slash. A language tag or a namespace
+     * is free text and may hold "..", so every exported file is checked against this folder.
+     */
+    fun folderOf(template: String): String {
+      val folder = PathSecurity.sanitizePath(template.substringBefore('{').substringBeforeLast('/', ""))
+      if (folder.isEmpty()) return ""
+      return "$folder/"
+    }
 
     /** True for a branch that some Tolgee project pushes its pull request from. */
     fun isPushBranch(name: String): Boolean = PUSH_BRANCH.matches(name)

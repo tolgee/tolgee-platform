@@ -12,6 +12,7 @@ import io.tolgee.ee.service.gitIntegration.GitPushService
 import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
@@ -55,6 +56,9 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var connectionService: GitRepositoryConnectionService
+
+  @Autowired
+  lateinit var gitPushService: GitPushService
 
   lateinit var testData: GitIntegrationTestData
 
@@ -210,6 +214,68 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
   /** Not an Exception, so nothing catches it: the push ends without storing anything. */
   private class InstanceDied : Error("the instance died")
+
+  @Test
+  fun `a due check runs and plans the next one`() {
+    saveTestData()
+    val pushed = gitPushService.push(mappingId)
+    provider.approve(pushed.pullRequestNumber!!)
+    currentDateProvider.move(Duration.ofMinutes(6))
+
+    scheduler.run()
+
+    waitForNotThrowing(timeout = 10_000) {
+      mapping(mappingId).pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    }
+    mapping(mappingId)
+      .nextCheckAt!!
+      .time.assert
+      .isEqualTo(now.time + Duration.ofMinutes(11).toMillis())
+  }
+
+  @Test
+  fun `a check is skipped while the branch is being pushed`() {
+    saveTestData()
+    val pushed = gitPushService.push(mappingId)
+    provider.approve(pushed.pullRequestNumber!!)
+    currentDateProvider.move(Duration.ofMinutes(6))
+
+    lockingProvider.withLocking(GitPushService.lockName(mappingId)) {
+      thread { scheduler.checkDue(mappingId) }.join()
+    }
+    mapping(mappingId).pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+
+    scheduler.checkDue(mappingId)
+    mapping(mappingId).pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+  }
+
+  @Test
+  fun `without the feature nothing is checked and the branch is looked at again in an hour`() {
+    saveTestData()
+    val pushed = gitPushService.push(mappingId)
+    provider.approve(pushed.pullRequestNumber!!)
+    currentDateProvider.move(Duration.ofMinutes(6))
+    enabledFeaturesProvider.forceEnabled = emptySet()
+
+    scheduler.checkDue(mappingId)
+
+    mapping(mappingId).pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping(mappingId)
+      .nextCheckAt!!
+      .time.assert
+      .isEqualTo(now.time + Duration.ofMinutes(66).toMillis())
+  }
+
+  @Test
+  fun `a check that is not due yet does not run`() {
+    saveTestData()
+    val pushed = gitPushService.push(mappingId)
+    provider.approve(pushed.pullRequestNumber!!)
+
+    scheduler.checkDue(mappingId)
+
+    mapping(mappingId).pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+  }
 
   private fun saveTestData(prepare: GitIntegrationTestData.() -> Unit = {}) {
     testData = GitIntegrationTestData().apply(prepare)
