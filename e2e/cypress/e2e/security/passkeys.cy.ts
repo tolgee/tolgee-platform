@@ -105,13 +105,14 @@ describe('Passkeys', () => {
       login(EMAIL_USER, PASSWORD);
       accountSecurity.visit();
       accountSecurity.registerPasskey(PASSWORD);
+      cy.visit(HOST);
 
       notifications.getNotifications().should('have.length', 1);
       gcy('notifications-passkey-added-user').should(
         'have.text',
         EMAIL_USER_NAME
       );
-      gcy('notifications-passkey-added-review').click();
+      notifications.getNotifications().first().click();
       cy.location().its('pathname').should('eq', '/account/security');
     });
 

@@ -722,7 +722,6 @@ declare namespace DataCy {
         "notifications-empty-message": true;
         "notifications-list": true;
         "notifications-list-item": true;
-        "notifications-passkey-added-review": true;
         "notifications-passkey-added-user": true;
         "notifications-settings-icon": true;
         "notistack-snackbar": true;
