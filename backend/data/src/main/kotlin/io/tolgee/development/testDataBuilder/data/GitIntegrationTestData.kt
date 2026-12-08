@@ -245,6 +245,34 @@ class GitIntegrationTestData : BaseTestData() {
       }
   }
 
+  /**
+   * [branchMapping] has a merged pull request, and three more repositories have one each that
+   * is approved (with changes waiting), paused by a person's commit, and closed without merging.
+   */
+  fun addPullRequestStates() {
+    val now = Date()
+    setOpenPullRequest(number = 1)
+    branchMapping.self.apply {
+      pullRequestState = GitPullRequestState.MERGED
+      pullRequestMergedAt = Date(now.time - 7_200_000)
+    }
+    val states = listOf(GitPullRequestState.APPROVED, GitPullRequestState.PAUSED, GitPullRequestState.CLOSED)
+    addConnections(states.size).forEachIndexed { index, branch ->
+      val number = index + 2
+      branch.self.apply {
+        lastPushedAt = Date(now.time - 3_600_000)
+        pullRequestNumber = number
+        pullRequestUrl = "https://git.example/pull/$number"
+        pullRequestChanges = 8
+        pullRequestState = states[index]
+        if (states[index] == GitPullRequestState.APPROVED) {
+          pendingSince = now
+          lastChangeAt = now
+        }
+      }
+    }
+  }
+
   fun addLanguageWithPathInTag() {
     projectBuilder.addLanguage {
       name = "Path"
