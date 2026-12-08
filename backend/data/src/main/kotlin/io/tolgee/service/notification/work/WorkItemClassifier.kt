@@ -159,24 +159,29 @@ class WorkItemClassifier(
       languageId = rs.getLongOrNull("language_id"),
       languageExists = rs.getBoolean("language_exists"),
       text = rs.getString("text"),
-      translationState = (rs.getObject("state") as Int?)?.let { TranslationState.entries[it] },
+      stateOrdinal = rs.getObject("state") as Int?,
       outdated = rs.getBoolean("outdated"),
-      aiReviewStatus = rs.getString("ai_review_status")?.let { AiReviewStatus.valueOf(it) },
+      aiReviewStatusName = rs.getString("ai_review_status"),
       openQaIssue = rs.getBoolean("open_qa_issue"),
-      suggestionState = rs.getString("suggestion_state")?.let { TranslationSuggestionState.valueOf(it) },
+      suggestionStateName = rs.getString("suggestion_state"),
     )
 
+  /** Raw enum values are parsed on use, inside the per-item error handling, so one bad row drops only its item. */
   private class ItemState(
     val keyExists: Boolean,
     val languageId: Long?,
     val languageExists: Boolean,
     val text: String?,
-    val translationState: TranslationState?,
+    private val stateOrdinal: Int?,
     val outdated: Boolean,
-    val aiReviewStatus: AiReviewStatus?,
+    private val aiReviewStatusName: String?,
     val openQaIssue: Boolean,
-    val suggestionState: TranslationSuggestionState?,
-  )
+    private val suggestionStateName: String?,
+  ) {
+    val translationState get() = stateOrdinal?.let { TranslationState.entries[it] }
+    val aiReviewStatus get() = aiReviewStatusName?.let { AiReviewStatus.valueOf(it) }
+    val suggestionState get() = suggestionStateName?.let { TranslationSuggestionState.valueOf(it) }
+  }
 
   private data class Work(
     val type: NotificationType,

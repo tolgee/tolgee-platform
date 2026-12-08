@@ -189,6 +189,7 @@ export type BatchJobProgress = WebsocketEvent<{
 export type NotificationsChanged = WebsocketEvent<{
   currentlyUnseenCount: number;
   newNotification?: components['schemas']['NotificationModel'];
+  workNotificationsChanged?: boolean;
 }>;
 
 export type QaIssueUpdate = {

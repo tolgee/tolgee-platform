@@ -6847,4 +6847,68 @@
         <addPrimaryKey tableName="notification_review_day" columnNames="project_id, day"
                        constraintName="notification_review_day_pk"/>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-work-columns">
+        <addColumn tableName="notification">
+            <column name="number" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="started_at" type="TIMESTAMP"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+        </addColumn>
+        <sql>
+            CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS');
+        </sql>
+        <rollback>
+            <sql>DROP INDEX notification_open_work_uq;</sql>
+            <dropColumn tableName="notification" columnName="number"/>
+            <dropColumn tableName="notification" columnName="reason_counts"/>
+            <dropColumn tableName="notification" columnName="started_at"/>
+            <dropColumn tableName="notification" columnName="ended_at"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item">
+        <createTable tableName="notification_item">
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="audience" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_added_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skipped_user_id" type="BIGINT"/>
+            <column name="skipped_summary_user_id" type="BIGINT"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_item" columnNames="project_id, type, item_id, language_id, audience"
+                       constraintName="notification_item_pk"/>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-autovacuum">
+        <comment>
+            Every count updates its rows, so the table gets many dead rows. Same settings as
+            notification_pending_item.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

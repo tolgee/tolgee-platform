@@ -17,11 +17,15 @@ class NotificationDueItems(
   private val currentDateProvider: CurrentDateProvider,
   private val notificationProjectFlags: NotificationProjectFlags,
   private val workItemClassifier: WorkItemClassifier,
+  private val workNotificationCounter: WorkNotificationCounter,
 ) {
-  fun process(
-    projectId: Long,
+  private val notificationsProperties get() = tolgeeProperties.notifications
+
+  fun countDueItems(
+    run: WorkRun,
     budget: NotificationWorkBudget,
   ) {
+    val projectId = run.projectId
     val endedJobIds = notificationPendingRepository.findEndedWaitingJobIds(projectId)
     var context: RunContext? = null
     while (budget.tryStartUnit()) {
@@ -30,13 +34,14 @@ class NotificationDueItems(
         notificationPendingRepository.findDueItems(projectId, now, endedJobIds, notificationsProperties.pageSize)
       if (page.isEmpty()) return
       val runContext = context ?: loadContext(projectId).also { context = it }
-      deferBlockedAndCountReady(page, runContext, now)
+      deferBlockedAndCountReady(page, runContext, run, now)
     }
   }
 
   private fun deferBlockedAndCountReady(
     page: List<DueItem>,
     context: RunContext,
+    run: WorkRun,
     now: Date,
   ) {
     val jobWaits = mutableMapOf<Long, Long>()
@@ -57,14 +62,15 @@ class NotificationDueItems(
     }
     notificationPendingRepository.setJobWaits(jobWaits)
     notificationPendingRepository.setFlagWaits(flagWaits)
-    countAndDeleteReadyItems(ready, context.flags)
+    countAndDeleteReadyItems(ready, context.flags, run)
   }
 
   private fun countAndDeleteReadyItems(
     items: List<DueItem>,
     flags: ProjectFlags,
+    run: WorkRun,
   ) {
-    workItemClassifier.classify(items, flags)
+    workNotificationCounter.countPage(run, workItemClassifier.classify(items, flags))
     notificationPendingRepository.deleteItems(items.map { it.id })
   }
 
@@ -90,7 +96,10 @@ class NotificationDueItems(
   }
 
   private fun translationId(item: DueItem): Long? =
-    item.itemId.takeIf { item.type == "TRANSLATIONS_TO_CHECK" }
+    item.itemId.takeIf {
+      item.type ==
+        NotificationType.TRANSLATIONS_TO_CHECK.name
+    }
 
   private fun loadContext(projectId: Long): RunContext =
     RunContext(
