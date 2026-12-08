@@ -172,6 +172,7 @@ export function usePasskeyRegistration({
     return t('passkey-default-name', '{browser} on {os}', {
       browser: device.browser,
       os: device.os,
+      noWrap: true,
     });
   }
 

@@ -33,6 +33,10 @@ vi.mock('tg.component/security/passkeys/webauthn', async (original) => ({
   signalUnknownPasskey: mocks.signalUnknownPasskey,
 }));
 
+vi.mock('tg.component/security/passkeys/passkeyDevice', () => ({
+  currentPasskeyDevice: () => ({ browser: 'Chrome', os: 'macOS' }),
+}));
+
 vi.mock('tg.service/MessageService', () => ({
   messageService: { success: mocks.success },
 }));
@@ -40,7 +44,8 @@ vi.mock('tg.service/MessageService', () => ({
 vi.mock('@tolgee/react', () => ({
   T: () => null,
   useTranslate: () => ({
-    t: (_key: string, defaultValue: string) => defaultValue,
+    t: (_key: string, defaultValue: string, options?: { noWrap?: boolean }) =>
+      options?.noWrap ? defaultValue : `${defaultValue}\u200c`,
   }),
 }));
 
@@ -139,10 +144,11 @@ describe('usePasskeyRegistration', () => {
     );
     expect(mocks.register).toHaveBeenCalledWith({
       content: {
-        'application/json': expect.objectContaining({
+        'application/json': {
           challengeId: 'challenge-1',
           credential: CREDENTIAL,
-        }),
+          name: '{browser} on {os}',
+        },
       },
     });
     expect(registration.step).toBeUndefined();
