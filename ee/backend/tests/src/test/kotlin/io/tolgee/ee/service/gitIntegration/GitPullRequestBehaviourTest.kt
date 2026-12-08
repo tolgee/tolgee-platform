@@ -1,6 +1,7 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.activity.ActivityService
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.Duration
 import java.util.Date
@@ -43,6 +45,9 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var pullRequestTracker: GitPullRequestTracker
+
+  @Autowired
+  lateinit var activityService: ActivityService
 
   @Autowired
   lateinit var branchMappingRepository: GitBranchMappingRepository
@@ -481,6 +486,95 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a released pull request plans what waits also when the target changed meanwhile`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "{\"hello\":\"By a developer\"}"))
+    check()
+    mapping().nextPushAt.assert.isNull()
+    provider.dismissApproval(first.pullRequestNumber!!)
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping().nextPushAt.assert.isNotNull()
+  }
+
+  @Test
+  fun `an approved pull request moved to another base is still left alone`() {
+    saveTestData()
+    val first = push()
+    val tip = headTip()
+    provider.approve(first.pullRequestNumber!!)
+    provider.seedBranch(repository, "develop", mapOf("README.md" to "readme"))
+    provider.pullRequests.single().base = "develop"
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    headTip().assert.isEqualTo(tip)
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  fun `a move of the branch that reports a failure is still known as Tolgee's own`() {
+    saveTestData()
+    push()
+    changeEnglish("Hello again")
+    provider.failAfterSetBranch = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "timeout")
+
+    val failed = push()
+    failed.lastError.assert.isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+    failed.pushedCommitSha.assert.isEqualTo(headTip())
+
+    val next = push()
+    next.lastError.assert.isNull()
+    next.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+  }
+
+  @Test
+  fun `a close clears a failure nobody will retry`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    changeEnglish("Hello again")
+    provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+    mapping().lastError.assert.isNotNull()
+    currentDateProvider.move(Duration.ofMinutes(1))
+    provider.close(first.pullRequestNumber!!)
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.CLOSED)
+    mapping.lastError.assert.isNull()
+    mapping.failedAttempts.assert.isEqualTo(0)
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a confirmed update that changes nothing does not forget a changed target`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to pushed("i18n/en.json")))
+
+    val second = push(GitPushConfirmation.APPROVED)
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    second.checkedTargetSha.assert.isEqualTo(first.checkedTargetSha)
+
+    provider.dismissApproval(first.pullRequestNumber!!)
+    check()
+    mapping().pendingSince.assert.isNotNull()
+  }
+
+  @Test
   fun `a merge is recorded once`() {
     saveTestData()
     val first = push()
@@ -508,6 +602,23 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .containsEntry("number", first.pullRequestNumber)
       .containsEntry("url", first.pullRequestUrl)
       .containsEntry("count", 4)
+  }
+
+  @Test
+  fun `a merge shows in the project's activity`() {
+    saveTestData()
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+
+    check()
+
+    val listed =
+      activityService
+        .findProjectActivity(testData.project.id, PageRequest.of(0, 20))
+        .content
+        .single { it.type == ActivityType.GIT_PULL_REQUEST_MERGED }
+    listed.systemActor.assert.isEqualTo(SystemActor.GIT_INTEGRATION)
+    (listed.params as Map<*, *>)["number"].assert.isEqualTo(first.pullRequestNumber)
   }
 
   @Test
