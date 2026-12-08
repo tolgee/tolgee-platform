@@ -1,3 +1,4 @@
+import { E2NotificationSettings } from '../../compounds/userSettings/E2NotificationSettings';
 import {
   deleteAllEmails,
   getAllEmails,
@@ -137,8 +138,8 @@ describe('notifications', () => {
   it('disabled task notifications do not generate notifications', () => {
     cy.gcy('notifications-button').click();
     cy.gcy('notifications-settings-icon').click();
-    cy.get('[data-cy="notifications-settings-TASKS-IN_APP"]').click();
-    cy.get('[data-cy="notifications-settings-TASKS-EMAIL"]').click();
+    new E2NotificationSettings().getToggle('TASKS', 'IN_APP').click();
+    new E2NotificationSettings().getToggle('TASKS', 'EMAIL').click();
 
     generateNotification(userId, 'TASK_ASSIGNED');
     generateNotification(userId, 'PASSWORD_CHANGED');

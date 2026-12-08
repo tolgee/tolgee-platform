@@ -8,10 +8,10 @@ import {
 } from '@mui/material';
 import FormControl from '@mui/material/FormControl';
 
-import { components } from 'tg.service/apiSchema.generated';
-import { useLanguagesContent } from 'tg.component/common/form/LanguagesSelect/useLanguagesContent';
-
-type LanguageModel = components['schemas']['LanguageModel'];
+import {
+  LanguageModel,
+  useLanguagesContent,
+} from 'tg.component/common/form/LanguagesSelect/useLanguagesContent';
 
 const StyledSelect = styled(Select)`
   display: flex;
