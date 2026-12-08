@@ -72,6 +72,22 @@ export class E2AddPasskeyDialog {
     this.assertClosed();
   }
 
+  startCreating() {
+    this.getStep('create').should('be.visible');
+    this.getCreateButton().click();
+    this.getCreateButton().should('be.disabled');
+  }
+
+  clickOutside() {
+    this.getRoot().click('topLeft');
+    this.assertClosed();
+  }
+
+  pressEscape() {
+    this.getRoot().type('{esc}');
+    this.assertClosed();
+  }
+
   assertClosed() {
     this.getRoot().should('not.exist');
   }

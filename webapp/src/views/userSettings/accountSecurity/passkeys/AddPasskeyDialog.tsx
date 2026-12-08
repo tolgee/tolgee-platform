@@ -14,16 +14,12 @@ type Props = {
 };
 
 export const AddPasskeyDialog = ({ registration }: Props) => {
-  const { step, failure, creating } = registration;
-
-  function handleClose() {
-    if (!creating) registration.close();
-  }
+  const { step, failure } = registration;
 
   return (
     <Dialog
       open={Boolean(step)}
-      onClose={handleClose}
+      onClose={registration.close}
       fullWidth
       maxWidth="xs"
       data-cy="passkey-add-dialog"
@@ -53,10 +49,7 @@ export const AddPasskeyDialog = ({ registration }: Props) => {
             </Alert>
           )}
           {step === 'create' ? (
-            <CreatePasskeyStep
-              registration={registration}
-              onClose={handleClose}
-            />
+            <CreatePasskeyStep registration={registration} />
           ) : (
             <ConfirmIdentityStep registration={registration} />
           )}

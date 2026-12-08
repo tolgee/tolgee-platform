@@ -6,10 +6,9 @@ import { PasskeyRegistration } from 'tg.views/userSettings/accountSecurity/passk
 
 type Props = {
   registration: PasskeyRegistration;
-  onClose: () => void;
 };
 
-export const CreatePasskeyStep = ({ registration, onClose }: Props) => {
+export const CreatePasskeyStep = ({ registration }: Props) => {
   const { creating, failure } = registration;
 
   return (
@@ -23,7 +22,10 @@ export const CreatePasskeyStep = ({ registration, onClose }: Props) => {
         </Alert>
       )}
       <Box display="flex" justifyContent="flex-end" gap={1}>
-        <Button onClick={onClose} data-cy="global-form-cancel-button">
+        <Button
+          onClick={registration.close}
+          data-cy="global-form-cancel-button"
+        >
           <T keyName="global_cancel_button" />
         </Button>
         <PasskeyButton

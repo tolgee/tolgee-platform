@@ -18,6 +18,7 @@ import { notifications } from '../../common/notifications';
 import {
   addVirtualAuthenticator,
   blockAutomaticPasskeyPrompt,
+  holdVirtualAuthenticatorPrompt,
   isVirtualAuthenticatorSupported,
   removeVirtualAuthenticators,
   setVirtualAuthenticatorUserVerified,
@@ -249,6 +250,34 @@ describe('Passkeys', () => {
       addDialog.cancel();
       gcy('passkey-item').should('not.exist');
       virtualAuthenticatorCredentials().should('have.length', 0);
+    });
+
+    describe('while the browser prompt does not answer', () => {
+      beforeEach(() => {
+        login(USER, PASSWORD);
+        accountSecurity.visit();
+        addDialog.open();
+        addDialog.confirmWithPassword(PASSWORD);
+        holdVirtualAuthenticatorPrompt();
+        addDialog.startCreating();
+      });
+
+      afterEach(() => {
+        gcy('passkey-item').should('not.exist');
+        virtualAuthenticatorCredentials().should('have.length', 0);
+      });
+
+      it('closes the dialog with the cancel button', () => {
+        addDialog.cancel();
+      });
+
+      it('closes the dialog with a click outside', () => {
+        addDialog.clickOutside();
+      });
+
+      it('closes the dialog with the escape key', () => {
+        addDialog.pressEscape();
+      });
     });
 
     describe('after a password change', () => {

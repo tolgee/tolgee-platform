@@ -35,6 +35,12 @@ export const switchToAnotherDevice = () =>
 export const setVirtualAuthenticatorUserVerified = (isUserVerified: boolean) =>
   cdp('WebAuthn.setUserVerified', { authenticatorId, isUserVerified });
 
+export const holdVirtualAuthenticatorPrompt = () =>
+  cdp('WebAuthn.setAutomaticPresenceSimulation', {
+    authenticatorId,
+    enabled: false,
+  });
+
 export const removeVirtualAuthenticators = () =>
   cdp('WebAuthn.disable').then(() =>
     cdp('Emulation.setFocusEmulationEnabled', { enabled: false })

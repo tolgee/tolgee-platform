@@ -11,24 +11,24 @@ vi.mock('@tolgee/react', () => ({
 
 const CONFIRMED = '[data-cy="passkey-add-confirmed"]';
 const CREATE_BUTTON = '[data-cy="passkey-add-create-button"]';
+const CANCEL_BUTTON = '[data-cy="global-form-cancel-button"]';
 
 describe('CreatePasskeyStep', () => {
   let root: Root | undefined;
   let container: HTMLElement;
 
-  const render = (failure?: PasskeyFailure) => {
+  const close = vi.fn();
+
+  const render = (failure?: PasskeyFailure, creating = false) => {
     container = document.createElement('div');
     root = createRoot(container);
     const registration = {
-      creating: false,
+      creating,
       failure,
       createPasskey: vi.fn(),
+      close,
     } as unknown as PasskeyRegistration;
-    act(() =>
-      root!.render(
-        <CreatePasskeyStep registration={registration} onClose={vi.fn()} />
-      )
-    );
+    act(() => root!.render(<CreatePasskeyStep registration={registration} />));
   };
 
   beforeAll(() => {
@@ -44,6 +44,14 @@ describe('CreatePasskeyStep', () => {
     render();
     expect(container.querySelector(CONFIRMED)).not.toBeNull();
     expect(container.querySelector(CREATE_BUTTON)).not.toBeNull();
+  });
+
+  it('cancels while the browser prompt is still open', () => {
+    render(undefined, true);
+    const cancel = container.querySelector<HTMLButtonElement>(CANCEL_BUTTON)!;
+    expect(cancel.disabled).toEqual(false);
+    act(() => cancel.click());
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the error alone on the screen and keeps the create button', () => {
