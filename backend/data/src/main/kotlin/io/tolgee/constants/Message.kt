@@ -362,6 +362,7 @@ enum class Message : MessageInterface {
   PASSKEY_NOT_FOUND,
   TOO_MANY_PASSKEYS,
   OTP_CODE_ALREADY_USED,
+  INVALID_TIME_ZONE,
   ;
 
   override val code: String

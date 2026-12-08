@@ -1378,6 +1378,10 @@ export interface paths {
   "/v2/user-preferences/set-preferred-organization/{organizationId}": {
     put: operations["setPreferredOrganization"];
   };
+  "/v2/user-preferences/set-time-zone": {
+    /** Used for the times of summary emails */
+    put: operations["setTimeZone"];
+  };
   "/v2/user-preferences/storage/{fieldName}": {
     get: operations["getStorageField"];
     put: operations["setStorageField"];
@@ -3804,7 +3808,8 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "invalid_time_zone";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -7405,6 +7410,15 @@ export interface components {
       /** @description Whether the project should be public (discoverable and open to community suggestions) */
       public: boolean;
     };
+    SetTimeZoneRequest: {
+      /** @description When true, the time zone is stored only if the user has none yet */
+      onlyIfEmpty: boolean;
+      /**
+       * @description IANA time zone name
+       * @example Europe/Prague
+       */
+      timeZone: string;
+    };
     SetTranslationsResponseModel: {
       /**
        * Format: int64
@@ -8148,7 +8162,8 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "invalid_time_zone";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -9018,6 +9033,7 @@ export interface components {
       language?: string;
       /** Format: int64 */
       preferredOrganizationId?: number;
+      timeZone?: string;
     };
     UserStorageResponse: {
       /** @description The data stored for the field */
@@ -32631,6 +32647,50 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Used for the times of summary emails */
+  setTimeZone: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetTimeZoneRequest"];
       };
     };
   };

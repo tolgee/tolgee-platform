@@ -1340,6 +1340,8 @@ declare namespace DataCy {
         "user-menu-theme-switch": true;
         "user-menu-user-settings": true;
         "user-profile": true;
+        "user-profile-time-zone": true;
+        "user-profile-time-zone-option": true;
         "user-profile-visibility-find-link": true;
         "user-profile-visibility-status": true;
         "user-profile-visibility-switch": true;
