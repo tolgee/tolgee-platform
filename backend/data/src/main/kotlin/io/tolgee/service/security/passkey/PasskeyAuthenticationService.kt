@@ -72,7 +72,7 @@ class PasskeyAuthenticationService(
         ?: throw AuthenticationException(Message.PASSKEY_CHALLENGE_EXPIRED)
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
-      userPasskeyRepository.lockByCredentialIdAndUserAccountId(parsed.credentialId, user.id)
+      userPasskeyRepository.findAndLockByCredentialIdAndUserAccountId(parsed.credentialId, user.id)
         ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     if (parsed.userHandle != null && !parsed.userHandle.contentEquals(user.webauthnUserHandle)) {
       throw AuthenticationException(Message.INVALID_PASSKEY)
@@ -80,10 +80,6 @@ class PasskeyAuthenticationService(
     recordUse(passkey, verifier.verifyAssertion(relyingParty, challenge, passkey, parsed))
   }
 
-  /**
-   * The account state is checked only after the assertion is verified, so it is not revealed to somebody who
-   * does not hold the passkey.
-   */
   @Transactional
   fun verifyLoginAssertion(assertion: PasskeyAssertionDto): UserAccount {
     val relyingParty = findRelyingPartyForAssertion()
@@ -92,7 +88,7 @@ class PasskeyAuthenticationService(
         ?: throw AuthenticationException(Message.PASSKEY_CHALLENGE_EXPIRED)
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
-      userPasskeyRepository.lockByCredentialIdOfActiveUser(parsed.credentialId)
+      userPasskeyRepository.findAndLockByCredentialIdOfActiveUser(parsed.credentialId)
         ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     val user = passkey.userAccount
     val storedUserHandle = user.webauthnUserHandle ?: throw AuthenticationException(Message.INVALID_PASSKEY)

@@ -177,6 +177,7 @@ class PasskeyService(
     userPasskeyRepository.deleteAllByUserAccountId(userAccountId)
     challengeService.deleteAllForUser(userAccountId)
     userAccountService.clearPasskeysReviewRequired(userAccountId)
+    userAccountService.setWebauthnUserHandle(userAccountId, null)
   }
 
   @Transactional

@@ -68,14 +68,11 @@ data class UserAccount(
   @Column(name = "totp_key", columnDefinition = "bytea")
   override var totpKey: ByteArray? = null
 
-  /**
-   * Not updatable, like [passkeysReviewRequired]: a save of an entity loaded before another request changed the
-   * column would write the old value back. Assigning it only affects the insert; change it with the queries in
-   * [io.tolgee.repository.UserAccountRepository].
-   */
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setWebauthnUserHandle]. */
   @Column(name = "webauthn_user_handle", columnDefinition = "bytea", updatable = false)
   var webauthnUserHandle: ByteArray? = null
 
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setPasskeysReviewRequired]. */
   @Column(name = "passkeys_review_required", nullable = false, updatable = false)
   @ColumnDefault("false")
   var passkeysReviewRequired: Boolean = false

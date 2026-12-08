@@ -23,7 +23,7 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("from UserPasskey p where p.credentialId = :credentialId and p.userAccount.id = :userAccountId")
-  fun lockByCredentialIdAndUserAccountId(
+  fun findAndLockByCredentialIdAndUserAccountId(
     credentialId: ByteArray,
     userAccountId: Long,
   ): UserPasskey?
@@ -32,11 +32,11 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
   @Query(
     """
     from UserPasskey p
-    join fetch p.userAccount ua
-    where p.credentialId = :credentialId and ua.deletedAt is null
+    where p.credentialId = :credentialId
+      and exists (select 1 from UserAccount ua where ua = p.userAccount and ua.deletedAt is null)
     """,
   )
-  fun lockByCredentialIdOfActiveUser(credentialId: ByteArray): UserPasskey?
+  fun findAndLockByCredentialIdOfActiveUser(credentialId: ByteArray): UserPasskey?
 
   @Query("select count(p) > 0 from UserPasskey p where p.credentialId = :credentialId")
   fun existsByCredentialId(credentialId: ByteArray): Boolean

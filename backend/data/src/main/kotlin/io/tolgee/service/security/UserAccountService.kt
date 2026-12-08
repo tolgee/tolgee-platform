@@ -563,6 +563,7 @@ class UserAccountService(
     return userAccountRepository.save(userAccount)
   }
 
+  @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
   fun updatePassword(
     userAccount: UserAccount,
