@@ -1,8 +1,8 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
-import io.tolgee.configuration.tolgee.BatchProperties
-import io.tolgee.configuration.tolgee.NotificationsProperties
+import io.tolgee.component.CurrentDateProvider
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
@@ -18,8 +18,8 @@ class NotificationWorkRunner(
   private val notificationPendingRepository: NotificationPendingRepository,
   private val expander: NotificationRevisionExpander,
   private val dueItems: NotificationDueItems,
-  private val notificationsProperties: NotificationsProperties,
-  private val batchProperties: BatchProperties,
+  private val currentDateProvider: CurrentDateProvider,
+  private val workNotificationWriter: WorkNotificationWriter,
 ) : Logging {
   private val notificationsProperties get() = tolgeeProperties.notifications
   private val batchProperties get() = tolgeeProperties.batch
@@ -29,7 +29,10 @@ class NotificationWorkRunner(
     if (!tryLockProject(projectId)) return
     val budget = NotificationWorkBudget(System.nanoTime(), budgetLimitMs())
     if (!expandPendingRevisionsWithinBudget(projectId, budget)) return
-    dueItems.process(projectId, budget)
+    val run = WorkRun(projectId, currentDateProvider.date)
+    budget.startStage()
+    dueItems.countDueItems(run, budget)
+    workNotificationWriter.write(run)
   }
 
   private fun expandPendingRevisionsWithinBudget(
