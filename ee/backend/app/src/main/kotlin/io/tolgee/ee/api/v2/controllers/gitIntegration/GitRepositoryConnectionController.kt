@@ -14,6 +14,7 @@ import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitPushPreviewModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.gitIntegration.GitPushConfirmation
 import io.tolgee.openApiDocs.OpenApiEeExtension
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @Suppress("MVCPathVariableInspection")
@@ -84,7 +86,9 @@ class GitRepositoryConnectionController(
     summary = "Push translations to a Git branch",
     description =
       "Opens a pull request with the changed strings, or updates the open one. " +
-        "A failure the user can act on is returned in `lastError`, not as an error response.",
+        "A failure the user can act on is returned in `lastError`, not as an error response. " +
+        "An approved pull request, or one a person committed to, is left alone and returned in its " +
+        "state unless `confirmed` says the user agreed to update it.",
   )
   @RequiresProjectPermissions([Scope.GIT_PUSH])
   @AllowApiAccess
@@ -92,9 +96,11 @@ class GitRepositoryConnectionController(
   fun pushToGitBranch(
     @PathVariable connectionId: Long,
     @PathVariable branchMappingId: Long,
+    @RequestParam(required = false)
+    confirmed: GitPushConfirmation?,
   ): GitBranchMappingModel {
     val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
-    return modelAssembler.toBranchModel(pushService.push(mapping.id))
+    return modelAssembler.toBranchModel(pushService.push(mapping.id, confirmed))
   }
 
   @GetMapping("/{connectionId}/branches/{branchMappingId}/preview")

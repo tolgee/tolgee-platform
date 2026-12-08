@@ -74,6 +74,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   private val existing get() = testData.connection.self
   private val existingBranch get() = testData.branchMapping.self
   private val pushUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/push"
+  private val headBranch get() = GitPushService.pushBranchName(testData.project.id, "main")
   private val previewUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/preview"
 
   @BeforeEach
@@ -385,8 +386,60 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       node("pullRequestUrl").isEqualTo("https://git.example/pull/1")
       node("lastPushedAt").isNumber
       node("lastError").isNull()
+      node("pullRequestState").isEqualTo("OPEN")
+      node("pullRequestMergedAt").isNull()
     }
     provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a push without confirmation answers the approved state and moves nothing`() {
+    performProjectAuthPost(pushUrl, null).andIsOk
+    val tip = provider.tip("tolgee/app", headBranch)!!.sha
+    provider.approve(1)
+
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("pullRequestState").isEqualTo("APPROVED")
+      node("lastError").isNull()
+    }
+
+    provider
+      .tip("tolgee/app", headBranch)!!
+      .sha.assert
+      .isEqualTo(tip)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a confirmed push replaces a person's commit`() {
+    performProjectAuthPost(pushUrl, null).andIsOk
+    val theirs = provider.commitByPerson("tolgee/app", headBranch, mapOf("notes.txt" to "mine"))
+
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("pullRequestState").isEqualTo("PAUSED")
+    }
+    performProjectAuthPost("$pushUrl?confirmed=APPROVED", null).andIsOk.andAssertThatJson {
+      node("pullRequestState").isEqualTo("PAUSED")
+    }
+    provider
+      .tip("tolgee/app", headBranch)!!
+      .sha.assert
+      .isEqualTo(theirs.sha)
+
+    performProjectAuthPost("$pushUrl?confirmed=REPLACE_COMMITS", null).andIsOk.andAssertThatJson {
+      node("pullRequestState").isEqualTo("OPEN")
+    }
+    provider
+      .tip("tolgee/app", headBranch)!!
+      .sha.assert
+      .isNotEqualTo(theirs.sha)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an unknown confirmation is a bad request`() {
+    performProjectAuthPost("$pushUrl?confirmed=ANYTHING", null).andIsBadRequest
   }
 
   @Test
