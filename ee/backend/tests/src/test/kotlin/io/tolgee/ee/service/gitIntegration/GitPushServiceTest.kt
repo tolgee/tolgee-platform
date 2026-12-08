@@ -8,6 +8,7 @@ import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
@@ -165,8 +166,9 @@ class GitPushServiceTest : AbstractSpringTest() {
     val second = push()
 
     provider.pushedCommits.assert.hasSize(1)
-    second.pullRequestNumber.assert.isNull()
-    second.pullRequestUrl.assert.isNull()
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    second.hasNoOpenPullRequest()
   }
 
   @Test
@@ -340,16 +342,21 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a moved target branch rebuilds the pull request`() {
+  fun `a target branch whose translation files changed rebuilds the pull request`() {
     push()
     val oldTip = provider.tip(repository, headBranch)!!.sha
-    val newMain = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    val english = provider.tip(repository, headBranch)!!.files.getValue("i18n/en.json")
+    val newMain = provider.seedBranch(repository, "main", mapOf("i18n/en.json" to english.replace("Hello", "Hi")))
 
     push()
 
     val head = provider.tip(repository, headBranch)!!
     head.sha.assert.isNotEqualTo(oldTip)
     head.parent.assert.isEqualTo(newMain.sha)
+    head.files
+      .getValue("i18n/en.json")
+      .assert
+      .contains("Hello")
     provider.pullRequests.assert.hasSize(1)
   }
 
@@ -393,6 +400,11 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   private fun push(): GitBranchMapping = gitPushService.push(testData.branchMapping.self.id)
+
+  private fun GitBranchMapping.hasNoOpenPullRequest() {
+    nextCheckAt.assert.isNull()
+    (pullRequestState?.isOpen ?: false).assert.isFalse()
+  }
 
   private fun preview() = gitPushService.preview(testData.branchMapping.self.id)
 
