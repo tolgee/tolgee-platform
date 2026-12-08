@@ -182,6 +182,16 @@ export interface paths {
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
   };
+  "/v2/notification-settings/projects": {
+    /** Returns the notification settings of each project the currently logged in user can access */
+    get: operations["getProjectSettings"];
+  };
+  "/v2/notification-settings/projects/{projectId}": {
+    /** Mute, languages and overrides of a project */
+    put: operations["putProjectSettings"];
+    /** The project follows the global settings */
+    delete: operations["deleteProjectSettings"];
+  };
   "/v2/notification/{id}": {
     get: operations["getNotification"];
   };
@@ -5158,6 +5168,13 @@ export interface components {
       /** @example homepage */
       name: string;
     };
+    NotificationLanguageModel: {
+      flagEmoji?: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      tag: string;
+    };
     NotificationModel: {
       /** Format: int64 */
       createdAt?: number;
@@ -5185,13 +5202,37 @@ export interface components {
       /** Format: int64 */
       updatedAt?: number;
     };
+    NotificationProjectSettingsModel: {
+      availableLanguages: components["schemas"]["NotificationLanguageModel"][];
+      /** @description What each switch is when the project and the global settings leave it alone */
+      defaults: { [key: string]: { [key: string]: boolean } };
+      /** @description Chosen languages; null means all available languages */
+      languageIds?: number[];
+      muted: boolean;
+      /** @description Only the switches that differ from the defaults */
+      overrides?: { [key: string]: { [key: string]: boolean } };
+      /** Format: int64 */
+      projectId: number;
+      projectName: string;
+    };
+    NotificationProjectSettingsRequest: {
+      languageIds?: number[];
+      muted: boolean;
+      overrides?: { [key: string]: { [key: string]: boolean } };
+    };
     NotificationSettingGroupModel: {
       email: boolean;
       inApp: boolean;
     };
     NotificationSettingModel: {
       accountSecurity: components["schemas"]["NotificationSettingGroupModel"];
+      comments: components["schemas"]["NotificationSettingGroupModel"];
+      /** @description True when any switch, project setting or the summary frequency differs from the defaults */
+      customized: boolean;
+      newKeys: components["schemas"]["NotificationSettingGroupModel"];
+      suggestions: components["schemas"]["NotificationSettingGroupModel"];
       tasks: components["schemas"]["NotificationSettingGroupModel"];
+      translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
     NotificationSettingsRequest: {
       /**
@@ -5213,7 +5254,8 @@ export interface components {
         | "TASKS"
         | "NEW_KEYS"
         | "TRANSLATIONS_TO_CHECK"
-        | "SUGGESTIONS";
+        | "SUGGESTIONS"
+        | "COMMENTS";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -11566,6 +11608,181 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["NotificationSettingsRequest"];
+      };
+    };
+  };
+  /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+  resetNotificationSettings: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns the notification settings of each project the currently logged in user can access */
+  getProjectSettings: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationProjectSettingsModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Mute, languages and overrides of a project */
+  putProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationProjectSettingsRequest"];
+      };
+    };
+  };
+  /** The project follows the global settings */
+  deleteProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };

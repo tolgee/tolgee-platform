@@ -9,8 +9,12 @@ import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.NotificationAudience
+import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.notification.NotificationSettingsService
+import io.tolgee.service.notification.SettingsSnapshot
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import org.springframework.stereotype.Component
@@ -21,17 +25,25 @@ class WorkRecipients(
   private val permissionService: PermissionService,
   private val projectService: ProjectService,
   private val languageService: LanguageService,
+  private val notificationSettingsService: NotificationSettingsService,
 ) {
-  fun load(projectId: Long): List<WorkRecipient> {
+  fun load(
+    projectId: Long,
+    userId: Long? = null,
+    settings: SettingsSnapshot? = null,
+  ): List<WorkRecipient> {
     val project = projectService.getDto(projectId)
     val basePermission =
       permissionService.find(organizationId = project.organizationOwnerId)
         ?: throw IllegalStateException("Organization has no base permission")
     val languageIds = languageService.getProjectLanguages(projectId).map { it.id }
-    return userAccountRepository
-      .findWorkRecipientRows(projectId)
-      .distinctBy { it[0] }
-      .map { row -> toRecipient(row, project, basePermission, languageIds) }
+    val recipients =
+      userAccountRepository
+        .findWorkRecipientRows(projectId, userId)
+        .distinctBy { it.userId }
+        .map { row -> toRecipient(row, project, basePermission, languageIds) }
+    val snapshot = settings ?: notificationSettingsService.loadForRun(projectId, recipients.map { it.userId })
+    return recipients.map { it.withSettings(snapshot) }
   }
 
   private fun toRecipient(
@@ -52,6 +64,7 @@ class WorkRecipients(
       )
     return WorkRecipient(
       userId = userId,
+      hasProjectEdit = Scope.PROJECT_EDIT in permission.expandedScopes,
       editLanguageIds =
         permittedLanguages(permission, Scope.TRANSLATIONS_EDIT, languageIds) {
           permission.checkTranslatePermitted(it)
@@ -120,9 +133,22 @@ class WorkRecipient(
   val userId: Long,
   val editLanguageIds: Set<Long>,
   val reviewLanguageIds: Set<Long>,
+  val hasProjectEdit: Boolean = false,
+  val notificationLanguageIds: Set<Long> = editLanguageIds,
+  val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
 ) {
-  /** All languages the person can edit, until notification settings exist. */
-  val notificationLanguageIds: Set<Long> get() = editLanguageIds
+  fun withSettings(settings: SettingsSnapshot) =
+    WorkRecipient(
+      userId = userId,
+      editLanguageIds = editLanguageIds,
+      reviewLanguageIds = reviewLanguageIds,
+      hasProjectEdit = hasProjectEdit,
+      notificationLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
+      inAppGroups =
+        SettingsSnapshot.WORK_GROUPS
+          .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP, hasProjectEdit) }
+          .toSet(),
+    )
 
   fun canEdit(languageId: Long) = languageId in editLanguageIds
 

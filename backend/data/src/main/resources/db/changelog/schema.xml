@@ -6916,4 +6916,35 @@
             <column name="last_web_activity_at" type="TIMESTAMP"/>
         </addColumn>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-project-setting">
+        <createTable tableName="notification_project_setting">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="muted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_ids" type="JSONB"/>
+            <column name="overrides" type="JSONB"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_project_setting" columnNames="user_id, project_id"
+                       constraintName="notification_project_setting_pk"/>
+        <createIndex tableName="notification_project_setting" indexName="notification_project_setting_project_idx">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-project-setting-hibernate-pk">
+        <dropPrimaryKey tableName="notification_project_setting" constraintName="notification_project_setting_pk"/>
+        <addPrimaryKey tableName="notification_project_setting" columnNames="project_id, user_id"
+                       constraintName="notification_project_settingPK"/>
+        <dropIndex tableName="notification_project_setting" indexName="notification_project_setting_project_idx"/>
+        <createIndex tableName="notification_project_setting" indexName="notification_project_setting_user_idx">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>
