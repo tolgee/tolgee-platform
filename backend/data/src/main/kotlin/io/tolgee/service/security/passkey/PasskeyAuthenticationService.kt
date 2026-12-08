@@ -13,6 +13,7 @@ import io.tolgee.model.passkey.UserPasskey
 import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.passkey.WebauthnChallengeType
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.service.security.UserCredentialsService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -23,6 +24,7 @@ class PasskeyAuthenticationService(
   private val verifier: WebauthnVerifier,
   private val relyingPartyProvider: PasskeyRelyingPartyProvider,
   private val currentDateProvider: CurrentDateProvider,
+  private val userCredentialsService: UserCredentialsService,
 ) {
   @Transactional
   fun createAuthenticationOptions(user: UserAccount): PasskeyAuthenticationOptionsModel {
@@ -70,14 +72,18 @@ class PasskeyAuthenticationService(
         ?: throw AuthenticationException(Message.PASSKEY_CHALLENGE_EXPIRED)
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
-      userPasskeyRepository.findByCredentialIdAndUserAccountId(parsed.credentialId, user.id)
+      userPasskeyRepository.lockByCredentialIdAndUserAccountId(parsed.credentialId, user.id)
         ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     if (parsed.userHandle != null && !parsed.userHandle.contentEquals(user.webauthnUserHandle)) {
       throw AuthenticationException(Message.INVALID_PASSKEY)
     }
-    verifyAndRecordUse(relyingParty, challenge, passkey, parsed)
+    recordUse(passkey, verifier.verifyAssertion(relyingParty, challenge, passkey, parsed))
   }
 
+  /**
+   * The account state is checked only after the assertion is verified, so it is not revealed to somebody who
+   * does not hold the passkey.
+   */
   @Transactional
   fun verifyLoginAssertion(assertion: PasskeyAssertionDto): UserAccount {
     val relyingParty = findRelyingPartyForAssertion()
@@ -86,27 +92,26 @@ class PasskeyAuthenticationService(
         ?: throw AuthenticationException(Message.PASSKEY_CHALLENGE_EXPIRED)
     val parsed = verifier.parseAssertion(assertion)
     val passkey =
-      userPasskeyRepository.findByCredentialIdOfActiveUser(parsed.credentialId)
+      userPasskeyRepository.lockByCredentialIdOfActiveUser(parsed.credentialId)
         ?: throw AuthenticationException(Message.PASSKEY_NOT_FOUND)
     val user = passkey.userAccount
     val storedUserHandle = user.webauthnUserHandle ?: throw AuthenticationException(Message.INVALID_PASSKEY)
     if (parsed.userHandle == null || !parsed.userHandle.contentEquals(storedUserHandle)) {
       throw AuthenticationException(Message.INVALID_PASSKEY)
     }
-    verifyAndRecordUse(relyingParty, challenge, passkey, parsed)
+    val verified = verifier.verifyAssertion(relyingParty, challenge, passkey, parsed)
+    userCredentialsService.checkCanSignInWithoutPassword(user)
+    recordUse(passkey, verified)
     return user
   }
 
   private fun findRelyingPartyForAssertion(): PasskeyRelyingParty =
     relyingPartyProvider.find() ?: throw AuthenticationException(Message.PASSKEYS_NOT_AVAILABLE)
 
-  private fun verifyAndRecordUse(
-    relyingParty: PasskeyRelyingParty,
-    challenge: ByteArray,
+  private fun recordUse(
     passkey: UserPasskey,
-    parsed: ParsedAssertion,
+    verified: VerifiedAssertion,
   ) {
-    val verified = verifier.verifyAssertion(relyingParty, challenge, passkey, parsed)
     passkey.signCount = verified.signCount
     passkey.backupState = verified.backupState ?: passkey.backupState
     passkey.uvInitialized = verified.uvInitialized ?: passkey.uvInitialized

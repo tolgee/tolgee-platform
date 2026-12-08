@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.passkey
 
 import com.webauthn4j.data.client.Origin
 import io.tolgee.constants.Message
+import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
@@ -11,12 +12,19 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.JsonNode
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 class PasskeyLoginControllerTest : AbstractPasskeyTest() {
+  @Autowired
+  private lateinit var passkeyAuthenticationService: PasskeyAuthenticationService
+
   @Test
   fun `returns sign-in options not bound to any credential`() {
     performPost("/api/public/passkey/authentication-options", null).andIsOk.andAssertThatJson {
@@ -214,17 +222,20 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
   fun `disabled account is refused`() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
+    val signCount = storedPasskey().signCount
     userAccountService.disable(user.id, UserDisabledBy.ADMIN)
 
     performPost("/api/public/passkey/login", loginAssertion(authenticator))
       .andIsUnauthorized
       .andHasErrorMessage(Message.USER_ACCOUNT_DISABLED)
+    assertPasskeyUseNotRecorded(signCount)
   }
 
   @Test
   fun `managed account is refused`() {
     val authenticator = PasskeyTestAuthenticator()
     register(authenticator)
+    val signCount = storedPasskey().signCount
     executeInNewTransaction {
       userAccountService.get(user.id).let {
         it.accountType = UserAccount.AccountType.MANAGED
@@ -235,6 +246,39 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     performPost("/api/public/passkey/login", loginAssertion(authenticator))
       .andIsUnauthorized
       .andHasErrorMessage(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
+    assertPasskeyUseNotRecorded(signCount)
+  }
+
+  @Test
+  fun `disabled account is not revealed by an invalid assertion`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+    userAccountService.disable(user.id, UserDisabledBy.ADMIN)
+    authenticator.clientPlatform.origin = Origin("https://evil.example.com")
+
+    performPost("/api/public/passkey/login", loginAssertion(authenticator))
+      .andIsUnauthorized
+      .andHasErrorMessage(Message.INVALID_PASSKEY)
+  }
+
+  @Test
+  fun `overlapping sign-ins do not move the stored sign counter backward`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+    val signCount = storedPasskey().signCount
+    val earlier = assertionDto(loginAssertion(authenticator))
+    val later = assertionDto(loginAssertion(authenticator))
+
+    val laterSignIn =
+      executeInNewTransaction {
+        passkeyAuthenticationService.verifyLoginAssertion(earlier)
+        CompletableFuture
+          .runAsync { passkeyAuthenticationService.verifyLoginAssertion(later) }
+          .also { runCatching { it.get(1, TimeUnit.SECONDS) } }
+      }
+    laterSignIn.get(10, TimeUnit.SECONDS)
+
+    storedPasskey().signCount.assert.isEqualTo(signCount + 2)
   }
 
   @Test
@@ -269,6 +313,18 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     performPost("/api/public/passkey/login", mapOf("challengeId" to loginOptions()["challengeId"].asString()))
       .andIsBadRequest
   }
+
+  private fun storedPasskey() = passkeyRepository.findAllByUserAccountId(user.id).single()
+
+  private fun assertPasskeyUseNotRecorded(signCountBefore: Long) {
+    storedPasskey().let {
+      it.lastUsedAt.assert.isNull()
+      it.signCount.assert.isEqualTo(signCountBefore)
+    }
+  }
+
+  private fun assertionDto(assertion: Map<String, Any?>) =
+    mapper.convertValue(assertion, PasskeyAssertionDto::class.java)
 
   private fun login(assertion: Map<String, Any?>): String {
     val response: JsonNode =

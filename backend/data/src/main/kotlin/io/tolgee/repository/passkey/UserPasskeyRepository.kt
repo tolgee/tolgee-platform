@@ -1,8 +1,10 @@
 package io.tolgee.repository.passkey
 
 import io.tolgee.model.passkey.UserPasskey
+import jakarta.persistence.LockModeType
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -19,12 +21,14 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
     userAccountId: Long,
   ): UserPasskey?
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("from UserPasskey p where p.credentialId = :credentialId and p.userAccount.id = :userAccountId")
-  fun findByCredentialIdAndUserAccountId(
+  fun lockByCredentialIdAndUserAccountId(
     credentialId: ByteArray,
     userAccountId: Long,
   ): UserPasskey?
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
     """
     from UserPasskey p
@@ -32,7 +36,7 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
     where p.credentialId = :credentialId and ua.deletedAt is null
     """,
   )
-  fun findByCredentialIdOfActiveUser(credentialId: ByteArray): UserPasskey?
+  fun lockByCredentialIdOfActiveUser(credentialId: ByteArray): UserPasskey?
 
   @Query("select count(p) > 0 from UserPasskey p where p.credentialId = :credentialId")
   fun existsByCredentialId(credentialId: ByteArray): Boolean

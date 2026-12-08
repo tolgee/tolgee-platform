@@ -9,7 +9,6 @@ import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.payload.JwtAuthenticationResponse
 import io.tolgee.security.ratelimit.RateLimited
-import io.tolgee.service.security.UserCredentialsService
 import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.CrossOrigin
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController
 class PasskeyLoginController(
   private val tolgeeProperties: TolgeeProperties,
   private val passkeyAuthenticationService: PasskeyAuthenticationService,
-  private val userCredentialsService: UserCredentialsService,
   private val jwtService: JwtService,
 ) {
   @Operation(
@@ -50,7 +48,6 @@ class PasskeyLoginController(
   ): JwtAuthenticationResponse {
     checkNativeAuthenticationEnabled()
     val userAccount = passkeyAuthenticationService.verifyLoginAssertion(assertion)
-    userCredentialsService.checkCanSignInWithoutPassword(userAccount)
     return JwtAuthenticationResponse(jwtService.emitToken(userAccount.id, isSuper = true))
   }
 
