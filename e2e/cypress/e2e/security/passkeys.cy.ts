@@ -9,6 +9,7 @@ import {
   logout,
   requestPasswordReset,
 } from '../../common/apiCalls/common';
+import { getUserListItem } from '../../common/administration';
 import { assertSignedIn, loginViaForm } from '../../common/login';
 import { confirmHardMode, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
@@ -32,6 +33,7 @@ const USER = 'passkeys_user';
 
 const TOTP_USER = 'passkeys_totp_user';
 const UNVERIFIED_USER = 'passkeys_unverified_user';
+const ADMIN_USER = 'passkeys_admin_user';
 const EMAIL_USER = 'passkeys-reset@tolgee.test';
 const EMAIL_USER_NAME = 'Reset';
 const PASSWORD = 'admin';
@@ -329,6 +331,19 @@ describe('Passkeys', () => {
         gcy('global-user-menu-button').should('be.visible');
         reviewDialog.assertClosed();
       });
+    });
+
+    it('hides the passkeys section in an impersonated session', () => {
+      login(ADMIN_USER, PASSWORD);
+      cy.visit(`${HOST}/administration/users`);
+      getUserListItem(USER)
+        .findDcy('administration-user-debug-account')
+        .click();
+      gcy('administration-debug-customer-account-message').should('be.visible');
+
+      cy.visit(HOST + '/account/security');
+      gcy('mfa-enable-button').should('be.visible');
+      gcy('passkeys-settings').should('not.exist');
     });
 
     describe('with an unverified email', () => {

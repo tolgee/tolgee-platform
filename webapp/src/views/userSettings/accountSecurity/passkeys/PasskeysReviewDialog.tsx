@@ -10,7 +10,7 @@ import {
 import { T } from '@tolgee/react';
 
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import { useIsBeingImpersonated, useUser } from 'tg.globalContext/helpers';
+import { useUser } from 'tg.globalContext/helpers';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
@@ -19,9 +19,7 @@ import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecuri
 
 export const PasskeysReviewDialog = () => {
   const user = useUser();
-  const passkeysAvailable = usePasskeysAvailableForUser();
-  const isBeingImpersonated = useIsBeingImpersonated();
-  const canReview = passkeysAvailable && !isBeingImpersonated;
+  const canReview = usePasskeysAvailableForUser();
   const reviewRequired = Boolean(canReview && user?.passkeysReviewRequired);
   const [openForUserId, setOpenForUserId] = useState<number>();
 
