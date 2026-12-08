@@ -64,7 +64,7 @@ export type NotificationItemProps = {
 
 export const NotificationItem: React.FC<
   React.PropsWithChildren<NotificationItemProps>
-> = ({ notification, key, destinationUrl, icon, children }) => {
+> = ({ notification, key, destinationUrl, onClick, icon, children }) => {
   const timeDistance = useTimeDistance();
   const createdAt = notification?.updatedAt || notification?.createdAt || '';
   const originatingUser = notification?.originatingUser;
@@ -76,6 +76,7 @@ export const NotificationItem: React.FC<
       //@ts-ignore
       component={Link}
       to={destinationUrl}
+      onClick={onClick}
       data-cy="notifications-list-item"
     >
       <StyledAvatar>

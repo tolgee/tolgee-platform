@@ -29,9 +29,9 @@ describe('work notifications', () => {
     workNotificationsTestData.clean();
   });
 
-  it('shows number and reasons and opens the current work', () => {
-    cy.gcy('notifications-button').click();
-    workItem('TRANSLATIONS_TO_CHECK').within(() => {
+  it('shows number and reasons, opens the current work and ends on click', () => {
+    popup.open();
+    popup.getWorkItem('TRANSLATIONS_TO_CHECK').within(() => {
       cy.gcy('notifications-work-count').should(
         'have.attr',
         'data-cy-count',
@@ -47,10 +47,19 @@ describe('work notifications', () => {
       }).should('have.attr', 'data-cy-count', '1');
     });
 
-    workItem('TRANSLATIONS_TO_CHECK').click();
+    cy.intercept('PUT', '**/v2/notifications/*/close').as('close');
+    popup.getWorkItem('TRANSLATIONS_TO_CHECK').click();
 
     cy.location('search').should('contain', 'filters=');
     cy.gcy('translations-row').should('have.length', 1);
+
+    cy.wait('@close');
+    internalFetch('e2e-data/work-notifications/grow', {
+      method: 'POST',
+      body: { userId, projectId },
+    });
+    popup.open();
+    popup.getWorkItem('TRANSLATIONS_TO_CHECK').should('have.length', 2);
   });
 
   it('opens the counted new keys', () => {
