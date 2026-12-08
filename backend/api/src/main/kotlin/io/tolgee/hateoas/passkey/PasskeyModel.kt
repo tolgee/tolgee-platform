@@ -10,5 +10,4 @@ data class PasskeyModel(
   val name: String,
   val createdAt: Date?,
   val lastUsedAt: Date?,
-  val backedUp: Boolean,
 ) : RepresentationModel<PasskeyModel>()

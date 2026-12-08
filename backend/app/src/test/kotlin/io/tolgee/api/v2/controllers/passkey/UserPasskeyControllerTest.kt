@@ -55,7 +55,6 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
     val result = register(PasskeyTestAuthenticator(), name = "My laptop")
 
     result["name"].asString().assert.isEqualTo("My laptop")
-    result["backedUp"].assert.isNotNull
     result.has("accessToken").assert.isFalse()
     result.has("recoveryCodes").assert.isFalse()
     persistedUser().let {

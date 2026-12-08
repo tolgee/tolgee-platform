@@ -17,6 +17,5 @@ class PasskeyModelAssembler :
       name = entity.name,
       createdAt = entity.createdAt,
       lastUsedAt = entity.lastUsedAt,
-      backedUp = entity.backupState,
     )
 }

@@ -5586,7 +5586,6 @@ export interface components {
       options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
     };
     PasskeyModel: {
-      backedUp: boolean;
       /** Format: int64 */
       createdAt?: number;
       /** Format: int64 */
