@@ -462,6 +462,9 @@ export const actionsConfiguration: Partial<
         />
       );
     },
+    entities: {
+      GitRepositoryConnection: [],
+    },
   },
   GIT_REPOSITORY_CONNECT: {
     label(params) {

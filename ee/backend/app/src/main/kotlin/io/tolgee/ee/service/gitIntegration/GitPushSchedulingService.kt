@@ -26,17 +26,8 @@ class GitPushSchedulingService(
     val now = currentDateProvider.date
     branchMappingRepository.findAllByProjectId(projectId).forEach { mapping ->
       lockFresh(mapping)
-      mapping.pendingSince = mapping.pendingSince ?: now
       mapping.lastChangeAt = now
-      mapping.nextPushAt =
-        GitPushTiming.nextPushAt(
-          now = now,
-          schedule = mapping.connection.pushSchedule,
-          pendingSince = mapping.pendingSince,
-          lastPushedAt = mapping.lastPushedAt,
-          lastFailedAt = mapping.lastFailedAt,
-          failedAttempts = mapping.failedAttempts,
-        )
+      planWaiting(mapping)
       branchMappingRepository.save(mapping)
     }
   }
@@ -117,6 +108,11 @@ class GitPushSchedulingService(
         branchMappingRepository.save(mapping)
       }
     }
+  }
+
+  /** The row as it is stored now, locked for this transaction. */
+  fun findLocked(branchMappingId: Long): GitBranchMapping? {
+    return branchMappingRepository.findWithConnectionById(branchMappingId)?.also { lockFresh(it) }
   }
 
   /**
