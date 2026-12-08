@@ -26,7 +26,7 @@ class InMemoryGitProvider(
     val repository: String,
     val number: Int,
     val head: String,
-    val base: String,
+    var base: String,
     val title: String,
     var body: String,
     var open: Boolean = true,
@@ -52,6 +52,9 @@ class InMemoryGitProvider(
   var failOpenPullRequest: Throwable? = null
   var failUpdatePullRequestBody: Throwable? = null
 
+  /** Fails once, after the branch was moved all the same. */
+  var failAfterSetBranch: Throwable? = null
+
   /** The time a close or a merge gets. */
   var now: () -> Date = { Date() }
 
@@ -70,6 +73,7 @@ class InMemoryGitProvider(
     now = { Date() }
     failOpenPullRequest = null
     failUpdatePullRequestBody = null
+    failAfterSetBranch = null
     counter = 0
   }
 
@@ -239,6 +243,10 @@ class InMemoryGitProvider(
   ) {
     failIfAsked(repo)
     branches[key(repo.fullName, branch)] = sha
+    failAfterSetBranch?.let {
+      failAfterSetBranch = null
+      throw it
+    }
   }
 
   @Synchronized
