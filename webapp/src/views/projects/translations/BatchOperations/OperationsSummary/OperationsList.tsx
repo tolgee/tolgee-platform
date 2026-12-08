@@ -58,10 +58,14 @@ export const OperationsList = ({ data }: Props) => {
           </StyledCell>
           <StyledCell>{translateType(o.type)}</StyledCell>
           <StyledCell>
-            {t('batch_operation_progress', {
-              totalItems: o.totalItems,
-              progress: o.progress,
-            })}
+            {t(
+              'batch_operation_progress_plural',
+              '{totalItems, plural, one {{progress, number}/# item} other {{progress, number}/# items}}',
+              {
+                totalItems: o.totalItems,
+                progress: o.progress,
+              }
+            )}
           </StyledCell>
           <StyledCell>
             <BatchIndicator data={o} />

@@ -57,7 +57,11 @@ export function useQaIssueMessage(
       return t('qa_issue_newlines_too_few_sections', normalizedParams);
     case 'qa_special_char_missing':
       return normalizedParams?.characters
-        ? t('qa_issue_special_char_missing', normalizedParams)
+        ? t(
+            'qa_issue_special_char_missing_plural',
+            '{count, plural, one {Missing # special character from the source: {characters}} other {Missing # special characters from the source: {characters}}}',
+            normalizedParams
+          )
         : t('qa_issue_special_char_missing_no_params');
     case 'qa_special_char_added':
       return normalizedParams?.character
@@ -77,7 +81,11 @@ export function useQaIssueMessage(
         : t('qa_issue_url_replace_no_params');
     case 'qa_brackets_missing':
       return normalizedParams?.brackets
-        ? t('qa_issue_brackets_missing', normalizedParams)
+        ? t(
+            'qa_issue_brackets_missing_plural',
+            '{count, plural, one {Missing # bracket from the source: {brackets}} other {Missing # brackets from the source: {brackets}}}',
+            normalizedParams
+          )
         : t('qa_issue_brackets_missing_no_params');
     case 'qa_brackets_extra':
       return normalizedParams?.bracket
@@ -85,7 +93,11 @@ export function useQaIssueMessage(
         : t('qa_issue_brackets_extra_no_params');
     case 'qa_brackets_unclosed':
       return normalizedParams?.brackets
-        ? t('qa_issue_brackets_unclosed', normalizedParams)
+        ? t(
+            'qa_issue_brackets_unclosed_plural',
+            '{count, plural, one {# unclosed bracket: {brackets}} other {# unclosed brackets: {brackets}}}',
+            normalizedParams
+          )
         : t('qa_issue_brackets_unclosed_no_params');
     case 'qa_brackets_unmatched_close':
       return normalizedParams?.bracket
@@ -135,7 +147,11 @@ export function useQaIssueMessage(
         : t('qa_issue_grammar_error_no_params');
     case 'qa_key_length_limit_exceeded':
       return normalizedParams?.limit && normalizedParams?.count
-        ? t('qa_issue_key_length_limit_exceeded', normalizedParams)
+        ? t(
+            'qa_issue_key_length_limit_exceeded_plural',
+            '{limit, plural, one {Translation exceeds character limit ({count}/# character)} other {Translation exceeds character limit ({count}/# characters)}}',
+            normalizedParams
+          )
         : t('qa_issue_key_length_limit_exceeded_no_params');
     case 'qa_leading_spaces':
       return t('qa_issue_leading_spaces');

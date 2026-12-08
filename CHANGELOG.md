@@ -1,3 +1,38 @@
+## [3.254.2](https://github.com/tolgee/tolgee-platform/compare/v3.254.1...v3.254.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* open projects from the project list in a new tab on middle click ([#4138](https://github.com/tolgee/tolgee-platform/issues/4138)) ([7f8a879](https://github.com/tolgee/tolgee-platform/commit/7f8a8799ec9a356c393f1242f50ecacc25cd0c75))
+
+## [3.254.1](https://github.com/tolgee/tolgee-platform/compare/v3.254.0...v3.254.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* bump vite, cross-spawn and websocket-driver in webapp ([#4137](https://github.com/tolgee/tolgee-platform/issues/4137)) ([3485128](https://github.com/tolgee/tolgee-platform/commit/34851286b0cf15223d3c1d13219083d57939550c))
+
+# [3.254.0](https://github.com/tolgee/tolgee-platform/compare/v3.253.1...v3.254.0) (2026-12-07)
+
+
+### Features
+
+* make the rerun QA checks batch operation available to all users ([#4135](https://github.com/tolgee/tolgee-platform/issues/4135)) ([6a5d552](https://github.com/tolgee/tolgee-platform/commit/6a5d55272fd5f6eab7d94177b62ddf83430b226c)), closes [#3703](https://github.com/tolgee/tolgee-platform/issues/3703)
+
+## [3.253.1](https://github.com/tolgee/tolgee-platform/compare/v3.253.0...v3.253.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* use plurals for count-dependent texts ([#4116](https://github.com/tolgee/tolgee-platform/issues/4116)) ([1e52b11](https://github.com/tolgee/tolgee-platform/commit/1e52b119f413371de639fd0b1768b14072292880)), closes [tolgee/billing#360](https://github.com/tolgee/billing/issues/360)
+
+# [3.253.0](https://github.com/tolgee/tolgee-platform/compare/v3.252.1...v3.253.0) (2026-12-04)
+
+
+### Features
+
+* replace the community "Mark as shared" switch with an "I did it" button ([#4118](https://github.com/tolgee/tolgee-platform/issues/4118)) ([9417139](https://github.com/tolgee/tolgee-platform/commit/94171395584d3a75386b3b3404b979347e4c5b19))
+
 ## [3.252.1](https://github.com/tolgee/tolgee-platform/compare/v3.252.0...v3.252.1) (2026-12-03)
 
 

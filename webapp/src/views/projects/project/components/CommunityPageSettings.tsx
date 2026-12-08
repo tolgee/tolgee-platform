@@ -134,9 +134,8 @@ export const CommunityPageSettings = (props: {
         projectId={project.id}
         shared={values.communityShared}
         saving={communityPageLoadable.isLoading}
-        onSave={(communityShared) =>
-          saveCommunityPage({ communityShared }, closeEditor)
-        }
+        onDone={() => saveCommunityPage({ communityShared: true }, closeEditor)}
+        onClose={closeEditorUnlessSaving}
       />
     ),
   };
