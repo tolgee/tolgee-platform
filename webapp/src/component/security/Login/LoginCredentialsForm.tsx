@@ -51,6 +51,10 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
       c.auth.loginLoadable.isLoading || c.auth.redirectSsoUrlLoadable.isLoading
   );
 
+  const passkeySubmitting = useGlobalContext(
+    (c) => c.auth.passkeyLoginLoadable.isLoading
+  );
+
   const oAuthServices = useOAuthServices();
 
   const nativeEnabled = remoteConfig.nativeEnabled;
@@ -71,6 +75,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
   );
 
   function globalSsoLogin() {
+    passkey?.clearFailure();
     loginRedirectSso(remoteConfig.authMethods?.ssoGlobal.domain as string);
   }
 
@@ -91,6 +96,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
               <>
                 <LoadingButton
                   loading={isLoading}
+                  disabled={passkeySubmitting}
                   variant="contained"
                   color="primary"
                   type="submit"
@@ -159,6 +165,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                   <Button
                     component={Link}
                     to={LINKS.SSO_LOGIN.build()}
+                    disabled={passkeySubmitting}
                     size="medium"
                     endIcon={<Key02 />}
                     variant="outlined"
@@ -171,6 +178,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                 {!organizationsSsoEnabled && (
                   <LoadingButton
                     loading={isLoading}
+                    disabled={passkeySubmitting}
                     size="medium"
                     endIcon={<Key02 />}
                     variant="outlined"
@@ -191,6 +199,8 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                 <Button
                   component="a"
                   href={provider.authenticationUrl}
+                  disabled={passkeySubmitting}
+                  onClick={passkey?.clearFailure}
                   size="medium"
                   endIcon={provider.buttonIcon}
                   variant="outlined"

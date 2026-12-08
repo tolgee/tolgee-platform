@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from 'react-query';
 import { T } from '@tolgee/react';
 import { useHistory } from 'react-router-dom';
@@ -121,6 +121,7 @@ export const useAuthService = (
     []
   );
   const [userId, setUserId] = useState<number>();
+  const signInAttemptRef = useRef(0);
   const [passkeyPromptEvent, setPasskeyPromptEvent] =
     useState<PasskeyPromptEvent>();
   const [invitationCode, _setInvitationCode, getInvitationCode] =
@@ -278,6 +279,7 @@ export const useAuthService = (
 
   const actions = {
     async login(credentials: LoginRequest) {
+      const attempt = ++signInAttemptRef.current;
       const response = await loginLoadable.mutateAsync(
         {
           content: { 'application/json': credentials },
@@ -293,6 +295,7 @@ export const useAuthService = (
           },
         }
       );
+      if (attempt !== signInAttemptRef.current) return;
       const invitationAccepted = Boolean(getInvitationCode());
       await handleAfterLogin(response!);
       setPasskeyPromptEvent({
@@ -303,6 +306,7 @@ export const useAuthService = (
       });
     },
     async loginWithPasskey(request: PasskeyAssertion) {
+      const attempt = ++signInAttemptRef.current;
       const response = await passkeyLoginLoadable.mutateAsync(
         {
           content: { 'application/json': request },
@@ -315,6 +319,7 @@ export const useAuthService = (
           },
         }
       );
+      if (attempt !== signInAttemptRef.current) return;
       await handleAfterLogin(response!);
     },
     async loginWithOAuthCode(type: string, code: string, domain?: string) {
