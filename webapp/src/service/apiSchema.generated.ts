@@ -698,7 +698,7 @@ export interface paths {
     get: operations["previewGitPush"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push": {
-    /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. */
+    /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it. */
     post: operations["pushToGitBranch"];
   };
   "/v2/projects/{projectId}/glossaries": {
@@ -2460,7 +2460,8 @@ export interface components {
         | "QA_ISSUE_IGNORE"
         | "QA_ISSUE_UNIGNORE"
         | "GIT_REPOSITORY_CONNECT"
-        | "GIT_REPOSITORY_DISCONNECT";
+        | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_PULL_REQUEST_MERGED";
     };
     CommunityActivityStatsModel: {
       buckets: components["schemas"]["Bucket"][];
@@ -4285,8 +4286,15 @@ export interface components {
        * @description How many strings the pull request changes or adds, counted at the last push
        */
       pullRequestChanges: number;
+      /** Format: int64 */
+      pullRequestMergedAt?: number;
       /** Format: int32 */
       pullRequestNumber?: number;
+      /**
+       * @description What is known about the pull request. `PAUSED` means a person committed to its branch. Null when there is none, or when the last one was closed because nothing differed any more
+       * @enum {string}
+       */
+      pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
       pullRequestUrl?: string;
       /** @description Name of the Tolgee branch, or null for the project's default branch */
       tolgeeBranchName?: string;
@@ -6483,7 +6491,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -6597,7 +6605,8 @@ export interface components {
         | "QA_ISSUE_IGNORE"
         | "QA_ISSUE_UNIGNORE"
         | "GIT_REPOSITORY_CONNECT"
-        | "GIT_REPOSITORY_DISCONNECT";
+        | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_PULL_REQUEST_MERGED";
     };
     ProjectAiPromptCustomizationModel: {
       /**
@@ -8674,7 +8683,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -20430,13 +20439,16 @@ export interface operations {
       };
     };
   };
-  /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. */
+  /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it. */
   pushToGitBranch: {
     parameters: {
       path: {
         connectionId: number;
         branchMappingId: number;
         projectId: number;
+      };
+      query: {
+        confirmed?: "APPROVED" | "REPLACE_COMMITS";
       };
     };
     responses: {
