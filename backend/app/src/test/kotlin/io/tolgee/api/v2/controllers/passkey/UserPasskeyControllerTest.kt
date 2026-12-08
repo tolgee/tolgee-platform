@@ -80,11 +80,18 @@ class UserPasskeyControllerTest : AbstractPasskeyTest() {
         )
     }
 
+    val firstNotificationId = notificationUtil.newestInAppNotification().id
+    notificationUtil.init()
+
     register(PasskeyTestAuthenticator())
-    notificationUtil
-      .newestInAppNotification()
-      .type.assert
-      .isEqualTo(NotificationType.PASSKEY_ADDED)
+
+    notificationUtil.newestInAppNotification().let {
+      it.id.assert.isNotEqualTo(firstNotificationId)
+      it.type.assert.isEqualTo(NotificationType.PASSKEY_ADDED)
+    }
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      notificationUtil.newestEmailNotification().assert.contains("A new passkey has been added to your account.")
+    }
   }
 
   @Test
