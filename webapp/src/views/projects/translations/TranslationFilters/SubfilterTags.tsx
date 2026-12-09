@@ -19,9 +19,16 @@ type Props = {
   projectId: number;
   value: FiltersInternal;
   actions: FilterActions;
+  /** Leaves out "Without tags", for a filter that can only name tags. */
+  onlyTags?: boolean;
 };
 
-export const SubfilterTags = ({ value, actions, projectId }: Props) => {
+export const SubfilterTags = ({
+  value,
+  actions,
+  projectId,
+  onlyTags,
+}: Props) => {
   const [search, setSearch] = useState('');
   const [totalItems, setTotalItems] = useState<number | undefined>(undefined);
   const [searchDebounced] = useDebounce(search, 500);
@@ -164,17 +171,19 @@ export const SubfilterTags = ({ value, actions, projectId }: Props) => {
                 )}
                 onGetMoreData={handleFetchMore}
               />
-              <Divider sx={{ my: 1 }} />
+              {!onlyTags && <Divider sx={{ my: 1 }} />}
             </Box>
           )}
-          <FilterItem
-            data-cy-id="without-tags"
-            label={t('translations_filters_tags_without_tags')}
-            selected={Boolean(value.filterTag?.includes(''))}
-            excluded={Boolean(value.filterNoTag?.includes(''))}
-            onClick={() => handleToggleTag('')}
-            onExclude={() => handleExcludeTag('')}
-          />
+          {!onlyTags && (
+            <FilterItem
+              data-cy-id="without-tags"
+              label={t('translations_filters_tags_without_tags')}
+              selected={Boolean(value.filterTag?.includes(''))}
+              excluded={Boolean(value.filterNoTag?.includes(''))}
+              onClick={() => handleToggleTag('')}
+              onExclude={() => handleExcludeTag('')}
+            />
+          )}
         </Menu>
       )}
     </>

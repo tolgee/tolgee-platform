@@ -40,7 +40,9 @@ describe('AI review rule dialog', () => {
     const dialog = openCreateDialog(branchingProjectId);
     dialog.getNameInput().type('Branch rule');
 
-    gcy('ai-review-rule-form-keys-filter-select').click();
+    gcy('ai-review-rule-form-keys-filter')
+      .findDcy('keys-filter-select')
+      .click();
     gcyAdvanced({ value: 'submenu-item', id: 'tags' }).click();
     gcy('filter-item').contains('ui').click();
     cy.get('body').type('{esc}');
@@ -134,7 +136,9 @@ describe('AI review rule dialog', () => {
 
   it('branch fields are hidden when branching is off', () => {
     openCreateDialog(projectId);
-    gcy('ai-review-rule-form-keys-filter-select').should('exist');
+    gcy('ai-review-rule-form-keys-filter')
+      .findDcy('keys-filter-select')
+      .should('exist');
     gcy('ai-review-rule-form-branch-in').should('not.exist');
     gcy('ai-review-rule-form-branch-not-in').should('not.exist');
   });
