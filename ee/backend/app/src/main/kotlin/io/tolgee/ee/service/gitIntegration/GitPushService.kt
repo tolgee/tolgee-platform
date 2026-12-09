@@ -29,6 +29,7 @@ import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
+import java.time.Duration
 import java.util.Date
 
 @Service
@@ -56,6 +57,16 @@ class GitPushService(
     lockingProvider.withLocking(lockName(branchMappingId)) { pushLocked(branchMappingId, confirmed, byHand = true) }
     return executeInNewTransaction(transactionManager, readOnly = true) {
       findFresh(branchMappingId) ?: throw NotFoundException()
+    }
+  }
+
+  /**
+   * Asks the provider about every open pull request of the project now, not when its check is due.
+   * A branch that is being pushed or checked is left out: that run asks the provider itself.
+   */
+  fun checkPullRequests(projectId: Long) {
+    branchMappingRepository.findCheckedIdsByProjectId(projectId).forEach { id ->
+      lockingProvider.tryWithLocking(lockName(id), waitTime = Duration.ZERO) { tracker.checkLocked(id) }
     }
   }
 
