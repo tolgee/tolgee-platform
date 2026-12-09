@@ -360,6 +360,29 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `lists the files of a commit, without the folders`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/git/trees/abc", mapOf("recursive" to "1"))
+      .andRespond(
+        json(
+          """{"truncated":false,"tree":[{"path":"i18n","type":"tree"},{"path":"i18n/en.json","type":"blob"},
+            {"path":"README.md","type":"blob"}]}""",
+        ),
+      )
+
+    assertThat(provider.listFiles(repo, "abc")).isEqualTo(GitFileList(listOf("i18n/en.json", "README.md"), false))
+  }
+
+  @Test
+  fun `tells when GitHub cut the list of files`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/git/trees/abc", mapOf("recursive" to "1"))
+      .andRespond(json("""{"truncated":true,"tree":[{"path":"a.json","type":"blob"}]}"""))
+
+    assertThat(provider.listFiles(repo, "abc").truncated).isTrue()
+  }
+
+  @Test
   fun `deletes a branch and takes a missing one as done`() {
     expectInstallationToken()
     expect(
