@@ -6,8 +6,8 @@ import { useFormikContext } from 'formik';
 
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { KeysFilterField } from 'tg.component/KeysFilterField';
+import { LanguagesFilterField } from 'tg.component/LanguagesFilterField';
 import { components } from 'tg.service/apiSchema.generated';
-import { LanguageSelector } from 'tg.views/projects/export/components/LanguageSelector';
 import { StateSelector } from 'tg.views/projects/export/components/StateSelector';
 
 const StyledHeader = styled('div')`
@@ -28,7 +28,9 @@ const StyledFields = styled('div')`
   margin-top: ${({ theme }) => theme.spacing(0.5)};
 `;
 
-const StyledKeysFilter = styled('div')`
+const StyledLabelledField = styled('div')`
+  min-width: 0;
+
   & > div {
     gap: 0;
   }
@@ -42,10 +44,11 @@ type Props = {
   languages: components['schemas']['LanguageModel'][];
 };
 
-/** Uses the export form's fields `languages` and `states`, and `tagsIn` and `tagsNotIn` for the keys filter. */
+/** Uses the export form's field `states`, `languages` as tags, and `tagsIn` and `tagsNotIn` for the keys filter. */
 export const GitAdvancedSettings = ({ languages }: Props) => {
   const { t } = useTranslate();
   const { values, setFieldValue } = useFormikContext<{
+    languages: string[];
     tagsIn: string[];
     tagsNotIn: string[];
   }>();
@@ -73,9 +76,17 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
       </StyledHeader>
       {open && (
         <StyledFields>
-          <LanguageSelector languages={languages} />
+          <StyledLabelledField>
+            <LanguagesFilterField
+              label={t('export_translations_languages_label')}
+              languages={languages}
+              value={values.languages}
+              onChange={(tags) => setFieldValue('languages', tags)}
+              dataCy="git-connect-languages"
+            />
+          </StyledLabelledField>
           <StateSelector />
-          <StyledKeysFilter>
+          <StyledLabelledField>
             <KeysFilterField
               label={t('git_connect_filter_keys', 'Filter keys')}
               value={{
@@ -92,7 +103,7 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
               onlyTags
               dataCy="git-connect-keys-filter"
             />
-          </StyledKeysFilter>
+          </StyledLabelledField>
           <TextField
             name="commitMessage"
             label={t('git_connect_commit_message', 'Commit message/PR title')}

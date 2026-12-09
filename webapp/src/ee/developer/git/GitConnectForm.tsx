@@ -227,7 +227,7 @@ export const GitConnectForm = ({
         save(values, () => actions.setSubmitting(false))
       }
     >
-      {({ handleSubmit }) => (
+      {({ handleSubmit, values }) => (
         <>
           <StyledContent>
             <Fields
@@ -267,7 +267,7 @@ export const GitConnectForm = ({
               color="primary"
               variant="contained"
               loading={createMutation.isLoading || updateMutation.isLoading}
-              disabled={!files.ready}
+              disabled={!files.ready || values.languages.length === 0}
               data-cy="git-connect-save"
             >
               {connection
