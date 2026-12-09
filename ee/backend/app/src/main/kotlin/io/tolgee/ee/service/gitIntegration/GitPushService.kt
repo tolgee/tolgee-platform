@@ -542,17 +542,25 @@ class GitPushService(
   companion object {
     fun lockName(branchMappingId: Long): String = "git_push_$branchMappingId"
 
+    /** The first connection of a repository keeps the name without a number. */
     fun pushBranchName(
       projectId: Long,
       gitBranch: String,
-    ): String = "tolgee/$projectId/$gitBranch"
+      headNumber: Int = 0,
+    ): String {
+      if (headNumber == 0) return "tolgee/$projectId/$gitBranch"
+      return "tolgee/$projectId-$headNumber/$gitBranch"
+    }
 
-    fun pushBranchName(mapping: GitBranchMapping) = pushBranchName(mapping.connection.project.id, mapping.gitBranch)
+    fun pushBranchName(mapping: GitBranchMapping): String {
+      val connection = mapping.connection
+      return pushBranchName(connection.project.id, mapping.gitBranch, connection.headNumber)
+    }
 
     fun repoOf(connection: GitRepositoryConnection) =
       GitRepositoryRef(connection.installationId, connection.repositoryFullName)
 
-    private val PUSH_BRANCH = Regex("tolgee/\\d+/.+")
+    private val PUSH_BRANCH = Regex("tolgee/\\d+(-\\d+)?/.+")
 
     /**
      * The folder named in the path template, with a trailing slash. A language tag or a namespace

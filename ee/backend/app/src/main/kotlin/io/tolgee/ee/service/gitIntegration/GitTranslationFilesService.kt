@@ -159,6 +159,15 @@ class GitTranslationFilesService(
     return GitTranslationFilesFinder.baseFiles(template, project, connection.format.extension)
   }
 
+  /** Every file a push writes for the pattern. */
+  fun writtenFiles(
+    projectId: Long,
+    template: String,
+    format: ExportFormat,
+  ): Set<String> {
+    return GitTranslationFilesFinder.baseFiles(template, projectFacts(projectId), format.extension).keys
+  }
+
   private fun projectFacts(projectId: Long): GitFilesProject {
     val languages = languageService.getProjectLanguages(projectId)
     val namespaces = namespaceService.getAllWithActiveKeysInProject(projectId).map { it.name }

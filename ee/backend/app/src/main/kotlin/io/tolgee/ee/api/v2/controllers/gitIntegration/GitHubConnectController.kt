@@ -9,6 +9,7 @@ import io.tolgee.ee.service.gitIntegration.GitTranslationFilesService
 import io.tolgee.formats.ExportFormat
 import io.tolgee.hateoas.ee.gitIntegration.GitAvailableRepositoryModel
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchModel
+import io.tolgee.hateoas.ee.gitIntegration.GitInstallationRequestModel
 import io.tolgee.hateoas.ee.gitIntegration.GitPathCheckModel
 import io.tolgee.hateoas.ee.gitIntegration.GitPathSuggestionModel
 import io.tolgee.hateoas.ee.gitIntegration.GitTranslationFilesModel
@@ -74,6 +75,25 @@ class GitHubConnectController(
     dto: GitHubReturnRequest,
   ) {
     gitHubConnectService.handleReturn(projectHolder.project.id, dto.code, dto.state)
+  }
+
+  @PostMapping("/installation-request")
+  @Operation(
+    summary = "Remember that an owner on GitHub was asked to approve the app",
+    description = "Called after GitHub returns from a member's request. The organization then shows that it waits.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun storeGitHubInstallationRequest() {
+    gitHubConnectService.storeInstallationRequest(projectHolder.project.id)
+  }
+
+  @GetMapping("/installation-request")
+  @Operation(summary = "Tell whether the organization waits for an owner on GitHub to approve the app")
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun getGitHubInstallationRequest(): GitInstallationRequestModel {
+    return GitInstallationRequestModel(gitHubConnectService.isWaitingForInstallation(projectHolder.project.id))
   }
 
   @GetMapping("/repositories")

@@ -83,6 +83,9 @@ class Organization(
   @OneToMany(mappedBy = "organization", fetch = FetchType.LAZY, orphanRemoval = true)
   var gitAvailableRepositories: MutableList<GitAvailableRepository> = mutableListOf()
 
+  /** When a member last asked an owner on GitHub to approve the app. GitHub does not say for which account. */
+  var gitInstallationRequestedAt: Date? = null
+
   @Transient
   override var disableActivityLogging: Boolean = false
 }

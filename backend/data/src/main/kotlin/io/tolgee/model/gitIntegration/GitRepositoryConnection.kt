@@ -42,6 +42,13 @@ class GitRepositoryConnection(
 
   var repositoryId: Long = 0
 
+  /**
+   * Tells the connections of one repository in a project apart, so each has a Tolgee branch of
+   * its own. The first one has 0.
+   */
+  @ColumnDefault("0")
+  var headNumber: Int = 0
+
   @ActivityLoggedProp
   @ActivityDescribingProp
   var repositoryFullName: String = ""
