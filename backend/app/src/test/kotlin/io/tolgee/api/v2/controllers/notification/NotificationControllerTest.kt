@@ -1,17 +1,25 @@
 package io.tolgee.api.v2.controllers.notification
 
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
+import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
 import io.tolgee.development.testDataBuilder.data.NotificationsTestData
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.dtos.request.notification.NotificationsMarkSeenRequest
+import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.node
+import io.tolgee.model.enums.TranslationCommentState
+import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.repository.notification.NotificationRepository
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.work.WorkNotificationWriter
 import io.tolgee.service.notification.work.WorkRun
 import io.tolgee.testing.AuthorizedControllerTest
+import io.tolgee.util.executeInNewTransaction
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -31,6 +39,9 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var workNotificationWriter: WorkNotificationWriter
 
+  @Autowired
+  lateinit var notificationSettingsService: NotificationSettingsService
+
   private var savedRoot: TestDataBuilder? = null
 
   @AfterEach
@@ -38,6 +49,37 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     clearForcedDate()
     savedRoot?.let { testDataService.cleanTestData(it) }
     savedRoot = null
+  }
+
+  @Test
+  fun `a comment notification carries the comment and links to its thread`() {
+    val testData = CommentMentionsTestData()
+    save(testData.root)
+    val tom = testData.tom.self
+    executeInNewTransaction {
+      notificationSettingsService.save(tom, NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, false)
+      val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+      translationCommentService.create(
+        TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
+        translation,
+        testData.user,
+      )
+    }
+    loginAsUser(tom.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0]") {
+        node("type").isEqualTo("COMMENT_MENTION")
+        node("originatingUser.name").isEqualTo("Anna Owner")
+        node("linkedComment.keyName").isEqualTo("greeting")
+        node("linkedComment.languageTag").isEqualTo("en")
+        node("linkedComment.mentionedUsers[0].name").isEqualTo("Tom Novak")
+        node("link").isEqualTo(
+          "/projects/${testData.project.id}/translations/single" +
+            "?id=${testData.greeting.self.id}&languages=en&comments=en",
+        )
+      }
+    }
   }
 
   @Test

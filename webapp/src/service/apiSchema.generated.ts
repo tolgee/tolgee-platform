@@ -5044,6 +5044,17 @@ export interface components {
       /** Format: int64 */
       untranslatedWordCount: number;
     };
+    LinkedCommentModel: {
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      keyId: number;
+      keyName: string;
+      keyNamespace?: string;
+      languageTag: string;
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
+      text: string;
+    };
     LlmProviderModel: {
       apiKey?: string;
       apiUrl?: string;
@@ -5198,6 +5209,7 @@ export interface components {
       /** Format: int64 */
       id: number;
       link?: string;
+      linkedComment?: components["schemas"]["LinkedCommentModel"];
       linkedTask?: components["schemas"]["TaskModel"];
       /** Format: int32 */
       number: number;
@@ -5215,7 +5227,9 @@ export interface components {
         | "PASSWORD_CHANGED"
         | "NEW_KEYS"
         | "TRANSLATIONS_TO_CHECK"
-        | "SUGGESTIONS";
+        | "SUGGESTIONS"
+        | "COMMENT_MENTION"
+        | "COMMENT_REPLY";
       /** Format: int64 */
       updatedAt?: number;
     };
@@ -5246,6 +5260,7 @@ export interface components {
       comments: components["schemas"]["NotificationSettingGroupModel"];
       /** @description True when any switch, project setting or the summary frequency differs from the defaults */
       customized: boolean;
+      mentions: components["schemas"]["NotificationSettingGroupModel"];
       newKeys: components["schemas"]["NotificationSettingGroupModel"];
       suggestions: components["schemas"]["NotificationSettingGroupModel"];
       /** @enum {string} */
@@ -5274,6 +5289,7 @@ export interface components {
         | "NEW_KEYS"
         | "TRANSLATIONS_TO_CHECK"
         | "SUGGESTIONS"
+        | "MENTIONS"
         | "COMMENTS";
     };
     NotificationSummaryRequest: {

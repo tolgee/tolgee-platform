@@ -16,6 +16,8 @@ enum class NotificationType(
   NEW_KEYS(NotificationTypeGroup.NEW_KEYS),
   TRANSLATIONS_TO_CHECK(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
   SUGGESTIONS(NotificationTypeGroup.SUGGESTIONS),
+  COMMENT_MENTION(NotificationTypeGroup.MENTIONS),
+  COMMENT_REPLY(NotificationTypeGroup.COMMENTS),
   ;
 
   companion object {

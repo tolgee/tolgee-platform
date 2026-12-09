@@ -6991,4 +6991,21 @@
             <column name="next_summary_at" type="TIMESTAMP"/>
         </addColumn>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-linked-comment">
+        <addColumn tableName="notification">
+            <column name="linked_comment_id" type="BIGINT"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="notification" baseColumnNames="linked_comment_id"
+                                 constraintName="notification_linked_comment_fk"
+                                 referencedTableName="translation_comment" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="notification" indexName="notification_linked_comment_id">
+            <column name="linked_comment_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="organization-role-organization-id-index">
+        <createIndex tableName="organization_role" indexName="organization_role_organization_id">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

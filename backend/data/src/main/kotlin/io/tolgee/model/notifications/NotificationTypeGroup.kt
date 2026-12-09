@@ -6,5 +6,6 @@ enum class NotificationTypeGroup {
   NEW_KEYS,
   TRANSLATIONS_TO_CHECK,
   SUGGESTIONS,
+  MENTIONS,
   COMMENTS,
 }

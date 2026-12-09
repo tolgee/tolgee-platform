@@ -11,6 +11,7 @@ data class NotificationSettingModel(
   var newKeys: NotificationSettingGroupModel,
   var translationsToCheck: NotificationSettingGroupModel,
   var suggestions: NotificationSettingGroupModel,
+  var mentions: NotificationSettingGroupModel,
   var comments: NotificationSettingGroupModel,
   var summaryFrequency: SummaryFrequency = SummaryFrequency.DEFAULT,
   @Schema(description = "True when any switch, project setting or the summary frequency differs from the defaults")

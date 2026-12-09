@@ -53,12 +53,21 @@ export const useNotificationKinds = (): NotificationKind[] => {
       ),
     },
     {
+      group: 'MENTIONS',
+      settingsKey: 'mentions',
+      label: t('settings_notifications_mentions', 'Mentions'),
+      description: t(
+        'settings_notifications_mentions_description',
+        'Someone mentioned you in a comment'
+      ),
+    },
+    {
       group: 'COMMENTS',
       settingsKey: 'comments',
       label: t('settings_notifications_comments', 'Comments'),
       description: t(
         'settings_notifications_comments_description',
-        'Mentions, and replies in threads you wrote or were mentioned in'
+        'Replies in threads you wrote or were mentioned in'
       ),
     },
   ];

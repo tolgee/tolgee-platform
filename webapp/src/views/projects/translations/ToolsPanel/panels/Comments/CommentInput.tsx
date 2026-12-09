@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   IconButton,
   MenuItem,
@@ -38,6 +38,7 @@ type Props = {
   onKeyDown: (e: React.KeyboardEvent) => void;
   onSubmit: () => void;
   submitDisabled: boolean;
+  autoFocus?: boolean;
 };
 
 export const CommentInput = ({
@@ -47,6 +48,7 @@ export const CommentInput = ({
   onKeyDown,
   onSubmit,
   submitDisabled,
+  autoFocus,
 }: Props) => {
   const project = useProject();
   const getUserName = useUserName();
@@ -55,6 +57,12 @@ export const CommentInput = ({
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (autoFocus) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus]);
 
   const query = MENTION_QUERY.exec(value.slice(0, caret))?.[1];
   const searching = query !== undefined && !dismissed;

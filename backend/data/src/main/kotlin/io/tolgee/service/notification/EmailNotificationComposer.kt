@@ -37,5 +37,9 @@ class EmailNotificationComposer(
       NotificationType.TRANSLATIONS_TO_CHECK,
       NotificationType.SUGGESTIONS,
       -> throw IllegalStateException("Work notifications are emailed only in the summary")
+
+      NotificationType.COMMENT_MENTION,
+      NotificationType.COMMENT_REPLY,
+      -> throw IllegalStateException("Comment emails use their own template, see CommentEmailSender")
     }.composeEmail(notification)
 }
