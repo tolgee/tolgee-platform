@@ -55,6 +55,19 @@ class TestClockFlagTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `admin uses the notification test buttons`() {
+    loginAsUser(testData.admin)
+    performAuthPost("/internal/notifications/end-current/${testData.user.id}", null).andIsOk
+    performAuthPost("/internal/notifications/next-summary/${testData.user.id}", null).andIsOk
+  }
+
+  @Test
+  fun `regular user cannot use the notification test buttons`() {
+    loginAsUser(testData.user)
+    performAuthPost("/internal/notifications/end-current/${testData.user.id}", null).andIsForbidden
+  }
+
+  @Test
   fun `other internal endpoints stay denied`() {
     loginAsUser(testData.admin)
     performAuthPost("/internal/sql/execute", "select 1").andIsForbidden
