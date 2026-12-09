@@ -526,41 +526,11 @@ export class Validation {
     url: Yup.string().required().max(255),
   });
 
-  static readonly GIT_CONNECT_FORM = (t: TranslateFunction) =>
-    Yup.object().shape({
-      repositoryId: Yup.number().required(),
-      gitBranch: Yup.string().required().max(255),
-      fileStructureTemplate: Yup.string()
-        .required(
-          t(
-            'git_connect_path_empty',
-            'Enter the path to the translation files.'
-          )
-        )
-        .max(255)
-        .test(
-          'git-path-language',
-          t(
-            'git_connect_path_needs_language',
-            'The path needs {placeholder} where the language goes.',
-            { placeholder: '{languageTag}' }
-          ),
-          (value) => !!value && value.includes('{languageTag}')
-        )
-        .test(
-          'git-path-inside',
-          t(
-            'git_connect_path_outside',
-            'The path must stay inside the repository.'
-          ),
-          (value) =>
-            !!value &&
-            !value.startsWith('/') &&
-            !value.includes('\\') &&
-            !value.split('/').includes('..')
-        ),
-      commitMessage: Yup.string().required().max(200),
-    });
+  static readonly GIT_CONNECT_FORM = Yup.object().shape({
+    repositoryId: Yup.number().required(),
+    gitBranch: Yup.string().required().max(255),
+    commitMessage: Yup.string().required().max(200),
+  });
 
   static readonly NEW_KEY_FORM = (t: TranslateFunction) =>
     Yup.object().shape({

@@ -682,6 +682,17 @@ export interface paths {
   "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches": {
     get: operations["listGitHubBranches"];
   };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-check": {
+    /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+    get: operations["checkGitHubPath"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-suggestions": {
+    get: operations["suggestGitHubPaths"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files": {
+    /** Looks through the files of the branch for places that hold one file per language. */
+    get: operations["findGitHubTranslationFiles"];
+  };
   "/v2/projects/{projectId}/git-integration/github/return": {
     /** Adds the repositories the user can push to on GitHub to the list of repositories available in the organization. */
     post: operations["handleGitHubReturn"];
@@ -4313,6 +4324,75 @@ export interface components {
       code: string;
       state: string;
     };
+    GitPathCheckModel: {
+      /**
+       * @description Name of a found file, or of a file the first push creates
+       * @example en.json
+       */
+      exampleFileName?: string;
+      /**
+       * @description The format the found files seem to be in
+       * @enum {string}
+       */
+      format?:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /**
+       * Format: int32
+       * @description How many files a push writes are in the repository already
+       */
+      foundFiles: number;
+      /**
+       * Format: int32
+       * @description How many files the first push creates
+       */
+      newFiles: number;
+      /**
+       * @description Name of a file there that a push does not write
+       * @example en-US.json
+       */
+      otherFileName?: string;
+      /** @enum {string} */
+      status:
+        | "FOUND"
+        | "NEW"
+        | "OTHER_NAMES"
+        | "EMPTY"
+        | "NO_LANGUAGE"
+        | "AMBIGUOUS"
+        | "NEEDS_NAMESPACE"
+        | "WRONG_EXTENSION"
+        | "INVALID"
+        | "CANNOT_LIST";
+      structureDelimiter?: string;
+    };
+    GitPathSuggestionModel: {
+      folder: boolean;
+      /**
+       * Format: int32
+       * @description For a file: how many languages have a file of the same kind next to it
+       */
+      languageCount: number;
+      /** @example i18n/en.json */
+      path: string;
+    };
     /** @description The files a push would change right now, compared with the open pull request when there is one, otherwise with the target branch */
     GitPreviewFileModel: {
       /** Format: int32 */
@@ -4372,8 +4452,6 @@ export interface components {
     GitRepositoryConnectionRequest: {
       /** @description Message of the commits, also used as the title of the pull request. */
       commitMessage: string;
-      /** @description Where the translation files are in the repository. Uses the placeholders of the export file structure template, for example `i18n/{languageTag}.json`. */
-      fileStructureTemplate: string;
       /** @enum {string} */
       format:
         | "JSON"
@@ -4397,6 +4475,8 @@ export interface components {
         | "APPLE_SDK";
       /** @description The Git branch translations are pushed to. */
       gitBranch: string;
+      /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
+      path: string;
       /**
        * @description When Tolgee pushes changes by itself.
        * @enum {string}
@@ -4407,6 +4487,59 @@ export interface components {
        * @description Id of the repository at the Git provider. It has to be in the organization's list of available repositories.
        */
       repositoryId: number;
+      structureDelimiter?: string;
+    };
+    GitTranslationFilesModel: {
+      /**
+       * @description The path to start with when no place was found
+       * @example i18n/en.json
+       */
+      defaultPath: string;
+      /** @description False when the files of the repository could not be listed, so nothing was looked for */
+      listed: boolean;
+      /** @description The places that hold translation files, best match first */
+      places: components["schemas"]["GitTranslationFilesPlaceModel"][];
+    };
+    /** @description The places that hold translation files, best match first */
+    GitTranslationFilesPlaceModel: {
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /**
+       * Format: int32
+       * @description How many files a push writes are in the repository already
+       */
+      foundFiles: number;
+      /** @description Tags of the project languages that have a file there */
+      languages: string[];
+      /**
+       * Format: int32
+       * @description How many files the first push creates
+       */
+      newFiles: number;
+      /**
+       * @description One file of the place that is in the repository
+       * @example i18n/en.json
+       */
+      path: string;
       structureDelimiter?: string;
     };
     GitUrlModel: {
@@ -20161,6 +20294,183 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["GitBranchModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+  checkGitHubPath: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+        path: string;
+        format:
+          | "JSON"
+          | "JSON_TOLGEE"
+          | "XLIFF"
+          | "PO"
+          | "APPLE_STRINGS_STRINGSDICT"
+          | "APPLE_XLIFF"
+          | "ANDROID_XML"
+          | "COMPOSE_XML"
+          | "FLUTTER_ARB"
+          | "PROPERTIES"
+          | "YAML_RUBY"
+          | "YAML"
+          | "JSON_I18NEXT"
+          | "CSV"
+          | "RESX_ICU"
+          | "XLSX"
+          | "APPLE_XCSTRINGS"
+          | "ANDROID_SDK"
+          | "APPLE_SDK";
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathCheckModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  suggestGitHubPaths: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+        path: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathSuggestionModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Looks through the files of the branch for places that hold one file per language. */
+  findGitHubTranslationFiles: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitTranslationFilesModel"];
         };
       };
       /** Bad Request */

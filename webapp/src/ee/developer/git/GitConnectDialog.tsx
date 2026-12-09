@@ -21,13 +21,14 @@ import { Select } from 'tg.component/common/form/fields/Select';
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { LabelHint } from 'tg.component/common/LabelHint';
-import { StyledInputLabel } from 'tg.component/common/TextField';
 import { GitHub } from 'tg.component/CustomIcons';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+
+import { GitTranslationFiles } from 'tg.ee.module/developer/git/GitTranslationFiles';
 
 import { useGoToGitHub } from './gitConnect';
 import { GIT_FORMATS } from './gitFormats';
@@ -42,7 +43,7 @@ type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 type Values = {
   repositoryId: number | '';
   gitBranch: string;
-  fileStructureTemplate: string;
+  path: string;
   format: string;
   pushSchedule: GitPushSchedule;
   commitMessage: string;
@@ -96,17 +97,6 @@ const StyledWide = styled('div')`
   display: grid;
 `;
 
-const StyledFiles = styled('div')`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: ${({ theme }) => theme.spacing(0, 3)};
-  padding: ${({ theme }) => theme.spacing(1.25, 1.75, 0.5)};
-  border: 1px solid ${({ theme }) => theme.palette.divider};
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  background: ${({ theme }) => theme.palette.emphasis[50]};
-`;
-
 const StyledHelp = styled('div')`
   ${({ theme }) => theme.typography.caption};
   color: ${({ theme }) => theme.palette.text.secondary};
@@ -130,6 +120,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
   const messaging = useMessage();
+  const [filesReady, setFilesReady] = useState(false);
 
   const repositoriesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-integration/github/repositories',
@@ -162,12 +153,12 @@ export const GitConnectDialog = ({ onClose }: Props) => {
           initialValues={{
             repositoryId: first.id,
             gitBranch: first.defaultBranch,
-            fileStructureTemplate: '',
+            path: '',
             format: 'generic_structured_json',
             pushSchedule: 'QUIET',
             commitMessage: 'i18n: update translations',
           }}
-          validationSchema={Validation.GIT_CONNECT_FORM(t)}
+          validationSchema={Validation.GIT_CONNECT_FORM}
           validateOnBlur={false}
           onSubmit={(values, actions) => {
             const format = GIT_FORMATS.find((f) => f.id === values.format)!;
@@ -178,7 +169,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
                   'application/json': {
                     repositoryId: Number(values.repositoryId),
                     gitBranch: values.gitBranch,
-                    fileStructureTemplate: values.fileStructureTemplate,
+                    path: values.path,
                     commitMessage: values.commitMessage,
                     pushSchedule: values.pushSchedule,
                     format: format.format,
@@ -206,7 +197,10 @@ export const GitConnectDialog = ({ onClose }: Props) => {
           {({ handleSubmit }) => (
             <>
               <StyledFormContent>
-                <ConnectFields repositories={repositories} />
+                <ConnectFields
+                  repositories={repositories}
+                  onFilesReadyChange={setFilesReady}
+                />
               </StyledFormContent>
               <DialogActions>
                 <Button onClick={onClose} data-cy="git-connect-cancel">
@@ -217,6 +211,7 @@ export const GitConnectDialog = ({ onClose }: Props) => {
                   color="primary"
                   variant="contained"
                   loading={createMutation.isLoading}
+                  disabled={!filesReady}
                   data-cy="git-connect-save"
                 >
                   {t('git_connect_save', 'Connect')}
@@ -273,8 +268,10 @@ const ProviderStep = ({ onClose }: Props) => {
 
 const ConnectFields = ({
   repositories,
+  onFilesReadyChange,
 }: {
   repositories: RepositoryModel[];
+  onFilesReadyChange: (ready: boolean) => void;
 }) => {
   const { t } = useTranslate();
   const project = useProject();
@@ -324,6 +321,7 @@ const ConnectFields = ({
               key={repository.id}
               value={repository.id}
               data-cy="git-connect-repository-item"
+              data-cy-repository={repository.fullName}
             >
               {repository.fullName}
             </MenuItem>
@@ -378,34 +376,14 @@ const ConnectFields = ({
       </Box>
 
       <StyledWide>
-        <StyledInputLabel>
-          {t('git_connect_files', 'Translation files')}
-        </StyledInputLabel>
-        <StyledFiles>
-          <TextField
-            name="fileStructureTemplate"
-            label={t('git_connect_path', 'Path')}
-            placeholder={t('git_connect_path_placeholder', 'e.g. {example}', {
-              example: 'i18n/{languageTag}.json',
-            })}
-            data-cy="git-connect-path"
+        {values.repositoryId !== '' && (
+          <GitTranslationFiles
+            key={`${values.repositoryId}:${values.gitBranch}`}
+            repositoryId={values.repositoryId}
+            branch={values.gitBranch}
+            onReadyChange={onFilesReadyChange}
           />
-          <Select
-            name="format"
-            label={t('git_connect_format', 'Format')}
-            data-cy="git-connect-format-select"
-          >
-            {GIT_FORMATS.map((format) => (
-              <MenuItem
-                key={format.id}
-                value={format.id}
-                data-cy="git-connect-format-item"
-              >
-                {format.name}
-              </MenuItem>
-            ))}
-          </Select>
-        </StyledFiles>
+        )}
       </StyledWide>
 
       <Select
