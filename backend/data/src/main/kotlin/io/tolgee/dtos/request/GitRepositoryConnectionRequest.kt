@@ -21,12 +21,13 @@ class GitRepositoryConnectionRequest {
 
   @Schema(
     description =
-      "Where the translation files are in the repository. " +
-        "Uses the placeholders of the export file structure template, for example `i18n/{languageTag}.json`.",
+      "Where the translation files are in the repository: the file of one language (`i18n/en.json`), " +
+        "a folder (`i18n/`), or a path with the placeholders of the export file structure template " +
+        "(`i18n/{namespace}/{languageTag}.json`).",
   )
   @field:NotBlank
   @field:Size(max = 255)
-  var fileStructureTemplate: String = ""
+  var path: String = ""
 
   var format: ExportFormat = ExportFormat.JSON
 
