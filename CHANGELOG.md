@@ -1,3 +1,10 @@
+# [3.255.0](https://github.com/tolgee/tolgee-platform/compare/v3.254.2...v3.255.0) (2026-12-09)
+
+
+### Features
+
+* sign in with a passkey ([#4113](https://github.com/tolgee/tolgee-platform/issues/4113)) ([7ce0a05](https://github.com/tolgee/tolgee-platform/commit/7ce0a05d12f4c3f62e7ed42b4dd86fdfcdfd96da))
+
 ## [3.254.2](https://github.com/tolgee/tolgee-platform/compare/v3.254.1...v3.254.2) (2026-12-08)
 
 
