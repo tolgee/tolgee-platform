@@ -1,4 +1,4 @@
-import { Box, styled } from '@mui/material';
+import { Box, CircularProgress, styled } from '@mui/material';
 import { T } from '@tolgee/react';
 import {
   AlertCircle,
@@ -36,15 +36,30 @@ export const GitBranchStatus = ({
   status,
   repository,
   changes,
+  checking,
 }: {
   status: StatusKind;
   repository: string;
   changes: number;
+  /** The provider is being asked about the pull request, so the stored status may be out of date. */
+  checking: boolean;
 }) => {
   const isFailing = status === 'failing' || status === 'failing-access';
   const hasPullRequest =
     status === 'pull-request' || status === 'waiting-pull-request';
   const [Icon, color] = ICONS[status];
+
+  if (checking) {
+    return (
+      <StyledStatus data-cy="git-branch-status" data-cy-status="checking">
+        <CircularProgress size={18} />
+        <T
+          keyName="git_status_checking_pull_request"
+          defaultValue="Checking PR status"
+        />
+      </StyledStatus>
+    );
+  }
 
   return (
     <StyledStatus
