@@ -100,6 +100,42 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
     }
   }
 
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `summary filter shows the new keys of the window and not the person's own`() {
+    val inWindow = Timestamp(started.time + 60_000)
+    addItem("NEW_KEYS", testData.cartEmpty.self.id, "EDIT", inWindow, null, skippedSummaryUserId = testData.eva.self.id)
+    addItem("NEW_KEYS", testData.cartTotal.self.id, "EDIT", Timestamp(started.time - 60_000), null)
+    userAccount = testData.eva.self
+
+    performProjectAuthGet("translations?${summaryWindow()}").andAssertThatJson {
+      node("_embedded.keys").isArray.hasSize(1)
+      node("_embedded.keys[0].keyName").isEqualTo("cart.pay")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a 10,000-key summary window opens every key`() {
+    testDataService.cleanTestData(testData.root)
+    testData = WorkNotificationsTestData()
+    testData.addKeys(10_000)
+    testDataService.saveTestData(testData.root)
+    jdbcTemplate.update(
+      "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at) " +
+        "select k.project_id, 'NEW_KEYS', k.id, 0, 'EDIT', ? from key k where k.project_id = ? and k.name like 'bulk.%'",
+      Timestamp(started.time + 60_000),
+      testData.project.id,
+    )
+    userAccount = testData.eva.self
+
+    performProjectAuthGet("translations?${summaryWindow()}&size=10").andAssertThatJson {
+      node("page.totalElements").isEqualTo(10_000)
+    }
+  }
+
+  private fun summaryWindow() = "filterSummaryFrom=${started.time}&filterSummaryTo=${started.time + 120_000}"
+
   private fun addEvaNotification(notificationType: NotificationType) =
     testData.addWorkNotification(testData.eva, notificationType, started)
 
@@ -109,16 +145,18 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
     audience: String,
     lastAddedAt: Timestamp,
     skippedUserId: Long?,
+    skippedSummaryUserId: Long? = null,
   ) {
     jdbcTemplate.update(
       "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at, " +
-        "skipped_user_id) values (?, ?, ?, 0, ?, ?, ?)",
+        "skipped_user_id, skipped_summary_user_id) values (?, ?, ?, 0, ?, ?, ?, ?)",
       testData.project.id,
       type,
       itemId,
       audience,
       lastAddedAt,
       skippedUserId,
+      skippedSummaryUserId,
     )
   }
 }

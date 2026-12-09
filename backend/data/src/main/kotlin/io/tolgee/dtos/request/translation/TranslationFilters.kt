@@ -232,6 +232,18 @@ Pattern syntax and limits are the same as for `filterKeyPattern`.""",
   var filterNotification: Long? = null
 
   @field:Parameter(
+    description =
+      "Select only new keys counted for the current user's summary email from this time (epoch milliseconds). " +
+        "Used together with filterSummaryTo.",
+  )
+  var filterSummaryFrom: Long? = null
+
+  @field:Parameter(
+    description = "End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom.",
+  )
+  var filterSummaryTo: Long? = null
+
+  @field:Parameter(
     description = "Select only keys which are in specified task",
   )
   var filterTaskNumber: List<Long>? = null

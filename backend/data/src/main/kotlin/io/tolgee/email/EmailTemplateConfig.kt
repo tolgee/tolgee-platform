@@ -20,7 +20,6 @@ import com.transferwise.icu.ICUReloadableResourceBundleMessageSource
 import org.springframework.context.MessageSource
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.thymeleaf.messageresolver.IMessageResolver
 import org.thymeleaf.spring6.messageresolver.SpringMessageResolver
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
 import org.thymeleaf.templateresolver.StringTemplateResolver
@@ -46,17 +45,6 @@ class EmailTemplateConfig {
     return messageSource
   }
 
-  @Bean("emailMessageResolver")
-  fun messageResolver(): IMessageResolver {
-    val messageResolver = SpringMessageResolver()
-    messageResolver.messageSource = messageSource()
-
-    val templateEngine = templateEngine()
-    val resolver = EmailMessageResolver(messageResolver, templateEngine)
-    templateEngine.emailMessageResolver = resolver
-    return resolver
-  }
-
   @Bean("emailTemplateEngine")
   fun templateEngine(): EmailTemplateEngine {
     val stringTemplateResolver = StringTemplateResolver()
@@ -65,6 +53,10 @@ class EmailTemplateConfig {
     val templateEngine = EmailTemplateEngine()
     templateEngine.enableSpringELCompiler = true
     templateEngine.templateResolvers = setOf(stringTemplateResolver, templateResolver())
+
+    val messageResolver = SpringMessageResolver()
+    messageResolver.messageSource = messageSource()
+    templateEngine.emailMessageResolver = EmailMessageResolver(messageResolver, templateEngine)
     return templateEngine
   }
 }

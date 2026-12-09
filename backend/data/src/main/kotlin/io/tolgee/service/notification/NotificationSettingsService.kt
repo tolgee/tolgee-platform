@@ -10,6 +10,7 @@ import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.repository.notification.NotificationProjectSettingRepository
 import io.tolgee.repository.notification.NotificationSettingRepository
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -19,6 +20,22 @@ class NotificationSettingsService(
   private val notificationProjectSettingRepository: NotificationProjectSettingRepository,
   private val summaryScheduleService: SummaryScheduleService,
 ) {
+  @Transactional
+  fun resetAll(user: UserAccount) {
+    notificationSettingRepository.deleteByUserId(user.id)
+    notificationProjectSettingRepository.deleteByUserId(user.id)
+    summaryScheduleService.setFrequency(user, SummaryFrequency.DEFAULT)
+  }
+
+  fun isCustomized(user: UserAccount): Boolean =
+    user.summaryFrequency != SummaryFrequency.DEFAULT ||
+      notificationSettingRepository.findByUserId(user.id).any { !it.enabled } ||
+      notificationProjectSettingRepository.findByUserId(user.id).isNotEmpty()
+
+  /**
+   * The global switches. A global `false` turns the channel off in every project; `true` only means
+   * "not switched off": the real value is per project, see [SettingsSnapshot.isOnByDefault].
+   */
   fun getSettings(user: UserAccount): List<NotificationSetting> {
     val dbData = notificationSettingRepository.findByUserId(user.id)
 
@@ -109,11 +126,7 @@ class NotificationSettingsService(
   ) {
     val setting =
       notificationSettingRepository.findByUserIdAndGroupAndChannel(user.id, group, channel)
-        ?: NotificationSetting().apply {
-          this.user = user
-          this.group = group
-          this.channel = channel
-        }
+        ?: getDefaultSettings(user, group, channel)
     setting.enabled = enabled
     notificationSettingRepository.save(setting)
   }

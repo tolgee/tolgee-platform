@@ -13,9 +13,11 @@ import {
 import {
   StyledColumnHeader,
   StyledSectionTitle,
-} from './notificationsTableStyles';
-import { NotificationProjectsSection } from './NotificationProjectsSection';
-import { isGlobalProject } from './projectSettingsRules';
+} from 'tg.views/userSettings/notifications/notificationsTableStyles';
+import { NotificationProjectsSection } from 'tg.views/userSettings/notifications/NotificationProjectsSection';
+import { useResetNotificationSettings } from 'tg.views/userSettings/notifications/useResetNotificationSettings';
+import { useNotificationSettings } from 'tg.views/userSettings/notifications/useNotificationSettings';
+import { WorkEmailFrequencyRow } from 'tg.views/userSettings/notifications/WorkEmailFrequencyRow';
 import {
   NotificationKind,
   useNotificationKinds,
@@ -40,10 +42,10 @@ export const NotificationsView: React.FC<
   const { t } = useTranslate();
   const kinds = useNotificationKinds();
 
-  const settingsLoadable = useApiQuery({
-    url: '/v2/notification-settings',
+  const settingsLoadable = useNotificationSettings();
+  const preferencesLoadable = useApiQuery({
+    url: '/v2/user-preferences',
     method: 'get',
-    options: { keepPreviousData: true },
   });
   const projectsLoadable = useApiQuery({
     url: '/v2/notification-settings/projects',
@@ -149,31 +151,40 @@ export const NotificationsView: React.FC<
           dataCyType="ACCOUNT_SECURITY"
         />
 
+        <StyledSectionSpacer />
+        <StyledSectionTitle display="flex" alignItems="center" gap={0.5}>
+          {t('settings_notifications_group_my_work', 'Work for you')}
+          <Tooltip
+            title={t(
+              'settings_notifications_my_work_languages_hint',
+              'Covers the languages you can translate. You can change them for each project below.'
+            )}
+            disableInteractive
+          >
+            <Box display="flex" color="text.secondary">
+              <InfoCircle width={16} height={16} />
+            </Box>
+          </Tooltip>
+        </StyledSectionTitle>
+        <StyledColumnHeader>
+          {t('settings_notifications_channel_in_app')}
+        </StyledColumnHeader>
+        <StyledColumnHeader>
+          {t('settings_notifications_channel_email')}
+        </StyledColumnHeader>
+        {kinds.filter((kind) => kind.group !== 'TASKS').map(renderRow)}
+
+        <StyledSectionSpacer />
+        <StyledSectionTitle gridColumn="1 / -1" py={1}>
+          {t('settings_notifications_group_summary_email', 'Summary email')}
+        </StyledSectionTitle>
+        <WorkEmailFrequencyRow
+          value={settings.summaryFrequency}
+          timeZone={preferencesLoadable.data?.timeZone}
+        />
+
         {projects.length > 0 && (
           <>
-            <StyledSectionSpacer />
-            <StyledSectionTitle display="flex" alignItems="center" gap={0.5}>
-              {t('settings_notifications_group_my_work', 'Work for you')}
-              <Tooltip
-                title={t(
-                  'settings_notifications_my_work_languages_hint',
-                  'Covers the languages you can translate. You can change them for each project below.'
-                )}
-                disableInteractive
-              >
-                <Box display="flex" color="text.secondary">
-                  <InfoCircle width={16} height={16} />
-                </Box>
-              </Tooltip>
-            </StyledSectionTitle>
-            <StyledColumnHeader>
-              {t('settings_notifications_channel_in_app')}
-            </StyledColumnHeader>
-            <StyledColumnHeader>
-              {t('settings_notifications_channel_email')}
-            </StyledColumnHeader>
-            {kinds.filter((kind) => kind.group !== 'TASKS').map(renderRow)}
-
             <StyledSectionSpacer />
             <StyledSectionTitle gridColumn="1 / -1" py={1}>
               {t('settings_notifications_group_projects', 'Projects')}

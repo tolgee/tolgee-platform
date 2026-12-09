@@ -1,7 +1,8 @@
 import { PrefilterTask } from 'tg.ee';
 import { PrefilterActivity } from './PrefilterActivity';
 import { PrefilterFailedJob } from './PrefilterFailedJob';
-import { PrefilterNotification } from './PrefilterNotification';
+import { PrefilterNotification } from 'tg.views/projects/translations/prefilters/PrefilterNotification';
+import { PrefilterSummary } from 'tg.views/projects/translations/prefilters/PrefilterSummary';
 import { PrefilterType } from './usePrefilter';
 
 type Props = {
@@ -17,6 +18,8 @@ export const Prefilter = ({ prefilter }: Props) => {
     return <PrefilterTask taskNumber={prefilter.task} />;
   } else if (prefilter?.notification) {
     return <PrefilterNotification notificationId={prefilter.notification} />;
+  } else if (prefilter?.summary) {
+    return <PrefilterSummary />;
   }
   return null;
 };

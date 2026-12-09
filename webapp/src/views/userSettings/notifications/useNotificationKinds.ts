@@ -9,8 +9,7 @@ type GroupChannels = components['schemas']['NotificationSettingGroupModel'];
 
 export type NotificationKind = {
   group: Group;
-  settingsKey: keyof Settings;
-  work: boolean;
+  settingsKey: Exclude<keyof Settings, 'summaryFrequency' | 'customized'>;
   label: string;
   description: string;
 };
