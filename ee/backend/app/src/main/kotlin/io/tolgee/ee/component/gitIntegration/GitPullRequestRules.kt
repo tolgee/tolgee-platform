@@ -9,19 +9,22 @@ class GitPullRequestFacts(
   val checkedTargetSha: String?,
   /** The folder of the translation files, with a trailing slash, or empty for the repository root. */
   val folder: String,
+  /** A push that waits judges the moved target branch itself, so the regular check leaves it alone. */
+  val pushWaits: Boolean = false,
 )
 
 sealed class GitPullRequestDecision {
+  sealed class Ended : GitPullRequestDecision()
+
   data class Merged(
     val mergedAt: Date?,
-  ) : GitPullRequestDecision()
+  ) : Ended()
 
   data class Closed(
     val closedAt: Date?,
-  ) : GitPullRequestDecision()
+  ) : Ended()
 
-  /** The branch is gone while the pull request is open. Nothing is known, so nothing changes. */
-  object Unknown : GitPullRequestDecision()
+  object HeadBranchGone : GitPullRequestDecision()
 
   data class Open(
     val state: GitPullRequestState,
@@ -36,10 +39,6 @@ sealed class GitPullRequestDecision {
 }
 
 object GitPullRequestRules {
-  /**
-   * [parentsOf] and [compare] ask the provider. They are called only when the tip of the branch
-   * is not the stored commit, or when the target branch moved.
-   */
   fun decide(
     facts: GitPullRequestFacts,
     status: GitPullRequestStatus,
@@ -48,45 +47,77 @@ object GitPullRequestRules {
   ): GitPullRequestDecision {
     if (status.state == GitPullRequestStatus.State.MERGED) return GitPullRequestDecision.Merged(status.mergedAt)
     if (status.state == GitPullRequestStatus.State.CLOSED) return GitPullRequestDecision.Closed(status.closedAt)
-    val tip = status.headTip ?: return GitPullRequestDecision.Unknown
+    val tip = status.headTip ?: return GitPullRequestDecision.HeadBranchGone
     val own =
-      ownCommit(facts.pushedCommitSha, tip, status.targetTip, parentsOf, compare)
-        ?: return open(GitPullRequestState.PAUSED, facts.pushedCommitSha, facts)
-    if (status.approved) return open(GitPullRequestState.APPROVED, own, facts)
-
-    val checked = facts.checkedTargetSha
-    if (checked == null || checked == status.targetTip) {
-      return GitPullRequestDecision.Open(GitPullRequestState.OPEN, own, status.targetTip, targetChanged = false)
+      ownTip(facts.pushedCommitSha, tip, status.targetTip, parentsOf, compare)
+        ?: return GitPullRequestDecision.Open(
+          state = GitPullRequestState.PAUSED,
+          pushedCommitSha = facts.pushedCommitSha,
+          checkedTargetSha = facts.checkedTargetSha,
+          targetChanged = false,
+        )
+    val checked = own.builtOn ?: facts.checkedTargetSha
+    if (status.approved) {
+      return GitPullRequestDecision.Open(GitPullRequestState.APPROVED, tip, checked, targetChanged = false)
     }
-    val paths = compare(checked, status.targetTip).changedPaths
-    val changed = paths == null || paths.any { it.startsWith(facts.folder) }
+    if (checked == null || checked == status.targetTip) {
+      return GitPullRequestDecision.Open(GitPullRequestState.OPEN, tip, status.targetTip, targetChanged = false)
+    }
+    if (facts.pushWaits) {
+      return GitPullRequestDecision.Open(GitPullRequestState.OPEN, tip, checked, targetChanged = false)
+    }
+    val changed = translationFilesChanged(compare(checked, status.targetTip), facts.folder)
     // A changed target stays unjudged until a push has rebuilt the pull request on it.
     val judged = checked.takeIf { changed } ?: status.targetTip
-    return GitPullRequestDecision.Open(GitPullRequestState.OPEN, own, judged, changed)
+    return GitPullRequestDecision.Open(GitPullRequestState.OPEN, tip, judged, changed)
   }
 
-  /** The target tip that was judged stays, so nothing is missed once the pull request is released. */
-  private fun open(
-    state: GitPullRequestState,
-    pushedCommitSha: String?,
-    facts: GitPullRequestFacts,
-  ) = GitPullRequestDecision.Open(state, pushedCommitSha, facts.checkedTargetSha, targetChanged = false)
+  private class OwnTip(
+    /** The target commit the tip is built on, when the tip itself tells. */
+    val builtOn: String? = null,
+  )
 
-  /**
-   * The commit to take as Tolgee's own, or null when the tip is someone else's. A merge of the
-   * target branch into the pull request ("Update branch") counts as Tolgee's own.
-   */
-  private fun ownCommit(
+  /** Null when the tip is someone else's. */
+  private fun ownTip(
     stored: String?,
     tip: String,
     targetTip: String,
     parentsOf: (sha: String) -> List<String>,
     compare: (base: String, head: String) -> GitComparison,
-  ): String? {
-    if (stored == null || stored == tip) return tip
+  ): OwnTip? {
+    if (stored == tip) return OwnTip()
     val parents = parentsOf(tip)
+    if (stored == null) return oneCommitOnTarget(parents, targetTip, compare)
     if (parents.size != 2 || parents[0] != stored) return null
-    if (!compare(parents[1], targetTip).baseIsAncestor) return null
-    return tip
+    val mergedTarget = parents[1]
+    if (!isOnTarget(mergedTarget, targetTip, compare)) return null
+    return OwnTip(builtOn = mergedTarget)
+  }
+
+  private fun oneCommitOnTarget(
+    parents: List<String>,
+    targetTip: String,
+    compare: (base: String, head: String) -> GitComparison,
+  ): OwnTip? {
+    val parent = parents.singleOrNull() ?: return null
+    if (!isOnTarget(parent, targetTip, compare)) return null
+    return OwnTip(builtOn = parent)
+  }
+
+  private fun isOnTarget(
+    commit: String,
+    targetTip: String,
+    compare: (base: String, head: String) -> GitComparison,
+  ): Boolean {
+    return commit == targetTip || compare(commit, targetTip).baseIsAncestor
+  }
+
+  private fun translationFilesChanged(
+    comparison: GitComparison,
+    folder: String,
+  ): Boolean {
+    val paths = comparison.changedPaths
+    if (!comparison.baseIsAncestor || paths == null) return true
+    return paths.any { it.startsWith(folder) }
   }
 }

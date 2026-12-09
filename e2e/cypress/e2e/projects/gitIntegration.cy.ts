@@ -1,4 +1,8 @@
-import { gcy, visitProjectDeveloperContentDelivery } from '../../common/shared';
+import {
+  confirmStandard,
+  gcy,
+  visitProjectDeveloperContentDelivery,
+} from '../../common/shared';
 import {
   gitIntegrationPullRequestStatesTestData,
   gitIntegrationStatesTestData,
@@ -128,24 +132,37 @@ describe('Git integration, pull request states', () => {
   });
 
   it('shows a merged, an approved, a paused and a closed pull request', () => {
-    view.repositoryCard('tolgee/app').shouldHaveStatus('up-to-date');
+    view
+      .repositoryCard('tolgee/app')
+      .shouldHaveStatus('up-to-date')
+      .shouldLinkPullRequest(1);
     view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
     view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
     view.repositoryCard('tolgee/repo-3').shouldHaveStatus('closed');
   });
 
-  it('asks before updating an approved pull request', () => {
-    view.repositoryCard('tolgee/repo-1').clickPush();
-    gcy('global-confirmation-confirm').should('be.visible');
+  it('updates an approved pull request only after a confirmation', () => {
+    const card = view.repositoryCard('tolgee/repo-1').stubPush('APPROVED');
+
+    card.clickPush();
     gcy('global-confirmation-cancel').click();
-    view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
+    card.shouldHaveStatus('approved').shouldNotHavePushed();
+
+    card.clickPush();
+    confirmStandard();
+    card.shouldHavePushedConfirming('APPROVED');
   });
 
-  it('asks before resuming the updates of a paused pull request', () => {
-    view.repositoryCard('tolgee/repo-2').clickPush();
-    gcy('global-confirmation-confirm').should('be.visible');
+  it('resumes the updates of a paused pull request only after a confirmation', () => {
+    const card = view.repositoryCard('tolgee/repo-2').stubPush('PAUSED');
+
+    card.clickPush();
     gcy('global-confirmation-cancel').click();
-    view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
+    card.shouldHaveStatus('paused').shouldNotHavePushed();
+
+    card.clickPush();
+    confirmStandard();
+    card.shouldHavePushedConfirming('REPLACE_COMMITS');
   });
 });
 

@@ -9,6 +9,7 @@ import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -32,7 +33,10 @@ class GitPushSchedulingService(
     }
   }
 
-  fun findDueIds(): List<Long> = branchMappingRepository.findDueIds(currentDateProvider.date)
+  fun findDueIds(limit: Int): List<Long> {
+    if (limit < 1) return emptyList()
+    return branchMappingRepository.findDueIds(currentDateProvider.date, PageRequest.ofSize(limit))
+  }
 
   /** The organization of a branch that is due, or null when it is not due or no longer connected. */
   fun findDueOrganizationId(branchMappingId: Long): Long? {
@@ -42,32 +46,28 @@ class GitPushSchedulingService(
   /** The checker could not push now, for a reason that has nothing to do with the repository. */
   @Transactional
   fun postpone(branchMappingId: Long) {
-    val mapping = branchMappingRepository.findById(branchMappingId).orElse(null) ?: return
-    lockFresh(mapping)
+    val mapping = findLocked(branchMappingId) ?: return
     mapping.nextPushAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
     branchMappingRepository.save(mapping)
   }
 
-  fun findDueCheckIds(): List<Long> = branchMappingRepository.findDueCheckIds(currentDateProvider.date)
+  fun findDueCheckIds(limit: Int): List<Long> {
+    if (limit < 1) return emptyList()
+    return branchMappingRepository.findDueCheckIds(currentDateProvider.date, PageRequest.ofSize(limit))
+  }
 
-  /** The organization of a branch whose check is due, or null when it is not due or no longer connected. */
   fun findDueCheckOrganizationId(branchMappingId: Long): Long? {
     return branchMappingRepository.findDueCheckOrganizationId(branchMappingId, currentDateProvider.date)
   }
 
   @Transactional
   fun postponeCheck(branchMappingId: Long) {
-    val mapping = branchMappingRepository.findById(branchMappingId).orElse(null) ?: return
-    lockFresh(mapping)
+    val mapping = findLocked(branchMappingId) ?: return
     mapping.nextCheckAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
     branchMappingRepository.save(mapping)
   }
 
-  /**
-   * Something became due without a change in Tolgee: translation files changed on the target
-   * branch, or a pull request that held changes back was released or merged. It is planned like a
-   * change, so a manual connection only shows that something waits. The caller holds the row.
-   */
+  /** The caller holds the row's lock. */
   fun planWaiting(mapping: GitBranchMapping) {
     val now = currentDateProvider.date
     mapping.pendingSince = mapping.pendingSince ?: now
@@ -110,7 +110,6 @@ class GitPushSchedulingService(
     }
   }
 
-  /** The row as it is stored now, locked for this transaction. */
   fun findLocked(branchMappingId: Long): GitBranchMapping? {
     return branchMappingRepository.findWithConnectionById(branchMappingId)?.also { lockFresh(it) }
   }
