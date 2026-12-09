@@ -473,6 +473,7 @@ declare namespace DataCy {
         "git-connect-keys-filter": true;
         "git-connect-keys-item": true;
         "git-connect-keys-select": true;
+        "git-connect-languages": true;
         "git-connect-location-item": true;
         "git-connect-location-other": true;
         "git-connect-location-select": true;
@@ -684,6 +685,8 @@ declare namespace DataCy {
         "languages-create-autocomplete-suggested-option": true;
         "languages-create-cancel-prepared-button": true;
         "languages-create-customize-button": true;
+        "languages-filter-all": true;
+        "languages-filter-select": true;
         "languages-flag-selector-open-button": true;
         "languages-menu-machine-translation": true;
         "languages-menu-project-languages": true;
