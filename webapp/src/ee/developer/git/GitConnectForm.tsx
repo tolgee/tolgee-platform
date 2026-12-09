@@ -1,10 +1,9 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
   DialogActions,
   DialogContent,
-  Link,
   MenuItem,
   styled,
   Typography,
@@ -15,7 +14,6 @@ import { Formik, useFormikContext } from 'formik';
 import { Select } from 'tg.component/common/form/fields/Select';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { LabelHint } from 'tg.component/common/LabelHint';
-import { GitHub } from 'tg.component/CustomIcons';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { StateType } from 'tg.constants/translationStates';
 import { useProject } from 'tg.hooks/useProject';
@@ -25,6 +23,10 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
 import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
 import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
+import {
+  GitHubLink,
+  StyledHelp,
+} from 'tg.ee.module/developer/git/GitConnectHelp';
 import { useDisconnect } from 'tg.ee.module/developer/git/gitDisconnect';
 import {
   findGitFormat,
@@ -39,6 +41,8 @@ import {
   GitFilesStatus,
   GitTranslationFiles,
 } from 'tg.ee.module/developer/git/GitTranslationFiles';
+import { GitRepositoryField } from 'tg.ee.module/developer/git/GitRepositoryField';
+import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -50,7 +54,8 @@ const LIST_URL = '/v2/projects/{projectId}/git-repositories';
 const DEFAULT_FORMAT = 'generic_structured_json';
 
 type Values = {
-  repositoryId: number;
+  /** Empty until a repository is chosen. Nothing is preselected. */
+  repositoryId: number | '';
   gitBranch: string;
   path: string;
   format: string;
@@ -77,34 +82,15 @@ const StyledWide = styled('div')`
   display: grid;
 `;
 
-export const StyledHelp = styled('div')`
-  ${({ theme }) => theme.typography.caption};
-  color: ${({ theme }) => theme.palette.text.secondary};
-`;
-
-export const GitHubLink = ({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children?: ReactNode;
-}) => (
-  <Link
-    component="button"
-    type="button"
-    onClick={onClick}
-    sx={{ verticalAlign: 'baseline' }}
-  >
-    {children}
-  </Link>
-);
-
 type Props = {
   /** The repositories to choose from. Not used when a connection is edited. */
   repositories: RepositoryModel[];
   languages: LanguageModel[];
   /** The connection to edit. Without it the form connects a repository. */
   connection?: ConnectionModel;
+  /** A member's request waits for an owner on GitHub. */
+  waiting: boolean;
+  onBack: () => void;
   onClose: () => void;
 };
 
@@ -112,6 +98,8 @@ export const GitConnectForm = ({
   repositories,
   languages,
   connection,
+  waiting,
+  onBack,
   onClose,
 }: Props) => {
   const { t } = useTranslate();
@@ -136,10 +124,9 @@ export const GitConnectForm = ({
     invalidatePrefix: LIST_URL,
   });
 
-  const first = repositories[0];
   const initialValues: Values = {
-    repositoryId: connection?.repositoryId ?? first.id,
-    gitBranch: connection?.branches[0]?.gitBranch ?? first.defaultBranch,
+    repositoryId: connection?.repositoryId ?? '',
+    gitBranch: connection?.branches[0]?.gitBranch ?? '',
     path: connection?.path ?? '',
     format:
       (connection &&
@@ -211,7 +198,7 @@ export const GitConnectForm = ({
         content: {
           'application/json': {
             ...settings,
-            repositoryId: values.repositoryId,
+            repositoryId: Number(values.repositoryId),
             gitBranch: values.gitBranch,
           },
         },
@@ -247,6 +234,7 @@ export const GitConnectForm = ({
               repositories={repositories}
               languages={languages}
               connection={connection}
+              waiting={waiting}
               noFiles={files.noFiles}
               onFilesStatusChange={setFiles}
             />
@@ -260,6 +248,15 @@ export const GitConnectForm = ({
                 data-cy="git-disconnect-button"
               >
                 <T keyName="git_disconnect_button" defaultValue="Disconnect" />
+              </Button>
+            )}
+            {!connection && (
+              <Button
+                onClick={onBack}
+                sx={{ mr: 'auto' }}
+                data-cy="git-connect-back"
+              >
+                {t('git_connect_back', 'Back')}
               </Button>
             )}
             <Button onClick={onClose} data-cy="git-connect-cancel">
@@ -288,6 +285,7 @@ type FieldsProps = {
   repositories: RepositoryModel[];
   languages: LanguageModel[];
   connection?: ConnectionModel;
+  waiting: boolean;
   noFiles: boolean;
   onFilesStatusChange: (status: GitFilesStatus) => void;
 };
@@ -296,10 +294,10 @@ const Fields = ({
   repositories,
   languages,
   connection,
+  waiting,
   noFiles,
   onFilesStatusChange,
 }: FieldsProps) => {
-  const { t } = useTranslate();
   const project = useProject();
   const gitHub = useGoToGitHub();
   const { values, setFieldValue } = useFormikContext<Values>();
@@ -307,8 +305,8 @@ const Fields = ({
   const branchesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
     method: 'get',
-    path: { projectId: project.id, repositoryId: values.repositoryId },
-    options: { enabled: !connection },
+    path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
+    options: { enabled: !connection && values.repositoryId !== '' },
     // The default branch is already offered, so a failed list must not take over the page.
     fetchOptions: { disableAutoErrorHandle: true },
   });
@@ -319,9 +317,9 @@ const Fields = ({
     ? branchNames
     : [values.gitBranch, ...branchNames];
 
-  const repositoryNames = connection
-    ? { [connection.repositoryId]: connection.repositoryFullName }
-    : Object.fromEntries(repositories.map((r) => [r.id, r.fullName]));
+  const repositoryOptions = connection
+    ? [{ id: connection.repositoryId, fullName: connection.repositoryFullName }]
+    : repositories;
 
   // Without files there are no keys to update, and nothing would ever be pushed.
   useEffect(() => {
@@ -339,45 +337,71 @@ const Fields = ({
   return (
     <>
       <StyledWide>
-        <Select
-          name="repositoryId"
-          label={t('git_connect_repository', 'Repository')}
-          onChange={(e) => handleRepositoryChange(Number(e.target.value))}
-          renderValue={(id) => (
-            <Box display="flex" alignItems="center" gap={1.25}>
-              <GitHub width={18} height={18} />
-              {repositoryNames[id]}
-            </Box>
-          )}
+        <GitRepositoryField
+          repositories={repositoryOptions}
+          value={values.repositoryId}
+          onChange={handleRepositoryChange}
           disabled={Boolean(connection)}
-          minHeight={false}
-          data-cy="git-connect-repository-select"
-        >
-          {Object.entries(repositoryNames).map(([id, fullName]) => (
-            <MenuItem
-              key={id}
-              value={Number(id)}
-              data-cy="git-connect-repository-item"
-              data-cy-repository={fullName}
-            >
-              {fullName}
-            </MenuItem>
-          ))}
-        </Select>
+        />
         {!connection && (
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
-              keyName="git_connect_missing_repository"
-              defaultValue="Can't find your repository? <refresh>Refresh from GitHub</refresh> or <access>change access on GitHub</access>."
+              keyName="git_connect_missing_repository_help"
+              defaultValue="Can't find your repository? <access>Change access on GitHub</access> or <add>add another account or organization</add>."
               params={{
-                refresh: <GitHubLink onClick={gitHub.signIn} />,
                 access: <GitHubLink onClick={gitHub.changeAccess} />,
+                add: <GitHubLink onClick={gitHub.changeAccess} />,
               }}
             />
           </StyledHelp>
         )}
+        {!connection && waiting && (
+          <Box mt={0.75}>
+            <GitWaitingNotice />
+          </Box>
+        )}
       </StyledWide>
 
+      {values.repositoryId !== '' && (
+        <ChosenRepositoryFields
+          repositoryId={values.repositoryId}
+          branchOptions={branchOptions}
+          branchesFailed={branchesLoadable.isError}
+          languages={languages}
+          connection={connection}
+          noFiles={noFiles}
+          onFilesStatusChange={onFilesStatusChange}
+        />
+      )}
+    </>
+  );
+};
+
+type ChosenRepositoryFieldsProps = {
+  repositoryId: number;
+  branchOptions: string[];
+  branchesFailed: boolean;
+  languages: LanguageModel[];
+  connection?: ConnectionModel;
+  noFiles: boolean;
+  onFilesStatusChange: (status: GitFilesStatus) => void;
+};
+
+/** Everything under the Repository field. It shows once a repository is chosen. */
+const ChosenRepositoryFields = ({
+  repositoryId,
+  branchOptions,
+  branchesFailed,
+  languages,
+  connection,
+  noFiles,
+  onFilesStatusChange,
+}: ChosenRepositoryFieldsProps) => {
+  const { t } = useTranslate();
+  const { values } = useFormikContext<Values>();
+
+  return (
+    <>
       <Box display="grid" alignContent="start">
         <Select
           name="gitBranch"
@@ -405,7 +429,7 @@ const Fields = ({
             </MenuItem>
           ))}
         </Select>
-        {branchesLoadable.isError && (
+        {branchesFailed && (
           <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
             {t(
               'git_connect_branches_error',
@@ -417,8 +441,8 @@ const Fields = ({
 
       <StyledWide>
         <GitTranslationFiles
-          key={`${values.repositoryId}:${values.gitBranch}`}
-          repositoryId={values.repositoryId}
+          key={`${repositoryId}:${values.gitBranch}`}
+          repositoryId={repositoryId}
           branch={values.gitBranch}
           detect={!connection}
           onStatusChange={onFilesStatusChange}
