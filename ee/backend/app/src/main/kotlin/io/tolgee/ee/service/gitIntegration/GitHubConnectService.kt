@@ -1,5 +1,6 @@
 package io.tolgee.ee.service.gitIntegration
 
+import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.ee.component.gitIntegration.GitHubProvider
@@ -18,6 +19,7 @@ import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.util.UriComponentsBuilder
+import java.time.Duration
 
 @Service
 class GitHubConnectService(
@@ -28,6 +30,7 @@ class GitHubConnectService(
   private val availableRepositoryRepository: GitAvailableRepositoryRepository,
   private val projectService: ProjectService,
   private val gitPushSchedulingService: GitPushSchedulingService,
+  private val currentDateProvider: CurrentDateProvider,
 ) {
   private val github get() = tolgeeProperties.git.github
 
@@ -67,8 +70,29 @@ class GitHubConnectService(
       availableRepositoryRepository
         .findAllByOrganizationIdAndProvider(organization.id, GitProvider.GITHUB)
         .associateBy { it.repositoryId }
+    val knownInstallations = known.values.map { it.installationId }
+    val bringsSomethingNew = pushable.any { it.id !in known || it.installationId !in knownInstallations }
+    if (bringsSomethingNew) organization.gitInstallationRequestedAt = null
     pushable.forEach { save(known[it.id] ?: newEntry(organization), it) }
     gitPushSchedulingService.onRepositoriesRefreshed(organization.id, pushable)
+  }
+
+  /**
+   * A member asked an owner on GitHub to approve the app. GitHub tells neither the account nor
+   * when it is approved, so the request is only remembered for the organization. It ends when a
+   * return from GitHub brings a repository or an installation the organization did not have.
+   */
+  @Transactional
+  fun storeInstallationRequest(projectId: Long) {
+    checkConfigured()
+    projectService.get(projectId).organizationOwner.gitInstallationRequestedAt = currentDateProvider.date
+  }
+
+  @Transactional(readOnly = true)
+  fun isWaitingForInstallation(projectId: Long): Boolean {
+    checkConfigured()
+    val requestedAt = projectService.get(projectId).organizationOwner.gitInstallationRequestedAt ?: return false
+    return currentDateProvider.date.time - requestedAt.time < INSTALLATION_REQUEST_VALIDITY.toMillis()
   }
 
   fun availableRepositories(projectId: Long): List<GitAvailableRepository> {
@@ -160,5 +184,6 @@ class GitHubConnectService(
     private const val INSTALL_URL = "https://github.com/apps/{slug}/installations/new"
     private const val STATE_PROJECT = "projectId"
     private const val STATE_VALIDITY_MS = 10 * 60_000L
+    private val INSTALLATION_REQUEST_VALIDITY: Duration = Duration.ofDays(7)
   }
 }

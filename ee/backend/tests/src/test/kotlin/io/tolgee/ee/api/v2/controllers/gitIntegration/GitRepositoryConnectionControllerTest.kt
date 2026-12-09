@@ -260,10 +260,103 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `refuses the same repository and branch twice in one project`() {
-    create(repositoryId = appRepositoryId, gitBranch = "main")
+  fun `refuses the same files of a branch twice in one project`() {
+    create(repositoryId = appRepositoryId, gitBranch = "main", path = "i18n/en.json")
       .andIsBadRequest
-      .andHasErrorMessage(Message.GIT_BRANCH_ALREADY_CONNECTED)
+      .andHasErrorMessage(Message.GIT_FILES_ALREADY_CONNECTED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the same repository and branch connect again for other files`() {
+    create(path = "locales/").andIsOk
+    create(path = "emails/").andIsOk
+    create(repositoryId = webRepositoryId).andIsOk
+
+    executeInNewTransaction(platformTransactionManager) {
+      connectionRepository
+        .findAllByProjectId(testData.project.id)
+        .map { Triple(it.repositoryFullName, it.fileStructureTemplate, it.headNumber) }
+        .assert
+        .containsExactlyInAnyOrder(
+          Triple("tolgee/app", "i18n/{languageTag}.json", 0),
+          Triple("tolgee/app", "locales/{languageTag}.json", 1),
+          Triple("tolgee/app", "emails/{languageTag}.json", 2),
+          Triple("tolgee/web", "locales/{languageTag}.json", 0),
+        )
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a path written another way for the same files is refused`() {
+    listOf(
+      "i18n/{languageTag}.{extension}",
+      "i18n//en.json",
+      "./i18n/en.json",
+      "i18n/{snakeLanguageTag}.json",
+    ).forEach {
+      create(path = it).andIsBadRequest.andHasErrorMessage(Message.GIT_FILES_ALREADY_CONNECTED)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a repository connected again gets the number that became free`() {
+    var second = 0L
+    create(path = "locales/").andIsOk.andAssertThatJson { node("id").isNumber.satisfies({ second = it.toLong() }) }
+    create(path = "emails/").andIsOk
+    performProjectAuthDelete("git-repositories/$second").andIsOk
+
+    create(path = "docs/").andIsOk
+
+    executeInNewTransaction(platformTransactionManager) {
+      connectionRepository
+        .findAllByProjectId(testData.project.id)
+        .map { it.fileStructureTemplate to it.headNumber }
+        .assert
+        .containsExactlyInAnyOrder(
+          "i18n/{languageTag}.json" to 0,
+          "emails/{languageTag}.json" to 2,
+          "docs/{languageTag}.json" to 1,
+        )
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `each connection of a branch pushes to a Tolgee branch and a pull request of its own`() {
+    var second = 0L
+    var secondBranch = 0L
+    create(path = "locales/").andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ second = it.toLong() })
+      node("branches[0].id").isNumber.satisfies({ secondBranch = it.toLong() })
+    }
+
+    performProjectAuthPost(pushUrl, null).andIsOk
+    performProjectAuthPost("git-repositories/$second/branches/$secondBranch/push", null).andIsOk
+
+    provider.pullRequests.map { it.head }.assert.containsExactlyInAnyOrder(
+      "tolgee/${testData.project.id}/main",
+      "tolgee/${testData.project.id}-1/main",
+    )
+    provider
+      .tip("tolgee/app", "tolgee/${testData.project.id}-1/main")!!
+      .files.keys.assert
+      .contains("locales/en.json")
+      .doesNotContain("i18n/en.json")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an edit cannot take the files of another connection`() {
+    var second = 0L
+    create(path = "locales/").andIsOk.andAssertThatJson { node("id").isNumber.satisfies({ second = it.toLong() }) }
+
+    performProjectAuthPut("git-repositories/$second", request(path = "i18n/en.json"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.GIT_FILES_ALREADY_CONNECTED)
+    update(request(path = "i18n/en.json")).andIsOk
   }
 
   @Test
