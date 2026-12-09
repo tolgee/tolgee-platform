@@ -1,53 +1,28 @@
-import { ReactNode, useState } from 'react';
 import {
-  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
-  Link,
-  MenuItem,
   styled,
   Typography,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
-import { ChevronDown, ChevronUp } from '@untitled-ui/icons-react';
-import { Formik, useFormikContext } from 'formik';
 
 import { BoxLoading } from 'tg.component/common/BoxLoading';
-import { Select } from 'tg.component/common/form/fields/Select';
-import { TextField } from 'tg.component/common/form/fields/TextField';
-import LoadingButton from 'tg.component/common/form/LoadingButton';
-import { LabelHint } from 'tg.component/common/LabelHint';
 import { GitHub } from 'tg.component/CustomIcons';
-import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { useProject } from 'tg.hooks/useProject';
-import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
-import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+import { useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { GitTranslationFiles } from 'tg.ee.module/developer/git/GitTranslationFiles';
-
-import { useGoToGitHub } from './gitConnect';
-import { GIT_FORMATS } from './gitFormats';
+import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
 import {
-  GIT_SCHEDULES,
-  GitPushSchedule,
-  GitScheduleLabel,
-} from './gitSchedule';
+  GitConnectForm,
+  GitHubLink,
+  StyledHelp,
+} from 'tg.ee.module/developer/git/GitConnectForm';
 
-type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
-
-type Values = {
-  repositoryId: number | '';
-  gitBranch: string;
-  path: string;
-  format: string;
-  pushSchedule: GitPushSchedule;
-  commitMessage: string;
-};
+type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 
 const StyledProviderContent = styled(DialogContent)`
   display: grid;
@@ -83,149 +58,61 @@ const StyledProvider = styled('button')`
   }
 `;
 
-const StyledFormContent = styled(DialogContent)`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.spacing(2.5, 3)};
-  margin-top: 8px;
-  width: 85vw;
-  max-width: 700px;
-`;
-
-const StyledWide = styled('div')`
-  grid-column: 1 / span 2;
-  display: grid;
-`;
-
-const StyledHelp = styled('div')`
-  ${({ theme }) => theme.typography.caption};
-  color: ${({ theme }) => theme.palette.text.secondary};
-`;
-
-const StyledAdvancedHeader = styled('div')`
-  display: flex;
-  align-items: center;
-  justify-self: start;
-  gap: ${({ theme }) => theme.spacing(0.5)};
-  min-height: 40px;
-  ${({ theme }) => theme.typography.subtitle2};
-  cursor: pointer;
-`;
-
 type Props = {
+  /** The connection to edit. Without it the dialog connects a repository. */
+  connection?: ConnectionModel;
   onClose: () => void;
 };
 
-export const GitConnectDialog = ({ onClose }: Props) => {
+export const GitConnectDialog = ({ connection, onClose }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
-  const messaging = useMessage();
-  const [filesReady, setFilesReady] = useState(false);
 
   const repositoriesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-integration/github/repositories',
     method: 'get',
     path: { projectId: project.id },
+    options: { enabled: !connection },
   });
 
-  const createMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/git-repositories',
-    method: 'post',
-    invalidatePrefix: '/v2/projects/{projectId}/git-repositories',
+  const languagesLoadable = useApiQuery({
+    url: '/v2/projects/{projectId}/languages',
+    method: 'get',
+    path: { projectId: project.id },
+    query: { size: 1000 },
   });
 
   const repositories = repositoriesLoadable.data ?? [];
-  const first = repositories[0];
+  const languages = languagesLoadable.data?._embedded?.languages;
+  const isLoading = repositoriesLoadable.isLoading || !languages;
+  const hasForm = Boolean(connection) || repositories.length > 0;
 
   return (
     <Dialog open onClose={onClose} maxWidth="md" data-cy="git-connect-dialog">
-      <DialogTitle>{t('git_connect_title', 'Connect repository')}</DialogTitle>
-      {repositoriesLoadable.isLoading && (
+      <DialogTitle>
+        {connection
+          ? t('git_edit_title', 'Edit repository')
+          : t('git_connect_title', 'Connect repository')}
+      </DialogTitle>
+      {isLoading && (
         <StyledProviderContent>
           <BoxLoading />
         </StyledProviderContent>
       )}
-      {!repositoriesLoadable.isLoading && !first && (
-        <ProviderStep onClose={onClose} />
-      )}
-      {first && (
-        <Formik<Values>
-          initialValues={{
-            repositoryId: first.id,
-            gitBranch: first.defaultBranch,
-            path: '',
-            format: 'generic_structured_json',
-            pushSchedule: 'QUIET',
-            commitMessage: 'i18n: update translations',
-          }}
-          validationSchema={Validation.GIT_CONNECT_FORM}
-          validateOnBlur={false}
-          onSubmit={(values, actions) => {
-            const format = GIT_FORMATS.find((f) => f.id === values.format)!;
-            createMutation.mutate(
-              {
-                path: { projectId: project.id },
-                content: {
-                  'application/json': {
-                    repositoryId: Number(values.repositoryId),
-                    gitBranch: values.gitBranch,
-                    path: values.path,
-                    commitMessage: values.commitMessage,
-                    pushSchedule: values.pushSchedule,
-                    format: format.format,
-                    structureDelimiter: format.defaultStructureDelimiter ?? '',
-                  },
-                },
-              },
-              {
-                onSuccess() {
-                  onClose();
-                  messaging.success(
-                    <T
-                      keyName="git_connect_success"
-                      defaultValue="Repository connected"
-                    />
-                  );
-                },
-                onSettled() {
-                  actions.setSubmitting(false);
-                },
-              }
-            );
-          }}
-        >
-          {({ handleSubmit }) => (
-            <>
-              <StyledFormContent>
-                <ConnectFields
-                  repositories={repositories}
-                  onFilesReadyChange={setFilesReady}
-                />
-              </StyledFormContent>
-              <DialogActions>
-                <Button onClick={onClose} data-cy="git-connect-cancel">
-                  {t('global_cancel_button')}
-                </Button>
-                <LoadingButton
-                  onClick={() => handleSubmit()}
-                  color="primary"
-                  variant="contained"
-                  loading={createMutation.isLoading}
-                  disabled={!filesReady}
-                  data-cy="git-connect-save"
-                >
-                  {t('git_connect_save', 'Connect')}
-                </LoadingButton>
-              </DialogActions>
-            </>
-          )}
-        </Formik>
+      {!isLoading && !hasForm && <ProviderStep onClose={onClose} />}
+      {!isLoading && hasForm && (
+        <GitConnectForm
+          repositories={repositories}
+          languages={languages}
+          connection={connection}
+          onClose={onClose}
+        />
       )}
     </Dialog>
   );
 };
 
-const ProviderStep = ({ onClose }: Props) => {
+const ProviderStep = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslate();
   const gitHub = useGoToGitHub();
 
@@ -265,194 +152,3 @@ const ProviderStep = ({ onClose }: Props) => {
     </>
   );
 };
-
-const ConnectFields = ({
-  repositories,
-  onFilesReadyChange,
-}: {
-  repositories: RepositoryModel[];
-  onFilesReadyChange: (ready: boolean) => void;
-}) => {
-  const { t } = useTranslate();
-  const project = useProject();
-  const gitHub = useGoToGitHub();
-  const { values, setFieldValue } = useFormikContext<Values>();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-
-  const branchesLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
-    method: 'get',
-    path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
-    options: { enabled: values.repositoryId !== '' },
-    // The default branch is already offered, so a failed list must not take over the page.
-    fetchOptions: { disableAutoErrorHandle: true },
-  });
-
-  const branchNames = branchesLoadable.data?.map((branch) => branch.name) ?? [];
-  // The default branch is offered before the list arrives, so the form is usable right away.
-  const branchOptions = branchNames.includes(values.gitBranch)
-    ? branchNames
-    : [values.gitBranch, ...branchNames];
-
-  function handleRepositoryChange(repositoryId: number) {
-    const repository = repositories.find((r) => r.id === repositoryId);
-    setFieldValue('repositoryId', repositoryId);
-    setFieldValue('gitBranch', repository?.defaultBranch ?? '');
-  }
-
-  return (
-    <>
-      <StyledWide>
-        <Select
-          name="repositoryId"
-          label={t('git_connect_repository', 'Repository')}
-          onChange={(e) => handleRepositoryChange(Number(e.target.value))}
-          renderValue={(id) => (
-            <Box display="flex" alignItems="center" gap={1.25}>
-              <GitHub width={18} height={18} />
-              {repositories.find((r) => r.id === id)?.fullName}
-            </Box>
-          )}
-          minHeight={false}
-          data-cy="git-connect-repository-select"
-        >
-          {repositories.map((repository) => (
-            <MenuItem
-              key={repository.id}
-              value={repository.id}
-              data-cy="git-connect-repository-item"
-              data-cy-repository={repository.fullName}
-            >
-              {repository.fullName}
-            </MenuItem>
-          ))}
-        </Select>
-        <StyledHelp sx={{ mt: 0.5 }}>
-          <T
-            keyName="git_connect_missing_repository"
-            defaultValue="Can't find your repository? <refresh>Refresh from GitHub</refresh> or <access>change access on GitHub</access>."
-            params={{
-              refresh: <GitHubLink onClick={gitHub.signIn} />,
-              access: <GitHubLink onClick={gitHub.changeAccess} />,
-            }}
-          />
-        </StyledHelp>
-      </StyledWide>
-
-      <Box display="grid" alignContent="start">
-        <Select
-          name="gitBranch"
-          label={
-            <LabelHint
-              title={t(
-                'git_connect_branch_hint',
-                'Translations go to this Git branch.'
-              )}
-            >
-              {t('git_connect_branch', 'Git branch')}
-            </LabelHint>
-          }
-          minHeight={false}
-          data-cy="git-connect-branch-select"
-        >
-          {branchOptions.map((branch) => (
-            <MenuItem
-              key={branch}
-              value={branch}
-              data-cy="git-connect-branch-item"
-            >
-              {branch}
-            </MenuItem>
-          ))}
-        </Select>
-        {branchesLoadable.isError && (
-          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
-            {t(
-              'git_connect_branches_error',
-              'Could not load the branches from GitHub.'
-            )}
-          </StyledHelp>
-        )}
-      </Box>
-
-      <StyledWide>
-        {values.repositoryId !== '' && (
-          <GitTranslationFiles
-            key={`${values.repositoryId}:${values.gitBranch}`}
-            repositoryId={values.repositoryId}
-            branch={values.gitBranch}
-            onReadyChange={onFilesReadyChange}
-          />
-        )}
-      </StyledWide>
-
-      <Select
-        name="pushSchedule"
-        label={t('git_connect_schedule', 'Push changes')}
-        minHeight={false}
-        data-cy="git-connect-schedule-select"
-      >
-        {GIT_SCHEDULES.map((schedule) => (
-          <MenuItem
-            key={schedule}
-            value={schedule}
-            data-cy="git-connect-schedule-item"
-          >
-            <GitScheduleLabel schedule={schedule} />
-          </MenuItem>
-        ))}
-      </Select>
-
-      <StyledWide>
-        <StyledAdvancedHeader
-          onClick={() => setAdvancedOpen(!advancedOpen)}
-          data-cy="git-connect-advanced-toggle"
-        >
-          {t('export_advanced_settings_title', 'Advanced settings')}
-          <IconButton
-            size="small"
-            sx={{ my: -1 }}
-            aria-expanded={advancedOpen}
-            aria-label={t(
-              'export_advanced_settings_toggle',
-              'Advanced settings'
-            )}
-          >
-            {advancedOpen ? (
-              <ChevronUp width={20} height={20} />
-            ) : (
-              <ChevronDown width={20} height={20} />
-            )}
-          </IconButton>
-        </StyledAdvancedHeader>
-        {advancedOpen && (
-          <Box
-            display="grid"
-            gridTemplateColumns="repeat(2, minmax(0, 1fr))"
-            gap={3}
-            mt={0.5}
-          >
-            <TextField
-              name="commitMessage"
-              label={t('git_connect_commit_message', 'Commit message/PR title')}
-              minHeight={false}
-              data-cy="git-connect-commit-message"
-            />
-          </Box>
-        )}
-      </StyledWide>
-    </>
-  );
-};
-
-const GitHubLink = ({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children?: ReactNode;
-}) => (
-  <Link component="button" type="button" onClick={onClick}>
-    {children}
-  </Link>
-);

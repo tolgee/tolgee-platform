@@ -22,6 +22,8 @@ import { TranslatedError } from 'tg.translationTools/TranslatedError';
 
 import { GitBranchChip } from './GitBranchChip';
 import { useGoToGitHub } from './gitConnect';
+import { GitConnectDialog } from './GitConnectDialog';
+import { useDisconnect } from './gitDisconnect';
 import { findGitFormat } from './gitFormats';
 import { GitPreviewDialog } from './GitPreviewDialog';
 import { GitScheduleBadge } from './gitSchedule';
@@ -57,51 +59,20 @@ type Props = {
   data: ConnectionModel;
   canPush: boolean;
   canManage: boolean;
+  /** Without the feature a connection can only be disconnected. */
+  canEdit: boolean;
 };
 
-export const GitRepositoryCard = ({ data, canPush, canManage }: Props) => {
-  const project = useProject();
-  const messaging = useMessage();
+export const GitRepositoryCard = ({
+  data,
+  canPush,
+  canManage,
+  canEdit,
+}: Props) => {
   const format = findGitFormat(data.format, data.structureDelimiter);
 
-  const deleteMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/git-repositories/{connectionId}',
-    method: 'delete',
-    invalidatePrefix: LIST_URL,
-  });
-
-  function handleDisconnect() {
-    confirmation({
-      title: (
-        <T
-          keyName="git_disconnect_dialog_title"
-          defaultValue="Disconnect repository"
-        />
-      ),
-      message: (
-        <T
-          keyName="git_disconnect_dialog_message"
-          defaultValue="No more pull requests will be opened in <b>{repository}</b>. Open pull requests stay as they are."
-          params={{ repository: data.repositoryFullName, b: <b /> }}
-        />
-      ),
-      onConfirm() {
-        deleteMutation.mutate(
-          { path: { projectId: project.id, connectionId: data.id } },
-          {
-            onSuccess() {
-              messaging.success(
-                <T
-                  keyName="git_disconnect_success"
-                  defaultValue="Repository disconnected"
-                />
-              );
-            },
-          }
-        );
-      },
-    });
-  }
+  const [editOpen, setEditOpen] = useState(false);
+  const disconnect = useDisconnect(data);
 
   return (
     <StyledCard
@@ -123,16 +94,31 @@ export const GitRepositoryCard = ({ data, canPush, canManage }: Props) => {
         >
           {format?.name ?? data.format}
         </Typography>
-        {canManage && (
+        {canEdit && (
           <Button
             size="small"
-            onClick={handleDisconnect}
+            onClick={() => setEditOpen(true)}
+            data-cy="git-edit-button"
+          >
+            <T keyName="git_edit_button" defaultValue="Edit" />
+          </Button>
+        )}
+        {canManage && !canEdit && (
+          <Button
+            size="small"
+            onClick={disconnect}
             data-cy="git-disconnect-button"
           >
             <T keyName="git_disconnect_button" defaultValue="Disconnect" />
           </Button>
         )}
       </StyledHeader>
+      {editOpen && (
+        <GitConnectDialog
+          connection={data}
+          onClose={() => setEditOpen(false)}
+        />
+      )}
       {data.branches.map((branch) => (
         <BranchRow
           key={branch.id}

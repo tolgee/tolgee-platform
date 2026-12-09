@@ -16,6 +16,11 @@ export class E2GitPreviewDialog {
     return this;
   }
 
+  shouldSayOnlyExistingKeys() {
+    gcy('git-preview-existing-keys').should('be.visible');
+    return this;
+  }
+
   push() {
     gcy('git-preview-push-button').click();
     gcy('git-preview-dialog').should('not.exist');
