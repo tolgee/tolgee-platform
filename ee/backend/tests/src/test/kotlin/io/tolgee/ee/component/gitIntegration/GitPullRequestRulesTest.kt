@@ -8,223 +8,237 @@ import io.tolgee.ee.component.gitIntegration.GitPullRequestStatus.State
 import io.tolgee.model.gitIntegration.GitPullRequestState.APPROVED
 import io.tolgee.model.gitIntegration.GitPullRequestState.OPEN
 import io.tolgee.model.gitIntegration.GitPullRequestState.PAUSED
-import org.assertj.core.api.Assertions.assertThat
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import java.util.Date
 
 class GitPullRequestRulesTest {
-  private val t0 = 1_800_000_000_000L
-
-  private class Case(
-    val name: String,
-    val facts: GitPullRequestFacts,
-    val status: GitPullRequestStatus,
-    val expected: GitPullRequestDecision,
-    val parents: Map<String, List<String>> = emptyMap(),
-    val comparisons: Map<Pair<String, String>, GitComparison> = emptyMap(),
-  )
-
-  private val cases =
-    listOf(
-      Case("merged", facts(), status(State.MERGED, mergedAt = at(5)), Merged(at(5))),
-      Case(
-        "merged wins over a foreign tip",
-        facts(),
-        status(State.MERGED, head = "other", mergedAt = at(5)),
-        Merged(at(5)),
-      ),
-      Case("closed", facts(), status(State.CLOSED, closedAt = at(5)), Closed(at(5))),
-      Case(
-        "closed wins over a foreign tip",
-        facts(),
-        status(State.CLOSED, head = "other", closedAt = at(5)),
-        Closed(at(5)),
-      ),
-      Case("the tip is Tolgee's commit", facts(), status(), Open(OPEN, "ours", "target", false)),
-      Case(
-        "nothing stored, the tip is one commit on the target tip",
-        facts(own = null),
-        status(head = "any"),
-        Open(OPEN, "any", "target", false),
-        parents = mapOf("any" to listOf("target")),
-      ),
-      Case(
-        "nothing stored, the tip is one commit on an older target commit",
-        facts(own = null),
-        status(head = "any"),
-        Open(OPEN, "any", "target", false),
-        parents = mapOf("any" to listOf("older-target")),
-        comparisons = mapOf(("older-target" to "target") to GitComparison(true, emptyList())),
-      ),
-      Case(
-        "nothing stored, translation files changed on the target since the tip was built",
-        facts(own = null, checked = null),
-        status(head = "any"),
-        Open(OPEN, "any", "older-target", true),
-        parents = mapOf("any" to listOf("older-target")),
-        comparisons = mapOf(("older-target" to "target") to GitComparison(true, listOf("i18n/en.json"))),
-      ),
-      Case(
-        "nothing stored, the tip sits on a commit that is not on the target",
-        facts(own = null),
-        status(head = "theirs"),
-        Open(PAUSED, null, "target", false),
-        parents = mapOf("theirs" to listOf("tolgees")),
-        comparisons = mapOf(("tolgees" to "target") to GitComparison(false, null)),
-      ),
-      Case(
-        "nothing stored, the tip is a merge commit",
-        facts(own = null),
-        status(head = "merge"),
-        Open(PAUSED, null, "target", false),
-        parents = mapOf("merge" to listOf("tolgees", "target")),
-      ),
-      Case(
-        "the branch was updated from its target",
-        facts(),
-        status(head = "merge"),
-        Open(OPEN, "merge", "target", false),
-        parents = mapOf("merge" to listOf("ours", "older-target")),
-        comparisons = mapOf(("older-target" to "target") to GitComparison(true, emptyList())),
-      ),
-      Case(
-        "updated from its target and approved",
-        facts(),
-        status(head = "merge", approved = true),
-        Open(APPROVED, "merge", "target", false),
-        parents = mapOf("merge" to listOf("ours", "target")),
-      ),
-      Case(
-        "updated from its target after translation files changed there",
-        facts(checked = "old"),
-        status(head = "merge"),
-        Open(OPEN, "merge", "target", false),
-        parents = mapOf("merge" to listOf("ours", "target")),
-      ),
-      Case(
-        "a merge of something that is not on the target",
-        facts(),
-        status(head = "merge"),
-        Open(PAUSED, "ours", "target", false),
-        parents = mapOf("merge" to listOf("ours", "feature")),
-        comparisons = mapOf(("feature" to "target") to GitComparison(false, emptyList())),
-      ),
-      Case(
-        "a merge on top of someone else's commit",
-        facts(),
-        status(head = "merge"),
-        Open(PAUSED, "ours", "target", false),
-        parents = mapOf("merge" to listOf("theirs", "target")),
-      ),
-      Case(
-        "a commit by a person",
-        facts(),
-        status(head = "theirs"),
-        Open(PAUSED, "ours", "target", false),
-        parents = mapOf("theirs" to listOf("ours")),
-      ),
-      Case(
-        "paused wins over approved",
-        facts(),
-        status(head = "theirs", approved = true),
-        Open(PAUSED, "ours", "target", false),
-        parents = mapOf("theirs" to listOf("ours")),
-      ),
-      Case("the branch is gone", facts(), status(head = null), HeadBranchGone),
-      Case("approved", facts(), status(approved = true), Open(APPROVED, "ours", "target", false)),
-      Case(
-        "approved keeps the target it was judged against",
-        facts(checked = "old"),
-        status(approved = true),
-        Open(APPROVED, "ours", "old", false),
-      ),
-      Case(
-        "paused keeps the target it was judged against",
-        facts(checked = "old"),
-        status(head = "theirs"),
-        Open(PAUSED, "ours", "old", false),
-        parents = mapOf("theirs" to listOf("ours")),
-      ),
-      Case("no stored target takes the tip", facts(checked = null), status(), Open(OPEN, "ours", "target", false)),
-      Case(
-        "the target moved, a translation file changed",
-        facts(checked = "old"),
-        status(),
-        Open(OPEN, "ours", "old", true),
-        comparisons = mapOf(("old" to "target") to GitComparison(true, listOf("README.md", "i18n/en.json"))),
-      ),
-      Case(
-        "the target moved, nothing in the folder changed",
-        facts(checked = "old"),
-        status(),
-        Open(OPEN, "ours", "target", false),
-        comparisons = mapOf(("old" to "target") to GitComparison(true, listOf("README.md", "src/i18n/en.json"))),
-      ),
-      Case(
-        "the target moved, the changed files are not known",
-        facts(checked = "old"),
-        status(),
-        Open(OPEN, "ours", "old", true),
-        comparisons = mapOf(("old" to "target") to GitComparison(true, null)),
-      ),
-      Case(
-        "the target was rewritten",
-        facts(checked = "old"),
-        status(),
-        Open(OPEN, "ours", "old", true),
-        comparisons = mapOf(("old" to "target") to GitComparison(false, emptyList())),
-      ),
-      Case(
-        "a waiting push is left to judge the moved target",
-        facts(checked = "old", pushWaits = true),
-        status(),
-        Open(OPEN, "ours", "old", false),
-      ),
-    )
+  private val parents = mutableMapOf<String, List<String>>()
+  private val comparisons = mutableMapOf<Pair<String, String>, GitComparison>()
+  private val endedAt = Date(1_800_000_000_000L)
 
   @Test
-  fun `decides what a status means`() {
-    cases.forEach { case ->
-      val decision =
-        GitPullRequestRules.decide(
-          facts = case.facts,
-          status = case.status,
-          parentsOf = { sha -> case.parents[sha] ?: error("${case.name}: unexpected parents of $sha") },
-          compare = { base, head ->
-            case.comparisons[base to head]
-              ?: error("${case.name}: unexpected compare $base $head")
-          },
-        )
-      assertThat(decision).describedAs(case.name).isEqualTo(case.expected)
-    }
+  fun `a merged pull request is merged`() {
+    decide(state = State.MERGED, mergedAt = endedAt).assert.isEqualTo(Merged(endedAt))
+  }
+
+  @Test
+  fun `merged wins over a foreign tip`() {
+    decide(state = State.MERGED, head = "other", mergedAt = endedAt).assert.isEqualTo(Merged(endedAt))
+  }
+
+  @Test
+  fun `a closed pull request is closed`() {
+    decide(state = State.CLOSED, closedAt = endedAt).assert.isEqualTo(Closed(endedAt))
+  }
+
+  @Test
+  fun `closed wins over a foreign tip`() {
+    decide(state = State.CLOSED, head = "other", closedAt = endedAt).assert.isEqualTo(Closed(endedAt))
+  }
+
+  @Test
+  fun `the tip is Tolgee's commit`() {
+    decide().assert.isEqualTo(Open(OPEN, "ours", "target", false))
+  }
+
+  @Test
+  fun `nothing stored, the tip is one commit on the target tip`() {
+    commit("any", on = "target")
+
+    decide(pushed = null, head = "any").assert.isEqualTo(Open(OPEN, "any", "target", false))
+  }
+
+  @Test
+  fun `nothing stored, the tip is one commit on an older target commit`() {
+    commit("any", on = "older-target")
+    compared("older-target", ancestor = true)
+
+    decide(pushed = null, head = "any").assert.isEqualTo(Open(OPEN, "any", "target", false))
+  }
+
+  @Test
+  fun `nothing stored, translation files changed on the target since the tip was built`() {
+    commit("any", on = "older-target")
+    compared("older-target", ancestor = true, changed = listOf("i18n/en.json"))
+
+    decide(pushed = null, checked = null, head = "any").assert.isEqualTo(Open(OPEN, "any", "older-target", true))
+  }
+
+  @Test
+  fun `nothing stored, the tip sits on a commit that is not on the target`() {
+    commit("theirs", on = "tolgees")
+    compared("tolgees", ancestor = false, changed = null)
+
+    decide(pushed = null, head = "theirs").assert.isEqualTo(Open(PAUSED, null, "target", false))
+  }
+
+  @Test
+  fun `nothing stored, the tip is a merge commit`() {
+    merge("merge", "tolgees", "target")
+
+    decide(pushed = null, head = "merge").assert.isEqualTo(Open(PAUSED, null, "target", false))
+  }
+
+  @Test
+  fun `the branch was updated from its target`() {
+    merge("merge", "ours", "older-target")
+    compared("older-target", ancestor = true)
+
+    decide(head = "merge").assert.isEqualTo(Open(OPEN, "merge", "target", false))
+  }
+
+  @Test
+  fun `updated from its target and approved`() {
+    merge("merge", "ours", "target")
+
+    decide(head = "merge", approved = true).assert.isEqualTo(Open(APPROVED, "merge", "target", false))
+  }
+
+  @Test
+  fun `updated from its target after translation files changed there`() {
+    merge("merge", "ours", "target")
+
+    decide(checked = "old", head = "merge").assert.isEqualTo(Open(OPEN, "merge", "target", false))
+  }
+
+  @Test
+  fun `a merge of something that is not on the target`() {
+    merge("merge", "ours", "feature")
+    compared("feature", ancestor = false)
+
+    decide(head = "merge").assert.isEqualTo(Open(PAUSED, "ours", "target", false))
+  }
+
+  @Test
+  fun `a merge on top of someone else's commit`() {
+    merge("merge", "theirs", "target")
+
+    decide(head = "merge").assert.isEqualTo(Open(PAUSED, "ours", "target", false))
+  }
+
+  @Test
+  fun `a commit by a person`() {
+    commit("theirs", on = "ours")
+
+    decide(head = "theirs").assert.isEqualTo(Open(PAUSED, "ours", "target", false))
+  }
+
+  @Test
+  fun `paused wins over approved`() {
+    commit("theirs", on = "ours")
+
+    decide(head = "theirs", approved = true).assert.isEqualTo(Open(PAUSED, "ours", "target", false))
+  }
+
+  @Test
+  fun `the branch is gone`() {
+    decide(head = null).assert.isEqualTo(HeadBranchGone)
+  }
+
+  @Test
+  fun `approved`() {
+    decide(approved = true).assert.isEqualTo(Open(APPROVED, "ours", "target", false))
+  }
+
+  @Test
+  fun `approved keeps the target it was judged against`() {
+    decide(checked = "old", approved = true).assert.isEqualTo(Open(APPROVED, "ours", "old", false))
+  }
+
+  @Test
+  fun `paused keeps the target it was judged against`() {
+    commit("theirs", on = "ours")
+
+    decide(checked = "old", head = "theirs").assert.isEqualTo(Open(PAUSED, "ours", "old", false))
+  }
+
+  @Test
+  fun `no stored target takes the tip`() {
+    decide(checked = null).assert.isEqualTo(Open(OPEN, "ours", "target", false))
+  }
+
+  @Test
+  fun `the target moved, a translation file changed`() {
+    compared("old", ancestor = true, changed = listOf("README.md", "i18n/en.json"))
+
+    decide(checked = "old").assert.isEqualTo(Open(OPEN, "ours", "old", true))
+  }
+
+  @Test
+  fun `the target moved, nothing in the folder changed`() {
+    compared("old", ancestor = true, changed = listOf("README.md", "src/i18n/en.json"))
+
+    decide(checked = "old").assert.isEqualTo(Open(OPEN, "ours", "target", false))
+  }
+
+  @Test
+  fun `the target moved, the changed files are not known`() {
+    compared("old", ancestor = true, changed = null)
+
+    decide(checked = "old").assert.isEqualTo(Open(OPEN, "ours", "old", true))
+  }
+
+  @Test
+  fun `the target was rewritten`() {
+    compared("old", ancestor = false)
+
+    decide(checked = "old").assert.isEqualTo(Open(OPEN, "ours", "old", true))
+  }
+
+  @Test
+  fun `a waiting push is left to judge the moved target`() {
+    decide(checked = "old", pushWaits = true).assert.isEqualTo(Open(OPEN, "ours", "old", false))
   }
 
   @Test
   fun `a connection at the root of the repository takes any changed file`() {
-    val decision =
-      GitPullRequestRules.decide(
-        facts = GitPullRequestFacts("ours", "old", folder = ""),
-        status = status(),
-        parentsOf = { error("not expected") },
-        compare = { _, _ -> GitComparison(true, listOf("README.md")) },
-      )
+    compared("old", ancestor = true, changed = listOf("README.md"))
 
-    assertThat(decision).isEqualTo(Open(OPEN, "ours", "old", true))
+    decide(checked = "old", folder = "").assert.isEqualTo(Open(OPEN, "ours", "old", true))
   }
 
-  private fun at(minutes: Int) = Date(t0 + minutes * 60_000L)
-
-  private fun facts(
-    own: String? = "ours",
+  /** The pull request's branch points at "ours" and the target branch at "target" unless said otherwise. */
+  private fun decide(
+    pushed: String? = "ours",
     checked: String? = "target",
     pushWaits: Boolean = false,
-  ) = GitPullRequestFacts(own, checked, folder = "i18n/", pushWaits = pushWaits)
-
-  private fun status(
+    folder: String = "i18n/",
     state: State = State.OPEN,
     head: String? = "ours",
     approved: Boolean = false,
     mergedAt: Date? = null,
     closedAt: Date? = null,
-  ) = GitPullRequestStatus(state, mergedAt, closedAt, approved, head, "target")
+  ): GitPullRequestDecision {
+    return GitPullRequestRules.decide(
+      facts = GitPullRequestFacts(pushed, checked, folder, pushWaits),
+      status = GitPullRequestStatus(state, mergedAt, closedAt, approved, head, "target"),
+      parentsOf = { sha -> parents[sha] ?: error("unexpected parents of $sha") },
+      compare = { base, tip -> comparisons[base to tip] ?: error("unexpected compare $base $tip") },
+    )
+  }
+
+  private fun commit(
+    sha: String,
+    on: String,
+  ) {
+    parents[sha] = listOf(on)
+  }
+
+  private fun merge(
+    sha: String,
+    first: String,
+    second: String,
+  ) {
+    parents[sha] = listOf(first, second)
+  }
+
+  /** What the provider answers when [base] is compared with the tip of the target branch. */
+  private fun compared(
+    base: String,
+    ancestor: Boolean,
+    changed: List<String>? = emptyList(),
+  ) {
+    comparisons[base to "target"] = GitComparison(ancestor, changed)
+  }
 }
