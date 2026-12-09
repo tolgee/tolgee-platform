@@ -256,6 +256,9 @@ declare namespace DataCy {
         "color-palette-popover": true;
         "color-preview": true;
         "comment": true;
+        "comment-mention": true;
+        "comment-mention-option": true;
+        "comment-mention-options": true;
         "comment-menu": true;
         "comment-menu-delete": true;
         "comment-menu-needs-resolution": true;

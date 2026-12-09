@@ -101,6 +101,32 @@ private const val PROJECT_PERMISSIONS_MAIN = """
     )
 """
 
+/** Lets the planner start from the project's members, not from every user of the instance. */
+private const val PROJECT_MEMBER_IDS = """
+    select pm.user_id from permission pm where pm.project_id = :projectId and pm.user_id is not null
+    union
+    select om.user_id from organization_role om
+        join project op on op.organization_owner_id = om.organization_id
+    where op.id = :projectId
+"""
+
+private const val MENTIONABLE_USERS = """
+    , mentionable as (
+        select ua.id $PROJECT_PERMISSIONS_MAIN and ua.id in ($PROJECT_MEMBER_IDS)
+        union
+        select pc.user_id from project_contributor pc where :withContributors and pc.project_id = :projectId
+    )
+"""
+private const val MENTIONABLE_USERS_MAIN = """
+    from user_account ua
+        join mentionable m on m.id = ua.id
+    where ua.deleted_at is null and ua.disabled_at is null and (
+        cast(:search as text) is null
+        or lower(ua.name) like lower(concat('%', cast(:search as text), '%'))
+        or (:searchUsername and lower(ua.username) like lower(concat('%', cast(:search as text), '%')))
+    )
+"""
+
 @Repository
 @Lazy
 interface UserAccountRepository : JpaRepository<UserAccount, Long> {
@@ -450,6 +476,27 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     searchUsername: Boolean,
     ids: Collection<Long>,
   ): List<Long>
+
+  @Query(
+    nativeQuery = true,
+    value =
+      PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select ua.id" + MENTIONABLE_USERS_MAIN +
+        "order by lower(ua.name), ua.id",
+    countQuery = PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select count(ua.id)" + MENTIONABLE_USERS_MAIN,
+  )
+  fun findMentionableUserIds(
+    projectId: Long,
+    filterId: Collection<Long>,
+    scopes: String?,
+    projectRoles: Collection<String>,
+    viewLanguageId: Long?,
+    editLanguageId: Long?,
+    stateLanguageId: Long?,
+    withContributors: Boolean,
+    search: String?,
+    searchUsername: Boolean,
+    pageable: Pageable,
+  ): Page<Long>
 
   @Query(
     nativeQuery = true,
