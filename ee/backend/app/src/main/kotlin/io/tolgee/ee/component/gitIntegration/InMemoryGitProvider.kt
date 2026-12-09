@@ -9,11 +9,11 @@ import kotlin.reflect.KMutableProperty0
  * file tree, the way Git does. Its methods run one at a time, because the checker pushes on two
  * threads.
  *
- * With [initialFiles] a branch that nobody created starts with those files, so the E2E backend,
- * which cannot seed a repository, has something to compare with.
+ * With [initialFiles] a branch that nobody created starts with the files given for its
+ * repository, so the E2E backend, which cannot seed a repository, has something to compare with.
  */
 class InMemoryGitProvider(
-  private val initialFiles: Map<String, String> = emptyMap(),
+  private val initialFiles: (repository: String) -> Map<String, String> = { emptyMap() },
 ) : GitProviderInterface {
   class Commit(
     val sha: String,
@@ -55,9 +55,14 @@ class InMemoryGitProvider(
   var failUpdatePullRequestBody: Throwable? = null
   var failAfterSetBranch: Throwable? = null
 
+  /** File lists come back cut, the way GitHub cuts the list of a very large repository. */
+  var cutFileLists = false
+
   var now: () -> Date = { Date() }
 
   private val branches = mutableMapOf<String, String>()
+
+  /** Not set back by [reset]: a commit name must never come again, the way it never does in Git. */
   private var counter = 0
 
   @Synchronized
@@ -74,7 +79,7 @@ class InMemoryGitProvider(
     failOpenPullRequest = null
     failUpdatePullRequestBody = null
     failAfterSetBranch = null
-    counter = 0
+    cutFileLists = false
   }
 
   @Synchronized
@@ -191,8 +196,9 @@ class InMemoryGitProvider(
     branch: String,
   ): String? {
     val existing = branches[key(repo.fullName, branch)]
-    if (existing != null || initialFiles.isEmpty()) return existing
-    return seedBranch(repo.fullName, branch, initialFiles).sha
+    val files = initialFiles(repo.fullName)
+    if (existing != null || files.isEmpty()) return existing
+    return seedBranch(repo.fullName, branch, files).sha
   }
 
   @Synchronized
@@ -353,6 +359,21 @@ class InMemoryGitProvider(
     if (sha == ancestor) return true
     val commit = commits.getValue(sha)
     return isAncestor(ancestor, commit.parent) || isAncestor(ancestor, commit.secondParent)
+  }
+
+  @Synchronized
+  override fun listFiles(
+    repo: GitRepositoryRef,
+    commit: String,
+  ): GitFileList {
+    failIfAsked(repo)
+    return GitFileList(
+      commits
+        .getValue(commit)
+        .files.keys
+        .toList(),
+      cutFileLists,
+    )
   }
 
   @Synchronized
