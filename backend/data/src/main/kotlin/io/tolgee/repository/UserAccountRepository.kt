@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.util.Date
 import java.util.Optional
 
@@ -150,6 +151,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
      ua.password = null, 
      ua.totpKey = null, 
      ua.mfaRecoveryCodes = null,
+     ua.webauthnUserHandle = null,
      ua.thirdPartyAuthId = null,
      ua.thirdPartyAuthType = null,
      ua.avatarHash = null,
@@ -188,6 +190,22 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     newTimeStep: Long,
   ): Int
 
+  @Modifying
+  @Transactional
+  @Query("update UserAccount ua set ua.passkeysReviewRequired = :required where ua.id = :id")
+  fun setPasskeysReviewRequired(
+    id: Long,
+    required: Boolean,
+  )
+
+  @Modifying
+  @Transactional
+  @Query("update UserAccount ua set ua.webauthnUserHandle = :handle where ua.id = :id")
+  fun setWebauthnUserHandle(
+    id: Long,
+    handle: ByteArray?,
+  )
+
   @Query(
     """
   select new io.tolgee.dtos.queryResults.UserAccountView(
@@ -201,7 +219,11 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     ua.role,
     ua.isInitialUser,
     ua.totpKey,
-    ua.profileVisibility
+    case when exists (select p.id from UserPasskey p where p.userAccount.id = ua.id) then true else false end,
+    ua.passkeysReviewRequired,
+    ua.profileVisibility,
+    ua.createdAt,
+    case when ua.password is not null and ua.password <> '' then true else false end
   ) from UserAccount ua
   left join ua.emailVerification ev
   where ua.id = :userAccountId and ua.deletedAt is null and ua.disabledAt is null

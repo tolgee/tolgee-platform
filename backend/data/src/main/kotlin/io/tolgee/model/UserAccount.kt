@@ -23,7 +23,9 @@ import jakarta.persistence.ManyToMany
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
+import jakarta.persistence.Table
 import jakarta.persistence.Transient
+import jakarta.persistence.UniqueConstraint
 import jakarta.validation.constraints.NotBlank
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.JdbcTypeCode
@@ -31,6 +33,11 @@ import org.hibernate.type.SqlTypes
 import java.util.Date
 
 @Entity
+@Table(
+  uniqueConstraints = [
+    UniqueConstraint(columnNames = ["webauthn_user_handle"], name = "user_account_webauthn_user_handle_unique"),
+  ],
+)
 @ActivityLoggedEntity
 data class UserAccount(
   @Id
@@ -60,6 +67,15 @@ data class UserAccount(
   EntityWithId {
   @Column(name = "totp_key", columnDefinition = "bytea")
   override var totpKey: ByteArray? = null
+
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setWebauthnUserHandle]. */
+  @Column(name = "webauthn_user_handle", columnDefinition = "bytea", updatable = false)
+  var webauthnUserHandle: ByteArray? = null
+
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setPasskeysReviewRequired]. */
+  @Column(name = "passkeys_review_required", nullable = false, updatable = false)
+  @ColumnDefault("false")
+  var passkeysReviewRequired: Boolean = false
 
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null

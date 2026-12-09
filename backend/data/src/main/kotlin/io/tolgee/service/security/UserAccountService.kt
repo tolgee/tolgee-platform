@@ -31,6 +31,7 @@ import io.tolgee.model.views.ExtendedUserAccountInProject
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
@@ -96,6 +97,9 @@ class UserAccountService(
   @Autowired
   @Lazy
   private lateinit var oauth2AuthorizationService: OAuth2AuthorizationService
+
+  @Autowired
+  private lateinit var userPasskeyRepository: UserPasskeyRepository
 
   private val emailValidator = EmailValidator()
 
@@ -312,6 +316,7 @@ class UserAccountService(
   ): UserAccount {
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(password)
+    requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
   }
 
@@ -363,7 +368,7 @@ class UserAccountService(
     return savedUser
   }
 
-  private fun notifySelf(
+  fun notifySelf(
     userAccount: UserAccount,
     notificationType: NotificationType,
   ) {
@@ -558,6 +563,7 @@ class UserAccountService(
     return userAccountRepository.save(userAccount)
   }
 
+  @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
   fun updatePassword(
     userAccount: UserAccount,
@@ -573,9 +579,30 @@ class UserAccountService(
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
+    requirePasskeysReviewIfAny(userAccount)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.PASSWORD_CHANGED)
     return savedUser
+  }
+
+  private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
+    if (!userPasskeyRepository.existsByUserAccountId(userAccount.id)) return
+    userAccount.passkeysReviewRequired = true
+    userAccountRepository.setPasskeysReviewRequired(userAccount.id, true)
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
+  fun clearPasskeysReviewRequired(userId: Long) {
+    userAccountRepository.setPasskeysReviewRequired(userId, false)
+  }
+
+  @Transactional
+  fun setWebauthnUserHandle(
+    userId: Long,
+    handle: ByteArray?,
+  ) {
+    userAccountRepository.setWebauthnUserHandle(userId, handle)
   }
 
   private fun updateUserEmail(

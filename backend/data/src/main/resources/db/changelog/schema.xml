@@ -6589,4 +6589,112 @@
             </update>
         </rollback>
     </changeSet>
+    <changeSet author="jancizmar" id="passkeys-1">
+        <createTable tableName="user_passkey">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="user_passkeyPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aaguid" type="VARCHAR(255)"/>
+            <column name="attested_credential_data" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="backup_eligible" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="backup_state" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credential_id" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_used_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sign_count" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transports" type="TEXT[]"/>
+            <column name="uv_initialized" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-2">
+        <createTable tableName="webauthn_challenge">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="webauthn_challengePK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="challenge" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-3">
+        <addColumn tableName="user_account">
+            <column name="webauthn_user_handle" type="BYTEA"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-4">
+        <addUniqueConstraint columnNames="credential_id" constraintName="user_passkey_credential_id_unique" tableName="user_passkey"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-5">
+        <createIndex indexName="IDXedbfdgewxaj969gsxmjsi08f8" tableName="webauthn_challenge">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-6">
+        <createIndex indexName="IDXgh75j24n53y1q8hj5ihr2m0ir" tableName="user_passkey">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-7">
+        <createIndex indexName="IDXobooibqh88d2e9ftpobuwegut" tableName="webauthn_challenge">
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-8">
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="webauthn_challenge" constraintName="FK5lnyguve1ldkdqljl9s63uotl" deferrable="false" initiallyDeferred="false" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-9">
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="user_passkey" constraintName="FKdb2h8t5m9bg7p41g6ti55t3vy" deferrable="false" initiallyDeferred="false" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-10">
+        <addUniqueConstraint columnNames="webauthn_user_handle" constraintName="user_account_webauthn_user_handle_unique" tableName="user_account"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-11">
+        <addColumn tableName="user_account">
+            <column defaultValueBoolean="false" name="passkeys_review_required" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-12">
+        <addColumn tableName="user_preferences">
+            <column name="passkey_prompt_sign_in_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

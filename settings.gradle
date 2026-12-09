@@ -82,6 +82,8 @@ dependencyResolutionManagement {
             library('slackApiClient', "com.slack.api:slack-api-client:$slackSdkVersion")
             library('slackApiModelKotlinExtension', "com.slack.api:slack-api-model-kotlin-extension:$slackSdkVersion")
             library('slackApiClientKotlinExtension', "com.slack.api:slack-api-client-kotlin-extension:$slackSdkVersion")
+            library('webauthn4jCore', 'com.webauthn4j', 'webauthn4j-core').version(webauthn4jVersion)
+            library('webauthn4jTest', 'com.webauthn4j', 'webauthn4j-test').version(webauthn4jVersion)
             library('jakartaMail', 'org.eclipse.angus', 'jakarta.mail').version('2.0.4')
             library('mcpBom', 'io.modelcontextprotocol.sdk', 'mcp-bom').version('2.0.1')
             library('mcp', 'io.modelcontextprotocol.sdk', 'mcp').withoutVersion()

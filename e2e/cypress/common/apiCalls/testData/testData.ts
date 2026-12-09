@@ -221,6 +221,24 @@ export const sensitiveOperationProtectionTestData = {
     internalFetch(`e2e-data/sensitive-operation-protection/get-totp`),
 };
 
+export const passkeysTestData = {
+  ...generateTestDataObject('passkeys'),
+  getTotp: () =>
+    internalFetch(`e2e-data/passkeys/get-totp`).then(
+      (r) => r.body.otp as string
+    ),
+  getNonSuperToken: (username: string) =>
+    internalFetch(
+      `e2e-data/passkeys/non-super-token?username=${encodeURIComponent(
+        username
+      )}`
+    ).then((r) => r.body.accessToken as string),
+  disableUser: (username: string) =>
+    internalFetch(
+      `e2e-data/passkeys/disable-user?username=${encodeURIComponent(username)}`
+    ),
+};
+
 export type PermissionsOptions = {
   scopes: PermissionModelScopes;
   translateLanguageTags?: string[];

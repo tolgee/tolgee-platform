@@ -1,4 +1,4 @@
-import { API_URL, MAIL_API_URL, PASSWORD, USERNAME } from '../constants';
+import { API_URL, HOST, MAIL_API_URL, PASSWORD, USERNAME } from '../constants';
 import { ArgumentTypes, Scope } from '../types';
 import { components } from '../../../../webapp/src/service/apiSchema.generated';
 import * as bcrypt from 'bcryptjs';
@@ -551,6 +551,13 @@ export const deleteAllEmails = () =>
   cy.request({
     url: `${MAIL_API_URL}/api/v1/messages`,
     method: 'DELETE',
+  });
+
+export const requestPasswordReset = (email: string) =>
+  cy.request({
+    url: API_URL + '/api/public/reset_password_request',
+    method: 'POST',
+    body: { email, callbackUrl: HOST + '/reset_password' },
   });
 
 export const getParsedResetPasswordEmail = () =>
