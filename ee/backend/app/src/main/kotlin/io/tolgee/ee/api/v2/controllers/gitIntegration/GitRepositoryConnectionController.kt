@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitPushPreviewModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitRepositoryConnectionModelAssembler
@@ -14,7 +15,6 @@ import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitPushPreviewModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.enums.Scope
-import io.tolgee.model.gitIntegration.GitPushConfirmation
 import io.tolgee.openApiDocs.OpenApiEeExtension
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
@@ -88,7 +88,8 @@ class GitRepositoryConnectionController(
       "Opens a pull request with the changed strings, or updates the open one. " +
         "A failure the user can act on is returned in `lastError`, not as an error response. " +
         "An approved pull request, or one a person committed to, is left alone and returned in its " +
-        "state unless `confirmed` says the user agreed to update it.",
+        "state unless `confirmed` says the user agreed to update it: `APPROVED` to update an approved " +
+        "one, `REPLACE_COMMITS` to replace the commits of other people, which covers an approved one too.",
   )
   @RequiresProjectPermissions([Scope.GIT_PUSH])
   @AllowApiAccess

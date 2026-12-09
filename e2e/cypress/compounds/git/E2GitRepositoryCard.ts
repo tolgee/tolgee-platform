@@ -68,9 +68,49 @@ export class E2GitRepositoryCard {
     return this;
   }
 
-  /** Clicks the push button, whatever it is called for the branch's state. */
   clickPush() {
     this.root.findDcy('git-push-button').click();
+    return this;
+  }
+
+  /**
+   * Answers the push in the browser. The fake provider of the E2E backend does not know the pull
+   * requests of the test data, so a real push of an approved or paused branch would fail.
+   */
+  stubPush(answeredState: 'APPROVED' | 'PAUSED') {
+    cy.intercept('POST', '**/branches/*/push*', {
+      statusCode: 200,
+      body: {
+        id: 1,
+        gitBranch: 'main',
+        pullRequestNumber: 2,
+        pullRequestState: answeredState,
+        pullRequestChanges: 8,
+        hasPendingChanges: false,
+      },
+    }).as('gitPush');
+    return this;
+  }
+
+  shouldNotHavePushed() {
+    cy.get('@gitPush.all').should('have.length', 0);
+    return this;
+  }
+
+  shouldHavePushedConfirming(confirmed: 'APPROVED' | 'REPLACE_COMMITS') {
+    cy.wait('@gitPush')
+      .its('request.url')
+      .should('contain', `confirmed=${confirmed}`);
+    return this;
+  }
+
+  shouldLinkPullRequest(number: number) {
+    this.root
+      .findDcyAdvanced({
+        value: 'git-pull-request-link',
+        number: String(number),
+      })
+      .should('be.visible');
     return this;
   }
 

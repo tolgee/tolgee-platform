@@ -186,32 +186,62 @@ class GitHubProvider(
         "head" to "refs/heads/$head",
         "base" to "refs/heads/$base",
       )
-    val body = mapOf("query" to STATUS_QUERY, "variables" to variables)
-    val answer = call { http.json(HttpMethod.POST, uri("$API/graphql", emptyMap()), token(repo), body) }
+    val answer = graphQl(repo, STATUS_QUERY, variables)
     val repository = answer.get("data")?.get("repository")
     val pullRequest = repository?.get("pullRequest")
     if (pullRequest == null || pullRequest.isNull) {
-      val message =
-        answer
-          .get("errors")
-          ?.firstOrNull()
-          ?.get("message")
-          ?.asString()
-      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, message)
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, answer.firstError())
     }
+    val reviews = pullRequest.get("latestOpinionatedReviews").get("nodes")
     return GitPullRequestStatus(
       state = GitPullRequestStatus.State.valueOf(pullRequest.get("state").asString()),
       mergedAt = pullRequest.get("mergedAt").toDate(),
       closedAt = pullRequest.get("closedAt").toDate(),
-      approved =
-        pullRequest
-          .get(
-            "latestOpinionatedReviews",
-          ).get("nodes")
-          .any { it.get("state").asString() == "APPROVED" },
+      approved = reviews.any { it.isApproval() },
       headTip = repository.get("head").tip(),
       targetTip = repository.get("base").tip() ?: throw GitProviderException(Message.GIT_BRANCH_NOT_FOUND, base),
     )
+  }
+
+  /**
+   * An approving review can come from anyone who sees the pull request. One from a person who
+   * only reads the repository counts, one from a stranger to it does not.
+   */
+  private fun JsonNode.isApproval(): Boolean {
+    return get("state").asString() == "APPROVED" && get("authorAssociation").asString() in REPOSITORY_PEOPLE
+  }
+
+  private fun graphQl(
+    repo: GitRepositoryRef,
+    query: String,
+    variables: Map<String, Any?>,
+  ): JsonNode {
+    val body = mapOf("query" to query, "variables" to variables)
+    return call { http.json(HttpMethod.POST, uri("$API/graphql", emptyMap()), token(repo), body) }
+  }
+
+  private fun JsonNode.firstError(): String? {
+    return get("errors")
+      ?.firstOrNull()
+      ?.get("message")
+      ?.asString()
+  }
+
+  override fun moveBranchFrom(
+    repo: GitRepositoryRef,
+    branch: String,
+    expectedTip: String,
+    sha: String,
+  ): Boolean {
+    val name = mapOf("owner" to repo.fullName.substringBefore('/'), "name" to repo.fullName.substringAfter('/'))
+    val repositoryId = graphQl(repo, REPOSITORY_ID_QUERY, name).get("data")?.get("repository")?.get("id")
+    val update =
+      mapOf("name" to "refs/heads/$branch", "beforeOid" to expectedTip, "afterOid" to sha, "force" to true)
+    val input = mapOf("repositoryId" to repositoryId?.asString(), "refUpdates" to listOf(update))
+    val error = graphQl(repo, MOVE_BRANCH_MUTATION, mapOf("input" to input)).firstError() ?: return true
+    // GitHub does not say why it refused, so the tip tells whether the branch was moved by someone.
+    if (findBranchTip(repo, branch) != expectedTip) return false
+    throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, error)
   }
 
   override fun compare(
@@ -219,20 +249,30 @@ class GitHubProvider(
     base: String,
     head: String,
   ): GitComparison {
-    val comparison = get(repo, repoUri(repo, "/compare/$base...$head"))
+    // The files are all on the first page. One commit per page keeps the answer small.
+    val uri = repoUri(repo, "/compare/$base...$head", mapOf("per_page" to "1"))
+    val token = token(repo)
+    val comparison =
+      try {
+        http.json(HttpMethod.GET, uri, token)
+      } catch (e: GitHubHttpException) {
+        // A commit that was rewritten away is not found any more.
+        if (e.status == NOT_FOUND) return GitComparison(baseIsAncestor = false, changedPaths = null)
+        throw e.toProviderException()
+      }
+    val baseIsAncestor = comparison.get("status").asString() in ANCESTOR_STATUSES
     val paths =
       comparison
         .get("files")
         ?.toList()
         .orEmpty()
         .map { it.get("filename").asString() }
-    return GitComparison(
-      baseIsAncestor = comparison.get("status").asString() in ANCESTOR_STATUSES,
-      changedPaths = paths.takeIf { it.size < COMPARE_FILE_LIMIT },
-    )
+    // GitHub lists what the head changed since the merge base, which says nothing about a base
+    // that is not an ancestor.
+    return GitComparison(baseIsAncestor, paths.takeIf { baseIsAncestor && it.size < COMPARE_FILE_LIMIT })
   }
 
-  override fun deleteBranch(
+  override fun deleteBranchIfExists(
     repo: GitRepositoryRef,
     branch: String,
   ) {
@@ -398,18 +438,27 @@ class GitHubProvider(
     /** GitHub lists at most this many files in a comparison and does not say when it cut the list. */
     private const val COMPARE_FILE_LIMIT = 300
     private val ANCESTOR_STATUSES = setOf("ahead", "identical")
+    private val REPOSITORY_PEOPLE = setOf("OWNER", "MEMBER", "COLLABORATOR")
+    private val REPOSITORY_ID_QUERY =
+      $$"""
+      query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }
+      """.trimIndent()
+    private val MOVE_BRANCH_MUTATION =
+      $$"""
+      mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }
+      """.trimIndent()
     private val STATUS_QUERY =
-      """
-      query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!, ${'$'}head: String!, ${'$'}base: String!) {
-        repository(owner: ${'$'}owner, name: ${'$'}name) {
-          pullRequest(number: ${'$'}number) {
+      $$"""
+      query($owner: String!, $name: String!, $number: Int!, $head: String!, $base: String!) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
             state
             mergedAt
             closedAt
-            latestOpinionatedReviews(first: 50) { nodes { state } }
+            latestOpinionatedReviews(first: 50) { nodes { state authorAssociation } }
           }
-          head: ref(qualifiedName: ${'$'}head) { target { oid } }
-          base: ref(qualifiedName: ${'$'}base) { target { oid } }
+          head: ref(qualifiedName: $head) { target { oid } }
+          base: ref(qualifiedName: $base) { target { oid } }
         }
       }
       """.trimIndent()
