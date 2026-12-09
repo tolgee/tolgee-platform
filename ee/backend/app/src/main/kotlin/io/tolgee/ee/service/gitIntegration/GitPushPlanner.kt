@@ -2,11 +2,14 @@ package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.export.ExportParams
+import io.tolgee.ee.component.gitIntegration.GitCommitInfo
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.JsonFilePatcher
+import io.tolgee.ee.component.gitIntegration.JsonKeyFilter
 import io.tolgee.ee.component.gitIntegration.JsonPatchException
+import io.tolgee.formats.ExportFormat
 import io.tolgee.service.export.ExportService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Service
@@ -19,6 +22,11 @@ class GitPushRequest(
   val exportParams: ExportParams,
   /** The folder of the path template, with a trailing slash. Every exported file has to be in it. */
   val folder: String,
+  /**
+   * Set when only keys the repository already has are pushed: for every file of the export, the
+   * base language's file whose keys decide.
+   */
+  val baseFiles: Map<String, String>? = null,
 )
 
 class GitPlannedFile(
@@ -36,6 +44,11 @@ class GitPushPlan(
   val files: List<GitPlannedFile>,
   /** Every exported file as the push would leave it, also the ones that do not change. */
   val afterByPath: Map<String, String>,
+  /**
+   * Files were left out because only existing keys are pushed and the target branch has no base
+   * language file for them yet.
+   */
+  val waitsForBaseFile: Boolean = false,
 )
 
 /** Works out what a push would change, and changes nothing. */
@@ -46,13 +59,17 @@ class GitPushPlanner(
   private val transactionManager: PlatformTransactionManager,
 ) {
   fun plan(request: GitPushRequest): GitPushPlan {
-    val exported = export(request)
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
+    val all = export(request)
+    val baseFiles = baseFileContents(request, tip)
+    val exported = existingKeysOnly(all, request, baseFiles)
+    val missingBaseFiles = baseFiles.filterValues { it == null }.keys
     val files = exported.map { (path, content) -> planFile(request.repo, tip, path, content) }
     return GitPushPlan(
       targetTip = tip,
       files = files.filter { it.before != it.after },
       afterByPath = files.associate { it.path to it.after },
+      waitsForBaseFile = all.keys.any { request.baseFiles?.get(it) in missingBaseFiles },
     )
   }
 
@@ -70,6 +87,22 @@ class GitPushPlanner(
     repo: GitRepositoryRef,
     tip: String,
   ): Boolean = plan.afterByPath.any { (path, after) -> gitProvider.getFile(repo, path, tip) != after }
+
+  /**
+   * True when the commit Tolgee pushed changed a file the plan no longer writes: a language, a
+   * namespace or a whole file left the push since. [head] is that commit, or the merge commit
+   * "Update branch" put on top of it, whose first parent it is.
+   */
+  fun changesOtherFiles(
+    plan: GitPushPlan,
+    repo: GitRepositoryRef,
+    head: GitCommitInfo,
+  ): Boolean {
+    val pushed = head.takeIf { it.parentShas.size < 2 } ?: gitProvider.getCommit(repo, head.parentShas.first())
+    val parent = pushed.parentShas.firstOrNull() ?: return false
+    val changed = gitProvider.compare(repo, parent, pushed.sha).changedPaths ?: return true
+    return changed.any { it !in plan.afterByPath }
+  }
 
   private fun compare(
     path: String,
@@ -98,6 +131,33 @@ class GitPushPlanner(
           relative to stream.use { it.readBytes().toString(Charsets.UTF_8) }
         }.toSortedMap()
     }
+  }
+
+  private fun baseFileContents(
+    request: GitPushRequest,
+    tip: String,
+  ): Map<String, String?> {
+    val paths =
+      request.baseFiles
+        ?.values
+        .orEmpty()
+        .distinct()
+    return paths.associateWith { gitProvider.getFile(request.repo, it, tip) }
+  }
+
+  /** A file is left out when its base language file is not in the repository or shares no key with it. */
+  private fun existingKeysOnly(
+    exported: Map<String, String>,
+    request: GitPushRequest,
+    baseFileContents: Map<String, String?>,
+  ): Map<String, String> {
+    val baseFiles = request.baseFiles ?: return exported
+    val pluralForms = request.exportParams.format == ExportFormat.JSON_I18NEXT
+    return exported
+      .mapNotNull { (path, content) ->
+        val base = baseFileContents[baseFiles[path]] ?: return@mapNotNull null
+        JsonKeyFilter.keep(content, base, pluralForms)?.let { path to it }
+      }.toMap()
   }
 
   private fun planFile(

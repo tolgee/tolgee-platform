@@ -5,6 +5,7 @@ import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import jakarta.persistence.EntityManager
@@ -24,8 +25,32 @@ class GitPushSchedulingService(
 ) {
   @Transactional
   fun markChanged(projectId: Long) {
+    mark(branchMappingRepository.findAllByProjectId(projectId))
+  }
+
+  /** Changed settings wait for the next push the way a change in Tolgee does. */
+  @Transactional
+  fun markSettingsChanged(connection: GitRepositoryConnection) {
+    mark(connection.branches)
+  }
+
+  /**
+   * After a new rhythm: changes that wait are pushed when the new rhythm says, and a first push
+   * that was planned at connecting does not come by itself once the rhythm is manual.
+   */
+  @Transactional
+  fun planAgain(connection: GitRepositoryConnection) {
+    connection.branches.forEach { mapping ->
+      lockFresh(mapping)
+      if (mapping.pendingSince != null) planWaiting(mapping)
+      if (connection.pushSchedule == GitPushSchedule.MANUAL) mapping.nextPushAt = null
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  private fun mark(mappings: Collection<GitBranchMapping>) {
     val now = currentDateProvider.date
-    branchMappingRepository.findAllByProjectId(projectId).forEach { mapping ->
+    mappings.forEach { mapping ->
       lockFresh(mapping)
       mapping.lastChangeAt = now
       planWaiting(mapping)
