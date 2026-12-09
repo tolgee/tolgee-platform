@@ -58,6 +58,12 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  shouldNotCheckPath() {
+    gcy('git-connect-path').should('be.visible');
+    gcy('git-connect-path-status').should('not.exist');
+    return this;
+  }
+
   shouldNotAllowConnect() {
     gcy('git-connect-save').should('be.disabled');
     return this;
@@ -70,9 +76,18 @@ export class E2GitConnectDialog {
   }
 
   pushOnlyExistingKeys() {
-    gcy('git-connect-advanced-toggle').click();
     gcy('git-connect-keys-select').click();
     gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).click();
+    return this;
+  }
+
+  shouldNotOfferExistingKeys() {
+    gcy('git-connect-keys-select').click();
+    gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).should(
+      'have.attr',
+      'aria-disabled',
+      'true'
+    );
     return this;
   }
 

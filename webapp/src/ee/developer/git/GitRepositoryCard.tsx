@@ -97,6 +97,7 @@ export const GitRepositoryCard = ({
         {canEdit && (
           <Button
             size="small"
+            sx={{ minWidth: 0 }}
             onClick={() => setEditOpen(true)}
             data-cy="git-edit-button"
           >

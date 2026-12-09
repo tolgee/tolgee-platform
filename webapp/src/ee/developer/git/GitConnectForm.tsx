@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -7,6 +7,7 @@ import {
   Link,
   MenuItem,
   styled,
+  Typography,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { Formik, useFormikContext } from 'formik';
@@ -34,7 +35,10 @@ import {
   GitPushSchedule,
   GitScheduleLabel,
 } from 'tg.ee.module/developer/git/gitSchedule';
-import { GitTranslationFiles } from 'tg.ee.module/developer/git/GitTranslationFiles';
+import {
+  GitFilesStatus,
+  GitTranslationFiles,
+} from 'tg.ee.module/developer/git/GitTranslationFiles';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -85,7 +89,12 @@ export const GitHubLink = ({
   onClick: () => void;
   children?: ReactNode;
 }) => (
-  <Link component="button" type="button" onClick={onClick}>
+  <Link
+    component="button"
+    type="button"
+    onClick={onClick}
+    sx={{ verticalAlign: 'baseline' }}
+  >
     {children}
   </Link>
 );
@@ -109,7 +118,10 @@ export const GitConnectForm = ({
   const project = useProject();
   const messaging = useMessage();
   const allLanguages = languages.map((language) => language.tag);
-  const [filesReady, setFilesReady] = useState(false);
+  const [files, setFiles] = useState<GitFilesStatus>({
+    ready: false,
+    noFiles: false,
+  });
   const disconnect = useDisconnect(connection, onClose);
 
   const createMutation = useApiMutation({
@@ -235,13 +247,15 @@ export const GitConnectForm = ({
               repositories={repositories}
               languages={languages}
               connection={connection}
-              onFilesReadyChange={setFilesReady}
+              noFiles={files.noFiles}
+              onFilesStatusChange={setFiles}
             />
           </StyledContent>
           <DialogActions>
             {connection && (
               <Button
                 onClick={disconnect}
+                variant="outlined"
                 sx={{ mr: 'auto' }}
                 data-cy="git-disconnect-button"
               >
@@ -256,7 +270,7 @@ export const GitConnectForm = ({
               color="primary"
               variant="contained"
               loading={createMutation.isLoading || updateMutation.isLoading}
-              disabled={!filesReady}
+              disabled={!files.ready}
               data-cy="git-connect-save"
             >
               {connection
@@ -274,14 +288,16 @@ type FieldsProps = {
   repositories: RepositoryModel[];
   languages: LanguageModel[];
   connection?: ConnectionModel;
-  onFilesReadyChange: (ready: boolean) => void;
+  noFiles: boolean;
+  onFilesStatusChange: (status: GitFilesStatus) => void;
 };
 
 const Fields = ({
   repositories,
   languages,
   connection,
-  onFilesReadyChange,
+  noFiles,
+  onFilesStatusChange,
 }: FieldsProps) => {
   const { t } = useTranslate();
   const project = useProject();
@@ -306,6 +322,13 @@ const Fields = ({
   const repositoryNames = connection
     ? { [connection.repositoryId]: connection.repositoryFullName }
     : Object.fromEntries(repositories.map((r) => [r.id, r.fullName]));
+
+  // Without files there are no keys to update, and nothing would ever be pushed.
+  useEffect(() => {
+    if (noFiles && values.pushKeys === 'EXISTING') {
+      setFieldValue('pushKeys', 'ALL');
+    }
+  }, [noFiles]);
 
   function handleRepositoryChange(repositoryId: number) {
     const repository = repositories.find((r) => r.id === repositoryId);
@@ -398,7 +421,7 @@ const Fields = ({
           repositoryId={values.repositoryId}
           branch={values.gitBranch}
           detect={!connection}
-          onReadyChange={onFilesReadyChange}
+          onStatusChange={onFilesStatusChange}
         />
       </StyledWide>
 
@@ -418,6 +441,42 @@ const Fields = ({
             <GitScheduleLabel schedule={schedule} />
           </MenuItem>
         ))}
+      </Select>
+
+      <Select
+        name="pushKeys"
+        label={t('git_connect_keys', 'Keys')}
+        minHeight={false}
+        data-cy="git-connect-keys-select"
+      >
+        <MenuItem
+          value="ALL"
+          data-cy="git-connect-keys-item"
+          data-cy-keys="ALL"
+        >
+          {t('git_connect_keys_all', 'Push all keys')}
+        </MenuItem>
+        <MenuItem
+          value="EXISTING"
+          disabled={noFiles}
+          sx={{ '&.Mui-disabled': { opacity: 1 } }}
+          data-cy="git-connect-keys-item"
+          data-cy-keys="EXISTING"
+        >
+          <Box display="grid">
+            <Box component="span" color={noFiles ? 'text.disabled' : undefined}>
+              {t('git_connect_keys_existing', 'Only update existing keys')}
+            </Box>
+            {noFiles && (
+              <Typography variant="caption" color="text.secondary">
+                {t(
+                  'git_connect_keys_existing_no_files',
+                  'No files at this path yet'
+                )}
+              </Typography>
+            )}
+          </Box>
+        </MenuItem>
       </Select>
 
       <StyledWide>
