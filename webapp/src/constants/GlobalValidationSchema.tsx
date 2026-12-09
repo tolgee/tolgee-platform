@@ -530,6 +530,8 @@ export class Validation {
     repositoryId: Yup.number().required(),
     gitBranch: Yup.string().required().max(255),
     commitMessage: Yup.string().required().max(200),
+    languages: Yup.array().min(1),
+    states: Yup.array().min(1),
   });
 
   static readonly NEW_KEY_FORM = (t: TranslateFunction) =>
