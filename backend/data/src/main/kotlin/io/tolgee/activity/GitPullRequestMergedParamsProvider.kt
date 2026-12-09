@@ -3,7 +3,6 @@ package io.tolgee.activity
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
 
-/** The merge is not a change of an entity, so what the entry shows is stored in its meta. */
 @Component
 class GitPullRequestMergedParamsProvider(
   private val entityManager: EntityManager,

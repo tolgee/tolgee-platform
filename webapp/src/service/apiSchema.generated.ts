@@ -698,7 +698,7 @@ export interface paths {
     get: operations["previewGitPush"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push": {
-    /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it. */
+    /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it: `APPROVED` to update an approved one, `REPLACE_COMMITS` to replace the commits of other people, which covers an approved one too. */
     post: operations["pushToGitBranch"];
   };
   "/v2/projects/{projectId}/glossaries": {
@@ -4291,7 +4291,7 @@ export interface components {
       /** Format: int32 */
       pullRequestNumber?: number;
       /**
-       * @description What is known about the pull request. `PAUSED` means a person committed to its branch. Null when there is none, or when the last one was closed because nothing differed any more
+       * @description What is known about the pull request. `PAUSED` means a person committed to its branch. Null when there is none, or when a push found nothing left to deliver
        * @enum {string}
        */
       pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
@@ -20439,7 +20439,7 @@ export interface operations {
       };
     };
   };
-  /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it. */
+  /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it: `APPROVED` to update an approved one, `REPLACE_COMMITS` to replace the commits of other people, which covers an approved one too. */
   pushToGitBranch: {
     parameters: {
       path: {

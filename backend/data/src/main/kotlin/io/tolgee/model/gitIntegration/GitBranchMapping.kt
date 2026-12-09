@@ -43,19 +43,20 @@ class GitBranchMapping(
   @ColumnDefault("0")
   var pullRequestChanges: Int = 0
 
-  /** Null when there never was a pull request, or when the last one was closed by a push. */
+  /** Null when there never was a pull request, or when a push found nothing left to deliver. */
   @Enumerated(EnumType.STRING)
   var pullRequestState: GitPullRequestState? = null
 
   var pullRequestMergedAt: Date? = null
 
-  /** The commit the last push put on the branch of the pull request. Another tip is someone else's. */
+  /**
+   * The commit Tolgee's last push put on the branch, or an "Update branch" merge on top of it.
+   * Any other tip is someone else's.
+   */
   var pushedCommitSha: String? = null
 
-  /** The tip of the target branch that the open pull request was last judged against. */
   var checkedTargetSha: String? = null
 
-  /** When the state of the open pull request is read again. Null when none is open. */
   var nextCheckAt: Date? = null
 
   @Enumerated(EnumType.STRING)
@@ -76,4 +77,24 @@ class GitBranchMapping(
 
   /** When the checker pushes this branch by itself. Null means no automatic push is planned. */
   var nextPushAt: Date? = null
+
+  fun storeOpenPullRequest(
+    state: GitPullRequestState,
+    pushedCommitSha: String?,
+    checkedTargetSha: String?,
+    nextCheckAt: Date,
+  ) {
+    pullRequestState = state
+    pullRequestMergedAt = null
+    this.pushedCommitSha = pushedCommitSha
+    this.checkedTargetSha = checkedTargetSha
+    this.nextCheckAt = nextCheckAt
+  }
+
+  fun clearFailure() {
+    lastError = null
+    lastErrorDetail = null
+    lastFailedAt = null
+    failedAttempts = 0
+  }
 }

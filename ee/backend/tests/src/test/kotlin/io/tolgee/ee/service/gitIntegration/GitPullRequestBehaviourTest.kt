@@ -5,15 +5,16 @@ import io.tolgee.activity.ActivityService
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
 import io.tolgee.ee.component.gitIntegration.GitProviderException
+import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
-import io.tolgee.model.gitIntegration.GitPushConfirmation
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
@@ -29,7 +30,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.Duration
 import java.util.Date
 
-/** What Tolgee does with a pull request once people work with it. */
 @SpringBootTest
 @Import(InMemoryGitProviderConfiguration::class)
 class GitPullRequestBehaviourTest : AbstractSpringTest() {
@@ -120,6 +120,18 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     pushed("i18n/en.json").assert.contains("Hello again")
     second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
     second.pendingSince.assert.isNull()
+  }
+
+  @Test
+  fun `resume also updates an approved pull request`() {
+    saveTestData()
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    changeEnglish("Hello again")
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+
+    pushed("i18n/en.json").assert.contains("Hello again")
   }
 
   @Test
@@ -334,9 +346,11 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
 
   @Test
   fun `a branch without an open pull request is not checked`() {
-    saveTestData()
+    saveTestData { setCheckDue() }
 
-    check().assert.isFalse()
+    check()
+
+    mapping().nextCheckAt.assert.isNull()
   }
 
   @Test
@@ -346,7 +360,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     val tip = headTip()
     provider.approve(first.pullRequestNumber!!)
 
-    check().assert.isTrue()
+    check()
 
     mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
     headTip().assert.isEqualTo(tip)
@@ -475,7 +489,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     currentDateProvider.move(Duration.ofMinutes(1))
     provider.failNextCall = GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, "Bad credentials")
 
-    check().assert.isTrue()
+    check()
 
     val mapping = mapping()
     mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
@@ -522,6 +536,22 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a pull request moved to another base is still the one a push updates`() {
+    saveTestData()
+    val first = push()
+    val tip = headTip()
+    provider.seedBranch(repository, "develop", mapOf("README.md" to "readme"))
+    provider.pullRequests.single().base = "develop"
+    changeEnglish("Hello again")
+
+    val second = push()
+
+    headTip().assert.isNotEqualTo(tip)
+    second.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    provider.pullRequests.assert.hasSize(1)
+  }
+
+  @Test
   fun `a move of the branch that reports a failure is still known as Tolgee's own`() {
     saveTestData()
     push()
@@ -535,6 +565,125 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     val next = push()
     next.lastError.assert.isNull()
     next.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+  }
+
+  @Test
+  fun `a rebuild that failed after it moved the branch is not planned again`() {
+    saveTestData { setSchedule(GitPushSchedule.QUIET) }
+    push()
+    val target = provider.seedBranch(repository, "main", mapOf("i18n/en.json" to pushed("i18n/en.json")))
+    provider.failUpdatePullRequestBody = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    push().lastError.assert.isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+    val rebuilt = headTip()
+
+    push().lastError.assert.isNull()
+    check()
+
+    val mapping = mapping()
+    headTip().assert.isEqualTo(rebuilt)
+    mapping.checkedTargetSha.assert.isEqualTo(target.sha)
+    mapping.pendingSince.assert.isNull()
+    mapping.nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a commit that a person adds while a push runs is not replaced`() {
+    saveTestData()
+    push()
+    changeEnglish("Hello again")
+    var theirs: String? = null
+    provider.beforeCommit = {
+      provider.beforeCommit = null
+      theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine")).sha
+    }
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    headTip().assert.isEqualTo(theirs)
+  }
+
+  @Test
+  fun `an update of the branch from its target while a push runs does not stop the push`() {
+    saveTestData()
+    val first = push()
+    changeEnglish("Hello again")
+    provider.beforeCommit = {
+      provider.beforeCommit = null
+      provider.updateBranch(repository, first.pullRequestNumber!!)
+    }
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    second.pushedCommitSha.assert.isEqualTo(headTip())
+    pushed("i18n/en.json").assert.contains("Hello again")
+  }
+
+  @Test
+  fun `a branch that keeps moving while a push runs fails the push and is not replaced`() {
+    saveTestData()
+    val first = push()
+    changeEnglish("Hello again")
+    provider.beforeCommit = { provider.updateBranch(repository, first.pullRequestNumber!!) }
+
+    val second = push()
+
+    second.lastError.assert.isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+    provider
+      .tip(repository, headBranch)!!
+      .message.assert
+      .isEqualTo("Merge branch")
+  }
+
+  @Test
+  fun `a commit that a person adds right before the branch is moved is not replaced`() {
+    saveTestData()
+    push()
+    changeEnglish("Hello again")
+    var theirs: String? = null
+    provider.beforeMove = {
+      provider.beforeMove = null
+      theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine")).sha
+    }
+
+    val second = push()
+
+    second.pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    headTip().assert.isEqualTo(theirs)
+  }
+
+  @Test
+  fun `a branch connected again does not take a person's commit as Tolgee's own`() {
+    saveTestData()
+    val repo = GitRepositoryRef(testData.connection.self.installationId, repository)
+    val target = provider.tip(repository, "main")!!
+    val tolgees = provider.commitFiles(repo, target.sha, mapOf("i18n/en.json" to "{}"), "i18n: update translations")
+    provider.setBranch(repo, headBranch, tolgees)
+    provider.openPullRequest(repo, headBranch, "main", "i18n: update translations", "")
+    val theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+
+    val pushed = push()
+
+    pushed.pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    headTip().assert.isEqualTo(theirs.sha)
+  }
+
+  @Test
+  fun `a branch connected again takes over the pull request Tolgee opened before`() {
+    saveTestData()
+    val repo = GitRepositoryRef(testData.connection.self.installationId, repository)
+    val target = provider.tip(repository, "main")!!
+    val tolgees = provider.commitFiles(repo, target.sha, mapOf("i18n/en.json" to "{}"), "i18n: update translations")
+    provider.setBranch(repo, headBranch, tolgees)
+    val pullRequest = provider.openPullRequest(repo, headBranch, "main", "i18n: update translations", "")
+
+    val pushed = push()
+
+    pushed.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    pushed.pullRequestNumber.assert.isEqualTo(pullRequest.number)
+    pushed.pushedCommitSha.assert.isEqualTo(headTip())
+    headTip().assert.isNotEqualTo(tolgees)
   }
 
   @Test
@@ -693,7 +842,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .containsEntry("number", first.pullRequestNumber)
   }
 
-  private fun check(): Boolean = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
+  private fun check() = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
 
   private fun mergeEntries(): List<ActivityRevision> {
     return executeInNewTransaction(platformTransactionManager) {
