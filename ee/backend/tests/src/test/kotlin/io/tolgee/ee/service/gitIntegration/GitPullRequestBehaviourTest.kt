@@ -746,6 +746,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     entry.systemActor.assert.isEqualTo(SystemActor.GIT_INTEGRATION)
     entry.meta!!
       .assert
+      .containsEntry("provider", "GITHUB")
       .containsEntry("repository", repository)
       .containsEntry("branch", "main")
       .containsEntry("number", first.pullRequestNumber)
