@@ -684,13 +684,12 @@ export function useErrorTranslation() {
       case 'git_file_path_invalid':
         return t(
           'git_file_path_invalid',
-          'The path needs {placeholder} and must stay inside the repository',
-          { placeholder: '{languageTag}' }
+          'This path to the translation files cannot be used'
         );
-      case 'git_branch_already_connected':
+      case 'git_files_already_connected':
         return t(
-          'git_branch_already_connected',
-          'This branch of the repository is already connected'
+          'git_files_already_connected',
+          'These translation files of the branch are already connected'
         );
       case 'git_format_not_supported':
         return t(
