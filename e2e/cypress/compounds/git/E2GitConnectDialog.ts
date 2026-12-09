@@ -112,6 +112,15 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  /** All languages are chosen at first, so "All languages" clears the choice. */
+  chooseNoLanguages() {
+    gcy('git-connect-advanced-toggle').click();
+    gcy('git-connect-languages').findDcy('languages-filter-select').click();
+    gcy('languages-filter-all').click();
+    cy.get('body').type('{esc}');
+    return this;
+  }
+
   shouldNotOfferExistingKeys() {
     gcy('git-connect-keys-select').click();
     gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).should(

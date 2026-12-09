@@ -48,7 +48,9 @@ describe('AI review rule dialog', () => {
     cy.get('body').type('{esc}');
     cy.get('body').type('{esc}');
 
-    gcy('ai-review-rule-form-languages-select').click();
+    gcy('ai-review-rule-form-languages')
+      .findDcy('languages-filter-select')
+      .click();
     gcyAdvanced({
       value: 'translations-language-select-item',
       tag: 'de',
@@ -128,8 +130,10 @@ describe('AI review rule dialog', () => {
     dialog.getSaveButton().should('be.disabled');
     dialog.getNameInput().type('Named');
     dialog.getSaveButton().should('not.be.disabled');
-    gcy('ai-review-rule-form-languages-select').click();
-    gcy('ai-review-rule-form-languages-all').click();
+    gcy('ai-review-rule-form-languages')
+      .findDcy('languages-filter-select')
+      .click();
+    gcy('languages-filter-all').click();
     cy.get('body').type('{esc}');
     dialog.getSaveButton().should('be.disabled');
   });
