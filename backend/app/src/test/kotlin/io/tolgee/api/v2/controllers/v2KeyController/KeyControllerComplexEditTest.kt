@@ -562,6 +562,23 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
     ],
   )
   @Test
+  fun `empty description on key without description is not a key edit`() {
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        description = "",
+        translations = mapOf("en" to "EN"),
+      ),
+    ).andIsOk
+  }
+
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [
+      Scope.TRANSLATIONS_EDIT,
+    ],
+  )
+  @Test
   fun `checks permissions on custom values change`() {
     performProjectAuthPut(
       "keys/${testData.firstKey.id}/complex-update",

@@ -255,10 +255,10 @@ class QueryBase<T>(
   }
 }
 
-fun CriteriaBuilder.isNotNullOrBlank(expression: Expression<String>): Predicate {
+fun CriteriaBuilder.isNotNullOrEmpty(expression: Expression<String>): Predicate {
   return and(isNotNull(expression), notEqual(expression, ""))
 }
 
-fun CriteriaBuilder.isNullOrBlank(expression: Expression<String>): Predicate {
+fun CriteriaBuilder.isNullOrEmpty(expression: Expression<String>): Predicate {
   return or(isNull(expression), equal(expression, ""))
 }

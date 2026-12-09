@@ -327,7 +327,7 @@ class KeyComplexEditHelper private constructor(
     areTagsModified = dtoTags != null && areTagsModified(key, dtoTags)
     isKeyNameModified = key.name != dto.name
     isNamespaceChanged = key.namespace?.name != dto.namespace
-    isDescriptionChanged = key.keyMeta?.description != dto.description
+    isDescriptionChanged = key.keyMeta?.description.orEmpty() != dto.description.orEmpty()
     isIsPluralChanged =
       (dto.isPlural != null && key.isPlural != dto.isPlural) ||
       (dto.isPlural == true && dto.pluralArgName != null && key.pluralArgName != dto.pluralArgName)
