@@ -4,7 +4,9 @@ import io.sentry.Sentry
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.LockingProvider
 import io.tolgee.constants.Message
+import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.dtos.request.export.ExportParams
+import io.tolgee.ee.component.gitIntegration.GitCommitInfo
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitPullRequest
@@ -16,15 +18,14 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
-import io.tolgee.model.gitIntegration.GitPushConfirmation
 import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.util.Logging
 import io.tolgee.util.PathSecurity
 import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
-import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import java.util.Date
@@ -35,6 +36,7 @@ class GitPushService(
   private val tracker: GitPullRequestTracker,
   private val gitProvider: GitProviderInterface,
   private val branchMappingRepository: GitBranchMappingRepository,
+  private val schedulingService: GitPushSchedulingService,
   private val currentDateProvider: CurrentDateProvider,
   private val lockingProvider: LockingProvider,
   private val transactionManager: PlatformTransactionManager,
@@ -105,7 +107,7 @@ class GitPushService(
         mappingId = mapping.id,
         request =
           GitPushRequest(
-            repo = GitRepositoryRef(connection.installationId, connection.repositoryFullName),
+            repo = repoOf(connection),
             gitBranch = mapping.gitBranch,
             projectId = connection.project.id,
             exportParams =
@@ -115,7 +117,7 @@ class GitPushService(
               },
             folder = folderOf(connection.fileStructureTemplate.orEmpty()),
           ),
-        headBranch = pushBranchName(connection.project.id, mapping.gitBranch),
+        headBranch = pushBranchName(mapping),
         commitMessage = connection.commitMessage,
         lastChangeAt = mapping.lastChangeAt,
         pullRequestNumber = mapping.pullRequestNumber,
@@ -133,12 +135,9 @@ class GitPushService(
    * In a web request the repository hands out the row as the request's session first saw it. A
    * change stored meanwhile would be invisible, and writing the stale row back would undo it.
    */
-  private fun findFresh(
-    branchMappingId: Long,
-    lockMode: LockModeType = LockModeType.NONE,
-  ): GitBranchMapping? {
+  private fun findFresh(branchMappingId: Long): GitBranchMapping? {
     val mapping = branchMappingRepository.findWithConnectionById(branchMappingId) ?: return null
-    entityManager.refresh(mapping, lockMode)
+    entityManager.refresh(mapping)
     return mapping
   }
 
@@ -147,98 +146,144 @@ class GitPushService(
     try {
       return pushChanges(job, progress)
     } catch (e: GitProviderException) {
-      return Outcome.Failed(e.messageCode, e.detail, progress.movedTo)
+      return Outcome.Failed(e.messageCode, e.detail, progress.moved)
     } catch (e: Exception) {
       Sentry.captureException(e)
       logger.error("Git push of branch mapping ${job.mappingId} failed unexpectedly", e)
-      return Outcome.Failed(Message.GIT_PROVIDER_REQUEST_FAILED, null, progress.movedTo)
+      return Outcome.Failed(Message.GIT_PROVIDER_REQUEST_FAILED, null, progress.moved)
     }
   }
 
   private fun pushChanges(
     job: PushJob,
     progress: Progress,
+    mayLookAgain: Boolean = true,
   ): Outcome {
     val current = currentPullRequest(job)
-    if (current.leftClosed) return Outcome.LeftClosed
-    val open = current.pullRequest
-    val decision = current.decision as? GitPullRequestDecision.Open
-    if (open != null && decision != null && isHeld(decision.state, job.confirmed)) return Outcome.Held(open, decision)
+    current.storedPullRequestEnd?.let { end ->
+      val leftClosed = tracker.storeEndedAndRemoveMergedBranch(job.mappingId, end)
+      if (leftClosed && !job.byHand) return Outcome.LeftClosed
+    }
+    val open = current.open
+    if (open != null && isHeld(open.decision.state, job.confirmed)) return Outcome.Held(open)
 
     val plan = planner.plan(job.request)
     val tip = plan.targetTip
     val changes = plan.files
     if (changes.isEmpty()) {
-      open?.let { gitProvider.closePullRequest(job.repo, it.number) }
+      open?.let { gitProvider.closePullRequest(job.repo, it.pullRequest.number) }
       return Outcome.NothingToPush
     }
 
     val commit = gitProvider.commitFiles(job.repo, tip, changes.associate { it.path to it.after }, job.commitMessage)
     val changed = changes.sumOf { it.changedKeys + it.addedKeys }
-    val replacing = job.confirmed == GitPushConfirmation.REPLACE_COMMITS
-    val targetChanged = decision?.targetChanged ?: false
-    if (open != null && !replacing && isAlreadyThere(job, plan, commit, targetChanged)) {
-      return Outcome.AlreadyCurrent(
-        pullRequest = open,
-        changes = changed,
-        state = decision?.state ?: GitPullRequestState.OPEN,
-        pushedCommitSha = decision?.pushedCommitSha ?: job.pushedCommitSha,
-        // An approved pull request keeps the target tip it was judged against, so a change of
-        // translation files there is still seen once the pull request is released.
-        checkedTargetSha = decision?.checkedTargetSha ?: tip,
-      )
+    val head = open?.let { headToKeep(job) }
+    if (open != null && head != null) {
+      if (head.sha != open.decision.pushedCommitSha) return lookAgain(job, progress, mayLookAgain)
+      if (isAlreadyThere(job, plan, commit, head, open.decision.targetChanged)) {
+        return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision))
+      }
     }
-    moveBranch(job, commit, progress)
+    if (!moveBranch(job, commit, tip, expectedTip = head?.sha, progress)) return lookAgain(job, progress, mayLookAgain)
 
     val description = describe(changes)
     if (open == null) {
       val opened = gitProvider.openPullRequest(job.repo, job.headBranch, job.gitBranch, job.commitMessage, description)
       return Outcome.Pushed(opened, changed, commit, tip)
     }
-    gitProvider.updatePullRequestBody(job.repo, open.number, description)
-    return Outcome.Pushed(open, changed, commit, tip)
+    gitProvider.updatePullRequestBody(job.repo, open.pullRequest.number, description)
+    return Outcome.Pushed(open.pullRequest, changed, commit, tip)
+  }
+
+  /** The tip of the Tolgee branch, or null when the push may replace whatever is there. */
+  private fun headToKeep(job: PushJob): GitCommitInfo? {
+    if (job.confirmed == GitPushConfirmation.REPLACE_COMMITS) return null
+    val headTip = gitProvider.findBranchTip(job.repo, job.headBranch) ?: return null
+    return gitProvider.getCommit(job.repo, headTip)
+  }
+
+  /** Moving the branch now could replace a commit that a person has just added. */
+  private fun lookAgain(
+    job: PushJob,
+    progress: Progress,
+    mayLookAgain: Boolean,
+  ): Outcome {
+    if (!mayLookAgain) {
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "The branch of the pull request keeps changing")
+    }
+    return pushChanges(job, progress, mayLookAgain = false)
   }
 
   /**
+   * Returns false when the branch no longer points at [expectedTip], and then moves nothing.
+   *
    * The provider can apply the move and still report a failure, for example on a timeout. The
    * next push would then read its own commit as a person's and pause, so the tip is looked at.
    */
   private fun moveBranch(
     job: PushJob,
     commit: String,
+    targetTip: String,
+    expectedTip: String?,
     progress: Progress,
-  ) {
-    try {
-      gitProvider.setBranch(job.repo, job.headBranch, commit)
-    } catch (e: Exception) {
-      val tip = runCatching { gitProvider.findBranchTip(job.repo, job.headBranch) }.getOrNull()
-      if (tip == commit) progress.movedTo = commit
-      throw e
-    }
-    progress.movedTo = commit
+  ): Boolean {
+    val moved =
+      try {
+        move(job, commit, expectedTip)
+      } catch (e: Exception) {
+        val tip = runCatching { gitProvider.findBranchTip(job.repo, job.headBranch) }.getOrNull()
+        if (tip == commit) progress.moved = Moved(commit, targetTip)
+        throw e
+      }
+    if (moved) progress.moved = Moved(commit, targetTip)
+    return moved
   }
 
-  /**
-   * The open pull request to work with and what is known about it. The provider is asked by
-   * branch names, so a pull request that someone reopened is found again. A pull request this
-   * branch has stored as open and that is not found that way was merged, closed, or moved to
-   * another base branch: the first two are stored here, so they are recorded even if the push
-   * fails, and the third is still the pull request to respect.
-   */
+  private fun move(
+    job: PushJob,
+    commit: String,
+    expectedTip: String?,
+  ): Boolean {
+    if (expectedTip != null) return gitProvider.moveBranchFrom(job.repo, job.headBranch, expectedTip, commit)
+    gitProvider.setBranch(job.repo, job.headBranch, commit)
+    return true
+  }
+
   private fun currentPullRequest(job: PushJob): CurrentPullRequest {
     val listed = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
     val storedNumber = job.pullRequestNumber.takeIf { job.pullRequestState?.isOpen == true }
-    if (storedNumber == null || storedNumber == listed?.number) {
-      return CurrentPullRequest(listed, listed?.let { decide(job, it.number) })
+    val storedNotListed =
+      storedNumber?.takeIf { it != listed?.number }?.let { GitPullRequest(it, job.pullRequestUrl.orEmpty()) }
+    val decisions = listOfNotNull(listed, storedNotListed).map { it to decide(job, it.number) }
+    return CurrentPullRequest(
+      open = decisions.firstNotNullOfOrNull { (pullRequest, decision) -> openOf(job, pullRequest, decision) },
+      storedPullRequestEnd =
+        decisions.firstNotNullOfOrNull { (pullRequest, decision) ->
+          (decision as? GitPullRequestDecision.Ended).takeIf { pullRequest.number == storedNumber }
+        },
+    )
+  }
+
+  private fun openOf(
+    job: PushJob,
+    pullRequest: GitPullRequest,
+    decision: GitPullRequestDecision,
+  ): OpenPullRequest? {
+    return when (decision) {
+      is GitPullRequestDecision.Ended -> null
+      is GitPullRequestDecision.Open -> OpenPullRequest(pullRequest, decision)
+      GitPullRequestDecision.HeadBranchGone -> OpenPullRequest(pullRequest, asStored(job))
     }
-    val decision = decide(job, storedNumber)
-    if (decision is GitPullRequestDecision.Merged || decision is GitPullRequestDecision.Closed) {
-      val pushStaysPlanned = tracker.storeEnded(job.mappingId, decision)
-      val leftClosed = decision is GitPullRequestDecision.Closed && !pushStaysPlanned && !job.byHand
-      return CurrentPullRequest(listed, listed?.let { decide(job, it.number) }, leftClosed)
-    }
-    if (listed != null) return CurrentPullRequest(listed, decide(job, listed.number))
-    return CurrentPullRequest(GitPullRequest(storedNumber, job.pullRequestUrl.orEmpty()), decision)
+  }
+
+  /** Nothing new is known about the pull request, so an approval or a pause that is stored still holds. */
+  private fun asStored(job: PushJob): GitPullRequestDecision.Open {
+    return GitPullRequestDecision.Open(
+      state = job.pullRequestState?.takeIf { it.isOpen } ?: GitPullRequestState.OPEN,
+      pushedCommitSha = job.pushedCommitSha,
+      checkedTargetSha = job.checkedTargetSha,
+      targetChanged = false,
+    )
   }
 
   private fun decide(
@@ -260,32 +305,37 @@ class GitPushService(
 
   /**
    * True when the Tolgee branch already holds the files this push would write. Moving it again
-   * would rerun the repository's CI and can dismiss approvals for nothing. A branch that sits on
-   * an older target commit is compared file by file, so a push to the target branch that did not
-   * touch the translation files leaves the pull request alone. When it did touch them, the pull
-   * request is rebuilt even if its files come out the same, because it would conflict otherwise.
+   * would rerun the repository's CI and can dismiss approvals for nothing.
    */
   private fun isAlreadyThere(
     job: PushJob,
     plan: GitPushPlan,
     newCommit: String,
+    head: GitCommitInfo,
     targetChanged: Boolean,
   ): Boolean {
-    val headTip = gitProvider.findBranchTip(job.repo, job.headBranch) ?: return false
-    val current = gitProvider.getCommit(job.repo, headTip)
-    if (current.parentShas == listOf(plan.targetTip)) {
-      return current.treeSha == gitProvider.getCommit(job.repo, newCommit).treeSha
-    }
+    if (head.sitsOn(plan.targetTip)) return head.treeSha == gitProvider.getCommit(job.repo, newCommit).treeSha
     if (targetChanged) return false
-    return planner.filesComparedWith(plan, job.repo, headTip).isEmpty()
+    return !planner.differsFrom(plan, job.repo, head.sha)
   }
+
+  private fun judgedTarget(
+    head: GitCommitInfo,
+    plan: GitPushPlan,
+    decision: GitPullRequestDecision.Open,
+  ): String {
+    if (head.sitsOn(plan.targetTip)) return plan.targetTip
+    return decision.checkedTargetSha ?: plan.targetTip
+  }
+
+  private fun GitCommitInfo.sitsOn(commit: String) = parentShas == listOf(commit)
 
   private fun store(
     job: PushJob,
     outcome: Outcome,
   ) {
     executeInNewTransaction(transactionManager) {
-      val mapping = findFresh(job.mappingId, LockModeType.PESSIMISTIC_WRITE) ?: return@executeInNewTransaction
+      val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val now = currentDateProvider.date
       when (outcome) {
         is Outcome.Failed -> {
@@ -294,12 +344,23 @@ class GitPushService(
 
         is Outcome.Pushed -> {
           storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, now)
-          storeOpenPullRequest(mapping, GitPullRequestState.OPEN, outcome.commit, outcome.targetTip)
+          mapping.storeOpenPullRequest(
+            GitPullRequestState.OPEN,
+            outcome.commit,
+            outcome.targetTip,
+            tracker.nextCheckAt(),
+          )
         }
 
         is Outcome.AlreadyCurrent -> {
-          storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
-          storeOpenPullRequest(mapping, outcome.state, outcome.pushedCommitSha, outcome.checkedTargetSha)
+          val decision = outcome.open.decision
+          storeSuccess(mapping, job, outcome.open.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
+          mapping.storeOpenPullRequest(
+            decision.state,
+            decision.pushedCommitSha,
+            outcome.checkedTargetSha,
+            tracker.nextCheckAt(),
+          )
         }
 
         Outcome.NothingToPush -> {
@@ -307,7 +368,7 @@ class GitPushService(
         }
 
         is Outcome.Held -> {
-          storeHeld(mapping, outcome)
+          storeHeld(mapping, outcome.open)
         }
 
         Outcome.LeftClosed -> {
@@ -316,58 +377,6 @@ class GitPushService(
       }
       branchMappingRepository.save(mapping)
     }
-  }
-
-  private fun storeFailure(
-    mapping: GitBranchMapping,
-    failure: Outcome.Failed,
-    now: Date,
-  ) {
-    mapping.lastError = failure.message
-    mapping.lastErrorDetail = failure.detail
-    mapping.lastFailedAt = now
-    mapping.failedAttempts += 1
-    mapping.nextPushAt = retryFor(mapping, now)
-    failure.movedTo?.let { mapping.pushedCommitSha = it }
-  }
-
-  private fun storeOpenPullRequest(
-    mapping: GitBranchMapping,
-    state: GitPullRequestState,
-    pushedCommitSha: String?,
-    checkedTargetSha: String,
-  ) {
-    mapping.pullRequestState = state
-    mapping.pullRequestMergedAt = null
-    mapping.pushedCommitSha = pushedCommitSha
-    mapping.checkedTargetSha = checkedTargetSha
-    mapping.nextCheckAt = tracker.nextCheckAt()
-  }
-
-  /** Nothing was pushed. What waits keeps waiting, and no push is planned until the state changes. */
-  private fun storeHeld(
-    mapping: GitBranchMapping,
-    held: Outcome.Held,
-  ) {
-    mapping.pullRequestNumber = held.pullRequest.number
-    mapping.pullRequestUrl = held.pullRequest.url
-    mapping.pullRequestState = held.decision.state
-    mapping.pushedCommitSha = held.decision.pushedCommitSha
-    mapping.checkedTargetSha = held.decision.checkedTargetSha
-    mapping.nextCheckAt = tracker.nextCheckAt()
-    mapping.nextPushAt = null
-    mapping.lastError = null
-    mapping.lastErrorDetail = null
-    mapping.lastFailedAt = null
-    mapping.failedAttempts = 0
-  }
-
-  private fun retryFor(
-    mapping: GitBranchMapping,
-    now: Date,
-  ): Date? {
-    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return null
-    return GitPushTiming.retryAt(now, mapping.failedAttempts)
   }
 
   private fun storeSuccess(
@@ -388,10 +397,7 @@ class GitPushService(
       if (mapping.pullRequestState != GitPullRequestState.MERGED) mapping.pullRequestState = null
     }
     mapping.lastPushedAt = pushedAt
-    mapping.lastError = null
-    mapping.lastErrorDetail = null
-    mapping.lastFailedAt = null
-    mapping.failedAttempts = 0
+    mapping.clearFailure()
     val changedDuringPush = mapping.lastChangeAt?.takeIf { it.time != job.lastChangeAt?.time }
     mapping.pendingSince = changedDuringPush
     mapping.nextPushAt = changedDuringPush?.let { nextPushAfter(mapping, it) }
@@ -409,6 +415,48 @@ class GitPushService(
       lastFailedAt = null,
       failedAttempts = 0,
     )
+  }
+
+  private fun storeHeld(
+    mapping: GitBranchMapping,
+    held: OpenPullRequest,
+  ) {
+    mapping.pullRequestNumber = held.pullRequest.number
+    mapping.pullRequestUrl = held.pullRequest.url
+    val decision = held.decision
+    mapping.storeOpenPullRequest(
+      decision.state,
+      decision.pushedCommitSha,
+      decision.checkedTargetSha,
+      tracker.nextCheckAt(),
+    )
+    // Left due, the checker would come back every minute and be held again.
+    mapping.nextPushAt = null
+    mapping.clearFailure()
+  }
+
+  private fun storeFailure(
+    mapping: GitBranchMapping,
+    failure: Outcome.Failed,
+    now: Date,
+  ) {
+    mapping.lastError = failure.message
+    mapping.lastErrorDetail = failure.detail
+    mapping.lastFailedAt = now
+    mapping.failedAttempts += 1
+    mapping.nextPushAt = retryFor(mapping, now)
+    failure.moved?.let {
+      mapping.pushedCommitSha = it.commit
+      mapping.checkedTargetSha = it.targetTip
+    }
+  }
+
+  private fun retryFor(
+    mapping: GitBranchMapping,
+    now: Date,
+  ): Date? {
+    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return null
+    return GitPushTiming.retryAt(now, mapping.failedAttempts)
   }
 
   private fun describe(changes: List<GitPlannedFile>): String {
@@ -434,16 +482,23 @@ class GitPushService(
     val gitBranch get() = request.gitBranch
   }
 
-  /** Set once the push has moved the branch, so a failure after that still knows the commit. */
   private class Progress {
-    var movedTo: String? = null
+    var moved: Moved? = null
   }
 
+  private class Moved(
+    val commit: String,
+    val targetTip: String,
+  )
+
+  private class OpenPullRequest(
+    val pullRequest: GitPullRequest,
+    val decision: GitPullRequestDecision.Open,
+  )
+
   private class CurrentPullRequest(
-    val pullRequest: GitPullRequest?,
-    val decision: GitPullRequestDecision?,
-    /** A person closed the stored pull request and no push stays planned. */
-    val leftClosed: Boolean = false,
+    val open: OpenPullRequest?,
+    val storedPullRequestEnd: GitPullRequestDecision.Ended?,
   )
 
   private sealed class Outcome {
@@ -455,19 +510,15 @@ class GitPushService(
     ) : Outcome()
 
     class AlreadyCurrent(
-      val pullRequest: GitPullRequest,
+      val open: OpenPullRequest,
       val changes: Int,
-      val state: GitPullRequestState,
-      val pushedCommitSha: String?,
       val checkedTargetSha: String,
     ) : Outcome()
 
     object NothingToPush : Outcome()
 
-    /** The pull request is approved or paused, and the push was not confirmed for that. */
     class Held(
-      val pullRequest: GitPullRequest,
-      val decision: GitPullRequestDecision.Open,
+      val open: OpenPullRequest,
     ) : Outcome()
 
     /** A person closed the pull request and nothing changed since. Already stored. */
@@ -476,7 +527,7 @@ class GitPushService(
     class Failed(
       val message: Message,
       val detail: String?,
-      val movedTo: String?,
+      val moved: Moved?,
     ) : Outcome()
   }
 
@@ -487,6 +538,11 @@ class GitPushService(
       projectId: Long,
       gitBranch: String,
     ): String = "tolgee/$projectId/$gitBranch"
+
+    fun pushBranchName(mapping: GitBranchMapping) = pushBranchName(mapping.connection.project.id, mapping.gitBranch)
+
+    fun repoOf(connection: GitRepositoryConnection) =
+      GitRepositoryRef(connection.installationId, connection.repositoryFullName)
 
     private val PUSH_BRANCH = Regex("tolgee/\\d+/.+")
 

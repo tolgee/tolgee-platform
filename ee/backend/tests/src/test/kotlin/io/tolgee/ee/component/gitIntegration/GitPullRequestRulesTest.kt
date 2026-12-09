@@ -1,9 +1,9 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision.Closed
+import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision.HeadBranchGone
 import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision.Merged
 import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision.Open
-import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision.Unknown
 import io.tolgee.ee.component.gitIntegration.GitPullRequestStatus.State
 import io.tolgee.model.gitIntegration.GitPullRequestState.APPROVED
 import io.tolgee.model.gitIntegration.GitPullRequestState.OPEN
@@ -42,10 +42,42 @@ class GitPullRequestRulesTest {
       ),
       Case("the tip is Tolgee's commit", facts(), status(), Open(OPEN, "ours", "target", false)),
       Case(
-        "no stored commit takes the tip",
-        facts(pushed = null),
+        "nothing stored, the tip is one commit on the target tip",
+        facts(own = null),
         status(head = "any"),
         Open(OPEN, "any", "target", false),
+        parents = mapOf("any" to listOf("target")),
+      ),
+      Case(
+        "nothing stored, the tip is one commit on an older target commit",
+        facts(own = null),
+        status(head = "any"),
+        Open(OPEN, "any", "target", false),
+        parents = mapOf("any" to listOf("older-target")),
+        comparisons = mapOf(("older-target" to "target") to GitComparison(true, emptyList())),
+      ),
+      Case(
+        "nothing stored, translation files changed on the target since the tip was built",
+        facts(own = null, checked = null),
+        status(head = "any"),
+        Open(OPEN, "any", "older-target", true),
+        parents = mapOf("any" to listOf("older-target")),
+        comparisons = mapOf(("older-target" to "target") to GitComparison(true, listOf("i18n/en.json"))),
+      ),
+      Case(
+        "nothing stored, the tip sits on a commit that is not on the target",
+        facts(own = null),
+        status(head = "theirs"),
+        Open(PAUSED, null, "target", false),
+        parents = mapOf("theirs" to listOf("tolgees")),
+        comparisons = mapOf(("tolgees" to "target") to GitComparison(false, null)),
+      ),
+      Case(
+        "nothing stored, the tip is a merge commit",
+        facts(own = null),
+        status(head = "merge"),
+        Open(PAUSED, null, "target", false),
+        parents = mapOf("merge" to listOf("tolgees", "target")),
       ),
       Case(
         "the branch was updated from its target",
@@ -61,7 +93,13 @@ class GitPullRequestRulesTest {
         status(head = "merge", approved = true),
         Open(APPROVED, "merge", "target", false),
         parents = mapOf("merge" to listOf("ours", "target")),
-        comparisons = mapOf(("target" to "target") to GitComparison(true, emptyList())),
+      ),
+      Case(
+        "updated from its target after translation files changed there",
+        facts(checked = "old"),
+        status(head = "merge"),
+        Open(OPEN, "merge", "target", false),
+        parents = mapOf("merge" to listOf("ours", "target")),
       ),
       Case(
         "a merge of something that is not on the target",
@@ -92,7 +130,7 @@ class GitPullRequestRulesTest {
         Open(PAUSED, "ours", "target", false),
         parents = mapOf("theirs" to listOf("ours")),
       ),
-      Case("the branch is gone", facts(), status(head = null), Unknown),
+      Case("the branch is gone", facts(), status(head = null), HeadBranchGone),
       Case("approved", facts(), status(approved = true), Open(APPROVED, "ours", "target", false)),
       Case(
         "approved keeps the target it was judged against",
@@ -127,7 +165,20 @@ class GitPullRequestRulesTest {
         facts(checked = "old"),
         status(),
         Open(OPEN, "ours", "old", true),
-        comparisons = mapOf(("old" to "target") to GitComparison(false, null)),
+        comparisons = mapOf(("old" to "target") to GitComparison(true, null)),
+      ),
+      Case(
+        "the target was rewritten",
+        facts(checked = "old"),
+        status(),
+        Open(OPEN, "ours", "old", true),
+        comparisons = mapOf(("old" to "target") to GitComparison(false, emptyList())),
+      ),
+      Case(
+        "a waiting push is left to judge the moved target",
+        facts(checked = "old", pushWaits = true),
+        status(),
+        Open(OPEN, "ours", "old", false),
       ),
     )
 
@@ -164,9 +215,10 @@ class GitPullRequestRulesTest {
   private fun at(minutes: Int) = Date(t0 + minutes * 60_000L)
 
   private fun facts(
-    pushed: String? = "ours",
+    own: String? = "ours",
     checked: String? = "target",
-  ) = GitPullRequestFacts(pushed, checked, folder = "i18n/")
+    pushWaits: Boolean = false,
+  ) = GitPullRequestFacts(own, checked, folder = "i18n/", pushWaits = pushWaits)
 
   private fun status(
     state: State = State.OPEN,

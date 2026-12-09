@@ -5,6 +5,7 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
@@ -42,6 +43,7 @@ class GitHubProviderTest {
   private val auth = GitHubAppAuth(http, properties, dateProvider)
   private val provider = GitHubProvider(http, auth, properties)
   private val repo = GitRepositoryRef(77, "tolgee/app")
+  private val oneCommitPerPage = mapOf("per_page" to "1")
 
   @Test
   fun `reads the tip of a branch with an installation token`() {
@@ -182,7 +184,9 @@ class GitHubProviderTest {
           statusAnswer(
             pullRequest =
               """{"state":"OPEN","mergedAt":null,"closedAt":null,
-                "latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED"},{"state":"APPROVED"}]}}""",
+                "latestOpinionatedReviews":{"nodes":[
+                  {"state":"CHANGES_REQUESTED","authorAssociation":"MEMBER"},
+                  {"state":"APPROVED","authorAssociation":"COLLABORATOR"}]}}""",
             head = """{"target":{"oid":"head1"}}""",
           ),
         ),
@@ -204,7 +208,7 @@ class GitHubProviderTest {
         statusAnswer(
           pullRequest =
             """{"state":"OPEN","mergedAt":null,"closedAt":null,
-              "latestOpinionatedReviews":{"nodes":[{"state":"DISMISSED"}]}}""",
+              "latestOpinionatedReviews":{"nodes":[{"state":"DISMISSED","authorAssociation":"MEMBER"}]}}""",
           head = "null",
         ),
       ),
@@ -214,6 +218,25 @@ class GitHubProviderTest {
 
     assertThat(status.approved).isFalse()
     assertThat(status.headTip).isNull()
+  }
+
+  @Test
+  fun `an approval from a stranger to the repository does not count`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(
+        statusAnswer(
+          pullRequest =
+            """{"state":"OPEN","mergedAt":null,"closedAt":null,
+              "latestOpinionatedReviews":{"nodes":[
+                {"state":"APPROVED","authorAssociation":"NONE"},
+                {"state":"APPROVED","authorAssociation":"CONTRIBUTOR"}]}}""",
+          head = """{"target":{"oid":"head1"}}""",
+        ),
+      ),
+    )
+
+    assertThat(provider.getPullRequestStatus(repo, 12, "tolgee/5/main", "main").approved).isFalse()
   }
 
   @Test
@@ -267,23 +290,67 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `moves a branch only from the tip it expects`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(json("""{"data":{"repository":{"id":"R_1"}}}"""))
+    expect(HttpMethod.POST, "/graphql")
+      .andExpect(jsonPath("$.variables.input.repositoryId").value("R_1"))
+      .andExpect(jsonPath("$.variables.input.refUpdates[0].name").value("refs/heads/tolgee/5/main"))
+      .andExpect(jsonPath("$.variables.input.refUpdates[0].beforeOid").value("ours"))
+      .andExpect(jsonPath("$.variables.input.refUpdates[0].afterOid").value("new"))
+      .andExpect(jsonPath("$.variables.input.refUpdates[0].force").value(true))
+      .andRespond(json("""{"data":{"updateRefs":{"clientMutationId":null}}}"""))
+
+    assertThat(provider.moveBranchFrom(repo, "tolgee/5/main", "ours", "new")).isTrue()
+    server.verify()
+  }
+
+  @Test
+  fun `a refused move is a moved branch only when the tip is another one`() {
+    expectInstallationToken()
+    val refused = """{"errors":[{"message":"Something went wrong"}]}"""
+    expect(HttpMethod.POST, "/graphql").andRespond(json("""{"data":{"repository":{"id":"R_1"}}}"""))
+    expect(HttpMethod.POST, "/graphql").andRespond(json(refused))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/tolgee/5/main")
+      .andRespond(json("""{"commit":{"sha":"theirs"}}"""))
+    expect(HttpMethod.POST, "/graphql").andRespond(json("""{"data":{"repository":{"id":"R_1"}}}"""))
+    expect(HttpMethod.POST, "/graphql").andRespond(json(refused))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/tolgee/5/main")
+      .andRespond(json("""{"commit":{"sha":"ours"}}"""))
+
+    assertThat(provider.moveBranchFrom(repo, "tolgee/5/main", "ours", "new")).isFalse()
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "Something went wrong") {
+      provider.moveBranchFrom(repo, "tolgee/5/main", "ours", "new")
+    }
+  }
+
+  @Test
   fun `compare tells an ancestor and lists the changed paths`() {
     expectInstallationToken()
-    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new")
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new", oneCommitPerPage)
       .andRespond(json("""{"status":"ahead","files":[{"filename":"i18n/en.json"},{"filename":"README.md"}]}"""))
-    expect(HttpMethod.GET, "/repos/tolgee/app/compare/a...b")
-      .andRespond(json("""{"status":"diverged","files":[]}"""))
 
     assertThat(provider.compare(repo, "old", "new"))
       .isEqualTo(GitComparison(true, listOf("i18n/en.json", "README.md")))
-    assertThat(provider.compare(repo, "a", "b")).isEqualTo(GitComparison(false, emptyList()))
+  }
+
+  @Test
+  fun `the changed paths are unknown when the base is not an ancestor`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/a...b", oneCommitPerPage)
+      .andRespond(json("""{"status":"diverged","files":[{"filename":"README.md"}]}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/gone...b", oneCommitPerPage)
+      .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertThat(provider.compare(repo, "a", "b")).isEqualTo(GitComparison(false, null))
+    assertThat(provider.compare(repo, "gone", "b")).isEqualTo(GitComparison(false, null))
   }
 
   @Test
   fun `compare with 300 files does not know the paths`() {
     expectInstallationToken()
     val files = (1..300).joinToString(",") { """{"filename":"file$it"}""" }
-    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new")
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new", oneCommitPerPage)
       .andRespond(json("""{"status":"identical","files":[$files]}"""))
 
     val comparison = provider.compare(repo, "old", "new")
@@ -304,9 +371,9 @@ class GitHubProviderTest {
     expect(HttpMethod.DELETE, "/repos/tolgee/app/git/refs/heads/gone-too")
       .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
 
-    provider.deleteBranch(repo, "tolgee/5/main")
-    provider.deleteBranch(repo, "gone")
-    provider.deleteBranch(repo, "gone-too")
+    provider.deleteBranchIfExists(repo, "tolgee/5/main")
+    provider.deleteBranchIfExists(repo, "gone")
+    provider.deleteBranchIfExists(repo, "gone-too")
 
     server.verify()
   }

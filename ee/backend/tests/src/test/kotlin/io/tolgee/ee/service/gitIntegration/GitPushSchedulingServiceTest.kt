@@ -205,11 +205,19 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
   fun `finds what is due`() {
     saveTestData(GitPushSchedule.QUIET)
     schedulingService.markChanged(testData.project.id)
-    schedulingService.findDueIds().assert.isEmpty()
+    schedulingService.findDueIds(10).assert.isEmpty()
 
     currentDateProvider.move(Duration.ofMinutes(15))
 
-    schedulingService.findDueIds().assert.containsExactly(testData.branchMapping.self.id)
+    schedulingService.findDueIds(10).assert.containsExactly(testData.branchMapping.self.id)
+  }
+
+  @Test
+  fun `takes no more due branches than asked for`() {
+    saveTestData(GitPushSchedule.QUIET) { addConnections(3, dueAt = t0) }
+
+    schedulingService.findDueIds(2).assert.hasSize(2)
+    schedulingService.findDueIds(0).assert.isEmpty()
   }
 
   private fun saveTestData(
