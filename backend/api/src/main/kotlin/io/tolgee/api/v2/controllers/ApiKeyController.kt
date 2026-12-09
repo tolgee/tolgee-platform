@@ -80,7 +80,6 @@ class ApiKeyController(
     @RequestBody @Valid
     dto: CreateApiKeyDto,
   ): RevealedApiKeyModel {
-    Scope.assertProjectAssignable(dto.scopes)
     val project = projectService.get(dto.projectId)
     if (!authenticationFacade.authenticatedUser.isAdmin()) {
       securityService.checkApiKeyScopes(dto.scopes, project)

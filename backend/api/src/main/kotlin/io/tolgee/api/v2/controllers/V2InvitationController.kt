@@ -35,6 +35,7 @@ import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -44,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
+@CrossOrigin(origins = ["*"])
 @RequestMapping("")
 @Tag(name = "Invitations", description = "These endpoints manage inviting new users to projects or organizations")
 class V2InvitationController(
@@ -106,6 +108,7 @@ class V2InvitationController(
       organizationRoleService.checkOrganizationScope(
         invitation.organizationRole!!.organization!!.id,
         Scope.ORGANIZATION_MEMBERS_MANAGE,
+        Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
       )
     }
 

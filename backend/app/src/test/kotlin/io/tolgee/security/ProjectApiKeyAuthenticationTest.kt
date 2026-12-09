@@ -36,7 +36,7 @@ class ProjectApiKeyAuthenticationTest : AbstractControllerTest() {
   @Test
   fun `access with legacy key works`() {
     val base = dbPopulator.createBase()
-    val apiKey = apiKeyService.create(base.userAccount, setOf(*Scope.values()), base.project)
+    val apiKey = apiKeyService.create(base.userAccount, Scope.projectAssignable, base.project)
     mvc.perform(MockMvcRequestBuilders.get("/v2/projects/translations?ak=" + apiKey.key)).andIsOk
   }
 
@@ -51,7 +51,7 @@ class ProjectApiKeyAuthenticationTest : AbstractControllerTest() {
   @Test
   fun accessWithApiKey_failure_api_path() {
     val base = dbPopulator.createBase()
-    val apiKey = apiKeyService.create(base.userAccount, setOf(*Scope.entries.toTypedArray()), base.project)
+    val apiKey = apiKeyService.create(base.userAccount, Scope.projectAssignable, base.project)
     mvc.perform(MockMvcRequestBuilders.get("/v2/projects?ak=${apiKey.key}")).andIsForbidden
   }
 

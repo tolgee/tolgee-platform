@@ -54,6 +54,7 @@ class ApiKeyService(
     expiresAt: Long? = null,
     description: String? = null,
   ): ApiKey {
+    Scope.assertProjectAssignable(scopes)
     val apiKey =
       ApiKey(
         key = generateKey(),
@@ -137,6 +138,7 @@ class ApiKeyService(
     apiKey: ApiKey,
     dto: V2EditApiKeyDto,
   ): ApiKey {
+    Scope.assertProjectAssignable(dto.scopes)
     apiKey.scopesEnum = dto.scopes.toMutableSet()
     dto.description?.let {
       apiKey.description = it

@@ -44,7 +44,7 @@ data class ToolEndpointSpec(
   val rateLimitPolicy: RateLimitSpec? = null,
   val allowsOAuthToken: Boolean = allowedTokenType == AuthTokenType.ANY,
 ) {
-  /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgRole]. */
+  /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgScopes]. */
   val isAvailableToOAuth: Boolean
     get() = allowsOAuthToken && requiredOrgScopes == null
 }

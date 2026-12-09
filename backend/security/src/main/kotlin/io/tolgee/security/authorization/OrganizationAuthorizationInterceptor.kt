@@ -99,21 +99,18 @@ class OrganizationAuthorizationInterceptor(
       bypassed = true
     }
 
-    if (requiredScopes != null) {
-      val userScopes = organizationRoleService.getOrganizationScopes(userId, organization.id)
-      if (!userScopes.containsAll(requiredScopes)) {
-        if (!canBypass(request, handler)) {
-          logger.debug(
-            "Rejecting access to org#{} for user#{} - Insufficient organization scopes",
-            organization.id,
-            userId,
-          )
+    if (requiredScopes != null && !userHoldsScopes(userId, organization.id, requiredScopes)) {
+      if (!canBypass(request, handler)) {
+        logger.debug(
+          "Rejecting access to org#{} for user#{} - Insufficient organization scopes",
+          organization.id,
+          userId,
+        )
 
-          throw PermissionException()
-        }
-
-        bypassed = true
+        throw PermissionException()
       }
+
+      bypassed = true
     }
 
     if (bypassed) {
@@ -130,10 +127,12 @@ class OrganizationAuthorizationInterceptor(
     return true
   }
 
-  /**
-   * The organization scopes an endpoint requires, or null when it only needs the view floor
-   * (`@UseDefaultPermissions`).
-   */
+  private fun userHoldsScopes(
+    userId: Long,
+    organizationId: Long,
+    scopes: Set<Scope>,
+  ): Boolean = organizationRoleService.getOrganizationScopes(userId, organizationId).containsAll(scopes)
+
   private fun getRequiredScopes(
     request: HttpServletRequest,
     handler: HandlerMethod,
@@ -141,20 +140,24 @@ class OrganizationAuthorizationInterceptor(
     val defaultPerms = AnnotationUtils.getAnnotation(handler.method, UseDefaultPermissions::class.java)
     val orgScopes = AnnotationUtils.getAnnotation(handler.method, RequiresOrganizationScopes::class.java)
 
-    val present = listOfNotNull(defaultPerms, orgScopes)
-    if (present.isEmpty()) {
+    if (defaultPerms == null && orgScopes == null) {
       // A permission policy MUST be explicitly defined.
       throw RuntimeException("No permission policy have been set for URI ${request.requestURI}!")
     }
-    if (present.size > 1) {
+    if (defaultPerms != null && orgScopes != null) {
       throw RuntimeException(
-        "Only one of `@UseDefaultPermissions`, `@RequiresOrganizationScopes` " +
-          "may be set for URI ${request.requestURI}!",
+        "Both `@UseDefaultPermissions` and `@RequiresOrganizationScopes` have been set " +
+          "for URI ${request.requestURI}!",
+      )
+    }
+    if (orgScopes != null && (orgScopes.scopes.isEmpty() || orgScopes.scopes.any { !it.organizationLevel })) {
+      throw RuntimeException(
+        "`@RequiresOrganizationScopes` needs at least one scope and only organization-level ones " +
+          "for URI ${request.requestURI}!",
       )
     }
 
-    orgScopes?.let { return it.scopes.toSet() }
-    return null
+    return orgScopes?.scopes?.toSet()
   }
 
   private fun canBypass(

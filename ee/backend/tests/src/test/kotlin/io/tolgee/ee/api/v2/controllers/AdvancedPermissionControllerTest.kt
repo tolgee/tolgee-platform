@@ -180,6 +180,16 @@ class AdvancedPermissionControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `rejects an organization-level scope on the organization base permission`() {
+    permissionTestUtil.withPermissionsTestData { project, user ->
+      performAuthPut(
+        "/v2/organizations/${project.organizationOwner.id}/set-base-permissions?scopes=organization-members.manage",
+        null,
+      ).andIsBadRequest.andHasErrorMessage(Message.ORGANIZATION_SCOPE_NOT_ASSIGNABLE_TO_PROJECT)
+    }
+  }
+
+  @Test
   fun `cannot set organization base permission with scopes when disabled`() {
     enabledFeaturesProvider.forceEnabled = setOf()
     permissionTestUtil.withPermissionsTestData { project, user ->

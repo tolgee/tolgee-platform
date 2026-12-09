@@ -67,7 +67,6 @@ class OrganizationRoleTypeScopesTest {
       .toSet()
       .assert
       .containsAll(MEMBER.availableScopes.toList())
-    // strict: owner has more than maintainer, maintainer more than member
     OWNER.availableScopes.size.assert
       .isGreaterThan(MAINTAINER.availableScopes.size)
     MAINTAINER.availableScopes.size.assert

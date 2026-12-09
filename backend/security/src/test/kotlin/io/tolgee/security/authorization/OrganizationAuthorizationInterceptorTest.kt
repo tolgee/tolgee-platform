@@ -121,6 +121,12 @@ class OrganizationAuthorizationInterceptorTest {
   }
 
   @Test
+  fun `it does not allow a scope requirement that is empty or names a project scope`() {
+    assertThrows<Exception> { mockMvc.perform(get("/v2/organizations/1337/requires-no-scopes")) }
+    assertThrows<Exception> { mockMvc.perform(get("/v2/organizations/1337/requires-project-scope")) }
+  }
+
+  @Test
   fun `it refuses an OAuth token before the org role is even consulted, so granting the role cannot open it`() {
     Mockito.`when`(authenticationFacade.isApiAuthentication).thenReturn(true)
     Mockito.`when`(authenticationFacade.isOAuthTokenAuth).thenReturn(true)
@@ -192,6 +198,24 @@ class OrganizationAuthorizationInterceptorTest {
       .thenReturn(setOf(Scope.ORGANIZATION_MEMBERS_MANAGE))
 
     mockMvc.perform(get("/v2/organizations/1337/requires-members-manage")).andIsOk
+  }
+
+  @Test
+  fun `requires every scope an endpoint lists`() {
+    Mockito
+      .`when`(organizationRoleService.canUserViewStrictOrPublic(1337L, 1337L))
+      .thenReturn(true)
+    Mockito
+      .`when`(organizationRoleService.getOrganizationScopes(1337L, 1337L))
+      .thenReturn(setOf(Scope.ORGANIZATION_MEMBERS_MANAGE))
+
+    mockMvc.perform(get("/v2/organizations/1337/requires-two-scopes")).andIsForbidden
+
+    Mockito
+      .`when`(organizationRoleService.getOrganizationScopes(1337L, 1337L))
+      .thenReturn(setOf(Scope.ORGANIZATION_MEMBERS_MANAGE, Scope.ORGANIZATION_SETTINGS_MANAGE))
+
+    mockMvc.perform(get("/v2/organizations/1337/requires-two-scopes")).andIsOk
   }
 
   @Test
@@ -327,6 +351,24 @@ class OrganizationAuthorizationInterceptorTest {
     @ReadOnlyOperation
     @RequiresOrganizationScopes([Scope.ORGANIZATION_SETTINGS_MANAGE])
     fun requiresOwnerReadAnnotation(
+      @PathVariable id: Long,
+    ) = "hello from org #$id!"
+
+    @GetMapping("/v2/organizations/{id}/requires-two-scopes")
+    @RequiresOrganizationScopes([Scope.ORGANIZATION_MEMBERS_MANAGE, Scope.ORGANIZATION_SETTINGS_MANAGE])
+    fun requiresTwoScopes(
+      @PathVariable id: Long,
+    ) = "hello from org #$id!"
+
+    @GetMapping("/v2/organizations/{id}/requires-no-scopes")
+    @RequiresOrganizationScopes([])
+    fun requiresNoScopes(
+      @PathVariable id: Long,
+    ) = "hello from org #$id!"
+
+    @GetMapping("/v2/organizations/{id}/requires-project-scope")
+    @RequiresOrganizationScopes([Scope.KEYS_VIEW])
+    fun requiresProjectScope(
       @PathVariable id: Long,
     ) = "hello from org #$id!"
 

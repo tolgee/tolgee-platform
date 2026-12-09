@@ -73,7 +73,7 @@ class ApiKeysTestData : BaseTestData() {
         (0..100).forEach {
           addApiKey {
             key = "test_api_key_franta_$it"
-            scopesEnum = Scope.values().toMutableSet()
+            scopesEnum = Scope.projectAssignable.toMutableSet()
             userAccount = frantisekDobrota
           }
         }
@@ -90,7 +90,7 @@ class ApiKeysTestData : BaseTestData() {
 
         addApiKey {
           key = "test_api_key_user"
-          scopesEnum = Scope.values().toMutableSet()
+          scopesEnum = Scope.projectAssignable.toMutableSet()
           userAccount = this@ApiKeysTestData.user
           usersKeyFrantasProject = this
         }
@@ -111,7 +111,7 @@ class ApiKeysTestData : BaseTestData() {
     this.projectBuilder.apply {
       addApiKey {
         key = "test_api_key_yep"
-        scopesEnum = Scope.values().toMutableSet()
+        scopesEnum = Scope.projectAssignable.toMutableSet()
       }
       addPermission {
         user = frantisekDobrota
@@ -125,12 +125,12 @@ class ApiKeysTestData : BaseTestData() {
       }
       addApiKey {
         key = "test_api_key_2"
-        scopesEnum = Scope.values().toMutableSet()
+        scopesEnum = Scope.projectAssignable.toMutableSet()
         usersKey = this
       }
       addApiKey {
         key = "expired_key"
-        scopesEnum = Scope.values().toMutableSet()
+        scopesEnum = Scope.projectAssignable.toMutableSet()
         expiresAt = Date(1661242685000)
         description = "Oh I am expired"
         lastUsedAt = Date(1661342685000)

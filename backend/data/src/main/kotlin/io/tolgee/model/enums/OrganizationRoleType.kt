@@ -1,7 +1,5 @@
 package io.tolgee.model.enums
 
-// Cumulative so OWNER ⊇ MAINTAINER ⊇ MEMBER. File-level vals (not companion) to avoid the enum
-// constructor referencing an uninitialised companion.
 private val ORG_MEMBER_SCOPES =
   arrayOf(
     Scope.ORGANIZATION_MEMBERS_VIEW,
@@ -31,13 +29,7 @@ private val ORG_OWNER_SCOPES =
       Scope.ORGANIZATION_BILLING_MANAGE,
     )
 
-/**
- * Ordinal-persisted by [io.tolgee.model.OrganizationRole.type] — do not reorder.
- *
- * Each level maps to a set of organization-level [Scope]s ([availableScopes]), the way
- * [ProjectPermissionType] maps to project scopes. Enforcement checks these scopes; the level is kept
- * only for storage and the UI.
- */
+/** Ordinal-persisted by [io.tolgee.model.OrganizationRole.type] — do not reorder. */
 enum class OrganizationRoleType(
   val isReadOnly: Boolean,
   val availableScopes: Array<Scope>,

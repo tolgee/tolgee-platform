@@ -6,6 +6,7 @@ package io.tolgee.api.v2.controllers.project
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.constants.Message
 import io.tolgee.hateoas.project.ProjectTransferOptionModel
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.ProjectHolder
@@ -73,7 +74,11 @@ class ProjectsTransferringController(
     @PathVariable projectId: Long,
     @PathVariable organizationId: Long,
   ) {
-    organizationRoleService.checkOrganizationScope(organizationId, Scope.ORGANIZATION_SETTINGS_MANAGE)
+    organizationRoleService.checkOrganizationScope(
+      organizationId,
+      Scope.ORGANIZATION_SETTINGS_MANAGE,
+      Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
+    )
     projectService.transferToOrganization(projectId, organizationId)
   }
 }

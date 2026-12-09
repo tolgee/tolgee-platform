@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.constants.Message
 import io.tolgee.dtos.request.project.CommunityPageRequest
 import io.tolgee.dtos.request.project.SetProjectPublicRequest
 import io.tolgee.hateoas.project.ProjectModel
@@ -59,6 +60,7 @@ class ProjectsPublishingController(
     organizationRoleService.checkOrganizationScope(
       projectHolder.project.organizationOwnerId,
       Scope.ORGANIZATION_SETTINGS_MANAGE,
+      Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
     )
     val project = projectService.setPublic(projectHolder.project.id, dto.public)
     return projectModelAssembler.toModel(projectService.getView(project.id))
@@ -82,6 +84,7 @@ class ProjectsPublishingController(
     organizationRoleService.checkOrganizationScope(
       projectHolder.project.organizationOwnerId,
       Scope.ORGANIZATION_SETTINGS_MANAGE,
+      Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
     )
     val project = projectService.setCommunityPage(projectHolder.project.id, dto)
     return projectModelAssembler.toModel(projectService.getView(project.id))

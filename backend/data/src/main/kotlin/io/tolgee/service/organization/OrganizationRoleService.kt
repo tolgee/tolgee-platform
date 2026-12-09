@@ -114,14 +114,13 @@ class OrganizationRoleService(
   }
 
   /**
-   * Throws unless the current user holds [scope] on the organization. Server admins always pass. The
-   * programmatic counterpart of [io.tolgee.security.authorization.RequiresOrganizationScopes] for
-   * endpoints whose organization is not on the request path (e.g. a project's owning organization).
+   * For project routes, where [io.tolgee.security.authorization.RequiresOrganizationScopes] is not
+   * enforced.
    */
   fun checkOrganizationScope(
     organizationId: Long,
     scope: Scope,
-    message: Message = Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
+    message: Message,
   ) {
     val user = authenticationFacade.authenticatedUser
     if (user.isAdmin()) {
@@ -133,7 +132,6 @@ class OrganizationRoleService(
     throw PermissionException(message)
   }
 
-  /** The organization-level scopes the user holds, derived from their role (empty for a non-member). */
   fun getOrganizationScopes(
     userId: Long,
     organizationId: Long,

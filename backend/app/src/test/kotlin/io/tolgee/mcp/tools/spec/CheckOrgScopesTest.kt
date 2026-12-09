@@ -13,9 +13,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-class CheckOrgRoleTest : McpToolEndpointSpecTestBase() {
+class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   @Test
-  fun `no required role skips check`() {
+  fun `no required scopes skips check`() {
     sut.executeAs(spec(requiredOrgScopes = null)) {}
 
     verify(organizationRoleService, never()).getOrganizationScopes(any(), any())
@@ -31,7 +31,7 @@ class CheckOrgRoleTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
-  fun `user has required role passes`() {
+  fun `user holding the required scopes passes`() {
     val orgDto = mock<OrganizationDto>()
     whenever(orgDto.id).thenReturn(42L)
     whenever(organizationHolder.organizationOrNull).thenReturn(orgDto)
@@ -58,7 +58,7 @@ class CheckOrgRoleTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
-  fun `user lacks required role throws PermissionException`() {
+  fun `user lacking a required scope throws PermissionException`() {
     val orgDto = mock<OrganizationDto>()
     whenever(orgDto.id).thenReturn(42L)
     whenever(organizationHolder.organizationOrNull).thenReturn(orgDto)
