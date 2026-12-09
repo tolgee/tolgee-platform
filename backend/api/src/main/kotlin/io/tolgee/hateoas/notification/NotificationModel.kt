@@ -15,6 +15,7 @@ data class NotificationModel(
   var type: NotificationType,
   var originatingUser: SimpleUserAccountModel? = null,
   var linkedTask: TaskModel? = null,
+  var linkedComment: LinkedCommentModel? = null,
   var createdAt: Date?,
   val updatedAt: Date?,
   val number: Int,

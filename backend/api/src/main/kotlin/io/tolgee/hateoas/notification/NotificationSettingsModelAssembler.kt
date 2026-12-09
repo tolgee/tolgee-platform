@@ -20,6 +20,7 @@ class NotificationSettingsModelAssembler :
       newKeys = view.groupModel(NotificationTypeGroup.NEW_KEYS),
       translationsToCheck = view.groupModel(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
       suggestions = view.groupModel(NotificationTypeGroup.SUGGESTIONS),
+      mentions = view.groupModel(NotificationTypeGroup.MENTIONS),
       comments = view.groupModel(NotificationTypeGroup.COMMENTS),
     )
 

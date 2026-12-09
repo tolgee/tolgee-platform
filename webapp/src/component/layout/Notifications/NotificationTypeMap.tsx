@@ -9,6 +9,7 @@ import { components } from 'tg.service/apiSchema.generated';
 import { NotificationItemProps } from 'tg.component/layout/Notifications/NotificationItem';
 import React from 'react';
 import { WorkNotificationItem } from 'tg.component/layout/Notifications/WorkNotificationItem';
+import { CommentNotificationItem } from 'tg.component/layout/Notifications/CommentNotificationItem';
 
 type NotificationsComponentMap = Record<
   components['schemas']['NotificationModel']['type'],
@@ -26,4 +27,6 @@ export const notificationComponents: NotificationsComponentMap = {
   NEW_KEYS: WorkNotificationItem,
   TRANSLATIONS_TO_CHECK: WorkNotificationItem,
   SUGGESTIONS: WorkNotificationItem,
+  COMMENT_MENTION: CommentNotificationItem,
+  COMMENT_REPLY: CommentNotificationItem,
 };

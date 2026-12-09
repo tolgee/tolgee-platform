@@ -4,6 +4,7 @@ import io.tolgee.batch.AbstractChunkProcessor
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.batch.request.NotificationEmailRequest
 import io.tolgee.batch.request.NotificationEmailTarget
+import io.tolgee.service.notification.comment.CommentEmailSender
 import io.tolgee.service.notification.summary.SummaryEmailSender
 import kotlinx.coroutines.ensureActive
 import org.springframework.stereotype.Component
@@ -13,6 +14,7 @@ import kotlin.coroutines.CoroutineContext
 @Component
 class NotificationEmailChunkProcessor(
   private val summaryEmailSender: SummaryEmailSender,
+  private val commentEmailSender: CommentEmailSender,
   objectMapper: ObjectMapper,
 ) : AbstractChunkProcessor<NotificationEmailRequest, Any?, NotificationEmailTarget>(objectMapper) {
   override fun process(
@@ -21,7 +23,12 @@ class NotificationEmailChunkProcessor(
     coroutineContext: CoroutineContext,
   ) {
     coroutineContext.ensureActive()
-    chunk.forEach { summaryEmailSender.send(it.userId) }
+    chunk.forEach {
+      when (it.commentId) {
+        null -> summaryEmailSender.send(it.userId)
+        else -> commentEmailSender.send(it)
+      }
+    }
   }
 
   override fun getTarget(data: NotificationEmailRequest): List<NotificationEmailTarget> = data.targets
