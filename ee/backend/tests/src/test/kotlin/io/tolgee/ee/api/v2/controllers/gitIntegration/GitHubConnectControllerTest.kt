@@ -222,7 +222,9 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @ProjectJWTAuthTestMethod
   fun `leaves out the branches Tolgee pushes to`() {
     whenever(gitHubProvider.listBranchNames(GitRepositoryRef(77, "tolgee/app")))
-      .doReturn(listOf("main", "tolgee/5/main", "tolgee/12/release/1.0", "tolgee/feature", "tolgee-docs"))
+      .doReturn(
+        listOf("main", "tolgee/5/main", "tolgee/12/release/1.0", "tolgee/5-2/main", "tolgee/feature", "tolgee-docs"),
+      )
 
     performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
       isArray.hasSize(3)
@@ -230,6 +232,60 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       node("[1].name").isEqualTo("tolgee/feature")
       node("[2].name").isEqualTo("tolgee-docs")
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a request for an owner's approval is remembered for the organization`() {
+    waiting().assert.isFalse()
+
+    performProjectAuthPost(REQUEST, null).andIsOk
+
+    waiting().assert.isTrue()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a request stops waiting after 7 days`() {
+    performProjectAuthPost(REQUEST, null).andIsOk
+
+    setForcedDate(Date(Date().time + 6 * DAY))
+    waiting().assert.isTrue()
+    setForcedDate(Date(Date().time + 8 * DAY))
+    waiting().assert.isFalse()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a return with a repository the organization did not have ends the waiting`() {
+    performProjectAuthPost(REQUEST, null).andIsOk
+    mockGitHub(GitHubRepository(3001, "tolgee-labs/new", 78, "main"))
+
+    performReturn(state()).andIsOk
+
+    waiting().assert.isFalse()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a return of a known repository under a new installation ends the waiting`() {
+    performProjectAuthPost(REQUEST, null).andIsOk
+    mockGitHub(GitHubRepository(appRepositoryId, "tolgee/app", 99, "main"))
+
+    performReturn(state()).andIsOk
+
+    waiting().assert.isFalse()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a return with nothing new keeps waiting`() {
+    performProjectAuthPost(REQUEST, null).andIsOk
+    mockGitHub(GitHubRepository(appRepositoryId, "tolgee/app", 77, "main"))
+
+    performReturn(state()).andIsOk
+
+    waiting().assert.isTrue()
   }
 
   @Test
@@ -268,6 +324,8 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       mapOf("code" to "the-code", "state" to "x"),
     ).andIsForbidden
     performAuthGet("$project/git-integration/github/repositories").andIsForbidden
+    performAuthGet("$project/$REQUEST").andIsForbidden
+    performAuthPost("$project/$REQUEST", null).andIsForbidden
     performAuthGet("$project/git-integration/github/repositories/$appRepositoryId/branches").andIsForbidden
   }
 
@@ -277,8 +335,16 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       { performProjectAuthGet("git-integration/github/install-url") },
       { performReturn("x") },
       { performProjectAuthGet("git-integration/github/repositories") },
+      { performProjectAuthGet(REQUEST) },
+      { performProjectAuthPost(REQUEST, null) },
       { performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches") },
     )
+
+  private fun waiting(): Boolean {
+    var waiting = false
+    performProjectAuthGet(REQUEST).andIsOk.andAssertThatJson { node("waiting").isBoolean.satisfies({ waiting = it }) }
+    return waiting
+  }
 
   private fun mockGitHub(vararg repositories: GitHubRepository) {
     whenever(gitHubProvider.exchangeCode(any())).doReturn("user-token")
@@ -323,5 +389,10 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     github.privateKey = prefix?.let { "$it-private-key" }
     github.clientId = prefix?.let { "$it-client-id" }
     github.clientSecret = prefix?.let { "$it-client-secret" }
+  }
+
+  companion object {
+    private const val REQUEST = "git-integration/github/installation-request"
+    private const val DAY = 24 * 3_600_000L
   }
 }
