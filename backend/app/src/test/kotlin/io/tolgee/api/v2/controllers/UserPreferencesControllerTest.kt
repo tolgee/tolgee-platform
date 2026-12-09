@@ -5,18 +5,62 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.AuthorizedControllerTest
+import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Instant
+import java.util.Date
 
 class UserPreferencesControllerTest : AuthorizedControllerTest() {
   lateinit var testData: OrganizationTestData
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
 
   @BeforeEach
   fun setup() {
     testData = OrganizationTestData()
     testDataService.saveTestData(testData.root)
   }
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `a time zone change moves the next summary`() {
+    userAccount = testData.franta
+    setForcedDate(Date.from(Instant.parse("2027-03-01T10:00:00Z")))
+    performAuthPut("/v2/user-preferences/set-time-zone", mapOf("timeZone" to "Asia/Tokyo")).andIsOk
+    nextSummaryAt().assert.isEqualTo(Instant.parse("2027-03-01T23:00:00Z"))
+    performAuthPut("/v2/user-preferences/set-time-zone", mapOf("timeZone" to "Europe/Prague")).andIsOk
+    nextSummaryAt().assert.isEqualTo(Instant.parse("2027-03-02T07:00:00Z"))
+  }
+
+  @Test
+  fun `the first-visit time zone write moves the next summary`() {
+    userAccount = testData.franta
+    setForcedDate(Date.from(Instant.parse("2027-03-01T10:00:00Z")))
+    performAuthPut(
+      "/v2/user-preferences/set-time-zone",
+      mapOf("timeZone" to "Asia/Tokyo", "onlyIfEmpty" to true),
+    ).andIsOk
+    nextSummaryAt().assert.isEqualTo(Instant.parse("2027-03-01T23:00:00Z"))
+  }
+
+  private fun nextSummaryAt(): Instant? =
+    jdbcTemplate
+      .queryForObject(
+        "select next_summary_at from user_account where id = ?",
+        java.sql.Timestamp::class.java,
+        testData.franta.id,
+      )?.toInstant()
 
   @Test
   fun `stores language`() {

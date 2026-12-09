@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.dtos.request.notification.NotificationProjectSettingsRequest
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
+import io.tolgee.dtos.request.notification.NotificationSummaryRequest
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.notification.NotificationProjectSettingsModel
@@ -14,8 +15,8 @@ import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationProjectSettingsService
 import io.tolgee.service.notification.NotificationSettingsService
-import io.tolgee.service.notification.ProjectNotificationSetting
-import io.tolgee.service.notification.work.WorkRecipients
+import io.tolgee.service.notification.ProjectNotificationRule
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import jakarta.validation.Valid
@@ -42,8 +43,8 @@ class NotificationSettingsController(
   private val notificationSettingsModelAssembler: NotificationSettingsModelAssembler,
   private val projectService: ProjectService,
   private val permissionService: PermissionService,
-  private val languageService: LanguageService,
-  private val workRecipients: WorkRecipients,
+  private val notificationProjectSettingsService: NotificationProjectSettingsService,
+  private val summaryScheduleService: SummaryScheduleService,
 ) {
   @GetMapping
   @Operation(
@@ -55,8 +56,34 @@ class NotificationSettingsController(
   )
   @AllowApiAccess
   fun getNotificationsSettings(): NotificationSettingModel {
-    val data = notificationSettingsService.getSettings(authenticationFacade.authenticatedUserEntity)
-    return notificationSettingsModelAssembler.toModel(data)
+    val user = authenticationFacade.authenticatedUserEntity
+    val data = notificationSettingsService.getSettings(user)
+    return notificationSettingsModelAssembler
+      .toModel(data)
+      .copy(summaryFrequency = user.summaryFrequency, customized = notificationSettingsService.isCustomized(user))
+  }
+
+  @DeleteMapping
+  @Operation(
+    summary = "Reset notification settings",
+    description =
+      "Turns every switch back on, removes all project settings and sets the summary frequency to its default",
+  )
+  @AllowApiAccess
+  fun resetNotificationSettings() {
+    notificationSettingsService.resetAll(authenticationFacade.authenticatedUserEntity)
+  }
+
+  @PutMapping("/summary")
+  @Operation(
+    summary = "Set the summary email frequency",
+    description = "OFF turns the summary off and deletes what was counted for it",
+  )
+  @AllowApiAccess
+  fun putSummaryFrequency(
+    @RequestBody @Valid request: NotificationSummaryRequest,
+  ) {
+    summaryScheduleService.setFrequency(authenticationFacade.authenticatedUserEntity, request.frequency)
   }
 
   @PutMapping

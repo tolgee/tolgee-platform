@@ -215,6 +215,7 @@ export type NotificationProjectSettingsRequest = components['schemas']['Notifica
 export type NotificationSettingGroupModel = components['schemas']['NotificationSettingGroupModel'];
 export type NotificationSettingModel = components['schemas']['NotificationSettingModel'];
 export type NotificationSettingsRequest = components['schemas']['NotificationSettingsRequest'];
+export type NotificationSummaryRequest = components['schemas']['NotificationSummaryRequest'];
 export type NotificationsMarkSeenRequest = components['schemas']['NotificationsMarkSeenRequest'];
 export type OAuth2AuthorizeRequest = components['schemas']['OAuth2AuthorizeRequest'];
 export type OAuth2AuthorizeResultModel = components['schemas']['OAuth2AuthorizeResultModel'];

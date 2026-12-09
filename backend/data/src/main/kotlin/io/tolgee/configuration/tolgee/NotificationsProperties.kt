@@ -44,5 +44,11 @@ class NotificationsProperties {
       "How long a person must be away from the web app before their open work notifications end. " +
         "The next activity in the web app ends them.",
   )
-  var awayTimeInMs: Long = 1_800_000 // 30 minutes
+  var awayTimeInMs: Long = 30 * 60 * 1000L
+
+  @DocProperty(description = "Whether the check that starts summary emails runs on this instance.")
+  var summaryEnabled: Boolean = true
+
+  @DocProperty(description = "How often the summary email check runs.")
+  var summaryCheckIntervalInMs: Long = 60_000
 }

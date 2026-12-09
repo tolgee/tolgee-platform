@@ -15,11 +15,16 @@ import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
+import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.Date
 
 class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   @Autowired
@@ -27,6 +32,9 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
 
   @Autowired
   lateinit var notificationTestUtil: NotificationTestUtil
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
 
   lateinit var testData: TaskTestData
 
@@ -40,8 +48,89 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
+
+  @Test
+  fun `customized follows each kind of change and ignores changes that were undone`() {
+    fun customized(expected: Boolean) =
+      performAuthGet("/v2/notification-settings").andAssertThatJson { node("customized").isEqualTo(expected) }
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
+    customized(true)
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "DAILY")).andIsOk
+    customized(false)
+
+    fun commentEmail(enabled: Boolean) =
+      NotificationSettingsRequest(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, enabled)
+    performAuthPut("/v2/notification-settings", commentEmail(false)).andIsOk
+    customized(true)
+    performAuthPut("/v2/notification-settings", commentEmail(true)).andIsOk
+    customized(false)
+
+    val projectPath = "/v2/notification-settings/projects/${testData.project.id}"
+    performAuthPut(projectPath, mapOf("muted" to true)).andIsOk
+    customized(true)
+    performAuthPut(projectPath, mapOf("muted" to false)).andIsOk
+    customized(false)
+  }
+
+  @Test
+  fun `reset turns every switch on, removes project settings and restores the summary frequency`() {
+    performAuthPut(
+      "/v2/notification-settings",
+      NotificationSettingsRequest(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, false),
+    ).andIsOk
+    performAuthPut("/v2/notification-settings/projects/${testData.project.id}", mapOf("muted" to true)).andIsOk
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
+    performAuthGet("/v2/notification-settings").andAssertThatJson { node("customized").isEqualTo(true) }
+
+    performAuthDelete("/v2/notification-settings").andIsOk
+
+    performAuthGet("/v2/notification-settings").andAssertThatJson {
+      node("customized").isEqualTo(false)
+      node("summaryFrequency").isEqualTo("DAILY")
+      node("comments.email").isEqualTo(true)
+    }
+    performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
+      node("[0].muted").isEqualTo(false)
+    }
+  }
+
+  @Test
+  fun `the summary frequency moves the next summary, off clears it and deletes the counters`() {
+    setForcedDate(Date.from(Instant.parse("2027-03-01T10:00:00Z")))
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
+    nextSummaryAt().assert.isEqualTo(Instant.parse("2027-03-08T08:00:00Z"))
+    performAuthGet("/v2/notification-settings").andAssertThatJson {
+      node("summaryFrequency").isEqualTo("WEEKLY")
+    }
+    jdbcTemplate.update(
+      "insert into notification_summary_counter (user_id, project_id, type, number, since) values (?, ?, 'NEW_KEYS', 3, now())",
+      testData.user.id,
+      testData.project.id,
+    )
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
+
+    nextSummaryAt().assert.isNull()
+    jdbcTemplate
+      .queryForObject(
+        "select count(*) from notification_summary_counter where user_id = ?",
+        Int::class.java,
+        testData.user.id,
+      ).assert
+      .isEqualTo(0)
+    performAuthGet("/v2/notification-settings").andAssertThatJson {
+      node("summaryFrequency").isEqualTo("OFF")
+    }
+  }
+
+  private fun nextSummaryAt(): Instant? =
+    jdbcTemplate
+      .queryForObject("select next_summary_at from user_account where id = ?", Timestamp::class.java, testData.user.id)
+      ?.toInstant()
 
   @Test
   fun `gets default notification settings`() {
