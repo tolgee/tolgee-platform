@@ -109,6 +109,11 @@ describe('Git integration', () => {
     card.shouldHaveSchedule('HOURLY');
   });
 
+  it('offers a filter of keys by their tags', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').openEdit().shouldOfferKeysFilter();
+  });
+
   it('edits the path of a repository', () => {
     view.visit(projectId);
     const card = view.repositoryCard('tolgee/app');
