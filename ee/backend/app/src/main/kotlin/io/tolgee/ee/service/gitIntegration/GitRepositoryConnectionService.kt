@@ -60,12 +60,14 @@ class GitRepositoryConnectionService(
     val template = templateOf(project.id, dto)
     lockProject(project.id)
     val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
-    checkNotConnected(project.id, repository.repositoryId, dto.gitBranch)
+    val ofRepository = ofRepository(project.id, repository.repositoryId)
+    checkNotConnected(ofRepository, dto.gitBranch, template, dto.format)
     val connection =
       GitRepositoryConnection(project).apply {
         provider = repository.provider
         installationId = repository.installationId
         repositoryId = repository.repositoryId
+        headNumber = freeHeadNumber(ofRepository)
         repositoryFullName = repository.fullName
         set(dto, template)
       }
@@ -92,7 +94,10 @@ class GitRepositoryConnectionService(
     dto: GitRepositoryConnectionSettingsRequest,
   ): GitRepositoryConnection {
     val template = templateOf(projectId, dto)
+    lockProject(projectId)
     val connection = get(projectId, id)
+    val others = ofRepository(projectId, connection.repositoryId).filter { it.id != connection.id }
+    connection.branches.forEach { checkNotConnected(others, it.gitBranch, template, dto.format) }
     // A return from GitHub may be writing the installation and the name of the same row.
     entityManager.refresh(connection, LockModeType.PESSIMISTIC_WRITE)
     val pushedBefore = connection.whatIsPushed()
@@ -180,17 +185,38 @@ class GitRepositoryConnectionService(
     entityManager.refresh(project, LockModeType.PESSIMISTIC_WRITE)
   }
 
-  /** Two connections of one branch would share the Tolgee branch and overwrite each other's pull request. */
+  /**
+   * A repository can be connected more than once, each connection with a Tolgee branch and a pull
+   * request of its own. Two connections that write the same files into one branch would undo
+   * each other's changes.
+   */
   private fun checkNotConnected(
+    ofRepository: List<GitRepositoryConnection>,
+    gitBranch: String,
+    template: String,
+    format: ExportFormat,
+  ) {
+    val ofBranch = ofRepository.filter { it.branches.any { branch -> branch.gitBranch == gitBranch } }
+    if (ofBranch.isEmpty()) return
+    val projectId = ofBranch.first().project.id
+    // Patterns written differently can give the same files, so the files themselves are compared.
+    val files = gitTranslationFilesService.writtenFiles(projectId, template, format)
+    val isConnected = ofBranch.any { other -> gitTranslationFilesService.baseFiles(other).keys.any { it in files } }
+    if (isConnected) throw BadRequestException(Message.GIT_FILES_ALREADY_CONNECTED)
+  }
+
+  private fun ofRepository(
     projectId: Long,
     repositoryId: Long,
-    gitBranch: String,
-  ) {
-    val isConnected =
-      connectionRepository
-        .findAllByProjectId(projectId)
-        .any { it.repositoryId == repositoryId && it.branches.any { branch -> branch.gitBranch == gitBranch } }
-    if (isConnected) throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
+  ) = connectionRepository.findAllByProjectId(projectId).filter { it.repositoryId == repositoryId }
+
+  /**
+   * The lowest number no connection of the repository has. A repository that is connected again
+   * gets the number, and so the Tolgee branch and its open pull request, of the one before.
+   */
+  private fun freeHeadNumber(ofRepository: List<GitRepositoryConnection>): Int {
+    val taken = ofRepository.map { it.headNumber }
+    return generateSequence(0) { it + 1 }.first { it !in taken }
   }
 
   private fun checkFormat(format: ExportFormat) {
