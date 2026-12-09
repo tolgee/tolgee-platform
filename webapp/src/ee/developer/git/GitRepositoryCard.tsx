@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Box, Button, Link, styled, Typography } from '@mui/material';
+import { Box, Button, styled, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { GitHub } from 'tg.component/CustomIcons';
+import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
 import { confirmation } from 'tg.hooks/confirmation';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
@@ -277,13 +278,7 @@ const BranchRow = ({
 function heldPushOf(status: StatusKind, branch: BranchModel) {
   const params = {
     number: String(branch.pullRequestNumber),
-    link: (
-      <Link
-        href={branch.pullRequestUrl}
-        target="_blank"
-        rel="noreferrer noopener"
-      />
-    ),
+    link: <PullRequestTextLink href={branch.pullRequestUrl} />,
   };
   if (status === 'approved') {
     return {
@@ -297,7 +292,7 @@ function heldPushOf(status: StatusKind, branch: BranchModel) {
       message: (
         <T
           keyName="git_update_approved_dialog_message"
-          defaultValue="<link>PR #{number}</link> is approved. Updating it may dismiss the approval and runs CI again."
+          defaultValue="PR <link>#{number}</link> is approved. Updating it may dismiss the approval and runs CI again."
           params={params}
         />
       ),
@@ -315,7 +310,7 @@ function heldPushOf(status: StatusKind, branch: BranchModel) {
       message: (
         <T
           keyName="git_resume_updates_dialog_message"
-          defaultValue="Commits that other people added to <link>PR #{number}</link> will be replaced."
+          defaultValue="Commits that other people added to PR <link>#{number}</link> will be replaced."
           params={params}
         />
       ),

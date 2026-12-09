@@ -50,7 +50,11 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
     <StyledContainer>
       {(systemActor || item.author) && (
         <StyledAvatar gridArea="avatar">
-          <ActorAvatar systemActor={systemActor} author={item.author} />
+          <ActorAvatar
+            systemActor={systemActor}
+            author={item.author}
+            gitProvider={(item.params as { provider?: string })?.provider}
+          />
         </StyledAvatar>
       )}
       <StyledUser gridArea="user">

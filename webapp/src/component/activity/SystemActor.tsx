@@ -2,7 +2,7 @@ import { Tooltip, useTheme } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { GitBranch01 } from '@untitled-ui/icons-react';
 
-import { Stars } from 'tg.component/CustomIcons';
+import { GitHub, Stars } from 'tg.component/CustomIcons';
 import { components } from 'tg.service/apiSchema.generated';
 import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { UserName } from 'tg.component/common/UserName';
@@ -20,9 +20,15 @@ type ActorProps = {
   author?: Author;
 };
 
-export const ActorAvatar = ({ systemActor, author }: ActorProps) => {
+export const ActorAvatar = ({
+  systemActor,
+  author,
+  gitProvider,
+}: ActorProps & { gitProvider?: string }) => {
   if (systemActor) {
-    return <SystemActorAvatar systemActor={systemActor} />;
+    return (
+      <SystemActorAvatar systemActor={systemActor} gitProvider={gitProvider} />
+    );
   }
   if (!author) {
     return null;
@@ -65,14 +71,18 @@ export const ActorName = ({
 
 type AvatarProps = {
   systemActor: string;
+  gitProvider?: string;
 };
 
-export const SystemActorAvatar = ({ systemActor }: AvatarProps) => {
+export const SystemActorAvatar = ({
+  systemActor,
+  gitProvider,
+}: AvatarProps) => {
   if (systemActor === 'AI_REVIEWER') {
     return <AiReviewerAvatar />;
   }
   if (systemActor === 'GIT_INTEGRATION') {
-    return <GitIntegrationAvatar />;
+    return <GitIntegrationAvatar provider={gitProvider} />;
   }
   return null;
 };
@@ -110,8 +120,11 @@ const AiReviewerAvatar = () => {
   return <Stars width={24} height={24} color={theme.palette.secondary.main} />;
 };
 
-const GitIntegrationAvatar = () => {
+const GitIntegrationAvatar = ({ provider }: { provider?: string }) => {
   const theme = useTheme();
+  if (provider === 'GITHUB') {
+    return <GitHub width={24} height={24} />;
+  }
   return (
     <GitBranch01 width={24} height={24} color={theme.palette.text.secondary} />
   );
@@ -119,7 +132,7 @@ const GitIntegrationAvatar = () => {
 
 const GitIntegrationLabel = ({ dataCySpans }: { dataCySpans: boolean }) => {
   const { t } = useTranslate();
-  const label = t('activity_system_actor_git_integration', 'Git integration');
+  const label = t('activity_system_actor_git_integration', 'Git');
   if (!dataCySpans) return <span>{label}</span>;
   return (
     <span data-cy="activity-system-actor" data-cy-started-by="false">
