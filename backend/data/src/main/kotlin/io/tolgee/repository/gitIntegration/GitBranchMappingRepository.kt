@@ -47,6 +47,14 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
   @Query(
     """
     select m.id from GitBranchMapping m
+    where m.connection.project.id = :projectId and m.nextCheckAt is not null
+  """,
+  )
+  fun findCheckedIdsByProjectId(projectId: Long): List<Long>
+
+  @Query(
+    """
+    select m.id from GitBranchMapping m
     where m.nextPushAt <= :now and m.connection.project.deletedAt is null
     order by m.nextPushAt
   """,
