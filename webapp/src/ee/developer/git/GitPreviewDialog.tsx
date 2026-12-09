@@ -63,6 +63,13 @@ const StyledTotals = styled('span')`
   font-family: ${MONOSPACE};
 `;
 
+const StyledNote = styled('div')`
+  padding: ${({ theme }) => theme.spacing(1.25, 3)};
+  border-bottom: 1px solid ${({ theme }) => theme.palette.divider};
+  ${({ theme }) => theme.typography.body2};
+  color: ${({ theme }) => theme.palette.text.secondary};
+`;
+
 type Props = {
   connection: ConnectionModel;
   branch: BranchModel;
@@ -161,19 +168,15 @@ export const GitPreviewDialog = ({
             <GitFileDiff key={diff.file.path} diff={diff} />
           ))}
         </Box>
-        {preview && connection.pushKeys === 'EXISTING' && (
-          <Box
-            mt={diffs.length > 0 ? 2 : 1}
-            color="text.secondary"
-            data-cy="git-preview-existing-keys"
-          >
-            <T
-              keyName="git_preview_existing_keys"
-              defaultValue="Only keys that are already in the repository files are updated."
-            />
-          </Box>
-        )}
       </DialogContent>
+      {preview && connection.pushKeys === 'EXISTING' && (
+        <StyledNote data-cy="git-preview-existing-keys">
+          <T
+            keyName="git_preview_existing_keys"
+            defaultValue="Only keys that are already in the repository files are updated."
+          />
+        </StyledNote>
+      )}
       <DialogActions>
         <Button onClick={onClose} data-cy="git-preview-close-button">
           {t('global_close_button', 'Close')}
