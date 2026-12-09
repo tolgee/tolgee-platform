@@ -59,6 +59,43 @@ describe('Git integration', () => {
     view.openConnectAnotherDialog().shouldOfferSchedules(4);
   });
 
+  it('connects the translation files it found', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').disconnect();
+    view.openConnectDialog().shouldHavePathStatus('FOUND').connect();
+    view.repositoryCard('tolgee/app').shouldExist().shouldHaveBranch('main');
+  });
+
+  it('checks a path that is typed in', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .shouldOfferLocation('i18n/en.json')
+      .enterDifferentPath()
+      .typePath('locales/')
+      .shouldHavePathStatus('NEW')
+      .typePath('i18n/all.json')
+      .shouldHavePathStatus('NO_LANGUAGE')
+      .shouldNotAllowConnect()
+      .typePath('i1')
+      .pickSuggestion('i18n/')
+      .pickSuggestion('i18n/en.json')
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('FOUND');
+  });
+
+  it('connects a repository without translation files', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .shouldNotOfferLocations()
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
   it('shows the rhythm on the card', () => {
     view.visit(projectId);
     view.repositoryCard('tolgee/app').shouldHaveSchedule('MANUAL');
