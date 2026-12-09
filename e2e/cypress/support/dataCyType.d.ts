@@ -1157,6 +1157,9 @@ declare namespace DataCy {
         "tasks-header-show-all": true;
         "tasks-view-board-button": true;
         "tasks-view-list-button": true;
+        "test-clock-end-current-notifications": true;
+        "test-clock-jump-to-next-summary": true;
+        "test-clock-notifications-menu": true;
         "this-is-the-element": true;
         "tm-add-project-autocomplete": true;
         "tm-add-project-option": true;

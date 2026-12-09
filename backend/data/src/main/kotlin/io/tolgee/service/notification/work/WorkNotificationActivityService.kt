@@ -48,6 +48,9 @@ class WorkNotificationActivityService(
   )
 
   @Transactional
+  fun closeOpen(userId: Long) = closeOpen(userId, currentDateProvider.date)
+
+  @Transactional
   fun close(
     userId: Long,
     notificationId: Long,
