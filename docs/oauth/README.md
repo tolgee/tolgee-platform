@@ -831,6 +831,25 @@ These are known gaps, deferred to the client rounds that first exercise them:
   the same here is the obvious follow-up if it ever shows up in profiling, and it must come with the same
   evict-on-revoke discipline or it reintroduces exactly the revocation lag the opaque token removed.
 
+## Connecting an MCP client to a local dev checkout
+
+In dev the webapp (vite) and the backend run on different ports, and the backend names the webapp origin
+(`tolgee.front-end-url`) as the OAuth issuer and as the MCP resource. An MCP client therefore has to connect through
+the **webapp** port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2`
+endpoints to the backend (`VITE_APP_API_URL`) on its own, so no extra setup is needed:
+
+```bash
+# 3000 is the default webapp port; a feature worktree has its own (VITE_PORT in webapp/.env.development.local)
+claude mcp add --transport http tolgee-local http://localhost:3000/mcp/developer
+```
+
+Then authenticate from the client (`/mcp` in Claude Code); the browser opens the local login and the consent screen.
+
+- `tolgee.front-end-url` in `application-dev.yaml` must be the webapp origin (`scripts/create-worktree.sh` sets it).
+- Connecting to the backend port directly fails with *"Protected resource ... does not match expected ..."*, because
+  the resource the backend advertises is on the webapp origin.
+- A personal access token skips OAuth: add `--header "X-API-Key: tgpat_..."` and either port works.
+
 ## Testing the browser extension locally (development)
 
 The browser OAuth flow assumes the Tolgee instance serves its SPA **and** its API/authorization-server
@@ -844,9 +863,11 @@ to reproduce the flow against a local dev checkout, where the webapp (vite, `:30
 ### 1. Single-origin dev server (vite proxy)
 
 `webapp/vite.config.ts` proxies the backend-owned paths (`/v2`, `/api`, `/oauth2/authorize`,
-`/oauth2/token`, `/oauth2/revoke`, `/.well-known`) to the backend, leaving `/oauth2/consent` as an SPA route.
+`/oauth2/token`, `/oauth2/revoke`, `/.well-known`, `/mcp`) to the backend, leaving `/oauth2/consent` as an SPA route.
 
-Point the app at the same origin and set the proxy target in `webapp/.env.development.local`:
+The proxy is always on and targets `VITE_APP_API_URL` unless `VITE_DEV_PROXY_TARGET` is set. The extension also
+needs the app itself to call the API on the webapp origin, so point the app at the same origin and set the proxy
+target in `webapp/.env.development.local`:
 
 ```bash
 VITE_APP_API_URL=                         # empty → app calls the API on its own origin (the vite port)
