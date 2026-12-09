@@ -18,6 +18,7 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
@@ -37,6 +38,7 @@ class GitPushService(
   private val gitProvider: GitProviderInterface,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val schedulingService: GitPushSchedulingService,
+  private val translationFilesService: GitTranslationFilesService,
   private val currentDateProvider: CurrentDateProvider,
   private val lockingProvider: LockingProvider,
   private val transactionManager: PlatformTransactionManager,
@@ -116,6 +118,10 @@ class GitPushService(
                 filterBranch = mapping.branch?.name
               },
             folder = folderOf(connection.fileStructureTemplate.orEmpty()),
+            baseFiles =
+              connection
+                .takeIf { it.pushKeys == GitPushKeys.EXISTING }
+                ?.let { translationFilesService.baseFiles(it) },
           ),
         headBranch = pushBranchName(mapping),
         commitMessage = connection.commitMessage,
@@ -171,6 +177,8 @@ class GitPushService(
     val tip = plan.targetTip
     val changes = plan.files
     if (changes.isEmpty()) {
+      // The open pull request may be the one that brings the base language file.
+      if (open != null && plan.waitsForBaseFile) return Outcome.Held(open)
       open?.let { gitProvider.closePullRequest(job.repo, it.pullRequest.number) }
       return Outcome.NothingToPush
     }
@@ -316,7 +324,7 @@ class GitPushService(
   ): Boolean {
     if (head.sitsOn(plan.targetTip)) return head.treeSha == gitProvider.getCommit(job.repo, newCommit).treeSha
     if (targetChanged) return false
-    return !planner.differsFrom(plan, job.repo, head.sha)
+    return !planner.differsFrom(plan, job.repo, head.sha) && !planner.changesOtherFiles(plan, job.repo, head)
   }
 
   private fun judgedTarget(
