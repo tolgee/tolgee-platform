@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState } from 'react';
+import { Box, CircularProgress, MenuItem, styled } from '@mui/material';
+import { useTranslate } from '@tolgee/react';
+import { useFormikContext } from 'formik';
+import { useDebounce } from 'use-debounce';
+
+import { Select as FormSelect } from 'tg.component/common/form/fields/Select';
+import { Select } from 'tg.component/common/Select';
+import { StyledInputLabel } from 'tg.component/common/TextField';
+import { useProject } from 'tg.hooks/useProject';
+import { components } from 'tg.service/apiSchema.generated';
+import { useApiQuery } from 'tg.service/http/useQueryApi';
+
+import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
+import {
+  findGitFormat,
+  GIT_FORMATS,
+} from 'tg.ee.module/developer/git/gitFormats';
+import { GitPathField } from 'tg.ee.module/developer/git/GitPathField';
+import { GitPathStatus } from 'tg.ee.module/developer/git/GitPathStatus';
+
+type PlaceModel = components['schemas']['GitTranslationFilesPlaceModel'];
+type PathStatus = components['schemas']['GitPathCheckModel']['status'];
+
+const OTHER_PATH = 'other';
+const DEFAULT_FORMAT = 'generic_structured_json';
+const USABLE: PathStatus[] = ['FOUND', 'NEW', 'OTHER_NAMES', 'CANNOT_LIST'];
+
+const StyledBox = styled('div')`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing(1.5)};
+  padding: ${({ theme }) => theme.spacing(1.25, 1.75, 1.75)};
+  border: 1px solid ${({ theme }) => theme.palette.divider};
+  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
+  background: ${({ theme }) => theme.palette.emphasis[50]};
+`;
+
+const StyledLooking = styled(StyledBox)`
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  color: ${({ theme }) => theme.palette.text.secondary};
+`;
+
+const StyledFields = styled('div')`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: ${({ theme }) => theme.spacing(0, 3)};
+`;
+
+const StyledPath = styled('span')`
+  font-family: ${MONOSPACE};
+`;
+
+const StyledNote = styled('span')`
+  color: ${({ theme }) => theme.palette.text.secondary};
+`;
+
+const StyledOption = styled('span')`
+  display: grid;
+  min-width: 0;
+`;
+
+type Values = { path: string; format: string };
+
+type Props = {
+  repositoryId: number;
+  branch: string;
+  /** Tells whether the path can be connected as it is now. */
+  onReadyChange: (ready: boolean) => void;
+};
+
+export const GitTranslationFiles = ({
+  repositoryId,
+  branch,
+  onReadyChange,
+}: Props) => {
+  const { t } = useTranslate();
+  const project = useProject();
+  const { values, setFieldValue } = useFormikContext<Values>();
+  const [location, setLocation] = useState<number | typeof OTHER_PATH>(
+    OTHER_PATH
+  );
+  const guessedFor = useRef<string>();
+
+  const filesLoadable = useApiQuery({
+    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files',
+    method: 'get',
+    path: { projectId: project.id, repositoryId },
+    query: { branch },
+    // A repository that cannot be searched must not take over the page; the path field still works.
+    fetchOptions: { disableAutoErrorHandle: true },
+  });
+  const files = filesLoadable.data;
+  const places = files?.places ?? [];
+  const looking = filesLoadable.isLoading;
+  // The list can come again shorter, after a new commit.
+  const shownLocation =
+    location !== OTHER_PATH && places[location] ? location : OTHER_PATH;
+
+  const [typedPath] = useDebounce(values.path, 400);
+  const format = GIT_FORMATS.find((f) => f.id === values.format)!;
+  const checkLoadable = useApiQuery({
+    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-check',
+    method: 'get',
+    path: { projectId: project.id, repositoryId },
+    query: { branch, path: typedPath, format: format.format },
+    options: { enabled: !looking, keepPreviousData: true },
+    fetchOptions: { disableAutoErrorHandle: true },
+  });
+  const check = checkLoadable.data;
+  const checking =
+    !checkLoadable.isError &&
+    (typedPath !== values.path || checkLoadable.isFetching || !check);
+  const ready =
+    !looking &&
+    (checkLoadable.isError || (!checking && USABLE.includes(check!.status)));
+
+  function pickPlace(index: number, place: PlaceModel) {
+    setLocation(index);
+    setFieldValue('path', place.path);
+    setFieldValue('format', formatIdOf(place) ?? DEFAULT_FORMAT);
+  }
+
+  useEffect(() => {
+    if (looking) return;
+    if (files?.places.length) return pickPlace(0, files.places[0]);
+    setLocation(OTHER_PATH);
+    setFieldValue('path', files?.defaultPath ?? '');
+  }, [files, looking]);
+
+  useEffect(() => onReadyChange(ready), [ready]);
+
+  useEffect(() => {
+    const guessed = check?.status === 'FOUND' && formatIdOf(check);
+    if (
+      !guessed ||
+      shownLocation !== OTHER_PATH ||
+      guessedFor.current === typedPath
+    )
+      return;
+    guessedFor.current = typedPath;
+    setFieldValue('format', guessed);
+  }, [check]);
+
+  if (looking) {
+    return (
+      <Box display="grid">
+        <StyledInputLabel>
+          {t('git_connect_files', 'Translation files')}
+        </StyledInputLabel>
+        <StyledLooking role="status" data-cy="git-connect-files-looking">
+          <CircularProgress size={16} />
+          {t('git_connect_files_looking', 'Looking for translation files…')}
+        </StyledLooking>
+      </Box>
+    );
+  }
+
+  return (
+    <Box display="grid">
+      <StyledInputLabel>
+        {t('git_connect_files', 'Translation files')}
+      </StyledInputLabel>
+      <StyledBox>
+        {places.length > 0 && (
+          <Select
+            label={t('git_connect_location', 'Location')}
+            value={shownLocation}
+            onChange={(e) => {
+              const picked = e.target.value as number | typeof OTHER_PATH;
+              if (picked === OTHER_PATH) return setLocation(OTHER_PATH);
+              pickPlace(picked, places[picked]);
+            }}
+            renderValue={() =>
+              shownLocation === OTHER_PATH ? (
+                t('git_connect_location_other', 'Enter a different path')
+              ) : (
+                <PlaceLabel place={places[shownLocation]} />
+              )
+            }
+            minHeight={false}
+            data-cy="git-connect-location-select"
+          >
+            {places.map((place, index) => (
+              <MenuItem
+                key={place.path}
+                value={index}
+                data-cy="git-connect-location-item"
+                data-cy-path={place.path}
+              >
+                <StyledOption>
+                  <StyledPath>{place.path}</StyledPath>
+                  <StyledNote sx={{ typography: 'caption' }}>
+                    <PlaceNote place={place} />
+                  </StyledNote>
+                </StyledOption>
+              </MenuItem>
+            ))}
+            <MenuItem value={OTHER_PATH} data-cy="git-connect-location-other">
+              {t('git_connect_location_other', 'Enter a different path')}
+            </MenuItem>
+          </Select>
+        )}
+        {shownLocation === OTHER_PATH && (
+          <StyledFields>
+            <GitPathField
+              repositoryId={repositoryId}
+              branch={branch}
+              suggest={files?.listed ?? false}
+            />
+            <FormSelect
+              name="format"
+              label={t('git_connect_format', 'Format')}
+              minHeight={false}
+              data-cy="git-connect-format-select"
+            >
+              {GIT_FORMATS.map((f) => (
+                <MenuItem
+                  key={f.id}
+                  value={f.id}
+                  data-cy="git-connect-format-item"
+                >
+                  {f.name}
+                </MenuItem>
+              ))}
+            </FormSelect>
+          </StyledFields>
+        )}
+        <GitPathStatus
+          branch={branch}
+          check={checkLoadable.isError ? undefined : check}
+          checking={checking}
+        />
+      </StyledBox>
+    </Box>
+  );
+};
+
+const formatIdOf = (found: { format?: string; structureDelimiter?: string }) =>
+  found.format && findGitFormat(found.format, found.structureDelimiter)?.id;
+
+const PlaceNote = ({ place }: { place: PlaceModel }) => (
+  <>
+    {findGitFormat(place.format, place.structureDelimiter)?.name}
+    {place.languages.length > 0 && <> · {place.languages.join(', ')}</>}
+  </>
+);
+
+const PlaceLabel = ({ place }: { place: PlaceModel }) => (
+  <>
+    <StyledPath>{place.path}</StyledPath>
+    <StyledNote>
+      {' · '}
+      {findGitFormat(place.format, place.structureDelimiter)?.name}
+    </StyledNote>
+  </>
+);
