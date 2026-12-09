@@ -1,0 +1,192 @@
+package io.tolgee.ee.service.gitIntegration
+
+import io.tolgee.AbstractSpringTest
+import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
+import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
+import io.tolgee.ee.component.gitIntegration.GitChangeListener
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
+import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.model.gitIntegration.GitPushKeys
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.testing.assert
+import net.javacrumbs.jsonunit.assertj.assertThatJson
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+
+@SpringBootTest
+@Import(InMemoryGitProviderConfiguration::class)
+class GitPushSettingsTest : AbstractSpringTest() {
+  /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
+  @MockitoBean
+  lateinit var changeListener: GitChangeListener
+
+  @Autowired
+  lateinit var gitPushService: GitPushService
+
+  @Autowired
+  lateinit var provider: InMemoryGitProvider
+
+  @Autowired
+  lateinit var connectionService: GitRepositoryConnectionService
+
+  lateinit var testData: GitIntegrationTestData
+
+  private val repository = "tolgee/app"
+  private val pushed get() = provider.tip(repository, "tolgee/${testData.project.id}/main")!!.files
+
+  @BeforeEach
+  fun setup() {
+    testData = GitIntegrationTestData()
+    provider.reset()
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `only the chosen languages are pushed`() {
+    testData.setLanguages("cs")
+    save("README.md" to "readme")
+
+    push()
+
+    pushed.keys.assert.containsExactlyInAnyOrder("README.md", "i18n/cs.json")
+  }
+
+  @Test
+  fun `a key the base language file does not have is skipped in every language`() {
+    testData.setExistingKeysOnly()
+    save("i18n/en.json" to """{"hello":"Hi"}""")
+
+    push()
+
+    assertThatJson(pushed["i18n/en.json"]!!).isEqualTo("""{"hello":"Hello"}""")
+    assertThatJson(pushed["i18n/cs.json"]!!).isEqualTo("""{"hello":"Ahoj"}""")
+  }
+
+  @Test
+  fun `a key of the base language file is added where another language lacks it`() {
+    testData.setExistingKeysOnly()
+    save(
+      "i18n/en.json" to """{"hello":"Hello","cart":{"items":"Items"}}""",
+      "i18n/cs.json" to """{"hello":"Ahoj"}""",
+    )
+
+    push()
+
+    assertThatJson(pushed["i18n/cs.json"]!!).isEqualTo("""{"hello":"Ahoj","cart":{"items":"Položky"}}""")
+  }
+
+  @Test
+  fun `nothing is pushed while the repository has no base language file`() {
+    testData.setExistingKeysOnly()
+    save("i18n/cs.json" to """{"hello":"x"}""")
+
+    val mapping = push()
+
+    provider.pushedCommits.assert.isEmpty()
+    provider.pullRequests.assert.isEmpty()
+    mapping.lastError.assert.isNull()
+  }
+
+  @Test
+  fun `the base language file decides for each namespace`() {
+    testData.setExistingKeysOnly()
+    testData.setNamespaceFolders()
+    testData.addNamespacedKey()
+    save("i18n/en.json" to """{"hello":"Hi"}""")
+
+    push()
+
+    pushed.keys.assert.containsExactlyInAnyOrder("i18n/en.json", "i18n/cs.json")
+  }
+
+  @Test
+  fun `a plural key keeps the forms the base language does not have`() {
+    testData.setExistingKeysOnly()
+    testData.addI18nextPlural()
+    save("i18n/en.json" to """{"item_one":"1","item_other":"n"}""")
+
+    push()
+
+    assertThatJson(
+      pushed["i18n/cs.json"]!!,
+    ).isObject.containsOnlyKeys("item_one", "item_few", "item_many", "item_other")
+    assertThatJson(pushed["i18n/en.json"]!!).isObject.containsOnlyKeys("item_one", "item_other")
+  }
+
+  @Test
+  fun `the preview shows what a push of existing keys writes`() {
+    testData.setExistingKeysOnly()
+    save("i18n/en.json" to """{"hello":"Hi"}""")
+
+    val files = gitPushService.preview(testData.branchMapping.self.id)
+
+    files.map { it.path }.assert.containsExactly("i18n/cs.json", "i18n/en.json")
+    assertThatJson(files.first().after).isEqualTo("""{"hello":"Ahoj"}""")
+  }
+
+  @Test
+  fun `a language taken out by an edit leaves the open pull request, also after the target moved`() {
+    save("README.md" to "readme")
+    push()
+    provider.commitByPerson(repository, "main", mapOf("README.md" to "changed"))
+
+    edit { languages = setOf("en") }
+    push()
+
+    pushed.keys.assert.containsExactlyInAnyOrder("README.md", "i18n/en.json")
+  }
+
+  @Test
+  fun `turning on existing keys keeps the open pull request that brings the base language file`() {
+    save("README.md" to "readme")
+    push()
+
+    edit { pushKeys = GitPushKeys.EXISTING }
+    val mapping = push()
+
+    provider.pullRequests
+      .single()
+      .open.assert
+      .isTrue()
+    mapping.pullRequestNumber.assert.isNotNull()
+    mapping.pendingSince.assert.isNotNull()
+  }
+
+  @Test
+  fun `a connection of another project is not found`() {
+    testData.addConnectionOfOtherOrganization()
+    save()
+    val foreign = testData.connectionOfOtherOrganization.self.id
+
+    assertThrows<NotFoundException> { connectionService.update(testData.project.id, foreign, settings()) }
+  }
+
+  private fun edit(change: GitRepositoryConnectionSettingsRequest.() -> Unit) {
+    connectionService.update(testData.project.id, testData.connection.self.id, settings().apply(change))
+  }
+
+  private fun settings() =
+    GitRepositoryConnectionSettingsRequest().apply {
+      path = "i18n/en.json"
+      commitMessage = "i18n: update translations"
+      pushSchedule = GitPushSchedule.MANUAL
+    }
+
+  private fun save(vararg files: Pair<String, String>) {
+    testDataService.saveTestData(testData.root)
+    provider.seedBranch(repository, "main", files.toMap())
+  }
+
+  private fun push() = gitPushService.push(testData.branchMapping.self.id)
+}

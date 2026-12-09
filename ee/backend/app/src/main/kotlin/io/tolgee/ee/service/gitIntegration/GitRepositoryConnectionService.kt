@@ -3,15 +3,18 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
+import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.Project
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import io.tolgee.service.language.LanguageService
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Service
@@ -24,6 +27,8 @@ class GitRepositoryConnectionService(
   private val branchMappingRepository: GitBranchMappingRepository,
   private val gitHubConnectService: GitHubConnectService,
   private val gitTranslationFilesService: GitTranslationFilesService,
+  private val schedulingService: GitPushSchedulingService,
+  private val languageService: LanguageService,
   private val currentDateProvider: CurrentDateProvider,
   private val entityManager: EntityManager,
 ) {
@@ -52,8 +57,7 @@ class GitRepositoryConnectionService(
     project: Project,
     dto: GitRepositoryConnectionRequest,
   ): GitRepositoryConnection {
-    checkFormat(dto.format)
-    val template = gitTranslationFilesService.templateFor(project.id, dto.path, dto.format)
+    val template = templateOf(project.id, dto)
     lockProject(project.id)
     val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
     checkNotConnected(project.id, repository.repositoryId, dto.gitBranch)
@@ -63,12 +67,7 @@ class GitRepositoryConnectionService(
         installationId = repository.installationId
         repositoryId = repository.repositoryId
         repositoryFullName = repository.fullName
-        commitMessage = dto.commitMessage
-        format = dto.format
-        structureDelimiter = dto.structureDelimiter
-        pushSchedule = dto.pushSchedule
-        supportArrays = dto.structureDelimiter != null
-        fileStructureTemplate = template
+        set(dto, template)
       }
     connectionRepository.save(connection)
     val mapping =
@@ -79,6 +78,81 @@ class GitRepositoryConnectionService(
     branchMappingRepository.save(mapping)
     connection.branches.add(mapping)
     return connection
+  }
+
+  /**
+   * Changes the settings and pushes nothing. When the pushed files would differ, the branches
+   * wait for the next push like after a change in Tolgee, so an approved pull request is not
+   * touched without a confirmation and a closed one gets a successor.
+   */
+  @Transactional
+  fun update(
+    projectId: Long,
+    id: Long,
+    dto: GitRepositoryConnectionSettingsRequest,
+  ): GitRepositoryConnection {
+    val template = templateOf(projectId, dto)
+    val connection = get(projectId, id)
+    // A return from GitHub may be writing the installation and the name of the same row.
+    entityManager.refresh(connection, LockModeType.PESSIMISTIC_WRITE)
+    val pushedBefore = connection.whatIsPushed()
+    connection.set(dto, template)
+    connectionRepository.save(connection)
+    if (connection.whatIsPushed() != pushedBefore) {
+      schedulingService.markSettingsChanged(connection)
+      return connection
+    }
+    schedulingService.planAgain(connection)
+    return connection
+  }
+
+  /** The settings that decide the content of the pushed files. The rhythm and the commit message do not. */
+  private fun GitRepositoryConnection.whatIsPushed(): List<Any?> {
+    return listOf(
+      fileStructureTemplate,
+      format,
+      structureDelimiter,
+      supportArrays,
+      languages,
+      filterState,
+      filterTagIn,
+      filterTagNotIn,
+      pushKeys,
+    )
+  }
+
+  private fun templateOf(
+    projectId: Long,
+    dto: GitRepositoryConnectionSettingsRequest,
+  ): String {
+    checkFormat(dto.format)
+    checkLanguages(projectId, dto.languages.orEmpty())
+    return gitTranslationFilesService.templateFor(projectId, dto.path, dto.format)
+  }
+
+  private fun GitRepositoryConnection.set(
+    dto: GitRepositoryConnectionSettingsRequest,
+    template: String,
+  ) {
+    commitMessage = dto.commitMessage
+    format = dto.format
+    structureDelimiter = dto.structureDelimiter
+    pushSchedule = dto.pushSchedule
+    supportArrays = dto.structureDelimiter != null
+    fileStructureTemplate = template
+    languages = dto.languages?.takeIf { it.isNotEmpty() }
+    filterState = dto.filterState ?: DEFAULT_STATES
+    filterTagIn = dto.filterTagIn?.takeIf { it.isNotEmpty() }
+    filterTagNotIn = dto.filterTagNotIn?.takeIf { it.isNotEmpty() }
+    pushKeys = dto.pushKeys
+  }
+
+  private fun checkLanguages(
+    projectId: Long,
+    tags: Set<String>,
+  ) {
+    val known = languageService.getProjectLanguages(projectId).map { it.tag }
+    if (!known.containsAll(tags)) throw BadRequestException(Message.LANGUAGE_NOT_FROM_PROJECT)
   }
 
   @Transactional
@@ -124,6 +198,7 @@ class GitRepositoryConnectionService(
   }
 
   companion object {
+    private val DEFAULT_STATES = listOf(TranslationState.TRANSLATED, TranslationState.REVIEWED)
     private val SUPPORTED_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   }
 }
