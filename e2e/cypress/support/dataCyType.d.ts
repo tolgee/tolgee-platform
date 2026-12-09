@@ -156,8 +156,6 @@ declare namespace DataCy {
         "ai-review-rule-form-cancel": true;
         "ai-review-rule-form-keys-filter": true;
         "ai-review-rule-form-languages": true;
-        "ai-review-rule-form-languages-all": true;
-        "ai-review-rule-form-languages-select": true;
         "ai-review-rule-form-mode": true;
         "ai-review-rule-form-mode-active": true;
         "ai-review-rule-form-mode-score-only": true;

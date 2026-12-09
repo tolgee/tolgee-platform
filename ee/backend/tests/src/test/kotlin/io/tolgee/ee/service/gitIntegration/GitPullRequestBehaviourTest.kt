@@ -367,6 +367,17 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a check of a project asks about its open pull requests before they are due`() {
+    saveTestData()
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+
+    gitPushService.checkPullRequests(testData.project.id)
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+  }
+
+  @Test
   fun `a check notices a person's commit`() {
     saveTestData()
     push()
