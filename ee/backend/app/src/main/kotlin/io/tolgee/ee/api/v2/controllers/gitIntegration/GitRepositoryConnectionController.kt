@@ -7,6 +7,7 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
+import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitPushPreviewModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitRepositoryConnectionModelAssembler
 import io.tolgee.ee.service.gitIntegration.GitPushService
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -68,6 +70,25 @@ class GitRepositoryConnectionController(
     dto: GitRepositoryConnectionRequest,
   ): GitRepositoryConnectionModel {
     return modelAssembler.toModel(connectionService.create(projectHolder.projectEntity, dto))
+  }
+
+  @PutMapping("/{connectionId}")
+  @Operation(
+    summary = "Change the settings of a connected Git repository",
+    description =
+      "Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, " +
+        "and that push rebuilds the pull request with them.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_EDIT)
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun updateGitRepositoryConnection(
+    @PathVariable connectionId: Long,
+    @Valid @RequestBody
+    dto: GitRepositoryConnectionSettingsRequest,
+  ): GitRepositoryConnectionModel {
+    return modelAssembler.toModel(connectionService.update(projectHolder.project.id, connectionId, dto))
   }
 
   @DeleteMapping("/{connectionId}")

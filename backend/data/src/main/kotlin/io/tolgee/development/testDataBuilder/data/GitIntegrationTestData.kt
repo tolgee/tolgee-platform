@@ -8,6 +8,7 @@ import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import java.util.Date
 
@@ -285,6 +286,30 @@ class GitIntegrationTestData : BaseTestData() {
   /** A key in a namespace, so the keys of the project live in more than one. */
   fun addNamespacedKey() {
     projectBuilder.addKey("common", "title").addTranslation("en", "Title")
+  }
+
+  /** The [connection] pushes only keys the repository's base language file already has. */
+  fun setExistingKeysOnly() {
+    connection.self.pushKeys = GitPushKeys.EXISTING
+  }
+
+  /** The [connection] keeps a file per namespace, in a folder per namespace. */
+  fun setNamespaceFolders() {
+    connection.self.fileStructureTemplate = "i18n/{namespace}/{languageTag}.json"
+  }
+
+  /** The [connection] writes i18next files, and a key has more plural forms in Czech than in English. */
+  fun addI18nextPlural() {
+    connection.self.format = ExportFormat.JSON_I18NEXT
+    projectBuilder.addKey("item").apply {
+      self.isPlural = true
+      addTranslation("en", "{count, plural, one {# item} other {# items}}")
+      addTranslation("cs", "{count, plural, one {# kus} few {# kusy} many {# kusu} other {# kusů}}")
+    }
+  }
+
+  fun setLanguages(vararg tags: String) {
+    connection.self.languages = tags.toSet()
   }
 
   /** The [connection] pushes only reviewed strings; every string of the project is translated. */
