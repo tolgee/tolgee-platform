@@ -112,7 +112,7 @@ class QueryGlobalFiltering(
   }
 
   private fun filterNotification() {
-    if (params.filterNotification != null) {
+    if (params.filterNotification != null || (params.filterSummaryFrom != null && params.filterSummaryTo != null)) {
       val subquery: Subquery<Long> = queryBase.query.subquery(Long::class.java)
       val notificationKey = subquery.from(NotificationKey::class.java)
       subquery.select(notificationKey.get(NotificationKey_.keyId))

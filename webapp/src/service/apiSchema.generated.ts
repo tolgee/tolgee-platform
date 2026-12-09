@@ -177,10 +177,12 @@ export interface paths {
     get: operations["getNotifications"];
   };
   "/v2/notification-settings": {
-    /** Returns notification settings of the currently logged in user */
+    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
     get: operations["getNotificationsSettings"];
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
+    /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+    delete: operations["resetNotificationSettings"];
   };
   "/v2/notification-settings/projects": {
     /** Returns the notification settings of each project the currently logged in user can access */
@@ -191,6 +193,10 @@ export interface paths {
     put: operations["putProjectSettings"];
     /** The project follows the global settings */
     delete: operations["deleteProjectSettings"];
+  };
+  "/v2/notification-settings/summary": {
+    /** OFF turns the summary off and deletes what was counted for it */
+    put: operations["putSummaryFrequency"];
   };
   "/v2/notification/{id}": {
     get: operations["getNotification"];
@@ -1991,6 +1997,7 @@ export interface components {
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
         | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
       /**
        * Format: int64
@@ -4428,6 +4435,7 @@ export interface components {
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
         | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
     };
     JsonNode: {
@@ -5236,6 +5244,8 @@ export interface components {
       customized: boolean;
       newKeys: components["schemas"]["NotificationSettingGroupModel"];
       suggestions: components["schemas"]["NotificationSettingGroupModel"];
+      /** @enum {string} */
+      summaryFrequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
       tasks: components["schemas"]["NotificationSettingGroupModel"];
       translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
@@ -5261,6 +5271,14 @@ export interface components {
         | "TRANSLATIONS_TO_CHECK"
         | "SUGGESTIONS"
         | "COMMENTS";
+    };
+    NotificationSummaryRequest: {
+      /**
+       * @description How often the summary email is sent. OFF turns it off.
+       * @example DAILY
+       * @enum {string}
+       */
+      frequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -11540,7 +11558,7 @@ export interface operations {
       };
     };
   };
-  /** Returns notification settings of the currently logged in user */
+  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
   getNotificationsSettings: {
     responses: {
       /** OK */
@@ -11799,6 +11817,50 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** OFF turns the summary off and deletes what was counted for it */
+  putSummaryFrequency: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationSummaryRequest"];
       };
     };
   };
@@ -22020,6 +22082,10 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
+        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22329,6 +22395,10 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
+        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22682,6 +22752,10 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
+        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -28906,6 +28980,10 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
+        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -29427,6 +29505,10 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
+        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */

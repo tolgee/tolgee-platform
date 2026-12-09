@@ -7,6 +7,7 @@ export type PrefilterType = {
   task?: number;
   taskFilterNotDone?: boolean;
   notification?: number;
+  summary?: { from: number; to: number };
   clear: () => void;
 };
 
@@ -56,10 +57,28 @@ export const usePrefilter = (): PrefilterType | undefined => {
     }
   );
 
+  const [summaryFrom, setSummaryFrom] = useUrlSearchState(
+    QUERY.TRANSLATIONS_PREFILTERS_SUMMARY_FROM,
+    {
+      defaultVal: undefined,
+      history: true,
+    }
+  );
+
+  const [summaryTo, setSummaryTo] = useUrlSearchState(
+    QUERY.TRANSLATIONS_PREFILTERS_SUMMARY_TO,
+    {
+      defaultVal: undefined,
+      history: true,
+    }
+  );
+
   const activityId = stringToNumber(activity);
   const failedJobId = stringToNumber(failedJob);
   const taskNumber = stringToNumber(task);
   const notificationId = stringToNumber(notification);
+  const summaryFromTime = stringToNumber(summaryFrom);
+  const summaryToTime = stringToNumber(summaryTo);
 
   function clear() {
     setActivity(undefined);
@@ -67,6 +86,8 @@ export const usePrefilter = (): PrefilterType | undefined => {
     setTask(undefined);
     setTaskHideDone(undefined);
     setNotification(undefined);
+    setSummaryFrom(undefined);
+    setSummaryTo(undefined);
   }
 
   if (activityId !== undefined) {
@@ -88,6 +109,11 @@ export const usePrefilter = (): PrefilterType | undefined => {
   } else if (notificationId !== undefined) {
     return {
       notification: notificationId,
+      clear,
+    };
+  } else if (summaryFromTime !== undefined && summaryToTime !== undefined) {
+    return {
+      summary: { from: summaryFromTime, to: summaryToTime },
       clear,
     };
   }

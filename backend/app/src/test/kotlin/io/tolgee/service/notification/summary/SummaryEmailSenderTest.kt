@@ -1,0 +1,221 @@
+package io.tolgee.service.notification.summary
+
+import io.tolgee.AbstractSpringTest
+import io.tolgee.config.TestEmailConfiguration
+import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
+import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.model.UserAccount
+import io.tolgee.service.notification.NotificationSettingsService
+import io.tolgee.service.notification.ProjectNotificationRule
+import io.tolgee.service.notification.work.NotificationWorkRunner
+import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
+import jakarta.mail.internet.MimeMessage
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.mail.MailSendException
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.Date
+
+@Import(TestEmailConfiguration::class)
+class SummaryEmailSenderTest : AbstractSpringTest() {
+  private lateinit var testData: WorkNotificationsTestData
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var summaryEmailSender: SummaryEmailSender
+
+  @Autowired
+  lateinit var emailTestUtil: EmailTestUtil
+
+  @Autowired
+  lateinit var runner: NotificationWorkRunner
+
+  @Autowired
+  lateinit var notificationSettingsService: NotificationSettingsService
+
+  private val readAt = Instant.parse("2027-03-01T08:00:30Z")
+
+  @BeforeEach
+  fun setup() {
+    emailTestUtil.initMocks()
+    testData = WorkNotificationsTestData()
+    testDataService.saveTestData(testData.root)
+    setForcedDate(Date.from(readAt))
+  }
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `the summary includes only projects the person manages or turned Email on for`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 14, """{"OUTDATED": 6, "QA_ISSUE": 8}""")
+    counter(testData.tom.self.id, "TRANSLATIONS_TO_CHECK", 2)
+    counter(testData.eva.self.id, "TRANSLATIONS_TO_CHECK", 4)
+    emailOverride(testData.eva.self)
+
+    send(testData.anna.id)
+    send(testData.tom.self.id)
+    send(testData.eva.self.id)
+
+    emailTestUtil.verifyTimesEmailSent(2)
+    val anna = emailTo(testData.anna.username)
+    anna.assert.contains(testData.project.name)
+    anna.assert.contains("3 new keys")
+    anna.assert.contains("14 strings to check")
+    anna.assert.contains("6 outdated")
+    anna.assert.contains("8 QA issues")
+    anna.assert.contains("https://dummy-url.com/projects/${testData.project.id}/translations?")
+    anna.assert.contains("summaryFrom=")
+    emailTo(testData.eva.self.username).assert.contains("4 strings to check")
+    numbersOf(testData.anna.id).assert.containsExactly(0, 0)
+    sinceOf(testData.anna.id).assert.containsOnly(readAt)
+    numbersOf(testData.tom.self.id).assert.isEmpty()
+  }
+
+  @Test
+  fun `an empty summary is not sent`() {
+    counter(testData.anna.id, "NEW_KEYS", 0)
+
+    send(testData.anna.id)
+
+    emailTestUtil.verifyTimesEmailSent(0)
+  }
+
+  @Test
+  fun `counters of a project that left the summary are deleted and don't come back`() {
+    counter(testData.tom.self.id, "TRANSLATIONS_TO_CHECK", 2)
+    send(testData.tom.self.id)
+    numbersOf(testData.tom.self.id).assert.isEmpty()
+
+    newKeyByJana()
+    executeInNewTransaction { runner.run(testData.project.id) }
+
+    numbersOf(testData.tom.self.id).assert.isEmpty()
+    numbersOf(testData.anna.id).assert.containsExactly(1)
+  }
+
+  @Test
+  fun `a retry does not reset twice`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    doThrow(MailSendException("down")).whenever(emailTestUtil.javaMailSender).send(any<MimeMessage>())
+    assertThrows<MailSendException> { send(testData.anna.id) }
+    numbersOf(testData.anna.id).assert.containsExactly(3)
+
+    emailTestUtil.initMocks()
+    send(testData.anna.id)
+    send(testData.anna.id)
+
+    emailTestUtil.verifyTimesEmailSent(1)
+    numbersOf(testData.anna.id).assert.containsExactly(0)
+  }
+
+  @Test
+  fun `a count that commits while the email is built stays for the next summary`() {
+    counter(testData.anna.id, "NEW_KEYS", 5)
+    doAnswer {
+      executeInNewTransaction {
+        jdbcTemplate.update(
+          "update notification_summary_counter set number = number + 2 where user_id = ?",
+          testData.anna.id,
+        )
+      }
+    }.whenever(emailTestUtil.javaMailSender).send(any<MimeMessage>())
+
+    send(testData.anna.id)
+
+    numbersOf(testData.anna.id).assert.containsExactly(2)
+  }
+
+  @Test
+  fun `a counter replaced while the email is built does not go below zero`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    doAnswer {
+      executeInNewTransaction {
+        jdbcTemplate.update("delete from notification_summary_counter where user_id = ?", testData.anna.id)
+        counter(testData.anna.id, "NEW_KEYS", 1)
+      }
+    }.whenever(emailTestUtil.javaMailSender).send(any<MimeMessage>())
+
+    send(testData.anna.id)
+
+    numbersOf(testData.anna.id).assert.containsExactly(0)
+  }
+
+  private fun send(userId: Long) = executeInNewTransaction { summaryEmailSender.send(userId) }
+
+  private fun emailTo(username: String): String = emailTestUtil.emailToString(emailTestUtil.findEmail(username)!!)
+
+  private fun counter(
+    userId: Long,
+    type: String,
+    number: Int,
+    reasons: String? = null,
+  ) {
+    jdbcTemplate.update(
+      "insert into notification_summary_counter (user_id, project_id, type, number, reason_counts, since) " +
+        "values (?, ?, ?, ?, cast(? as jsonb), ?)",
+      userId,
+      testData.project.id,
+      type,
+      number,
+      reasons,
+      Timestamp.from(Instant.parse("2027-02-28T08:00:00Z")),
+    )
+  }
+
+  private fun emailOverride(user: UserAccount) {
+    executeInNewTransaction {
+      notificationSettingsService.saveProjectSetting(
+        user,
+        testData.project,
+        ProjectNotificationRule(overrides = mapOf("TRANSLATIONS_TO_CHECK" to mapOf("EMAIL" to true))),
+      )
+    }
+  }
+
+  private fun newKeyByJana() {
+    val now = Timestamp(currentDateProvider.date.time)
+    jdbcTemplate.update(
+      """
+      insert into notification_pending_item
+        (project_id, type, item_id, key_id, language_id, cleared, author_id, recheck_after, created_at)
+      values (?, 'NEW_KEYS', ?, ?, 0, false, ?, ?, ?)
+      """,
+      testData.project.id,
+      testData.cartEmpty.self.id,
+      testData.cartEmpty.self.id,
+      testData.jana.self.id,
+      now,
+      now,
+    )
+  }
+
+  private fun numbersOf(userId: Long): List<Int?> =
+    jdbcTemplate.queryForList(
+      "select number from notification_summary_counter where user_id = ? order by type",
+      Int::class.java,
+      userId,
+    )
+
+  private fun sinceOf(userId: Long): List<Instant> =
+    jdbcTemplate
+      .queryForList("select since from notification_summary_counter where user_id = ?", Timestamp::class.java, userId)
+      .map { it!!.toInstant() }
+}

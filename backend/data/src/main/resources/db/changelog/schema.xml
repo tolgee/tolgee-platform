@@ -6986,4 +6986,9 @@
             <column name="project_id"/>
         </createIndex>
     </changeSet>
+    <changeSet author="bdshadow" id="user-account-next-summary-at">
+        <addColumn tableName="user_account">
+            <column name="next_summary_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

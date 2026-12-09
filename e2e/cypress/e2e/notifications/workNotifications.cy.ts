@@ -71,6 +71,16 @@ describe('work notifications', () => {
     cy.gcy('translations-row').should('have.length', 2);
   });
 
+  it('opens the new keys of the summary email', () => {
+    const until = Date.now() + 24 * 60 * 60 * 1000;
+    cy.visit(
+      `${HOST}/projects/${projectId}/translations?summaryFrom=0&summaryTo=${until}`
+    );
+
+    cy.gcy('translations-summary-prefilter').should('be.visible');
+    cy.gcy('translations-row').should('have.length', 2);
+  });
+
   it('open bell shows the new number when it grows', () => {
     popup.open();
     popup

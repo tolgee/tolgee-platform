@@ -16,6 +16,7 @@ import io.tolgee.batch.processors.DeleteKeysChunkProcessor
 import io.tolgee.batch.processors.HardDeleteKeysChunkProcessor
 import io.tolgee.batch.processors.MachineTranslationChunkProcessor
 import io.tolgee.batch.processors.NoOpChunkProcessor
+import io.tolgee.batch.processors.NotificationEmailChunkProcessor
 import io.tolgee.batch.processors.NotificationWorkChunkProcessor
 import io.tolgee.batch.processors.PreTranslationByTmChunkProcessor
 import io.tolgee.batch.processors.QaCheckChunkProcessor
@@ -175,6 +176,12 @@ enum class BatchJobType(
   NOTIFICATION_WORK(
     maxRetries = 0,
     processor = NotificationWorkChunkProcessor::class,
+    defaultExclusive = false,
+    hideFailures = true,
+  ),
+  NOTIFICATION_EMAIL(
+    maxRetries = 3,
+    processor = NotificationEmailChunkProcessor::class,
     defaultExclusive = false,
     hideFailures = true,
   ),

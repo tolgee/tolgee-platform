@@ -58,6 +58,15 @@ describe('Notification settings', () => {
     page.getProjectLanguages(projectId).should('have.length', 1);
   });
 
+  it('changes the summary frequency', () => {
+    page.getSummaryFrequencyInput().should('have.value', 'DAILY');
+    page.chooseSummaryFrequency('WEEKLY');
+    page.getSummaryFrequencyInput().should('have.value', 'WEEKLY');
+
+    page.visit();
+    page.getSummaryFrequencyInput().should('have.value', 'WEEKLY');
+  });
+
   it('resets to global and to defaults', () => {
     page.openProjectDialog(projectId);
     cy.gcy('notifications-project-dialog').within(() =>

@@ -35,6 +35,7 @@ import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
+import java.util.Date
 
 @Component
 class TranslationViewDataProvider(
@@ -72,7 +73,7 @@ class TranslationViewDataProvider(
     val aiReviewFilterData = resolveAiReviewFilterData(project, aiReviewEnabled, params)
 
     createFailedKeysInJobTempTable(params.filterFailedKeysOfJob)
-    createNotificationKeysTempTable(params.filterNotification)
+    createNotificationKeysTempTable(projectId, params)
 
     val countBuilder =
       getTranslationsViewQueryBuilder(
@@ -322,11 +323,11 @@ class TranslationViewDataProvider(
     }
   }
 
-  private fun createNotificationKeysTempTable(notificationId: Long?) {
-    if (notificationId == null) {
-      return
-    }
-    val keyIds = workNotificationKeys.getKeyIds(authenticationFacade.authenticatedUser.id, notificationId)
+  private fun createNotificationKeysTempTable(
+    projectId: Long,
+    params: TranslationFilters,
+  ) {
+    val keyIds = notificationKeyIds(projectId, params) ?: return
     em.unwrap(Session::class.java).doWork { connection ->
       connection.createStatement().use { it.execute("DROP TABLE IF EXISTS temp_notification_keys") }
       connection
@@ -406,7 +407,7 @@ class TranslationViewDataProvider(
     val aiReviewEnabled = projectFeatureGuard.isFeatureEnabled(Feature.AI_REVIEW, project)
     val aiReviewFilterData = resolveAiReviewFilterData(project, aiReviewEnabled, params)
     createFailedKeysInJobTempTable(params.filterFailedKeysOfJob)
-    createNotificationKeysTempTable(params.filterNotification)
+    createNotificationKeysTempTable(projectId, params)
     val translationsViewQueryBuilder =
       TranslationsViewQueryBuilder(
         cb = em.criteriaBuilder,

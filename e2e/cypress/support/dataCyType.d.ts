@@ -751,6 +751,9 @@ declare namespace DataCy {
         "notifications-settings-icon": true;
         "notifications-settings-reset": true;
         "notifications-settings-toggle": true;
+        "notifications-summary-frequency": true;
+        "notifications-summary-frequency-option": true;
+        "notifications-summary-hint": true;
         "notifications-work-count": true;
         "notifications-work-item": true;
         "notifications-work-reason": true;
@@ -1312,6 +1315,7 @@ declare namespace DataCy {
         "translations-state-filter-clear": true;
         "translations-state-filter-option": true;
         "translations-state-indicator": true;
+        "translations-summary-prefilter": true;
         "translations-table-cell": true;
         "translations-table-cell-language": true;
         "translations-table-cell-translation": true;
