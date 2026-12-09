@@ -14,6 +14,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.GitTranslationFilesFinder
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.ExportFormat
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.service.key.NamespaceService
 import io.tolgee.service.language.LanguageService
 import org.springframework.stereotype.Service
@@ -143,6 +144,19 @@ class GitTranslationFilesService(
   ): String {
     return GitTranslationFilesFinder.read(path, projectFacts(projectId), format.extension).template
       ?: throw BadRequestException(Message.GIT_FILE_PATH_INVALID)
+  }
+
+  /** The translation files of a connection as a person would enter them. */
+  fun pathOf(connection: GitRepositoryConnection): String {
+    val template = connection.fileStructureTemplate.orEmpty()
+    return GitTranslationFilesFinder.pathOf(template, projectFacts(connection.project.id), connection.format.extension)
+  }
+
+  /** Every file a push of the connection writes, with the base language's file of the same namespace. */
+  fun baseFiles(connection: GitRepositoryConnection): Map<String, String> {
+    val template = connection.fileStructureTemplate.orEmpty()
+    val project = projectFacts(connection.project.id)
+    return GitTranslationFilesFinder.baseFiles(template, project, connection.format.extension)
   }
 
   private fun projectFacts(projectId: Long): GitFilesProject {

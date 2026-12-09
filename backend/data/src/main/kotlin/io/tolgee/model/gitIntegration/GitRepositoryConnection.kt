@@ -54,6 +54,11 @@ class GitRepositoryConnection(
   @ActivityLoggedProp
   var pushSchedule: GitPushSchedule = GitPushSchedule.MANUAL
 
+  @Enumerated(EnumType.STRING)
+  @ColumnDefault("'ALL'")
+  @ActivityLoggedProp
+  var pushKeys: GitPushKeys = GitPushKeys.ALL
+
   @OneToMany(mappedBy = "connection", orphanRemoval = true)
   var branches: MutableList<GitBranchMapping> = mutableListOf()
 
