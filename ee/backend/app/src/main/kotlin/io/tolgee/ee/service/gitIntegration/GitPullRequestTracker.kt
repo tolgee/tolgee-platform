@@ -203,6 +203,7 @@ class GitPullRequestTracker(
           organizationId = connection.project.organizationOwner.id,
           meta =
             mutableMapOf(
+              "provider" to connection.provider.name,
               "repository" to connection.repositoryFullName,
               "branch" to mapping.gitBranch,
               "number" to mapping.pullRequestNumber,

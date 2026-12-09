@@ -1,6 +1,8 @@
 import { T } from '@tolgee/react';
 import { ActivityOptions, ActivityTypeEnum } from './types';
 import { BranchNameChipNode } from 'tg.component/branching/BranchNameChip';
+import { MonospaceChip } from 'tg.component/common/chips/MonospaceChip';
+import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
 
 export const actionsConfiguration: Partial<
   Record<ActivityTypeEnum, ActivityOptions>
@@ -533,9 +535,21 @@ export const actionsConfiguration: Partial<
       return (
         <T
           keyName="activity_git_pull_request_merged"
-          defaultValue="Delivered {count, plural, one {# translation} other {# translations}} to {repository} {branch} (#{number})"
-          params={{ ...params, number: String(params?.number) }}
+          defaultValue="Pushed {count, plural, one {# translation} other {# translations}} in PR <link>{pullRequest}</link>"
+          params={{
+            ...params,
+            pullRequest: `#${params?.number}`,
+            link: <PullRequestTextLink href={String(params?.url)} />,
+          }}
         />
+      );
+    },
+    description(data) {
+      const target = data.params as { repository: string; branch: string };
+      return (
+        <div>
+          <MonospaceChip>{`${target.repository}:${target.branch}`}</MonospaceChip>
+        </div>
       );
     },
     entities: {
