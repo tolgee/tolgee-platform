@@ -423,6 +423,7 @@ export const useAuthService = (
     },
     logout() {
       setPasskeyPromptEvent(undefined);
+      setAdminToken(undefined);
       return setJwtToken(undefined);
     },
     waitForSuperToken(afterAction: SuperTokenAction) {
@@ -458,19 +459,19 @@ export const useAuthService = (
       setPasskeyPromptEvent(undefined);
     },
     debugCustomerAccount(customerJwt: string) {
-      setJwtToken(customerJwt);
       setAdminToken(jwtToken);
+      setJwtToken(customerJwt);
     },
     exitDebugCustomerAccount() {
       if (adminToken === undefined) {
         return;
       }
-      setJwtToken(adminToken);
       setAdminToken(undefined);
+      setJwtToken(adminToken);
     },
     exitDebugCustomerAccountOrLogout() {
-      setJwtToken(adminToken);
       setAdminToken(undefined);
+      setJwtToken(adminToken);
     },
     setInvitationCode,
     currentLocation() {

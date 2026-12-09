@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-import { login } from '../../common/apiCalls/common';
+import { login, v2apiFetch } from '../../common/apiCalls/common';
 import { assertMessage, gcy } from '../../common/shared';
 import { administrationTestData } from '../../common/apiCalls/testData/testData';
 import {
@@ -12,7 +12,7 @@ import { createProject } from '../../common/projects';
 describe('Debug customer account', () => {
   beforeEach(() => {
     administrationTestData.clean();
-    administrationTestData.generate();
+    administrationTestData.generateStandard();
     login('admin@admin.com');
     visitAdministration();
   });
@@ -26,13 +26,43 @@ describe('Debug customer account', () => {
     assertDebugFrameVisible();
     gcy('administration-debug-customer-exit-button').click();
     assertDebugFrameNotVisible();
-    cy.contains('Server administration').should('be.visible');
+    gcy('administration-users-list-item').should('be.visible');
   });
 
-  it("lists projects of user's organization on first request", () => {
+  it('first projects request after entering debug succeeds', () => {
     cy.intercept('GET', '**/projects-with-stats*').as('projectsWithStats');
     debugUserAccount();
     cy.wait('@projectsWithStats').its('response.statusCode').should('eq', 200);
+  });
+
+  it("keeps the admin's UI language while debugging", () => {
+    login('user@user.com').then(() =>
+      v2apiFetch('user-preferences/set-language/de', { method: 'PUT' })
+    );
+    login('admin@admin.com');
+    debugUserAccount();
+    gcy('organization-switch').should('contain', 'John User');
+    cy.waitForDom();
+    cy.window()
+      .its('localStorage')
+      .invoke('getItem', '__tolgee_currentLanguage')
+      .should('eq', 'en');
+
+    cy.reload();
+    gcy('organization-switch').should('contain', 'John User');
+    gcy('global-user-menu-button').click();
+    gcy('user-menu-language-switch').find('input').should('have.value', 'en');
+  });
+
+  it('logging out while debugging ends debug mode', () => {
+    debugUserAccount();
+    assertDebugFrameVisible();
+    gcy('global-user-menu-button').click();
+    gcy('user-menu-logout').click();
+    cy.window()
+      .its('localStorage')
+      .invoke('getItem', 'adminJwtToken')
+      .should('be.null');
   });
 
   it('can create project in users organization', () => {

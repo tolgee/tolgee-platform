@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 import { useTolgee } from '@tolgee/react';
+import { tokenService } from 'tg.service/TokenService';
 
 type PrivateOrganizationModel =
   components['schemas']['PrivateOrganizationModel'];
@@ -50,8 +51,11 @@ export const useInitialDataService = () => {
     if (initialData) {
       // set organization data only if missing
       setOrganization((org) => (org ? org : initialData.preferredOrganization));
-      if (initialData.languageTag) {
-        // switch ui language, once user is signed in
+      // languageStorage (initialSetup.ts) would keep a debugged customer's language for the admin after exit
+      if (
+        initialData.languageTag &&
+        !tokenService.isDebuggingCustomerAccount()
+      ) {
         tolgee.changeLanguage(initialData.languageTag);
       }
     }
