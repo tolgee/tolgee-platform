@@ -1,0 +1,392 @@
+package io.tolgee.ee.component.gitIntegration
+
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.Test
+
+class GitTranslationFilesFinderTest {
+  private val plain = GitFilesProject(listOf("en", "cs", "pt-BR", "zh-CN"), "en", listOf(""))
+  private val namespaced = GitFilesProject(listOf("en", "cs"), "en", listOf("", "common", "errors"))
+
+  @Test
+  fun `the language is the file name`() {
+    template("locales/en.json").assert.isEqualTo("locales/{languageTag}.json")
+  }
+
+  @Test
+  fun `a file at the root`() {
+    template("en.json").assert.isEqualTo("{languageTag}.json")
+  }
+
+  @Test
+  fun `the language is inside the file name`() {
+    template("locales/messages_en.json").assert.isEqualTo("locales/messages_{languageTag}.json")
+    template("main-cs.json").assert.isEqualTo("main-{languageTag}.json")
+    template("src/en.i18n.json").assert.isEqualTo("src/{languageTag}.i18n.json")
+  }
+
+  @Test
+  fun `a folder per language keeps the file name`() {
+    template("locales/en/common.json").assert.isEqualTo("locales/{languageTag}/common.json")
+  }
+
+  @Test
+  fun `a folder per language gets the namespace in a project that needs namespaces`() {
+    template("locales/en/common.json", namespaced).assert.isEqualTo("locales/{languageTag}/{namespace}.{extension}")
+  }
+
+  @Test
+  fun `a folder per namespace`() {
+    template("i18n/common/en.json", namespaced).assert.isEqualTo("i18n/{namespace}/{languageTag}.json")
+  }
+
+  @Test
+  fun `a folder that is not a namespace stays`() {
+    read("i18n/web/en.json", namespaced).problem.assert.isEqualTo(GitPathProblem.NEEDS_NAMESPACE)
+  }
+
+  @Test
+  fun `a project tag is found in any spelling`() {
+    template("i18n/pt-br.json").assert.isEqualTo("i18n/{languageTag}.json")
+    template("i18n/zh_CN.json").assert.isEqualTo("i18n/{snakeLanguageTag}.json")
+    template("i18n/messages_pt_BR.json").assert.isEqualTo("i18n/messages_{snakeLanguageTag}.json")
+  }
+
+  @Test
+  fun `a name that looks like a language is found`() {
+    template("i18n/de.json").assert.isEqualTo("i18n/{languageTag}.json")
+    template("i18n/fr-CA.json").assert.isEqualTo("i18n/{languageTag}.json")
+    template("i18n/sr-Latn-RS.json").assert.isEqualTo("i18n/{languageTag}.json")
+  }
+
+  @Test
+  fun `a three letter code is a language only as a project tag`() {
+    read("i18n/deu.json").problem.assert.isEqualTo(GitPathProblem.NO_LANGUAGE)
+    val project = GitFilesProject(listOf("deu"), "deu", listOf(""))
+    template("i18n/deu.json", project).assert.isEqualTo("i18n/{languageTag}.json")
+  }
+
+  @Test
+  fun `a project language wins over a name that only looks like one`() {
+    template("src/io/en.json").assert.isEqualTo("src/io/{languageTag}.json")
+  }
+
+  @Test
+  fun `the file name wins over a folder that only looks like a language`() {
+    template("ee/i18n/en-US.json").assert.isEqualTo("ee/i18n/{languageTag}.json")
+    template("src/ts/fr.json").assert.isEqualTo("src/ts/{languageTag}.json")
+  }
+
+  @Test
+  fun `a folder named like a language of the project is that language`() {
+    template("locales/en").assert.isEqualTo("locales/{languageTag}.json")
+    template("locales/pt_BR/").assert.isEqualTo("locales/{snakeLanguageTag}.json")
+    template("locales/en/", namespaced).assert.isEqualTo("locales/{languageTag}/{namespace}.{extension}")
+  }
+
+  @Test
+  fun `a typed folder under a folder that looks like a language is a folder`() {
+    template("src/ts/locales/").assert.isEqualTo("src/ts/locales/{languageTag}.json")
+    template("cs/locales").assert.isEqualTo("cs/locales/{languageTag}.json")
+    template("src/io/", namespaced).assert.isEqualTo("src/io/{namespace}/{languageTag}.json")
+  }
+
+  @Test
+  fun `a file with another extension is refused`() {
+    read("i18n/en.yml").problem.assert.isEqualTo(GitPathProblem.WRONG_EXTENSION)
+  }
+
+  @Test
+  fun `a path with a control character is invalid`() {
+    read("i18n/en\u0000.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+  }
+
+  @Test
+  fun `two languages are ambiguous`() {
+    read(
+      "es/en.json",
+      GitFilesProject(listOf("en", "es"), "en", listOf("")),
+    ).problem.assert.isEqualTo(GitPathProblem.AMBIGUOUS)
+  }
+
+  @Test
+  fun `the same language twice is replaced twice`() {
+    template("locales/en/en.json").assert.isEqualTo("locales/{languageTag}/{languageTag}.json")
+  }
+
+  @Test
+  fun `a folder gets a file per language`() {
+    template("i18n/").assert.isEqualTo("i18n/{languageTag}.json")
+    template("src/locales").assert.isEqualTo("src/locales/{languageTag}.json")
+  }
+
+  @Test
+  fun `a folder gets a folder per namespace in a project that needs namespaces`() {
+    template("i18n/", namespaced).assert.isEqualTo("i18n/{namespace}/{languageTag}.json")
+  }
+
+  @Test
+  fun `a path with a placeholder is taken as typed`() {
+    template("a/{namespace}/x-{languageTag}.json").assert.isEqualTo("a/{namespace}/x-{languageTag}.json")
+    template(
+      "res/values-{androidLanguageTag}/strings.json",
+    ).assert.isEqualTo("res/values-{androidLanguageTag}/strings.json")
+  }
+
+  @Test
+  fun `a pattern without a language placeholder is invalid`() {
+    read("i18n/{namespace}.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+  }
+
+  @Test
+  fun `a pattern without the namespace is refused in a project that needs namespaces`() {
+    read("i18n/{languageTag}.json", namespaced).problem.assert.isEqualTo(GitPathProblem.NEEDS_NAMESPACE)
+    read("i18n/en.json", namespaced).problem.assert.isEqualTo(GitPathProblem.NEEDS_NAMESPACE)
+  }
+
+  @Test
+  fun `a file without a language has no language`() {
+    read("i18n/translations.json").problem.assert.isEqualTo(GitPathProblem.NO_LANGUAGE)
+  }
+
+  @Test
+  fun `an empty path is empty`() {
+    read("  ").problem.assert.isEqualTo(GitPathProblem.EMPTY)
+  }
+
+  @Test
+  fun `a path that leaves its folder is invalid`() {
+    read("/i18n/en.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+    read("../i18n/en.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+    read("i18n\\en.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+    read("a".repeat(250) + "/en.json").problem.assert.isEqualTo(GitPathProblem.INVALID)
+  }
+
+  @Test
+  fun `files of one pattern form one place`() {
+    val places = places("locales/en.json", "locales/cs.json", "package.json", "tsconfig.json")
+    places.map { it.template }.assert.containsExactly("locales/{languageTag}.json")
+    places
+      .single()
+      .examplePath.assert
+      .isEqualTo("locales/en.json")
+  }
+
+  @Test
+  fun `the place with more project languages comes first`() {
+    val places =
+      places(
+        "examples-app/i18n/en.json",
+        "examples-app/i18n/de.json",
+        "src/i18n/en.json",
+        "src/i18n/cs.json",
+        "src/i18n/fr.json",
+      )
+    places
+      .first()
+      .template.assert
+      .isEqualTo("src/i18n/{languageTag}.json")
+  }
+
+  @Test
+  fun `left out folders are not searched`() {
+    places(
+      "node_modules/x/locales/en.json",
+      "node_modules/x/locales/cs.json",
+      "Tests/data/en.json",
+      "Tests/data/cs.json",
+      ".github/en.json",
+      ".github/cs.json",
+      "docs/i18n/en.json",
+      "docs/i18n/cs.json",
+    ).assert.isEmpty()
+  }
+
+  @Test
+  fun `a data file named like a language is not a place by itself`() {
+    places("data/id.json", "src/config/is.json").assert.isEmpty()
+  }
+
+  @Test
+  fun `one project language in a known folder is a place`() {
+    places("src/locales/en.json").map { it.template }.assert.containsExactly("src/locales/{languageTag}.json")
+    places("src/assets/en.json").assert.isEmpty()
+  }
+
+  @Test
+  fun `one project language in a language folder is a place`() {
+    places("public/en/app.json").map { it.template }.assert.containsExactly("public/{languageTag}/app.json")
+  }
+
+  @Test
+  fun `a folder per language gives one place per file name without namespaces`() {
+    places("locales/en/common.json", "locales/cs/common.json", "locales/en/errors.json", "locales/cs/errors.json")
+      .map { it.template }
+      .assert
+      .containsExactly("locales/{languageTag}/common.json", "locales/{languageTag}/errors.json")
+  }
+
+  @Test
+  fun `a folder per language is one place with namespaces`() {
+    places("locales/en/common.json", "locales/cs/common.json", "locales/en/errors.json", project = namespaced)
+      .map { it.template }
+      .assert
+      .containsExactly("locales/{languageTag}/{namespace}.{extension}")
+  }
+
+  @Test
+  fun `the example of a place is one of its files`() {
+    val files = arrayOf("i18n/en.json", "i18n/cs.json", "i18n/common/en.json", "i18n/common/cs.json")
+    val place = places(*files, project = namespaced).single()
+    place.template.assert.isEqualTo("i18n/{namespace}/{languageTag}.json")
+    place.examplePath.assert.isEqualTo("i18n/common/en.json")
+  }
+
+  @Test
+  fun `the example of every place reads back to its pattern`() {
+    places("i18n/en.json", "i18n/cs.json", "i18n/pt_BR.json", "i18n/zh_CN.json", "i18n/de_AT.json").forEach {
+      template(it.examplePath).assert.isEqualTo(it.template)
+    }
+  }
+
+  @Test
+  fun `the example is a file the push writes when the base language has none`() {
+    places("i18n/de.json", "i18n/cs.json", "i18n/fr.json")
+      .single()
+      .examplePath.assert
+      .isEqualTo("i18n/cs.json")
+  }
+
+  @Test
+  fun `a place without the namespace is not offered in a project that needs namespaces`() {
+    places("locales/en.json", "locales/cs.json", project = namespaced).assert.isEmpty()
+  }
+
+  @Test
+  fun `mixed spellings give two places, the one the push writes more of first`() {
+    val places = places("i18n/en.json", "i18n/cs.json", "i18n/pt_BR.json", "i18n/zh_CN.json", "i18n/de_AT.json")
+    places.map { it.template }.assert.containsExactly("i18n/{snakeLanguageTag}.json", "i18n/{languageTag}.json")
+  }
+
+  @Test
+  fun `at most five places are offered`() {
+    val files = (1..7).flatMap { listOf("app$it/i18n/en.json", "app$it/i18n/cs.json") }
+    places(*files.toTypedArray()).assert.hasSize(5)
+  }
+
+  @Test
+  fun `counts the files the push writes`() {
+    val count = count("i18n/{languageTag}.json", "i18n/en.json", "i18n/cs.json", "i18n/de.json")
+    count.found.assert.isEqualTo(2)
+    count.new.assert.isEqualTo(2)
+    count.examplePath.assert.isEqualTo("i18n/en.json")
+    count.languages.assert.containsExactly("en", "cs")
+    count.otherNameExample.assert.isNull()
+  }
+
+  @Test
+  fun `counts a file per language and namespace`() {
+    val files = arrayOf("i18n/en/common.json", "i18n/en.json")
+    val count = count("i18n/{languageTag}/{namespace}.{extension}", *files, project = namespaced)
+    count.found.assert.isEqualTo(2)
+    count.new.assert.isEqualTo(4)
+  }
+
+  @Test
+  fun `nothing found gives the base language file as the example`() {
+    val count = count("i18n/{languageTag}.json")
+    count.found.assert.isEqualTo(0)
+    count.new.assert.isEqualTo(4)
+    count.examplePath.assert.isEqualTo("i18n/en.json")
+    count.otherNameExample.assert.isNull()
+  }
+
+  @Test
+  fun `files the push does not write are other names`() {
+    val count = count("i18n/{languageTag}.json", "i18n/en-US.json", "i18n/zh-cn.json")
+    count.found.assert.isEqualTo(0)
+    count.otherNameExample.assert.isEqualTo("en-US.json")
+  }
+
+  @Test
+  fun `suggests a folder that only looks like a language`() {
+    suggest("src/", "src/ts/app.ts", "src/en/common.json")
+      .map { it.path }
+      .assert
+      .containsExactly("src/en/common.json", "src/ts/")
+  }
+
+  @Test
+  fun `suggests the folders under the typed folder`() {
+    suggest("src/", "src/i18n/en.json", "src/app/main.ts", "lib/x.ts")
+      .map { it.path }
+      .assert
+      .containsExactly("src/app/", "src/i18n/")
+  }
+
+  @Test
+  fun `suggests folders anywhere while no slash is typed`() {
+    suggest("loc", "packages/web/locales/en.json", "locales/en.json", "src/a.ts")
+      .map { it.path }
+      .assert
+      .containsExactly("locales/", "packages/web/locales/")
+  }
+
+  @Test
+  fun `suggests one file per place with its languages`() {
+    val suggestions = suggest("i18n/", "i18n/en.json", "i18n/cs.json", "i18n/de.json", "i18n/readme.json")
+    suggestions.map { it.path }.assert.containsExactly("i18n/en.json")
+    suggestions
+      .single()
+      .languageCount.assert
+      .isEqualTo(3)
+    suggestions
+      .single()
+      .folder.assert
+      .isFalse()
+  }
+
+  @Test
+  fun `suggests the files of language folders and no language folder`() {
+    suggest("locales/", "locales/en/common.json", "locales/cs/common.json")
+      .map { it.path }
+      .assert
+      .containsExactly("locales/en/common.json")
+  }
+
+  @Test
+  fun `suggests nothing for a pattern`() {
+    suggest("i18n/{languageTag}", "i18n/en.json").assert.isEmpty()
+  }
+
+  private fun read(
+    path: String,
+    project: GitFilesProject = plain,
+  ) = GitTranslationFilesFinder.read(path, project, "json")
+
+  private fun template(
+    path: String,
+    project: GitFilesProject = plain,
+  ) = read(path, project).template
+
+  private fun places(
+    vararg files: String,
+    project: GitFilesProject = plain,
+  ) = GitTranslationFilesFinder.findPlaces(files.toList(), project, "json")
+
+  private fun count(
+    template: String,
+    vararg files: String,
+    project: GitFilesProject = plain,
+  ) = GitTranslationFilesFinder.count(template, files.toList(), project, "json")
+
+  private fun suggest(
+    typed: String,
+    vararg files: String,
+  ): List<GitPathSuggestion> {
+    val folders =
+      files
+        .flatMap { path -> path.split('/').dropLast(1).runningReduce { folder, name -> "$folder/$name" } }
+        .distinct()
+    return GitTranslationFilesFinder.suggest(typed, files.filter { it.endsWith(".json") }, folders, plain, "json")
+  }
+}

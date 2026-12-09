@@ -272,6 +272,21 @@ class GitHubProvider(
     return GitComparison(baseIsAncestor, paths.takeIf { baseIsAncestor && it.size < COMPARE_FILE_LIMIT })
   }
 
+  override fun listFiles(
+    repo: GitRepositoryRef,
+    commit: String,
+  ): GitFileList {
+    val tree = get(repo, repoUri(repo, "/git/trees/$commit", mapOf("recursive" to "1")))
+    val paths =
+      tree
+        .get("tree")
+        ?.toList()
+        .orEmpty()
+        .filter { it.get("type").asString() == "blob" }
+        .map { it.get("path").asString() }
+    return GitFileList(paths, tree.get("truncated")?.asBoolean() == true)
+  }
+
   override fun deleteBranchIfExists(
     repo: GitRepositoryRef,
     branch: String,
@@ -418,9 +433,15 @@ class GitHubProvider(
 
   private fun pageQuery(page: Int) = mapOf("per_page" to PAGE_SIZE.toString(), "page" to page.toString())
 
-  /** Encodes each part of a path and keeps the slashes, which GitHub expects in branch and file paths. */
+  /**
+   * Encodes each part of a path and keeps the slashes, which GitHub expects in branch and file
+   * paths. A `..` part never names a branch or a file, and in an address it would leave the
+   * repository.
+   */
   private fun encodePath(path: String): String {
-    return path.split('/').joinToString("/") { UriUtils.encodePathSegment(it, Charsets.UTF_8) }
+    val segments = path.split('/')
+    if (segments.any { it == "." || it == ".." }) throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, path)
+    return segments.joinToString("/") { UriUtils.encodePathSegment(it, Charsets.UTF_8) }
   }
 
   companion object {

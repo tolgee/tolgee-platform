@@ -282,6 +282,11 @@ class GitIntegrationTestData : BaseTestData() {
     }
   }
 
+  /** A key in a namespace, so the keys of the project live in more than one. */
+  fun addNamespacedKey() {
+    projectBuilder.addKey("common", "title").addTranslation("en", "Title")
+  }
+
   /** The [connection] pushes only reviewed strings; every string of the project is translated. */
   fun setReviewedOnly() {
     connection.self.filterState = listOf(TranslationState.REVIEWED)
