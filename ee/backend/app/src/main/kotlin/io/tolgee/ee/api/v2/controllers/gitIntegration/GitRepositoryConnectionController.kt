@@ -125,6 +125,20 @@ class GitRepositoryConnectionController(
     return modelAssembler.toBranchModel(pushService.push(mapping.id, confirmed))
   }
 
+  @PostMapping("/pull-requests/check")
+  @Operation(
+    summary = "Ask the Git provider about the open pull requests now",
+    description =
+      "Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by " +
+        "a person or a close shows in the list of connected repositories without waiting.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_PUSH])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
+  fun checkGitPullRequests() {
+    pushService.checkPullRequests(projectHolder.project.id)
+  }
+
   @GetMapping("/{connectionId}/branches/{branchMappingId}/preview")
   @Operation(
     summary = "Preview a push to a Git branch",

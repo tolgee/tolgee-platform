@@ -706,6 +706,10 @@ export interface paths {
     get: operations["listGitRepositoryConnections"];
     post: operations["connectGitRepository"];
   };
+  "/v2/projects/{projectId}/git-repositories/pull-requests/check": {
+    /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
+    post: operations["checkGitPullRequests"];
+  };
   "/v2/projects/{projectId}/git-repositories/{connectionId}": {
     /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
     put: operations["updateGitRepositoryConnection"];
@@ -20832,6 +20836,50 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["GitRepositoryConnectionRequest"];
+      };
+    };
+  };
+  /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
+  checkGitPullRequests: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };
