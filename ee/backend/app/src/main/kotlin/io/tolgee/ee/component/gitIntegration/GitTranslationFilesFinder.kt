@@ -150,6 +150,35 @@ object GitTranslationFilesFinder {
   }
 
   /**
+   * The path a person would enter for the pattern: the base language's file, when reading it gives
+   * the pattern back. A pattern written by hand may not come back, and is then shown itself.
+   */
+  fun pathOf(
+    template: String,
+    project: GitFilesProject,
+    extension: String,
+  ): String {
+    val file = baseLanguagePath(template, project, extension)
+    if (read(file, project, extension).template == template) return file
+    return template
+  }
+
+  /** Every file a push writes for the pattern, with the base language's file of the same namespace. */
+  fun baseFiles(
+    template: String,
+    project: GitFilesProject,
+    extension: String,
+  ): Map<String, String> {
+    val provider = ExportFilePathProvider(template, extension)
+    val namespaces = project.namespaces.takeIf { NAMESPACE in template } ?: listOf("")
+    return namespaces
+      .flatMap { namespace ->
+        val baseFile = provider.getFilePath(namespace, project.baseLanguageTag)
+        project.languageTags.map { provider.getFilePath(namespace, it) to baseFile }
+      }.toMap()
+  }
+
+  /**
    * One of the files themselves, so that reading it gives their pattern again: the base language's
    * when it is there, and a file a push writes before a file with another name.
    */

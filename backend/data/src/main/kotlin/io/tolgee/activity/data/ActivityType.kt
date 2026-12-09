@@ -135,5 +135,6 @@ enum class ActivityType(
   QA_ISSUE_UNIGNORE,
   GIT_REPOSITORY_CONNECT,
   GIT_REPOSITORY_DISCONNECT,
+  GIT_REPOSITORY_EDIT,
   GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class),
 }
