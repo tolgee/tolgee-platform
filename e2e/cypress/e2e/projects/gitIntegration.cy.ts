@@ -103,6 +103,7 @@ describe('Git integration', () => {
       .openEdit()
       .shouldLockRepositoryAndBranch()
       .shouldHavePath('i18n/en.json')
+      .shouldNotCheckPath()
       .selectSchedule('HOURLY')
       .connect();
     card.shouldHaveSchedule('HOURLY');
@@ -113,6 +114,16 @@ describe('Git integration', () => {
     const card = view.repositoryCard('tolgee/app');
     card.openEdit().typePath('locales/').shouldHavePathStatus('NEW').connect();
     card.openEdit().shouldHavePath('locales/en.json');
+  });
+
+  it('does not offer existing keys for a path without files', () => {
+    view.visit(projectId);
+    view
+      .repositoryCard('tolgee/app')
+      .openEdit()
+      .typePath('locales/')
+      .shouldHavePathStatus('NEW')
+      .shouldNotOfferExistingKeys();
   });
 
   it('says in the preview that only existing keys are pushed', () => {
