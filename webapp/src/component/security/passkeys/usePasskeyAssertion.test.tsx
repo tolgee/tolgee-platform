@@ -148,6 +148,17 @@ describe('usePasskeyAssertion', () => {
       );
     });
 
+    it('is armed again after a clicked sign-in that could not load a challenge', async () => {
+      fetchOptions.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => assertion.start());
+
+      expect(webauthn.getPasskeyAssertion).toHaveBeenCalledWith(
+        CHALLENGE.options,
+        expect.anything(),
+        'conditional'
+      );
+    });
+
     it('is not retried once the conditional sign-in is stopped', async () => {
       act(() => assertion.stopConditional());
       await act(() => vi.advanceTimersByTimeAsync(CONDITIONAL_RETRY_DELAY_MS));

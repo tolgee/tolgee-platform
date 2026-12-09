@@ -215,13 +215,16 @@ class PasskeyRegistrationProofTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `admin impersonating a user cannot get registration options, register or delete`() {
+  fun `admin impersonating a user cannot get options, register or delete`() {
     val body = registrationBody(PasskeyTestAuthenticator())
     val passkeyId = register(PasskeyTestAuthenticator())["id"].asLong()
     val challengesBefore = challengeCount(user)
     impersonateUserAsAdmin()
 
     performAuthPost(REGISTRATION_OPTIONS_URL, mapOf("password" to PASSWORD))
+      .andIsForbidden
+      .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
+    performAuthPost("/v2/user/passkeys/authentication-options", null)
       .andIsForbidden
       .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
     performAuthPost("/v2/user/passkeys", body)

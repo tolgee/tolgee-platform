@@ -85,9 +85,14 @@ export function usePasskeyAssertion({
       () => {
         if (finishIfCurrent(attempt)) {
           setFailure({ kind: 'click-again' });
+          armConditional();
         }
       },
-      (e) => failIfCurrent(e, attempt)
+      (e) => {
+        if (failIfCurrent(e, attempt)) {
+          armConditional();
+        }
+      }
     );
   }
 

@@ -154,7 +154,7 @@ class PasskeyService(
     id: Long,
     name: String,
   ): UserPasskey {
-    val passkey = userPasskeyRepository.findByIdAndUserAccountId(id, user.id) ?: throw NotFoundException()
+    val passkey = userPasskeyRepository.findAndLockByIdAndUserAccountId(id, user.id) ?: throw NotFoundException()
     passkey.name = name.trim()
     return userPasskeyRepository.save(passkey)
   }

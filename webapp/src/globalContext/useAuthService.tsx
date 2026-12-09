@@ -244,13 +244,18 @@ export const useAuthService = (
     }
   }
 
-  async function handleAfterLogin({ accessToken }: JwtAuthenticationResponse) {
+  async function handleAfterLogin(
+    { accessToken }: JwtAuthenticationResponse,
+    isSuperseded = () => false
+  ) {
     // don't re-render the page yet
     tokenService.setToken(accessToken!);
     await handleAcceptInvitation();
+    if (isSuperseded()) return false;
     // now set the JWT, when we are already redirecting
     setUserId(tokenService.getUserId(accessToken));
     setJwtToken(accessToken!);
+    return true;
   }
 
   function redirectToAfterLoginLink(forUserId: number | undefined) {
@@ -302,7 +307,11 @@ export const useAuthService = (
       if (attempt < appliedSignInAttemptRef.current) return;
       appliedSignInAttemptRef.current = attempt;
       const invitationAccepted = Boolean(getInvitationCode());
-      await handleAfterLogin(response!);
+      const applied = await handleAfterLogin(
+        response!,
+        () => attempt < appliedSignInAttemptRef.current
+      );
+      if (!applied) return;
       setPasskeyPromptEvent({
         trigger: 'SIGN_IN',
         userId: tokenService.getUserId(response!.accessToken),
@@ -326,7 +335,10 @@ export const useAuthService = (
       );
       if (attempt < appliedSignInAttemptRef.current) return;
       appliedSignInAttemptRef.current = attempt;
-      await handleAfterLogin(response!);
+      await handleAfterLogin(
+        response!,
+        () => attempt < appliedSignInAttemptRef.current
+      );
     },
     async loginWithOAuthCode(type: string, code: string, domain?: string) {
       const redirectUri = LINKS.OAUTH_RESPONSE.buildWithOrigin({

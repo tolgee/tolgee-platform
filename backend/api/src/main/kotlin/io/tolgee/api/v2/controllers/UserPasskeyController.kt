@@ -137,8 +137,10 @@ class UserPasskeyController(
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
   @RateLimited(5, isAuthentication = true)
-  fun getPasskeyAuthenticationOptions(): PasskeyAuthenticationOptionsModel =
-    passkeyAuthenticationService.createAuthenticationOptions(authenticationFacade.authenticatedUserEntity)
+  fun getPasskeyAuthenticationOptions(): PasskeyAuthenticationOptionsModel {
+    refuseWhenImpersonating()
+    return passkeyAuthenticationService.createAuthenticationOptions(authenticationFacade.authenticatedUserEntity)
+  }
 
   private fun refuseWhenImpersonating() {
     if (authenticationFacade.actingUser != null) {

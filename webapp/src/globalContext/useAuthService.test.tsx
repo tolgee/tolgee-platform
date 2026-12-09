@@ -1,10 +1,14 @@
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 
-import { useAuthService } from 'tg.globalContext/useAuthService';
+import {
+  INVITATION_CODE_STORAGE_KEY,
+  useAuthService,
+} from 'tg.globalContext/useAuthService';
 
 const LOGIN_URL = '/api/public/generatetoken';
 const PASSKEY_LOGIN_URL = '/api/public/passkey/login';
+const ACCEPT_INVITATION_URL = '/v2/invitations/{code}/accept';
 
 const mocks = vi.hoisted(() => ({
   responses: {} as Record<string, Promise<unknown>>,
@@ -120,5 +124,32 @@ describe('useAuthService', () => {
     });
 
     expect(service.state.jwtToken).toBe('1');
+  });
+
+  it('drops a password sign-in superseded while it accepts an invitation', async () => {
+    localStorage.setItem(INVITATION_CODE_STORAGE_KEY, 'code');
+    act(() => root?.unmount());
+    root = createRoot(document.createElement('div'));
+    act(() => root!.render(<Probe />));
+    let invitationAccepted!: (response: unknown) => void;
+    mocks.responses[ACCEPT_INVITATION_URL] = new Promise((resolve) => {
+      invitationAccepted = resolve;
+    });
+    mocks.responses[LOGIN_URL] = Promise.resolve({ accessToken: '1' });
+    mocks.responses[PASSKEY_LOGIN_URL] = Promise.resolve({ accessToken: '2' });
+
+    await act(async () => {
+      const passwordSignIn = service.actions.login({
+        username: 'a',
+        password: 'b',
+      });
+      const passkeySignIn = service.actions.loginWithPasskey({} as any);
+      invitationAccepted({});
+      await Promise.all([passwordSignIn, passkeySignIn]);
+    });
+
+    expect(service.state.jwtToken).toBe('2');
+    expect(service.state.passkeyPromptEvent).toBeUndefined();
+    localStorage.removeItem(INVITATION_CODE_STORAGE_KEY);
   });
 });

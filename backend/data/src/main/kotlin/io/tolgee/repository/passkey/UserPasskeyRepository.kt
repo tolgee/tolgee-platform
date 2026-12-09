@@ -22,6 +22,13 @@ interface UserPasskeyRepository : JpaRepository<UserPasskey, Long> {
   ): UserPasskey?
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("from UserPasskey p where p.id = :id and p.userAccount.id = :userAccountId")
+  fun findAndLockByIdAndUserAccountId(
+    id: Long,
+    userAccountId: Long,
+  ): UserPasskey?
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("from UserPasskey p where p.credentialId = :credentialId and p.userAccount.id = :userAccountId")
   fun findAndLockByCredentialIdAndUserAccountId(
     credentialId: ByteArray,
