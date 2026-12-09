@@ -1,4 +1,4 @@
-import { ReactNode, useRef } from 'react';
+import { useRef } from 'react';
 import { useField } from 'formik';
 import { Box, styled, Tooltip, Typography } from '@mui/material';
 import { InfoCircle } from '@untitled-ui/icons-react';
@@ -58,16 +58,11 @@ type TagsFieldName = 'tagsIn' | 'tagsNotIn';
 type TagsFieldProps = {
   name: TagsFieldName;
   hideTagsUsedIn: TagsFieldName;
-  label: ReactNode;
+  label: string;
   dataCy: 'export-tags-in-selector' | 'export-tags-not-in-selector';
 };
 
-export const TagsField = ({
-  name,
-  hideTagsUsedIn,
-  label,
-  dataCy,
-}: TagsFieldProps) => {
+const TagsField = ({ name, hideTagsUsedIn, label, dataCy }: TagsFieldProps) => {
   const { t } = useTranslate();
   const [field, , helper] = useField<string[]>(name);
   const [otherField] = useField<string[]>(hideTagsUsedIn);

@@ -147,8 +147,6 @@ declare namespace DataCy {
         "ai-review-rule-form-branch-not-in": true;
         "ai-review-rule-form-cancel": true;
         "ai-review-rule-form-keys-filter": true;
-        "ai-review-rule-form-keys-filter-clear": true;
-        "ai-review-rule-form-keys-filter-select": true;
         "ai-review-rule-form-languages": true;
         "ai-review-rule-form-languages-all": true;
         "ai-review-rule-form-languages-select": true;
@@ -471,6 +469,7 @@ declare namespace DataCy {
         "git-connect-format-item": true;
         "git-connect-format-select": true;
         "git-connect-github-button": true;
+        "git-connect-keys-filter": true;
         "git-connect-keys-item": true;
         "git-connect-keys-select": true;
         "git-connect-location-item": true;
@@ -659,6 +658,8 @@ declare namespace DataCy {
         "key-name-whitespace-warning": true;
         "key-plural-checkbox": true;
         "key-plural-variable-name": true;
+        "keys-filter-clear": true;
+        "keys-filter-select": true;
         "label-autocomplete-option": true;
         "label-modal": true;
         "label-selector-autocomplete": true;
