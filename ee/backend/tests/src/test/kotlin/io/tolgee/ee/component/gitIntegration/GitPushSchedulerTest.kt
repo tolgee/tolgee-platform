@@ -89,7 +89,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
   @Test
   fun `a due branch is pushed and a branch that is not due is not`() {
     saveTestData { setDue(Date(now.time + 60_000)) }
-    schedulingService.findDueIds().assert.isEmpty()
+    schedulingService.findDueIds(10).assert.isEmpty()
     scheduler.pushDue(mappingId)
     provider.pullRequests.assert.isEmpty()
 
@@ -120,7 +120,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
           .id
       }
 
-    schedulingService.findDueIds().assert.containsExactly(connected)
+    schedulingService.findDueIds(10).assert.containsExactly(connected)
     scheduler.pushDue(connected)
 
     provider.pullRequests
@@ -153,7 +153,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
     scheduler.run()
     scheduler.run()
 
-    waitForNotThrowing(timeout = 20_000) { schedulingService.findDueIds().assert.isEmpty() }
+    waitForNotThrowing(timeout = 20_000) { schedulingService.findDueIds(10).assert.isEmpty() }
     waitForNotThrowing(timeout = 20_000) { provider.pullRequests.assert.hasSize(6) }
     provider.pushedCommits.assert.hasSize(6)
   }
@@ -194,7 +194,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
 
     assertThatThrownBy { scheduler.pushDue(mappingId) }.isInstanceOf(InstanceDied::class.java)
 
-    schedulingService.findDueIds().assert.contains(mappingId)
+    schedulingService.findDueIds(10).assert.contains(mappingId)
     mapping(mappingId).lastError.assert.isNull()
 
     scheduler.pushDue(mappingId)
@@ -206,7 +206,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
     saveTestData { setDue(due) }
     executeInNewTransaction(platformTransactionManager) { projectService.deleteProject(testData.project.id) }
 
-    schedulingService.findDueIds().assert.isEmpty()
+    schedulingService.findDueIds(10).assert.isEmpty()
     scheduler.pushDue(mappingId)
 
     provider.pushedCommits.assert.isEmpty()
