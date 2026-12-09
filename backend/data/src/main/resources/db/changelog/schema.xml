@@ -6896,4 +6896,9 @@
         </sql>
         <rollback/>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796830655841-1">
+        <addColumn tableName="git_repository_connection">
+            <column defaultValue="ALL" name="push_keys" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
