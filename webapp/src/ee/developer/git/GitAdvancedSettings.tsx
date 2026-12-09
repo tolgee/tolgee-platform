@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { Box, IconButton, MenuItem, styled } from '@mui/material';
+import { Box, IconButton, styled } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { ChevronDown, ChevronUp } from '@untitled-ui/icons-react';
 
-import { Select } from 'tg.component/common/form/fields/Select';
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { LabelHint } from 'tg.component/common/LabelHint';
 import { components } from 'tg.service/apiSchema.generated';
 import { LanguageSelector } from 'tg.views/projects/export/components/LanguageSelector';
 import { StateSelector } from 'tg.views/projects/export/components/StateSelector';
-import { TagsSelector } from 'tg.views/projects/export/components/TagsSelector';
+import { TagsField } from 'tg.views/projects/export/components/TagsSelector';
 
 const StyledHeader = styled('div')`
   display: flex;
@@ -29,15 +28,11 @@ const StyledFields = styled('div')`
   margin-top: ${({ theme }) => theme.spacing(0.5)};
 `;
 
-const StyledWide = styled('div')`
-  grid-column: 1 / span 2;
-`;
-
 type Props = {
   languages: components['schemas']['LanguageModel'][];
 };
 
-/** Uses the export form's fields: `languages`, `states`, `tagsIn` and `tagsNotIn`. */
+/** Uses the export form's fields: `languages`, `states` and `tagsIn` (which also reads `tagsNotIn`). */
 export const GitAdvancedSettings = ({ languages }: Props) => {
   const { t } = useTranslate();
   const [open, setOpen] = useState(false);
@@ -66,39 +61,21 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
         <StyledFields>
           <LanguageSelector languages={languages} />
           <StateSelector />
-          <StyledWide>
-            <TagsSelector />
-          </StyledWide>
-          <Select
-            name="pushKeys"
+          <TagsField
+            name="tagsIn"
+            hideTagsUsedIn="tagsNotIn"
             label={
               <LabelHint
                 title={t(
-                  'git_connect_keys_hint',
-                  "With the second option, a key that is not in the repository's base language file is skipped."
+                  'git_connect_tags_hint',
+                  'Use * to match several tags at once. For example, release-* matches release-1.0, release-2.0 and every other tag that starts with release-. Only keys with one of these tags are pushed. Leave it empty to push all keys.'
                 )}
               >
-                {t('git_connect_keys', 'Keys')}
+                {t('git_connect_tags', 'Tags')}
               </LabelHint>
             }
-            minHeight={false}
-            data-cy="git-connect-keys-select"
-          >
-            <MenuItem
-              value="ALL"
-              data-cy="git-connect-keys-item"
-              data-cy-keys="ALL"
-            >
-              {t('git_connect_keys_all', 'Push all keys')}
-            </MenuItem>
-            <MenuItem
-              value="EXISTING"
-              data-cy="git-connect-keys-item"
-              data-cy-keys="EXISTING"
-            >
-              {t('git_connect_keys_existing', 'Only update existing keys')}
-            </MenuItem>
-          </Select>
+            dataCy="export-tags-in-selector"
+          />
           <TextField
             name="commitMessage"
             label={t('git_connect_commit_message', 'Commit message/PR title')}

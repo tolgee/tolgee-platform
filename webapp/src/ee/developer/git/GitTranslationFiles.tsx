@@ -64,20 +64,28 @@ const StyledOption = styled('span')`
 
 type Values = { path: string; format: string };
 
+export type GitFilesStatus = {
+  /** The path can be connected as it is now. */
+  ready: boolean;
+  /** The repository has no translation files at the path, so there are no keys to update. */
+  noFiles: boolean;
+};
+
+const NO_FILES: PathStatus[] = ['NEW', 'OTHER_NAMES'];
+
 type Props = {
   repositoryId: number;
   branch: string;
   /** False for a connection that is edited: its path is known, so nothing is looked for. */
   detect: boolean;
-  /** Tells whether the path can be connected as it is now. */
-  onReadyChange: (ready: boolean) => void;
+  onStatusChange: (status: GitFilesStatus) => void;
 };
 
 export const GitTranslationFiles = ({
   repositoryId,
   branch,
   detect,
-  onReadyChange,
+  onStatusChange,
 }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
@@ -104,6 +112,10 @@ export const GitTranslationFiles = ({
   const shownLocation =
     location !== OTHER_PATH && places[location] ? location : OTHER_PATH;
 
+  // The stored path of a connection that is edited is not checked until it is changed.
+  const storedPath = useRef(detect ? undefined : values.path);
+  const unchanged = values.path === storedPath.current;
+
   const [typedPath] = useDebounce(values.path, 400);
   const format = GIT_FORMATS.find((f) => f.id === values.format)!;
   const checkLoadable = useApiQuery({
@@ -111,16 +123,18 @@ export const GitTranslationFiles = ({
     method: 'get',
     path: { projectId: project.id, repositoryId },
     query: { branch, path: typedPath, format: format.format },
-    options: { enabled: !looking, keepPreviousData: true },
+    options: { enabled: !looking && !unchanged, keepPreviousData: true },
     fetchOptions: { disableAutoErrorHandle: true },
   });
-  const check = checkLoadable.data;
+  const check = unchanged ? undefined : checkLoadable.data;
   const checking =
+    !unchanged &&
     !checkLoadable.isError &&
     (typedPath !== values.path || checkLoadable.isFetching || !check);
   const ready =
-    !looking &&
-    (checkLoadable.isError || (!checking && USABLE.includes(check!.status)));
+    unchanged ||
+    (!looking &&
+      (checkLoadable.isError || (!checking && USABLE.includes(check!.status))));
 
   function pickPlace(index: number, place: PlaceModel) {
     setLocation(index);
@@ -135,7 +149,11 @@ export const GitTranslationFiles = ({
     setFieldValue('path', files?.defaultPath ?? '');
   }, [files, looking]);
 
-  useEffect(() => onReadyChange(ready), [ready]);
+  // The last answer holds while the next one is on its way, so the option does not flicker.
+  const noFiles =
+    !checkLoadable.isError && !!check && NO_FILES.includes(check.status);
+
+  useEffect(() => onStatusChange({ ready, noFiles }), [ready, noFiles]);
 
   useEffect(() => {
     const guessed = check?.status === 'FOUND' && formatIdOf(check);
@@ -233,11 +251,13 @@ export const GitTranslationFiles = ({
             </FormSelect>
           </StyledFields>
         )}
-        <GitPathStatus
-          branch={branch}
-          check={checkLoadable.isError ? undefined : check}
-          checking={checking}
-        />
+        {!unchanged && (
+          <GitPathStatus
+            branch={branch}
+            check={checkLoadable.isError ? undefined : check}
+            checking={checking}
+          />
+        )}
       </StyledBox>
     </Box>
   );
