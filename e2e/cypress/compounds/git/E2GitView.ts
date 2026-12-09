@@ -21,6 +21,11 @@ export class E2GitView {
     return new E2GitConnectDialog();
   }
 
+  openConnectDialog(): E2GitConnectDialog {
+    gcy('git-connect-button').click();
+    return new E2GitConnectDialog();
+  }
+
   shouldOfferAnotherRepository() {
     gcy('git-connect-another-button').should('be.visible');
     gcy('git-connect-button').should('not.exist');
