@@ -65,6 +65,12 @@ class GitPushPlanner(
     return plan.afterByPath.mapNotNull { (path, after) -> compare(path, gitProvider.getFile(repo, path, tip), after) }
   }
 
+  fun differsFrom(
+    plan: GitPushPlan,
+    repo: GitRepositoryRef,
+    tip: String,
+  ): Boolean = plan.afterByPath.any { (path, after) -> gitProvider.getFile(repo, path, tip) != after }
+
   private fun compare(
     path: String,
     before: String?,

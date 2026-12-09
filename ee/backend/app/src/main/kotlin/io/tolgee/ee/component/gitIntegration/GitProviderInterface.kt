@@ -23,7 +23,7 @@ data class GitPullRequestStatus(
   val state: State,
   val mergedAt: Date?,
   val closedAt: Date?,
-  /** At least one approving review that was not dismissed. */
+  /** At least one approving review that was not dismissed, by someone who belongs to the repository. */
   val approved: Boolean,
   /** The tip of the branch the pull request comes from, or null when that branch is gone. */
   val headTip: String?,
@@ -34,7 +34,10 @@ data class GitPullRequestStatus(
 
 data class GitComparison(
   val baseIsAncestor: Boolean,
-  /** The paths that differ between the two commits, or null when the provider cut the list. */
+  /**
+   * The paths the head changed since the base. Null when that is not known: the base is not an
+   * ancestor of the head, or the provider cut the list.
+   */
   val changedPaths: List<String>?,
 )
 
@@ -87,6 +90,17 @@ interface GitProviderInterface {
     sha: String,
   )
 
+  /**
+   * Moves the branch to the commit by force, but only when it still points at [expectedTip].
+   * Returns false when it does not, and then moves nothing.
+   */
+  fun moveBranchFrom(
+    repo: GitRepositoryRef,
+    branch: String,
+    expectedTip: String,
+    sha: String,
+  ): Boolean
+
   fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,
@@ -123,15 +137,13 @@ interface GitProviderInterface {
     base: String,
   ): GitPullRequestStatus
 
-  /** Compares two commits. */
   fun compare(
     repo: GitRepositoryRef,
     base: String,
     head: String,
   ): GitComparison
 
-  /** A branch that does not exist is not an error. */
-  fun deleteBranch(
+  fun deleteBranchIfExists(
     repo: GitRepositoryRef,
     branch: String,
   )

@@ -22,7 +22,7 @@ class GitBranchMappingModel(
   @Schema(
     description =
       "What is known about the pull request. `PAUSED` means a person committed to its branch. " +
-        "Null when there is none, or when the last one was closed because nothing differed any more",
+        "Null when there is none, or when a push found nothing left to deliver",
   )
   val pullRequestState: GitPullRequestState?,
   val pullRequestMergedAt: Long?,
