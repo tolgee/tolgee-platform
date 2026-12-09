@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useHistory } from 'react-router-dom';
 import { T } from '@tolgee/react';
 
@@ -32,7 +32,14 @@ export const GitHubCallbackHandler = () => {
       '/v2/projects/{projectId}/git-integration/github/installation-request',
   });
 
+  // GitHub's code works once, and React's StrictMode runs this effect twice in development: a
+  // second request would fail. It also detaches the callbacks given to `mutate` in between, so
+  // the result is awaited instead.
+  const handled = useRef(false);
+
   useEffect(() => {
+    if (handled.current) return;
+    handled.current = true;
     const projectId = Number(sessionStorage.getItem(GIT_CONNECT_PROJECT_KEY));
     if (!projectId) {
       history.replace(LINKS.PROJECTS.build());
@@ -59,24 +66,17 @@ export const GitHubCallbackHandler = () => {
       return;
     }
 
-    returnMutation.mutate(
-      {
+    returnMutation
+      .mutateAsync({
         path: { projectId },
         content: { 'application/json': { code, state } },
-      },
-      {
-        onSuccess() {
-          if (isReconnect) {
-            history.replace(gitTab);
-            return;
-          }
-          history.replace(`${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`);
-        },
-        onError() {
-          history.replace(gitTab);
-        },
-      }
-    );
+      })
+      .then(() =>
+        history.replace(
+          isReconnect ? gitTab : `${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`
+        )
+      )
+      .catch(() => history.replace(gitTab));
   }, []);
 
   return <FullPageLoading />;
