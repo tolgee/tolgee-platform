@@ -2,6 +2,7 @@ package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
 import java.util.Date
+import kotlin.reflect.KMutableProperty0
 
 /**
  * A Git provider that lives in memory, for tests and for the E2E backend. A commit holds the whole
@@ -48,14 +49,12 @@ class InMemoryGitProvider(
   /** Runs inside [commitFiles], while a push is talking to the provider. */
   var beforeCommit: (() -> Unit)? = null
 
-  /** Fail once, after a push has moved its branch. */
+  /** Runs inside [moveBranchFrom], before the branch is looked at. */
+  var beforeMove: (() -> Unit)? = null
   var failOpenPullRequest: Throwable? = null
   var failUpdatePullRequestBody: Throwable? = null
-
-  /** Fails once, after the branch was moved all the same. */
   var failAfterSetBranch: Throwable? = null
 
-  /** The time a close or a merge gets. */
   var now: () -> Date = { Date() }
 
   private val branches = mutableMapOf<String, String>()
@@ -70,6 +69,7 @@ class InMemoryGitProvider(
     failNextCall = null
     unreachableRepositories.clear()
     beforeCommit = null
+    beforeMove = null
     now = { Date() }
     failOpenPullRequest = null
     failUpdatePullRequestBody = null
@@ -108,7 +108,7 @@ class InMemoryGitProvider(
     repository: String,
     number: Int,
   ) {
-    val pullRequest = pullRequests.single { it.number == number }
+    val pullRequest = pullRequest(number)
     val head = tip(repository, pullRequest.head)!!
     seedBranch(repository, pullRequest.base, head.files)
     pullRequest.open = false
@@ -118,30 +118,28 @@ class InMemoryGitProvider(
 
   @Synchronized
   fun approve(number: Int) {
-    pullRequests.single { it.number == number }.approved = true
+    pullRequest(number).approved = true
   }
 
   @Synchronized
   fun dismissApproval(number: Int) {
-    pullRequests.single { it.number == number }.approved = false
+    pullRequest(number).approved = false
   }
 
-  /** A person closes the pull request without merging it. */
   @Synchronized
   fun close(number: Int) {
-    val pullRequest = pullRequests.single { it.number == number }
+    val pullRequest = pullRequest(number)
     pullRequest.open = false
     pullRequest.closedAt = now()
   }
 
   @Synchronized
   fun reopen(number: Int) {
-    val pullRequest = pullRequests.single { it.number == number }
+    val pullRequest = pullRequest(number)
     pullRequest.open = true
     pullRequest.closedAt = null
   }
 
-  /** A commit that Tolgee did not make, on top of the branch. */
   @Synchronized
   fun commitByPerson(
     repository: String,
@@ -160,7 +158,7 @@ class InMemoryGitProvider(
     repository: String,
     number: Int,
   ): Commit {
-    val pullRequest = pullRequests.single { it.number == number }
+    val pullRequest = pullRequest(number)
     val head = tip(repository, pullRequest.head)!!
     val target = tip(repository, pullRequest.base)!!
     val before = head.parent?.let { commits.getValue(it).files }.orEmpty()
@@ -243,10 +241,22 @@ class InMemoryGitProvider(
   ) {
     failIfAsked(repo)
     branches[key(repo.fullName, branch)] = sha
-    failAfterSetBranch?.let {
-      failAfterSetBranch = null
-      throw it
-    }
+    throwOnce(::failAfterSetBranch)
+  }
+
+  @Synchronized
+  override fun moveBranchFrom(
+    repo: GitRepositoryRef,
+    branch: String,
+    expectedTip: String,
+    sha: String,
+  ): Boolean {
+    failIfAsked(repo)
+    beforeMove?.invoke()
+    if (branches[key(repo.fullName, branch)] != expectedTip) return false
+    branches[key(repo.fullName, branch)] = sha
+    throwOnce(::failAfterSetBranch)
+    return true
   }
 
   @Synchronized
@@ -270,10 +280,7 @@ class InMemoryGitProvider(
     body: String,
   ): GitPullRequest {
     failIfAsked(repo)
-    failOpenPullRequest?.let {
-      failOpenPullRequest = null
-      throw it
-    }
+    throwOnce(::failOpenPullRequest)
     val pullRequest = PullRequest(repo.fullName, pullRequests.size + 1, head, base, title, body)
     pullRequests.add(pullRequest)
     return pullRequest.toResult()
@@ -286,11 +293,8 @@ class InMemoryGitProvider(
     body: String,
   ) {
     failIfAsked(repo)
-    failUpdatePullRequestBody?.let {
-      failUpdatePullRequestBody = null
-      throw it
-    }
-    pullRequests.single { it.number == number }.body = body
+    throwOnce(::failUpdatePullRequestBody)
+    pullRequest(number).body = body
   }
 
   @Synchronized
@@ -299,9 +303,7 @@ class InMemoryGitProvider(
     number: Int,
   ) {
     failIfAsked(repo)
-    val pullRequest = pullRequests.single { it.number == number }
-    pullRequest.open = false
-    pullRequest.closedAt = now()
+    close(number)
   }
 
   @Synchronized
@@ -339,7 +341,8 @@ class InMemoryGitProvider(
     val before = commits.getValue(base).files
     val after = commits.getValue(head).files
     val paths = (before.keys + after.keys).filter { before[it] != after[it] }
-    return GitComparison(isAncestor(base, head), paths)
+    val baseIsAncestor = isAncestor(base, head)
+    return GitComparison(baseIsAncestor, paths.takeIf { baseIsAncestor })
   }
 
   private fun isAncestor(
@@ -353,7 +356,7 @@ class InMemoryGitProvider(
   }
 
   @Synchronized
-  override fun deleteBranch(
+  override fun deleteBranchIfExists(
     repo: GitRepositoryRef,
     branch: String,
   ) {
@@ -372,6 +375,14 @@ class InMemoryGitProvider(
     val commit = Commit("sha${++counter}", parent, files, message, secondParent)
     commits[commit.sha] = commit
     return commit
+  }
+
+  private fun pullRequest(number: Int) = pullRequests.single { it.number == number }
+
+  private fun throwOnce(failure: KMutableProperty0<Throwable?>) {
+    val exception = failure.get() ?: return
+    failure.set(null)
+    throw exception
   }
 
   private fun failIfAsked(repo: GitRepositoryRef) {

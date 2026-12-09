@@ -231,10 +231,11 @@ class GitIntegrationTestData : BaseTestData() {
       }
   }
 
-  /**
-   * [branchMapping] has a merged pull request, and three more repositories have one each that
-   * is approved (with changes waiting), paused by a person's commit, and closed without merging.
-   */
+  /** A check of [branchMapping] is planned although it has no open pull request. */
+  fun setCheckDue() {
+    branchMapping.self.nextCheckAt = Date()
+  }
+
   fun addPullRequestStates() {
     val now = Date()
     branchMapping.self.apply {

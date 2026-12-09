@@ -2,6 +2,7 @@ package io.tolgee.repository.gitIntegration
 
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import org.springframework.context.annotation.Lazy
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -50,7 +51,10 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
     order by m.nextPushAt
   """,
   )
-  fun findDueIds(now: Date): List<Long>
+  fun findDueIds(
+    now: Date,
+    pageable: Pageable,
+  ): List<Long>
 
   @Query(
     """
@@ -70,7 +74,10 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
     order by m.nextCheckAt
   """,
   )
-  fun findDueCheckIds(now: Date): List<Long>
+  fun findDueCheckIds(
+    now: Date,
+    pageable: Pageable,
+  ): List<Long>
 
   @Query(
     """

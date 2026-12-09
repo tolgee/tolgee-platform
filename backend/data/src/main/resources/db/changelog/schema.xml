@@ -6892,7 +6892,8 @@
         <sql>
             update git_branch_mapping
             set pull_request_state = 'OPEN', next_check_at = now()
-            where pull_request_number is not null
+            where pull_request_number is not null and pull_request_state is null
         </sql>
+        <rollback/>
     </changeSet>
 </databaseChangeLog>
