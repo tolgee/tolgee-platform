@@ -471,6 +471,8 @@ declare namespace DataCy {
         "git-connect-format-item": true;
         "git-connect-format-select": true;
         "git-connect-github-button": true;
+        "git-connect-keys-item": true;
+        "git-connect-keys-select": true;
         "git-connect-location-item": true;
         "git-connect-location-other": true;
         "git-connect-location-select": true;
@@ -484,6 +486,7 @@ declare namespace DataCy {
         "git-connect-schedule-item": true;
         "git-connect-schedule-select": true;
         "git-disconnect-button": true;
+        "git-edit-button": true;
         "git-empty": true;
         "git-not-configured": true;
         "git-preview-button": true;
@@ -491,6 +494,7 @@ declare namespace DataCy {
         "git-preview-dialog": true;
         "git-preview-empty": true;
         "git-preview-error": true;
+        "git-preview-existing-keys": true;
         "git-preview-file": true;
         "git-preview-push-button": true;
         "git-preview-summary": true;
