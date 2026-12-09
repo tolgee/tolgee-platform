@@ -1,6 +1,6 @@
-import { confirmStandard, gcyAdvanced } from '../../common/shared';
-import { waitForGlobalLoading } from '../../common/loading';
+import { gcyAdvanced } from '../../common/shared';
 
+import { E2GitConnectDialog } from './E2GitConnectDialog';
 import { E2GitPreviewDialog } from './E2GitPreviewDialog';
 
 export class E2GitRepositoryCard {
@@ -119,9 +119,12 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  openEdit(): E2GitConnectDialog {
+    this.root.findDcy('git-edit-button').click();
+    return new E2GitConnectDialog();
+  }
+
   disconnect() {
-    this.root.findDcy('git-disconnect-button').click();
-    confirmStandard();
-    waitForGlobalLoading();
+    this.openEdit().disconnect();
   }
 }
