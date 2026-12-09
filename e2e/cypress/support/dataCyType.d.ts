@@ -454,6 +454,7 @@ declare namespace DataCy {
         "git-branch-status": true;
         "git-connect-advanced-toggle": true;
         "git-connect-another-button": true;
+        "git-connect-back": true;
         "git-connect-branch-item": true;
         "git-connect-branch-select": true;
         "git-connect-branches-error": true;
@@ -475,11 +476,14 @@ declare namespace DataCy {
         "git-connect-path-help": true;
         "git-connect-path-status": true;
         "git-connect-path-suggestion": true;
+        "git-connect-provider-installed": true;
+        "git-connect-provider-soon": true;
         "git-connect-repository-item": true;
         "git-connect-repository-select": true;
         "git-connect-save": true;
         "git-connect-schedule-item": true;
         "git-connect-schedule-select": true;
+        "git-connect-waiting": true;
         "git-disconnect-button": true;
         "git-edit-button": true;
         "git-empty": true;

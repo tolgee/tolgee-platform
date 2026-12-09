@@ -8,7 +8,7 @@ import {
   gitIntegrationStatesTestData,
   gitIntegrationTestData,
 } from '../../common/apiCalls/testData/testData';
-import { login, setProperty } from '../../common/apiCalls/common';
+import { login, setProperty, v2apiFetch } from '../../common/apiCalls/common';
 import { setFeature } from '../../common/features';
 import { E2GitView } from '../../compounds/git/E2GitView';
 
@@ -56,13 +56,20 @@ describe('Git integration', () => {
 
   it('offers the push rhythm when connecting', () => {
     view.visit(projectId);
-    view.openConnectAnotherDialog().shouldOfferSchedules(4);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
+      .shouldOfferSchedules(4);
   });
 
   it('connects the translation files it found', () => {
     view.visit(projectId);
     view.repositoryCard('tolgee/app').disconnect();
-    view.openConnectDialog().shouldHavePathStatus('FOUND').connect();
+    view
+      .openConnectDialog()
+      .selectRepository('tolgee/app')
+      .shouldHavePathStatus('FOUND')
+      .connect();
     view.repositoryCard('tolgee/app').shouldExist().shouldHaveBranch('main');
   });
 
@@ -70,6 +77,7 @@ describe('Git integration', () => {
     view.visit(projectId);
     view
       .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
       .shouldOfferLocation('i18n/en.json')
       .enterDifferentPath()
       .typePath('locales/')
@@ -94,6 +102,56 @@ describe('Git integration', () => {
       .shouldHavePathStatus('NEW')
       .connect();
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
+  it('starts connecting with the provider choice', () => {
+    view.visit(projectId);
+    const form = view
+      .openProviders()
+      .shouldOfferGitHubAsInstalled()
+      .shouldShowComingProviders(3)
+      .chooseGitHub();
+    form.shouldAskForRepositoryFirst().back();
+  });
+
+  it('shows the rest of the form once a repository is chosen', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .shouldAskForRepositoryFirst()
+      .selectRepository('tolgee/app')
+      .shouldHavePathStatus('FOUND');
+  });
+
+  it('finds a repository by typing', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .searchRepository('web', 'tolgee/web')
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('NEW');
+  });
+
+  it('connects the same repository again for other files', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
+      .shouldOfferLocation('i18n/en.json')
+      .enterDifferentPath()
+      .typePath('emails/')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.shouldHaveRepositoryCards('tolgee/app', 2);
+  });
+
+  it('says that an owner on GitHub has to approve the app', () => {
+    v2apiFetch(
+      `projects/${projectId}/git-integration/github/installation-request`,
+      { method: 'POST' }
+    );
+    view.visit(projectId);
+    view.openConnectAnotherDialog().shouldShowWaitingForOwner().back();
   });
 
   it('edits the rhythm of a repository', () => {
