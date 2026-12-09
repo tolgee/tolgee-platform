@@ -25,9 +25,8 @@ export const GitList = () => {
   const history = useHistory();
   const location = useLocation();
   const search = useUrlSearch();
-  const [connectOpen, setConnectOpen] = useState(
-    search[GIT_CONNECT_OPEN_PARAM] === '1'
-  );
+  const returnedFromGitHub = search[GIT_CONNECT_OPEN_PARAM] === '1';
+  const [connectOpen, setConnectOpen] = useState(returnedFromGitHub);
 
   const [loadedProjectId, setLoadedProjectId] = useState<number>();
   const loaded = loadedProjectId === project.id;
@@ -167,7 +166,12 @@ export const GitList = () => {
         </Box>
       )}
 
-      {connectOpen && <GitConnectDialog onClose={closeConnect} />}
+      {connectOpen && (
+        <GitConnectDialog
+          skipProviders={returnedFromGitHub}
+          onClose={closeConnect}
+        />
+      )}
     </Box>
   );
 };

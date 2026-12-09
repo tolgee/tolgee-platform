@@ -140,6 +140,7 @@ export type GitBranchModel = components['schemas']['GitBranchModel'];
 export type GitDTO = components['schemas']['GitDTO'];
 export type GitHubDTO = components['schemas']['GitHubDTO'];
 export type GitHubReturnRequest = components['schemas']['GitHubReturnRequest'];
+export type GitInstallationRequestModel = components['schemas']['GitInstallationRequestModel'];
 export type GitPathCheckModel = components['schemas']['GitPathCheckModel'];
 export type GitPathSuggestionModel = components['schemas']['GitPathSuggestionModel'];
 export type GitPreviewFileModel = components['schemas']['GitPreviewFileModel'];
