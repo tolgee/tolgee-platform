@@ -16,6 +16,30 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  shouldAskForRepositoryFirst() {
+    gcy('git-connect-repository-select').should('be.visible');
+    gcy('git-connect-branch-select').should('not.exist');
+    gcy('git-connect-save').should('be.disabled');
+    return this;
+  }
+
+  searchRepository(text: string, repository: string) {
+    gcy('git-connect-repository-select').find('input').clear().type(text);
+    gcy('git-connect-repository-item').should('have.length', 1);
+    gcyAdvanced({ value: 'git-connect-repository-item', repository }).click();
+    return this;
+  }
+
+  shouldShowWaitingForOwner() {
+    gcy('git-connect-waiting').should('be.visible');
+    return this;
+  }
+
+  back() {
+    gcy('git-connect-back').click();
+    gcy('git-connect-github-button').should('be.visible');
+  }
+
   shouldOfferLocation(path: string) {
     gcy('git-connect-location-select').click();
     gcyAdvanced({ value: 'git-connect-location-item', path }).should(

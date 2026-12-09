@@ -2,7 +2,9 @@
 
 export { default as ArrowDropDown } from './svg/arrow-drop-down.svg?react';
 export { default as ArrowRight } from './svg/arrow-right.svg?react';
+export { default as AzureDevOps } from './svg/azure-devops.svg?react';
 export { default as BackTranslation } from './svg/back-translation.svg?react';
+export { default as Bitbucket } from './svg/bitbucket.svg?react';
 export { default as Branch } from './svg/branch.svg?react';
 export { default as CameraSad } from './svg/camera-sad.svg?react';
 export { default as Celebration } from './svg/celebration.svg?react';
@@ -14,6 +16,7 @@ export { default as Dropzone } from './svg/dropzone.svg?react';
 export { default as Export } from './svg/export.svg?react';
 export { default as FilterLines2 } from './svg/filter-lines2.svg?react';
 export { default as GitHub } from './svg/github.svg?react';
+export { default as GitLab } from './svg/gitlab.svg?react';
 export { default as Google } from './svg/google.svg?react';
 export { default as Import } from './svg/import.svg?react';
 export { default as Integration } from './svg/integration.svg?react';

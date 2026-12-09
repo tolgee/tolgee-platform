@@ -8,8 +8,10 @@ export default defineConfig({
   caseSensitive: true,
   words: [
     'argstable',
+    'bitbucket',
     'Ccw',
     'CSF',
+    'gitlab',
     'hsl',
     'rgb',
     'sbdocs',

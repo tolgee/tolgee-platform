@@ -25,6 +25,13 @@ export const GitHubCallbackHandler = () => {
     method: 'post',
   });
 
+  const requestMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/github/installation-request',
+    method: 'post',
+    invalidatePrefix:
+      '/v2/projects/{projectId}/git-integration/github/installation-request',
+  });
+
   useEffect(() => {
     const projectId = Number(sessionStorage.getItem(GIT_CONNECT_PROJECT_KEY));
     if (!projectId) {
@@ -40,6 +47,7 @@ export const GitHubCallbackHandler = () => {
 
     if (typeof code !== 'string' || typeof state !== 'string') {
       if (search['setup_action'] === 'request') {
+        requestMutation.mutate({ path: { projectId } });
         messageService.success(
           <T
             keyName="git_github_install_requested"
