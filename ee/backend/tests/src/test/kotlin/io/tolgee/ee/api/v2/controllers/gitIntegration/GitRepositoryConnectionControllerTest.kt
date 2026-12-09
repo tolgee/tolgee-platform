@@ -75,6 +75,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   private val existing get() = testData.connection.self
   private val existingBranch get() = testData.branchMapping.self
   private val pushUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/push"
+  private val checkUrl = "git-repositories/pull-requests/check"
   private val headBranch get() = GitPushService.pushBranchName(testData.project.id, "main")
   private val previewUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/preview"
 
@@ -524,6 +525,19 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a check of the pull requests shows an approval without a push`() {
+    performProjectAuthPost(pushUrl, null).andIsOk
+    provider.approve(1)
+
+    performProjectAuthPost(checkUrl, null).andIsOk
+
+    performProjectAuthGet("git-repositories").andIsOk.andAssertThatJson {
+      node("_embedded.gitRepositoryConnections[0].branches[0].pullRequestState").isEqualTo("APPROVED")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a confirmed push replaces a person's commit`() {
     performProjectAuthPost(pushUrl, null).andIsOk
     val theirs = provider.commitByPerson("tolgee/app", headBranch, mapOf("notes.txt" to "mine"))
@@ -580,6 +594,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     loginAsUser(testData.translator)
     performAuthGet(projectUrl("git-repositories")).andIsForbidden
     performAuthPost(projectUrl(pushUrl), null).andIsForbidden
+    performAuthPost(projectUrl(checkUrl), null).andIsForbidden
     performAuthGet(projectUrl(previewUrl)).andIsForbidden
     performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
     performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
@@ -587,6 +602,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     loginAsUser(testData.pusher)
     performAuthGet(projectUrl("git-repositories")).andIsOk
     performAuthPost(projectUrl(pushUrl), null).andIsOk
+    performAuthPost(projectUrl(checkUrl), null).andIsOk
     performAuthGet(projectUrl(previewUrl)).andIsOk
     performAuthPost(projectUrl("git-repositories"), request()).andIsForbidden
     performAuthDelete(projectUrl("git-repositories/${existing.id}"), null).andIsForbidden
@@ -599,6 +615,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
     create().andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
     performProjectAuthPost(pushUrl, null).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
+    performProjectAuthPost(checkUrl, null).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
     performProjectAuthGet(previewUrl).andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
     performProjectAuthGet("git-repositories").andIsOk
     performProjectAuthDelete("git-repositories/${existing.id}").andIsOk

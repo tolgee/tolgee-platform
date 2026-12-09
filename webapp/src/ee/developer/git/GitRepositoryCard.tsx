@@ -61,6 +61,8 @@ type Props = {
   canManage: boolean;
   /** Without the feature a connection can only be disconnected. */
   canEdit: boolean;
+  /** The provider is being asked about the open pull requests of this repository. */
+  checking: boolean;
 };
 
 export const GitRepositoryCard = ({
@@ -68,6 +70,7 @@ export const GitRepositoryCard = ({
   canPush,
   canManage,
   canEdit,
+  checking,
 }: Props) => {
   const format = findGitFormat(data.format, data.structureDelimiter);
 
@@ -127,6 +130,7 @@ export const GitRepositoryCard = ({
           branch={branch}
           canPush={canPush}
           canManage={canManage}
+          checking={checking && isOpenState(branch.pullRequestState)}
         />
       ))}
     </StyledCard>
@@ -138,6 +142,7 @@ type BranchRowProps = {
   branch: BranchModel;
   canPush: boolean;
   canManage: boolean;
+  checking: boolean;
 };
 
 const BranchRow = ({
@@ -145,6 +150,7 @@ const BranchRow = ({
   branch,
   canPush,
   canManage,
+  checking,
 }: BranchRowProps) => {
   const project = useProject();
   const messaging = useMessage();
@@ -212,6 +218,7 @@ const BranchRow = ({
             status={status}
             repository={connection.repositoryFullName}
             changes={branch.pullRequestChanges}
+            checking={checking}
           />
         </Box>
         <GitBranchNote status={status} branch={branch} />
