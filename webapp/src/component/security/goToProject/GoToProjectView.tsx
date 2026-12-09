@@ -3,13 +3,15 @@ import { Redirect, useLocation } from 'react-router-dom';
 import { Alert } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
-import { LINKS } from 'tg.constants/links';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { DashboardPage } from 'tg.component/layout/DashboardPage';
 import { CompactView } from 'tg.component/layout/CompactView';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 
-import { goToProjectTarget } from 'tg.component/security/goToProject/goToProjectTarget';
+import {
+  createProjectTarget,
+  goToProjectTarget,
+} from 'tg.component/security/goToProject/goToProjectTarget';
 import { GoToProjectPicker } from 'tg.component/security/goToProject/GoToProjectPicker';
 
 const GoToProjectView: React.FC = () => {
@@ -52,7 +54,7 @@ const GoToProjectView: React.FC = () => {
   const firstProject = data._embedded?.projects?.[0];
 
   if (total === 0 || !firstProject) {
-    return <Redirect to={LINKS.PROJECT_ADD.build()} />;
+    return <Redirect to={createProjectTarget(search)} />;
   }
 
   if (total === 1) {

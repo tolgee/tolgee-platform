@@ -15,15 +15,24 @@ export function projectSection(raw: string | null): string | undefined {
   return segments.join('/');
 }
 
-export function goToProjectTarget(projectId: number, search: string): string {
+function withForwardedParams(path: string, search: string): string {
   const params = new URLSearchParams(search);
-  const section = projectSection(params.get(SECTION_PARAM));
   params.delete(SECTION_PARAM);
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
 
+export function goToProjectTarget(projectId: number, search: string): string {
+  const section = projectSection(
+    new URLSearchParams(search).get(SECTION_PARAM)
+  );
   const projectPath = LINKS.PROJECT.build({
     [PARAMS.PROJECT_ID]: projectId,
   });
   const path = section ? `${projectPath}/${section}` : projectPath;
-  const query = params.toString();
-  return query ? `${path}?${query}` : path;
+  return withForwardedParams(path, search);
+}
+
+export function createProjectTarget(search: string): string {
+  return withForwardedParams(LINKS.PROJECT_ADD.build(), search);
 }

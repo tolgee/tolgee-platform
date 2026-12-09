@@ -103,6 +103,13 @@ describe('GoToProjectView', () => {
     expect(redirectTarget()).toBe('/projects/add');
   });
 
+  it('keeps tracking tags on the create project redirect', () => {
+    search = '?path=import&utm_source=newsletter';
+    countQuery = { data: projectsPage([]), isLoading: false };
+    render();
+    expect(redirectTarget()).toBe('/projects/add?utm_source=newsletter');
+  });
+
   it('opens the section of the only project', () => {
     search = '?path=import';
     countQuery = { data: projectsPage([{ id: 7, name: 'Demo' }]) };

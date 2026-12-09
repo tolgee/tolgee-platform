@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, Button, styled, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  styled,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { useDebounce } from 'use-debounce';
 
@@ -128,15 +135,39 @@ export const GoToProjectPicker: React.FC<Props> = ({ search }) => {
                 </StyledRow>
               ))}
             </Box>
-            {loadedPages && projects.length === 0 && (
-              <Typography
-                data-cy="go-to-project-empty"
-                color="text.secondary"
-                mt={2}
+            {projectsLoadable.isError && (
+              <Alert
+                severity="error"
+                data-cy="go-to-project-list-error"
+                sx={{ mt: 2 }}
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    data-cy="go-to-project-retry"
+                    onClick={() => projectsLoadable.refetch()}
+                  >
+                    <T keyName="global_retry_button" />
+                  </Button>
+                }
               >
-                <T keyName="global_nothing_found" />
-              </Typography>
+                <T
+                  keyName="go_to_project_error"
+                  defaultValue="Could not load your projects."
+                />
+              </Alert>
             )}
+            {!projectsLoadable.isError &&
+              loadedPages &&
+              projects.length === 0 && (
+                <Typography
+                  data-cy="go-to-project-empty"
+                  color="text.secondary"
+                  mt={2}
+                >
+                  <T keyName="global_nothing_found" />
+                </Typography>
+              )}
             {projectsLoadable.hasNextPage && (
               <Box display="flex" justifyContent="center" mt={1}>
                 <Button

@@ -6,6 +6,7 @@ import { GoToProjectPicker } from 'tg.component/security/goToProject/GoToProject
 let pickerQuery: Record<string, unknown> = {};
 const queryCalls: { query: { params: { search?: string } } }[] = [];
 const fetchNextPage = vi.fn();
+const refetch = vi.fn();
 
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
@@ -22,7 +23,7 @@ vi.mock('use-debounce', () => ({
 vi.mock('tg.service/http/useQueryApi', () => ({
   useApiInfiniteQuery: (props: { query: { params: { search?: string } } }) => {
     queryCalls.push(props);
-    return { fetchNextPage, ...pickerQuery };
+    return { fetchNextPage, refetch, ...pickerQuery };
   },
 }));
 
@@ -96,6 +97,7 @@ describe('GoToProjectPicker', () => {
   beforeEach(() => {
     queryCalls.length = 0;
     fetchNextPage.mockClear();
+    refetch.mockClear();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -189,5 +191,34 @@ describe('GoToProjectPicker', () => {
         .click();
     });
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error with a retry when the list fails to load', () => {
+    pickerQuery = { data: undefined, isError: true };
+    render();
+    expect(
+      document.querySelector('[data-cy="go-to-project-list-error"]')
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-cy="go-to-project-empty"]')
+    ).toBeNull();
+    act(() => {
+      document
+        .querySelector<HTMLButtonElement>('[data-cy="go-to-project-retry"]')!
+        .click();
+    });
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the loaded rows when a later request fails', () => {
+    pickerQuery = {
+      data: { pages: [page([{ id: 4, name: 'Website', org: 'Acme' }])] },
+      isError: true,
+    };
+    render();
+    expect(rows()).toHaveLength(1);
+    expect(
+      document.querySelector('[data-cy="go-to-project-list-error"]')
+    ).not.toBeNull();
   });
 });
