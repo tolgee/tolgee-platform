@@ -51,4 +51,10 @@ class NotificationsProperties {
 
   @DocProperty(description = "How often the summary email check runs.")
   var summaryCheckIntervalInMs: Long = 60_000
+
+  @DocProperty(description = "Whether the daily cleanup of old notification data runs on this instance.")
+  var cleanupEnabled: Boolean = true
+
+  @DocProperty(description = "How often the cleanup of old notification data runs.")
+  var cleanupIntervalInMs: Long = 24 * 60 * 60 * 1000L
 }
