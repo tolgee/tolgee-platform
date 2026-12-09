@@ -142,11 +142,11 @@ enum class ActivityType(
   QA_ISSUE_UNIGNORE,
   GIT_REPOSITORY_CONNECT,
   GIT_REPOSITORY_DISCONNECT,
-  GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class, saveWithoutModification = true),
+  GIT_REPOSITORY_EDIT,
+  GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class),
   ;
 
   companion object {
     val hiddenWithoutChanges = entries.filter { it.hideWithoutChanges }
   }
-  GIT_PULL_REQUEST_MERGED(paramsProvider = GitPullRequestMergedParamsProvider::class),
 }

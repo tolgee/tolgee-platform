@@ -1,6 +1,7 @@
 package io.tolgee.ee.api.v2.hateoas.assemblers
 
 import io.tolgee.ee.api.v2.controllers.gitIntegration.GitRepositoryConnectionController
+import io.tolgee.ee.service.gitIntegration.GitTranslationFilesService
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.gitIntegration.GitBranchMapping
@@ -9,8 +10,9 @@ import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSuppor
 import org.springframework.stereotype.Component
 
 @Component
-class GitRepositoryConnectionModelAssembler :
-  RepresentationModelAssemblerSupport<GitRepositoryConnection, GitRepositoryConnectionModel>(
+class GitRepositoryConnectionModelAssembler(
+  private val translationFilesService: GitTranslationFilesService,
+) : RepresentationModelAssemblerSupport<GitRepositoryConnection, GitRepositoryConnectionModel>(
     GitRepositoryConnectionController::class.java,
     GitRepositoryConnectionModel::class.java,
   ) {
@@ -18,10 +20,17 @@ class GitRepositoryConnectionModelAssembler :
     return GitRepositoryConnectionModel(
       id = entity.id,
       provider = entity.provider,
+      repositoryId = entity.repositoryId,
       repositoryFullName = entity.repositoryFullName,
       format = entity.format,
       structureDelimiter = entity.structureDelimiter,
       fileStructureTemplate = entity.fileStructureTemplate,
+      path = translationFilesService.pathOf(entity),
+      languages = entity.languages,
+      filterState = entity.filterState.orEmpty(),
+      filterTagIn = entity.filterTagIn.orEmpty(),
+      filterTagNotIn = entity.filterTagNotIn.orEmpty(),
+      pushKeys = entity.pushKeys,
       commitMessage = entity.commitMessage,
       pushSchedule = entity.pushSchedule,
       branches = entity.branches.sortedBy { it.id }.map { toBranchModel(it) },

@@ -18,6 +18,7 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.model.Project
@@ -512,8 +513,123 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `connecting and disconnecting are written to the activity`() {
+  fun `shows the files of a connection the way they are entered`() {
+    performProjectAuthGet("git-repositories").andIsOk.andAssertThatJson {
+      node("_embedded.gitRepositoryConnections[0]") {
+        node("path").isEqualTo("i18n/en.json")
+        node("languages").isNull()
+        node("filterState").isArray.containsExactly("TRANSLATED", "REVIEWED")
+        node("pushKeys").isEqualTo("ALL")
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connects with languages, states, tags and existing keys only`() {
+    val settings =
+      mapOf(
+        "languages" to listOf("cs"),
+        "filterState" to listOf("REVIEWED"),
+        "filterTagIn" to listOf("release-*"),
+        "filterTagNotIn" to listOf("draft"),
+        "pushKeys" to "EXISTING",
+      )
+
+    performProjectAuthPost("git-repositories", request(repositoryId = webRepositoryId) + settings)
+      .andIsOk
+      .andAssertThatJson {
+        node("languages").isArray.containsExactly("cs")
+        node("filterState").isArray.containsExactly("REVIEWED")
+        node("filterTagIn").isArray.containsExactly("release-*")
+        node("filterTagNotIn").isArray.containsExactly("draft")
+        node("pushKeys").isEqualTo("EXISTING")
+      }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an edit changes the settings and waits for the next push`() {
+    val edit = request(path = "locales/") + mapOf("pushSchedule" to "HOURLY", "languages" to listOf("en"))
+
+    update(edit).andIsOk.andAssertThatJson {
+      node("fileStructureTemplate").isEqualTo("locales/{languageTag}.json")
+      node("path").isEqualTo("locales/en.json")
+      node("pushSchedule").isEqualTo("HOURLY")
+      node("languages").isArray.containsExactly("en")
+      node("commitMessage").isEqualTo("chore: translations")
+      node("branches[0].hasPendingChanges").isEqualTo(true)
+      node("branches[0].nextPushAt").isNumber
+    }
+    provider.pushedCommits.assert.isEmpty()
+    executeInNewTransaction(platformTransactionManager) {
+      val stored = connectionRepository.findById(existing.id).get()
+      stored.fileStructureTemplate.assert.isEqualTo("locales/{languageTag}.json")
+      stored.languages.assert.containsExactly("en")
+      stored.pushSchedule.assert.isEqualTo(GitPushSchedule.HOURLY)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an edit that changes no pushed file does not count as a change`() {
+    var id = 0L
+    create(repositoryId = webRepositoryId).andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ id = it.toLong() })
+      node("branches[0].nextPushAt").isNumber
+    }
+    val sameFiles = request() + mapOf("pushSchedule" to "MANUAL", "commitMessage" to "i18n: new")
+
+    performProjectAuthPut("git-repositories/$id", sameFiles).andIsOk.andAssertThatJson {
+      node("pushSchedule").isEqualTo("MANUAL")
+      node("commitMessage").isEqualTo("i18n: new")
+      node("branches[0].hasPendingChanges").isEqualTo(false)
+      node("branches[0].nextPushAt").isNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an edit keeps the repository and the branch`() {
+    update(request(repositoryId = webRepositoryId, gitBranch = "develop")).andIsOk.andAssertThatJson {
+      node("repositoryFullName").isEqualTo("tolgee/app")
+      node("branches[0].gitBranch").isEqualTo("main")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an edit with settings that cannot be used is refused`() {
+    update(request(path = "i18n/all.json")).andIsBadRequest.andHasErrorMessage(Message.GIT_FILE_PATH_INVALID)
+    update(request(format = "ANDROID_XML")).andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
+    update(request() + mapOf("languages" to listOf("de")))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.LANGUAGE_NOT_FROM_PROJECT)
+    update(request() + mapOf("filterState" to emptyList<String>())).andIsBadRequest
+    connectionRepository
+      .findById(existing.id)
+      .get()
+      .fileStructureTemplate.assert
+      .isEqualTo("i18n/{languageTag}.json")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an unknown connection cannot be edited`() {
+    performProjectAuthPut("git-repositories/999999", request()).andIsNotFound
+  }
+
+  @Test
+  fun `editing needs the manage permission`() {
+    loginAsUser(testData.pusher)
+    performAuthPut(projectUrl("git-repositories/${existing.id}"), request()).andIsForbidden
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connecting, editing and disconnecting are written to the activity`() {
     create(gitBranch = "develop").andIsOk
+    update(request()).andIsOk
     performProjectAuthDelete("git-repositories/${existing.id}").andIsOk
 
     val types =
@@ -525,7 +641,11 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
           ).setParameter("projectId", testData.project.id)
           .resultList
       }
-    types.assert.contains(ActivityType.GIT_REPOSITORY_CONNECT, ActivityType.GIT_REPOSITORY_DISCONNECT)
+    types.assert.contains(
+      ActivityType.GIT_REPOSITORY_CONNECT,
+      ActivityType.GIT_REPOSITORY_EDIT,
+      ActivityType.GIT_REPOSITORY_DISCONNECT,
+    )
   }
 
   private fun create(
@@ -534,6 +654,8 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     path: String = "locales/{languageTag}.json",
     format: String = "JSON",
   ): ResultActions = performProjectAuthPost("git-repositories", request(repositoryId, gitBranch, path, format))
+
+  private fun update(body: Map<String, Any>) = performProjectAuthPut("git-repositories/${existing.id}", body)
 
   private fun request(
     repositoryId: Long = appRepositoryId,
