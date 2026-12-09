@@ -1,5 +1,10 @@
-import { gcy, visitProjectDeveloperGit } from '../../common/shared';
+import {
+  gcy,
+  gcyAdvanced,
+  visitProjectDeveloperGit,
+} from '../../common/shared';
 import { E2GitConnectDialog } from './E2GitConnectDialog';
+import { E2GitProviderStep } from './E2GitProviderStep';
 import { E2GitRepositoryCard } from './E2GitRepositoryCard';
 
 export class E2GitView {
@@ -16,14 +21,25 @@ export class E2GitView {
     return new E2GitRepositoryCard(name);
   }
 
-  openConnectAnotherDialog(): E2GitConnectDialog {
+  openProviders(): E2GitProviderStep {
     gcy('git-connect-another-button').click();
-    return new E2GitConnectDialog();
+    return new E2GitProviderStep();
+  }
+
+  openConnectAnotherDialog(): E2GitConnectDialog {
+    return this.openProviders().chooseGitHub();
   }
 
   openConnectDialog(): E2GitConnectDialog {
     gcy('git-connect-button').click();
-    return new E2GitConnectDialog();
+    return new E2GitProviderStep().chooseGitHub();
+  }
+
+  shouldHaveRepositoryCards(name: string, count: number) {
+    gcyAdvanced({ value: 'git-repository-card', name }).should(
+      'have.length',
+      count
+    );
   }
 
   shouldOfferAnotherRepository() {

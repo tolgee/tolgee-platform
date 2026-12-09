@@ -676,6 +676,11 @@ export interface paths {
   "/v2/projects/{projectId}/git-integration/github/install-url": {
     get: operations["getGitHubInstallUrl"];
   };
+  "/v2/projects/{projectId}/git-integration/github/installation-request": {
+    get: operations["getGitHubInstallationRequest"];
+    /** Called after GitHub returns from a member's request. The organization then shows that it waits. */
+    post: operations["storeGitHubInstallationRequest"];
+  };
   "/v2/projects/{projectId}/git-integration/github/repositories": {
     get: operations["listGitHubRepositories"];
   };
@@ -3742,7 +3747,7 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_branch_already_connected";
+        | "git_files_already_connected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4282,7 +4287,7 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_branch_already_connected";
+        | "git_files_already_connected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -4326,6 +4331,10 @@ export interface components {
     GitHubReturnRequest: {
       code: string;
       state: string;
+    };
+    GitInstallationRequestModel: {
+      /** @description True for 7 days after the request, or until repositories of a new GitHub account show up */
+      waiting: boolean;
     };
     GitPathCheckModel: {
       /**
@@ -8570,7 +8579,7 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_branch_already_connected";
+        | "git_files_already_connected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -20281,6 +20290,97 @@ export interface operations {
           "application/json": components["schemas"]["GitUrlModel"];
         };
       };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGitHubInstallationRequest: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitInstallationRequestModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Called after GitHub returns from a member's request. The organization then shows that it waits. */
+  storeGitHubInstallationRequest: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
       /** Bad Request */
       400: {
         content: {
