@@ -161,6 +161,18 @@ export const GitPreviewDialog = ({
             <GitFileDiff key={diff.file.path} diff={diff} />
           ))}
         </Box>
+        {preview && connection.pushKeys === 'EXISTING' && (
+          <Box
+            mt={diffs.length > 0 ? 2 : 1}
+            color="text.secondary"
+            data-cy="git-preview-existing-keys"
+          >
+            <T
+              keyName="git_preview_existing_keys"
+              defaultValue="Only keys that are already in the repository files are updated."
+            />
+          </Box>
+        )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} data-cy="git-preview-close-button">

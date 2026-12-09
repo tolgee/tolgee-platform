@@ -96,6 +96,32 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
   });
 
+  it('edits the rhythm of a repository', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card
+      .openEdit()
+      .shouldLockRepositoryAndBranch()
+      .shouldHavePath('i18n/en.json')
+      .selectSchedule('HOURLY')
+      .connect();
+    card.shouldHaveSchedule('HOURLY');
+  });
+
+  it('edits the path of a repository', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().typePath('locales/').shouldHavePathStatus('NEW').connect();
+    card.openEdit().shouldHavePath('locales/en.json');
+  });
+
+  it('says in the preview that only existing keys are pushed', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().pushOnlyExistingKeys().connect();
+    card.openPreview().shouldSayOnlyExistingKeys();
+  });
+
   it('shows the rhythm on the card', () => {
     view.visit(projectId);
     view.repositoryCard('tolgee/app').shouldHaveSchedule('MANUAL');

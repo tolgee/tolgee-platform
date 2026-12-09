@@ -136,6 +136,7 @@ export const GitList = () => {
             data={connection}
             canPush={canPush && isEnabled}
             canManage={canManage}
+            canEdit={canConnect}
           />
         ))}
       </Box>

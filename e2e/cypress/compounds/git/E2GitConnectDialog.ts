@@ -1,4 +1,4 @@
-import { gcy, gcyAdvanced } from '../../common/shared';
+import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
 type PathStatus = 'FOUND' | 'NEW' | 'NO_LANGUAGE';
@@ -63,8 +63,35 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  selectSchedule(schedule: 'QUIET' | 'HOURLY' | 'DAILY' | 'MANUAL') {
+    gcy('git-connect-schedule-select').click();
+    gcyAdvanced({ value: 'git-connect-schedule-item', schedule }).click();
+    return this;
+  }
+
+  pushOnlyExistingKeys() {
+    gcy('git-connect-advanced-toggle').click();
+    gcy('git-connect-keys-select').click();
+    gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).click();
+    return this;
+  }
+
+  shouldLockRepositoryAndBranch() {
+    gcy('git-connect-repository-select').find('input').should('be.disabled');
+    gcy('git-connect-branch-select').find('input').should('be.disabled');
+    return this;
+  }
+
+  /** Connects the repository, or saves the edited one. */
   connect() {
     gcy('git-connect-save').should('not.be.disabled').click();
+    waitForGlobalLoading();
+    gcy('git-connect-dialog').should('not.exist');
+  }
+
+  disconnect() {
+    gcy('git-disconnect-button').click();
+    confirmStandard();
     waitForGlobalLoading();
     gcy('git-connect-dialog').should('not.exist');
   }
