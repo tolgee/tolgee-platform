@@ -1,11 +1,7 @@
-import { Chip, styled, Tooltip } from '@mui/material';
+import { Box, Tooltip } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 
-const StyledChip = styled(Chip)`
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas,
-    Liberation Mono, monospace;
-`;
+import { MonospaceChip } from 'tg.component/common/chips/MonospaceChip';
 
 type Props = {
   name: string;
@@ -16,7 +12,9 @@ export const GitBranchChip = ({ name }: Props) => {
 
   return (
     <Tooltip title={t('git_branch_tooltip', 'Git branch')}>
-      <StyledChip variant="outlined" size="small" label={name} />
+      <Box display="inline-flex">
+        <MonospaceChip>{name}</MonospaceChip>
+      </Box>
     </Tooltip>
   );
 };
