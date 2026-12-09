@@ -81,6 +81,13 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  shouldOfferKeysFilter() {
+    gcy('git-connect-advanced-toggle').click();
+    gcy('git-connect-keys-filter').findDcy('keys-filter-select').click();
+    gcyAdvanced({ value: 'submenu-item', id: 'tags' }).should('be.visible');
+    return this;
+  }
+
   shouldNotOfferExistingKeys() {
     gcy('git-connect-keys-select').click();
     gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).should(
