@@ -570,6 +570,20 @@ export const actionsConfiguration: Partial<
       GitRepositoryConnection: [],
     },
   },
+  GIT_REPOSITORY_EDIT: {
+    label(params) {
+      return (
+        <T
+          keyName="activity_git_repository_edit"
+          defaultValue="Edited Git repository"
+          params={params}
+        />
+      );
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
   GIT_REPOSITORY_DISCONNECT: {
     label(params) {
       return (
