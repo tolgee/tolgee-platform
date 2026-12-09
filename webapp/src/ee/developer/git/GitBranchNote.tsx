@@ -92,6 +92,17 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     );
   }
 
+  if (status === 'never' && branch.nextPushAt) {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_first_push_soon"
+          defaultValue="PR opens within a minute."
+        />
+      </StyledNote>
+    );
+  }
+
   if (status === 'waiting' && nextPush) {
     return (
       <StyledNote>
