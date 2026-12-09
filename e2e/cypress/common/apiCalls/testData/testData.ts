@@ -86,6 +86,8 @@ export const patsTestData = generateTestDataObject('pat');
 
 export const oauth2ConsentTestData = generateTestDataObject('oauth2-consent');
 
+export const goToProjectTestData = generateTestDataObject('go-to-project');
+
 export const languagePermissionsData = generateTestDataObject(
   'language-permissions'
 );
