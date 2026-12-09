@@ -41,6 +41,12 @@ data class GitComparison(
   val changedPaths: List<String>?,
 )
 
+data class GitFileList(
+  val paths: List<String>,
+  /** The provider cut the list, so files are missing from it. */
+  val truncated: Boolean,
+)
+
 /**
  * A failure at the Git provider that the user can act on. The detail is shown to users, so it
  * must never carry a token or a secret.
@@ -142,6 +148,12 @@ interface GitProviderInterface {
     base: String,
     head: String,
   ): GitComparison
+
+  /** Every file of the commit, in all folders. */
+  fun listFiles(
+    repo: GitRepositoryRef,
+    commit: String,
+  ): GitFileList
 
   fun deleteBranchIfExists(
     repo: GitRepositoryRef,
