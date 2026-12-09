@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   IconButton,
   MenuItem,
@@ -38,6 +38,7 @@ type Props = {
   onKeyDown: (e: React.KeyboardEvent) => void;
   onSubmit: () => void;
   submitDisabled: boolean;
+  autoFocus?: boolean;
 };
 
 export const CommentInput = ({
@@ -47,6 +48,7 @@ export const CommentInput = ({
   onKeyDown,
   onSubmit,
   submitDisabled,
+  autoFocus,
 }: Props) => {
   const project = useProject();
   const getUserName = useUserName();
@@ -54,7 +56,14 @@ export const CommentInput = ({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(0);
   const [highlighted, setHighlighted] = useState(0);
+  const listId = useId();
   const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (autoFocus) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus]);
 
   const query = MENTION_QUERY.exec(value.slice(0, caret))?.[1];
   const searching = query !== undefined && !dismissed;
@@ -91,6 +100,13 @@ export const CommentInput = ({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) {
+      return;
+    }
+    if (
+      e.key === 'Enter' &&
+      (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)
+    ) {
+      onKeyDown(e);
       return;
     }
     if (pending && e.key === 'Enter') {
@@ -145,6 +161,10 @@ export const CommentInput = ({
         inputProps={{
           'aria-autocomplete': 'list',
           'aria-expanded': open,
+          'aria-controls': open ? listId : undefined,
+          'aria-activedescendant': open
+            ? `${listId}-${Math.min(highlighted, users.length - 1)}`
+            : undefined,
         }}
         InputProps={{
           sx: {
@@ -171,10 +191,18 @@ export const CommentInput = ({
         sx={{ zIndex: (theme) => theme.zIndex.modal }}
       >
         <Paper elevation={4}>
-          <MenuList dense data-cy="comment-mention-options">
+          <MenuList
+            dense
+            id={listId}
+            role="listbox"
+            data-cy="comment-mention-options"
+          >
             {users.map((user, i) => (
               <MenuItem
                 key={user.id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === Math.min(highlighted, users.length - 1)}
                 selected={i === Math.min(highlighted, users.length - 1)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => select(user)}

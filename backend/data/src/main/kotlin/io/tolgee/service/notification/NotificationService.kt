@@ -1,14 +1,20 @@
 package io.tolgee.service.notification
 
+import io.tolgee.batch.BatchJobService
+import io.tolgee.batch.data.BatchJobType
+import io.tolgee.batch.request.NotificationEmailRequest
+import io.tolgee.batch.request.NotificationEmailTarget
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.dtos.response.CursorValue
 import io.tolgee.events.OnNotificationsChangedForUser
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.repository.notification.NotificationRepository
 import jakarta.transaction.Transactional
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
@@ -22,6 +28,8 @@ class NotificationService(
   private val applicationEventPublisher: ApplicationEventPublisher,
   private val emailNotificationsService: EmailNotificationsService,
   private val notificationSettingsService: NotificationSettingsService,
+  @Lazy
+  private val batchJobService: BatchJobService,
 ) {
   fun getNotifications(
     userId: Long,
@@ -62,18 +70,33 @@ class NotificationService(
     if (notification.type.group == NotificationTypeGroup.TASKS && notification.linkedTask == null) {
       throw IllegalArgumentException("Task notification must have a linked task")
     }
+    require(notification.linkedComment == null) { "Use notifyAboutComment" }
+    require(notification.type !in NotificationType.WORK_TYPES) { "Work notifications are written by their run" }
     if (isEnabled(notification, NotificationChannel.EMAIL)) {
       emailNotificationsService.sendEmailNotification(notification)
     }
-    if (isEnabled(notification, NotificationChannel.IN_APP)) {
-      notificationRepository.save(notification)
-      applicationEventPublisher.publishEvent(
-        OnNotificationsChangedForUser(
-          notification.user.id,
-          notification,
-        ),
-      )
-    }
+    saveIfInAppEnabled(notification)
+  }
+
+  @Transactional
+  fun notifyAboutComment(notifications: List<Notification>) {
+    val emailTargets =
+      notifications
+        .filter { isEnabled(it, NotificationChannel.EMAIL) }
+        .map { NotificationEmailTarget(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
+    notifications.forEach { saveIfInAppEnabled(it) }
+    if (emailTargets.isEmpty()) return
+    batchJobService.startJob(
+      request = NotificationEmailRequest(emailTargets),
+      type = BatchJobType.NOTIFICATION_EMAIL,
+      isHidden = true,
+    )
+  }
+
+  private fun saveIfInAppEnabled(notification: Notification) {
+    if (!isEnabled(notification, NotificationChannel.IN_APP)) return
+    notificationRepository.save(notification)
+    applicationEventPublisher.publishEvent(OnNotificationsChangedForUser(notification.user.id, notification))
   }
 
   private fun isEnabled(

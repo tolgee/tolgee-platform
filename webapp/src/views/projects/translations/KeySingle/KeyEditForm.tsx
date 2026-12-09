@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Box, Button, styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { useHistory } from 'react-router-dom';
@@ -22,6 +23,7 @@ import { NamespaceSelector } from 'tg.component/NamespaceSelector/NamespaceSelec
 import { useUrlSearch } from 'tg.hooks/useUrlSearch';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
 import { FloatingToolsPanel } from '../ToolsPanel/FloatingToolsPanel';
+import { openToolsPanel } from 'tg.views/projects/translations/ToolsPanel/useOpenPanels';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -64,7 +66,7 @@ const StyledActions = styled('div')`
 `;
 
 export const KeyEditForm: React.FC<React.PropsWithChildren<unknown>> = () => {
-  const { addTag, removeTag, updateKey } = useTranslationsActions();
+  const { addTag, removeTag, updateKey, setEdit } = useTranslationsActions();
   const { t } = useTranslate();
   const project = useProject();
   const satisfiesPermissionWithBranching =
@@ -84,6 +86,26 @@ export const KeyEditForm: React.FC<React.PropsWithChildren<unknown>> = () => {
   );
 
   const urlId = useUrlSearch().id as string | undefined;
+  const [commentsLanguage, setCommentsLanguage] = useUrlSearchState(
+    'comments',
+    { history: false }
+  );
+
+  useEffect(() => {
+    if (!keyData || typeof commentsLanguage !== 'string') {
+      return;
+    }
+    if (urlId !== undefined && String(keyData.keyId) !== urlId) {
+      return;
+    }
+    setEdit({
+      keyId: keyData.keyId,
+      language: commentsLanguage,
+      mode: 'comments',
+    });
+    openToolsPanel('comments');
+    setCommentsLanguage(undefined);
+  }, [keyData?.keyId, commentsLanguage]);
   const [_urlKey, setUrlKey] = useUrlSearchState('key');
   const [_urlNamespace, setUrlNamespace] = useUrlSearchState('ns');
 

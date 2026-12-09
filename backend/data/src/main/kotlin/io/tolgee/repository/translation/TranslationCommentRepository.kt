@@ -25,6 +25,28 @@ interface TranslationCommentRepository : JpaRepository<TranslationComment, Long>
   @Query(
     """
     select tc from TranslationComment tc
+    join fetch tc.translation t
+    join fetch t.key k
+    left join fetch k.namespace
+    left join fetch k.branch
+    join fetch k.project
+    join fetch t.language
+    where tc.id in :ids
+    """,
+  )
+  fun findAllForNotifications(ids: Collection<Long>): List<TranslationComment>
+
+  @Query(
+    "select tc.author.id, tc.text from TranslationComment tc where tc.translation.id = :translationId and tc.id <> :exceptId",
+  )
+  fun findAuthorsAndTexts(
+    translationId: Long,
+    exceptId: Long,
+  ): List<Array<Any>>
+
+  @Query(
+    """
+    select tc from TranslationComment tc
     join tc.translation t
     join t.key k
     where k.project.id = :projectId

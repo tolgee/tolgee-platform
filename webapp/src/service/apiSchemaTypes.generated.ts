@@ -195,6 +195,7 @@ export type LanguageModel = components['schemas']['LanguageModel'];
 export type LanguageQaConfigModel = components['schemas']['LanguageQaConfigModel'];
 export type LanguageRequest = components['schemas']['LanguageRequest'];
 export type LanguageStatsModel = components['schemas']['LanguageStatsModel'];
+export type LinkedCommentModel = components['schemas']['LinkedCommentModel'];
 export type LlmProviderModel = components['schemas']['LlmProviderModel'];
 export type LlmProviderRequest = components['schemas']['LlmProviderRequest'];
 export type LlmProviderSimpleModel = components['schemas']['LlmProviderSimpleModel'];

@@ -736,6 +736,9 @@ declare namespace DataCy {
         "namespaces-selector": true;
         "navigation-item": true;
         "notifications-button": true;
+        "notifications-comment-item": true;
+        "notifications-comment-key": true;
+        "notifications-comment-preview": true;
         "notifications-count": true;
         "notifications-empty-message": true;
         "notifications-list": true;

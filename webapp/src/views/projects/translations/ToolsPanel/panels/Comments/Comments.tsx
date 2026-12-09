@@ -6,6 +6,7 @@ import { LoadingSkeletonFadingIn } from 'tg.component/LoadingSkeleton';
 import { StickyDateSeparator } from 'tg.views/projects/translations/ToolsPanel/common/StickyDateSeparator';
 import { useUser } from 'tg.globalContext/helpers';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
 
 import { Comment } from './Comment';
 import { CommentInput } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/CommentInput';
@@ -53,6 +54,12 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
     satisfiesPermission('translation-comments.set-state') || isAssignedToTask;
 
   const keyId = keyData.keyId;
+  const openedForComments = useTranslationsSelector(
+    (c) =>
+      c.cursor?.mode === 'comments' &&
+      c.cursor.keyId === keyId &&
+      c.cursor.language === language.tag
+  );
 
   const {
     commentsList,
@@ -146,6 +153,7 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
           onKeyDown={handleKeyDown}
           onSubmit={handleAddComment}
           submitDisabled={isAddingComment}
+          autoFocus={openedForComments}
         />
       )}
     </StyledContainer>
