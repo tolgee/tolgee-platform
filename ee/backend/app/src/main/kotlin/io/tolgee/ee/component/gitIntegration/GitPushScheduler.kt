@@ -52,19 +52,21 @@ class GitPushScheduler(
 
   fun run() {
     reporting("Could not look for due Git pushes") {
-      schedulingService.findDueIds().forEach { id -> executor.execute { pushDue(id) } }
+      schedulingService.findDueIds(freeSlots()).forEach { id -> executor.execute { pushDue(id) } }
     }
     reporting("Could not look for due checks of Git pull requests") {
-      schedulingService.findDueCheckIds().forEach { id -> executor.execute { checkDue(id) } }
+      // A check is due for every open pull request, again and again. Left half of the room, a
+      // backlog of checks never keeps a due push out of the queue.
+      schedulingService.findDueCheckIds(freeSlots() / 2).forEach { id -> executor.execute { checkDue(id) } }
     }
   }
 
-  /** Looks at the open pull request of one branch, unless the branch is being pushed right now. */
+  /** What is due beyond this waits for the next pass: a full queue rejects the task. */
+  private fun freeSlots() = executor.threadPoolExecutor.queue.remainingCapacity()
+
   fun checkDue(branchMappingId: Long) {
     reporting("Check of the pull request of branch mapping $branchMappingId failed") {
-      lockingProvider.tryWithLocking(GitPushService.lockName(branchMappingId), Duration.ZERO) {
-        checkUnderLock(branchMappingId)
-      }
+      ifBranchIsFree(branchMappingId) { checkUnderLock(branchMappingId) }
     }
   }
 
@@ -83,12 +85,20 @@ class GitPushScheduler(
    */
   fun pushDue(branchMappingId: Long) {
     reporting("Git push of branch mapping $branchMappingId failed") {
-      // No lease: a lock that expires under a long push lets a second push move the branch,
-      // and the first one then puts older files back.
-      lockingProvider.tryWithLocking(GitPushService.lockName(branchMappingId), Duration.ZERO) {
-        pushUnderLock(branchMappingId)
-      }
+      ifBranchIsFree(branchMappingId) { pushUnderLock(branchMappingId) }
     }
+  }
+
+  /**
+   * Does nothing when the branch is being pushed or checked right now. No lease: a lock that
+   * expires under a long push lets a second push move the branch, and the first one then puts
+   * older files back.
+   */
+  private fun ifBranchIsFree(
+    branchMappingId: Long,
+    block: () -> Unit,
+  ) {
+    lockingProvider.tryWithLocking(GitPushService.lockName(branchMappingId), waitTime = Duration.ZERO, block)
   }
 
   private fun pushUnderLock(branchMappingId: Long) {
