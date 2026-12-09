@@ -143,6 +143,7 @@ export type GitPreviewFileModel = components['schemas']['GitPreviewFileModel'];
 export type GitPushPreviewModel = components['schemas']['GitPushPreviewModel'];
 export type GitRepositoryConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 export type GitRepositoryConnectionRequest = components['schemas']['GitRepositoryConnectionRequest'];
+export type GitRepositoryConnectionSettingsRequest = components['schemas']['GitRepositoryConnectionSettingsRequest'];
 export type GitTranslationFilesModel = components['schemas']['GitTranslationFilesModel'];
 export type GitTranslationFilesPlaceModel = components['schemas']['GitTranslationFilesPlaceModel'];
 export type GitUrlModel = components['schemas']['GitUrlModel'];

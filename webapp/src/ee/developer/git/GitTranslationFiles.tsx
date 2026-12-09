@@ -67,6 +67,8 @@ type Values = { path: string; format: string };
 type Props = {
   repositoryId: number;
   branch: string;
+  /** False for a connection that is edited: its path is known, so nothing is looked for. */
+  detect: boolean;
   /** Tells whether the path can be connected as it is now. */
   onReadyChange: (ready: boolean) => void;
 };
@@ -74,6 +76,7 @@ type Props = {
 export const GitTranslationFiles = ({
   repositoryId,
   branch,
+  detect,
   onReadyChange,
 }: Props) => {
   const { t } = useTranslate();
@@ -82,19 +85,21 @@ export const GitTranslationFiles = ({
   const [location, setLocation] = useState<number | typeof OTHER_PATH>(
     OTHER_PATH
   );
-  const guessedFor = useRef<string>();
+  // The stored format of an edited connection is not replaced by a guess for the same path.
+  const guessedFor = useRef(detect ? undefined : values.path);
 
   const filesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files',
     method: 'get',
     path: { projectId: project.id, repositoryId },
     query: { branch },
+    options: { enabled: detect },
     // A repository that cannot be searched must not take over the page; the path field still works.
     fetchOptions: { disableAutoErrorHandle: true },
   });
   const files = filesLoadable.data;
   const places = files?.places ?? [];
-  const looking = filesLoadable.isLoading;
+  const looking = detect && filesLoadable.isLoading;
   // The list can come again shorter, after a new commit.
   const shownLocation =
     location !== OTHER_PATH && places[location] ? location : OTHER_PATH;
@@ -124,7 +129,7 @@ export const GitTranslationFiles = ({
   }
 
   useEffect(() => {
-    if (looking) return;
+    if (!detect || looking) return;
     if (files?.places.length) return pickPlace(0, files.places[0]);
     setLocation(OTHER_PATH);
     setFieldValue('path', files?.defaultPath ?? '');
@@ -208,7 +213,7 @@ export const GitTranslationFiles = ({
             <GitPathField
               repositoryId={repositoryId}
               branch={branch}
-              suggest={files?.listed ?? false}
+              suggest={files?.listed ?? !detect}
             />
             <FormSelect
               name="format"

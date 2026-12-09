@@ -702,6 +702,8 @@ export interface paths {
     post: operations["connectGitRepository"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}": {
+    /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
+    put: operations["updateGitRepositoryConnection"];
     delete: operations["disconnectGitRepository"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/preview": {
@@ -2472,6 +2474,7 @@ export interface components {
         | "QA_ISSUE_UNIGNORE"
         | "GIT_REPOSITORY_CONNECT"
         | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_REPOSITORY_EDIT"
         | "GIT_PULL_REQUEST_MERGED";
     };
     CommunityActivityStatsModel: {
@@ -4415,6 +4418,9 @@ export interface components {
       branches: components["schemas"]["GitBranchMappingModel"][];
       commitMessage: string;
       fileStructureTemplate?: string;
+      filterState: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      filterTagIn: string[];
+      filterTagNotIn: string[];
       /** @enum {string} */
       format:
         | "JSON"
@@ -4438,8 +4444,17 @@ export interface components {
         | "APPLE_SDK";
       /** Format: int64 */
       id: number;
+      /** @description Tags of the languages that are pushed. All languages of the project when null. */
+      languages?: string[];
+      /**
+       * @description The translation files as a person would enter them: the file of the base language when it stands for the stored pattern, otherwise the pattern.
+       * @example i18n/en.json
+       */
+      path: string;
       /** @enum {string} */
       provider: "GITHUB";
+      /** @enum {string} */
+      pushKeys: "ALL" | "EXISTING";
       /**
        * @description When Tolgee pushes changes by itself
        * @enum {string}
@@ -4447,11 +4462,22 @@ export interface components {
       pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
       /** @example tolgee/tolgee-platform */
       repositoryFullName: string;
+      /**
+       * Format: int64
+       * @description Id of the repository at the Git provider
+       */
+      repositoryId: number;
       structureDelimiter?: string;
     };
     GitRepositoryConnectionRequest: {
       /** @description Message of the commits, also used as the title of the pull request. */
       commitMessage: string;
+      /** @description States of the translations to push. `TRANSLATED` and `REVIEWED` when null. */
+      filterState?: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      /** @description Push only keys with one of these tags. `*` matches any characters. */
+      filterTagIn?: string[];
+      /** @description Leave out keys with one of these tags. `*` matches any characters. */
+      filterTagNotIn?: string[];
       /** @enum {string} */
       format:
         | "JSON"
@@ -4475,8 +4501,15 @@ export interface components {
         | "APPLE_SDK";
       /** @description The Git branch translations are pushed to. */
       gitBranch: string;
+      /** @description Tags of the languages to push. All languages of the project when null or empty. */
+      languages?: string[];
       /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
       path: string;
+      /**
+       * @description `EXISTING` pushes only keys that are in the base language file of the repository. Nothing is pushed while the repository has no such file.
+       * @enum {string}
+       */
+      pushKeys: "ALL" | "EXISTING";
       /**
        * @description When Tolgee pushes changes by itself.
        * @enum {string}
@@ -4487,6 +4520,52 @@ export interface components {
        * @description Id of the repository at the Git provider. It has to be in the organization's list of available repositories.
        */
       repositoryId: number;
+      structureDelimiter?: string;
+    };
+    GitRepositoryConnectionSettingsRequest: {
+      /** @description Message of the commits, also used as the title of the pull request. */
+      commitMessage: string;
+      /** @description States of the translations to push. `TRANSLATED` and `REVIEWED` when null. */
+      filterState?: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      /** @description Push only keys with one of these tags. `*` matches any characters. */
+      filterTagIn?: string[];
+      /** @description Leave out keys with one of these tags. `*` matches any characters. */
+      filterTagNotIn?: string[];
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /** @description Tags of the languages to push. All languages of the project when null or empty. */
+      languages?: string[];
+      /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
+      path: string;
+      /**
+       * @description `EXISTING` pushes only keys that are in the base language file of the repository. Nothing is pushed while the repository has no such file.
+       * @enum {string}
+       */
+      pushKeys: "ALL" | "EXISTING";
+      /**
+       * @description When Tolgee pushes changes by itself.
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
       structureDelimiter?: string;
     };
     GitTranslationFilesModel: {
@@ -6739,6 +6818,7 @@ export interface components {
         | "QA_ISSUE_UNIGNORE"
         | "GIT_REPOSITORY_CONNECT"
         | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_REPOSITORY_EDIT"
         | "GIT_PULL_REQUEST_MERGED";
     };
     ProjectAiPromptCustomizationModel: {
@@ -20652,6 +20732,60 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["GitRepositoryConnectionRequest"];
+      };
+    };
+  };
+  /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
+  updateGitRepositoryConnection: {
+    parameters: {
+      path: {
+        connectionId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitRepositoryConnectionModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitRepositoryConnectionSettingsRequest"];
       };
     };
   };
