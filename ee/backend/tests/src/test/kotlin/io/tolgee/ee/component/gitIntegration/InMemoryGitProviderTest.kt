@@ -11,7 +11,7 @@ class InMemoryGitProviderTest {
 
   @Test
   fun `a provider with initial files serves them on a branch nobody created`() {
-    val provider = InMemoryGitProvider(mapOf("i18n/en.json" to "{}"))
+    val provider = InMemoryGitProvider { mapOf("i18n/en.json" to "{}") }
 
     val tip = provider.getBranchTip(repo, "main")
 

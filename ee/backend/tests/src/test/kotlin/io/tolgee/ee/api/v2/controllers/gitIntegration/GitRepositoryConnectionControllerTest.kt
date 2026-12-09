@@ -156,8 +156,26 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       "/abs/{languageTag}.json",
       "a\\b/{languageTag}.json",
       "i18n/all.json",
+      "cs/en.json",
+      "i18n/{namespace}.json",
     ).forEach {
-      create(fileStructureTemplate = it).andIsBadRequest.andHasErrorMessage(Message.GIT_FILE_PATH_INVALID)
+      create(path = it).andIsBadRequest.andHasErrorMessage(Message.GIT_FILE_PATH_INVALID)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `stores the pattern for the file of one language`() {
+    create(repositoryId = webRepositoryId, path = "src/locales/cs.json").andIsOk.andAssertThatJson {
+      node("fileStructureTemplate").isEqualTo("src/locales/{languageTag}.json")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `stores a file per language for a folder`() {
+    create(repositoryId = webRepositoryId, path = "src/locales/").andIsOk.andAssertThatJson {
+      node("fileStructureTemplate").isEqualTo("src/locales/{languageTag}.json")
     }
   }
 
@@ -513,20 +531,19 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   private fun create(
     repositoryId: Long = appRepositoryId,
     gitBranch: String = "main",
-    fileStructureTemplate: String = "locales/{languageTag}.json",
+    path: String = "locales/{languageTag}.json",
     format: String = "JSON",
-  ): ResultActions =
-    performProjectAuthPost("git-repositories", request(repositoryId, gitBranch, fileStructureTemplate, format))
+  ): ResultActions = performProjectAuthPost("git-repositories", request(repositoryId, gitBranch, path, format))
 
   private fun request(
     repositoryId: Long = appRepositoryId,
     gitBranch: String = "main",
-    fileStructureTemplate: String = "locales/{languageTag}.json",
+    path: String = "locales/{languageTag}.json",
     format: String = "JSON",
   ) = mapOf(
     "repositoryId" to repositoryId,
     "gitBranch" to gitBranch,
-    "fileStructureTemplate" to fileStructureTemplate,
+    "path" to path,
     "format" to format,
     "commitMessage" to "chore: translations",
   )
@@ -535,7 +552,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
     GitRepositoryConnectionRequest().apply {
       this.repositoryId = repositoryId
       gitBranch = "main"
-      fileStructureTemplate = "locales/{languageTag}.json"
+      path = "locales/{languageTag}.json"
       commitMessage = "chore: translations"
     }
 

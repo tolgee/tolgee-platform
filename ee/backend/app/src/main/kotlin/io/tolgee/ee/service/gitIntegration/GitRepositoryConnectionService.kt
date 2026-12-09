@@ -23,6 +23,7 @@ class GitRepositoryConnectionService(
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val gitHubConnectService: GitHubConnectService,
+  private val gitTranslationFilesService: GitTranslationFilesService,
   private val currentDateProvider: CurrentDateProvider,
   private val entityManager: EntityManager,
 ) {
@@ -52,7 +53,7 @@ class GitRepositoryConnectionService(
     dto: GitRepositoryConnectionRequest,
   ): GitRepositoryConnection {
     checkFormat(dto.format)
-    checkPath(dto.fileStructureTemplate)
+    val template = gitTranslationFilesService.templateFor(project.id, dto.path, dto.format)
     lockProject(project.id)
     val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
     checkNotConnected(project.id, repository.repositoryId, dto.gitBranch)
@@ -67,7 +68,7 @@ class GitRepositoryConnectionService(
         structureDelimiter = dto.structureDelimiter
         pushSchedule = dto.pushSchedule
         supportArrays = dto.structureDelimiter != null
-        fileStructureTemplate = dto.fileStructureTemplate
+        fileStructureTemplate = template
       }
     connectionRepository.save(connection)
     val mapping =
@@ -122,19 +123,7 @@ class GitRepositoryConnectionService(
     if (format !in SUPPORTED_FORMATS) throw BadRequestException(Message.GIT_FORMAT_NOT_SUPPORTED)
   }
 
-  /**
-   * The path decides where Tolgee writes in the repository, so it must stay inside the folder
-   * the user named and must give every language its own file.
-   */
-  private fun checkPath(template: String) {
-    val leavesItsFolder = template.startsWith("/") || '\\' in template || template.split('/').any { it == ".." }
-    if (leavesItsFolder || LANGUAGE_PLACEHOLDER !in template) {
-      throw BadRequestException(Message.GIT_FILE_PATH_INVALID)
-    }
-  }
-
   companion object {
-    private const val LANGUAGE_PLACEHOLDER = "{languageTag}"
     private val SUPPORTED_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   }
 }

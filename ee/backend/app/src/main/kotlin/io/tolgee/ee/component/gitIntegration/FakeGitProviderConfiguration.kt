@@ -11,13 +11,17 @@ import org.springframework.context.annotation.Primary
 class FakeGitProviderConfiguration {
   @Bean
   @Primary
-  fun fakeGitProvider(): InMemoryGitProvider = InMemoryGitProvider(INITIAL_FILES)
+  fun fakeGitProvider(): InMemoryGitProvider = InMemoryGitProvider { FILES_OF_REPOSITORY[it] ?: INITIAL_FILES }
 
   companion object {
+    /** A repository that has no translation files yet. */
+    const val REPOSITORY_WITHOUT_TRANSLATIONS = "tolgee/web"
+
     val INITIAL_FILES =
       mapOf(
         "i18n/en.json" to """{"hello":"Hi","cart":{"items":"Items"}}""",
         "i18n/cs.json" to """{"hello":"Ahoj","cart":{"items":"Položky"}}""",
       )
+    private val FILES_OF_REPOSITORY = mapOf(REPOSITORY_WITHOUT_TRANSLATIONS to mapOf("README.md" to "# Web"))
   }
 }

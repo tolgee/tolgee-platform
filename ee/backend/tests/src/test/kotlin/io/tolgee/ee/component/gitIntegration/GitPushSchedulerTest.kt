@@ -108,7 +108,7 @@ class GitPushSchedulerTest : AbstractSpringTest() {
       GitRepositoryConnectionRequest().apply {
         repositoryId = testData.otherAvailableRepository.self.repositoryId
         gitBranch = "main"
-        fileStructureTemplate = "i18n/{languageTag}.json"
+        path = "i18n/{languageTag}.json"
         commitMessage = "i18n: update translations"
       }
     val connected =
