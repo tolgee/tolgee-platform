@@ -12,8 +12,41 @@ import {
   Reference,
 } from './types';
 import { activityEntities } from './activityEntities';
+import { MENTION_TOKEN } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/mentions';
 
 type ModifiedEntityModel = components['schemas']['ModifiedEntityModel'];
+
+type MentionedUser = { id: number; name: string };
+
+const withMentionNames = (
+  entityData: ModifiedEntityModel,
+  mentionedUsers: MentionedUser[] | undefined
+): ModifiedEntityModel => {
+  if (!mentionedUsers) {
+    return entityData;
+  }
+  const named = (text: any): any =>
+    typeof text === 'string'
+      ? text.replace(MENTION_TOKEN, (token, id) => {
+          const user = mentionedUsers.find((u) => u.id === Number(id));
+          return user ? `@${user.name}` : token;
+        })
+      : text;
+  const text = entityData.modifications?.text;
+  return {
+    ...entityData,
+    modifications: text
+      ? {
+          ...entityData.modifications,
+          text: { old: named(text.old), new: named(text.new) },
+        }
+      : entityData.modifications,
+    description: entityData.description && {
+      ...entityData.description,
+      text: named(entityData.description.text),
+    },
+  };
+};
 
 export const getDiffVersion = (
   version: 'new' | 'old',
@@ -228,7 +261,13 @@ export const buildActivity = (
         if (entityOptions) {
           const entity = buildEntity(
             entityName as EntityEnum,
-            entityData,
+            entityName === 'TranslationComment'
+              ? withMentionNames(
+                  entityData,
+                  (data.params as { mentionedUsers?: MentionedUser[] })
+                    ?.mentionedUsers
+                )
+              : entityData,
             entityOptions,
             selectedFields
           );

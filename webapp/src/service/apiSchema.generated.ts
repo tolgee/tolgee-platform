@@ -941,6 +941,10 @@ export interface paths {
   "/v2/projects/{projectId}/machine-translation-service-settings/set-default-prompt/{promptId}": {
     put: operations["setMachineTranslationSettings_1"];
   };
+  "/v2/projects/{projectId}/mentionable-users": {
+    /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+    get: operations["getMentionableUsers"];
+  };
   "/v2/projects/{projectId}/my-batch-jobs": {
     /** List all batch operations started by current user */
     get: operations["myList"];
@@ -7637,7 +7641,7 @@ export interface components {
       /** @enum {string} */
       type: "PROJECT" | "SHARED";
     };
-    /** @description User who created the comment */
+    /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
     SimpleUserAccountModel: {
       avatar?: components["schemas"]["Avatar"];
       deleted: boolean;
@@ -8474,6 +8478,8 @@ export interface components {
        * @description Id of translation comment record
        */
       id: number;
+      /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
       /**
        * @description State of translation
        * @enum {string}
@@ -24776,6 +24782,63 @@ export interface operations {
     responses: {
       /** OK */
       200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+  getMentionableUsers: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        search?: string;
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelSimpleUserAccountModel"];
+        };
+      };
       /** Bad Request */
       400: {
         content: {
