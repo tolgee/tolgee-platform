@@ -1,6 +1,8 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.component.CurrentDateProvider
+import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
+import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.GitBranchMappingRequest
 import io.tolgee.dtos.request.GitBranchMappingSettingsRequest
@@ -15,6 +17,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
@@ -31,6 +34,7 @@ class GitRepositoryConnectionService(
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val branchMappingRepository: GitBranchMappingRepository,
   private val branchRepository: BranchRepository,
+  private val enabledFeaturesProvider: EnabledFeaturesProvider,
   private val gitHubConnectService: GitHubConnectService,
   private val gitTranslationFilesService: GitTranslationFilesService,
   private val schedulingService: GitPushSchedulingService,
@@ -81,7 +85,7 @@ class GitRepositoryConnectionService(
     val mapping =
       GitBranchMapping(connection).apply {
         gitBranch = dto.gitBranch
-        nextPushAt = firstPushAt(dto.pushSchedule)
+        start(dto.pushMethod, dto.pushSchedule)
       }
     branchMappingRepository.save(mapping)
     connection.branches.add(mapping)
@@ -190,12 +194,13 @@ class GitRepositoryConnectionService(
         ?: throw NotFoundException(Message.BRANCH_NOT_FOUND)
     val isConnected = branch.isDefault || connection.branches.any { it.branch?.id == branch.id }
     if (isConnected) throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
-    return addMapping(connection, branch, dto.gitBranch)
+    return addMapping(connection, branch, dto.gitBranch, dto.pushMethod ?: GitPushMethod.PULL_REQUEST)
   }
 
   /**
    * The Tolgee branch starts again with the new Git branch, like one that was just added. The pull
-   * request to the old Git branch stays as it is.
+   * request to the old Git branch stays as it is. A request with the Git branch the row has changes
+   * nothing here: the push method is switched by [GitPushService.switchMethod].
    */
   @Transactional
   fun changeGitBranch(
@@ -206,10 +211,11 @@ class GitRepositoryConnectionService(
   ): GitBranchMapping {
     lockProject(projectId)
     val mapping = getBranchMapping(projectId, connectionId, branchMappingId)
-    val branch = mapping.branch ?: throw BadRequestException(Message.OPERATION_NOT_PERMITTED)
     if (mapping.gitBranch == dto.gitBranch) return mapping
+    val branch = mapping.branch ?: throw BadRequestException(Message.OPERATION_NOT_PERMITTED)
+    enabledFeaturesProvider.checkFeatureEnabled(mapping.connection.project.organizationOwner.id, Feature.BRANCHING)
     removeMapping(mapping)
-    return addMapping(mapping.connection, branch, dto.gitBranch)
+    return addMapping(mapping.connection, branch, dto.gitBranch, dto.pushMethod ?: mapping.pushMethod)
   }
 
   /** The default branch has no Tolgee branch set, and goes only with the repository. */
@@ -239,6 +245,7 @@ class GitRepositoryConnectionService(
     connection: GitRepositoryConnection,
     branch: Branch,
     gitBranch: String,
+    pushMethod: GitPushMethod,
   ): GitBranchMapping {
     if (connection.branches.any { it.gitBranch == gitBranch }) {
       throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
@@ -249,7 +256,7 @@ class GitRepositoryConnectionService(
       GitBranchMapping(connection).apply {
         this.branch = branch
         this.gitBranch = gitBranch
-        nextPushAt = firstPushAt(connection.pushSchedule)
+        start(pushMethod, connection.pushSchedule)
       }
     branchMappingRepository.save(mapping)
     connection.branches.add(mapping)
@@ -259,6 +266,16 @@ class GitRepositoryConnectionService(
   private fun removeMapping(mapping: GitBranchMapping) {
     mapping.connection.branches.remove(mapping)
     branchMappingRepository.delete(mapping)
+  }
+
+  /** A new row is pushed by the rhythm at once, unless it is committed to: that waits for a person. */
+  private fun GitBranchMapping.start(
+    method: GitPushMethod,
+    schedule: GitPushSchedule,
+  ) {
+    pushMethod = method
+    awaitsFirstCommit = method == GitPushMethod.COMMIT
+    nextPushAt = firstPushAt(schedule).takeIf { !awaitsFirstCommit }
   }
 
   private fun firstPushAt(schedule: GitPushSchedule): Date? {

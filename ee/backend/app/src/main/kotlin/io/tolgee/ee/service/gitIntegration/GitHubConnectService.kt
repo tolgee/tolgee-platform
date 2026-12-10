@@ -3,6 +3,7 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
+import io.tolgee.ee.component.gitIntegration.GitBranchInfo
 import io.tolgee.ee.component.gitIntegration.GitHubProvider
 import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitProviderException
@@ -114,14 +115,14 @@ class GitHubConnectService(
       ?: throw BadRequestException(Message.GIT_REPOSITORY_NOT_ALLOWED)
   }
 
-  fun listBranchNames(
+  fun listBranches(
     projectId: Long,
     repositoryId: Long,
-  ): List<String> {
+  ): List<GitBranchInfo> {
     val repository = getAvailableRepository(projectId, repositoryId)
     return providerCall {
-      gitHubProvider.listBranchNames(GitRepositoryRef(repository.installationId, repository.fullName))
-    }.filterNot { GitPushService.isPushBranch(it) }
+      gitHubProvider.listBranches(GitRepositoryRef(repository.installationId, repository.fullName))
+    }.filterNot { GitPushService.isPushBranch(it.name) }
   }
 
   private fun save(

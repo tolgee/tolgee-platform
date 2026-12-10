@@ -202,6 +202,35 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a repository connected with commits waits for the first push`() {
+    performProjectAuthPost("git-repositories", request(repositoryId = webRepositoryId) + ("pushMethod" to "COMMIT"))
+      .andIsOk
+      .andAssertThatJson {
+        node("branches[0].pushMethod").isEqualTo("COMMIT")
+        node("branches[0].awaitsFirstCommit").isEqualTo(true)
+        node("branches[0].nextPushAt").isNull()
+      }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the push method of the default branch can be switched, and a commit is linked`() {
+    val url = "git-repositories/${existing.id}/branches/${existingBranch.id}"
+
+    performProjectAuthPut(url, mapOf("gitBranch" to "main", "pushMethod" to "COMMIT")).andIsOk.andAssertThatJson {
+      node("pushMethod").isEqualTo("COMMIT")
+      node("awaitsFirstCommit").isEqualTo(true)
+      node("commitUrl").isNull()
+    }
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("awaitsFirstCommit").isEqualTo(false)
+      node("commitSha").isString
+      node("commitUrl").asString().startsWith("https://github.com/tolgee/app/commit/")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `accepts the JSON formats`() {
     listOf("JSON", "JSON_TOLGEE", "JSON_I18NEXT").forEach { create(gitBranch = "branch-$it", format = it).andIsOk }
   }

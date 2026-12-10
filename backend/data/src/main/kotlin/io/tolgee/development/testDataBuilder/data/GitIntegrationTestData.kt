@@ -10,6 +10,7 @@ import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushKeys
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import java.util.Date
 
@@ -128,6 +129,12 @@ class GitIntegrationTestData : BaseTestData() {
         name = "feature_text"
         branch = featureBranch
       }.addTranslation("en", "Feature text")
+  }
+
+  /** The [branchMapping] is committed to, and still waits for its first commit. */
+  fun setCommitMethod() {
+    branchMapping.self.pushMethod = GitPushMethod.COMMIT
+    branchMapping.self.awaitsFirstCommit = true
   }
 
   fun setSchedule(schedule: GitPushSchedule) {

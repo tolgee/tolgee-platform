@@ -78,12 +78,16 @@ class GitHubProviderTest {
   }
 
   @Test
-  fun `lists branch names`() {
+  fun `lists the branches and says which are protected`() {
     expectInstallationToken()
     expect(HttpMethod.GET, "/repos/tolgee/app/branches", mapOf("per_page" to "100", "page" to "1"))
-      .andRespond(json("""[{"name":"develop"},{"name":"main"}]"""))
+      .andRespond(json("""[{"name":"develop"},{"name":"main","protected":true}]"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/branches/main")
+      .andRespond(json("""{"name":"main","protected":true,"commit":{"sha":"abc"}}"""))
 
-    assertThat(provider.listBranchNames(repo)).containsExactly("develop", "main")
+    assertThat(provider.listBranches(repo))
+      .containsExactly(GitBranchInfo("develop", false), GitBranchInfo("main", true))
+    assertThat(provider.isBranchProtected(repo, "main")).isTrue()
     server.verify()
   }
 
