@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import {
   Button,
+  Dialog,
   DialogActions,
   DialogContent,
+  DialogTitle,
   Link,
   styled,
 } from '@mui/material';
@@ -49,19 +51,23 @@ const StyledName = styled('span')`
 `;
 
 type Props = {
-  /** Opened from the Connect form, for a repository no kept token reaches. */
-  another: boolean;
-  onBack: () => void;
+  /** The kept token to replace. Without it a token is added. */
+  changedTokenId?: number;
+  /** A token is added from the Connect form, for a repository no kept token reaches. */
+  another?: boolean;
+  /** Missing when there is nothing behind the step to go back to. */
+  onBack?: () => void;
   onClose: () => void;
-  onAdded: () => void;
+  onDone: () => void;
 };
 
 /** GitLab has no app to install, so access is a token entered here. */
 export const GitLabTokenStep = ({
+  changedTokenId,
   another,
   onBack,
   onClose,
-  onAdded,
+  onDone,
 }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
@@ -80,8 +86,42 @@ export const GitLabTokenStep = ({
     fetchOptions: { disableAutoErrorHandle: true },
   });
 
+  const changeMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/gitlab/tokens/{accessTokenId}',
+    method: 'put',
+    // The repositories show the name and the expiry of their token.
+    invalidatePrefix: [
+      '/v2/projects/{projectId}/git-integration/gitlab',
+      '/v2/projects/{projectId}/git-repositories',
+    ],
+    fetchOptions: { disableAutoErrorHandle: true },
+  });
+
+  const isChange = changedTokenId !== undefined;
+
   function submit() {
     setError(undefined);
+    if (isChange) {
+      changeMutation.mutate(
+        {
+          path: { projectId: project.id, accessTokenId: changedTokenId },
+          content: { 'application/json': { token } },
+        },
+        {
+          onSuccess() {
+            messaging.success(
+              <T
+                keyName="git_gitlab_token_changed"
+                defaultValue="Access token changed"
+              />
+            );
+            onDone();
+          },
+          onError: showError,
+        }
+      );
+      return;
+    }
     addMutation.mutate(
       {
         path: { projectId: project.id },
@@ -102,19 +142,30 @@ export const GitLabTokenStep = ({
               />
             );
           }
-          onAdded();
+          onDone();
         },
-        onError(e) {
-          setError(e.code);
-          const shownAtField =
-            e.code === 'git_access_token_rejected' ||
-            e.code === 'url_not_valid';
-          if (!shownAtField) {
-            messaging.error(translateError(e.code ?? ''));
-          }
-        },
+        onError: showError,
       }
     );
+  }
+
+  function showError(e: { code?: string }) {
+    setError(e.code);
+    const shownAtField =
+      e.code === 'git_access_token_rejected' || e.code === 'url_not_valid';
+    if (!shownAtField) {
+      messaging.error(translateError(e.code ?? ''));
+    }
+  }
+
+  function submitLabel() {
+    if (isChange) {
+      return t('global_form_save', 'Save');
+    }
+    if (another) {
+      return t('global_add_button', 'Add');
+    }
+    return t('git_gitlab_token_continue', 'Continue');
   }
 
   const urlInvalid = error === 'url_not_valid';
@@ -123,39 +174,43 @@ export const GitLabTokenStep = ({
   return (
     <>
       <StyledContent>
-        <div>
-          <FieldLabel>{t('git_gitlab_instance', 'GitLab instance')}</FieldLabel>
-          <StyledInstances
-            role="radiogroup"
-            aria-label={t('git_gitlab_instance', 'GitLab instance')}
-          >
-            <StyledInstance
-              type="button"
-              role="radio"
-              aria-checked={!selfManaged}
-              onClick={() => setSelfManaged(false)}
-              data-cy="git-gitlab-instance"
-              data-cy-instance="cloud"
+        {!isChange && (
+          <div>
+            <FieldLabel>
+              {t('git_gitlab_instance', 'GitLab instance')}
+            </FieldLabel>
+            <StyledInstances
+              role="radiogroup"
+              aria-label={t('git_gitlab_instance', 'GitLab instance')}
             >
-              <GitLab width={22} height={22} />
-              <StyledName>GitLab.com</StyledName>
-            </StyledInstance>
-            <StyledInstance
-              type="button"
-              role="radio"
-              aria-checked={selfManaged}
-              onClick={() => setSelfManaged(true)}
-              data-cy="git-gitlab-instance"
-              data-cy-instance="self-managed"
-            >
-              <Server01 width={22} height={22} />
-              <StyledName>
-                {t('git_gitlab_instance_self_managed', 'Self-managed')}
-              </StyledName>
-            </StyledInstance>
-          </StyledInstances>
-        </div>
-        {selfManaged && (
+              <StyledInstance
+                type="button"
+                role="radio"
+                aria-checked={!selfManaged}
+                onClick={() => setSelfManaged(false)}
+                data-cy="git-gitlab-instance"
+                data-cy-instance="cloud"
+              >
+                <GitLab width={22} height={22} />
+                <StyledName>GitLab.com</StyledName>
+              </StyledInstance>
+              <StyledInstance
+                type="button"
+                role="radio"
+                aria-checked={selfManaged}
+                onClick={() => setSelfManaged(true)}
+                data-cy="git-gitlab-instance"
+                data-cy-instance="self-managed"
+              >
+                <Server01 width={22} height={22} />
+                <StyledName>
+                  {t('git_gitlab_instance_self_managed', 'Self-managed')}
+                </StyledName>
+              </StyledInstance>
+            </StyledInstances>
+          </div>
+        )}
+        {!isChange && selfManaged && (
           <TextField
             label={t('git_gitlab_url', 'GitLab URL')}
             placeholder="https://gitlab.example.com"
@@ -197,21 +252,28 @@ export const GitLabTokenStep = ({
             />
           </StyledHelp>
           <StyledHelp sx={{ mt: 0.5 }}>
-            {t(
-              'git_gitlab_token_kept',
-              'The token is kept, and its repositories are offered the next time you connect one.'
-            )}
+            {isChange
+              ? t(
+                  'git_gitlab_token_replaces',
+                  'Replaces the token for every repository connected with it.'
+                )
+              : t(
+                  'git_gitlab_token_kept',
+                  'The token is kept, and its repositories are offered the next time you connect one.'
+                )}
           </StyledHelp>
         </div>
       </StyledContent>
       <DialogActions>
-        <Button
-          onClick={onBack}
-          sx={{ mr: 'auto' }}
-          data-cy="git-gitlab-token-back"
-        >
-          {t('git_connect_back', 'Back')}
-        </Button>
+        {onBack && (
+          <Button
+            onClick={onBack}
+            sx={{ mr: 'auto' }}
+            data-cy="git-gitlab-token-back"
+          >
+            {t('git_connect_back', 'Back')}
+          </Button>
+        )}
         <Button onClick={onClose} data-cy="git-connect-cancel">
           {t('global_cancel_button')}
         </Button>
@@ -219,15 +281,36 @@ export const GitLabTokenStep = ({
           onClick={submit}
           color="primary"
           variant="contained"
-          loading={addMutation.isLoading}
+          loading={addMutation.isLoading || changeMutation.isLoading}
           disabled={!token.trim() || (selfManaged && !url.trim())}
           data-cy="git-gitlab-token-submit"
         >
-          {another
-            ? t('global_add_button', 'Add')
-            : t('git_gitlab_token_continue', 'Continue')}
+          {submitLabel()}
         </LoadingButton>
       </DialogActions>
     </>
+  );
+};
+
+/**
+ * The token step over the dialog it was opened from: to add a token for a repository no kept one
+ * reaches, or to replace a kept one. Back returns to the dialog behind, Cancel closes that too.
+ */
+export const GitLabTokenDialog = (props: Props) => {
+  const { t } = useTranslate();
+  return (
+    <Dialog
+      open
+      onClose={props.onClose}
+      maxWidth="md"
+      data-cy="git-gitlab-token-dialog"
+    >
+      <DialogTitle>
+        {props.changedTokenId !== undefined
+          ? t('git_gitlab_change_token_title', 'Change access token')
+          : t('git_gitlab_add_token_title', 'Add access token')}
+      </DialogTitle>
+      <GitLabTokenStep {...props} />
+    </Dialog>
   );
 };
