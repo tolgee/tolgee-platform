@@ -839,12 +839,17 @@ and as the MCP resource: `tolgee.back-end-url`, or `tolgee.front-end-url` when `
 webapp port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2` endpoints
 to the backend (`VITE_DEV_PROXY_TARGET`, or `VITE_APP_API_URL` when that is unset).
 
-Set the webapp origin in `application-dev.yaml`:
+Set the webapp origin in `application-dev.yaml`, and turn authentication on:
 
 ```yaml
 tolgee:
   front-end-url: http://localhost:3000
+  authentication:
+    enabled: true
 ```
+
+`application.yaml` turns authentication off by default. Then every request runs as the initial user, an MCP call
+gets no `401` challenge, and the client never starts the login.
 
 Leave `tolgee.back-end-url` unset, or set it to the same webapp origin. If it names the backend port, the issuer
 moves there and the client fails as described below.
