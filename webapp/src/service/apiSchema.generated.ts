@@ -4207,13 +4207,13 @@ export interface components {
     ImportSettingsModel: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportSettingsRequest: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportTranslationModel: {
@@ -7445,7 +7445,7 @@ export interface components {
        * Example: In xliff files, there are `source-language` and `target-language` attributes defined on `file` element. Using this field you can map source and target values to languages stored in the Tolgee Platform.
        */
       languageMappings?: components["schemas"]["LanguageMapping"][];
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
       /**
        * @description Some translations are forbidden or protected:

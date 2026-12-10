@@ -19,6 +19,23 @@ class SingleStepImportTestData : BaseTestData() {
     }
   }
 
+  fun addKeyWithoutMeta() {
+    projectBuilder.addKey {
+      this.name = "test"
+    }
+  }
+
+  fun addKeyWithDescription() {
+    projectBuilder
+      .addKey {
+        this.name = "test"
+      }.build {
+        addMeta {
+          description = "Existing description"
+        }
+      }
+  }
+
   fun addTranslationInDifferentNamespace() {
     val namespace =
       projectBuilder.addNamespace {
