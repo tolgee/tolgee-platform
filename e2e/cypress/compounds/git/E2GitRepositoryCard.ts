@@ -3,6 +3,7 @@ import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
 import { E2GitBranchDialog } from './E2GitBranchDialog';
 import { E2GitConnectDialog } from './E2GitConnectDialog';
 import { E2GitPreviewDialog } from './E2GitPreviewDialog';
+import { E2GitLabTokenStep } from './E2GitLabTokenStep';
 
 export class E2GitRepositoryCard {
   constructor(private name: string) {}
@@ -112,6 +113,13 @@ export class E2GitRepositoryCard {
   shouldOfferReconnect() {
     this.root.findDcy('git-reconnect-button').should('be.visible');
     return this;
+  }
+
+  /** A GitLab repository is reached with an access token, so a new token is what brings access back. */
+  changeToken(): E2GitLabTokenStep {
+    this.root.findDcy('git-reconnect-button').should('not.exist');
+    this.root.findDcy('git-change-token-button').click();
+    return new E2GitLabTokenStep();
   }
 
   openPreview(): E2GitPreviewDialog {

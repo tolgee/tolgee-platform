@@ -34,8 +34,12 @@ export const useDisconnect = (
       message: (
         <T
           keyName="git_disconnect_dialog_message"
-          defaultValue="No more pull requests will be opened in <b>{repository}</b>. Open pull requests stay as they are."
-          params={{ repository: connection.repositoryFullName, b: <b /> }}
+          defaultValue="No more {provider, select, GITLAB {merge requests} other {pull requests}} will be opened in <b>{repository}</b>. Open {provider, select, GITLAB {merge requests} other {pull requests}} stay as they are."
+          params={{
+            provider: connection.provider,
+            repository: connection.repositoryFullName,
+            b: <b />,
+          }}
         />
       ),
       onConfirm() {

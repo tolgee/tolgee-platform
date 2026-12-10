@@ -8,6 +8,10 @@ import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
 import { StatusKind } from 'tg.ee.module/developer/git/gitBranchState';
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
+import {
+  pullRequestReference,
+  useGitProvider,
+} from 'tg.ee.module/developer/git/gitConnect';
 
 type BranchModel = components['schemas']['GitBranchMappingModel'];
 
@@ -24,19 +28,22 @@ const StyledPullRequestLink = styled(Link)`
   color: ${({ theme }) => theme.palette.text.primary};
 `;
 
-const PullRequestLink = ({ branch }: { branch: BranchModel }) => (
-  <StyledPullRequestLink
-    href={branch.pullRequestUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    underline="always"
-    data-cy="git-pull-request-link"
-    data-cy-number={branch.pullRequestNumber}
-  >
-    #{branch.pullRequestNumber}
-    <LinkExternal01 width={13} height={13} />
-  </StyledPullRequestLink>
-);
+const PullRequestLink = ({ branch }: { branch: BranchModel }) => {
+  const provider = useGitProvider();
+  return (
+    <StyledPullRequestLink
+      href={branch.pullRequestUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      underline="always"
+      data-cy="git-pull-request-link"
+      data-cy-number={branch.pullRequestNumber}
+    >
+      {pullRequestReference(provider, branch.pullRequestNumber)}
+      <LinkExternal01 width={13} height={13} />
+    </StyledPullRequestLink>
+  );
+};
 
 type BranchNoteProps = {
   status: StatusKind;
@@ -47,6 +54,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   const timeDistance = useTimeDistance();
   const { t } = useTranslate();
   const translateError = useErrorTranslation();
+  const provider = useGitProvider();
   // A push that is due but not finished yet would read as "1 minute ago".
   const nextPush =
     branch.nextPushAt &&
@@ -54,8 +62,23 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       ? timeDistance(branch.nextPushAt)
       : t('time_difference_right_now', 'now'));
 
+  /** GitLab is reached with an access token, so two failures read differently there. */
+  function causeOf(error: string) {
+    if (provider !== 'GITLAB') return translateError(error);
+    if (error === 'git_provider_access_lost') {
+      return t('git_access_token_stopped', 'The access token stopped working');
+    }
+    if (error === 'git_branch_protected') {
+      return t(
+        'git_branch_protected_gitlab',
+        'The branch is protected. Allow the access token to push to it, or switch the branch to a merge request'
+      );
+    }
+    return translateError(error);
+  }
+
   if (status === 'failing' || status === 'failing-access') {
-    const cause = translateError(branch.lastError!);
+    const cause = causeOf(branch.lastError!);
     return (
       <>
         <StyledNote>
@@ -98,7 +121,8 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_first_push_soon"
-          defaultValue="PR opens within a minute."
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} opens within a minute."
+          params={{ provider }}
         />
       </StyledNote>
     );
@@ -120,8 +144,8 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_opens_at"
-          defaultValue="PR opens {time}."
-          params={{ time: nextPush }}
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} opens {time}."
+          params={{ provider, time: nextPush }}
         />
       </StyledNote>
     );

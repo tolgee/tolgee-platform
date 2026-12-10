@@ -28,6 +28,21 @@ export class E2GitConnectDialog {
     return new E2GitLabTokenStep();
   }
 
+  shouldNameAccessToken(name: string) {
+    gcy('git-connect-token-info').should('contain', name);
+    return this;
+  }
+
+  changeAccessToken(): E2GitLabTokenStep {
+    gcy('git-connect-change-token').click();
+    return new E2GitLabTokenStep();
+  }
+
+  shouldBeOpen() {
+    gcy('git-connect-save').should('be.visible');
+    return this;
+  }
+
   shouldAskForRepositoryFirst() {
     gcy('git-connect-repository-select').should('be.visible');
     gcy('git-connect-branch-select').should('not.exist');

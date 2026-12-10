@@ -11,6 +11,7 @@ import {
 } from '@untitled-ui/icons-react';
 
 import { StatusKind } from 'tg.ee.module/developer/git/gitBranchState';
+import { useGitProvider } from 'tg.ee.module/developer/git/gitConnect';
 
 const StyledStatus = styled('span')`
   display: inline-flex;
@@ -44,6 +45,7 @@ export const GitBranchStatus = ({
   /** The provider is being asked about the pull request, so the stored status may be out of date. */
   checking: boolean;
 }) => {
+  const provider = useGitProvider();
   const isFailing = status === 'failing' || status === 'failing-access';
   const hasPullRequest =
     status === 'pull-request' || status === 'waiting-pull-request';
@@ -55,7 +57,8 @@ export const GitBranchStatus = ({
         <CircularProgress size={18} />
         <T
           keyName="git_status_checking_pull_request"
-          defaultValue="Checking PR status"
+          defaultValue="Checking {provider, select, GITLAB {MR} other {PR}} status"
+          params={{ provider }}
         />
       </StyledStatus>
     );
@@ -74,14 +77,15 @@ export const GitBranchStatus = ({
       {status === 'approved' && changes === 0 && (
         <T
           keyName="git_status_pull_request_approved"
-          defaultValue="PR approved"
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} approved"
+          params={{ provider }}
         />
       )}
       {status === 'approved' && changes > 0 && (
         <T
           keyName="git_status_pull_request_approved_changes"
-          defaultValue="PR approved · {count, plural, one {# change} other {# changes}}"
-          params={{ count: changes }}
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} approved · {count, plural, one {# change} other {# changes}}"
+          params={{ provider, count: changes }}
         />
       )}
       {status === 'paused' && (
@@ -90,7 +94,8 @@ export const GitBranchStatus = ({
       {status === 'closed' && (
         <T
           keyName="git_status_pull_request_closed"
-          defaultValue="PR closed without merging"
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} closed without merging"
+          params={{ provider }}
         />
       )}
       {isFailing && (
@@ -101,13 +106,17 @@ export const GitBranchStatus = ({
         />
       )}
       {hasPullRequest && changes === 0 && (
-        <T keyName="git_status_pull_request_open" defaultValue="PR open" />
+        <T
+          keyName="git_status_pull_request_open"
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} open"
+          params={{ provider }}
+        />
       )}
       {hasPullRequest && changes > 0 && (
         <T
           keyName="git_status_pull_request_open_changes"
-          defaultValue="PR open · {count, plural, one {# change} other {# changes}}"
-          params={{ count: changes }}
+          defaultValue="{provider, select, GITLAB {MR} other {PR}} open · {count, plural, one {# change} other {# changes}}"
+          params={{ provider, count: changes }}
         />
       )}
       {status === 'up-to-date' && (

@@ -8,9 +8,15 @@ import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { GitProviderType } from 'tg.ee.module/developer/git/gitConnect';
+import {
+  GitProviderContext,
+  GitProviderType,
+} from 'tg.ee.module/developer/git/gitConnect';
 import { GitConnectForm } from 'tg.ee.module/developer/git/GitConnectForm';
-import { GitLabTokenStep } from 'tg.ee.module/developer/git/GitLabTokenStep';
+import {
+  GitLabTokenDialog,
+  GitLabTokenStep,
+} from 'tg.ee.module/developer/git/GitLabTokenStep';
 import { GitProviderStep } from 'tg.ee.module/developer/git/GitProviderStep';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -39,10 +45,11 @@ export const GitConnectDialog = ({
   const [provider, setProvider] = useState<GitProviderType | undefined>(
     connection?.provider ?? (skipProviders ? 'GITHUB' : undefined)
   );
-  // 'first' on the way from the provider choice, 'another' from the Connect form.
-  const [tokenStep, setTokenStep] = useState<'first' | 'another'>();
-  const [tokenAdded, setTokenAdded] = useState(false);
-  const [openRepositories, setOpenRepositories] = useState(false);
+  // 'first' on the way from the provider choice. The others open over the form: 'another' token
+  // from Connect, and 'change' of the kept token from Edit.
+  const [tokenStep, setTokenStep] = useState<'first' | 'another' | 'change'>();
+  /** Counts the tokens added from the form: the Repository list opens again after each. */
+  const [tokensAdded, setTokensAdded] = useState(0);
 
   const repositoriesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/git-integration/github/repositories',
@@ -83,12 +90,10 @@ export const GitConnectDialog = ({
   const isLoading =
     (gitHubAvailable && repositoriesLoadable.isLoading) ||
     gitLabLoadable.isLoading ||
-    // The list is read again after a token was added.
-    (tokenAdded && gitLabLoadable.isFetching) ||
     !languages;
   const installed = repositories.length > 0;
   const hasForm =
-    !tokenStep &&
+    tokenStep !== 'first' &&
     (Boolean(connection) ||
       provider === 'GITLAB' ||
       (provider === 'GITHUB' && installed));
@@ -96,9 +101,6 @@ export const GitConnectDialog = ({
   function title() {
     if (tokenStep === 'first') {
       return t('git_gitlab_connect_title', 'Connect GitLab');
-    }
-    if (tokenStep === 'another') {
-      return t('git_gitlab_add_token_title', 'Add access token');
     }
     if (connection) {
       return t('git_edit_title', 'Edit repository');
@@ -114,15 +116,12 @@ export const GitConnectDialog = ({
           <BoxLoading />
         </StyledLoading>
       )}
-      {!isLoading && tokenStep && (
+      {!isLoading && tokenStep === 'first' && (
         <GitLabTokenStep
-          another={tokenStep === 'another'}
           onBack={() => setTokenStep(undefined)}
           onClose={onClose}
-          onAdded={() => {
+          onDone={() => {
             setProvider('GITLAB');
-            setTokenAdded(true);
-            setOpenRepositories(tokenStep === 'another');
             setTokenStep(undefined);
           }}
         />
@@ -145,22 +144,40 @@ export const GitConnectDialog = ({
         />
       )}
       {!isLoading && hasForm && (
-        <GitConnectForm
-          provider={provider ?? 'GITHUB'}
-          repositories={
-            provider === 'GITLAB' ? gitLabRepositories : repositories
-          }
-          languages={languages}
-          connection={connection}
-          waiting={waiting && provider === 'GITHUB'}
-          openRepositories={openRepositories}
-          onBack={() => {
-            setProvider(undefined);
-            setTokenAdded(false);
-            setOpenRepositories(false);
-          }}
-          onAddToken={() => setTokenStep('another')}
+        <GitProviderContext.Provider value={provider ?? 'GITHUB'}>
+          <GitConnectForm
+            provider={provider ?? 'GITHUB'}
+            repositories={
+              provider === 'GITLAB' ? gitLabRepositories : repositories
+            }
+            languages={languages}
+            connection={connection}
+            waiting={waiting && provider === 'GITHUB'}
+            tokensAdded={tokensAdded}
+            onBack={() => setProvider(undefined)}
+            onAddToken={() => setTokenStep('another')}
+            onChangeToken={() => setTokenStep('change')}
+            onClose={onClose}
+          />
+        </GitProviderContext.Provider>
+      )}
+      {tokenStep === 'another' && (
+        <GitLabTokenDialog
+          another
+          onBack={() => setTokenStep(undefined)}
           onClose={onClose}
+          onDone={() => {
+            setTokensAdded((count) => count + 1);
+            setTokenStep(undefined);
+          }}
+        />
+      )}
+      {tokenStep === 'change' && (
+        <GitLabTokenDialog
+          changedTokenId={connection?.accessToken?.id}
+          onBack={() => setTokenStep(undefined)}
+          onClose={onClose}
+          onDone={() => setTokenStep(undefined)}
         />
       )}
     </Dialog>
