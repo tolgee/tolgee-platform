@@ -338,9 +338,13 @@ describe('Passkeys', () => {
         reviewDialog.getEmptyMessage().should('not.exist');
         reviewDialog.getConfirmButton().should('not.exist');
 
-        cy.then(() => {
-          failing = false;
-        });
+        // The page refetches the passkeys on its own, so only the retry click may end the failure.
+        cy.document().then((doc) =>
+          doc.addEventListener('click', () => (failing = false), {
+            capture: true,
+            once: true,
+          })
+        );
         reviewDialog.retry();
         reviewDialog.getPasskeys().should('have.length', 1);
         reviewDialog.confirm();
