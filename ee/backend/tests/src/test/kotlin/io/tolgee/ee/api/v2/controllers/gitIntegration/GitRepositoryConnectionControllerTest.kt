@@ -183,8 +183,21 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `refuses a format that is not JSON`() {
+  fun `refuses a format that cannot be pushed yet`() {
     create(format = "ANDROID_XML").andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `connects Flutter ARB files`() {
+    create(repositoryId = webRepositoryId, path = "lib/l10n/app_en.arb", format = "FLUTTER_ARB")
+      .andIsOk
+      .andAssertThatJson {
+        node("format").isEqualTo("FLUTTER_ARB")
+        node("path").isEqualTo("lib/l10n/app_en.arb")
+        node("fileStructureTemplate").isEqualTo("lib/l10n/app_{languageTag}.arb")
+        node("structureDelimiter").isNull()
+      }
   }
 
   @Test
