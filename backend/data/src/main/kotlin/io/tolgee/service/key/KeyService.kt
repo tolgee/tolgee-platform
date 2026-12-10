@@ -197,7 +197,7 @@ class KeyService(
       description = dto.description
     }
 
-    dto.tags?.forEach {
+    dto.tags?.takeIf { it.isNotEmpty() }?.let {
       activityHolder.businessEventData["usesTags"] = "true"
       tagService.tagKey(key, it)
     }

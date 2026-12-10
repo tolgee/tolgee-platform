@@ -4,16 +4,24 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.development.testDataBuilder.data.TagsTestData
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 class TagServiceConcurrencyTest : AbstractSpringTest() {
   private lateinit var testData: TagsTestData
   private val executor = Executors.newFixedThreadPool(2)
+
+  @BeforeEach
+  fun setup() {
+    testData = TagsTestData()
+    testDataService.saveTestData(testData.root)
+  }
 
   @AfterEach
   fun cleanup() {
@@ -23,8 +31,6 @@ class TagServiceConcurrencyTest : AbstractSpringTest() {
 
   @Test
   fun `concurrent transactions creating the same tag both succeed`() {
-    testData = TagsTestData()
-    testDataService.saveTestData(testData.root)
     val firstKeyId = testData.noTagKey.id
     val secondKeyId = testData.existingTagKey2.id
     val firstInserted = CountDownLatch(1)
@@ -39,9 +45,7 @@ class TagServiceConcurrencyTest : AbstractSpringTest() {
           releaseFirst.await()
         }
       }
-    if (!firstInserted.await(10, TimeUnit.SECONDS)) {
-      first.get(0, TimeUnit.SECONDS)
-    }
+    awaitOrRethrowFailure(firstInserted, first)
 
     val second =
       executor.submit {
@@ -64,6 +68,19 @@ class TagServiceConcurrencyTest : AbstractSpringTest() {
       }
     assertThat(tagNamesByKeyId[firstKeyId]).contains("concurrent tag")
     assertThat(tagNamesByKeyId[secondKeyId]).contains("concurrent tag")
+  }
+
+  private fun awaitOrRethrowFailure(
+    latch: CountDownLatch,
+    task: Future<*>,
+  ) {
+    if (latch.await(10, TimeUnit.SECONDS)) {
+      return
+    }
+    if (task.isDone) {
+      task.get()
+    }
+    throw AssertionError("The first transaction never inserted the tag")
   }
 
   private fun waitUntilTagInsertIsBlocked() {

@@ -37,15 +37,23 @@ class TagService(
   fun tagKey(
     key: Key,
     tagName: String,
-  ): Tag {
-    if (tagName.length > 100) {
+  ): Tag = tagKey(key, listOf(tagName)).single()
+
+  @Transactional
+  fun tagKey(
+    key: Key,
+    tagNames: Collection<String>,
+  ): List<Tag> {
+    if (tagNames.isEmpty()) {
+      return emptyList()
+    }
+    if (tagNames.any { it.length > 100 }) {
       throw BadRequestException(Message.TAG_TOO_LOG)
     }
 
     val keyMeta = keyMetaService.getOrCreateForKey(key)
-    val tag = findOrCreate(key.project.id, setOf(tagName)).getValue(tagName)
-    addTag(keyMeta, tag)
-    return tag
+    val tagsByName = findOrCreate(key.project.id, tagNames.toSet())
+    return tagNames.map { tagName -> tagsByName.getValue(tagName).also { addTag(keyMeta, it) } }
   }
 
   /**
@@ -92,9 +100,7 @@ class TagService(
           tagsToAdd.map { tagToAdd ->
             val keyWithData = keysByIdMap[keyId] ?: throw NotFoundException(Message.KEY_NOT_FOUND)
             val keyMeta = keyMetaService.getOrCreateForKey(keyWithData)
-            val tag = tagsByName.getValue(tagToAdd)
-            addTag(keyMeta, tag)
-            tag
+            tagsByName.getValue(tagToAdd).also { addTag(keyMeta, it) }
           }
       }.toMap()
   }
@@ -107,6 +113,9 @@ class TagService(
     val missing = tagNames - existing.keys
     if (missing.isEmpty()) {
       return existing
+    }
+    if (missing.any { it.isEmpty() }) {
+      throw BadRequestException(Message.TAG_IS_BLANK)
     }
 
     // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
@@ -202,9 +211,7 @@ class TagService(
       this.remove(key, it)
     }
 
-    newTags.forEach {
-      tagKey(key, it)
-    }
+    tagKey(key, newTags)
   }
 
   fun getProjectTags(
