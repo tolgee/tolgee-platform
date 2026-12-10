@@ -12,6 +12,8 @@ class GitBranchMappingModel(
   val id: Long,
   @Schema(description = "Name of the Tolgee branch, or null for the project's default branch")
   val tolgeeBranchName: String?,
+  @Schema(description = "Id of the Tolgee branch, or null for the project's default branch")
+  val tolgeeBranchId: Long?,
   val gitBranch: String,
   @Schema(description = "Time of the last successful push")
   val lastPushedAt: Long?,

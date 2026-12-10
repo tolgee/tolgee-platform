@@ -1,9 +1,11 @@
 package io.tolgee.repository.gitIntegration
 
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import jakarta.persistence.LockModeType
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.Date
@@ -43,6 +45,13 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
   """,
   )
   fun findAllByProjectId(projectId: Long): List<GitBranchMapping>
+
+  /** The rows as they are now, each locked. A row that is being deleted is waited for and left out. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("from GitBranchMapping m where m.connection.project.id = :projectId")
+  fun findAllLockedByProjectId(projectId: Long): List<GitBranchMapping>
+
+  fun findAllByBranchId(branchId: Long): List<GitBranchMapping>
 
   @Query(
     """

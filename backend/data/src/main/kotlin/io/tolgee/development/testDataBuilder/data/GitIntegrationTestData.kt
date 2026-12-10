@@ -4,6 +4,7 @@ import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.builders.GitBranchMappingBuilder
 import io.tolgee.development.testDataBuilder.builders.GitRepositoryConnectionBuilder
 import io.tolgee.formats.ExportFormat
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
@@ -108,6 +109,26 @@ class GitIntegrationTestData : BaseTestData() {
     connection.addBranch {
       gitBranch = "main"
     }
+
+  lateinit var mainBranch: Branch
+  lateinit var featureBranch: Branch
+
+  /** The project uses branching: besides the default branch it has "feature", with a text of its own. */
+  fun addFeatureBranch() {
+    projectBuilder.self.useBranching = true
+    mainBranch =
+      projectBuilder
+        .addBranch {
+          name = "main"
+          isDefault = true
+        }.self
+    featureBranch = projectBuilder.addBranch { name = "feature" }.self
+    projectBuilder
+      .addKey {
+        name = "feature_text"
+        branch = featureBranch
+      }.addTranslation("en", "Feature text")
+  }
 
   fun setSchedule(schedule: GitPushSchedule) {
     connection.self.pushSchedule = schedule

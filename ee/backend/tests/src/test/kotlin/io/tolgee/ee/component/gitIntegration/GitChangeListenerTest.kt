@@ -9,6 +9,7 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.repository.activity.ActivityModifiedEntityRepository
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -30,6 +32,9 @@ class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Autowired
   lateinit var activityService: ActivityService
+
+  @Autowired
+  lateinit var activityModifiedEntityRepository: ActivityModifiedEntityRepository
 
   lateinit var testData: GitIntegrationTestData
 
@@ -86,16 +91,18 @@ class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `a failure while marking does not reach the caller`() {
-    val failing = mock<GitPushSchedulingService> { on { markChanged(any()) } doThrow IllegalStateException("boom") }
+    val failing =
+      mock<GitPushSchedulingService> { on { markChanged(any(), anyOrNull()) } doThrow IllegalStateException("boom") }
     val revision =
       ActivityRevision().apply {
         projectId = 1
         modifiedEntities.add(ActivityModifiedEntity(this, "Translation", 1))
       }
 
-    GitChangeListener(failing, activityService).listen(OnProjectActivityStoredEvent(this, revision))
+    GitChangeListener(failing, activityService, activityModifiedEntityRepository)
+      .listen(OnProjectActivityStoredEvent(this, revision))
 
-    verify(failing).markChanged(1)
+    verify(failing).markChanged(1, setOf(null))
   }
 
   private fun lastChangeAt(): Date? {
