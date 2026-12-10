@@ -2,6 +2,7 @@ package io.tolgee.ee.api.v2.hateoas.assemblers
 
 import io.tolgee.ee.api.v2.controllers.gitIntegration.GitRepositoryConnectionController
 import io.tolgee.ee.service.gitIntegration.GitTranslationFilesService
+import io.tolgee.hateoas.ee.gitIntegration.GitAccessTokenModel
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.gitIntegration.GitBranchMapping
@@ -21,7 +22,7 @@ class GitRepositoryConnectionModelAssembler(
     return GitRepositoryConnectionModel(
       id = entity.id,
       provider = entity.provider,
-      accessTokenId = entity.accessToken?.id,
+      accessToken = entity.accessToken?.let { GitAccessTokenModel(it.id, it.name, it.expiresAt?.time, it.baseUrl) },
       repositoryId = entity.repositoryId,
       repositoryFullName = entity.repositoryFullName,
       format = entity.format,

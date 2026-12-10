@@ -20,12 +20,16 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitAccessTokenRepository
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -51,6 +55,9 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Autowired
   private lateinit var connectionRepository: GitRepositoryConnectionRepository
+
+  @Autowired
+  private lateinit var branchMappingRepository: GitBranchMappingRepository
 
   @Autowired
   private lateinit var provider: InMemoryGitProvider
@@ -208,7 +215,9 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     connect(token.id).andIsOk.andAssertThatJson {
       node("id").isNumber.satisfies({ id = it.toLong() })
       node("provider").isEqualTo("GITLAB")
-      node("accessTokenId").isEqualTo(token.id)
+      node("accessToken.id").isEqualTo(token.id)
+      node("accessToken.name").isEqualTo("tolgee-bot")
+      node("accessToken.token").isAbsent()
       node("repositoryFullName").isEqualTo(APP.fullName)
       node("branches[0].id").isNumber.satisfies({ branchId = it.toLong() })
     }
@@ -276,6 +285,84 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a changed token is used for its repositories, and their failing branches are tried again`() {
+    testData.setGitLab()
+    testData.setSchedule(GitPushSchedule.QUIET)
+    testData.setFailing()
+    save()
+    val token = testData.connection.self.accessToken!!
+    whenever(gitLabProvider.readToken(GitTokenAccess("https://gitlab.com", "glpat-fresh")))
+      .doReturn(GitLabTokenInfo("fresh-bot", Date(1_804_809_600_000)))
+    val before = Date()
+
+    changeToken(token.id, "glpat-fresh").andIsOk.andAssertThatJson {
+      node("id").isEqualTo(token.id)
+      node("name").isEqualTo("fresh-bot")
+      node("expiresAt").isEqualTo(1_804_809_600_000)
+      node("token").isAbsent()
+    }
+
+    tokens()
+      .single()
+      .token.assert
+      .isEqualTo("glpat-fresh")
+    branchMappingRepository
+      .findById(testData.branchMapping.self.id)
+      .get()
+      .nextPushAt!!
+      .assert
+      .isAfterOrEqualTo(Date(before.time - 1000))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a new token GitLab rejects does not replace the old one`() {
+    val token = testData.addGitLabToken().self
+    save()
+    whenever(gitLabProvider.readToken(any()))
+      .doThrow(GitProviderException(Message.GIT_ACCESS_TOKEN_REJECTED, null))
+
+    changeToken(token.id, "glpat-wrong").andIsBadRequest.andHasErrorMessage(Message.GIT_ACCESS_TOKEN_REJECTED)
+
+    tokens()
+      .single()
+      .token.assert
+      .isEqualTo(GitIntegrationTestData.GITLAB_TOKEN)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a token of another project cannot be changed`() {
+    val foreign = testData.addGitLabTokenOfOtherProject().self
+    save()
+
+    changeToken(foreign.id, "glpat-fresh").andIsNotFound
+
+    verifyNoInteractions(gitLabProvider)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a project that moves to another organization keeps its GitLab repository and loses its GitHub one`() {
+    val token = testData.addGitLabToken().self
+    save()
+    val gitLab = connectedId(connect(token.id))
+    val otherOrganizationId = testData.otherOrganizationUserBuilder.defaultOrganizationBuilder.self.id
+
+    executeInNewTransaction(platformTransactionManager) {
+      projectService.transferToOrganization(testData.project.id, otherOrganizationId)
+    }
+
+    connectionRepository
+      .findAllByProjectId(testData.project.id)
+      .map { it.id }
+      .assert
+      .containsExactly(gitLab)
+    tokens().assert.hasSize(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a token no repository used for a day is forgotten`() {
     testData.addGitLabToken()
     save()
@@ -309,6 +396,7 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
     performAuthPost("$project/git-integration/gitlab/tokens", mapOf("token" to "glpat-new")).andIsForbidden
     performAuthGet("$project/git-integration/gitlab/repositories").andIsForbidden
+    performAuthPut("$project/git-integration/gitlab/tokens/1", mapOf("token" to "glpat-new")).andIsForbidden
   }
 
   private fun save() {
@@ -323,6 +411,11 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     token: String,
     url: String? = null,
   ) = performProjectAuthPost("git-integration/gitlab/tokens", mapOf("token" to token, "url" to url))
+
+  private fun changeToken(
+    id: Long,
+    token: String,
+  ) = performProjectAuthPut("git-integration/gitlab/tokens/$id", mapOf("token" to token))
 
   private fun connect(
     accessTokenId: Long?,

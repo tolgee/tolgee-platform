@@ -152,13 +152,27 @@ class GitPushSchedulingService(
       connection.installationId = repository.installationId
       connection.repositoryFullName = repository.fullName
       connectionRepository.save(connection)
-      if (connection.pushSchedule == GitPushSchedule.MANUAL) return@forEach
-      connection.branches.forEach { mapping ->
-        lockFresh(mapping)
-        if (mapping.lastError == null) return@forEach
-        mapping.nextPushAt = now
-        branchMappingRepository.save(mapping)
-      }
+      retryFailing(connection, now)
+    }
+  }
+
+  /** After an access token was replaced. The failing branches of its repositories are tried again right away. */
+  @Transactional
+  fun onAccessTokenChanged(accessTokenId: Long) {
+    val now = currentDateProvider.date
+    connectionRepository.findAllByAccessTokenId(accessTokenId).forEach { retryFailing(it, now) }
+  }
+
+  private fun retryFailing(
+    connection: GitRepositoryConnection,
+    now: Date,
+  ) {
+    if (connection.pushSchedule == GitPushSchedule.MANUAL) return
+    connection.branches.forEach { mapping ->
+      lockFresh(mapping)
+      if (mapping.lastError == null) return@forEach
+      mapping.nextPushAt = now
+      branchMappingRepository.save(mapping)
     }
   }
 
