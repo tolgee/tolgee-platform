@@ -393,7 +393,7 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   ): String {
     val builder =
       UriComponentsBuilder
-        .fromPath("/v2/projects/${testData.project.id}/git-integration/github/repositories/$repositoryId/$endpoint")
+        .fromPath("/v2/projects/${testData.project.id}/git-integration/available-repositories/$repositoryId/$endpoint")
         .queryParam("branch", "main")
     query.forEach { (name, value) -> builder.queryParam(name, "{$name}") }
     return builder.buildAndExpand(query).toUriString()

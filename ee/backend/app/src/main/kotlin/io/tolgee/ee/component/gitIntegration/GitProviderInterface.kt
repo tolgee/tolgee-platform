@@ -1,12 +1,25 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitProvider
 import java.util.Date
 
 data class GitRepositoryRef(
   val installationId: Long,
   val fullName: String,
+  val provider: GitProvider = GitProvider.GITHUB,
+  /** Set for a provider that is reached with an access token. */
+  val access: GitTokenAccess? = null,
 )
+
+data class GitTokenAccess(
+  /** The address of the provider's instance, without a slash at the end. */
+  val baseUrl: String,
+  val token: String,
+) {
+  // The token must not get into a log through a printed repository.
+  override fun toString() = "GitTokenAccess(baseUrl=$baseUrl)"
+}
 
 data class GitBranchInfo(
   val name: String,

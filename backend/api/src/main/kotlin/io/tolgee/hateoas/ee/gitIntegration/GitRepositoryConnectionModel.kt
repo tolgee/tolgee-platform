@@ -15,6 +15,8 @@ import java.io.Serializable
 class GitRepositoryConnectionModel(
   val id: Long,
   val provider: GitProvider,
+  @Schema(description = "The access token the repository is reached with. Null for a provider that uses none.")
+  val accessTokenId: Long?,
   @Schema(description = "Id of the repository at the Git provider")
   val repositoryId: Long,
   @Schema(example = "tolgee/tolgee-platform")

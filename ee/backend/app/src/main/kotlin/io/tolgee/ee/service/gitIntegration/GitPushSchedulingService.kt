@@ -4,9 +4,11 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitDueBranch
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.service.branching.BranchService
 import jakarta.persistence.EntityManager
@@ -82,9 +84,9 @@ class GitPushSchedulingService(
     return branchMappingRepository.findDueIds(currentDateProvider.date, PageRequest.ofSize(limit))
   }
 
-  /** The organization of a branch that is due, or null when it is not due or no longer connected. */
-  fun findDueOrganizationId(branchMappingId: Long): Long? {
-    return branchMappingRepository.findDueOrganizationId(branchMappingId, currentDateProvider.date)
+  /** A branch that is due, or null when it is not due or no longer connected. */
+  fun findDue(branchMappingId: Long): GitDueBranch? {
+    return branchMappingRepository.findDue(branchMappingId, currentDateProvider.date)
   }
 
   /** The checker could not push now, for a reason that has nothing to do with the repository. */
@@ -100,8 +102,8 @@ class GitPushSchedulingService(
     return branchMappingRepository.findDueCheckIds(currentDateProvider.date, PageRequest.ofSize(limit))
   }
 
-  fun findDueCheckOrganizationId(branchMappingId: Long): Long? {
-    return branchMappingRepository.findDueCheckOrganizationId(branchMappingId, currentDateProvider.date)
+  fun findDueCheck(branchMappingId: Long): GitDueBranch? {
+    return branchMappingRepository.findDueCheck(branchMappingId, currentDateProvider.date)
   }
 
   @Transactional
@@ -143,7 +145,9 @@ class GitPushSchedulingService(
     if (repositories.isEmpty()) return
     val byId = repositories.associateBy { it.id }
     val now = currentDateProvider.date
-    connectionRepository.findAllByOrganizationIdAndRepositoryIdIn(organizationId, byId.keys).forEach { connection ->
+    val connections =
+      connectionRepository.findAllByOrganizationIdAndRepositoryIdIn(organizationId, GitProvider.GITHUB, byId.keys)
+    connections.forEach { connection ->
       val repository = byId.getValue(connection.repositoryId)
       connection.installationId = repository.installationId
       connection.repositoryFullName = repository.fullName

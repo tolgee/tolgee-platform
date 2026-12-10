@@ -40,6 +40,10 @@ class GitRepositoryConnection(
 
   var installationId: Long = 0
 
+  /** Set for a provider that is reached with an access token. */
+  @ManyToOne(fetch = FetchType.LAZY)
+  var accessToken: GitAccessToken? = null
+
   var repositoryId: Long = 0
 
   /**

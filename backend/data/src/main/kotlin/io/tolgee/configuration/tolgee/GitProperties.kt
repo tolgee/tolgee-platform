@@ -11,6 +11,27 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty
 class GitProperties {
   @NestedConfigurationProperty
   var github: GitHubAppProperties = GitHubAppProperties()
+
+  @NestedConfigurationProperty
+  var gitlab: GitLabProperties = GitLabProperties()
+}
+
+@DocProperty(
+  prefix = "tolgee.git.gitlab",
+  description = "Settings for pushing to GitLab repositories, which users connect with an access token.",
+  displayName = "GitLab",
+)
+class GitLabProperties {
+  @DocProperty(
+    description =
+      "Whether the address of a self-managed GitLab may resolve to a local or private network address. " +
+        "Enable it when your GitLab runs in the same private network as Tolgee.\n\n" +
+        ":::warning\n" +
+        "Keep this disabled on public and multi-tenant servers. Anyone able to connect a repository " +
+        "could otherwise reach internal services.\n" +
+        ":::\n\n",
+  )
+  var allowLocalAddresses: Boolean = false
 }
 
 @DocProperty(

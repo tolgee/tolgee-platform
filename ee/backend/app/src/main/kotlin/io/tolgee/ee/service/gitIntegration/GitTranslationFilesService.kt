@@ -62,7 +62,7 @@ class GitPathCheck(
 @Service
 class GitTranslationFilesService(
   private val gitProvider: GitProviderInterface,
-  private val gitHubConnectService: GitHubConnectService,
+  private val lookupService: GitRepositoryLookupService,
   private val languageService: LanguageService,
   private val namespaceService: NamespaceService,
 ) {
@@ -71,24 +71,24 @@ class GitTranslationFilesService(
       .newBuilder()
       .maximumSize(MAX_KEPT_LISTS)
       .expireAfterWrite(KEPT_MINUTES, TimeUnit.MINUTES)
-      .build<Pair<Long, String>, FileList>()
+      .build<Pair<GitRepositoryKey, String>, FileList>()
 
   private val formats =
     Caffeine
       .newBuilder()
       .maximumSize(MAX_KEPT_FORMATS)
       .expireAfterWrite(KEPT_MINUTES, TimeUnit.MINUTES)
-      .build<Triple<Long, String, String>, GitFormatGuess>()
+      .build<Triple<GitRepositoryKey, String, String>, GitFormatGuess>()
 
   fun places(
     projectId: Long,
-    repositoryId: Long,
+    repository: GitRepositoryKey,
     branch: String,
   ): GitFoundPlaces {
     val project = projectFacts(projectId)
     val defaultPath = defaultPath(project)
     val source =
-      source(projectId, repositoryId, branch) ?: return GitFoundPlaces(emptyList(), defaultPath, listed = false)
+      source(projectId, repository, branch) ?: return GitFoundPlaces(emptyList(), defaultPath, listed = false)
     val places =
       GitTranslationFilesFinder.findPlaces(source.list.files, project, GitFileFormats.extensions).map { place ->
         val extension = GitTranslationFilesFinder.extensionOf(place.examplePath)
@@ -108,7 +108,7 @@ class GitTranslationFilesService(
 
   fun check(
     projectId: Long,
-    repositoryId: Long,
+    repository: GitRepositoryKey,
     branch: String,
     path: String,
     format: ExportFormat,
@@ -116,7 +116,7 @@ class GitTranslationFilesService(
     val project = projectFacts(projectId)
     val reading = GitTranslationFilesFinder.read(path, project, GitFileFormats.extensionOf(format))
     val template = reading.template ?: return GitPathCheck(STATUS_OF_PROBLEM.getValue(reading.problem!!))
-    val source = source(projectId, repositoryId, branch) ?: return GitPathCheck(GitPathStatus.CANNOT_LIST)
+    val source = source(projectId, repository, branch) ?: return GitPathCheck(GitPathStatus.CANNOT_LIST)
     val count =
       GitTranslationFilesFinder.count(
         template,
@@ -131,11 +131,11 @@ class GitTranslationFilesService(
 
   fun suggestions(
     projectId: Long,
-    repositoryId: Long,
+    repository: GitRepositoryKey,
     branch: String,
     path: String,
   ): List<GitPathSuggestion> {
-    val source = source(projectId, repositoryId, branch) ?: return emptyList()
+    val source = source(projectId, repository, branch) ?: return emptyList()
     val project = projectFacts(projectId)
     return GitFileFormats.extensions
       .flatMap { GitTranslationFilesFinder.suggest(path, source.list.files, source.list.folders, project, it) }
@@ -218,16 +218,16 @@ class GitTranslationFilesService(
 
   private fun source(
     projectId: Long,
-    repositoryId: Long,
+    repository: GitRepositoryKey,
     branch: String,
   ): Source? {
-    val repository = gitHubConnectService.getAvailableRepository(projectId, repositoryId)
-    val repo = GitRepositoryRef(repository.installationId, repository.fullName)
+    val found = lookupService.get(projectId, repository)
+    val repo = found.repo
     try {
       val commit = gitProvider.getBranchTip(repo, branch)
-      val list = fileLists.get(repositoryId to commit) { readFileList(repo, commit) }
+      val list = fileLists.get(found.key to commit) { readFileList(repo, commit) }
       if (!list.complete) return null
-      return Source(repositoryId, repo, commit, list)
+      return Source(found.key, repo, commit, list)
     } catch (e: GitProviderException) {
       return null
     }
@@ -262,7 +262,7 @@ class GitTranslationFilesService(
   private fun Source.format(path: String): GitFormatGuess {
     GitFileFormats.byExtension(path)?.let { return GitFormatGuess(it, structureDelimiter = null) }
     try {
-      return formats.get(Triple(repositoryId, commit, path)) {
+      return formats.get(Triple(key, commit, path)) {
         GitFormatGuesser.guess(gitProvider.getFile(repo, path, commit), nearestPackageFile(path))
       }
     } catch (e: GitProviderException) {
@@ -277,7 +277,7 @@ class GitTranslationFilesService(
   }
 
   private class Source(
-    val repositoryId: Long,
+    val key: GitRepositoryKey,
     val repo: GitRepositoryRef,
     val commit: String,
     val list: FileList,

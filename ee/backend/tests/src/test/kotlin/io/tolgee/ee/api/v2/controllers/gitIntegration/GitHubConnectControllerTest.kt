@@ -214,7 +214,9 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     whenever(gitHubProvider.listBranches(GitRepositoryRef(77, "tolgee/app")))
       .doReturn(listOf(GitBranchInfo("main", true), GitBranchInfo("develop", false)))
 
-    performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
+    performProjectAuthGet(
+      "git-integration/available-repositories/$appRepositoryId/branches",
+    ).andIsOk.andAssertThatJson {
       node("[0].name").isEqualTo("main")
       node("[0].isProtected").isEqualTo(true)
       node("[1].name").isEqualTo("develop")
@@ -231,7 +233,9 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
           .map { GitBranchInfo(it, false) },
       )
 
-    performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
+    performProjectAuthGet(
+      "git-integration/available-repositories/$appRepositoryId/branches",
+    ).andIsOk.andAssertThatJson {
       isArray.hasSize(3)
       node("[0].name").isEqualTo("main")
       node("[1].name").isEqualTo("tolgee/feature")
@@ -297,7 +301,7 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @ProjectJWTAuthTestMethod
   fun `refuses branches of a repository outside the organization's list`() {
     listOf(9999, testData.foreignAvailableRepository.self.repositoryId).forEach {
-      performProjectAuthGet("git-integration/github/repositories/$it/branches")
+      performProjectAuthGet("git-integration/available-repositories/$it/branches")
         .andIsBadRequest
         .andHasErrorMessage(Message.GIT_REPOSITORY_NOT_ALLOWED)
     }
@@ -331,7 +335,7 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     performAuthGet("$project/git-integration/github/repositories").andIsForbidden
     performAuthGet("$project/$REQUEST").andIsForbidden
     performAuthPost("$project/$REQUEST", null).andIsForbidden
-    performAuthGet("$project/git-integration/github/repositories/$appRepositoryId/branches").andIsForbidden
+    performAuthGet("$project/git-integration/available-repositories/$appRepositoryId/branches").andIsForbidden
   }
 
   private fun allRequests() =
@@ -342,7 +346,7 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       { performProjectAuthGet("git-integration/github/repositories") },
       { performProjectAuthGet(REQUEST) },
       { performProjectAuthPost(REQUEST, null) },
-      { performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches") },
+      { performProjectAuthGet("git-integration/available-repositories/$appRepositoryId/branches") },
     )
 
   private fun waiting(): Boolean {

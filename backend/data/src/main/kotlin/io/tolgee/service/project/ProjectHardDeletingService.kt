@@ -216,6 +216,10 @@ class ProjectHardDeletingService(
         .setParameter("projectId", projectId)
         .executeUpdate()
       entityManager
+        .createQuery("DELETE FROM GitAccessToken t WHERE t.project.id = :projectId")
+        .setParameter("projectId", projectId)
+        .executeUpdate()
+      entityManager
         .createQuery("DELETE FROM SlackConfig s WHERE s.project.id = :projectId")
         .setParameter("projectId", projectId)
         .executeUpdate()
