@@ -54,6 +54,13 @@ describe('QA inline highlighting', () => {
       .getTranslationCell('key_plural_issue', 'fr')
       .findDcy('qa-issue-marker')
       .should('not.exist');
+
+    view.visit(projectId);
+    view
+      .getTranslationCell('key_plural_issue', 'fr')
+      .should('exist')
+      .findDcy('qa-issue-marker')
+      .should('not.exist');
   });
 
   it('does not show highlights on translations without issues', () => {
