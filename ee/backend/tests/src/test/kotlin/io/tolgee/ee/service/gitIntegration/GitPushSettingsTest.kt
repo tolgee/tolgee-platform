@@ -63,6 +63,24 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a Flutter ARB file is patched in place and a missing one is created`() {
+    testData.setFlutterArb()
+    val english = "{\n  \"@@locale\": \"en\",\n  \"hello\": \"Hi\",\n  \"mine\": \"Mine\"\n}\n"
+    save("lib/l10n/app_en.arb" to english)
+
+    val mapping = push()
+
+    pushed["lib/l10n/app_en.arb"].assert.isEqualTo(
+      "{\n  \"@@locale\": \"en\",\n  \"hello\": \"Hello\",\n  \"mine\": \"Mine\",\n  \"cart.items\": \"Items\"\n}\n",
+    )
+    assertThatJson(pushed["lib/l10n/app_cs.arb"]!!) {
+      node("@@locale").isEqualTo("cs")
+      node("hello").isEqualTo("Ahoj")
+    }
+    mapping.lastError.assert.isNull()
+  }
+
+  @Test
   fun `a key the base language file does not have is skipped in every language`() {
     testData.setExistingKeysOnly()
     save("i18n/en.json" to """{"hello":"Hi"}""")

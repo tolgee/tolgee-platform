@@ -3,12 +3,13 @@ package io.tolgee.ee.service.gitIntegration
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.export.ExportParams
 import io.tolgee.ee.component.gitIntegration.GitCommitInfo
+import io.tolgee.ee.component.gitIntegration.GitFileFormatInterface
+import io.tolgee.ee.component.gitIntegration.GitFileFormats
+import io.tolgee.ee.component.gitIntegration.GitFileMergeException
+import io.tolgee.ee.component.gitIntegration.GitMergedFile
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
-import io.tolgee.ee.component.gitIntegration.JsonFilePatcher
-import io.tolgee.ee.component.gitIntegration.JsonKeyFilter
-import io.tolgee.ee.component.gitIntegration.JsonPatchException
 import io.tolgee.formats.ExportFormat
 import io.tolgee.service.export.ExportService
 import io.tolgee.util.executeInNewTransaction
@@ -49,6 +50,7 @@ class GitPushPlan(
    * language file for them yet.
    */
   val waitsForBaseFile: Boolean = false,
+  val format: GitFileFormatInterface,
 )
 
 /** Works out what a push would change, and changes nothing. */
@@ -60,16 +62,18 @@ class GitPushPlanner(
 ) {
   fun plan(request: GitPushRequest): GitPushPlan {
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
+    val format = GitFileFormats.of(request.exportParams.format)
     val all = export(request)
     val baseFiles = baseFileContents(request, tip)
-    val exported = existingKeysOnly(all, request, baseFiles)
+    val exported = existingKeysOnly(all, request, baseFiles, format)
     val missingBaseFiles = baseFiles.filterValues { it == null }.keys
-    val files = exported.map { (path, content) -> planFile(request.repo, tip, path, content) }
+    val files = exported.map { (path, content) -> planFile(request.repo, tip, path, content, format) }
     return GitPushPlan(
       targetTip = tip,
       files = files.filter { it.before != it.after },
       afterByPath = files.associate { it.path to it.after },
       waitsForBaseFile = all.keys.any { request.baseFiles?.get(it) in missingBaseFiles },
+      format = format,
     )
   }
 
@@ -79,7 +83,9 @@ class GitPushPlanner(
     repo: GitRepositoryRef,
     tip: String,
   ): List<GitPlannedFile> {
-    return plan.afterByPath.mapNotNull { (path, after) -> compare(path, gitProvider.getFile(repo, path, tip), after) }
+    return plan.afterByPath.mapNotNull { (path, after) ->
+      compare(path, gitProvider.getFile(repo, path, tip), after, plan.format)
+    }
   }
 
   fun differsFrom(
@@ -108,14 +114,11 @@ class GitPushPlanner(
     path: String,
     before: String?,
     after: String,
+    format: GitFileFormatInterface,
   ): GitPlannedFile? {
     if (before == after) return null
-    try {
-      val counts = JsonFilePatcher.patch(before ?: "{}", after)
-      return GitPlannedFile(path, before, after, counts.changedKeys, counts.addedKeys)
-    } catch (e: JsonPatchException) {
-      throw GitProviderException(e.reason.toMessage(), path)
-    }
+    val counts = merge(format, path, before, after)
+    return GitPlannedFile(path, before, after, counts.changedKeys, counts.addedKeys)
   }
 
   private fun export(request: GitPushRequest): Map<String, String> {
@@ -150,13 +153,13 @@ class GitPushPlanner(
     exported: Map<String, String>,
     request: GitPushRequest,
     baseFileContents: Map<String, String?>,
+    format: GitFileFormatInterface,
   ): Map<String, String> {
     val baseFiles = request.baseFiles ?: return exported
-    val pluralForms = request.exportParams.format == ExportFormat.JSON_I18NEXT
     return exported
       .mapNotNull { (path, content) ->
         val base = baseFileContents[baseFiles[path]] ?: return@mapNotNull null
-        JsonKeyFilter.keep(content, base, pluralForms)?.let { path to it }
+        format.keepExisting(content, base)?.let { path to it }
       }.toMap()
   }
 
@@ -165,23 +168,23 @@ class GitPushPlanner(
     tip: String,
     path: String,
     exported: String,
+    format: GitFileFormatInterface,
   ): GitPlannedFile {
     val existing = gitProvider.getFile(repo, path, tip)
-    try {
-      if (existing == null) {
-        return GitPlannedFile(path, null, exported, 0, JsonFilePatcher.patch("{}", exported).addedKeys)
-      }
-      val patched = JsonFilePatcher.patch(existing, exported)
-      return GitPlannedFile(path, existing, patched.content, patched.changedKeys, patched.addedKeys)
-    } catch (e: JsonPatchException) {
-      throw GitProviderException(e.reason.toMessage(), path)
-    }
+    val merged = merge(format, path, existing, exported)
+    return GitPlannedFile(path, existing, merged.content, merged.changedKeys, merged.addedKeys)
   }
 
-  private fun JsonPatchException.Reason.toMessage(): Message {
-    return when (this) {
-      JsonPatchException.Reason.INVALID_JSON -> Message.GIT_REPOSITORY_FILE_INVALID
-      JsonPatchException.Reason.STRUCTURE_CONFLICT -> Message.GIT_REPOSITORY_FILE_CONFLICT
+  private fun merge(
+    format: GitFileFormatInterface,
+    path: String,
+    existing: String?,
+    exported: String,
+  ): GitMergedFile {
+    try {
+      return format.merge(existing, exported)
+    } catch (e: GitFileMergeException) {
+      throw GitProviderException(e.messageCode, path)
     }
   }
 }

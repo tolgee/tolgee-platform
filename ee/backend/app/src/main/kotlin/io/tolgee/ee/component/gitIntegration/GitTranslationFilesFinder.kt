@@ -55,7 +55,7 @@ class GitPathSuggestion(
 
 object GitTranslationFilesFinder {
   const val MAX_PLACES = 5
-  private const val MAX_SUGGESTIONS = 20
+  const val MAX_SUGGESTIONS = 20
   private const val MAX_PATH_LENGTH = 255
   private val LANGUAGE_TAG = ExportFilePathPlaceholder.LANGUAGE_TAG.placeholder
   private val SNAKE_LANGUAGE_TAG = ExportFilePathPlaceholder.SNAKE_LANGUAGE_TAG.placeholder
@@ -112,23 +112,25 @@ object GitTranslationFilesFinder {
   fun findPlaces(
     files: List<String>,
     project: GitFilesProject,
-    extension: String,
+    extensions: Collection<String>,
   ): List<GitFilesPlace> {
     val readings =
       files
-        .filter { it.endsWith(".$extension") && !isLeftOut(it) }
-        .map { it to read(it, project, extension) }
+        .filter { extensionOf(it) in extensions && !isLeftOut(it) }
+        .map { it to read(it, project, extensionOf(it)) }
         .filter { (_, reading) -> reading.template != null && reading.language != null }
     val existing = files.toSet()
     return readings
       .groupBy { (_, reading) -> reading.template!! }
       .filter { (template, found) -> isPlace(template, found.map { it.second.language!! }, project) }
       .map { (template, found) ->
-        Candidate(template, found, expectedPaths(template, project, extension), existing, project)
+        Candidate(template, found, expectedPaths(template, project, extensionOf(template)), existing, project)
       }.sortedWith(PLACE_ORDER)
       .take(MAX_PLACES)
       .map { GitFilesPlace(it.template, it.files, it.example) }
   }
+
+  fun extensionOf(path: String) = path.substringAfterLast('.')
 
   fun count(
     template: String,

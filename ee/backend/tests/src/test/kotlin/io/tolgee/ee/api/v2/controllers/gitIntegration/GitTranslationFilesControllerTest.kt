@@ -90,6 +90,28 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `finds Flutter ARB files and tells their format by the extension`() {
+    saveTestData()
+    seed("lib/l10n/app_en.arb" to "{}", "lib/l10n/app_cs.arb" to "{}", "pubspec.yaml" to "")
+
+    get("translation-files").andIsOk.andAssertThatJson {
+      node("places").isArray.hasSize(1)
+      node("places[0].path").isEqualTo("lib/l10n/app_en.arb")
+      node("places[0].format").isEqualTo("FLUTTER_ARB")
+      node("places[0].structureDelimiter").isNull()
+      node("places[0].foundFiles").isEqualTo(2)
+    }
+    check("lib/l10n/app_en.arb", format = "FLUTTER_ARB").andIsOk.andAssertThatJson {
+      node("status").isEqualTo("FOUND")
+      node("format").isEqualTo("FLUTTER_ARB")
+    }
+    check("lib/l10n/app_en.arb").andIsOk.andAssertThatJson { node("status").isEqualTo("WRONG_EXTENSION") }
+    get("path-suggestions", "path" to "lib/l10n/").andIsOk.andAssertThatJson {
+      node("[0].path").isEqualTo("lib/l10n/app_en.arb")
+    }
+  }
+
+  @Test
   fun `finds nothing in a repository without translation files`() {
     saveTestData()
     seed("README.md" to "readme", "package.json" to "{}")
@@ -295,7 +317,8 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   private fun check(
     path: String,
     repositoryId: Long = 1001,
-  ) = get("path-check", "path" to path, "format" to "JSON", repositoryId = repositoryId)
+    format: String = "JSON",
+  ) = get("path-check", "path" to path, "format" to format, repositoryId = repositoryId)
 
   private fun get(
     endpoint: String,
