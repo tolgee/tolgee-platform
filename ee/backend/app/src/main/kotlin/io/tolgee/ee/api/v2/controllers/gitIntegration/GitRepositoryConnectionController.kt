@@ -124,15 +124,16 @@ class GitRepositoryConnectionController(
 
   @PutMapping("/{connectionId}/branches/{branchMappingId}")
   @Operation(
-    summary = "Change the Git branch of a Tolgee branch",
+    summary = "Change the Git branch or the push method of a branch",
     description =
-      "The Tolgee branch starts again with the new Git branch, like one that was just added. " +
-        "The pull request to the old Git branch stays as it is. Not for the default branch.",
+      "With another Git branch the Tolgee branch starts again, like one that was just added, and the pull " +
+        "request to the old Git branch stays as it is. The Git branch of the default branch cannot be changed. " +
+        "A branch that is switched to commits gives up its open pull request.",
   )
   @RequiresProjectPermissions([Scope.GIT_MANAGE])
   @AllowApiAccess
   @RequestActivity(ActivityType.GIT_REPOSITORY_EDIT)
-  @RequiresFeatures(Feature.GIT_INTEGRATION, Feature.BRANCHING)
+  @RequiresFeatures(Feature.GIT_INTEGRATION)
   fun changeGitBranch(
     @PathVariable connectionId: Long,
     @PathVariable branchMappingId: Long,
@@ -140,9 +141,9 @@ class GitRepositoryConnectionController(
     dto: GitBranchMappingSettingsRequest,
   ): GitBranchMappingModel {
     val projectId = projectHolder.project.id
-    return modelAssembler.toBranchModel(
-      connectionService.changeGitBranch(projectId, connectionId, branchMappingId, dto),
-    )
+    val mapping = connectionService.changeGitBranch(projectId, connectionId, branchMappingId, dto)
+    val method = dto.pushMethod ?: return modelAssembler.toBranchModel(mapping)
+    return modelAssembler.toBranchModel(pushService.switchMethod(mapping.id, method))
   }
 
   @DeleteMapping("/{connectionId}/branches/{branchMappingId}")

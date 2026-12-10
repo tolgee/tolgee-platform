@@ -8,6 +8,11 @@ data class GitRepositoryRef(
   val fullName: String,
 )
 
+data class GitBranchInfo(
+  val name: String,
+  val isProtected: Boolean,
+)
+
 data class GitPullRequest(
   val number: Int,
   val url: String,
@@ -159,4 +164,10 @@ interface GitProviderInterface {
     repo: GitRepositoryRef,
     branch: String,
   )
+
+  /** A protected branch refuses a commit unless the app may bypass the protection. */
+  fun isBranchProtected(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): Boolean
 }

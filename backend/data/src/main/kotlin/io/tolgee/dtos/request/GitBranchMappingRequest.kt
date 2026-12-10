@@ -1,6 +1,7 @@
 package io.tolgee.dtos.request
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.model.gitIntegration.GitPushMethod
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 
@@ -10,6 +11,13 @@ open class GitBranchMappingSettingsRequest {
   @field:NotBlank
   @field:Size(max = 255)
   var gitBranch: String = ""
+
+  @Schema(
+    description =
+      "How the branch is pushed. Without it the method stays as it is, or is a pull request for a new branch. " +
+        "A branch that is switched to commits gives up its open pull request and waits for a first push by hand.",
+  )
+  var pushMethod: GitPushMethod? = null
 }
 
 class GitBranchMappingRequest : GitBranchMappingSettingsRequest() {

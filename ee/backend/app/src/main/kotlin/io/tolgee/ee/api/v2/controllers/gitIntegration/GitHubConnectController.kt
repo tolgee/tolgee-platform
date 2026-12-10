@@ -113,7 +113,9 @@ class GitHubConnectController(
   fun listGitHubBranches(
     @PathVariable repositoryId: Long,
   ): List<GitBranchModel> {
-    return gitHubConnectService.listBranchNames(projectHolder.project.id, repositoryId).map { GitBranchModel(it) }
+    return gitHubConnectService
+      .listBranches(projectHolder.project.id, repositoryId)
+      .map { GitBranchModel(it.name, it.isProtected) }
   }
 
   @GetMapping("/repositories/{repositoryId}/translation-files")

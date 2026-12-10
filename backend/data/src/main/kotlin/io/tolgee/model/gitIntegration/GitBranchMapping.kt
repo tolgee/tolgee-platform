@@ -33,6 +33,14 @@ class GitBranchMapping(
 
   var gitBranch: String = ""
 
+  @Enumerated(EnumType.STRING)
+  @ColumnDefault("'PULL_REQUEST'")
+  var pushMethod: GitPushMethod = GitPushMethod.PULL_REQUEST
+
+  /** A branch that is committed to waits for a person before its first commit, and is not pushed by itself until then. */
+  @ColumnDefault("false")
+  var awaitsFirstCommit: Boolean = false
+
   var lastPushedAt: Date? = null
 
   var pullRequestNumber: Int? = null
@@ -89,6 +97,22 @@ class GitBranchMapping(
     this.pushedCommitSha = pushedCommitSha
     this.checkedTargetSha = checkedTargetSha
     this.nextCheckAt = nextCheckAt
+  }
+
+  /** A branch that is committed to from now on has no pull request, and its first commit waits for a person. */
+  fun switchTo(method: GitPushMethod) {
+    pushMethod = method
+    awaitsFirstCommit = method == GitPushMethod.COMMIT
+    pullRequestNumber = null
+    pullRequestUrl = null
+    pullRequestState = null
+    pullRequestMergedAt = null
+    pullRequestChanges = 0
+    pushedCommitSha = null
+    checkedTargetSha = null
+    nextCheckAt = null
+    nextPushAt = null
+    clearFailure()
   }
 
   fun clearFailure() {

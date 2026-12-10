@@ -115,6 +115,10 @@ class GitPushSchedulingService(
   fun planWaiting(mapping: GitBranchMapping) {
     val now = currentDateProvider.date
     mapping.pendingSince = mapping.pendingSince ?: now
+    if (mapping.awaitsFirstCommit) {
+      mapping.nextPushAt = null
+      return
+    }
     mapping.nextPushAt =
       GitPushTiming.nextPushAt(
         now = now,
