@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, CircularProgress, MenuItem, styled } from '@mui/material';
+import {
+  Box,
+  CircularProgress,
+  MenuItem,
+  styled,
+  Tooltip,
+} from '@mui/material';
 import { useTranslate } from '@tolgee/react';
+import { HelpCircle } from '@untitled-ui/icons-react';
 import { useFormikContext } from 'formik';
 import { useDebounce } from 'use-debounce';
 
@@ -15,10 +22,14 @@ import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   findGitFormat,
   findGitFormatByPath,
+  GIT_WHOLE_FILE_FORMATS,
   GIT_FORMATS,
   isJsonPath,
 } from 'tg.ee.module/developer/git/gitFormats';
-import { GitPathField } from 'tg.ee.module/developer/git/GitPathField';
+import {
+  GitPathField,
+  StyledLabel,
+} from 'tg.ee.module/developer/git/GitPathField';
 import { GitPathStatus } from 'tg.ee.module/developer/git/GitPathStatus';
 
 type PlaceModel = components['schemas']['GitTranslationFilesPlaceModel'];
@@ -251,7 +262,27 @@ export const GitTranslationFiles = ({
             />
             <FormSelect
               name="format"
-              label={t('git_connect_format', 'Format')}
+              label={
+                <StyledLabel>
+                  {t('git_connect_format', 'Format')}
+                  {GIT_WHOLE_FILE_FORMATS.includes(values.format) && (
+                    <Tooltip
+                      title={t(
+                        'git_connect_format_whole_file_help',
+                        'The first push can rewrite much of an existing file. Keys that are only in the repository are kept at the end.'
+                      )}
+                    >
+                      <Box
+                        component="span"
+                        display="inline-flex"
+                        data-cy="git-connect-format-help"
+                      >
+                        <HelpCircle width={15} height={15} />
+                      </Box>
+                    </Tooltip>
+                  )}
+                </StyledLabel>
+              }
               minHeight={false}
               data-cy="git-connect-format-select"
               data-cy-format={values.format}

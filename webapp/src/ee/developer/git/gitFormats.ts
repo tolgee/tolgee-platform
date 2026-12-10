@@ -13,6 +13,13 @@ export const GIT_FORMATS = [
   'apple_xcstrings',
 ].map(getFormatById);
 
+/** Their file is written whole: the first push can reorder and reformat a file that is already there. */
+export const GIT_WHOLE_FILE_FORMATS = [
+  'android_xml',
+  'compose_xml',
+  'apple_strings',
+];
+
 const JSON_EXTENSION = 'json';
 
 /**
