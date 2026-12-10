@@ -155,6 +155,23 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `finds a String Catalog, whose path has no language`() {
+    saveTestData()
+    seed("App/Localizable.xcstrings" to "{}")
+
+    get("translation-files").andIsOk.andAssertThatJson {
+      node("places[0].path").isEqualTo("App/Localizable.xcstrings")
+      node("places[0].format").isEqualTo("APPLE_XCSTRINGS")
+      node("places[0].foundFiles").isEqualTo(1)
+      node("places[0].newFiles").isEqualTo(0)
+    }
+    check("App/Other.xcstrings", format = "APPLE_XCSTRINGS").andIsOk.andAssertThatJson {
+      node("status").isEqualTo("NEW")
+      node("newFiles").isEqualTo(1)
+    }
+  }
+
+  @Test
   fun `finds nothing in a repository without translation files`() {
     saveTestData()
     seed("README.md" to "readme", "package.json" to "{}")

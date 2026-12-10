@@ -47,7 +47,8 @@ interface GitFileFormatInterface {
 object GitFileFormats {
   private val JSON_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   private val ANDROID_FORMATS = setOf(ExportFormat.ANDROID_XML, ExportFormat.COMPOSE_XML)
-  private val OTHER_FORMATS = setOf(ExportFormat.FLUTTER_ARB, ExportFormat.APPLE_STRINGS_STRINGSDICT)
+  private val OTHER_FORMATS =
+    setOf(ExportFormat.FLUTTER_ARB, ExportFormat.APPLE_STRINGS_STRINGSDICT, ExportFormat.APPLE_XCSTRINGS)
   private const val COMPOSE_FOLDER = "composeResources"
 
   /** The extensions of the files that are looked at in a repository. */
@@ -57,6 +58,7 @@ object GitFileFormats {
       ExportFormat.FLUTTER_ARB.extension,
       ExportFormat.ANDROID_XML.extension,
       AppleStringsGitFileFormat.STRINGS,
+      XcstringsGitFileFormat.EXTENSION,
     )
 
   fun isJson(format: ExportFormat) = format in JSON_FORMATS
@@ -67,6 +69,7 @@ object GitFileFormats {
     if (format == ExportFormat.FLUTTER_ARB) return ArbGitFileFormat
     if (format in ANDROID_FORMATS) return AndroidGitFileFormat
     if (format == ExportFormat.APPLE_STRINGS_STRINGSDICT) return AppleStringsGitFileFormat
+    if (format == ExportFormat.APPLE_XCSTRINGS) return XcstringsGitFileFormat
     return JsonGitFileFormat(pluralForms = format == ExportFormat.JSON_I18NEXT)
   }
 
@@ -82,6 +85,7 @@ object GitFileFormats {
     if (extension == ExportFormat.FLUTTER_ARB.extension) return ExportFormat.FLUTTER_ARB
     if (extension == AppleStringsGitFileFormat.STRINGS) return ExportFormat.APPLE_STRINGS_STRINGSDICT
     if (extension == AppleStringsGitFileFormat.STRINGSDICT) return ExportFormat.APPLE_STRINGS_STRINGSDICT
+    if (extension == XcstringsGitFileFormat.EXTENSION) return ExportFormat.APPLE_XCSTRINGS
     if (extension != ExportFormat.ANDROID_XML.extension) return null
     if (COMPOSE_FOLDER in path.split('/')) return ExportFormat.COMPOSE_XML
     return ExportFormat.ANDROID_XML

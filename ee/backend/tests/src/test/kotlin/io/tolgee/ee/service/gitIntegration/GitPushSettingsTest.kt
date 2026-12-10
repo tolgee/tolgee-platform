@@ -118,6 +118,35 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a String Catalog keeps the keys, the languages and the fields it is not given`() {
+    testData.setXcstrings()
+    testData.setLanguages("en")
+    save(
+      "App/Localizable.xcstrings" to
+        """{"sourceLanguage":"en","strings":{"hello":{"extractionState":"manual","localizations":{"de":{"stringUnit":{"state":"translated","value":"Hallo"}},"en":{"stringUnit":{"state":"translated","value":"Hi"}}}},"mine":{}},"version":"1.0"}""",
+    )
+
+    val mapping = push()
+
+    val catalog = pushed["App/Localizable.xcstrings"]!!
+    assertThatJson(catalog) {
+      node("strings.hello.extractionState").isEqualTo("manual")
+      node("strings.hello.localizations.de.stringUnit.value").isEqualTo("Hallo")
+      node("strings.hello.localizations.en.stringUnit.value").isEqualTo("Hello")
+      node("strings.mine").isEqualTo("{}")
+    }
+    catalog.assert
+      .startsWith(
+        "{\n  \"sourceLanguage\" : \"en\",\n  \"strings\" : {\n",
+      ).endsWith("\n  \"version\" : \"1.0\"\n}")
+    pushed.keys
+      .filter { it.startsWith("App/") }
+      .assert
+      .containsExactly("App/Localizable.xcstrings")
+    mapping.lastError.assert.isNull()
+  }
+
+  @Test
   fun `a key the base language file does not have is skipped in every language`() {
     testData.setExistingKeysOnly()
     save("i18n/en.json" to """{"hello":"Hi"}""")
