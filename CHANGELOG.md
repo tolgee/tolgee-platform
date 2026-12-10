@@ -1,3 +1,10 @@
+## [3.256.1](https://github.com/tolgee/tolgee-platform/compare/v3.256.0...v3.256.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* update outdated social links in the login footer ([#4152](https://github.com/tolgee/tolgee-platform/issues/4152)) ([7b862d7](https://github.com/tolgee/tolgee-platform/commit/7b862d7b6bdc2f87977a54d0669fc3c5722218cf))
+
 # [3.256.0](https://github.com/tolgee/tolgee-platform/compare/v3.255.0...v3.256.0) (2026-12-10)
 
 
