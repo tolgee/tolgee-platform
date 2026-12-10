@@ -25,6 +25,7 @@ import io.tolgee.model.Permission
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.views.ProjectView
 import io.tolgee.model.views.ProjectWithLanguagesView
 import io.tolgee.repository.ProjectRepository
@@ -622,9 +623,13 @@ class ProjectService(
     save(project)
   }
 
-  /** A connection relies on the repository list of the organization the project is leaving. */
+  /**
+   * A GitHub connection relies on the repository list of the organization the project is leaving.
+   * One that is reached with an access token of the project does not.
+   */
   private fun deleteGitRepositoryConnections(projectId: Long) {
-    val connections = gitRepositoryConnectionRepository.findAllByProjectId(projectId)
+    val connections =
+      gitRepositoryConnectionRepository.findAllByProjectId(projectId).filter { it.provider == GitProvider.GITHUB }
     gitBranchMappingRepository.deleteAll(connections.flatMap { it.branches })
     gitRepositoryConnectionRepository.deleteAll(connections)
   }
