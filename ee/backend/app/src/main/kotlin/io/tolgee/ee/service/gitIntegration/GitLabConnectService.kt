@@ -10,6 +10,7 @@ import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.GitTokenAccess
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
 import io.tolgee.model.gitIntegration.GitAccessToken
 import io.tolgee.model.gitIntegration.GitProvider
@@ -33,6 +34,7 @@ class GitLabConnectService(
   private val accessTokenRepository: GitAccessTokenRepository,
   private val entityManager: EntityManager,
   private val currentDateProvider: CurrentDateProvider,
+  private val schedulingService: GitPushSchedulingService,
 ) {
   /** Typing a path asks for the repository again and again, and GitLab is asked for the whole list each time. */
   private val repositoryLists =
@@ -60,6 +62,27 @@ class GitLabConnectService(
         expiresAt = info.expiresAt
       }
     return accessTokenRepository.save(entity)
+  }
+
+  /**
+   * Replaces the token for every repository connected with it. The new one is checked at the same
+   * GitLab, and the failing branches of those repositories are tried again right away.
+   */
+  fun changeToken(
+    projectId: Long,
+    accessTokenId: Long,
+    token: String,
+  ): GitAccessToken {
+    val entity = accessTokenRepository.findByProjectIdAndId(projectId, accessTokenId) ?: throw NotFoundException()
+    val access = GitTokenAccess(entity.baseUrl, token.trim())
+    val info = providerCall { gitLab.readToken(access) }
+    entity.token = access.token
+    entity.name = info.name
+    entity.expiresAt = info.expiresAt
+    accessTokenRepository.save(entity)
+    repositoryLists.invalidate(entity.id)
+    schedulingService.onAccessTokenChanged(entity.id)
+    return entity
   }
 
   /**
