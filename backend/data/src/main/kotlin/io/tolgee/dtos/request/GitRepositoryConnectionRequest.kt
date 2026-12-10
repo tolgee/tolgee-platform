@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitPushKeys
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -65,4 +66,7 @@ class GitRepositoryConnectionRequest : GitRepositoryConnectionSettingsRequest() 
   @field:NotBlank
   @field:Size(max = 255)
   var gitBranch: String = ""
+
+  @Schema(description = "How the branch is pushed. With `COMMIT` the first push waits for a person.")
+  var pushMethod: GitPushMethod = GitPushMethod.PULL_REQUEST
 }
