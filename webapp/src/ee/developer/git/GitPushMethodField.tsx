@@ -75,6 +75,8 @@ export const GitPushMethodField = ({
           )}
         </Box>
       )}
+      // As wide as the field, like every other select: the texts wrap inside it.
+      MenuProps={{ PaperProps: { sx: { width: 'min-content' } } }}
       data-cy="git-push-method-select"
       data-cy-method={value}
     >
@@ -85,7 +87,7 @@ export const GitPushMethodField = ({
           data-cy="git-push-method-item"
           data-cy-method={method}
         >
-          <Box display="grid" maxWidth={380} whiteSpace="normal">
+          <Box display="grid" whiteSpace="normal">
             <Box display="flex" alignItems="center" gap={0.75}>
               {labels[method]}
               {method === 'COMMIT' && isProtected && warningIcon}
