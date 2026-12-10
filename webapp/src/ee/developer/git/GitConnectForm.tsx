@@ -356,7 +356,7 @@ const Fields = ({
           </StyledHelp>
         )}
         {!connection && waiting && (
-          <Box mt={0.75}>
+          <Box mt={1.5}>
             <GitWaitingNotice />
           </Box>
         )}
