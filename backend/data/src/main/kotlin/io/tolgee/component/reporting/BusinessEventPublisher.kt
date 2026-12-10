@@ -137,10 +137,9 @@ class BusinessEventPublisher(
   companion object {
     private const val RESERVED_PREFIX = '$'
 
-    // PostHog ingestion reads these out of event properties
-    private val RESERVED_DATA_KEYS = setOf("distinct_id", "token")
+    private val POSTHOG_INGESTION_KEYS = setOf("distinct_id", "token")
 
     private fun withoutReservedKeys(data: Map<String, Any?>?) =
-      data?.filterKeys { !it.startsWith(RESERVED_PREFIX) && it !in RESERVED_DATA_KEYS }
+      data?.filterKeys { !it.startsWith(RESERVED_PREFIX) && it !in POSTHOG_INGESTION_KEYS }
   }
 }

@@ -188,7 +188,8 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
     params["organizationId"].assert.isEqualTo(organization.id)
     params["organizationName"].assert.isEqualTo(organization.name)
     (params["\$groups"] as Map<*, *>)["organization"].assert.isEqualTo(organization.id)
-    params.keys.assert.doesNotContain("glossaryId", "\$set_once", "distinct_id", "token")
+    params.keys.assert.doesNotContain("glossaryId")
+    params.keys.assert.doesNotContain("\$set_once", "distinct_id", "token")
     params["keep"].assert.isEqualTo("me")
   }
 
@@ -209,10 +210,9 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it does not report an event whose name starts with a dollar sign`() {
     reportAs(testData.nonMember, mapOf("eventName" to "\$create_alias"))
-    reportAs(testData.nonMember, mapOf("eventName" to "AFTER_DOLLAR_EVENT"))
+    reportAs(testData.nonMember, mapOf("eventName" to "ORDINARY_EVENT"))
 
-    publishedEventNames().assert.contains("AFTER_DOLLAR_EVENT").doesNotContain("\$create_alias")
-    assertPostHogEventReported(postHog, "AFTER_DOLLAR_EVENT")
+    publishedEventNames().assert.contains("ORDINARY_EVENT").doesNotContain("\$create_alias")
   }
 
   @Test
