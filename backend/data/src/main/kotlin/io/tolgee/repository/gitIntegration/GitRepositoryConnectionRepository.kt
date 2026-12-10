@@ -34,6 +34,8 @@ interface GitRepositoryConnectionRepository : JpaRepository<GitRepositoryConnect
     id: Long,
   ): GitRepositoryConnection?
 
+  fun findAllByAccessTokenId(accessTokenId: Long): List<GitRepositoryConnection>
+
   @Query(
     """
     select distinct c from GitRepositoryConnection c
