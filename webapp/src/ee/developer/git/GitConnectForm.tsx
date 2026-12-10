@@ -43,6 +43,11 @@ import {
   GitFilesStatus,
   GitTranslationFiles,
 } from 'tg.ee.module/developer/git/GitTranslationFiles';
+import {
+  confirmPushMethod,
+  GitPushMethod,
+  GitPushMethodField,
+} from 'tg.ee.module/developer/git/GitPushMethodField';
 import { GitRepositoryField } from 'tg.ee.module/developer/git/GitRepositoryField';
 import {
   GitBranchArrow,
@@ -63,6 +68,7 @@ type Values = {
   /** Empty until a repository is chosen. Nothing is preselected. */
   repositoryId: number | '';
   gitBranch: string;
+  pushMethod: GitPushMethod;
   path: string;
   format: string;
   pushSchedule: GitPushSchedule;
@@ -130,9 +136,18 @@ export const GitConnectForm = ({
     invalidatePrefix: LIST_URL,
   });
 
+  const defaultRow = connection?.branches.find((b) => !b.tolgeeBranchId);
+
+  const branchMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}',
+    method: 'put',
+    invalidatePrefix: LIST_URL,
+  });
+
   const initialValues: Values = {
     repositoryId: connection?.repositoryId ?? '',
-    gitBranch: connection?.branches[0]?.gitBranch ?? '',
+    gitBranch: defaultRow?.gitBranch ?? '',
+    pushMethod: defaultRow?.pushMethod ?? 'PULL_REQUEST',
     path: connection?.path ?? '',
     format:
       (connection &&
@@ -175,6 +190,39 @@ export const GitConnectForm = ({
     };
   }
 
+  /**
+   * The push method belongs to the default branch of the repository, not to its settings. The
+   * dialog stays open until it is stored: a closed dialog would not show why it failed.
+   */
+  function saveMethod(
+    values: Values,
+    onSuccess: () => void,
+    onSettled: () => void
+  ) {
+    const unchanged = values.pushMethod === defaultRow?.pushMethod;
+    if (!connection || !defaultRow || unchanged) {
+      onSuccess();
+      onSettled();
+      return;
+    }
+    branchMutation.mutate(
+      {
+        path: {
+          projectId: project.id,
+          connectionId: connection.id,
+          branchMappingId: defaultRow.id,
+        },
+        content: {
+          'application/json': {
+            gitBranch: defaultRow.gitBranch,
+            pushMethod: values.pushMethod,
+          },
+        },
+      },
+      { onSuccess, onSettled }
+    );
+  }
+
   function save(values: Values, onSettled: () => void) {
     const settings = settingsOf(values);
     if (connection) {
@@ -185,15 +233,18 @@ export const GitConnectForm = ({
         },
         {
           onSuccess() {
-            onClose();
-            messaging.success(
-              <T
-                keyName="git_edit_success"
-                defaultValue="Repository settings saved"
-              />
-            );
+            const saved = () => {
+              onClose();
+              messaging.success(
+                <T
+                  keyName="git_edit_success"
+                  defaultValue="Repository settings saved"
+                />
+              );
+            };
+            saveMethod(values, saved, onSettled);
           },
-          onSettled,
+          onError: onSettled,
         }
       );
       return;
@@ -206,6 +257,7 @@ export const GitConnectForm = ({
             ...settings,
             repositoryId: Number(values.repositoryId),
             gitBranch: values.gitBranch,
+            pushMethod: values.pushMethod,
           },
         },
       },
@@ -229,9 +281,15 @@ export const GitConnectForm = ({
       initialValues={initialValues}
       validationSchema={Validation.GIT_CONNECT_FORM}
       validateOnBlur={false}
-      onSubmit={(values, actions) =>
-        save(values, () => actions.setSubmitting(false))
-      }
+      onSubmit={(values, actions) => {
+        const done = () => actions.setSubmitting(false);
+        confirmPushMethod(
+          defaultRow,
+          values.pushMethod,
+          () => save(values, done),
+          done
+        );
+      }}
     >
       {({ handleSubmit, values }) => (
         <>
@@ -312,7 +370,7 @@ const Fields = ({
     url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
     method: 'get',
     path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
-    options: { enabled: !connection && values.repositoryId !== '' },
+    options: { enabled: values.repositoryId !== '' },
     // The default branch is already offered, so a failed list must not take over the page.
     fetchOptions: { disableAutoErrorHandle: true },
   });
@@ -371,7 +429,11 @@ const Fields = ({
         <ChosenRepositoryFields
           repositoryId={values.repositoryId}
           branchOptions={branchOptions}
-          branchesFailed={branchesLoadable.isError}
+          branchesFailed={branchesLoadable.isError && !connection}
+          isProtected={
+            branchesLoadable.data?.find((b) => b.name === values.gitBranch)
+              ?.isProtected ?? false
+          }
           languages={languages}
           connection={connection}
           noFiles={noFiles}
@@ -386,6 +448,7 @@ type ChosenRepositoryFieldsProps = {
   repositoryId: number;
   branchOptions: string[];
   branchesFailed: boolean;
+  isProtected: boolean;
   languages: LanguageModel[];
   connection?: ConnectionModel;
   noFiles: boolean;
@@ -397,13 +460,14 @@ const ChosenRepositoryFields = ({
   repositoryId,
   branchOptions,
   branchesFailed,
+  isProtected,
   languages,
   connection,
   noFiles,
   onFilesStatusChange,
 }: ChosenRepositoryFieldsProps) => {
   const { t } = useTranslate();
-  const { values } = useFormikContext<Values>();
+  const { values, setFieldValue } = useFormikContext<Values>();
   const project = useProject();
   const tolgeeBranches = useBranchesService({ projectId: project.id });
   const defaultTolgeeBranch = tolgeeBranches.default?.name;
@@ -478,6 +542,14 @@ const ChosenRepositoryFields = ({
         )}
       </Box>
 
+      <Box display="grid" alignContent="start">
+        <GitPushMethodField
+          value={values.pushMethod}
+          onChange={(method) => setFieldValue('pushMethod', method)}
+          gitBranch={values.gitBranch}
+          isProtected={isProtected}
+        />
+      </Box>
       <StyledWide>
         <GitTranslationFiles
           key={`${repositoryId}:${values.gitBranch}`}
