@@ -51,7 +51,20 @@ export class E2GitLabTokenStep {
     return this;
   }
 
+  /** Replacing a kept token keeps its GitLab, so the instance is not asked for. */
+  shouldOnlyAskForToken() {
+    gcy('git-gitlab-token').should('be.visible');
+    gcy('git-gitlab-instance').should('not.exist');
+    return this;
+  }
+
+  shouldNotOfferBack() {
+    gcy('git-gitlab-token-back').should('not.exist');
+    return this;
+  }
+
   back() {
     gcy('git-gitlab-token-back').click();
+    gcy('git-gitlab-token').should('not.exist');
   }
 }
