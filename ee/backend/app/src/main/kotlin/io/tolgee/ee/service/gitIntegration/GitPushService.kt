@@ -248,27 +248,44 @@ class GitPushService(
       val changes = plan.files
       if (changes.isEmpty()) return Outcome.NothingToPush
       val files = changes.associate { it.path to it.after }
-      val commit = gitProvider.commitFiles(job.repo, plan.targetTip, files, job.commitMessage)
-      if (moveTarget(job, plan.targetTip, commit)) return Outcome.Committed(commit)
+      commitToTarget(job, plan.targetTip, files)?.let { return Outcome.Committed(it) }
     }
     throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "The branch keeps changing")
   }
 
-  /** The provider does not say why it refused the commit, so it is asked whether the branch is protected. */
-  private fun moveTarget(
+  /**
+   * Returns null when someone pushed to the branch in between. The provider does not say why it
+   * refused a commit, so it is asked whether the branch is protected.
+   */
+  private fun commitToTarget(
     job: PushJob,
     tip: String,
-    commit: String,
-  ): Boolean {
+    files: Map<String, String>,
+  ): String? {
     try {
-      return gitProvider.moveBranchFrom(job.repo, job.gitBranch, tip, commit)
+      return gitProvider.pushCommit(job.repo, job.gitBranch, tip, files, job.commitMessage, expectedTip = tip)
     } catch (e: GitProviderException) {
-      // The provider can apply the move and still report a failure, for example on a timeout.
-      if (runCatching { gitProvider.findBranchTip(job.repo, job.gitBranch) }.getOrNull() == commit) return true
+      landedCommit(job.repo, job.gitBranch, parent = tip, expectedTip = tip)?.let { return it }
       val isProtected = runCatching { gitProvider.isBranchProtected(job.repo, job.gitBranch) }.getOrDefault(false)
       if (!isProtected) throw e
       throw GitProviderException(Message.GIT_BRANCH_PROTECTED, null)
     }
+  }
+
+  /**
+   * The provider can put the commit on the branch and still report a failure, for example on a
+   * timeout. A tip that sits on [parent] and was not there before is that commit.
+   */
+  private fun landedCommit(
+    repo: GitRepositoryRef,
+    branch: String,
+    parent: String,
+    expectedTip: String?,
+  ): String? {
+    val tip = runCatching { gitProvider.findBranchTip(repo, branch) }.getOrNull() ?: return null
+    if (tip == expectedTip || tip == parent) return null
+    val sitsOnParent = runCatching { gitProvider.getCommit(repo, tip).parentShas == listOf(parent) }.getOrDefault(false)
+    return tip.takeIf { sitsOnParent }
   }
 
   private fun pushChanges(
@@ -294,16 +311,18 @@ class GitPushService(
       return Outcome.NothingToPush
     }
 
-    val commit = gitProvider.commitFiles(job.repo, tip, changes.associate { it.path to it.after }, job.commitMessage)
     val changed = changes.sumOf { it.changedKeys + it.addedKeys }
     val head = open?.let { headToKeep(job) }
     if (open != null && head != null) {
       if (head.sha != open.decision.pushedCommitSha) return lookAgain(job, progress, mayLookAgain)
-      if (isAlreadyThere(job, plan, commit, head, open.decision.targetChanged)) {
+      if (isAlreadyThere(job, plan, head, open.decision.targetChanged)) {
         return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision))
       }
     }
-    if (!moveBranch(job, commit, tip, expectedTip = head?.sha, progress)) return lookAgain(job, progress, mayLookAgain)
+    val files = changes.associate { it.path to it.after }
+    val commit =
+      commitToHead(job, tip, files, expectedTip = head?.sha, progress)
+        ?: return lookAgain(job, progress, mayLookAgain)
 
     val description = describe(changes)
     if (open == null) {
@@ -334,38 +353,26 @@ class GitPushService(
   }
 
   /**
-   * Returns false when the branch no longer points at [expectedTip], and then moves nothing.
-   *
-   * The provider can apply the move and still report a failure, for example on a timeout. The
-   * next push would then read its own commit as a person's and pause, so the tip is looked at.
+   * Returns null when the Tolgee branch no longer points at [expectedTip], and then changes
+   * nothing. A commit that landed although the provider reported a failure is remembered: the next
+   * push would read it as a person's and pause.
    */
-  private fun moveBranch(
+  private fun commitToHead(
     job: PushJob,
-    commit: String,
     targetTip: String,
+    files: Map<String, String>,
     expectedTip: String?,
     progress: Progress,
-  ): Boolean {
-    val moved =
+  ): String? {
+    val commit =
       try {
-        move(job, commit, expectedTip)
+        gitProvider.pushCommit(job.repo, job.headBranch, targetTip, files, job.commitMessage, expectedTip)
       } catch (e: Exception) {
-        val tip = runCatching { gitProvider.findBranchTip(job.repo, job.headBranch) }.getOrNull()
-        if (tip == commit) progress.moved = Moved(commit, targetTip)
+        landedCommit(job.repo, job.headBranch, targetTip, expectedTip)?.let { progress.moved = Moved(it, targetTip) }
         throw e
       }
-    if (moved) progress.moved = Moved(commit, targetTip)
-    return moved
-  }
-
-  private fun move(
-    job: PushJob,
-    commit: String,
-    expectedTip: String?,
-  ): Boolean {
-    if (expectedTip != null) return gitProvider.moveBranchFrom(job.repo, job.headBranch, expectedTip, commit)
-    gitProvider.setBranch(job.repo, job.headBranch, commit)
-    return true
+    if (commit != null) progress.moved = Moved(commit, targetTip)
+    return commit
   }
 
   private fun currentPullRequest(job: PushJob): CurrentPullRequest {
@@ -429,12 +436,10 @@ class GitPushService(
   private fun isAlreadyThere(
     job: PushJob,
     plan: GitPushPlan,
-    newCommit: String,
     head: GitCommitInfo,
     targetChanged: Boolean,
   ): Boolean {
-    if (head.sitsOn(plan.targetTip)) return head.treeSha == gitProvider.getCommit(job.repo, newCommit).treeSha
-    if (targetChanged) return false
+    if (targetChanged && !head.sitsOn(plan.targetTip)) return false
     return !planner.differsFrom(plan, job.repo, head.sha) && !planner.changesOtherFiles(plan, job.repo, head)
   }
 
