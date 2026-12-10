@@ -67,7 +67,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
     path: { projectId: project.id, repositoryId: connection.repositoryId },
     query: {
       provider: connection.provider,
-      accessTokenId: connection.accessTokenId,
+      accessTokenId: connection.accessToken?.id,
     },
     // Said under the field, where the list is missed.
     fetchOptions: { disableAutoErrorHandle: true },
@@ -106,7 +106,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
     if (branch) {
       // With another Git branch the row starts again, and its pull request stays as it is.
       const kept = branch.gitBranch === gitBranch ? branch : undefined;
-      confirmPushMethod(kept, pushMethod, () =>
+      confirmPushMethod(connection.provider, kept, pushMethod, () =>
         changeMutation.mutate(
           {
             path: { ...path, branchMappingId: branch.id },
@@ -215,7 +215,8 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
           <Typography variant="caption" color="text.secondary">
             {t(
               'git_connect_branches_error',
-              'Could not load the branches from GitHub.'
+              'Could not load the branches from {provider, select, GITLAB {GitLab} other {GitHub}}.',
+              { provider: connection.provider }
             )}
           </Typography>
         )}

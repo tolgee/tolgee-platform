@@ -144,6 +144,7 @@ export type GitDTO = components['schemas']['GitDTO'];
 export type GitHubDTO = components['schemas']['GitHubDTO'];
 export type GitHubReturnRequest = components['schemas']['GitHubReturnRequest'];
 export type GitInstallationRequestModel = components['schemas']['GitInstallationRequestModel'];
+export type GitLabTokenChangeRequest = components['schemas']['GitLabTokenChangeRequest'];
 export type GitLabTokenRequest = components['schemas']['GitLabTokenRequest'];
 export type GitPathCheckModel = components['schemas']['GitPathCheckModel'];
 export type GitPathSuggestionModel = components['schemas']['GitPathSuggestionModel'];
