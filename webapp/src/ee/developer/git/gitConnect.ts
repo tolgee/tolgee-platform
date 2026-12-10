@@ -1,3 +1,5 @@
+import { createContext, useContext } from 'react';
+
 import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
@@ -11,6 +13,17 @@ export type GitRepositoryTarget = {
   repositoryId: number;
   accessTokenId?: number;
 };
+
+/** The provider of the repository a part of the page is about. It decides between "pull request" and "merge request". */
+export const GitProviderContext = createContext<GitProviderType>('GITHUB');
+
+export const useGitProvider = () => useContext(GitProviderContext);
+
+/** How the provider writes the number of a pull request: `#12` on GitHub, `!12` on GitLab. */
+export const pullRequestReference = (
+  provider: GitProviderType,
+  number: number | undefined
+) => `${provider === 'GITLAB' ? '!' : '#'}${number}`;
 
 export const gitRepositoryQuery = (repository: GitRepositoryTarget) => ({
   provider: repository.provider,
