@@ -4,9 +4,12 @@ import io.tolgee.ee.api.v2.controllers.qa.QaCheckPreviewWebSocketHandler
 import io.tolgee.ee.data.qa.QaPreviewWsSessionState
 import io.tolgee.ee.service.qa.QaCheckRunnerService
 import io.tolgee.model.enums.qa.QaCheckType
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
@@ -18,6 +21,7 @@ import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
 import tools.jackson.databind.ObjectMapper
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 class QaCheckPreviewWebSocketHandlerTest {
   private val qaCheckRunnerService =
@@ -62,33 +66,36 @@ class QaCheckPreviewWebSocketHandlerTest {
       glossaryEnabled = false,
     )
 
-  private val oneResultPerCheckPlusDone = enabledCheckTypes.size + 1
+  private val checksJob = Job().also { state.currentJob = it }
 
   @Test
-  fun `runChecks survives a session that closes mid-send`() {
-    val session = closingSession(IllegalStateException("The remote endpoint was in state [TEXT_PARTIAL_WRITING]"))
-
-    runBlocking { handler.runChecks(session, state, "text") }
-
-    verify(session, times(oneResultPerCheckPlusDone)).sendMessage(any<TextMessage>())
-    verify(session, times(oneResultPerCheckPlusDone)).close(CloseStatus.SESSION_NOT_RELIABLE)
+  fun `a send failing mid-close stops the run`() {
+    assertFailedSendStopsTheRun(IllegalStateException("The remote endpoint was in state [TEXT_PARTIAL_WRITING]"))
   }
 
   @Test
-  fun `runChecks survives an IO failure on send`() {
-    val session = closingSession(IOException("Broken pipe"))
+  fun `a send failing with an IO error stops the run`() {
+    assertFailedSendStopsTheRun(IOException("Broken pipe"))
+  }
+
+  private fun assertFailedSendStopsTheRun(failure: Exception) {
+    val session = sessionWhoseSendsFail(failure)
 
     runBlocking { handler.runChecks(session, state, "text") }
 
-    verify(session, times(oneResultPerCheckPlusDone)).sendMessage(any<TextMessage>())
-    verify(session, times(oneResultPerCheckPlusDone)).close(CloseStatus.SESSION_NOT_RELIABLE)
+    verify(session, times(1)).sendMessage(any<TextMessage>())
+    verify(session, times(1)).close(CloseStatus.SESSION_NOT_RELIABLE)
+    assertThat(checksJob.isCancelled).isTrue()
   }
 
-  private fun closingSession(failure: Exception): WebSocketSession {
+  private fun sessionWhoseSendsFail(failure: Exception): WebSocketSession {
+    val open = AtomicBoolean(true)
     val session = mock<WebSocketSession>()
-    whenever(session.isOpen).thenReturn(true)
+    whenever(session.isOpen).thenAnswer { open.get() }
     whenever(session.id).thenReturn("s1")
+    whenever(session.attributes).thenReturn(mutableMapOf<String, Any>("state" to state))
     doThrow(failure).whenever(session).sendMessage(any<TextMessage>())
+    doAnswer { open.set(false) }.whenever(session).close(any())
     return session
   }
 }

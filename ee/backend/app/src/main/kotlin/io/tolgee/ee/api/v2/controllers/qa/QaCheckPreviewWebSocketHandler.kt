@@ -313,6 +313,7 @@ class QaCheckPreviewWebSocketHandler(
     cause: Exception,
   ) {
     logger.debug("Send failed, closing session {}", session.id, cause)
+    cancelChecks(session)
     runCatching { session.close(CloseStatus.SESSION_NOT_RELIABLE) }
   }
 
@@ -320,6 +321,10 @@ class QaCheckPreviewWebSocketHandler(
     session: WebSocketSession,
     status: CloseStatus,
   ) {
+    cancelChecks(session)
+  }
+
+  private fun cancelChecks(session: WebSocketSession) {
     val state = session.attributes["state"] as? QaPreviewWsSessionState
     state?.cancelJob()
   }
