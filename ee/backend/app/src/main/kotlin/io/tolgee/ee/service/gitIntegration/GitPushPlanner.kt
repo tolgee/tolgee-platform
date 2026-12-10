@@ -23,6 +23,8 @@ class GitPushRequest(
   val exportParams: ExportParams,
   /** The folder of the path template, with a trailing slash. Every exported file has to be in it. */
   val folder: String,
+  /** The files the export names differently from the repository, with their path in the repository. */
+  val renamedFiles: Map<String, String> = emptyMap(),
   /**
    * Set when only keys the repository already has are pushed: for every file of the export, the
    * base language's file whose keys decide.
@@ -127,7 +129,7 @@ class GitPushPlanner(
         .export(request.projectId, request.exportParams, keepArrayPositions = true)
         .entries
         .associate { (path, stream) ->
-          val relative = path.trimStart('/')
+          val relative = path.trimStart('/').let { request.renamedFiles[it] ?: it }
           if (!relative.startsWith(request.folder)) {
             throw GitProviderException(Message.GIT_FILE_PATH_INVALID, relative)
           }

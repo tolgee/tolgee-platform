@@ -107,14 +107,18 @@ class GitFileFormatsTest {
   @Test
   fun `a format that is not built yet is not supported`() {
     assertThat(GitFileFormats.isSupported(ExportFormat.FLUTTER_ARB)).isTrue()
-    assertThat(GitFileFormats.isSupported(ExportFormat.ANDROID_XML)).isFalse()
+    assertThat(GitFileFormats.isSupported(ExportFormat.ANDROID_XML)).isTrue()
+    assertThat(GitFileFormats.isSupported(ExportFormat.PO)).isFalse()
+    assertThat(GitFileFormats.byExtension("res/values/strings.xml")).isEqualTo(ExportFormat.ANDROID_XML)
+    assertThat(GitFileFormats.byExtension("shared/composeResources/values/strings.xml"))
+      .isEqualTo(ExportFormat.COMPOSE_XML)
   }
 
   @Test
   fun `the format of a file that is not JSON follows its extension`() {
     assertThat(GitFileFormats.byExtension("lib/l10n/app_en.arb")).isEqualTo(ExportFormat.FLUTTER_ARB)
     assertThat(GitFileFormats.byExtension("i18n/en.json")).isNull()
-    assertThat(GitFileFormats.extensions).containsExactly("json", "arb")
+    assertThat(GitFileFormats.extensions).containsExactly("json", "arb", "xml")
   }
 
   private fun assertCounts(

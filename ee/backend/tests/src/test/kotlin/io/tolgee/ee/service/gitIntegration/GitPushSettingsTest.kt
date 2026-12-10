@@ -81,6 +81,25 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `Android resources are written whole, the base language to the plain values folder`() {
+    testData.setAndroidXml()
+    val english =
+      "<resources>\n    <string name=\"hello\">Hi</string>\n    <bool name=\"mine\">true</bool>\n</resources>\n"
+    save("app/src/main/res/values/strings.xml" to english)
+
+    val mapping = push()
+
+    pushed.keys.assert.contains("app/src/main/res/values/strings.xml", "app/src/main/res/values-cs/strings.xml")
+    pushed.keys.assert.doesNotContain("app/src/main/res/values-en/strings.xml")
+    pushed["app/src/main/res/values/strings.xml"]
+      .assert
+      .contains("<string name=\"hello\">Hello</string>")
+      .endsWith("  <bool name=\"mine\">true</bool>\n</resources>\n")
+    pushed["app/src/main/res/values-cs/strings.xml"].assert.contains(">Ahoj<").doesNotContain("mine")
+    mapping.lastError.assert.isNull()
+  }
+
+  @Test
   fun `a key the base language file does not have is skipped in every language`() {
     testData.setExistingKeysOnly()
     save("i18n/en.json" to """{"hello":"Hi"}""")
