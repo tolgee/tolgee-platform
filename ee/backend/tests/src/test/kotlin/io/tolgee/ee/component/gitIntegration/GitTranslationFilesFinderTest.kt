@@ -172,6 +172,16 @@ class GitTranslationFilesFinderTest {
   }
 
   @Test
+  fun `the place with more project languages comes first, whatever its extension`() {
+    val places = places("functions/locales/en.json", "lib/l10n/app_en.arb", "lib/l10n/app_cs.arb")
+
+    places.map { it.template }.assert.containsExactly(
+      "lib/l10n/app_{languageTag}.arb",
+      "functions/locales/{languageTag}.json",
+    )
+  }
+
+  @Test
   fun `the place with more project languages comes first`() {
     val places =
       places(
@@ -371,7 +381,7 @@ class GitTranslationFilesFinderTest {
   private fun places(
     vararg files: String,
     project: GitFilesProject = plain,
-  ) = GitTranslationFilesFinder.findPlaces(files.toList(), project, "json")
+  ) = GitTranslationFilesFinder.findPlaces(files.toList(), project, listOf("json", "arb"))
 
   private fun count(
     template: String,

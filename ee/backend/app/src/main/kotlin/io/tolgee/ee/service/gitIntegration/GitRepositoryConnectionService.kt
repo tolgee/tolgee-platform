@@ -4,6 +4,7 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
+import io.tolgee.ee.component.gitIntegration.GitFileFormats
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.ExportFormat
@@ -141,9 +142,9 @@ class GitRepositoryConnectionService(
   ) {
     commitMessage = dto.commitMessage
     format = dto.format
-    structureDelimiter = dto.structureDelimiter
+    structureDelimiter = dto.structureDelimiter.takeIf { GitFileFormats.isJson(dto.format) }
     pushSchedule = dto.pushSchedule
-    supportArrays = dto.structureDelimiter != null
+    supportArrays = structureDelimiter != null
     fileStructureTemplate = template
     languages = dto.languages?.takeIf { it.isNotEmpty() }
     filterState = dto.filterState ?: DEFAULT_STATES
@@ -220,11 +221,10 @@ class GitRepositoryConnectionService(
   }
 
   private fun checkFormat(format: ExportFormat) {
-    if (format !in SUPPORTED_FORMATS) throw BadRequestException(Message.GIT_FORMAT_NOT_SUPPORTED)
+    if (!GitFileFormats.isSupported(format)) throw BadRequestException(Message.GIT_FORMAT_NOT_SUPPORTED)
   }
 
   companion object {
     private val DEFAULT_STATES = listOf(TranslationState.TRANSLATED, TranslationState.REVIEWED)
-    private val SUPPORTED_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   }
 }
