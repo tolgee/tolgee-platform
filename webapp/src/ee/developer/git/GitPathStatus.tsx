@@ -5,6 +5,8 @@ import { AlertCircle, CheckCircle } from '@untitled-ui/icons-react';
 
 import { components } from 'tg.service/apiSchema.generated';
 
+import { gitPathExamples } from 'tg.ee.module/developer/git/gitFormats';
+
 type PathCheckModel = components['schemas']['GitPathCheckModel'];
 
 const StyledStatus = styled('div')`
@@ -144,7 +146,7 @@ const Message = ({
       <T
         keyName="git_connect_path_no_language"
         defaultValue="The file name needs the language (e.g. {example})."
-        params={{ example: `i18n/en.${extension}` }}
+        params={{ example: gitPathExamples(extension).file }}
       />
     ),
     AMBIGUOUS: (
@@ -158,7 +160,7 @@ const Message = ({
       <T
         keyName="git_connect_path_needs_namespace"
         defaultValue="This project has more than one namespace. Enter a folder, or a file in a folder per namespace (e.g. {example})."
-        params={{ example: `i18n/common/en.${extension}` }}
+        params={{ example: gitPathExamples(extension).namespaced }}
       />
     ),
     WRONG_EXTENSION: (
