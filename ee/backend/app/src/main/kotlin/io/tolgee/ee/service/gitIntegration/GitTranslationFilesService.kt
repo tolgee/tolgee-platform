@@ -2,6 +2,7 @@ package io.tolgee.ee.service.gitIntegration
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import io.tolgee.constants.Message
+import io.tolgee.ee.component.gitIntegration.GitFileFormatInterface
 import io.tolgee.ee.component.gitIntegration.GitFileFormats
 import io.tolgee.ee.component.gitIntegration.GitFilesCount
 import io.tolgee.ee.component.gitIntegration.GitFilesProject
@@ -113,10 +114,16 @@ class GitTranslationFilesService(
     format: ExportFormat,
   ): GitPathCheck {
     val project = projectFacts(projectId)
-    val reading = GitTranslationFilesFinder.read(path, project, format.extension)
+    val reading = GitTranslationFilesFinder.read(path, project, GitFileFormats.extensionOf(format))
     val template = reading.template ?: return GitPathCheck(STATUS_OF_PROBLEM.getValue(reading.problem!!))
     val source = source(projectId, repositoryId, branch) ?: return GitPathCheck(GitPathStatus.CANNOT_LIST)
-    val count = GitTranslationFilesFinder.count(template, source.list.files, project, format.extension)
+    val count =
+      GitTranslationFilesFinder.count(
+        template,
+        source.list.files,
+        project,
+        GitFileFormats.extensionOf(format),
+      )
     if (count.found > 0) return GitPathCheck(GitPathStatus.FOUND, count, source.format(count.examplePath))
     if (count.otherNameExample != null) return GitPathCheck(GitPathStatus.OTHER_NAMES, count)
     return GitPathCheck(GitPathStatus.NEW, count)
@@ -143,28 +150,47 @@ class GitTranslationFilesService(
     path: String,
     format: ExportFormat,
   ): String {
-    return GitTranslationFilesFinder.read(path, projectFacts(projectId), format.extension).template
+    return GitTranslationFilesFinder.read(path, projectFacts(projectId), GitFileFormats.extensionOf(format)).template
       ?: throw BadRequestException(Message.GIT_FILE_PATH_INVALID)
   }
 
   /** The translation files of a connection as a person would enter them. */
   fun pathOf(connection: GitRepositoryConnection): String {
     val template = connection.fileStructureTemplate.orEmpty()
-    return GitTranslationFilesFinder.pathOf(template, projectFacts(connection.project.id), connection.format.extension)
+    return GitTranslationFilesFinder.pathOf(
+      template,
+      projectFacts(connection.project.id),
+      GitFileFormats.extensionOf(connection.format),
+    )
   }
 
   /** Every file a push of the connection writes, with the base language's file of the same namespace. */
   fun baseFiles(connection: GitRepositoryConnection): Map<String, String> {
     val template = connection.fileStructureTemplate.orEmpty()
     val project = projectFacts(connection.project.id)
-    return GitTranslationFilesFinder.baseFiles(template, project, connection.format.extension)
+    val format = GitFileFormats.of(connection.format)
+    return GitTranslationFilesFinder
+      .baseFiles(template, project, GitFileFormats.extensionOf(connection.format))
+      .withCompanions(format)
+  }
+
+  /** A file that goes with another is written with it, and its base language's file is the one that goes with the other's. */
+  private fun Map<String, String>.withCompanions(format: GitFileFormatInterface): Map<String, String> {
+    val companions =
+      mapNotNull { (file, baseFile) ->
+        val companion = format.companionOf(file) ?: return@mapNotNull null
+        companion to (format.companionOf(baseFile) ?: baseFile)
+      }
+    return this + companions
   }
 
   /** The files of a connection that the export names differently from the repository. */
   fun renamedFiles(connection: GitRepositoryConnection): Map<String, String> {
     val template = connection.fileStructureTemplate.orEmpty()
     val project = projectFacts(connection.project.id)
-    return GitTranslationFilesFinder.renamedFiles(template, project, connection.format.extension)
+    return GitTranslationFilesFinder
+      .renamedFiles(template, project, GitFileFormats.extensionOf(connection.format))
+      .withCompanions(GitFileFormats.of(connection.format))
   }
 
   /** Every file a push writes for the pattern. */
@@ -173,7 +199,10 @@ class GitTranslationFilesService(
     template: String,
     format: ExportFormat,
   ): Set<String> {
-    return GitTranslationFilesFinder.baseFiles(template, projectFacts(projectId), format.extension).keys
+    return GitTranslationFilesFinder
+      .baseFiles(template, projectFacts(projectId), GitFileFormats.extensionOf(format))
+      .withCompanions(GitFileFormats.of(format))
+      .keys
   }
 
   private fun projectFacts(projectId: Long): GitFilesProject {

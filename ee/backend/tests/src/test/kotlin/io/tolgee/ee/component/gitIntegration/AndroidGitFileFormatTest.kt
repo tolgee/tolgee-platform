@@ -95,6 +95,37 @@ class AndroidGitFileFormatTest {
   }
 
   @Test
+  fun `what a kept entry uses from the root of its file comes with it`() {
+    val withTools =
+      "<!-- <resources> is the root -->\n<resources xmlns:tools=\"http://schemas.android.com/tools\">\n" +
+        "    <string name=\"mine\" tools:ignore=\"MissingTranslation\">Mine</string>\n</resources>\n"
+
+    val merged = format.merge(withTools, exported)
+
+    assertThat(merged.content)
+      .contains(
+        "<resources xmlns:xliff=\"urn:oasis:names:tc:xliff:document:1.2\" " +
+          "xmlns:tools=\"http://schemas.android.com/tools\">\n",
+      ).endsWith("  <string name=\"mine\" tools:ignore=\"MissingTranslation\">Mine</string>\n</resources>\n")
+    assertThat(format.merge(merged.content, exported).content).isEqualTo(merged.content)
+  }
+
+  @Test
+  fun `a name is the same with a dot or an underscore, and another product is another entry`() {
+    val dotted =
+      "<resources>\n  <string name=\"new.text\">Old</string>\n" +
+        "  <string name=\"hello\" product=\"tablet\">Hi tablet</string>\n" +
+        "  <string name=\"hello\" product=\"default\">Hi</string>\n</resources>\n"
+
+    val merged = format.merge(dotted, exported)
+
+    assertThat(merged.content).doesNotContain("new.text").doesNotContain("product=\"default\"")
+    assertThat(merged.content).contains("<string name=\"hello\" product=\"tablet\">Hi tablet</string>")
+    assertThat(merged.changedKeys).isEqualTo(2)
+    assertThat(merged.addedKeys).isEqualTo(1)
+  }
+
+  @Test
   fun `a repository file without resources is refused`() {
     assertThatThrownBy { format.merge("<manifest/>", exported) }
       .isInstanceOfSatisfying(GitFileMergeException::class.java) {
