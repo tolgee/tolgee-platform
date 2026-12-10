@@ -573,11 +573,16 @@ describe('Git integration, GitLab', () => {
 
   it('adds another access token from the Connect form', () => {
     view.visit(projectId);
-    view
+    const form = view
       .openProviders()
       .chooseGitLab()
       .typeToken('glpat-e2e')
-      .submit()
+      .submit();
+
+    form.addAnotherAccessToken().shouldNotOfferBack().cancel();
+    form.shouldAskForRepositoryFirst();
+
+    form
       .addAnotherAccessToken()
       .typeToken('glpat-other')
       .submit()
@@ -622,7 +627,11 @@ describe('Git integration, GitLab access token', () => {
       .openEdit()
       .shouldNameAccessToken('tolgee-bot');
 
-    edit.changeAccessToken().shouldOnlyAskForToken().back();
+    edit
+      .changeAccessToken()
+      .shouldOnlyAskForToken()
+      .shouldNotOfferBack()
+      .cancel();
     edit.shouldBeOpen();
 
     edit.changeAccessToken().typeToken('glpat-e2e').submit();
