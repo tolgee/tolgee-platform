@@ -20,6 +20,7 @@ export const ssoOrganizationsLoginTestData = generateTestDataObject(
 );
 
 export const organizationTestData = generateTestDataObject('organizations');
+export const aiReviewTestData = generateTestDataObject('ai-review');
 
 export const communityContributionData = generateTestDataObject(
   'community-contribution'
@@ -67,13 +68,25 @@ export const publicProjectsData = {
   generateFew: () => internalFetch('e2e-data/public-projects/generate-few'),
 };
 
+export const communityStatsData = generateTestDataObject('community-stats');
+
 export const projectTestData = generateTestDataObject('projects');
+
+export const exportTagFilterTestData =
+  generateTestDataObject('export-tag-filter');
+
+export const exportSettingsTestData = generateTestDataObject('export-settings');
+
+export const projectSwitchingTestData =
+  generateTestDataObject('project-switching');
 
 export const apiKeysTestData = generateTestDataObject('api-keys');
 
 export const patsTestData = generateTestDataObject('pat');
 
 export const oauth2ConsentTestData = generateTestDataObject('oauth2-consent');
+
+export const goToProjectTestData = generateTestDataObject('go-to-project');
 
 export const languagePermissionsData = generateTestDataObject(
   'language-permissions'
@@ -114,6 +127,11 @@ export const translationsTestData = {
     internalFetch(
       'e2e-data/translations/generate-for-description-filters'
     ).then((r) => r.body as ProjectDTO),
+
+  generateForPluralFilters: () =>
+    internalFetch('e2e-data/translations/generate-for-plural-filters').then(
+      (r) => r.body as ProjectDTO
+    ),
 };
 
 export const translationsDisabled = generateTestDataObject(
@@ -180,6 +198,9 @@ export const softDeleteKeysTestData =
 
 export const charLimitTestData = generateTestDataObject('char-limit');
 
+export const translationCopyTestData =
+  generateTestDataObject('translation-copy');
+
 export const suggestionsTestData = {
   ...generateTestDataObject('suggestions'),
   generate: (props?: {
@@ -200,6 +221,24 @@ export const sensitiveOperationProtectionTestData = {
   ...generateTestDataObject('sensitive-operation-protection'),
   getOtp: () =>
     internalFetch(`e2e-data/sensitive-operation-protection/get-totp`),
+};
+
+export const passkeysTestData = {
+  ...generateTestDataObject('passkeys'),
+  getTotp: () =>
+    internalFetch(`e2e-data/passkeys/get-totp`).then(
+      (r) => r.body.otp as string
+    ),
+  getNonSuperToken: (username: string) =>
+    internalFetch(
+      `e2e-data/passkeys/non-super-token?username=${encodeURIComponent(
+        username
+      )}`
+    ).then((r) => r.body.accessToken as string),
+  disableUser: (username: string) =>
+    internalFetch(
+      `e2e-data/passkeys/disable-user?username=${encodeURIComponent(username)}`
+    ),
 };
 
 export type PermissionsOptions = {

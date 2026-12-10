@@ -1,6 +1,5 @@
 package io.tolgee.api.v2.controllers
 
-import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.SensitiveOperationProtectionTestData
 import io.tolgee.development.testDataBuilder.data.UserDeletionTestData
@@ -16,6 +15,7 @@ import io.tolgee.fixtures.node
 import io.tolgee.fixtures.satisfies
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.notifications.NotificationType.PASSWORD_CHANGED
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.ContextRecreatingTest
@@ -34,8 +34,9 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers
 @ContextRecreatingTest
 @SpringBootTest
 class V2UserControllerTest : AuthorizedControllerTest() {
-  @Autowired
-  override lateinit var tolgeeProperties: TolgeeProperties
+  companion object {
+    private val LONG_PASSWORD = "a".repeat(60)
+  }
 
   @Autowired
   lateinit var passwordEncoder: PasswordEncoder
@@ -74,6 +75,20 @@ class V2UserControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `it updates the profile visibility and leaves it alone when omitted`() {
+    performAuthGet("/v2/user").andIsOk.andAssertThatJson { node("profileVisibility").isEqualTo("DEFAULT") }
+
+    performAuthPut(
+      "/v2/user",
+      UserUpdateRequestDto(email = initialUsername, name = "Ben", profileVisibility = ProfileVisibility.PRIVATE),
+    ).andIsOk.andAssertThatJson { node("profileVisibility").isEqualTo("PRIVATE") }
+
+    performAuthPut("/v2/user", UserUpdateRequestDto(email = initialUsername, name = "Ben"))
+      .andIsOk
+      .andAssertThatJson { node("profileVisibility").isEqualTo("PRIVATE") }
+  }
+
+  @Test
   fun `it stores the email lowercased on update`() {
     val requestDTO =
       UserUpdateRequestDto(
@@ -84,6 +99,32 @@ class V2UserControllerTest : AuthorizedControllerTest() {
     performAuthPut("/v2/user", requestDTO).andIsOk
     assertThat(userAccountService.findActive("ben.new@example.com")!!.username)
       .isEqualTo("ben.new@example.com")
+  }
+
+  @Test
+  fun `it updates the user profile with a current password longer than 50 characters`() {
+    loginAsUser(dbPopulator.createUserIfNotExists("long-password@test.com", LONG_PASSWORD))
+    val requestDTO =
+      UserUpdateRequestDto(
+        email = "long-password-new@test.com",
+        name = "Long password user",
+        currentPassword = LONG_PASSWORD,
+      )
+    performAuthPut("/v2/user", requestDTO).andIsOk
+    assertThat(userAccountService.findActive(requestDTO.email)).isNotNull
+  }
+
+  @Test
+  fun `it updates the user password with a current password longer than 50 characters`() {
+    val user = dbPopulator.createUserIfNotExists("long-password-change@test.com", LONG_PASSWORD)
+    loginAsUser(user)
+    val requestDTO =
+      UserUpdatePasswordRequestDto(
+        password = "super new password",
+        currentPassword = LONG_PASSWORD,
+      )
+    performAuthPut("/v2/user/password", requestDTO).andIsOk
+    assertThat(passwordEncoder.matches(requestDTO.password, userAccountService.get(user.id).password)).isTrue
   }
 
   @Test

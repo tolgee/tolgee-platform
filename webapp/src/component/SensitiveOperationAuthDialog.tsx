@@ -1,46 +1,58 @@
-import {
-  Box,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Typography,
-} from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
-import { useUser } from 'tg.globalContext/helpers';
-import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { StandardForm } from './common/form/StandardForm';
-import { TextField } from './common/form/fields/TextField';
-import { useLoadingRegister } from './GlobalLoading';
+import { useConfig, useUser } from 'tg.globalContext/helpers';
 import {
   useGlobalActions,
   useGlobalContext,
 } from 'tg.globalContext/GlobalContext';
-import { components } from 'tg.service/apiSchema.generated';
-type SuperTokenRequest = components['schemas']['SuperTokenRequest'];
+import { isRecoveryCode } from 'tg.globalContext/useAuthService';
+import { isWebAuthnSupported } from 'tg.component/security/passkeys/webauthn';
+import { ConfirmIdentityPasskeyPane } from 'tg.component/security/sensitiveOperation/ConfirmIdentityPasskeyPane';
+import { ConfirmIdentityForm } from 'tg.component/security/sensitiveOperation/ConfirmIdentityForm';
+import { useSuperTokenMutation } from 'tg.component/security/sensitiveOperation/useSuperTokenMutation';
+import { useLoadingRegister } from 'tg.component/GlobalLoading';
 
 export const SensitiveOperationAuthDialog = () => {
   const { superTokenRequestCancel, superTokenRequestSuccess } =
     useGlobalActions();
   const dialogOpen = useGlobalContext((c) => c.auth.superTokenNeeded);
   const user = useUser();
+  const config = useConfig();
+  const [codeMode, setCodeMode] = useState(false);
+  const superTokenMutation = useSuperTokenMutation();
+  const cancelCountRef = useRef(0);
 
-  const superTokenMutation = useApiMutation({
-    url: '/v2/user/generate-super-token',
-    method: 'post',
-
-    fetchOptions: {
-      disableAutoErrorHandle: true,
-    },
-  });
-
-  // prevent loading indicator as original requests are pending in the background
-  // but we are not interested in those
+  // the requests waiting for the super token in the background should not show the loading indicator
   useLoadingRegister(dialogOpen && !superTokenMutation.isLoading);
 
-  const onCancel = () => {
+  const passkeyUsable = Boolean(
+    config.passkeysEnabled && user?.hasPasskeys && isWebAuthnSupported()
+  );
+  const mfaEnabled = Boolean(user?.mfaEnabled);
+
+  useEffect(() => {
+    if (!dialogOpen) {
+      superTokenMutation.reset();
+      setCodeMode(false);
+    }
+  }, [dialogOpen]);
+
+  function showCodeForm() {
+    superTokenMutation.reset();
+    setCodeMode(true);
+  }
+
+  function cancel() {
+    cancelCountRef.current++;
     superTokenRequestCancel();
-  };
+  }
+
+  function showPasskeyPane() {
+    superTokenMutation.reset();
+    setCodeMode(false);
+  }
 
   return (
     <Dialog open={dialogOpen} data-cy="sensitive-protection-dialog">
@@ -51,51 +63,64 @@ export const SensitiveOperationAuthDialog = () => {
         <Typography variant="body2">
           <T keyName="sensitive-authentication-message" />
         </Typography>
-        <StandardForm
-          rootSx={{ mb: 0 }}
-          submitButtonInner={<T keyName="sensitive-auth-submit-button" />}
-          saveActionLoadable={superTokenMutation}
-          onCancel={onCancel}
-          initialValues={{ otp: '', password: '' } satisfies SuperTokenRequest}
-          onSubmit={(values: SuperTokenRequest) => {
-            superTokenMutation.mutate(
-              { content: { 'application/json': values } },
-              {
-                onSuccess(res) {
-                  superTokenRequestSuccess(res.accessToken!);
-                },
-              }
-            );
-          }}
-        >
-          <Box mb={2}>
-            {user?.mfaEnabled ? (
-              <>
+        {passkeyUsable && !codeMode ? (
+          <ConfirmIdentityPasskeyPane
+            submit={async (passkey) => {
+              const cancelCount = cancelCountRef.current;
+              const response = await superTokenMutation.mutateAsync({
+                content: { 'application/json': { passkey } },
+              });
+              if (cancelCount !== cancelCountRef.current) return;
+              superTokenRequestSuccess(response.accessToken!);
+            }}
+            fallbackLabel={
+              mfaEnabled ? (
+                <T
+                  keyName="sensitive-dialog-use-2fa-code-instead"
+                  defaultValue="Use a 2FA code instead"
+                />
+              ) : (
+                <T
+                  keyName="sensitive-dialog-use-password-instead"
+                  defaultValue="Use your password instead"
+                />
+              )
+            }
+            onUseFallback={showCodeForm}
+            onCancel={cancel}
+          />
+        ) : (
+          <ConfirmIdentityForm
+            askPassword={!mfaEnabled}
+            askOtp={mfaEnabled}
+            intro={
+              mfaEnabled && (
                 <Typography variant="body2">
                   <T keyName="sensitive-dialog-provide-2fa-code" />
                 </Typography>
-                <TextField
-                  inputProps={{
-                    'data-cy': 'sensitive-dialog-otp-input',
-                  }}
-                  name="otp"
-                  label={<T keyName="account-security-mfa-otp-code" />}
-                  variant="standard"
-                />
-              </>
-            ) : (
-              <TextField
-                inputProps={{
-                  'data-cy': 'sensitive-dialog-password-input',
-                }}
-                name="password"
-                type="password"
-                label={<T keyName="login_password_label" />}
-                variant="standard"
-              />
-            )}
-          </Box>
-        </StandardForm>
+              )
+            }
+            submitLabel={<T keyName="sensitive-auth-submit-button" />}
+            saveActionLoadable={superTokenMutation}
+            onSubmit={(values) => {
+              const cancelCount = cancelCountRef.current;
+              superTokenMutation.mutate(
+                { content: { 'application/json': values } },
+                {
+                  onSuccess(res) {
+                    if (cancelCount !== cancelCountRef.current) return;
+                    superTokenRequestSuccess(res.accessToken!, {
+                      confirmedWithoutPasskey: true,
+                      recoveryCodeUsed: isRecoveryCode(values.otp),
+                    });
+                  },
+                }
+              );
+            }}
+            onCancel={cancel}
+            onUsePasskey={passkeyUsable ? showPasskeyPane : undefined}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

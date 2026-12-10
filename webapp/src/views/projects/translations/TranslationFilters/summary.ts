@@ -15,6 +15,10 @@ import {
   getDescriptionFiltersLength,
   getDescriptionFiltersName,
 } from './SubfilterDescription';
+import {
+  getPluralFiltersLength,
+  getPluralFiltersName,
+} from './SubfilterPlurals';
 import { getTagFiltersLength, getTagFiltersName } from './SubfilterTags';
 import {
   getTranslationFiltersLength,
@@ -32,7 +36,14 @@ import {
   getDeletedByFiltersLength,
   getDeletedByFiltersName,
 } from './SubfilterDeletedBy';
-import { getQaChecksFiltersLength, getQaChecksFiltersName } from 'tg.ee';
+import {
+  getAiReviewFiltersLength,
+  getAiReviewFiltersName,
+  getQaChecksFiltersLength,
+  getQaChecksFiltersName,
+  getTaskFiltersLength,
+  getTaskFiltersName,
+} from 'tg.ee';
 import { components } from 'tg.service/apiSchema.generated';
 
 type LabelModel = components['schemas']['LabelModel'];
@@ -43,12 +54,15 @@ export function countFilters(value: FiltersInternal) {
     getNamespaceFiltersLength(value) +
     getScreenshotFiltersLength(value) +
     getDescriptionFiltersLength(value) +
+    getPluralFiltersLength(value) +
     getTagFiltersLength(value) +
     getTranslationFiltersLength(value) +
     getLabelFiltersLength(value) +
     getSuggestionsFiltersLength(value) +
     getDeletedByFiltersLength(value) +
-    getQaChecksFiltersLength(value)
+    getTaskFiltersLength(value) +
+    getQaChecksFiltersLength(value) +
+    getAiReviewFiltersLength(value)
   );
 }
 
@@ -58,11 +72,14 @@ export function getFilterName(value: FiltersInternal, labels?: LabelModel[]) {
     getNamespaceFiltersName(value) ||
     getScreenshotFiltersName(value) ||
     getDescriptionFiltersName(value) ||
+    getPluralFiltersName(value) ||
     getTagFiltersName(value) ||
     getTranslationFiltersName(value) ||
     getLabelFiltersName(value, labels) ||
     getSuggestionsFiltersName(value) ||
     getDeletedByFiltersName(value) ||
-    getQaChecksFiltersName(value)
+    getTaskFiltersName(value) ||
+    getQaChecksFiltersName(value) ||
+    getAiReviewFiltersName(value)
   );
 }

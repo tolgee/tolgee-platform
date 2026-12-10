@@ -40,14 +40,11 @@ const useGlossaryTermsHighlightsForPanel = ({
 };
 
 export const GlossariesPanel: React.VFC<PanelContentProps> = (data) => {
-  const { language, baseLanguage, project, appendValue } = data;
+  const { language, baseLanguage, project, insertValue } = data;
 
   const terms = useGlossaryTermsHighlightsForPanel(data);
   const editEnabled = useIsOrganizationOwnerOrMaintainer();
-  const assignedGlossaries = useProjectGlossaries({
-    projectId: project.id,
-    enabled: terms.length === 0,
-  });
+  const assignedGlossaries = useProjectGlossaries({ projectId: project.id });
 
   if (terms.length === 0) {
     const organizationSlug = project.organizationOwner?.slug;
@@ -102,7 +99,8 @@ export const GlossariesPanel: React.VFC<PanelContentProps> = (data) => {
           term={term}
           languageTag={baseLanguage.tag}
           targetLanguageTag={language.tag}
-          appendValue={appendValue}
+          insertValue={insertValue}
+          showGlossaryName={(assignedGlossaries.data?.length ?? 0) > 1}
           editEnabled={editEnabled}
           slim
         />

@@ -71,7 +71,7 @@ export const QuickStartGuide = ({ onClose }: Props) => {
           <RocketFilled width={20} height={20} />
           <T keyName="guide_title" />
         </Box>
-        <IconButton onClick={() => onClose()}>
+        <IconButton onClick={() => onClose()} data-cy="quick-start-close">
           <X />
         </IconButton>
       </StyledHeader>

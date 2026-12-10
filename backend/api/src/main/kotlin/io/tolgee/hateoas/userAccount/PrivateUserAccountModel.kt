@@ -1,7 +1,9 @@
 package io.tolgee.hateoas.userAccount
 
 import io.tolgee.dtos.Avatar
+import io.tolgee.hateoas.passkey.PasskeyPromptModel
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
 import org.springframework.hateoas.RepresentationModel
 import org.springframework.hateoas.server.core.Relation
@@ -14,10 +16,14 @@ data class PrivateUserAccountModel(
   val domain: String?,
   var emailAwaitingVerification: String?,
   var mfaEnabled: Boolean,
+  val hasPasskeys: Boolean,
+  val passkeysReviewRequired: Boolean,
+  val passkeyPrompt: PasskeyPromptModel,
   var avatar: Avatar?,
   var accountType: UserAccount.AccountType,
   var thirdPartyAuthType: ThirdPartyAuthType?,
   var globalServerRole: UserAccount.Role,
   val deletable: Boolean,
   val needsSuperJwtToken: Boolean,
+  val profileVisibility: ProfileVisibility,
 ) : RepresentationModel<PrivateUserAccountModel>()

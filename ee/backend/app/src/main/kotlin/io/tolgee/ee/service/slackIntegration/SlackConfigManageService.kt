@@ -6,11 +6,14 @@ import io.tolgee.ee.repository.slackIntegration.SlackConfigRepository
 import io.tolgee.exceptions.SlackErrorException
 import io.tolgee.model.slackIntegration.SlackConfig
 import io.tolgee.model.slackIntegration.SlackEventType
+import io.tolgee.service.SlackConfigCleanupService
 import io.tolgee.service.automations.AutomationService
 import io.tolgee.service.language.LanguageService
 import jakarta.transaction.Transactional
+import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Service
 
+@Primary
 @Service
 class SlackConfigManageService(
   private val automationService: AutomationService,
@@ -19,7 +22,17 @@ class SlackConfigManageService(
   private val slackConfigPreferenceService: SlackConfigPreferenceService,
   private val languageService: LanguageService,
   private val slackErrorProvider: SlackErrorProvider,
-) {
+) : SlackConfigCleanupService {
+  @Transactional
+  override fun deleteProjectConfigsOnOrganizationWorkspaces(
+    projectId: Long,
+    organizationId: Long,
+  ) {
+    slackConfigRepository
+      .findAllByProjectIdAndWorkspaceOrganizationId(projectId, organizationId)
+      .forEach(::deleteWithAutomations)
+  }
+
   @Transactional
   fun delete(
     projectId: Long,
@@ -37,9 +50,13 @@ class SlackConfigManageService(
         } ?: throw SlackErrorException(slackErrorProvider.getNotSubscribedToLanguageOrBadLanguageTagError())
       slackConfigPreferenceService.delete(pref)
     } else {
-      automationService.deleteForSlackIntegration(config)
-      slackConfigRepository.delete(config)
+      deleteWithAutomations(config)
     }
+  }
+
+  private fun deleteWithAutomations(config: SlackConfig) {
+    automationService.deleteForSlackIntegration(config)
+    slackConfigRepository.delete(config)
   }
 
   @Transactional
@@ -63,10 +80,9 @@ class SlackConfigManageService(
         channelId = dto.channelId,
       ).apply {
         events =
-          if (dto.events.isEmpty()) {
-            mutableSetOf(SlackEventType.ALL)
-          } else {
-            dto.events
+          when {
+            dto.events.isEmpty() || !dto.languageTag.isNullOrBlank() -> mutableSetOf(SlackEventType.ALL)
+            else -> dto.events
           }
         isGlobalSubscription = dto.isGlobal ?: dto.languageTag.isNullOrBlank()
         this.organizationSlackWorkspace = workspace
@@ -74,9 +90,7 @@ class SlackConfigManageService(
     slackConfigRepository.save(slackConfig)
     workspace?.slackSubscriptions?.add(slackConfig)
 
-    if (!slackConfig.isGlobalSubscription) {
-      addPreferenceToConfig(slackConfig, dto.languageTag!!, events = dto.events)
-    }
+    dto.languageTag?.takeIf { it.isNotBlank() }?.let { addPreferenceToConfig(slackConfig, it, events = dto.events) }
     automationService.createForSlackIntegration(slackConfig)
     return slackConfig
   }
@@ -86,6 +100,7 @@ class SlackConfigManageService(
     dto: SlackConfigDto,
   ): SlackConfig {
     val workspace = slackConfigReadService.findWorkspace(dto.slackTeamId)
+    val wasGlobalSubscription = slackConfig.isGlobalSubscription
 
     if (dto.events.isNotEmpty()) {
       if (dto.languageTag.isNullOrEmpty()) {
@@ -116,6 +131,10 @@ class SlackConfigManageService(
       } else {
         updatePreferenceInConfig(slackConfig, dto.languageTag!!, events = dto.events)
       }
+    }
+
+    if (!wasGlobalSubscription && slackConfig.isGlobalSubscription && dto.events.isEmpty()) {
+      slackConfig.events = mutableSetOf(SlackEventType.ALL)
     }
 
     slackConfig.organizationSlackWorkspace = workspace

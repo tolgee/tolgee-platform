@@ -1,13 +1,11 @@
 package io.tolgee.mcp.tools
 
-import io.modelcontextprotocol.server.McpSyncServer
 import io.tolgee.api.v2.controllers.TagsController
+import io.tolgee.api.v2.controllers.TagsFacade
+import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
-import io.tolgee.security.ProjectHolder
-import io.tolgee.service.key.KeyService
-import io.tolgee.service.key.TagService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -18,31 +16,32 @@ import tools.jackson.databind.ObjectMapper
 @Component
 class TagMcpTools(
   private val mcpRequestContext: McpRequestContext,
-  private val tagService: TagService,
-  private val keyService: KeyService,
-  private val projectHolder: ProjectHolder,
+  private val tagsFacade: TagsFacade,
+  private val keyFacade: KeyFacade,
   private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val listTagsSpec = buildSpec(TagsController::getAll, "list_tags")
   private val tagKeysSpec = buildSpec(TagsController::tagKey, "tag_keys")
 
-  override fun register(server: McpSyncServer) {
-    server.addTool(
+  override fun register(registrar: McpToolRegistrar) {
+    registrar.addTool(
       "list_tags",
+      "List tags",
+      McpToolEffect.READ_ONLY,
       "List all tags used in a Tolgee project. Returns up to 1000 results per page.",
       toolSchema {
-        number("projectId", "ID of the project (required for PAT, auto-resolved for PAK)")
+        projectId()
         string("search", "Optional: search filter for tag names")
         number("page", "Optional: page number (0-based, default 0)")
       },
+      spec = listTagsSpec,
     ) { request ->
       mcpRequestContext.executeAs(listTagsSpec, request.arguments.getProjectId()) {
         val search = request.arguments.getString("search")
         val pageNum = request.arguments.getInt("page") ?: 0
         val tags =
-          tagService.getProjectTags(
-            projectId = projectHolder.project.id,
+          tagsFacade.getProjectTags(
             search = search,
             pageable = PageRequest.of(pageNum, 1000, Sort.by("name")),
           )
@@ -57,16 +56,19 @@ class TagMcpTools(
       }
     }
 
-    server.addTool(
+    registrar.addTool(
       "tag_keys",
+      "Tag keys",
+      McpToolEffect.ADDITIVE,
       "Add tags to translation keys. Creates tags if they don't exist.",
       toolSchema {
-        number("projectId", "ID of the project (required for PAT, auto-resolved for PAK)")
+        projectId()
         stringArray("keyNames", "Names of the keys to tag", required = true)
         stringArray("tags", "Names of the tags to add", required = true)
         string("namespace", "Optional: namespace of the keys")
         string("branch", "Optional: branch name")
       },
+      spec = tagKeysSpec,
     ) { request ->
       mcpRequestContext.executeAs(tagKeysSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")
@@ -75,12 +77,12 @@ class TagMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (keys, notFound) = keyService.resolveKeysByName(projectHolder.project.id, keyNames, namespace, branch)
+          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
           if (notFound.isNotEmpty()) {
             errorResult("Keys not found: ${notFound.joinToString(", ")}")
           } else {
             val keyIdToTags = keys.associate { key -> key.id to tags }
-            tagService.tagKeysById(projectHolder.project.id, keyIdToTags)
+            tagsFacade.tagKeysById(keyIdToTags)
             textResult(
               objectMapper.writeValueAsString(
                 mapOf(

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useQueryClient } from 'react-query';
 import { T } from '@tolgee/react';
 import { useHistory } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 
 import { securityService } from 'tg.service/SecurityService';
+import { canReturnToAfterLogin } from 'tg.service/afterLoginLink';
 import {
   ADMIN_JWT_LOCAL_STORAGE_KEY,
   tokenService,
@@ -14,15 +16,42 @@ import { useInitialDataService } from './useInitialDataService';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { messageService } from 'tg.service/MessageService';
 import { useLocalStorageState } from 'tg.hooks/useLocalStorageState';
+import { PasskeyAssertion } from 'tg.component/security/passkeys/usePasskeyAssertion';
 
 type LoginRequest = components['schemas']['LoginRequest'];
 type JwtAuthenticationResponse =
   components['schemas']['JwtAuthenticationResponse'];
 type SignUpDto = components['schemas']['SignUpDto'];
-type SuperTokenAction = { onCancel: () => void; onSuccess: () => void };
+type SuperTokenAction = {
+  onCancel: () => void;
+  /**
+   * Resolves to true when the operation retried with the super token went through.
+   */
+  onSuccess: () => Promise<boolean>;
+};
+
+export type PasskeyPromptTrigger = 'SIGN_IN' | 'STEP_UP';
+export type PasskeyPromptEvent = {
+  trigger: PasskeyPromptTrigger;
+  userId: number | undefined;
+  invitationAccepted?: boolean;
+  recoveryCodeUsed?: boolean;
+};
+
+const TOTP_CODE = /^\d{6}$/;
+
+export const isRecoveryCode = (otp: string | undefined) =>
+  !!otp && !TOTP_CODE.test(otp);
 
 export const INVITATION_CODE_STORAGE_KEY = 'invitationCode';
 export const INVITATION_EMAIL_STORAGE_KEY = 'invitationEmail';
+
+export const PUBLIC_AUTH_FETCH_OPTIONS = {
+  disableAuthRedirect: true,
+  disableErrorNotification: true,
+  disable404Redirect: true,
+  disableAutoErrorHandle: true,
+} as const;
 
 const LOCAL_STORAGE_OAUTH_STATE_KEY = 'oauth2State';
 const LOCAL_STORAGE_SSO_STATE_KEY = 'ssoState';
@@ -44,34 +73,25 @@ export const useAuthService = (
   const loginLoadable = useApiMutation({
     url: '/api/public/generatetoken',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
+  });
+
+  const passkeyLoginLoadable = useApiMutation({
+    url: '/api/public/passkey/login',
+    method: 'post',
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const authorizeOAuthLoadable = useApiMutation({
     url: '/api/public/authorize_oauth/{serviceType}',
     method: 'get',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const redirectSsoUrlLoadable = useApiMutation({
     url: '/api/public/authorize_oauth/sso/authentication-url',
     method: 'post',
-    fetchOptions: {
-      disableAuthRedirect: true,
-      disableErrorNotification: true,
-      disable404Redirect: true,
-      disableAutoErrorHandle: true,
-    },
+    fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
   });
 
   const acceptInvitationLoadable = useApiMutation({
@@ -89,6 +109,8 @@ export const useAuthService = (
     },
   });
 
+  const queryClient = useQueryClient();
+
   const [jwtToken, _setJwtToken] = useState<string | undefined>(
     tokenService.getToken()
   );
@@ -102,6 +124,10 @@ export const useAuthService = (
     []
   );
   const [userId, setUserId] = useState<number>();
+  const signInAttemptRef = useRef(0);
+  const appliedSignInAttemptRef = useRef(0);
+  const [passkeyPromptEvent, setPasskeyPromptEvent] =
+    useState<PasskeyPromptEvent>();
   const [invitationCode, _setInvitationCode, getInvitationCode] =
     useLocalStorageState({
       initial: undefined,
@@ -184,13 +210,19 @@ export const useAuthService = (
   }
 
   async function setJwtToken(token: string | undefined) {
+    // Elevating to a super token keeps the same user.
+    const userChanged =
+      tokenService.getUserId(token) !== tokenService.getUserId(jwtToken);
+    if (userChanged) {
+      queryClient.clear();
+    }
     _setJwtToken(token);
     if (token) {
       tokenService.setToken(token);
     } else {
       tokenService.disposeToken();
     }
-    if (Boolean(token) !== Boolean(jwtToken)) {
+    if (userChanged) {
       return initialData.actions.invalidateInitialData();
     } else {
       return initialData.actions.refetchInitialData();
@@ -214,13 +246,23 @@ export const useAuthService = (
     }
   }
 
-  async function handleAfterLogin({ accessToken }: JwtAuthenticationResponse) {
+  async function handleAfterLogin(
+    { accessToken }: JwtAuthenticationResponse,
+    isSuperseded = () => false
+  ) {
     // don't re-render the page yet
     tokenService.setToken(accessToken!);
     await handleAcceptInvitation();
+    if (isSuperseded()) return false;
     // now set the JWT, when we are already redirecting
     setUserId(tokenService.getUserId(accessToken));
     setJwtToken(accessToken!);
+    return true;
+  }
+
+  function redirectToAfterLoginLink(forUserId: number | undefined) {
+    history.replace(getRedirectUrl(forUserId));
+    securityService.removeAfterLoginLink();
   }
 
   const state = {
@@ -231,12 +273,14 @@ export const useAuthService = (
     adminToken,
     superTokenNeeded: superTokenAfter.length > 0,
     loginLoadable,
+    passkeyLoginLoadable,
     signupLoadable,
     authorizeOAuthLoadable,
     redirectSsoUrlLoadable,
     allowRegistration,
     invitationCode,
     invitationEmail,
+    passkeyPromptEvent,
   };
 
   async function loginRedirectSso(domain: string) {
@@ -246,6 +290,7 @@ export const useAuthService = (
 
   const actions = {
     async login(credentials: LoginRequest) {
+      const attempt = ++signInAttemptRef.current;
       const response = await loginLoadable.mutateAsync(
         {
           content: { 'application/json': credentials },
@@ -261,8 +306,41 @@ export const useAuthService = (
           },
         }
       );
-      response.accessToken;
-      await handleAfterLogin(response!);
+      if (attempt < appliedSignInAttemptRef.current) return;
+      appliedSignInAttemptRef.current = attempt;
+      const invitationAccepted = Boolean(getInvitationCode());
+      const applied = await handleAfterLogin(
+        response!,
+        () => attempt < appliedSignInAttemptRef.current
+      );
+      if (!applied) return;
+      setPasskeyPromptEvent({
+        trigger: 'SIGN_IN',
+        userId: tokenService.getUserId(response!.accessToken),
+        invitationAccepted,
+        recoveryCodeUsed: isRecoveryCode(credentials.otp),
+      });
+    },
+    async loginWithPasskey(request: PasskeyAssertion) {
+      const attempt = ++signInAttemptRef.current;
+      const response = await passkeyLoginLoadable.mutateAsync(
+        {
+          content: { 'application/json': request },
+        },
+        {
+          onError: (error) => {
+            if (error.code === 'use_sso_for_authentication_instead') {
+              loginRedirectSso(error.params?.[0]);
+            }
+          },
+        }
+      );
+      if (attempt < appliedSignInAttemptRef.current) return;
+      appliedSignInAttemptRef.current = attempt;
+      await handleAfterLogin(
+        response!,
+        () => attempt < appliedSignInAttemptRef.current
+      );
     },
     async loginWithOAuthCode(type: string, code: string, domain?: string) {
       const redirectUri = LINKS.OAUTH_RESPONSE.buildWithOrigin({
@@ -279,9 +357,6 @@ export const useAuthService = (
           },
         },
         {
-          onSuccess: (response) => {
-            history.replace(LINKS.AFTER_LOGIN.build());
-          },
           onError: (error) => {
             if (error.code === 'third_party_switch_initiated') {
               history.replace(LINKS.ACCEPT_AUTH_PROVIDER_CHANGE.build());
@@ -297,6 +372,7 @@ export const useAuthService = (
       );
       setInvitationCode(undefined);
       await handleAfterLogin(response!);
+      redirectToAfterLoginLink(tokenService.getUserId(response!.accessToken));
     },
     loginRedirectSso,
     getSsoAuthLinkByDomain,
@@ -336,14 +412,18 @@ export const useAuthService = (
     },
     handleAfterLogin,
     redirectAfterLogin() {
-      const link = getRedirectUrl(userId);
-      history.replace(link);
-      securityService.removeAfterLoginLink();
+      redirectToAfterLoginLink(userId);
     },
-    saveAfterLoginLink(url: string) {
-      securityService.saveAfterLoginLink({ url, userId });
+    returnHereAfterLogin(
+      location = history.location.pathname + history.location.search
+    ) {
+      if (canReturnToAfterLogin(location)) {
+        securityService.saveAfterLoginLink({ url: location, userId });
+      }
     },
     logout() {
+      setPasskeyPromptEvent(undefined);
+      setAdminToken(undefined);
       return setJwtToken(undefined);
     },
     waitForSuperToken(afterAction: SuperTokenAction) {
@@ -356,25 +436,42 @@ export const useAuthService = (
       superTokenAfter?.forEach(({ onCancel }) => onCancel());
       setSuperTokenAfter([]);
     },
-    async superTokenRequestSuccess(token: string) {
+    async superTokenRequestSuccess(
+      token: string,
+      { confirmedWithoutPasskey = false, recoveryCodeUsed = false } = {}
+    ) {
       setJwtToken(token);
-      superTokenAfter?.forEach(({ onSuccess }) => onSuccess());
+      const retried = superTokenAfter.map(({ onSuccess }) => onSuccess());
       setSuperTokenAfter([]);
+      if (!confirmedWithoutPasskey) {
+        return;
+      }
+      const wentThrough = await Promise.all(retried);
+      if (wentThrough.length > 0 && wentThrough.every(Boolean)) {
+        setPasskeyPromptEvent({
+          trigger: 'STEP_UP',
+          userId: tokenService.getUserId(token),
+          recoveryCodeUsed,
+        });
+      }
+    },
+    consumePasskeyPromptEvent() {
+      setPasskeyPromptEvent(undefined);
     },
     debugCustomerAccount(customerJwt: string) {
-      setJwtToken(customerJwt);
       setAdminToken(jwtToken);
+      setJwtToken(customerJwt);
     },
     exitDebugCustomerAccount() {
       if (adminToken === undefined) {
         return;
       }
-      setJwtToken(adminToken);
       setAdminToken(undefined);
+      setJwtToken(adminToken);
     },
     exitDebugCustomerAccountOrLogout() {
-      setJwtToken(adminToken);
       setAdminToken(undefined);
+      setJwtToken(adminToken);
     },
     setInvitationCode,
     currentLocation() {

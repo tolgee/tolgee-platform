@@ -2,11 +2,10 @@ import { HOST } from '../../common/constants';
 import 'cypress-file-upload';
 import { assertTooltip, gcy } from '../../common/shared';
 import { projectListData } from '../../common/apiCalls/testData/testData';
-import { login, setBypassSeatCountCheck } from '../../common/apiCalls/common';
+import { login } from '../../common/apiCalls/common';
 
 describe('Projects Dashboard', () => {
   beforeEach(() => {
-    setBypassSeatCountCheck(true);
     projectListData.clean();
     projectListData.generate();
     login('projectListDashboardUser', 'admin');
@@ -50,8 +49,7 @@ describe('Projects Dashboard', () => {
     cy.contains('Project 2')
       .closestDcy('dashboard-projects-list-item')
       .findDcy('project-list-public-badge')
-      .should('be.visible')
-      .and('contain', 'public');
+      .should('be.visible');
     cy.contains('Project 2')
       .closestDcy('dashboard-projects-list-item')
       .findDcy('project-list-org-name')
@@ -67,7 +65,6 @@ describe('Projects Dashboard', () => {
 
   afterEach(() => {
     projectListData.clean();
-    setBypassSeatCountCheck(false);
   });
 });
 

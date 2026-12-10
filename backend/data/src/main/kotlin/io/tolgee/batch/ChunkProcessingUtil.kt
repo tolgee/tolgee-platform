@@ -8,9 +8,6 @@ import io.tolgee.activity.ActivityHolder
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.exceptions.ExceptionWithMessage
-import io.tolgee.exceptions.ExpectedUserError
-import io.tolgee.exceptions.LlmRateLimitedException
-import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.BatchJobChunkExecution
 import io.tolgee.model.batch.BatchJobChunkExecutionStatus
@@ -21,8 +18,7 @@ import jakarta.persistence.EntityManager
 import org.apache.commons.lang3.exception.ExceptionUtils
 import org.hibernate.Timeouts
 import org.springframework.context.ApplicationContext
-import tools.jackson.module.kotlin.jacksonObjectMapper
-import java.lang.RuntimeException
+import tools.jackson.databind.ObjectMapper
 import java.util.Date
 import kotlin.collections.sorted
 import kotlin.coroutines.CoroutineContext
@@ -76,6 +72,7 @@ open class ChunkProcessingUtil(
     }
     activityHolder.activity = job.type.activityType
     activityRevision.authorId = job.authorId
+    activityRevision.systemActor = job.type.systemActor
   }
 
   private fun handleException(exception: Throwable) {
@@ -105,7 +102,7 @@ open class ChunkProcessingUtil(
           .joinToString(",")
     }
 
-    logException(exception)
+    ChunkFailureLogger.log(exception)
 
     if (exception is HasSuccessfulTargets) {
       successfulTargets = exception.successfulTargets
@@ -117,31 +114,6 @@ open class ChunkProcessingUtil(
     }
 
     retryFailedExecution(exception)
-  }
-
-  private fun logException(exception: Throwable) {
-    if (exception is MultipleItemsFailedException) {
-      exception.exceptions.forEach { logKnownException(it) }
-      return
-    }
-    logKnownException(exception)
-  }
-
-  private fun logKnownException(exception: Throwable) {
-    if (isExpectedUserError(exception)) {
-      logger.info("Skipping Sentry capture for expected user error: ${exception.message}", exception)
-      return
-    }
-    Sentry.captureException(exception)
-    logger.error(exception.message, exception)
-  }
-
-  private fun isExpectedUserError(exception: Throwable): Boolean {
-    if (knownCauses.any { ExceptionUtils.indexOfType(exception, it) > -1 }) return true
-    if (exception is MultipleItemsFailedException) {
-      return exception.exceptions.isNotEmpty() && exception.exceptions.all { isExpectedUserError(it) }
-    }
-    return ExceptionUtils.getThrowableList(exception).any { it is ExpectedUserError }
   }
 
   private fun retryFailedExecution(exception: Throwable) {
@@ -164,7 +136,7 @@ open class ChunkProcessingUtil(
     )
     if (errorKeyRetries >= maxRetries && maxRetries != -1) {
       logger.debug("Max retries reached for job execution ${execution.id}")
-      if (!isExpectedUserError(exception)) {
+      if (!ChunkFailureLogger.isExpectedUserError(exception)) {
         Sentry.captureException(exception)
       }
       return
@@ -173,13 +145,6 @@ open class ChunkProcessingUtil(
     logger.debug("Retrying job execution ${execution.id} in ${waitTime}ms")
     retryExecution.executeAfter = Date(waitTime + currentDateProvider.date.time)
     execution.retry = true
-  }
-
-  private val knownCauses: List<Class<out RuntimeException>> by lazy {
-    listOf(
-      OutOfCreditsException::class.java,
-      LlmRateLimitedException::class.java,
-    )
   }
 
   private fun getWaitTime(exception: ChunkItemFailedException) =
@@ -211,8 +176,16 @@ open class ChunkProcessingUtil(
     batchJobService.getProcessor(job.type)
   }
 
+  private val batchJobTargetProvider by lazy {
+    applicationContext.getBean(BatchJobTargetProvider::class.java)
+  }
+
   private val projectService by lazy {
     applicationContext.getBean(ProjectService::class.java)
+  }
+
+  private val objectMapper by lazy {
+    applicationContext.getBean(ObjectMapper::class.java)
   }
 
   private val metrics by lazy {
@@ -243,15 +216,13 @@ open class ChunkProcessingUtil(
    * we actually need a list of Long
    */
   private val chunk by lazy {
-    val chunked = job.chunkedTarget
-    val chunk = chunked[execution.chunkNumber]
-    convertChunkToItsType(chunk)
+    convertChunkToItsType(batchJobTargetProvider.getChunk(job, execution.chunkNumber))
   }
 
   private fun convertChunkToItsType(chunk: List<Any>): List<Any> {
     val type =
-      jacksonObjectMapper().typeFactory.constructCollectionType(List::class.java, processor.getTargetItemType())
-    return jacksonObjectMapper().convertValue(chunk, type) as List<Any>
+      objectMapper.typeFactory.constructCollectionType(List::class.java, processor.getTargetItemType())
+    return objectMapper.convertValue(chunk, type) as List<Any>
   }
 
   val retryExecution: BatchJobChunkExecution by lazy {

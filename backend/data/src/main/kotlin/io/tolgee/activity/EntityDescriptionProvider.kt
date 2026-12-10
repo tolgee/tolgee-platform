@@ -2,10 +2,12 @@ package io.tolgee.activity
 
 import io.tolgee.activity.annotation.ActivityDescribingProp
 import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
+import io.tolgee.activity.annotation.ActivityUrlHostOnly
 import io.tolgee.activity.data.EntityDescription
 import io.tolgee.activity.data.EntityDescriptionWithRelations
 import io.tolgee.model.EntityWithId
 import io.tolgee.util.EntityUtil
+import io.tolgee.util.urlHostOnly
 import org.springframework.stereotype.Component
 import java.lang.reflect.Field
 import java.util.concurrent.ConcurrentHashMap
@@ -33,7 +35,7 @@ class EntityDescriptionProvider(
         realDescribingEntity = member.call(realDescribingEntity) ?: return@pathsForEach
       }
       (realDescribingEntity as? EntityWithId)?.let {
-        relations[path.raw] = getDescriptionWithRelations(it) ?: return@pathsForEach
+        relations[path.relationName] = getDescriptionWithRelations(it) ?: return@pathsForEach
       }
     }
 
@@ -45,7 +47,7 @@ class EntityDescriptionProvider(
     val props = describingProps(entityClass)
     val fieldValues = HashMap<String, Any?>(props.size)
     for ((name, field) in props) {
-      fieldValues[name] = field.get(entity)
+      fieldValues[name] = withUrlReducedToHost(field, field.get(entity))
     }
     return EntityDescription(
       entityClass.simpleName,
@@ -54,12 +56,20 @@ class EntityDescriptionProvider(
     )
   }
 
+  private fun withUrlReducedToHost(
+    field: Field,
+    value: Any?,
+  ): Any? {
+    if (field.isAnnotationPresent(ActivityUrlHostOnly::class.java)) return urlHostOnly(value)
+    return value
+  }
+
   private fun describingPaths(entityClass: Class<*>): List<Path> =
     pathsCache.computeIfAbsent(entityClass) {
       it.kotlin
         .findAnnotation<ActivityEntityDescribingPaths>()
         ?.paths
-        ?.map { p -> Path(p, p.split(".")) }
+        ?.map { p -> Path(p.substringBefore("="), p.substringAfter("=").split(".")) }
         ?: emptyList()
     }
 
@@ -93,7 +103,7 @@ class EntityDescriptionProvider(
   private val pathMemberCache = ConcurrentHashMap<Class<*>, ConcurrentHashMap<String, Optional>>()
 
   private data class Path(
-    val raw: String,
+    val relationName: String,
     val steps: List<String>,
   )
 

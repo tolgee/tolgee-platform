@@ -1,5 +1,6 @@
 package io.tolgee.service.machineTranslation
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.constants.MtServiceType
 import io.tolgee.dtos.cacheable.LanguageDto
@@ -10,6 +11,8 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Language
 import io.tolgee.model.Project
+import io.tolgee.model.Prompt
+import io.tolgee.model.enums.PromptType
 import io.tolgee.model.mtServiceConfig.Formality
 import io.tolgee.model.mtServiceConfig.MtServiceConfig
 import io.tolgee.repository.machineTranslation.MtServiceConfigRepository
@@ -30,6 +33,7 @@ class MtServiceConfigService(
   private val applicationContext: ApplicationContext,
   private val mtServiceConfigRepository: MtServiceConfigRepository,
   private val entityManager: EntityManager,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
   @Autowired
   private lateinit var promptService: PromptService
@@ -71,9 +75,9 @@ class MtServiceConfigService(
       services
         .asSequence()
         .sortedBy { it.key.order }
-        .sortedByDescending { it.value.first?.defaultPrimary ?: true }
+        .sortedByDescending { it.value.first.defaultPrimary }
         .filter {
-          it.value.first?.defaultEnabled ?: true &&
+          it.value.first.defaultEnabled &&
             it.value.second.isEnabled &&
             language.isSupportedBy(
               it.key,
@@ -92,7 +96,7 @@ class MtServiceConfigService(
   private fun getPrimaryServiceByDefaultConfig(): MtServiceType? {
     return services
       .filter {
-        (it.value.first?.defaultPrimary ?: true) && it.value.second.isEnabled
+        it.value.first.defaultPrimary && it.value.second.isEnabled
       }.keys
       .minByOrNull { it.order }
   }
@@ -144,12 +148,7 @@ class MtServiceConfigService(
         (
           languageSetting.primaryServiceInfo?.promptId
             ?: languageSetting.enabledServicesInfo?.find { it.promptId != null }?.promptId
-        )?.let {
-          promptService.findPrompt(
-            project.id,
-            it,
-          )
-        }
+        )?.let { findTranslatePrompt(project.id, it) }
 
       setPrimaryService(entity, languageSetting)
       entity.enabledServices = getEnabledServices(languageSetting)
@@ -310,10 +309,11 @@ class MtServiceConfigService(
     projectEntity: Project,
     promptId: Long,
   ) {
+    val prompt = findTranslatePrompt(projectEntity.id, promptId)
     val data = getProjectSettings(projectEntity)
     data.forEach { entity ->
       if (entity.primaryService == MtServiceType.PROMPT || entity.enabledServices.contains(MtServiceType.PROMPT)) {
-        entity.prompt = promptService.findPrompt(projectEntity.id, promptId)
+        entity.prompt = prompt
         save(entity)
       }
     }
@@ -337,7 +337,7 @@ class MtServiceConfigService(
     return MtServiceConfig().apply {
       enabledServices =
         services
-          .filter { it.value.first?.defaultEnabled ?: true && it.value.second.isEnabled }
+          .filter { it.value.first.defaultEnabled && it.value.second.isEnabled }
           .keys
           .toMutableSet()
       this.project = project
@@ -428,7 +428,16 @@ class MtServiceConfigService(
 
   val services by lazy {
     MtServiceType.entries.associateWith {
-      (it.propertyClass?.let { applicationContext.getBean(it) } to applicationContext.getBean(it.providerClass))
+      it.propertiesGetter(tolgeeProperties) to applicationContext.getBean(it.providerClass)
     }
+  }
+
+  private fun findTranslatePrompt(
+    projectId: Long,
+    promptId: Long,
+  ): Prompt {
+    val prompt = promptService.findPrompt(projectId, promptId)
+    if (prompt.type != PromptType.TRANSLATE) throw BadRequestException(Message.REVIEW_PROMPT_CANNOT_TRANSLATE)
+    return prompt
   }
 }

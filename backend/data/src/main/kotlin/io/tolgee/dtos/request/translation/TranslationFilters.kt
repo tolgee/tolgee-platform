@@ -2,7 +2,11 @@ package io.tolgee.dtos.request.translation
 
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ExampleObject
+import io.tolgee.model.enums.aiReview.AiReviewFilterOutcome
+import io.tolgee.model.enums.aiReview.AiReviewScoreFilterMode
 import io.tolgee.service.queryBuilders.translationViewBuilder.WildcardLikeUtil
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 
 open class TranslationFilters(
   @field:Parameter(
@@ -67,6 +71,13 @@ To add multiple languages, repeat this param (eg. ?languages=en&languages=de)"""
   )
   var filterAutoTranslatedInLang: List<String>? = null
 
+  @field:Parameter(
+    description =
+      "Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory " +
+        "or by machine translation. Has no effect without `filterAutoTranslatedInLang`.",
+  )
+  var filterAutoTranslatedBy: AutoTranslatedBy? = null
+
   @field:Parameter(description = "Selects only keys with screenshots")
   var filterHasScreenshot: Boolean? = false
 
@@ -78,6 +89,12 @@ To add multiple languages, repeat this param (eg. ?languages=en&languages=de)"""
 
   @field:Parameter(description = "Selects only keys without a description")
   var filterHasNoDescription: Boolean? = false
+
+  @field:Parameter(description = "Selects only plural keys")
+  var filterIsPlural: Boolean? = false
+
+  @field:Parameter(description = "Selects only non-plural keys")
+  var filterIsNotPlural: Boolean? = false
 
   @field:Parameter(
     description = """Selects only keys with provided namespaces. 
@@ -164,6 +181,20 @@ $PATTERN_GRAMMAR_DOC""",
   )
   var filterNoTranslationPattern: List<String>? = null
 
+  @field:Parameter(
+    description = """Selects only keys with a comment on a translation in any of the returned languages
+matching the provided pattern. Each pattern can be matched by a different comment.
+Pattern syntax and limits are the same as for `filterKeyPattern`.""",
+  )
+  var filterCommentPattern: List<String>? = null
+
+  @field:Parameter(
+    description = """Selects only keys with no comment on a translation in any of the returned languages
+matching the provided pattern. Keys without comments always match.
+Pattern syntax and limits are the same as for `filterKeyPattern`.""",
+  )
+  var filterNoCommentPattern: List<String>? = null
+
   @field:Parameter(description = "Selects only keys with provided tag")
   var filterTag: List<String>? = null
 
@@ -209,6 +240,19 @@ $PATTERN_GRAMMAR_DOC""",
   var filterTaskKeysDone: Boolean? = null
 
   @field:Parameter(
+    description =
+      "Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. " +
+        "Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task " +
+        "counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are " +
+        "combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects " +
+        "keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and " +
+        "HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK " +
+        "and NEVER_IN_TASK require the key to be free in all of them. Does not affect " +
+        "filterTaskNumber.",
+  )
+  var filterTaskInLang: List<String>? = null
+
+  @field:Parameter(
     description = "Filter keys with unresolved comments in lang",
   )
   var filterHasUnresolvedCommentsInLang: List<String>? = null
@@ -242,6 +286,30 @@ A key matches if any of the selected check types is present in any of the select
     ],
   )
   var filterQaCheckType: List<String>? = null
+
+  @field:Parameter(
+    description = "Filter by AI review outcome. Several values combine with OR. Current results only.",
+  )
+  var filterAiReviewStatus: List<AiReviewFilterOutcome>? = null
+
+  @field:Parameter(
+    description = "Limit the AI review filter to these language tags.",
+  )
+  var filterAiReviewInLang: List<String>? = null
+
+  @field:Parameter(
+    description =
+      "Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. " +
+        "Applies only together with filterAiReviewScore.",
+  )
+  var filterAiReviewScoreMode: AiReviewScoreFilterMode? = null
+
+  @field:Parameter(
+    description = "The score (0-100) that filterAiReviewScoreMode compares against.",
+  )
+  @field:Min(0)
+  @field:Max(100)
+  var filterAiReviewScore: Int? = null
 
   @field:Parameter(
     description =
@@ -299,6 +367,8 @@ patterns may be provided per parameter; violations fail with 400."""
         TranslationFilters::filterNoNamespacePattern.name,
         TranslationFilters::filterTranslationPattern.name,
         TranslationFilters::filterNoTranslationPattern.name,
+        TranslationFilters::filterCommentPattern.name,
+        TranslationFilters::filterNoCommentPattern.name,
       )
   }
 }

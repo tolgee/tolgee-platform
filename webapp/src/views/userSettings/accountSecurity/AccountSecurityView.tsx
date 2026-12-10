@@ -4,7 +4,11 @@ import { Box, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { LINKS } from 'tg.constants/links';
-import { useConfig, useUser } from 'tg.globalContext/helpers';
+import {
+  useConfig,
+  useIsEmailVerified,
+  useUser,
+} from 'tg.globalContext/helpers';
 import { Alert } from 'tg.component/common/Alert';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
@@ -17,6 +21,8 @@ import { EnableMfaDialog } from './EnableMfaDialog';
 import { MfaRecoveryCodesDialog } from './MfaRecoveryCodesDialog';
 import { DisableMfaDialog } from './DisableMfaDialog';
 import { ChangeAuthProvider } from './ChangeAuthProvider';
+import { PasskeysSettings } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysSettings';
+import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
 
 export const AccountSecurityView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -24,6 +30,8 @@ export const AccountSecurityView: FunctionComponent<
   const { t } = useTranslate();
   const user = useUser();
   const config = useConfig();
+  const isEmailVerified = useIsEmailVerified();
+  const showPasskeys = usePasskeysAvailableForUser();
   const resetResetLoadable = useApiMutation({
     url: '/api/public/reset_password_request',
     method: 'post',
@@ -121,16 +129,21 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
+          {showPasskeys && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}
 
-      <Route exact path={LINKS.USER_ACCOUNT_SECURITY_MFA_ENABLE.template}>
-        <EnableMfaDialog />
-      </Route>
-      <Route exact path={LINKS.USER_ACCOUNT_SECURITY_MFA_RECOVERY.template}>
-        <MfaRecoveryCodesDialog />
-      </Route>
+      {isEmailVerified && (
+        <>
+          <Route exact path={LINKS.USER_ACCOUNT_SECURITY_MFA_ENABLE.template}>
+            <EnableMfaDialog />
+          </Route>
+          <Route exact path={LINKS.USER_ACCOUNT_SECURITY_MFA_RECOVERY.template}>
+            <MfaRecoveryCodesDialog />
+          </Route>
+        </>
+      )}
       <Route exact path={LINKS.USER_ACCOUNT_SECURITY_MFA_DISABLE.template}>
         <DisableMfaDialog />
       </Route>

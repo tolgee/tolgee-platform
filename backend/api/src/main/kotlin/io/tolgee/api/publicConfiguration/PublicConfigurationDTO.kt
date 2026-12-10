@@ -13,6 +13,7 @@ class PublicConfigurationDTO(
   val authentication: Boolean,
   val authMethods: AuthMethodsDTO?,
   val nativeEnabled: Boolean,
+  val passkeysEnabled: Boolean,
   @Deprecated("Use nativeEnabled instead", ReplaceWith("nativeEnabled"))
   val passwordResettable: Boolean,
   val allowRegistrations: Boolean,
@@ -34,7 +35,6 @@ class PublicConfigurationDTO(
   val postHogApiKey: String?,
   val postHogHost: String?,
   val contentDeliveryConfigured: Boolean,
-  val userSourceField: Boolean,
   val plausible: PlausibleDto,
   val slack: SlackDTO,
   val translationsViewLanguagesLimit: Int,

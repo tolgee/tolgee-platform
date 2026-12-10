@@ -102,7 +102,7 @@ describe('Suggestions reviewer', () => {
     cy.wait('@accept')
       .its('request.url')
       .should('contain', 'declineOther=true');
-    assertMessage('Suggestion accepted, other variants declined (1)');
+    assertMessage('Suggestion accepted, other variant declined');
     waitForGlobalLoading();
     getTranslationCell('key 0', 'cs').click();
     cy.gcy('suggestions-list')
@@ -202,7 +202,7 @@ describe('Suggestions reviewer', () => {
     cy.gcy('translation-suggestion')
       .contains('Navržený překlad 0-2')
       .should('not.exist');
-    assertMessage('Suggestion accepted, other variants declined (1)');
+    assertMessage('Suggestion accepted, other variant declined');
 
     visitProjectDashboard(projectId);
     gcyAdvanced({

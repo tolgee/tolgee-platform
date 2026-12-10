@@ -20,7 +20,7 @@ export const ResourceErrorComponent: FunctionComponent<
           .slice(0, props.limit)
           .map((e, index) => (
             <Box key={index}>
-              <Alert severity="error" data-cy="error-message">
+              <Alert severity="error" data-cy="error-message" data-cy-code={e}>
                 <TranslatedError code={e} />
               </Alert>
             </Box>

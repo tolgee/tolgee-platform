@@ -9,7 +9,7 @@ import {
 import FormControl from '@mui/material/FormControl';
 
 import { components } from 'tg.service/apiSchema.generated';
-import { getLanguagesContent } from './getLanguagesContent';
+import { useLanguagesContent } from 'tg.component/common/form/LanguagesSelect/useLanguagesContent';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 
@@ -44,12 +44,22 @@ export type Props = {
   enableEmpty?: boolean;
   placeholder?: string;
   placement?: 'top';
+  allSelectedLabel?: string;
   className?: string;
 };
 
 export const LanguagesSelect: FunctionComponent<
   React.PropsWithChildren<Props>
 > = (props) => {
+  const languagesContent = useLanguagesContent({
+    onChange: props.onChange,
+    languages: props.languages,
+    value: props.value,
+    disabledLanguages: props.disabledLanguages,
+    enableEmpty: props.enableEmpty,
+    context: props.context,
+  });
+
   const menuProps: Partial<MenuProps> = {
     variant: 'menu',
     PaperProps: {
@@ -86,22 +96,21 @@ export const LanguagesSelect: FunctionComponent<
         id={`languages-select-${props.context}`}
         multiple
         value={props.value}
-        renderValue={(selected) => (
-          <StyledTypography color="textPrimary" variant="body1">
-            {(selected as string[]).join(', ')}
-          </StyledTypography>
-        )}
+        renderValue={(selected) => {
+          const tags = selected as string[];
+          return (
+            <StyledTypography color="textPrimary" variant="body1">
+              {props.allSelectedLabel &&
+              props.languages.every((l) => tags.includes(l.tag))
+                ? props.allSelectedLabel
+                : tags.join(', ')}
+            </StyledTypography>
+          );
+        }}
         MenuProps={menuProps}
         margin="dense"
       >
-        {getLanguagesContent({
-          onChange: props.onChange,
-          languages: props.languages,
-          value: props.value,
-          disabledLanguages: props.disabledLanguages,
-          enableEmpty: props.enableEmpty,
-          context: props.context,
-        })}
+        {languagesContent}
       </StyledSelect>
     </FormControl>
   );

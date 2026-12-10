@@ -68,6 +68,7 @@ export const AdministrationUsers = ({
             renderItem={(u) => (
               <ListItem
                 data-cy="administration-users-list-item"
+                data-cy-username={u.username}
                 sx={{ display: 'grid', gridTemplateColumns: '1fr auto' }}
               >
                 <ListItemText>

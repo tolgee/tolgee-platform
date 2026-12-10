@@ -18,6 +18,9 @@ import {
   visitAdministration,
 } from '../../common/administration';
 
+const ADMIN = 'admin@admin.com';
+const USER = 'user@user.com';
+
 describe('Administration', () => {
   beforeEach(() => {
     administrationTestData.clean();
@@ -66,10 +69,10 @@ describe('Administration', () => {
   it('can change user permission', () => {
     visitAdministration();
     gcy('settings-menu-item').contains('Users').click();
-    changeUserRole('John User', 'Admin');
-    changeUserRole('John User', 'Supporter');
-    changeUserRole('John User', 'User');
-    getUserRoleSelect('Peter Administrator')
+    changeUserRole(USER, 'Admin');
+    changeUserRole(USER, 'Supporter');
+    changeUserRole(USER, 'User');
+    getUserRoleSelect(ADMIN)
       .find('div')
       .should('have.attr', 'aria-disabled', 'true');
   });
@@ -77,11 +80,11 @@ describe('Administration', () => {
   it('can delete user', () => {
     visitAdministration();
     gcy('settings-menu-item').contains('Users').click();
-    getUserListItem('John User').findDcy('administration-user-menu').click();
+    getUserListItem(USER).findDcy('administration-user-menu').click();
     cy.gcy('administration-user-delete-user').click();
     confirmStandard();
     assertMessage('User deleted');
-    cy.contains('John User').should('not.exist');
+    getUserListItem(USER).should('not.exist');
   });
 
   it('only admin can add organization when userCanCreateOrganizations = false', () => {
@@ -125,12 +128,17 @@ function changeUserRole(user: string, role: 'Admin' | 'Supporter' | 'User') {
   assertMessage('Role changed');
 }
 
+function openUserMenuOrganizationSwitch() {
+  gcy('global-user-menu-button').click();
+  gcy('user-menu-organization-switch').click();
+}
+
 function assertOrganizationAddButtonVisible() {
-  gcy('organization-switch').click();
+  openUserMenuOrganizationSwitch();
   gcy('switch-popover-new').should('be.visible');
 }
 
 function assertOrganizationAddButtonNotVisible() {
-  gcy('organization-switch').click();
+  openUserMenuOrganizationSwitch();
   gcy('switch-popover-new').should('not.exist');
 }

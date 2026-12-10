@@ -25,6 +25,14 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
+  "/api/public/passkey/authentication-options": {
+    /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+    post: operations["getPasskeyLoginOptions"];
+  };
+  "/api/public/passkey/login": {
+    /** Verifies the passkey assertion and returns a super JWT */
+    post: operations["loginWithPasskey"];
+  };
   "/api/public/reset_password_request": {
     post: operations["resetPasswordRequest"];
   };
@@ -450,7 +458,8 @@ export interface paths {
     delete: operations["deleteProject"];
   };
   "/v2/projects/{projectId}/activity": {
-    get: operations["getActivity"];
+    /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+    get: operations["getActivity_1"];
   };
   "/v2/projects/{projectId}/activity/revisions/{revisionId}": {
     get: operations["getSingleRevision"];
@@ -464,6 +473,27 @@ export interface paths {
   "/v2/projects/{projectId}/ai-prompt-customization": {
     get: operations["getPromptProjectCustomization"];
     put: operations["setPromptProjectCustomization"];
+  };
+  "/v2/projects/{projectId}/ai-review-rules": {
+    get: operations["listAiReviewRules"];
+    post: operations["createAiReviewRule"];
+  };
+  "/v2/projects/{projectId}/ai-review-rules/enabled": {
+    put: operations["setProjectAiReviewEnabled"];
+  };
+  "/v2/projects/{projectId}/ai-review-rules/{ruleId}": {
+    get: operations["getAiReviewRule"];
+    put: operations["updateAiReviewRule"];
+    delete: operations["deleteAiReviewRule"];
+  };
+  "/v2/projects/{projectId}/ai-review-rules/{ruleId}/enabled": {
+    put: operations["setAiReviewRuleEnabled"];
+  };
+  "/v2/projects/{projectId}/ai-review/run": {
+    post: operations["startAiReviewRun"];
+  };
+  "/v2/projects/{projectId}/ai-review/run/preview": {
+    post: operations["previewAiReviewRun"];
   };
   "/v2/projects/{projectId}/all-keys": {
     get: operations["getAllKeys"];
@@ -551,6 +581,22 @@ export interface paths {
   "/v2/projects/{projectId}/branches/{branchId}/protected": {
     post: operations["setProtected"];
   };
+  "/v2/projects/{projectId}/community-page": {
+    /** Sets the texts and flags shown on the project's community page. All fields are replaced: a missing or empty text clears it. The settings stay when the project is closed to the community. Only the organization owner or a server admin can change them. */
+    put: operations["setCommunityPage"];
+  };
+  "/v2/projects/{projectId}/community/activity": {
+    /** Counts of contributions, suggestions, and accepted and declined suggestions for each day or week of the range, oldest first, with zeros where nothing happened. Also two exact counts of translations, where a translation is one key in one language: `translationsWithAnySuggestion` counts the translations that received a suggestion within the range, and `translationsWithPendingSuggestion` counts those of them that still have a pending suggestion. A pending suggestion created before the range is not counted. By default, the range is the 12 weeks ending with the week of `to` (today, unless given). By default there is one bucket per week. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. The two translation counts are exact: they are read from the suggestions as they are now. */
+    get: operations["getActivity"];
+  };
+  "/v2/projects/{projectId}/community/contributors": {
+    /** Users who worked on translations in the project within the range: translating, changing translation states, commenting, suggesting, and accepting or declining suggestions. For each user: the number of contributions, suggestions, accepted and declined suggestions and the counts per language, all within the range. The dates of the first and last contribution are not limited by the range or the languages: they cover the user's whole history in the project. By default, the range is the 12 weeks ending with the week of `to` (today, unless given). The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. `active` is exact: the number of the user's suggestions that are pending right now. Sort by contributions, suggested, accepted, declined, active or lastContributionAt; users without a lastContributionAt come last. By default, most contributions come first, then most suggestions. */
+    get: operations["getContributors_1"];
+  };
+  "/v2/projects/{projectId}/community/contributors/{userId}": {
+    /** One user of the contributors list, with the same counts and languages. The dates of the first and last contribution are not limited by the range or the languages: they cover the user's whole history in the project. Without `from`, the counts and languages cover the user's whole history in the project up to `to` (today, unless given). With `from`, the range works as on the list: The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. `active` is exact: the number of the user's suggestions that are pending right now. Returns 404 when the user has no contributions in the project within the range and languages, or the account is deleted or disabled. */
+    get: operations["getContributor"];
+  };
   "/v2/projects/{projectId}/content-delivery-configs": {
     get: operations["list_2"];
     post: operations["create_10"];
@@ -579,7 +625,7 @@ export interface paths {
     post: operations["testExisting"];
   };
   "/v2/projects/{projectId}/contributors": {
-    /** Returns users who have activity on the project but are not currently its members. Deleted and disabled users are excluded. Sortable by lastContributionAt and firstContributionAt only; any other sort property falls back to lastContributionAt descending. */
+    /** Returns users with translation contributions on the project (translations, state changes, comments, suggestions and their moderation) who are not currently its members. Deleted and disabled users are excluded. Sortable by lastContributionAt and firstContributionAt only; any other sort property falls back to lastContributionAt descending. */
     get: operations["getContributors"];
   };
   "/v2/projects/{projectId}/current-batch-jobs": {
@@ -790,7 +836,8 @@ export interface paths {
      * Uses enabled auto-translation methods.
      * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
      *
-     * This will replace the the existing translation with the result obtained from specified source!
+     * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+     * Without languages, only untranslated languages the caller may translate are filled.
      */
     put: operations["autoTranslate"];
   };
@@ -906,7 +953,7 @@ export interface paths {
     delete: operations["deletePrompt"];
   };
   "/v2/projects/{projectId}/publishing": {
-    /** Marks the project as public or private. Only the organization owner or a server admin can change this. */
+    /** Marks the project as public or private. Opening a private project also turns suggestions on (`suggestionsMode` becomes `ENABLED`); closing it, or opening an already public project, leaves `suggestionsMode` as it is. Only the organization owner or a server admin can change this. */
     put: operations["setProjectPublic"];
   };
   "/v2/projects/{projectId}/qa-settings": {
@@ -939,6 +986,11 @@ export interface paths {
   };
   "/v2/projects/{projectId}/single-step-import-resolvable": {
     post: operations["singleStepResolvableImport"];
+  };
+  "/v2/projects/{projectId}/source-change-settings": {
+    get: operations["getSourceChangeSettings"];
+    /** The setting decides whether human work is overwritten automatically later. */
+    put: operations["setSourceChangeSettings"];
   };
   "/v2/projects/{projectId}/start-batch-job/ai-playground-translate": {
     post: operations["aiPlaygroundTranslate"];
@@ -993,6 +1045,7 @@ export interface paths {
     get: operations["getProjectStats"];
   };
   "/v2/projects/{projectId}/stats/daily-activity": {
+    /** With `activity-contributions.view` alone, only the events the project activity lists for that scope are counted. `activity.view` counts everything. */
     get: operations["getProjectDailyActivity"];
   };
   "/v2/projects/{projectId}/stats/qa-issue-counts": {
@@ -1109,6 +1162,12 @@ export interface paths {
     /** Returns all translations for specified languages */
     get: operations["getAllTranslations"];
   };
+  "/v2/projects/{projectId}/translations/{translationId}/ai-review": {
+    get: operations["getAiReview"];
+  };
+  "/v2/projects/{projectId}/translations/{translationId}/ai-review/retry": {
+    post: operations["retryAiReview"];
+  };
   "/v2/projects/{projectId}/translations/{translationId}/comments": {
     /** Returns translation comments of translation */
     get: operations["getAll_3"];
@@ -1211,7 +1270,7 @@ export interface paths {
     get: operations["getInfo_4"];
   };
   "/v2/public/projects/with-stats": {
-    /** Returns all public projects (including statistics), discoverable by anyone — no authentication required */
+    /** Returns all public projects (including statistics), discoverable by anyone — no authentication required. Ordered by the key count in the base language's statistics (largest first), which can briefly lag behind the `keyCount` of each project, then by name and id; the sort parameter is ignored. */
     get: operations["getAllPublicWithStatistics"];
   };
   "/v2/public/scope-info/hierarchy": {
@@ -1284,6 +1343,12 @@ export interface paths {
   "/v2/user-preferences": {
     get: operations["get_18"];
   };
+  "/v2/user-preferences/project-storage/{projectId}/{fieldName}": {
+    /** Returns a field the current user stored for the given project, e.g. the last used export settings. Data is `null` when the field is not set. Requires any access to the project. */
+    get: operations["getProjectStorageField"];
+    /** Stores any JSON value under the field for the current user and the given project. Sending `null` removes the field. Other fields and other projects are left untouched. Field name must match `[A-Za-z0-9_.-]{1,64}`, the serialized value must not exceed 16 KB and a project can hold at most 50 fields. Requires any access to the project. */
+    put: operations["setProjectStorageField"];
+  };
   "/v2/user-preferences/set-language/{languageTag}": {
     put: operations["setLanguage"];
   };
@@ -1319,6 +1384,32 @@ export interface paths {
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
   };
+  "/v2/user/passkeys": {
+    /** Returns passkeys of the current user */
+    get: operations["listPasskeys"];
+    /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+    post: operations["registerPasskey"];
+  };
+  "/v2/user/passkeys/authentication-options": {
+    /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+    post: operations["getPasskeyAuthenticationOptions"];
+  };
+  "/v2/user/passkeys/prompt-skipped": {
+    /** Records that the user declined the offer to add a passkey. The offer is not made again on the same occasion for 90 days. */
+    put: operations["skipPasskeyPrompt"];
+  };
+  "/v2/user/passkeys/registration-options": {
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+    post: operations["getPasskeyRegistrationOptions"];
+  };
+  "/v2/user/passkeys/review-confirmed": {
+    /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+    put: operations["confirmPasskeysReview"];
+  };
+  "/v2/user/passkeys/{id}": {
+    put: operations["renamePasskey"];
+    delete: operations["deletePasskey"];
+  };
   "/v2/user/password": {
     /** Updates current user's password. Invalidates all previous sessions upon success. */
     put: operations["updateUserPassword"];
@@ -1335,6 +1426,14 @@ export interface paths {
     /** Returns information about sso configuration affecting the user. */
     get: operations["getSso"];
   };
+  "/v2/users/{userId}/community-activity": {
+    /** The user's translation work in public projects, newest first; the sort parameter is ignored. Each entry has the shape of an entry in the project activity log, with the project added and the author left out. Returns 404 whenever the community profile does. */
+    get: operations["getActivityFeed"];
+  };
+  "/v2/users/{userId}/community-profile": {
+    /** The user's contribution counts, languages and the public projects they contributed to, over their whole history, plus one bucket of counts per day or week of the range. By default, the range is the 365 days ending with `to` (today, unless given), with one bucket per day. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. Only contributions to public projects count. An unknown, deleted or disabled user returns 404 `user_not_found`. A profile set to private, or one left on the default visibility by a user without contributions to public projects, returns 404 `community_profile_private`; users always see their own profile. The counts are approximate: they come from the activity log and never go down, so a suggestion made on one day and accepted or declined on a later day counts on both. `active` is exact: the number of the user's suggestions that are pending right now, in total and per project. */
+    get: operations["getProfile"];
+  };
 }
 
 export interface components {
@@ -1344,15 +1443,107 @@ export interface components {
     };
     AiPlaygroundResultModel: {
       contextDescription?: string;
+      issues?: components["schemas"]["AiReviewIssue"][];
       /** Format: int64 */
       keyId: number;
       /** Format: int64 */
       languageId: number;
+      /** Format: int32 */
+      score?: number;
       translation?: string;
     };
     AiPlaygroundResultRequest: {
       keys: number[];
       languages: number[];
+    };
+    AiReviewIssue: {
+      category?: string;
+      message: string;
+      /** Format: int32 */
+      points: number;
+      severity: string;
+    };
+    AiReviewIssueModel: {
+      category?: string;
+      message: string;
+      /** Format: int32 */
+      points: number;
+      severity: string;
+    };
+    /** @description Null in the create, update and enable responses. The rule list has the counts. */
+    AiReviewRuleCountsModel: {
+      /** Format: int64 */
+      autoReviewed: number;
+      /** Format: int64 */
+      backlog: number;
+      /** Format: int64 */
+      failed: number;
+      /** Format: int64 */
+      scored: number;
+      /** Format: int64 */
+      wouldBeAutoReviewed: number;
+    };
+    AiReviewRuleEnabledRequest: {
+      enabled: boolean;
+    };
+    AiReviewRuleModel: {
+      branchIn: string[];
+      branchNotIn: string[];
+      counts?: components["schemas"]["AiReviewRuleCountsModel"];
+      enabled: boolean;
+      /** Format: int64 */
+      id: number;
+      languageIds: number[];
+      /** @enum {string} */
+      mode: "SCORE_ONLY" | "ACTIVE";
+      name: string;
+      namespaceIn: string[];
+      namespaceNotIn: string[];
+      never: boolean;
+      /** Format: int64 */
+      promptId?: number;
+      skipOpenQaIssues: boolean;
+      tagIn: string[];
+      tagNotIn: string[];
+      /** Format: int32 */
+      threshold: number;
+    };
+    AiReviewRuleRequest: {
+      branchIn: string[];
+      branchNotIn: string[];
+      enabled: boolean;
+      languageIds: number[];
+      /** @enum {string} */
+      mode: "SCORE_ONLY" | "ACTIVE";
+      name: string;
+      namespaceIn: string[];
+      namespaceNotIn: string[];
+      never: boolean;
+      /** Format: int64 */
+      promptId?: number;
+      skipOpenQaIssues: boolean;
+      tagIn: string[];
+      tagNotIn: string[];
+      /** Format: int32 */
+      threshold: number;
+    };
+    AiReviewRunPreviewModel: {
+      /** Format: int64 */
+      overriddenToReReview: number;
+      /** Format: int64 */
+      scoreOnlyRunCount: number;
+      skipped: { [key: string]: number };
+      /** Format: int64 */
+      toReview: number;
+    };
+    AiReviewRunRequest: {
+      failedOnly: boolean;
+      keyIds?: number[];
+      languageIds: number[];
+      reReview: boolean;
+      /** Format: int64 */
+      ruleId?: number;
+      translationIds?: number[];
     };
     AnnouncementDto: {
       /** @enum {string} */
@@ -1372,7 +1563,9 @@ export interface components {
         | "FEATURE_IMPROVED_FIGMA_ANDROID_AND_IOS"
         | "FEATURE_BRANCHING"
         | "FEATURE_TRANSLATION_MEMORY_MANAGEMENT"
-        | "FEATURE_QA_CHECKS_AND_TRANSLATION_MEMORY";
+        | "FEATURE_QA_CHECKS_AND_TRANSLATION_MEMORY"
+        | "FEATURE_FIGMA_PLUGIN_NEW_VERSION"
+        | "FEATURE_COMMUNITY_TRANSLATION";
     };
     ApiKeyModel: {
       /** @description Description */
@@ -1435,11 +1628,13 @@ export interface components {
         | "translations.edit"
         | "translations.suggest"
         | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
         | "keys.edit"
         | "screenshots.upload"
         | "screenshots.delete"
         | "screenshots.view"
         | "activity.view"
+        | "activity-contributions.view"
         | "languages.edit"
         | "admin"
         | "project.edit"
@@ -1495,6 +1690,8 @@ export interface components {
        * ]
        */
       suggestManageLanguageIds?: number[];
+      /** @enum {string} */
+      suggestionsMode: "DISABLED" | "ENABLED";
       /**
        * @description List of languages user can translate to. If null, all languages editing is permitted.
        * @example [
@@ -1503,11 +1700,62 @@ export interface components {
        * ]
        */
       translateLanguageIds?: number[];
+      /** @enum {string} */
+      translationProtection: "NONE" | "PROTECT_REVIEWED";
       /**
        * @description The user's permission type. This field is null if user has assigned granular permissions or if returning API key's permissions
        * @enum {string}
        */
       type?: "NONE" | "VIEW" | "TRANSLATE" | "REVIEW" | "EDIT" | "MANAGE";
+      /**
+       * Format: int64
+       * @description Id of the user the credential belongs to
+       */
+      userId: number;
+      /** @description The user's own scopes on the project, not narrowed by the API key or OAuth grant. A scope here but not in `scopes` is one the credential lacks, not the user. */
+      userScopes: (
+        | "translations.view"
+        | "translations.edit"
+        | "translations.suggest"
+        | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
+        | "keys.edit"
+        | "screenshots.upload"
+        | "screenshots.delete"
+        | "screenshots.view"
+        | "activity.view"
+        | "activity-contributions.view"
+        | "languages.edit"
+        | "admin"
+        | "project.edit"
+        | "members.view"
+        | "members.edit"
+        | "translation-comments.add"
+        | "translation-comments.edit"
+        | "translation-comments.set-state"
+        | "translations.state-edit"
+        | "keys.view"
+        | "keys.delete"
+        | "keys.create"
+        | "batch-jobs.view"
+        | "batch-jobs.cancel"
+        | "translations.batch-by-tm"
+        | "translations.batch-machine"
+        | "content-delivery.manage"
+        | "content-delivery.publish"
+        | "webhooks.manage"
+        | "tasks.view"
+        | "tasks.edit"
+        | "tasks.assigned-access"
+        | "prompts.view"
+        | "prompts.edit"
+        | "translation-labels.manage"
+        | "translation-labels.assign"
+        | "all.view"
+        | "branch.management"
+        | "branch.protected-modify"
+        | "organization-quotas.view"
+      )[];
       /**
        * @description List of languages user can view. If null, all languages view is permitted.
        * @example [
@@ -1573,6 +1821,11 @@ export interface components {
       authType?: "GOOGLE" | "GITHUB" | "OAUTH2" | "SSO" | "SSO_GLOBAL";
       id?: string;
       ssoDomain?: string;
+    };
+    AuthenticatorSelectionJson: {
+      requireResidentKey: boolean;
+      residentKey: string;
+      userVerification: string;
     };
     AutoTranslationConfigModel: {
       /**
@@ -1657,7 +1910,10 @@ export interface components {
        * @enum {string}
        */
       type:
+        | "AI_REVIEW"
+        | "AI_REVIEW_DEMOTION"
         | "AI_PLAYGROUND_TRANSLATE"
+        | "AI_PLAYGROUND_REVIEW"
         | "PRE_TRANSLATE_BT_TM"
         | "MACHINE_TRANSLATE"
         | "AUTO_TRANSLATE"
@@ -1873,6 +2129,17 @@ export interface components {
       /** @description Name of the branch this branch was created from */
       originBranchName?: string;
     };
+    Bucket: {
+      /** Format: int64 */
+      accepted: number;
+      /** Format: int64 */
+      contributions: number;
+      /** Format: int64 */
+      declined: number;
+      start: string;
+      /** Format: int64 */
+      suggested: number;
+    };
     BusinessEventReportRequest: {
       anonymousUserId?: string;
       data?: { [key: string]: { [key: string]: unknown } };
@@ -1897,6 +2164,11 @@ export interface components {
     CollectionModelAiPlaygroundResultModel: {
       _embedded?: {
         results?: components["schemas"]["AiPlaygroundResultModel"][];
+      };
+    };
+    CollectionModelAiReviewRuleModel: {
+      _embedded?: {
+        aiReviewRules?: components["schemas"]["AiReviewRuleModel"][];
       };
     };
     CollectionModelAutoTranslationConfigModel: {
@@ -1989,6 +2261,11 @@ export interface components {
         organizationInvitations?: components["schemas"]["OrganizationInvitationModel"][];
       };
     };
+    CollectionModelPasskeyModel: {
+      _embedded?: {
+        passkeys?: components["schemas"]["PasskeyModel"][];
+      };
+    };
     CollectionModelProjectInvitationModel: {
       _embedded?: {
         invitations?: components["schemas"]["ProjectInvitationModel"][];
@@ -2064,6 +2341,205 @@ export interface components {
         workspaces?: components["schemas"]["WorkspaceModel"][];
       };
     };
+    CommunityActivityModel: {
+      counts?: { [key: string]: number };
+      meta?: { [key: string]: { [key: string]: unknown } };
+      modifiedEntities?: {
+        [key: string]: components["schemas"]["ModifiedEntityModel"][];
+      };
+      params?: { [key: string]: unknown };
+      project: components["schemas"]["SimpleProjectModel"];
+      /** Format: int64 */
+      revisionId: number;
+      /** Format: int64 */
+      timestamp: number;
+      /** @enum {string} */
+      type:
+        | "UNKNOWN"
+        | "SET_TRANSLATION_STATE"
+        | "SET_TRANSLATIONS"
+        | "DISMISS_AUTO_TRANSLATED_STATE"
+        | "SET_OUTDATED_FLAG"
+        | "TRANSLATION_COMMENT_ADD"
+        | "TRANSLATION_COMMENT_DELETE"
+        | "TRANSLATION_COMMENT_EDIT"
+        | "TRANSLATION_COMMENT_SET_STATE"
+        | "SCREENSHOT_DELETE"
+        | "SCREENSHOT_ADD"
+        | "KEY_TAGS_EDIT"
+        | "KEY_NAME_EDIT"
+        | "KEY_CHARACTER_LIMIT_EDIT"
+        | "KEY_DELETE"
+        | "KEY_SOFT_DELETE"
+        | "KEY_RESTORE"
+        | "KEY_HARD_DELETE"
+        | "BATCH_KEY_RESTORE"
+        | "BATCH_KEY_HARD_DELETE"
+        | "CREATE_KEY"
+        | "COMPLEX_EDIT"
+        | "IMPORT"
+        | "CREATE_LANGUAGE"
+        | "EDIT_LANGUAGE"
+        | "DELETE_LANGUAGE"
+        | "HARD_DELETE_LANGUAGE"
+        | "CREATE_PROJECT"
+        | "EDIT_PROJECT"
+        | "NAMESPACE_EDIT"
+        | "BATCH_PRE_TRANSLATE_BY_TM"
+        | "BATCH_MACHINE_TRANSLATE"
+        | "AUTO_TRANSLATE"
+        | "BATCH_CLEAR_TRANSLATIONS"
+        | "BATCH_COPY_TRANSLATIONS"
+        | "BATCH_SET_TRANSLATION_STATE"
+        | "BATCH_TAG_KEYS"
+        | "BATCH_UNTAG_KEYS"
+        | "BATCH_SET_KEYS_NAMESPACE"
+        | "BATCH_ASSIGN_TRANSLATION_LABEL"
+        | "BATCH_UNASSIGN_TRANSLATION_LABEL"
+        | "AUTOMATION"
+        | "CONTENT_DELIVERY_CONFIG_CREATE"
+        | "CONTENT_DELIVERY_CONFIG_UPDATE"
+        | "CONTENT_DELIVERY_CONFIG_DELETE"
+        | "CONTENT_STORAGE_CREATE"
+        | "CONTENT_STORAGE_UPDATE"
+        | "CONTENT_STORAGE_DELETE"
+        | "WEBHOOK_CONFIG_CREATE"
+        | "WEBHOOK_CONFIG_UPDATE"
+        | "WEBHOOK_CONFIG_DELETE"
+        | "COMPLEX_TAG_OPERATION"
+        | "TASKS_CREATE"
+        | "TASK_CREATE"
+        | "TASK_UPDATE"
+        | "TASK_KEYS_UPDATE"
+        | "TASK_FINISH"
+        | "TASK_CLOSE"
+        | "TASK_REOPEN"
+        | "TASK_KEY_UPDATE"
+        | "ORDER_TRANSLATION"
+        | "GLOSSARY_CREATE"
+        | "GLOSSARY_UPDATE"
+        | "GLOSSARY_DELETE"
+        | "GLOSSARY_IMPORT"
+        | "GLOSSARY_TERM_CREATE"
+        | "GLOSSARY_TERM_UPDATE"
+        | "GLOSSARY_TERM_DELETE"
+        | "GLOSSARY_TERM_TRANSLATION_UPDATE"
+        | "TRANSLATION_MEMORY_CREATE"
+        | "TRANSLATION_MEMORY_UPDATE"
+        | "TRANSLATION_MEMORY_DELETE"
+        | "TRANSLATION_MEMORY_ASSIGN_PROJECT"
+        | "TRANSLATION_MEMORY_UNASSIGN_PROJECT"
+        | "TRANSLATION_MEMORY_UPDATE_PROJECT_CONFIG"
+        | "TRANSLATION_MEMORY_ENTRY_CREATE"
+        | "TRANSLATION_MEMORY_ENTRY_UPDATE"
+        | "TRANSLATION_MEMORY_ENTRY_DELETE"
+        | "TRANSLATION_MEMORY_IMPORT"
+        | "TRANSLATION_MEMORY_COPY_FROM_PROJECT"
+        | "TRANSLATION_LABELS_EDIT"
+        | "TRANSLATION_LABEL_ASSIGN"
+        | "TRANSLATION_LABEL_CREATE"
+        | "TRANSLATION_LABEL_UPDATE"
+        | "TRANSLATION_LABEL_DELETE"
+        | "CREATE_SUGGESTION"
+        | "DECLINE_SUGGESTION"
+        | "ACCEPT_SUGGESTION"
+        | "REVERSE_SUGGESTION"
+        | "DELETE_SUGGESTION"
+        | "SUGGESTION_SET_ACTIVE"
+        | "AI_PROMPT_CREATE"
+        | "AI_PROMPT_UPDATE"
+        | "AI_PROMPT_DELETE"
+        | "AI_REVIEW_SETTINGS_UPDATE"
+        | "AI_REVIEW_ENABLED_UPDATE"
+        | "AI_REVIEW_RULE_CREATE"
+        | "AI_REVIEW_RULE_UPDATE"
+        | "AI_REVIEW_RULE_DELETE"
+        | "AI_REVIEW"
+        | "AI_REVIEW_DEMOTION"
+        | "BRANCH_CREATE"
+        | "BRANCH_RENAME"
+        | "BRANCH_DELETE"
+        | "BRANCH_PROTECTION_CHANGE"
+        | "BRANCH_MERGE"
+        | "QA_ISSUE_IGNORE"
+        | "QA_ISSUE_UNIGNORE";
+    };
+    CommunityActivityStatsModel: {
+      buckets: components["schemas"]["Bucket"][];
+      /** Format: int64 */
+      translationsWithAnySuggestion: number;
+      /** Format: int64 */
+      translationsWithPendingSuggestion: number;
+    };
+    CommunityContributorModel: {
+      /**
+       * Format: int64
+       * @description Approximate: counted from the activity log within the range, and never goes down.
+       */
+      accepted: number;
+      /**
+       * Format: int64
+       * @description Exact: the number of the user's suggestions in this project that are pending right now, whatever the range. When `languageIds` is given, only those languages count.
+       */
+      active: number;
+      avatar?: components["schemas"]["Avatar"];
+      /**
+       * Format: int64
+       * @description Approximate: counted from the activity log within the range, and never goes down.
+       */
+      contributions: number;
+      /**
+       * Format: int64
+       * @description Approximate: counted from the activity log within the range, and never goes down.
+       */
+      declined: number;
+      /** Format: int64 */
+      firstContributionAt?: number;
+      /** Format: int64 */
+      id: number;
+      languages: components["schemas"]["LanguageCounts"][];
+      /** Format: int64 */
+      lastContributionAt?: number;
+      name?: string;
+      /** @description Whether the user's community profile is visible to others: the user's profile visibility setting, or, when left on the default, whether the user has at least one counted contribution in a community (public) project, whichever project this list is for. The same for every caller; a user always sees their own profile, whatever this says. */
+      profilePublic: boolean;
+      /**
+       * Format: int64
+       * @description Approximate: counted from the activity log within the range, and never goes down.
+       */
+      suggested: number;
+    };
+    CommunityPageRequest: {
+      /** @description Link to the app that supports in-context translation. Only http and https are accepted. */
+      communityAppUrl?: string;
+      /** @description Markdown shown on the community page. Empty or missing clears it. */
+      communityDescription?: string;
+      /** @description Markdown on how to contribute. Empty or missing clears it, and the page shows its default text. */
+      communityGuidelines?: string;
+      /** @description Whether the community page tells visitors that the app supports in-context translation. */
+      communityInContext: boolean;
+      /** @description Whether the owner marked the community page as shared outside Tolgee. */
+      communityShared: boolean;
+    };
+    CommunityProfileModel: {
+      /** Format: int64 */
+      accepted: number;
+      /** Format: int64 */
+      active: number;
+      avatar?: components["schemas"]["Avatar"];
+      buckets: components["schemas"]["Bucket"][];
+      /** Format: int64 */
+      contributions: number;
+      /** Format: int64 */
+      declined: number;
+      /** Format: int64 */
+      id: number;
+      languages: components["schemas"]["ProfileLanguage"][];
+      name?: string;
+      projects: components["schemas"]["ProfileProject"][];
+      /** Format: int64 */
+      suggested: number;
+    };
     ComplexEditKeyDto: {
       /** @description Branch of the key. If not provided, default branch will be used */
       branch?: string;
@@ -2130,7 +2606,8 @@ export interface components {
         | "NONE"
         | "SERVER_ADMIN"
         | "SERVER_SUPPORTER"
-        | "COMMUNITY";
+        | "COMMUNITY"
+        | "GUEST";
       permissionModel?: components["schemas"]["PermissionModel"];
       /**
        * @deprecated
@@ -2155,11 +2632,13 @@ export interface components {
         | "translations.edit"
         | "translations.suggest"
         | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
         | "keys.edit"
         | "screenshots.upload"
         | "screenshots.delete"
         | "screenshots.view"
         | "activity.view"
+        | "activity-contributions.view"
         | "languages.edit"
         | "admin"
         | "project.edit"
@@ -2245,11 +2724,14 @@ export interface components {
     };
     ConsentInfoModel: {
       appName: string;
+      clientOrigin?: string;
       project?: components["schemas"]["OAuth2ProjectModel"];
+      redirectsToLocalApp: boolean;
       /** Format: int64 */
       requestedProjectId?: number;
       requiredScopes: string[];
       scopes: string[];
+      verified: boolean;
     };
     ContentDeliveryConfigModel: {
       autoPublish: boolean;
@@ -2533,13 +3015,13 @@ export interface components {
     };
     ContributorModel: {
       avatar?: components["schemas"]["Avatar"];
-      /** Format: date-time */
-      firstContributionAt: string;
+      /** Format: int64 */
+      firstContributionAt: number;
       /** Format: int64 */
       id: number;
       invitationPending: boolean;
-      /** Format: date-time */
-      lastContributionAt: string;
+      /** Format: int64 */
+      lastContributionAt: number;
       name?: string;
       username: string;
     };
@@ -2725,6 +3207,11 @@ export interface components {
       term: components["schemas"]["SimpleGlossaryTermModel"];
       translation?: components["schemas"]["GlossaryTermTranslationModel"];
     };
+    CredentialDescriptorJson: {
+      id: string;
+      transports: string[];
+      type: string;
+    };
     CreditBalanceModel: {
       /** Format: int64 */
       bucketSize: number;
@@ -2856,10 +3343,11 @@ export interface components {
         | "BRANCHING"
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
+        | "AI_REVIEW"
       )[];
       isPayAsYouGo: boolean;
-      /** Format: date-time */
-      lastValidCheck?: string;
+      /** Format: int64 */
+      lastValidCheck?: number;
       licenseKey: string;
       name: string;
       nonCommerical: boolean;
@@ -2948,7 +3436,6 @@ export interface components {
         | "conflict_is_not_resolved"
         | "language_already_selected"
         | "cannot_parse_file"
-        | "could_not_resolve_property"
         | "cannot_add_more_then_100_languages"
         | "no_languages_provided"
         | "language_with_base_language_tag_not_found"
@@ -2963,6 +3450,7 @@ export interface components {
         | "request_validation_error"
         | "filter_by_value_state_not_valid"
         | "filter_by_value_qa_check_type_not_valid"
+        | "filter_by_value_task_not_valid"
         | "filter_pattern_not_valid"
         | "filter_pattern_language_not_valid"
         | "import_has_expired"
@@ -2990,11 +3478,6 @@ export interface components {
         | "oauth2_token_url_not_set"
         | "oauth2_user_url_not_set"
         | "email_already_invited_or_member"
-        | "price_not_found"
-        | "invoice_not_from_organization"
-        | "invoice_not_found"
-        | "plan_not_found"
-        | "plan_not_available_any_more"
         | "no_auto_translation_method"
         | "cannot_translate_base_language"
         | "pat_not_found"
@@ -3034,12 +3517,6 @@ export interface components {
         | "cannot_set_different_translate_and_state_change_languages_for_level_based_permissions"
         | "cannot_disable_your_own_account"
         | "user_account_disabled"
-        | "subscription_not_found"
-        | "invoice_does_not_have_usage"
-        | "customer_not_found"
-        | "subscription_not_active"
-        | "organization_already_subscribed"
-        | "organization_not_subscribed"
         | "license_key_used_by_another_instance"
         | "translation_spending_limit_exceeded"
         | "credit_spending_limit_exceeded"
@@ -3049,7 +3526,6 @@ export interface components {
         | "mt_service_not_enabled"
         | "project_not_selected"
         | "organization_not_selected"
-        | "plan_has_subscribers"
         | "translation_failed"
         | "batch_job_not_found"
         | "no_translations_to_recheck"
@@ -3089,14 +3565,6 @@ export interface components {
         | "content_storage_is_in_use"
         | "cannot_set_state_for_missing_translation"
         | "no_project_id_provided"
-        | "license_key_not_provided"
-        | "subscription_already_canceled"
-        | "user_is_subscribed_to_paid_plan"
-        | "cannot_create_free_plan_without_fixed_type"
-        | "cannot_modify_plan_free_status"
-        | "plan_invoiced_requires_free"
-        | "plan_incomplete_usd_pricing"
-        | "self_hosted_plan_usd_price_only_for_hosted_words"
         | "key_id_not_provided"
         | "free_self_hosted_seat_limit_exceeded"
         | "advanced_params_not_supported"
@@ -3139,13 +3607,9 @@ export interface components {
         | "slack_workspace_already_connected"
         | "slack_connection_error"
         | "email_verification_code_not_valid"
-        | "cannot_subscribe_to_free_plan"
-        | "plan_auto_assignment_only_for_free_plans"
-        | "plan_auto_assignment_only_for_private_plans"
         | "task_not_found"
         | "task_not_finished"
         | "task_not_open"
-        | "translation_agency_not_found"
         | "this_feature_is_not_implemented_in_oss"
         | "sso_token_exchange_failed"
         | "sso_user_info_retrieval_failed"
@@ -3167,38 +3631,13 @@ export interface components {
         | "sso_domain_not_allowed"
         | "sso_login_forced_for_this_account"
         | "use_sso_for_authentication_instead"
-        | "date_has_to_be_in_the_future"
-        | "custom_plan_and_plan_id_cannot_be_set_together"
-        | "specify_plan_id_or_custom_plan"
-        | "custom_plans_has_to_be_private"
-        | "cannot_create_free_plan_with_prices"
-        | "cannot_create_free_plan_with_multiple_tiers"
-        | "cloud_plan_must_have_at_least_one_tier"
-        | "cloud_plan_must_have_exactly_one_tier"
-        | "cloud_plan_tier_missing_included_words"
-        | "cloud_plan_tier_invalid_allowance_for_metric"
-        | "cloud_plan_tier_missing_eur_price"
-        | "cloud_plan_usd_price_only_for_hosted_words"
         | "organization_currency_already_set"
-        | "plan_not_priced_in_organization_currency"
-        | "plan_tiers_disagree_on_billing_period"
-        | "self_hosted_plan_missing_included_words"
-        | "stripe_product_id_required"
-        | "stripe_product_name_required"
-        | "subscription_not_scheduled_for_cancellation"
-        | "cannot_cancel_trial"
-        | "cannot_update_without_modification"
-        | "plan_is_not_a_downgrade"
-        | "cannot_downgrade_word_tier"
-        | "current_subscription_is_not_trialing"
         | "sorting_and_paging_is_not_supported_when_using_cursor"
-        | "strings_metric_are_not_supported"
         | "plan_key_limit_exceeded"
         | "keys_spending_limit_exceeded"
         | "plan_seat_limit_exceeded"
         | "plan_word_limit_exceeded"
         | "words_spending_limit_exceeded"
-        | "auto_upgrade_cannot_be_disabled_over_limit"
         | "instance_not_using_license_key"
         | "invalid_path"
         | "llm_provider_not_found"
@@ -3208,7 +3647,6 @@ export interface components {
         | "llm_template_parsing_error"
         | "llm_rate_limited"
         | "llm_provider_timeout"
-        | "no_llm_provider_configured"
         | "glossary_not_found"
         | "glossary_term_not_found"
         | "glossary_term_translation_not_found"
@@ -3265,14 +3703,32 @@ export interface components {
         | "translation_exceeds_char_limit"
         | "url_not_valid"
         | "qa_checks_not_enabled"
-        | "plan_migration_not_found"
-        | "plan_has_migrations"
-        | "source_and_target_plan_must_be_different"
         | "project_import_version_mismatch"
         | "project_import_missing_project_json"
         | "project_import_corrupt_archive"
         | "server_busy"
-        | "cannot_delete_initial_user";
+        | "cannot_delete_initial_user"
+        | "suggestions_disabled"
+        | "project_storage_invalid_field_name"
+        | "project_storage_value_too_large"
+        | "project_storage_too_many_fields"
+        | "ai_review_rule_not_found"
+        | "ai_review_prompt_must_be_review_type"
+        | "ai_review_rule_base_language"
+        | "ai_review_not_an_approval"
+        | "ai_review_nothing_to_review"
+        | "ai_review_disabled"
+        | "prompt_type_cannot_be_changed"
+        | "review_prompt_cannot_translate"
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3508,11 +3964,13 @@ export interface components {
         | "translations.edit"
         | "translations.suggest"
         | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
         | "keys.edit"
         | "screenshots.upload"
         | "screenshots.delete"
         | "screenshots.view"
         | "activity.view"
+        | "activity-contributions.view"
         | "languages.edit"
         | "admin"
         | "project.edit"
@@ -3815,8 +4273,13 @@ export interface components {
       announcement?: components["schemas"]["AnnouncementDto"];
       authInfo?: components["schemas"]["AuthInfoModel"];
       eeSubscription?: components["schemas"]["InitialDataEeSubscriptionModel"];
+      /** @description Whether the user has contributed to a community (public) project they are not a member of. Drives the "Community projects" entry in the organization switcher. */
       hasCommunityContributions: boolean;
+      /** @description Whether the user has at least one counted contribution in a community (public) project, as a member or not. This is the rule that makes a community profile visible by default. */
+      hasPublicContribution: boolean;
       languageTag?: string;
+      /** @enum {string} */
+      onboardingSurveyVersion?: "default_v1" | "invited_v1";
       preferredOrganization?: components["schemas"]["PrivateOrganizationModel"];
       qaCheckCategories?: components["schemas"]["QaCheckCategoryModel"][];
       serverConfiguration: components["schemas"]["PublicConfigurationDTO"];
@@ -3832,7 +4295,10 @@ export interface components {
       status: "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELLED";
       /** @enum {string} */
       type:
+        | "AI_REVIEW"
+        | "AI_REVIEW_DEMOTION"
         | "AI_PLAYGROUND_TRANSLATE"
+        | "AI_PLAYGROUND_REVIEW"
         | "PRE_TRANSLATE_BT_TM"
         | "MACHINE_TRANSLATE"
         | "AUTO_TRANSLATE"
@@ -4013,8 +4479,8 @@ export interface components {
     };
     KeySearchResultView: {
       baseTranslation?: string;
-      /** Format: date-time */
-      deletedAt?: string;
+      /** Format: int64 */
+      deletedAt?: number;
       deletedByUserAvatarHash?: string;
       deletedByUserDeleted?: boolean;
       /** Format: int64 */
@@ -4031,8 +4497,8 @@ export interface components {
     };
     KeySearchSearchResultModel: {
       baseTranslation?: string;
-      /** Format: date-time */
-      deletedAt?: string;
+      /** Format: int64 */
+      deletedAt?: number;
       deletedByUserAvatarHash?: string;
       deletedByUserDeleted?: boolean;
       /** Format: int64 */
@@ -4308,6 +4774,18 @@ export interface components {
       /** @description When null, its a default configuration applied to not configured languages */
       targetLanguageTag?: string;
     };
+    LanguageCounts: {
+      /** Format: int64 */
+      accepted: number;
+      /** Format: int64 */
+      contributions: number;
+      /** Format: int64 */
+      declined: number;
+      /** Format: int64 */
+      languageId: number;
+      /** Format: int64 */
+      suggested: number;
+    };
     LanguageInfoModel: {
       /** Format: int64 */
       languageId?: number;
@@ -4416,8 +4894,8 @@ export interface components {
       translatedPercentage: number;
       /** Format: int64 */
       translatedWordCount: number;
-      /** Format: date-time */
-      translationsUpdatedAt?: string;
+      /** Format: int64 */
+      translationsUpdatedAt?: number;
       /** Format: int64 */
       untranslatedKeyCount: number;
       /** Format: double */
@@ -4437,6 +4915,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -4451,6 +4930,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -4565,8 +5045,8 @@ export interface components {
       name: string;
     };
     NotificationModel: {
-      /** Format: date-time */
-      createdAt?: string;
+      /** Format: int64 */
+      createdAt?: number;
       /** Format: int64 */
       id: number;
       linkedTask?: components["schemas"]["TaskModel"];
@@ -4579,6 +5059,7 @@ export interface components {
         | "TASK_CANCELED"
         | "MFA_ENABLED"
         | "MFA_DISABLED"
+        | "PASSKEY_ADDED"
         | "PASSWORD_CHANGED";
     };
     NotificationSettingGroupModel: {
@@ -4625,6 +5106,7 @@ export interface components {
       project?: string;
       /** @description Redirect URI from the client's authorize request; must be registered for the client */
       redirectUri: string;
+      resource?: string;
       responseType?: string;
       scope?: string;
       state?: string;
@@ -4676,8 +5158,8 @@ export interface components {
     };
     OrganizationInvitationModel: {
       code: string;
-      /** Format: date-time */
-      createdAt: string;
+      /** Format: int64 */
+      createdAt: number;
       createdBy?: components["schemas"]["SimpleUserAccountModel"];
       /** Format: int64 */
       id: number;
@@ -4793,6 +5275,18 @@ export interface components {
     PagedModelBranchModel: {
       _embedded?: {
         branches?: components["schemas"]["BranchModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
+    PagedModelCommunityActivityModel: {
+      _embedded?: {
+        activities?: components["schemas"]["CommunityActivityModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
+    PagedModelCommunityContributorModel: {
+      _embedded?: {
+        contributors?: components["schemas"]["CommunityContributorModel"][];
       };
       page?: components["schemas"]["PageMetadata"];
     };
@@ -5054,6 +5548,93 @@ export interface components {
       page?: components["schemas"]["PageMetadata"];
       pagedModel?: components["schemas"]["PagedModelNotificationModel"];
     };
+    /** @description The PublicKeyCredential returned by navigator.credentials.get(), serialized with toJSON() */
+    PasskeyAssertionCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAssertionResponseDto"];
+      type?: string;
+    };
+    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
+    PasskeyAssertionDto: {
+      /** @description The challengeId returned together with the authentication options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyAssertionCredentialDto"];
+    };
+    PasskeyAssertionResponseDto: {
+      /** @description Base64url encoded authenticator data */
+      authenticatorData: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Base64url encoded signature */
+      signature: string;
+      /** @description Base64url encoded user handle */
+      userHandle?: string;
+    };
+    PasskeyAttestationResponseDto: {
+      /** @description Base64url encoded attestation object */
+      attestationObject: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Result of AuthenticatorAttestationResponse.getTransports() */
+      transports?: string[];
+    };
+    PasskeyAuthenticationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the assertion */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
+    };
+    PasskeyModel: {
+      /** Format: int64 */
+      createdAt?: number;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastUsedAt?: number;
+      name: string;
+    };
+    PasskeyPromptModel: {
+      /** @description Whether to offer adding a passkey after the user signed in with their password */
+      signIn: boolean;
+      /** @description Whether to offer adding a passkey after the user confirmed a sensitive operation without a passkey */
+      stepUp: boolean;
+    };
+    PasskeyPromptSkippedRequestDto: {
+      /**
+       * @description The occasion on which the user declined the offer to add a passkey
+       * @enum {string}
+       */
+      trigger: "SIGN_IN" | "STEP_UP";
+    };
+    /** @description The PublicKeyCredential returned by navigator.credentials.create(), serialized with toJSON() */
+    PasskeyRegistrationCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAttestationResponseDto"];
+      type?: string;
+    };
+    PasskeyRegistrationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the created credential */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialCreationOptionsJson"];
+    };
+    PasskeyRegistrationOptionsRequestDto: {
+      /** @description TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted. */
+      otp?: string;
+      /** @description Current password, always required */
+      password?: string;
+    };
+    PasskeyRegistrationRequestDto: {
+      /** @description The challengeId returned together with the registration options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyRegistrationCredentialDto"];
+      name?: string;
+    };
+    PasskeyRenameRequestDto: {
+      name: string;
+    };
     PatModel: {
       /** Format: int64 */
       createdAt: number;
@@ -5105,11 +5686,13 @@ export interface components {
         | "translations.edit"
         | "translations.suggest"
         | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
         | "keys.edit"
         | "screenshots.upload"
         | "screenshots.delete"
         | "screenshots.view"
         | "activity.view"
+        | "activity-contributions.view"
         | "languages.edit"
         | "admin"
         | "project.edit"
@@ -5212,11 +5795,13 @@ export interface components {
         | "translations.edit"
         | "translations.suggest"
         | "translation-suggestions.manage"
+        | "translation-suggestions.own-access"
         | "keys.edit"
         | "screenshots.upload"
         | "screenshots.delete"
         | "screenshots.view"
         | "activity.view"
+        | "activity-contributions.view"
         | "languages.edit"
         | "admin"
         | "project.edit"
@@ -5374,6 +5959,7 @@ export interface components {
         | "BRANCHING"
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
+        | "AI_REVIEW"
       )[];
       /** Format: int64 */
       id: number;
@@ -5398,11 +5984,16 @@ export interface components {
       emailAwaitingVerification?: string;
       /** @enum {string} */
       globalServerRole: "USER" | "ADMIN" | "SUPPORTER";
+      hasPasskeys: boolean;
       /** Format: int64 */
       id: number;
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
+      passkeyPrompt: components["schemas"]["PasskeyPromptModel"];
+      passkeysReviewRequired: boolean;
+      /** @enum {string} */
+      profileVisibility: "PUBLIC" | "PRIVATE" | "DEFAULT";
       /** @enum {string} */
       thirdPartyAuthType?:
         | "GOOGLE"
@@ -5411,6 +6002,38 @@ export interface components {
         | "SSO"
         | "SSO_GLOBAL";
       username: string;
+    };
+    ProfileLanguage: {
+      /** Format: int64 */
+      accepted: number;
+      /** Format: int64 */
+      contributions: number;
+      /** Format: int64 */
+      declined: number;
+      name: string;
+      /** Format: int64 */
+      suggested: number;
+      tag: string;
+    };
+    ProfileProject: {
+      /** Format: int64 */
+      accepted: number;
+      /** Format: int64 */
+      active: number;
+      avatar?: components["schemas"]["Avatar"];
+      /** Format: int64 */
+      contributions: number;
+      /** Format: int64 */
+      declined: number;
+      /** Format: int64 */
+      firstContributionAt?: number;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastContributionAt?: number;
+      name: string;
+      /** Format: int64 */
+      suggested: number;
     };
     ProjectActivityAuthorModel: {
       avatar?: components["schemas"]["Avatar"];
@@ -5430,6 +6053,8 @@ export interface components {
       params?: { [key: string]: unknown };
       /** Format: int64 */
       revisionId: number;
+      /** @enum {string} */
+      systemActor?: "AI_REVIEWER";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -5528,6 +6153,13 @@ export interface components {
         | "AI_PROMPT_CREATE"
         | "AI_PROMPT_UPDATE"
         | "AI_PROMPT_DELETE"
+        | "AI_REVIEW_SETTINGS_UPDATE"
+        | "AI_REVIEW_ENABLED_UPDATE"
+        | "AI_REVIEW_RULE_CREATE"
+        | "AI_REVIEW_RULE_UPDATE"
+        | "AI_REVIEW_RULE_DELETE"
+        | "AI_REVIEW"
+        | "AI_REVIEW_DEMOTION"
         | "BRANCH_CREATE"
         | "BRANCH_RENAME"
         | "BRANCH_DELETE"
@@ -5562,8 +6194,8 @@ export interface components {
     };
     ProjectInvitationModel: {
       code?: string;
-      /** Format: date-time */
-      createdAt: string;
+      /** Format: int64 */
+      createdAt: number;
       createdBy?: components["schemas"]["SimpleUserAccountModel"];
       /** Format: int64 */
       id: number;
@@ -5633,7 +6265,19 @@ export interface components {
     ProjectModel: {
       avatar?: components["schemas"]["Avatar"];
       baseLanguage?: components["schemas"]["LanguageModel"];
+      /** @description Link to the app that supports in-context translation, http or https. */
+      communityAppUrl?: string;
+      /** @description Markdown shown on the community page. Null means the project has none. */
+      communityDescription?: string;
+      /** @description Markdown on how to contribute, shown on the community page. Null means the default text. */
+      communityGuidelines?: string;
+      /** @description Whether the community page tells visitors that the app supports in-context translation. */
+      communityInContext: boolean;
+      /** @description Whether the owner marked the community page as shared outside Tolgee. */
+      communityShared: boolean;
       computedPermission: components["schemas"]["ComputedPermissionModel"];
+      /** Format: int64 */
+      createdAt?: number;
       defaultNamespace?: components["schemas"]["NamespaceModel"];
       description?: string;
       directPermission?: components["schemas"]["PermissionModel"];
@@ -5658,6 +6302,8 @@ export interface components {
        * @enum {string}
        */
       translationProtection: "NONE" | "PROTECT_REVIEWED";
+      /** @description Whether AI review runs in this project */
+      useAiReview: boolean;
       useBranching: boolean;
       useNamespaces: boolean;
       useQaChecks: boolean;
@@ -5678,6 +6324,8 @@ export interface components {
     ProjectStatsModel: {
       /** Format: int64 */
       baseWordsCount: number;
+      /** Format: int64 */
+      hostedWordsCount: number;
       /** Format: int64 */
       keyCount: number;
       /** Format: int32 */
@@ -5753,8 +6401,12 @@ export interface components {
       name: string;
       providerName: string;
       template?: string;
+      /** @enum {string} */
+      type: "TRANSLATE" | "REVIEW";
     };
     PromptModel: {
+      /** Format: int64 */
+      activeRuleCount: number;
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
@@ -5771,14 +6423,21 @@ export interface components {
       /** Format: int64 */
       projectId: number;
       providerName: string;
+      /** Format: int32 */
+      revision: number;
       template?: string;
+      /** @enum {string} */
+      type: "TRANSLATE" | "REVIEW";
     };
     PromptResponseModel: {
+      issues?: components["schemas"]["AiReviewIssueModel"][];
       parsedJson?: components["schemas"]["JsonNode"];
       /** Format: int32 */
       price?: number;
       prompt: string;
       result: string;
+      /** Format: int32 */
+      score?: number;
       usage?: components["schemas"]["PromptResponseUsageModel"];
     };
     PromptResponseUsageModel: {
@@ -5806,6 +6465,8 @@ export interface components {
       /** Format: int64 */
       targetLanguageId: number;
       template?: string;
+      /** @enum {string} */
+      type: "TRANSLATE" | "REVIEW";
     };
     PromptVariableDto: {
       description?: string;
@@ -5816,18 +6477,22 @@ export interface components {
       type: "FRAGMENT" | "OBJECT" | "STRING";
       value?: string;
     };
-    /** @description Modified fields */
     PropertyModification: {
       new?: { [key: string]: unknown };
       old?: { [key: string]: unknown };
+    };
+    PubKeyCredParamJson: {
+      /** Format: int64 */
+      alg: number;
+      type: string;
     };
     PublicBillingConfigurationDTO: {
       enabled: boolean;
       minUsageInvoiceAmount?: number;
     };
     PublicCloudPlanModel: {
-      /** Format: date-time */
-      archivedAt?: string;
+      /** Format: int64 */
+      archivedAt?: number;
       enabledFeatures: (
         | "GRANULAR_PERMISSIONS"
         | "PRIORITIZED_FEATURE_REQUESTS"
@@ -5852,6 +6517,7 @@ export interface components {
         | "BRANCHING"
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
+        | "AI_REVIEW"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -5906,6 +6572,7 @@ export interface components {
       maxUploadFileSize: number;
       nativeEnabled: boolean;
       needsEmailVerification: boolean;
+      passkeysEnabled: boolean;
       /**
        * @deprecated
        * @description Use nativeEnabled instead
@@ -5922,7 +6589,6 @@ export interface components {
       /** Format: int32 */
       translationsViewLanguagesLimit: number;
       userCanCreateOrganizations: boolean;
-      userSourceField: boolean;
       version: string;
     };
     PublicInvitationModel: {
@@ -5933,6 +6599,27 @@ export interface components {
       inviteeEmail?: string;
       organizationName?: string;
       projectName?: string;
+    };
+    /** @description PublicKeyCredentialCreationOptionsJSON, pass to PublicKeyCredential.parseCreationOptionsFromJSON() */
+    PublicKeyCredentialCreationOptionsJson: {
+      attestation: string;
+      authenticatorSelection: components["schemas"]["AuthenticatorSelectionJson"];
+      challenge: string;
+      excludeCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      pubKeyCredParams: components["schemas"]["PubKeyCredParamJson"][];
+      rp: components["schemas"]["RelyingPartyJson"];
+      /** Format: int64 */
+      timeout: number;
+      user: components["schemas"]["UserEntityJson"];
+    };
+    /** @description PublicKeyCredentialRequestOptionsJSON, pass to PublicKeyCredential.parseRequestOptionsFromJSON() */
+    PublicKeyCredentialRequestOptionsJson: {
+      allowCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      challenge: string;
+      rpId: string;
+      /** Format: int64 */
+      timeout: number;
+      userVerification: string;
     };
     PublicLlmConfigurationDTO: {
       enabled: boolean;
@@ -6297,6 +6984,10 @@ export interface components {
       keyName: string;
       namespace?: string;
     };
+    RelyingPartyJson: {
+      id: string;
+      name: string;
+    };
     RenameBranchModel: {
       /**
        * @description New branch name
@@ -6370,6 +7061,8 @@ export interface components {
       endpoint: string;
       /** @description Specifies an optional subfolder structure within s3 bucket to which content will be stored */
       path: string;
+      /** @description Uploads files with the public-read ACL, for storages that make new files private by default */
+      publicRead: boolean;
       secretKey?: string;
       signingRegion: string;
     };
@@ -6377,6 +7070,7 @@ export interface components {
       bucketName: string;
       endpoint: string;
       path: string;
+      publicRead: boolean;
       signingRegion: string;
     };
     ScreenshotInfoDto: {
@@ -6386,8 +7080,8 @@ export interface components {
     };
     /** @description Screenshots of the key */
     ScreenshotModel: {
-      /** Format: date-time */
-      createdAt?: string;
+      /** Format: int64 */
+      createdAt?: number;
       fileUrl: string;
       /**
        * @description File name, which may be downloaded from the screenshot path.
@@ -6417,8 +7111,8 @@ export interface components {
       ids: number[];
     };
     SelfHostedEePlanModel: {
-      /** Format: date-time */
-      archivedAt?: string;
+      /** Format: int64 */
+      archivedAt?: number;
       enabledFeatures: (
         | "GRANULAR_PERMISSIONS"
         | "PRIORITIZED_FEATURE_REQUESTS"
@@ -6443,6 +7137,7 @@ export interface components {
         | "BRANCHING"
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
+        | "AI_REVIEW"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
@@ -6602,8 +7297,6 @@ export interface components {
       organizationName?: string;
       password: string;
       recaptchaToken?: string;
-      /** @description Where did the user find us? */
-      userSource?: string;
     };
     SimpleGlossaryModel: {
       /**
@@ -6852,6 +7545,24 @@ export interface components {
       slackRealName?: string;
       teamName: string;
     };
+    SourceChangeSettingsModel: {
+      /** @enum {string} */
+      aiApproved: "RETRANSLATE" | "MARK_OUTDATED";
+      aiApprovedLocked: boolean;
+      /** @enum {string} */
+      humanEdited: "RETRANSLATE" | "MARK_OUTDATED";
+      /** @enum {string} */
+      humanReviewed: "RETRANSLATE" | "MARK_OUTDATED";
+      humanReviewedLocked: boolean;
+    };
+    SourceChangeSettingsRequest: {
+      /** @enum {string} */
+      aiApproved: "RETRANSLATE" | "MARK_OUTDATED";
+      /** @enum {string} */
+      humanEdited: "RETRANSLATE" | "MARK_OUTDATED";
+      /** @enum {string} */
+      humanReviewed: "RETRANSLATE" | "MARK_OUTDATED";
+    };
     SsoGlobalPublicConfigDTO: {
       clientId?: string;
       customLoginText?: string;
@@ -6939,7 +7650,6 @@ export interface components {
         | "conflict_is_not_resolved"
         | "language_already_selected"
         | "cannot_parse_file"
-        | "could_not_resolve_property"
         | "cannot_add_more_then_100_languages"
         | "no_languages_provided"
         | "language_with_base_language_tag_not_found"
@@ -6954,6 +7664,7 @@ export interface components {
         | "request_validation_error"
         | "filter_by_value_state_not_valid"
         | "filter_by_value_qa_check_type_not_valid"
+        | "filter_by_value_task_not_valid"
         | "filter_pattern_not_valid"
         | "filter_pattern_language_not_valid"
         | "import_has_expired"
@@ -6981,11 +7692,6 @@ export interface components {
         | "oauth2_token_url_not_set"
         | "oauth2_user_url_not_set"
         | "email_already_invited_or_member"
-        | "price_not_found"
-        | "invoice_not_from_organization"
-        | "invoice_not_found"
-        | "plan_not_found"
-        | "plan_not_available_any_more"
         | "no_auto_translation_method"
         | "cannot_translate_base_language"
         | "pat_not_found"
@@ -7025,12 +7731,6 @@ export interface components {
         | "cannot_set_different_translate_and_state_change_languages_for_level_based_permissions"
         | "cannot_disable_your_own_account"
         | "user_account_disabled"
-        | "subscription_not_found"
-        | "invoice_does_not_have_usage"
-        | "customer_not_found"
-        | "subscription_not_active"
-        | "organization_already_subscribed"
-        | "organization_not_subscribed"
         | "license_key_used_by_another_instance"
         | "translation_spending_limit_exceeded"
         | "credit_spending_limit_exceeded"
@@ -7040,7 +7740,6 @@ export interface components {
         | "mt_service_not_enabled"
         | "project_not_selected"
         | "organization_not_selected"
-        | "plan_has_subscribers"
         | "translation_failed"
         | "batch_job_not_found"
         | "no_translations_to_recheck"
@@ -7080,14 +7779,6 @@ export interface components {
         | "content_storage_is_in_use"
         | "cannot_set_state_for_missing_translation"
         | "no_project_id_provided"
-        | "license_key_not_provided"
-        | "subscription_already_canceled"
-        | "user_is_subscribed_to_paid_plan"
-        | "cannot_create_free_plan_without_fixed_type"
-        | "cannot_modify_plan_free_status"
-        | "plan_invoiced_requires_free"
-        | "plan_incomplete_usd_pricing"
-        | "self_hosted_plan_usd_price_only_for_hosted_words"
         | "key_id_not_provided"
         | "free_self_hosted_seat_limit_exceeded"
         | "advanced_params_not_supported"
@@ -7130,13 +7821,9 @@ export interface components {
         | "slack_workspace_already_connected"
         | "slack_connection_error"
         | "email_verification_code_not_valid"
-        | "cannot_subscribe_to_free_plan"
-        | "plan_auto_assignment_only_for_free_plans"
-        | "plan_auto_assignment_only_for_private_plans"
         | "task_not_found"
         | "task_not_finished"
         | "task_not_open"
-        | "translation_agency_not_found"
         | "this_feature_is_not_implemented_in_oss"
         | "sso_token_exchange_failed"
         | "sso_user_info_retrieval_failed"
@@ -7158,38 +7845,13 @@ export interface components {
         | "sso_domain_not_allowed"
         | "sso_login_forced_for_this_account"
         | "use_sso_for_authentication_instead"
-        | "date_has_to_be_in_the_future"
-        | "custom_plan_and_plan_id_cannot_be_set_together"
-        | "specify_plan_id_or_custom_plan"
-        | "custom_plans_has_to_be_private"
-        | "cannot_create_free_plan_with_prices"
-        | "cannot_create_free_plan_with_multiple_tiers"
-        | "cloud_plan_must_have_at_least_one_tier"
-        | "cloud_plan_must_have_exactly_one_tier"
-        | "cloud_plan_tier_missing_included_words"
-        | "cloud_plan_tier_invalid_allowance_for_metric"
-        | "cloud_plan_tier_missing_eur_price"
-        | "cloud_plan_usd_price_only_for_hosted_words"
         | "organization_currency_already_set"
-        | "plan_not_priced_in_organization_currency"
-        | "plan_tiers_disagree_on_billing_period"
-        | "self_hosted_plan_missing_included_words"
-        | "stripe_product_id_required"
-        | "stripe_product_name_required"
-        | "subscription_not_scheduled_for_cancellation"
-        | "cannot_cancel_trial"
-        | "cannot_update_without_modification"
-        | "plan_is_not_a_downgrade"
-        | "cannot_downgrade_word_tier"
-        | "current_subscription_is_not_trialing"
         | "sorting_and_paging_is_not_supported_when_using_cursor"
-        | "strings_metric_are_not_supported"
         | "plan_key_limit_exceeded"
         | "keys_spending_limit_exceeded"
         | "plan_seat_limit_exceeded"
         | "plan_word_limit_exceeded"
         | "words_spending_limit_exceeded"
-        | "auto_upgrade_cannot_be_disabled_over_limit"
         | "instance_not_using_license_key"
         | "invalid_path"
         | "llm_provider_not_found"
@@ -7199,7 +7861,6 @@ export interface components {
         | "llm_template_parsing_error"
         | "llm_rate_limited"
         | "llm_provider_timeout"
-        | "no_llm_provider_configured"
         | "glossary_not_found"
         | "glossary_term_not_found"
         | "glossary_term_translation_not_found"
@@ -7256,14 +7917,32 @@ export interface components {
         | "translation_exceeds_char_limit"
         | "url_not_valid"
         | "qa_checks_not_enabled"
-        | "plan_migration_not_found"
-        | "plan_has_migrations"
-        | "source_and_target_plan_must_be_different"
         | "project_import_version_mismatch"
         | "project_import_missing_project_json"
         | "project_import_corrupt_archive"
         | "server_busy"
-        | "cannot_delete_initial_user";
+        | "cannot_delete_initial_user"
+        | "suggestions_disabled"
+        | "project_storage_invalid_field_name"
+        | "project_storage_value_too_large"
+        | "project_storage_too_many_fields"
+        | "ai_review_rule_not_found"
+        | "ai_review_prompt_must_be_review_type"
+        | "ai_review_rule_base_language"
+        | "ai_review_not_an_approval"
+        | "ai_review_nothing_to_review"
+        | "ai_review_disabled"
+        | "prompt_type_cannot_be_changed"
+        | "review_prompt_cannot_translate"
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -7361,6 +8040,7 @@ export interface components {
     SuperTokenRequest: {
       /** @description Has to be provided when TOTP enabled */
       otp?: string;
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
       /** @description Has to be provided when TOTP not enabled */
       password?: string;
     };
@@ -7475,6 +8155,69 @@ export interface components {
       name: string;
       url?: string;
     };
+    TranslationAiReviewModel: {
+      /** @enum {string} */
+      failureReason?:
+        | "NO_PROVIDER"
+        | "PROVIDER_ERROR"
+        | "OUT_OF_CREDITS"
+        | "TEMPLATE_ERROR"
+        | "PARSE_ERROR";
+      issues: components["schemas"]["AiReviewIssueModel"][];
+      /** Format: int64 */
+      lastFailedAt?: number;
+      /** @enum {string} */
+      lastFailureReason?:
+        | "NO_PROVIDER"
+        | "PROVIDER_ERROR"
+        | "OUT_OF_CREDITS"
+        | "TEMPLATE_ERROR"
+        | "PARSE_ERROR";
+      model?: string;
+      promptName?: string;
+      providerName?: string;
+      /** Format: int64 */
+      resolvedAt?: number;
+      resolvedBy?: components["schemas"]["SimpleUserAccountModel"];
+      /** Format: int64 */
+      reviewedAt?: number;
+      /** Format: int64 */
+      ruleId?: number;
+      ruleName?: string;
+      /** Format: int32 */
+      score?: number;
+      scoreOnlyRun: boolean;
+      /** @enum {string} */
+      status:
+        | "PENDING"
+        | "APPROVED"
+        | "BELOW_THRESHOLD"
+        | "SCORE_ONLY_PASS"
+        | "SCORE_ONLY_FAIL"
+        | "FAILED"
+        | "SKIPPED_QA_ISSUES"
+        | "OVERRIDDEN";
+      /** Format: int32 */
+      threshold?: number;
+    };
+    /** @description AI review result for the current text. Null without a current result or the feature. */
+    TranslationAiReviewSummaryModel: {
+      lastFailed: boolean;
+      queued: boolean;
+      /** Format: int32 */
+      score?: number;
+      scoreOnlyRun: boolean;
+      /** @enum {string} */
+      status:
+        | "PENDING"
+        | "APPROVED"
+        | "BELOW_THRESHOLD"
+        | "SCORE_ONLY_PASS"
+        | "SCORE_ONLY_FAIL"
+        | "FAILED"
+        | "SKIPPED_QA_ISSUES"
+        | "OVERRIDDEN";
+    };
     TranslationCommentDto: {
       /** @enum {string} */
       state: "RESOLUTION_NOT_NEEDED" | "NEEDS_RESOLUTION" | "RESOLVED";
@@ -7483,10 +8226,10 @@ export interface components {
     TranslationCommentModel: {
       author: components["schemas"]["SimpleUserAccountModel"];
       /**
-       * Format: date-time
+       * Format: int64
        * @description Date when it was created
        */
-      createdAt: string;
+      createdAt: number;
       /**
        * Format: int64
        * @description Id of translation comment record
@@ -7500,10 +8243,10 @@ export interface components {
       /** @description Text of comment */
       text: string;
       /**
-       * Format: date-time
+       * Format: int64
        * @description Date when it was updated
        */
-      updatedAt: string;
+      updatedAt: number;
     };
     TranslationCommentWithLangKeyDto: {
       /** Format: int64 */
@@ -7522,6 +8265,11 @@ export interface components {
       };
       /** @enum {string} */
       revisionType: "ADD" | "MOD" | "DEL";
+      /**
+       * @description System actor of the change, when the platform itself made it
+       * @enum {string}
+       */
+      systemActor?: "AI_REVIEWER";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -7612,8 +8360,8 @@ export interface components {
       similarity: number;
       targetText: string;
       translationMemoryName?: string;
-      /** Format: date-time */
-      updatedAt?: string;
+      /** Format: int64 */
+      updatedAt?: number;
     };
     TranslationMemoryModel: {
       /**
@@ -7737,8 +8485,8 @@ export interface components {
     };
     TranslationSuggestionModel: {
       author: components["schemas"]["SimpleUserAccountModel"];
-      /** Format: date-time */
-      createdAt: string;
+      /** Format: int64 */
+      createdAt: number;
       /** Format: int64 */
       id: number;
       isPlural: boolean;
@@ -7749,8 +8497,8 @@ export interface components {
       /** @enum {string} */
       state: "ACTIVE" | "ACCEPTED" | "DECLINED";
       translation?: string;
-      /** Format: date-time */
-      updatedAt: string;
+      /** Format: int64 */
+      updatedAt: number;
     };
     /** @description First suggestion */
     TranslationSuggestionSimpleModel: {
@@ -7780,6 +8528,7 @@ export interface components {
        * @description Number of active suggestions
        */
       activeSuggestionCount: number;
+      aiReview?: components["schemas"]["TranslationAiReviewSummaryModel"];
       /** @description Was translated using Translation Memory or Machine translation service? */
       auto: boolean;
       /**
@@ -7838,10 +8587,10 @@ export interface components {
     };
     TrashedKeyWithTranslationsModel: {
       /**
-       * Format: date-time
+       * Format: int64
        * @description When the key was deleted
        */
-      deletedAt: string;
+      deletedAt: number;
       deletedBy?: components["schemas"]["SimpleUserAccountModel"];
       /** @description Description of the key */
       description?: string;
@@ -7863,10 +8612,10 @@ export interface components {
        */
       namespace?: string;
       /**
-       * Format: date-time
+       * Format: int64
        * @description When the key will be permanently deleted
        */
-      permanentDeleteAt: string;
+      permanentDeleteAt: number;
       /** @description Screenshots of the key */
       screenshots: components["schemas"]["ScreenshotModel"][];
       /** @description Tags of key */
@@ -7972,8 +8721,8 @@ export interface components {
       name?: string;
     };
     UploadedImageModel: {
-      /** Format: date-time */
-      createdAt: string;
+      /** Format: int64 */
+      createdAt: number;
       fileUrl: string;
       filename: string;
       /** Format: int64 */
@@ -7992,6 +8741,8 @@ export interface components {
       subscriptionPrice?: number;
       total: number;
       translations: components["schemas"]["AverageProportionalUsageItemModel"];
+      /** @description Relevant for expected usage only. One-time charge for moving a yearly subscription to a higher tier for the rest of its billing year, included in the total. */
+      upgradeProrationTotal?: number;
     };
     UsedNamespaceModel: {
       /**
@@ -8045,6 +8796,11 @@ export interface components {
       projectsWithDirectPermission: components["schemas"]["SimpleProjectModel"][];
       username: string;
     };
+    UserEntityJson: {
+      displayName: string;
+      id: string;
+      name: string;
+    };
     UserMfaRecoveryRequestDto: {
       password: string;
     };
@@ -8075,6 +8831,11 @@ export interface components {
       currentPassword?: string;
       email: string;
       name: string;
+      /**
+       * @description Who can open the user's community profile. Omitted = unchanged.
+       * @enum {string}
+       */
+      profileVisibility?: "PUBLIC" | "PRIVATE" | "DEFAULT";
     };
     V2EditApiKeyDto: {
       description?: string;
@@ -8403,6 +9164,97 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+  getPasskeyLoginOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Verifies the passkey assertion and returns a super JWT */
+  loginWithPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JwtAuthenticationResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyAssertionDto"];
       };
     };
   };
@@ -15394,7 +16246,8 @@ export interface operations {
       };
     };
   };
-  getActivity: {
+  /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+  getActivity_1: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -15708,6 +16561,455 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["SetProjectPromptCustomizationRequest"];
+      };
+    };
+  };
+  listAiReviewRules: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelAiReviewRuleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  createAiReviewRule: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AiReviewRuleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRuleRequest"];
+      };
+    };
+  };
+  setProjectAiReviewEnabled: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRuleEnabledRequest"];
+      };
+    };
+  };
+  getAiReviewRule: {
+    parameters: {
+      path: {
+        ruleId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AiReviewRuleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  updateAiReviewRule: {
+    parameters: {
+      path: {
+        ruleId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AiReviewRuleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRuleRequest"];
+      };
+    };
+  };
+  deleteAiReviewRule: {
+    parameters: {
+      path: {
+        ruleId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  setAiReviewRuleEnabled: {
+    parameters: {
+      path: {
+        ruleId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AiReviewRuleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRuleEnabledRequest"];
+      };
+    };
+  };
+  startAiReviewRun: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BatchJobModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRunRequest"];
+      };
+    };
+  };
+  previewAiReviewRun: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AiReviewRunPreviewModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiReviewRunRequest"];
       };
     };
   };
@@ -17128,6 +18430,240 @@ export interface operations {
       };
     };
   };
+  /** Sets the texts and flags shown on the project's community page. All fields are replaced: a missing or empty text clears it. The settings stay when the project is closed to the community. Only the organization owner or a server admin can change them. */
+  setCommunityPage: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ProjectModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommunityPageRequest"];
+      };
+    };
+  };
+  /** Counts of contributions, suggestions, and accepted and declined suggestions for each day or week of the range, oldest first, with zeros where nothing happened. Also two exact counts of translations, where a translation is one key in one language: `translationsWithAnySuggestion` counts the translations that received a suggestion within the range, and `translationsWithPendingSuggestion` counts those of them that still have a pending suggestion. A pending suggestion created before the range is not counted. By default, the range is the 12 weeks ending with the week of `to` (today, unless given). By default there is one bucket per week. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. The two translation counts are exact: they are read from the suggestions as they are now. */
+  getActivity: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+      query: {
+        /** One bucket per day (`DAY`) or one per week starting on Monday (`WEEK`). */
+        granularity?: "DAY" | "WEEK";
+        /** First day of the range, as an ISO date, included. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. */
+        from?: string;
+        /** Last day of the range, as an ISO date, included. Defaults to today. A `to` before 1970-01-01 or more than a year after today is moved to that bound. */
+        to?: string;
+        /** Count only these languages, in the buckets and in both translation counts. */
+        languageIds?: number[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CommunityActivityStatsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Users who worked on translations in the project within the range: translating, changing translation states, commenting, suggesting, and accepting or declining suggestions. For each user: the number of contributions, suggestions, accepted and declined suggestions and the counts per language, all within the range. The dates of the first and last contribution are not limited by the range or the languages: they cover the user's whole history in the project. By default, the range is the 12 weeks ending with the week of `to` (today, unless given). The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. `active` is exact: the number of the user's suggestions that are pending right now. Sort by contributions, suggested, accepted, declined, active or lastContributionAt; users without a lastContributionAt come last. By default, most contributions come first, then most suggestions. */
+  getContributors_1: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        /** First day of the range, as an ISO date, included. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. */
+        from?: string;
+        /** Last day of the range, as an ISO date, included. Defaults to today. A `to` before 1970-01-01 or more than a year after today is moved to that bound. */
+        to?: string;
+        /** Count only these languages. Users with no contributions in them within the range are left out. The filter also applies to the totals, the counts per language and `active`. */
+        languageIds?: number[];
+        /** Leave out contributors with no suggestion in the range. */
+        withSuggestionsOnly?: boolean;
+        /** Only users whose name contains this text, ignoring case. */
+        search?: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelCommunityContributorModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** One user of the contributors list, with the same counts and languages. The dates of the first and last contribution are not limited by the range or the languages: they cover the user's whole history in the project. Without `from`, the counts and languages cover the user's whole history in the project up to `to` (today, unless given). With `from`, the range works as on the list: The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. The counts of contributions, suggestions, and accepted and declined suggestions are approximate: they come from the activity log and never go down, so a suggestion made in one period and accepted or declined in a later one counts in both. `active` is exact: the number of the user's suggestions that are pending right now. Returns 404 when the user has no contributions in the project within the range and languages, or the account is deleted or disabled. */
+  getContributor: {
+    parameters: {
+      path: {
+        projectId: number;
+        userId: number;
+      };
+      query: {
+        /** First day of the range, as an ISO date, included. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. */
+        from?: string;
+        /** Last day of the range, as an ISO date, included. Defaults to today. A `to` before 1970-01-01 or more than a year after today is moved to that bound. */
+        to?: string;
+        /** Count only these languages, in the totals, the counts per language and `active`. */
+        languageIds?: number[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CommunityContributorModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   list_2: {
     parameters: {
       query: {
@@ -17783,7 +19319,7 @@ export interface operations {
       };
     };
   };
-  /** Returns users who have activity on the project but are not currently its members. Deleted and disabled users are excluded. Sortable by lastContributionAt and firstContributionAt only; any other sort property falls back to lastContributionAt descending. */
+  /** Returns users with translation contributions on the project (translations, state changes, comments, suggestions and their moderation) who are not currently its members. Deleted and disabled users are excluded. Sortable by lastContributionAt and firstContributionAt only; any other sort property falls back to lastContributionAt descending. */
   getContributors: {
     parameters: {
       path: {
@@ -18038,7 +19574,7 @@ export interface operations {
        */
       200: {
         content: {
-          "application/*": unknown;
+          "application/*": string;
         };
       };
       /** Bad Request */
@@ -18112,7 +19648,7 @@ export interface operations {
        */
       200: {
         content: {
-          "application/*": unknown;
+          "application/*": string;
         };
       };
       /** Bad Request */
@@ -19780,6 +21316,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -19788,6 +21326,10 @@ export interface operations {
         filterHasDescription?: boolean;
         /** Selects only keys without a description */
         filterHasNoDescription?: boolean;
+        /** Selects only plural keys */
+        filterIsPlural?: boolean;
+        /** Selects only non-plural keys */
+        filterIsNotPlural?: boolean;
         /**
          * Selects only keys with provided namespaces.
          *
@@ -19923,6 +21465,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -19941,6 +21495,8 @@ export interface operations {
         filterTaskKeysNotDone?: boolean;
         /** Filter task keys which are `done` */
         filterTaskKeysDone?: boolean;
+        /** Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK and NEVER_IN_TASK require the key to be free in all of them. Does not affect filterTaskNumber. */
+        filterTaskInLang?: string[];
         /** Filter keys with unresolved comments in lang */
         filterHasUnresolvedCommentsInLang?: string[];
         /** Filter keys with any comments in lang */
@@ -19956,6 +21512,22 @@ export interface operations {
          * A key matches if any of the selected check types is present in any of the selected languages.
          */
         filterQaCheckType?: string[];
+        /** Filter by AI review outcome. Several values combine with OR. Current results only. */
+        filterAiReviewStatus?: (
+          | "REVIEWED_BY_AI"
+          | "BELOW_THRESHOLD"
+          | "SCORE_ONLY_PASS"
+          | "SCORE_ONLY_FAIL"
+          | "FAILED"
+          | "OVERRIDDEN"
+          | "NOT_REVIEWED_YET"
+        )[];
+        /** Limit the AI review filter to these language tags. */
+        filterAiReviewInLang?: string[];
+        /** Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. Applies only together with filterAiReviewScore. */
+        filterAiReviewScoreMode?: "HIGHER_THAN" | "LOWER_THAN" | "EQUAL_TO";
+        /** The score (0-100) that filterAiReviewScoreMode compares against. */
+        filterAiReviewScore?: number;
         /** Filter keys whose QA checks are stale (pending recomputation) in lang. When set, only keys with at least one stale translation in any of the provided languages are returned. */
         filterQaChecksStaleInLang?: string[];
         /** Filter keys with any suggestions in lang */
@@ -20051,6 +21623,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -20059,6 +21633,10 @@ export interface operations {
         filterHasDescription?: boolean;
         /** Selects only keys without a description */
         filterHasNoDescription?: boolean;
+        /** Selects only plural keys */
+        filterIsPlural?: boolean;
+        /** Selects only non-plural keys */
+        filterIsNotPlural?: boolean;
         /**
          * Selects only keys with provided namespaces.
          *
@@ -20194,6 +21772,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -20212,6 +21802,8 @@ export interface operations {
         filterTaskKeysNotDone?: boolean;
         /** Filter task keys which are `done` */
         filterTaskKeysDone?: boolean;
+        /** Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK and NEVER_IN_TASK require the key to be free in all of them. Does not affect filterTaskNumber. */
+        filterTaskInLang?: string[];
         /** Filter keys with unresolved comments in lang */
         filterHasUnresolvedCommentsInLang?: string[];
         /** Filter keys with any comments in lang */
@@ -20227,6 +21819,22 @@ export interface operations {
          * A key matches if any of the selected check types is present in any of the selected languages.
          */
         filterQaCheckType?: string[];
+        /** Filter by AI review outcome. Several values combine with OR. Current results only. */
+        filterAiReviewStatus?: (
+          | "REVIEWED_BY_AI"
+          | "BELOW_THRESHOLD"
+          | "SCORE_ONLY_PASS"
+          | "SCORE_ONLY_FAIL"
+          | "FAILED"
+          | "OVERRIDDEN"
+          | "NOT_REVIEWED_YET"
+        )[];
+        /** Limit the AI review filter to these language tags. */
+        filterAiReviewInLang?: string[];
+        /** Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. Applies only together with filterAiReviewScore. */
+        filterAiReviewScoreMode?: "HIGHER_THAN" | "LOWER_THAN" | "EQUAL_TO";
+        /** The score (0-100) that filterAiReviewScoreMode compares against. */
+        filterAiReviewScore?: number;
         /** Filter keys whose QA checks are stale (pending recomputation) in lang. When set, only keys with at least one stale translation in any of the provided languages are returned. */
         filterQaChecksStaleInLang?: string[];
         /** Filter keys with any suggestions in lang */
@@ -20366,6 +21974,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -20374,6 +21984,10 @@ export interface operations {
         filterHasDescription?: boolean;
         /** Selects only keys without a description */
         filterHasNoDescription?: boolean;
+        /** Selects only plural keys */
+        filterIsPlural?: boolean;
+        /** Selects only non-plural keys */
+        filterIsNotPlural?: boolean;
         /**
          * Selects only keys with provided namespaces.
          *
@@ -20509,6 +22123,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -20527,6 +22153,8 @@ export interface operations {
         filterTaskKeysNotDone?: boolean;
         /** Filter task keys which are `done` */
         filterTaskKeysDone?: boolean;
+        /** Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK and NEVER_IN_TASK require the key to be free in all of them. Does not affect filterTaskNumber. */
+        filterTaskInLang?: string[];
         /** Filter keys with unresolved comments in lang */
         filterHasUnresolvedCommentsInLang?: string[];
         /** Filter keys with any comments in lang */
@@ -20542,6 +22170,22 @@ export interface operations {
          * A key matches if any of the selected check types is present in any of the selected languages.
          */
         filterQaCheckType?: string[];
+        /** Filter by AI review outcome. Several values combine with OR. Current results only. */
+        filterAiReviewStatus?: (
+          | "REVIEWED_BY_AI"
+          | "BELOW_THRESHOLD"
+          | "SCORE_ONLY_PASS"
+          | "SCORE_ONLY_FAIL"
+          | "FAILED"
+          | "OVERRIDDEN"
+          | "NOT_REVIEWED_YET"
+        )[];
+        /** Limit the AI review filter to these language tags. */
+        filterAiReviewInLang?: string[];
+        /** Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. Applies only together with filterAiReviewScore. */
+        filterAiReviewScoreMode?: "HIGHER_THAN" | "LOWER_THAN" | "EQUAL_TO";
+        /** The score (0-100) that filterAiReviewScoreMode compares against. */
+        filterAiReviewScore?: number;
         /** Filter keys whose QA checks are stale (pending recomputation) in lang. When set, only keys with at least one stale translation in any of the provided languages are returned. */
         filterQaChecksStaleInLang?: string[];
         /** Filter keys with any suggestions in lang */
@@ -21044,7 +22688,8 @@ export interface operations {
    * Uses enabled auto-translation methods.
    * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
    *
-   * This will replace the the existing translation with the result obtained from specified source!
+   * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+   * Without languages, only untranslated languages the caller may translate are filled.
    */
   autoTranslate: {
     parameters: {
@@ -22879,6 +24524,7 @@ export interface operations {
         /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
         sort?: string[];
         search?: string;
+        type?: "TRANSLATE" | "REVIEW";
       };
       path: {
         projectId: number;
@@ -22979,6 +24625,9 @@ export interface operations {
   };
   getDefaultPrompt: {
     parameters: {
+      query: {
+        type?: "TRANSLATE" | "REVIEW";
+      };
       path: {
         projectId: number;
       };
@@ -23272,7 +24921,7 @@ export interface operations {
       };
     };
   };
-  /** Marks the project as public or private. Only the organization owner or a server admin can change this. */
+  /** Marks the project as public or private. Opening a private project also turns suggestions on (`suggestionsMode` becomes `ENABLED`); closing it, or opening an already public project, leaves `suggestionsMode` as it is. Only the organization owner or a server admin can change this. */
   setProjectPublic: {
     parameters: {
       path: {
@@ -23913,6 +25562,106 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["SingleStepImportResolvableRequest"];
+      };
+    };
+  };
+  getSourceChangeSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SourceChangeSettingsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** The setting decides whether human work is overwritten automatically later. */
+  setSourceChangeSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SourceChangeSettingsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SourceChangeSettingsRequest"];
       };
     };
   };
@@ -24750,6 +26499,7 @@ export interface operations {
       };
     };
   };
+  /** With `activity-contributions.view` alone, only the events the project activity lists for that scope are counted. `activity.view` counts everything. */
   getProjectDailyActivity: {
     parameters: {
       path: {
@@ -25216,6 +26966,12 @@ export interface operations {
         )[];
         /** Include keys where translation is outdated */
         filterOutdated?: boolean;
+        /** Filter by task membership, as `taskType,status` — e.g. `TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Evaluated against the task language, so a key already tasked for one language is still included for the others. Conditions on different task types are combined with AND. */
+        filterTaskInStatus?: string[];
+        /** Include only keys that have an active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not pull the key into the others. */
+        filterHasSuggestions?: boolean;
+        /** Include only keys that have no active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not drop the key from the others. */
+        filterHasNoSuggestions?: boolean;
       };
       path: {
         projectId: number;
@@ -25279,6 +27035,12 @@ export interface operations {
         )[];
         /** Include keys where translation is outdated */
         filterOutdated?: boolean;
+        /** Filter by task membership, as `taskType,status` — e.g. `TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Evaluated against the task language, so a key already tasked for one language is still included for the others. Conditions on different task types are combined with AND. */
+        filterTaskInStatus?: string[];
+        /** Include only keys that have an active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not pull the key into the others. */
+        filterHasSuggestions?: boolean;
+        /** Include only keys that have no active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not drop the key from the others. */
+        filterHasNoSuggestions?: boolean;
       };
       path: {
         projectId: number;
@@ -25342,6 +27104,12 @@ export interface operations {
         )[];
         /** Include keys where translation is outdated */
         filterOutdated?: boolean;
+        /** Filter by task membership, as `taskType,status` — e.g. `TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Evaluated against the task language, so a key already tasked for one language is still included for the others. Conditions on different task types are combined with AND. */
+        filterTaskInStatus?: string[];
+        /** Include only keys that have an active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not pull the key into the others. */
+        filterHasSuggestions?: boolean;
+        /** Include only keys that have no active suggestion in the task language. Evaluated per language, so a suggestion in one target language does not drop the key from the others. */
+        filterHasNoSuggestions?: boolean;
       };
       path: {
         projectId: number;
@@ -26428,6 +28196,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -26436,6 +28206,10 @@ export interface operations {
         filterHasDescription?: boolean;
         /** Selects only keys without a description */
         filterHasNoDescription?: boolean;
+        /** Selects only plural keys */
+        filterIsPlural?: boolean;
+        /** Selects only non-plural keys */
+        filterIsNotPlural?: boolean;
         /**
          * Selects only keys with provided namespaces.
          *
@@ -26571,6 +28345,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -26589,6 +28375,8 @@ export interface operations {
         filterTaskKeysNotDone?: boolean;
         /** Filter task keys which are `done` */
         filterTaskKeysDone?: boolean;
+        /** Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK and NEVER_IN_TASK require the key to be free in all of them. Does not affect filterTaskNumber. */
+        filterTaskInLang?: string[];
         /** Filter keys with unresolved comments in lang */
         filterHasUnresolvedCommentsInLang?: string[];
         /** Filter keys with any comments in lang */
@@ -26604,6 +28392,22 @@ export interface operations {
          * A key matches if any of the selected check types is present in any of the selected languages.
          */
         filterQaCheckType?: string[];
+        /** Filter by AI review outcome. Several values combine with OR. Current results only. */
+        filterAiReviewStatus?: (
+          | "REVIEWED_BY_AI"
+          | "BELOW_THRESHOLD"
+          | "SCORE_ONLY_PASS"
+          | "SCORE_ONLY_FAIL"
+          | "FAILED"
+          | "OVERRIDDEN"
+          | "NOT_REVIEWED_YET"
+        )[];
+        /** Limit the AI review filter to these language tags. */
+        filterAiReviewInLang?: string[];
+        /** Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. Applies only together with filterAiReviewScore. */
+        filterAiReviewScoreMode?: "HIGHER_THAN" | "LOWER_THAN" | "EQUAL_TO";
+        /** The score (0-100) that filterAiReviewScoreMode compares against. */
+        filterAiReviewScore?: number;
         /** Filter keys whose QA checks are stale (pending recomputation) in lang. When set, only keys with at least one stale translation in any of the provided languages are returned. */
         filterQaChecksStaleInLang?: string[];
         /** Filter keys with any suggestions in lang */
@@ -26911,6 +28715,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -26919,6 +28725,10 @@ export interface operations {
         filterHasDescription?: boolean;
         /** Selects only keys without a description */
         filterHasNoDescription?: boolean;
+        /** Selects only plural keys */
+        filterIsPlural?: boolean;
+        /** Selects only non-plural keys */
+        filterIsNotPlural?: boolean;
         /**
          * Selects only keys with provided namespaces.
          *
@@ -27054,6 +28864,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -27072,6 +28894,8 @@ export interface operations {
         filterTaskKeysNotDone?: boolean;
         /** Filter task keys which are `done` */
         filterTaskKeysDone?: boolean;
+        /** Filter by task membership, as `languageTag,taskType,status` — e.g. `en,TRANSLATE,NEVER_IN_TASK`. Status is one of IN_OPEN_TASK, NOT_IN_OPEN_TASK, HAS_BEEN_IN_TASK, NEVER_IN_TASK; a task counts as open while it is NEW or IN_PROGRESS. Conditions on different task types are combined with AND, so TRANSLATE,HAS_BEEN_IN_TASK together with REVIEW,NEVER_IN_TASK selects keys that were translated but never reviewed. Across languages, IN_OPEN_TASK and HAS_BEEN_IN_TASK match a key tasked in any of the given languages, while NOT_IN_OPEN_TASK and NEVER_IN_TASK require the key to be free in all of them. Does not affect filterTaskNumber. */
+        filterTaskInLang?: string[];
         /** Filter keys with unresolved comments in lang */
         filterHasUnresolvedCommentsInLang?: string[];
         /** Filter keys with any comments in lang */
@@ -27087,6 +28911,22 @@ export interface operations {
          * A key matches if any of the selected check types is present in any of the selected languages.
          */
         filterQaCheckType?: string[];
+        /** Filter by AI review outcome. Several values combine with OR. Current results only. */
+        filterAiReviewStatus?: (
+          | "REVIEWED_BY_AI"
+          | "BELOW_THRESHOLD"
+          | "SCORE_ONLY_PASS"
+          | "SCORE_ONLY_FAIL"
+          | "FAILED"
+          | "OVERRIDDEN"
+          | "NOT_REVIEWED_YET"
+        )[];
+        /** Limit the AI review filter to these language tags. */
+        filterAiReviewInLang?: string[];
+        /** Filter by AI review score: HIGHER_THAN and LOWER_THAN are strict. Applies only together with filterAiReviewScore. */
+        filterAiReviewScoreMode?: "HIGHER_THAN" | "LOWER_THAN" | "EQUAL_TO";
+        /** The score (0-100) that filterAiReviewScoreMode compares against. */
+        filterAiReviewScore?: number;
         /** Filter keys whose QA checks are stale (pending recomputation) in lang. When set, only keys with at least one stale translation in any of the provided languages are returned. */
         filterQaChecksStaleInLang?: string[];
         /** Filter keys with any suggestions in lang */
@@ -27177,6 +29017,102 @@ export interface operations {
       200: {
         content: {
           "application/json": string;
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getAiReview: {
+    parameters: {
+      path: {
+        translationId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TranslationAiReviewModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  retryAiReview: {
+    parameters: {
+      path: {
+        translationId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BatchJobModel"];
         };
       };
       /** Bad Request */
@@ -28932,7 +30868,7 @@ export interface operations {
       };
     };
   };
-  /** Returns all public projects (including statistics), discoverable by anyone — no authentication required */
+  /** Returns all public projects (including statistics), discoverable by anyone — no authentication required. Ordered by the key count in the base language's statistics (largest first), which can briefly lag behind the `keyCount` of each project, then by name and id; the sort parameter is ignored. */
   getAllPublicWithStatistics: {
     parameters: {
       query: {
@@ -29045,11 +30981,13 @@ export interface operations {
               | "translations.edit"
               | "translations.suggest"
               | "translation-suggestions.manage"
+              | "translation-suggestions.own-access"
               | "keys.edit"
               | "screenshots.upload"
               | "screenshots.delete"
               | "screenshots.view"
               | "activity.view"
+              | "activity-contributions.view"
               | "languages.edit"
               | "admin"
               | "project.edit"
@@ -29168,11 +31106,6 @@ export interface operations {
         };
       };
     };
-    requestBody: {
-      content: {
-        "application/json": string;
-      };
-    };
   };
   /**
    * This is triggered when bot event is triggered. E.g., when app is uninstalled from workspace.
@@ -29226,11 +31159,6 @@ export interface operations {
         };
       };
     };
-    requestBody: {
-      content: {
-        "application/json": string;
-      };
-    };
   };
   /** This is triggered when interactivity event is triggered. E.g., when user clicks button provided in previous messages. */
   onInteractivityEvent: {
@@ -29274,11 +31202,6 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": string;
       };
     };
   };
@@ -29932,6 +31855,105 @@ export interface operations {
       };
     };
   };
+  /** Returns a field the current user stored for the given project, e.g. the last used export settings. Data is `null` when the field is not set. Requires any access to the project. */
+  getProjectStorageField: {
+    parameters: {
+      path: {
+        projectId: number;
+        fieldName: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["UserStorageResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Stores any JSON value under the field for the current user and the given project. Sending `null` removes the field. Other fields and other projects are left untouched. Field name must match `[A-Za-z0-9_.-]{1,64}`, the serialized value must not exceed 16 KB and a project can hold at most 50 fields. Requires any access to the project. */
+  setProjectStorageField: {
+    parameters: {
+      path: {
+        projectId: number;
+        fieldName: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": { [key: string]: unknown };
+      };
+    };
+  };
   setLanguage: {
     parameters: {
       path: {
@@ -30521,6 +32543,366 @@ export interface operations {
       };
     };
   };
+  /** Returns passkeys of the current user */
+  listPasskeys: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelPasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+  registerPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+  getPasskeyAuthenticationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Records that the user declined the offer to add a passkey. The offer is not made again on the same occasion for 90 days. */
+  skipPasskeyPrompt: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyPromptSkippedRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+  getPasskeyRegistrationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyRegistrationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationOptionsRequestDto"];
+      };
+    };
+  };
+  /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+  confirmPasskeysReview: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  renamePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRenameRequestDto"];
+      };
+    };
+  };
+  deletePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   /** Updates current user's password. Invalidates all previous sessions upon success. */
   updateUserPassword: {
     responses: {
@@ -30662,6 +33044,118 @@ export interface operations {
       };
       /** No SSO configuration available for this user */
       204: never;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** The user's translation work in public projects, newest first; the sort parameter is ignored. Each entry has the shape of an entry in the project activity log, with the project added and the author left out. Returns 404 whenever the community profile does. */
+  getActivityFeed: {
+    parameters: {
+      path: {
+        userId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelCommunityActivityModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** The user's contribution counts, languages and the public projects they contributed to, over their whole history, plus one bucket of counts per day or week of the range. By default, the range is the 365 days ending with `to` (today, unless given), with one bucket per day. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. Only contributions to public projects count. An unknown, deleted or disabled user returns 404 `user_not_found`. A profile set to private, or one left on the default visibility by a user without contributions to public projects, returns 404 `community_profile_private`; users always see their own profile. The counts are approximate: they come from the activity log and never go down, so a suggestion made on one day and accepted or declined on a later day counts on both. `active` is exact: the number of the user's suggestions that are pending right now, in total and per project. */
+  getProfile: {
+    parameters: {
+      path: {
+        userId: number;
+      };
+      query: {
+        /** One bucket per day (`DAY`) or one per week starting on Monday (`WEEK`). */
+        granularity?: "DAY" | "WEEK";
+        /** First day of the range, as an ISO date, included. The range may cover at most 2 years; an earlier `from` is adjusted to 2 years before `to`. If `from` is after `to`, the range is just the day `to`. */
+        from?: string;
+        /** Last day of the range, as an ISO date, included. Defaults to today. A `to` before 1970-01-01 or more than a year after today is moved to that bound. */
+        to?: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CommunityProfileModel"];
+        };
+      };
       /** Bad Request */
       400: {
         content: {

@@ -1,5 +1,6 @@
 package io.tolgee.unit
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties.LlmProvider
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties.LlmProviderDefaults
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.Test
 
 class LlmPropertiesServiceMergeTest {
   private fun createService(props: LlmProperties): LlmPropertiesService {
-    return LlmPropertiesService(props, null)
+    return LlmPropertiesService(TolgeeProperties(llm = props), null)
   }
 
   @Test
@@ -171,6 +172,50 @@ class LlmPropertiesServiceMergeTest {
 
     assertThat(result).hasSize(1)
     assertThat(result[0].maxTokens).isEqualTo(4000)
+  }
+
+  @Test
+  fun `list-only provider without thinking sends disabled`() {
+    val props = LlmProperties()
+    props.providers = mutableListOf(LlmProvider(name = "claude", type = LlmProviderType.ANTHROPIC))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("disabled")
+  }
+
+  @Test
+  fun `map-only provider without thinking sends disabled`() {
+    val props = LlmProperties()
+    props.providerDefaults = mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("disabled")
+  }
+
+  @Test
+  fun `merge - map thinking used when list entry does not set it`() {
+    val props = LlmProperties()
+    props.providerDefaults =
+      mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC, thinking = "adaptive"))
+    props.providers = mutableListOf(LlmProvider(name = "claude", apiKey = "sk-key"))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("adaptive")
+  }
+
+  @Test
+  fun `merge - list thinking overrides map when non-default`() {
+    val props = LlmProperties()
+    props.providerDefaults =
+      mutableMapOf("claude" to LlmProviderDefaults(type = LlmProviderType.ANTHROPIC, thinking = "adaptive"))
+    props.providers = mutableListOf(LlmProvider(name = "claude", thinking = ""))
+
+    val result = createService(props).getMergedProviders()
+
+    assertThat(result[0].thinking).isEqualTo("")
   }
 
   @Test

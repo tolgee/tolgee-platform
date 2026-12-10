@@ -2,7 +2,9 @@ package io.tolgee.dtos.queryResults
 
 import io.tolgee.api.IUserAccount
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
+import java.util.Date
 
 class UserAccountView(
   val id: Long,
@@ -15,9 +17,17 @@ class UserAccountView(
   val role: UserAccount.Role?,
   override var isInitialUser: Boolean,
   override val totpKey: ByteArray?,
+  val hasPasskeys: Boolean,
+  val passkeysReviewRequired: Boolean,
+  val profileVisibility: ProfileVisibility,
+  val createdAt: Date?,
+  val hasPassword: Boolean,
 ) : IUserAccount {
   companion object {
-    fun fromEntity(entity: UserAccount): UserAccountView {
+    fun fromEntity(
+      entity: UserAccount,
+      hasPasskeys: Boolean,
+    ): UserAccountView {
       return UserAccountView(
         id = entity.id,
         username = entity.username,
@@ -29,6 +39,11 @@ class UserAccountView(
         role = entity.role ?: UserAccount.Role.USER,
         isInitialUser = entity.isInitialUser,
         totpKey = entity.totpKey,
+        hasPasskeys = hasPasskeys,
+        passkeysReviewRequired = entity.passkeysReviewRequired,
+        profileVisibility = entity.profileVisibility,
+        createdAt = entity.createdAt,
+        hasPassword = !entity.password.isNullOrEmpty(),
       )
     }
   }
