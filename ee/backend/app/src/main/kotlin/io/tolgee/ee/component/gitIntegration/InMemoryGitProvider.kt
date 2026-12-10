@@ -220,11 +220,7 @@ class InMemoryGitProvider(
   ): GitCommitInfo {
     failIfAsked(repo)
     val commit = commits.getValue(sha)
-    return GitCommitInfo(
-      commit.sha,
-      "tree${commit.files.hashCode()}",
-      listOfNotNull(commit.parent, commit.secondParent),
-    )
+    return GitCommitInfo(commit.sha, listOfNotNull(commit.parent, commit.secondParent))
   }
 
   @Synchronized
@@ -238,7 +234,22 @@ class InMemoryGitProvider(
   }
 
   @Synchronized
-  override fun commitFiles(
+  override fun pushCommit(
+    repo: GitRepositoryRef,
+    branch: String,
+    parentSha: String,
+    files: Map<String, String>,
+    message: String,
+    expectedTip: String?,
+  ): String? {
+    val commit = commitFiles(repo, parentSha, files, message)
+    if (expectedTip != null) return commit.takeIf { moveBranchFrom(repo, branch, expectedTip, commit) }
+    setBranch(repo, branch, commit)
+    return commit
+  }
+
+  @Synchronized
+  fun commitFiles(
     repo: GitRepositoryRef,
     parentSha: String,
     files: Map<String, String>,
@@ -252,7 +263,7 @@ class InMemoryGitProvider(
   }
 
   @Synchronized
-  override fun setBranch(
+  fun setBranch(
     repo: GitRepositoryRef,
     branch: String,
     sha: String,
@@ -263,7 +274,7 @@ class InMemoryGitProvider(
   }
 
   @Synchronized
-  override fun moveBranchFrom(
+  fun moveBranchFrom(
     repo: GitRepositoryRef,
     branch: String,
     expectedTip: String,
