@@ -10,6 +10,7 @@ export const GIT_FORMATS = [
   'android_xml',
   'compose_xml',
   'apple_strings',
+  'apple_xcstrings',
 ].map(getFormatById);
 
 const JSON_EXTENSION = 'json';
@@ -19,6 +20,7 @@ const JSON_EXTENSION = 'json';
  * formats a `.json` file is shows only in its content.
  */
 const APPLE_EXTENSION = 'strings';
+const CATALOG_EXTENSION = 'xcstrings';
 
 export const findGitFormatByPath = (path: string) => {
   // A language's plurals are in a .stringsdict file next to its .strings file.
@@ -49,6 +51,12 @@ export const gitPathExamples = (extension: string) => {
     return {
       file: 'en.lproj/Localizable.strings',
       namespaced: 'en.lproj/Common.strings',
+    };
+  }
+  if (extension === CATALOG_EXTENSION) {
+    return {
+      file: 'Localizable.xcstrings',
+      namespaced: '{namespace}.xcstrings',
     };
   }
   return {
