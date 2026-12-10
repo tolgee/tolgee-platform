@@ -129,6 +129,7 @@ class GitPushService(
                 filterBranch = mapping.branch?.name
               },
             folder = folderOf(connection.fileStructureTemplate.orEmpty()),
+            renamedFiles = translationFilesService.renamedFiles(connection),
             baseFiles =
               connection
                 .takeIf { it.pushKeys == GitPushKeys.EXISTING }

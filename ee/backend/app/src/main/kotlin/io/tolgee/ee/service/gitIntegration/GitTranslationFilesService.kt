@@ -160,6 +160,13 @@ class GitTranslationFilesService(
     return GitTranslationFilesFinder.baseFiles(template, project, connection.format.extension)
   }
 
+  /** The files of a connection that the export names differently from the repository. */
+  fun renamedFiles(connection: GitRepositoryConnection): Map<String, String> {
+    val template = connection.fileStructureTemplate.orEmpty()
+    val project = projectFacts(connection.project.id)
+    return GitTranslationFilesFinder.renamedFiles(template, project, connection.format.extension)
+  }
+
   /** Every file a push writes for the pattern. */
   fun writtenFiles(
     projectId: Long,
@@ -210,7 +217,9 @@ class GitTranslationFilesService(
     return FileList(
       files =
         listed.paths.filter {
-          GitTranslationFilesFinder.extensionOf(it) in GitFileFormats.extensions && !it.isPackageFile()
+          GitTranslationFilesFinder.extensionOf(it) in GitFileFormats.extensions &&
+            GitTranslationFilesFinder.isTranslationFile(it) &&
+            !it.isPackageFile()
         },
       packageFiles = listed.paths.filter { it.isPackageFile() },
       folders = folders,
