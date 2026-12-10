@@ -13,6 +13,10 @@ import { useDebounce } from 'use-debounce';
 
 import { Select as FormSelect } from 'tg.component/common/form/fields/Select';
 import { Select } from 'tg.component/common/Select';
+import {
+  CompactListSubheader,
+  CompactMenuItem,
+} from 'tg.component/ListComponents';
 import { StyledInputLabel } from 'tg.component/common/TextField';
 import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
@@ -22,6 +26,7 @@ import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   findGitFormat,
   findGitFormatByPath,
+  GIT_FORMAT_GROUPS,
   GIT_WHOLE_FILE_FORMATS,
   GIT_FORMATS,
   isJsonPath,
@@ -287,15 +292,25 @@ export const GitTranslationFiles = ({
               data-cy="git-connect-format-select"
               data-cy-format={values.format}
             >
-              {GIT_FORMATS.map((f) => (
-                <MenuItem
-                  key={f.id}
-                  value={f.id}
-                  data-cy="git-connect-format-item"
+              {GIT_FORMAT_GROUPS.flatMap((group) => [
+                <CompactListSubheader
+                  key={`group-${group.formats[0].id}`}
+                  disableSticky
+                  data-cy="git-connect-format-group"
                 >
-                  {f.name}
-                </MenuItem>
-              ))}
+                  {group.name}
+                </CompactListSubheader>,
+                ...group.formats.map((f) => (
+                  <CompactMenuItem
+                    key={f.id}
+                    value={f.id}
+                    data-cy="git-connect-format-item"
+                    data-cy-format={f.id}
+                  >
+                    {f.name}
+                  </CompactMenuItem>
+                )),
+              ])}
             </FormSelect>
           </StyledFields>
         )}
