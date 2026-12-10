@@ -308,6 +308,13 @@ class GitIntegrationTestData : BaseTestData() {
     }
   }
 
+  /** The [connection] writes Flutter ARB files. */
+  fun setFlutterArb() {
+    connection.self.format = ExportFormat.FLUTTER_ARB
+    connection.self.structureDelimiter = null
+    connection.self.fileStructureTemplate = "lib/l10n/app_{languageTag}.arb"
+  }
+
   fun setLanguages(vararg tags: String) {
     connection.self.languages = tags.toSet()
   }
