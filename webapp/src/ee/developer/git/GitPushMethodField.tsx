@@ -1,0 +1,141 @@
+import { Box, MenuItem, Tooltip, Typography, useTheme } from '@mui/material';
+import { T, useTranslate } from '@tolgee/react';
+import { AlertTriangle } from '@untitled-ui/icons-react';
+
+import { Select } from 'tg.component/common/Select';
+import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
+import { confirmation } from 'tg.hooks/confirmation';
+import { components } from 'tg.service/apiSchema.generated';
+
+import { isOpenState } from 'tg.ee.module/developer/git/gitBranchState';
+
+type BranchModel = components['schemas']['GitBranchMappingModel'];
+export type GitPushMethod = BranchModel['pushMethod'];
+
+type Props = {
+  value: GitPushMethod;
+  onChange: (method: GitPushMethod) => void;
+  gitBranch: string;
+  /** The provider refuses commits to the branch unless the app may bypass its protection. */
+  isProtected: boolean;
+};
+
+export const GitPushMethodField = ({
+  value,
+  onChange,
+  gitBranch,
+  isProtected,
+}: Props) => {
+  const { t } = useTranslate();
+  const theme = useTheme();
+
+  const labels: Record<GitPushMethod, string> = {
+    PULL_REQUEST: t('git_push_method_pull_request', 'Pull request'),
+    COMMIT: t('git_push_method_commit', 'Commit'),
+  };
+  const hints: Record<GitPushMethod, string> = {
+    PULL_REQUEST: t(
+      'git_push_method_pull_request_hint',
+      'Opens a pull request for review.'
+    ),
+    COMMIT: t(
+      'git_push_method_commit_hint',
+      'No pull request. The first push needs confirmation.'
+    ),
+  };
+  const warning = t(
+    'git_push_method_protected',
+    'The {branch} branch is protected on GitHub. Commits fail unless the GitHub App may bypass the protection.',
+    { branch: gitBranch }
+  );
+  const warningIcon = (
+    <AlertTriangle
+      width={18}
+      height={18}
+      color={theme.palette.warning.main}
+      style={{ flexShrink: 0 }}
+    />
+  );
+
+  return (
+    <Select
+      label={t('git_push_method', 'Push method')}
+      value={value}
+      onChange={(e) => onChange(e.target.value as GitPushMethod)}
+      minHeight={false}
+      renderValue={(method) => (
+        <Box display="flex" alignItems="center" gap={0.75}>
+          {labels[method as GitPushMethod]}
+          {method === 'COMMIT' && isProtected && (
+            <Tooltip title={warning}>
+              <Box display="inline-flex" data-cy="git-push-method-warning">
+                {warningIcon}
+              </Box>
+            </Tooltip>
+          )}
+        </Box>
+      )}
+      data-cy="git-push-method-select"
+      data-cy-method={value}
+    >
+      {(['PULL_REQUEST', 'COMMIT'] as const).map((method) => (
+        <MenuItem
+          key={method}
+          value={method}
+          data-cy="git-push-method-item"
+          data-cy-method={method}
+        >
+          <Box display="grid" maxWidth={380} whiteSpace="normal">
+            <Box display="flex" alignItems="center" gap={0.75}>
+              {labels[method]}
+              {method === 'COMMIT' && isProtected && warningIcon}
+            </Box>
+            <Typography variant="body2" color="text.secondary">
+              {hints[method]}
+            </Typography>
+            {method === 'COMMIT' && isProtected && (
+              <Typography variant="body2" color="warning.main">
+                {warning}
+              </Typography>
+            )}
+          </Box>
+        </MenuItem>
+      ))}
+    </Select>
+  );
+};
+
+/** A branch that is committed to from now on gives up its open pull request, so that is asked first. */
+export function confirmPushMethod(
+  branch: BranchModel | undefined,
+  method: GitPushMethod,
+  proceed: () => void,
+  cancel?: () => void
+) {
+  const closesPullRequest =
+    branch !== undefined &&
+    method === 'COMMIT' &&
+    branch.pushMethod !== 'COMMIT' &&
+    isOpenState(branch.pullRequestState);
+  if (!closesPullRequest) return proceed();
+  confirmation({
+    title: (
+      <T
+        keyName="git_switch_to_commits_dialog_title"
+        defaultValue="Switch to commits"
+      />
+    ),
+    message: (
+      <T
+        keyName="git_switch_to_commits_dialog_message"
+        defaultValue="PR <link>#{number}</link> is open. It will be closed, and the first commit waits for your confirmation."
+        params={{
+          number: String(branch.pullRequestNumber),
+          link: <PullRequestTextLink href={branch.pullRequestUrl} />,
+        }}
+      />
+    ),
+    onConfirm: proceed,
+    onCancel: cancel,
+  });
+}
