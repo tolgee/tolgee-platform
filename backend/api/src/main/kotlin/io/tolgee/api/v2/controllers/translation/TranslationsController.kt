@@ -358,6 +358,7 @@ When null, resulting file will be a flat key-value object.
   ): TranslationModel {
     val translation = translationService.get(translationId)
     translation.checkFromProject()
+    securityService.checkStateChangePermission(translation)
     securityService.checkBranchModify(translation)
     translationService.setOutdated(translation, state)
     return translationModelAssembler.toModel(translation)
