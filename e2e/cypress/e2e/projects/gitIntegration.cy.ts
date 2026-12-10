@@ -117,6 +117,25 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
   });
 
+  it('connects Android resources by a typed path', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .typePath('app/src/main/res/values/strings.xml')
+      .shouldHaveFormat('android_xml')
+      .shouldHavePathStatus('NEW')
+      .typePath('shared/composeResources/values/strings.xml')
+      .shouldHaveFormat('android_xml')
+      .typePath('i18n/en.json')
+      .shouldHaveFormat('generic_structured_json')
+      .typePath('shared/composeResources/values/strings.xml')
+      .shouldHaveFormat('compose_xml')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
   it('starts connecting with the provider choice', () => {
     view.visit(projectId);
     const form = view
