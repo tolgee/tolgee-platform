@@ -465,6 +465,7 @@ declare namespace DataCy {
         "git-connect-commit-message": true;
         "git-connect-dialog": true;
         "git-connect-files-looking": true;
+        "git-connect-format-group": true;
         "git-connect-format-help": true;
         "git-connect-format-item": true;
         "git-connect-format-select": true;

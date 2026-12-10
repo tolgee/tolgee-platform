@@ -1,7 +1,6 @@
-import { getFormatById } from 'tg.views/projects/export/components/formatGroups';
+import { formatGroups } from 'tg.views/projects/export/components/formatGroups';
 
-/** The formats that can be pushed, in the order they are offered. */
-export const GIT_FORMATS = [
+const PUSHED_FORMATS = [
   'native_json',
   'generic_structured_json',
   'i18next_flat_json',
@@ -11,7 +10,17 @@ export const GIT_FORMATS = [
   'compose_xml',
   'apple_strings',
   'apple_xcstrings',
-].map(getFormatById);
+];
+
+/** The formats that can be pushed, in the groups and the order of the Export page. */
+export const GIT_FORMAT_GROUPS = formatGroups
+  .map((group) => ({
+    name: group.name,
+    formats: group.formats.filter((f) => PUSHED_FORMATS.includes(f.id)),
+  }))
+  .filter((group) => group.formats.length > 0);
+
+export const GIT_FORMATS = GIT_FORMAT_GROUPS.flatMap((group) => group.formats);
 
 /** Their file is written whole: the first push can reorder and reformat a file that is already there. */
 export const GIT_WHOLE_FILE_FORMATS = [
