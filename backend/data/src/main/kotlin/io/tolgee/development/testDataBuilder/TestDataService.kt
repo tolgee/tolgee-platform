@@ -449,6 +449,7 @@ class TestDataService(
   }
 
   private fun saveGitRepositoryConnections(builder: ProjectBuilder) {
+    builder.data.gitAccessTokens.forEach { entityManager.persist(it.self) }
     builder.data.gitRepositoryConnections.forEach { connectionBuilder ->
       entityManager.persist(connectionBuilder.self)
       connectionBuilder.branches.forEach {

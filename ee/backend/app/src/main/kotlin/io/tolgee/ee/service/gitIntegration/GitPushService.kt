@@ -688,8 +688,10 @@ class GitPushService(
       return pushBranchName(connection.project.id, mapping.gitBranch, connection.headNumber)
     }
 
-    fun repoOf(connection: GitRepositoryConnection) =
-      GitRepositoryRef(connection.installationId, connection.repositoryFullName)
+    fun repoOf(connection: GitRepositoryConnection): GitRepositoryRef {
+      val access = connection.accessToken?.let { GitLabConnectService.accessOf(it) }
+      return GitRepositoryRef(connection.installationId, connection.repositoryFullName, connection.provider, access)
+    }
 
     private val PUSH_BRANCH = Regex("tolgee/\\d+(-\\d+)?/.+")
 

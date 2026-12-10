@@ -8,7 +8,6 @@ import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
 import tools.jackson.databind.JsonNode
 import java.net.URI
-import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.time.Instant
 import java.util.Date
@@ -96,21 +95,13 @@ class GitHubProvider(
     val token = token(repo)
     try {
       val bytes = http.bytes(HttpMethod.GET, uri, token, accept = GitHubHttp.ACCEPT_RAW) ?: return null
-      return decode(bytes)
+      return GitFileText.decode(bytes)
     } catch (e: GitHubHttpException) {
       if (e.status == NOT_FOUND) return null
       throw e.toProviderException()
     } catch (e: CharacterCodingException) {
       throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
     }
-  }
-
-  /** UTF-8, or UTF-16 for a file that starts with its byte order mark, as older `.strings` files do. */
-  private fun decode(bytes: ByteArray): String {
-    val utf16 = UTF_16_MARKS.entries.firstOrNull { (mark, _) -> bytes.take(mark.size) == mark }?.value
-    val text = (utf16 ?: Charsets.UTF_8).newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
-    if (utf16 == null) return text
-    return text.removePrefix(BYTE_ORDER_MARK)
   }
 
   override fun pushCommit(
@@ -483,12 +474,6 @@ class GitHubProvider(
     private const val API = GitHubAppAuth.API
     private const val TOKEN_URL = "https://github.com/login/oauth/access_token"
     private const val FILE_MODE = "100644"
-    private const val BYTE_ORDER_MARK = "\uFEFF"
-    private val UTF_16_MARKS =
-      mapOf(
-        listOf(0xFF.toByte(), 0xFE.toByte()) to Charsets.UTF_16LE,
-        listOf(0xFE.toByte(), 0xFF.toByte()) to Charsets.UTF_16BE,
-      )
     private const val PAGE_SIZE = 100
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORIES = 500
