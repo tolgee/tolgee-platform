@@ -112,6 +112,30 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `finds Android resources and tells Compose by its folder`() {
+    saveTestData()
+    seed(
+      "app/src/main/res/values/strings.xml" to "<resources/>",
+      "app/src/main/res/values-cs/strings.xml" to "<resources/>",
+      "app/src/main/res/values/colors.xml" to "<resources/>",
+      "app/src/main/AndroidManifest.xml" to "<manifest/>",
+    )
+
+    get("translation-files").andIsOk.andAssertThatJson {
+      node("places").isArray.hasSize(1)
+      node("places[0].path").isEqualTo("app/src/main/res/values/strings.xml")
+      node("places[0].format").isEqualTo("ANDROID_XML")
+      node("places[0].foundFiles").isEqualTo(2)
+    }
+    check("shared/src/commonMain/composeResources/values/strings.xml", format = "COMPOSE_XML")
+      .andIsOk
+      .andAssertThatJson { node("status").isEqualTo("NEW") }
+    check("app/src/main/res/values-night/strings.xml", format = "ANDROID_XML")
+      .andIsOk
+      .andAssertThatJson { node("status").isEqualTo("NO_LANGUAGE") }
+  }
+
+  @Test
   fun `finds nothing in a repository without translation files`() {
     saveTestData()
     seed("README.md" to "readme", "package.json" to "{}")
