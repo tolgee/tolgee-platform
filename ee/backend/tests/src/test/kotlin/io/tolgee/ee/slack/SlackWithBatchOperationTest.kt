@@ -4,8 +4,10 @@ import com.slack.api.Slack
 import com.slack.api.methods.request.chat.ChatPostMessageRequest
 import com.slack.api.model.block.SectionBlock
 import io.tolgee.batch.ApplicationBatchJobRunner
+import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.SlackTestData
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
+import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.fixtures.MachineTranslationTest
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
@@ -28,6 +30,9 @@ class SlackWithBatchOperationTest : MachineTranslationTest() {
   @Autowired
   @MockitoBean
   lateinit var slackClient: Slack
+
+  @Autowired
+  lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
 
   @Autowired
   lateinit var applicationBatchJobRunner: ApplicationBatchJobRunner
@@ -200,6 +205,8 @@ class SlackWithBatchOperationTest : MachineTranslationTest() {
   @Test
   @ProjectJWTAuthTestMethod
   fun `does not send a summary for a batch on a non-default branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    testData.projectBuilder.self.useBranching = true
     val branchedKeys = testData.addKeysInFeatureBranch()
     val defaultBranchKeys = testData.add10Keys().take(6)
     saveTestData()
