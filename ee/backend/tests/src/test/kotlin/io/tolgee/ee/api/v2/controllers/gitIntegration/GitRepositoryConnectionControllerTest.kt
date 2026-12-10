@@ -184,7 +184,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @Test
   @ProjectJWTAuthTestMethod
   fun `refuses a format that cannot be pushed yet`() {
-    create(format = "ANDROID_XML").andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
+    create(format = "PO").andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
   }
 
   @Test
@@ -724,7 +724,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   @ProjectJWTAuthTestMethod
   fun `an edit with settings that cannot be used is refused`() {
     update(request(path = "i18n/all.json")).andIsBadRequest.andHasErrorMessage(Message.GIT_FILE_PATH_INVALID)
-    update(request(format = "ANDROID_XML")).andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
+    update(request(format = "PO")).andIsBadRequest.andHasErrorMessage(Message.GIT_FORMAT_NOT_SUPPORTED)
     update(request() + mapOf("languages" to listOf("de")))
       .andIsBadRequest
       .andHasErrorMessage(Message.LANGUAGE_NOT_FROM_PROJECT)
