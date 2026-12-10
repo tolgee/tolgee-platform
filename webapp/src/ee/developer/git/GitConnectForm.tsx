@@ -347,10 +347,9 @@ const Fields = ({
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
               keyName="git_connect_missing_repository_help"
-              defaultValue="Can't find your repository? <access>Change access on GitHub</access> or <add>add another account or organization</add>."
+              defaultValue="Can't find your repository? <access>Change access on GitHub</access>."
               params={{
                 access: <GitHubLink onClick={gitHub.changeAccess} />,
-                add: <GitHubLink onClick={gitHub.changeAccess} />,
               }}
             />
           </StyledHelp>
