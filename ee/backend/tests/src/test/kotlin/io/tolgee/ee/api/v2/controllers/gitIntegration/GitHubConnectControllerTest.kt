@@ -5,6 +5,7 @@ import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.ee.component.gitIntegration.GitBranchInfo
 import io.tolgee.ee.component.gitIntegration.GitHubProvider
 import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
@@ -210,20 +211,24 @@ class GitHubConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `lists the branches of an available repository`() {
-    whenever(gitHubProvider.listBranchNames(GitRepositoryRef(77, "tolgee/app"))).doReturn(listOf("main", "develop"))
+    whenever(gitHubProvider.listBranches(GitRepositoryRef(77, "tolgee/app")))
+      .doReturn(listOf(GitBranchInfo("main", true), GitBranchInfo("develop", false)))
 
     performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
       node("[0].name").isEqualTo("main")
+      node("[0].isProtected").isEqualTo(true)
       node("[1].name").isEqualTo("develop")
+      node("[1].isProtected").isEqualTo(false)
     }
   }
 
   @Test
   @ProjectJWTAuthTestMethod
   fun `leaves out the branches Tolgee pushes to`() {
-    whenever(gitHubProvider.listBranchNames(GitRepositoryRef(77, "tolgee/app")))
+    whenever(gitHubProvider.listBranches(GitRepositoryRef(77, "tolgee/app")))
       .doReturn(
-        listOf("main", "tolgee/5/main", "tolgee/12/release/1.0", "tolgee/5-2/main", "tolgee/feature", "tolgee-docs"),
+        listOf("main", "tolgee/5/main", "tolgee/12/release/1.0", "tolgee/5-2/main", "tolgee/feature", "tolgee-docs")
+          .map { GitBranchInfo(it, false) },
       )
 
     performProjectAuthGet("git-integration/github/repositories/$appRepositoryId/branches").andIsOk.andAssertThatJson {
