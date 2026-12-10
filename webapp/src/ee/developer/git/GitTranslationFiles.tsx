@@ -22,6 +22,10 @@ import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 
+import {
+  GitRepositoryTarget,
+  gitRepositoryQuery,
+} from 'tg.ee.module/developer/git/gitConnect';
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   findGitFormat,
@@ -92,7 +96,7 @@ export type GitFilesStatus = {
 const NO_FILES: PathStatus[] = ['NEW', 'OTHER_NAMES'];
 
 type Props = {
-  repositoryId: number;
+  repository: GitRepositoryTarget;
   branch: string;
   /** False for a connection that is edited: its path is known, so nothing is looked for. */
   detect: boolean;
@@ -100,7 +104,7 @@ type Props = {
 };
 
 export const GitTranslationFiles = ({
-  repositoryId,
+  repository,
   branch,
   detect,
   onStatusChange,
@@ -115,10 +119,10 @@ export const GitTranslationFiles = ({
   const guessedFor = useRef(detect ? undefined : values.path);
 
   const filesLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files',
+    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/translation-files',
     method: 'get',
-    path: { projectId: project.id, repositoryId },
-    query: { branch },
+    path: { projectId: project.id, repositoryId: repository.repositoryId },
+    query: { ...gitRepositoryQuery(repository), branch },
     options: { enabled: detect },
     // A repository that cannot be searched must not take over the page; the path field still works.
     fetchOptions: { disableAutoErrorHandle: true },
@@ -137,10 +141,15 @@ export const GitTranslationFiles = ({
   const [typedPath] = useDebounce(values.path, 400);
   const format = GIT_FORMATS.find((f) => f.id === values.format)!;
   const checkLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-check',
+    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/path-check',
     method: 'get',
-    path: { projectId: project.id, repositoryId },
-    query: { branch, path: typedPath, format: format.format },
+    path: { projectId: project.id, repositoryId: repository.repositoryId },
+    query: {
+      ...gitRepositoryQuery(repository),
+      branch,
+      path: typedPath,
+      format: format.format,
+    },
     options: { enabled: !looking && !unchanged, keepPreviousData: true },
     fetchOptions: { disableAutoErrorHandle: true },
   });
@@ -261,7 +270,7 @@ export const GitTranslationFiles = ({
         {shownLocation === OTHER_PATH && (
           <StyledFields>
             <GitPathField
-              repositoryId={repositoryId}
+              repository={repository}
               branch={branch}
               suggest={files?.listed ?? !detect}
             />
