@@ -21,6 +21,7 @@ class GitRepositoryConnectionModelAssembler(
     return GitRepositoryConnectionModel(
       id = entity.id,
       provider = entity.provider,
+      accessTokenId = entity.accessToken?.id,
       repositoryId = entity.repositoryId,
       repositoryFullName = entity.repositoryFullName,
       format = entity.format,
@@ -47,7 +48,7 @@ class GitRepositoryConnectionModelAssembler(
       pushMethod = entity.pushMethod,
       awaitsFirstCommit = entity.awaitsFirstCommit,
       commitSha = commitOf(entity),
-      commitUrl = commitOf(entity)?.let { "$GITHUB/${entity.connection.repositoryFullName}/commit/$it" },
+      commitUrl = commitOf(entity)?.let { commitUrl(entity.connection, it) },
       lastPushedAt = entity.lastPushedAt?.time,
       pullRequestNumber = entity.pullRequestNumber,
       pullRequestUrl = entity.pullRequestUrl,
@@ -59,6 +60,14 @@ class GitRepositoryConnectionModelAssembler(
       nextPushAt = entity.nextPushAt?.time,
       hasPendingChanges = entity.pendingSince != null,
     )
+  }
+
+  private fun commitUrl(
+    connection: GitRepositoryConnection,
+    sha: String,
+  ): String {
+    val token = connection.accessToken ?: return "$GITHUB/${connection.repositoryFullName}/commit/$sha"
+    return "${token.baseUrl}/${connection.repositoryFullName}/-/commit/$sha"
   }
 
   private fun commitOf(entity: GitBranchMapping) =

@@ -17,6 +17,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
@@ -35,7 +36,8 @@ class GitRepositoryConnectionService(
   private val branchMappingRepository: GitBranchMappingRepository,
   private val branchRepository: BranchRepository,
   private val enabledFeaturesProvider: EnabledFeaturesProvider,
-  private val gitHubConnectService: GitHubConnectService,
+  private val lookupService: GitRepositoryLookupService,
+  private val gitLabConnectService: GitLabConnectService,
   private val gitTranslationFilesService: GitTranslationFilesService,
   private val schedulingService: GitPushSchedulingService,
   private val languageService: LanguageService,
@@ -69,14 +71,15 @@ class GitRepositoryConnectionService(
   ): GitRepositoryConnection {
     val template = templateOf(project.id, dto)
     lockProject(project.id)
-    val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
-    val ofRepository = ofRepository(project.id, repository.repositoryId)
+    val repository = lookupService.get(project.id, GitRepositoryKey(dto.provider, dto.repositoryId, dto.accessTokenId))
+    val ofRepository = ofRepository(project.id, dto.provider, dto.repositoryId)
     checkNotConnected(ofRepository, dto.gitBranch, template, dto.format)
     val connection =
       GitRepositoryConnection(project).apply {
-        provider = repository.provider
-        installationId = repository.installationId
-        repositoryId = repository.repositoryId
+        provider = dto.provider
+        installationId = repository.repo.installationId
+        accessToken = repository.accessToken
+        repositoryId = dto.repositoryId
         headNumber = freeHeadNumber(ofRepository)
         repositoryFullName = repository.fullName
         set(dto, template)
@@ -106,7 +109,7 @@ class GitRepositoryConnectionService(
     val template = templateOf(projectId, dto)
     lockProject(projectId)
     val connection = get(projectId, id)
-    val others = ofRepository(projectId, connection.repositoryId).filter { it.id != connection.id }
+    val others = ofRepository(connection).filter { it.id != connection.id }
     connection.branches.forEach { checkNotConnected(others, it.gitBranch, template, dto.format) }
     // A return from GitHub may be writing the installation and the name of the same row.
     entityManager.refresh(connection, LockModeType.PESSIMISTIC_WRITE)
@@ -178,6 +181,7 @@ class GitRepositoryConnectionService(
     val connection = get(projectId, id)
     branchMappingRepository.deleteAll(connection.branches)
     connectionRepository.delete(connection)
+    gitLabConnectService.removeUnused(projectId)
   }
 
   /** Adds a Tolgee branch to a connected repository. Its first push comes like the one after connecting. */
@@ -250,7 +254,7 @@ class GitRepositoryConnectionService(
     if (connection.branches.any { it.gitBranch == gitBranch }) {
       throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
     }
-    val others = ofRepository(connection.project.id, connection.repositoryId).filter { it.id != connection.id }
+    val others = ofRepository(connection).filter { it.id != connection.id }
     checkNotConnected(others, gitBranch, connection.fileStructureTemplate.orEmpty(), connection.format)
     val mapping =
       GitBranchMapping(connection).apply {
@@ -313,10 +317,16 @@ class GitRepositoryConnectionService(
     if (isConnected) throw BadRequestException(Message.GIT_FILES_ALREADY_CONNECTED)
   }
 
+  private fun ofRepository(connection: GitRepositoryConnection) =
+    ofRepository(connection.project.id, connection.provider, connection.repositoryId)
+
   private fun ofRepository(
     projectId: Long,
+    provider: GitProvider,
     repositoryId: Long,
-  ) = connectionRepository.findAllByProjectId(projectId).filter { it.repositoryId == repositoryId }
+  ) = connectionRepository.findAllByProjectId(projectId).filter {
+    it.provider == provider && it.repositoryId == repositoryId
+  }
 
   /**
    * The lowest number no connection of the repository has. A repository that is connected again
