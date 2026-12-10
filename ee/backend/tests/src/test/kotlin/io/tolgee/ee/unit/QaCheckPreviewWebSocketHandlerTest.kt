@@ -55,6 +55,7 @@ class QaCheckPreviewWebSocketHandlerTest {
       enabledCheckTypes = enabledCheckTypes,
       isPlural = false,
       baseVariants = null,
+      basePluralArgName = null,
       maxCharLimit = null,
       icuPlaceholders = true,
       organizationOwnerId = 1L,
