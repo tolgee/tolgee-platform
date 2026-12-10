@@ -686,6 +686,11 @@ export function useErrorTranslation() {
           'git_file_path_invalid',
           'This path to the translation files cannot be used'
         );
+      case 'git_branch_already_connected':
+        return t(
+          'git_branch_already_connected',
+          'This branch of the repository is already connected'
+        );
       case 'git_files_already_connected':
         return t(
           'git_files_already_connected',
