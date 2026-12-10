@@ -182,7 +182,7 @@ describe('Git integration', () => {
     const form = view
       .openProviders()
       .shouldOfferGitHubAsInstalled()
-      .shouldShowComingProviders(3)
+      .shouldShowComingProviders(2)
       .chooseGitHub();
     form.shouldAskForRepositoryFirst().back();
   });
@@ -322,10 +322,11 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/app').shouldNotAllowPush();
   });
 
-  it('says when GitHub is not set up on the server', () => {
+  it('shows GitHub as not set up on a server without the GitHub App', () => {
     setGitHubApp(null);
     view.visit(projectId);
-    view.shouldShowNotConfigured();
+    view.repositoryCard('tolgee/app').shouldExist();
+    view.openProviders().shouldShowGitHubNotSetUp();
   });
 });
 
@@ -493,9 +494,100 @@ describe('Git integration, branches', () => {
   });
 });
 
+describe('Git integration, GitLab', () => {
+  const view = new E2GitView();
+  let projectId: number;
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    gitIntegrationTestData.clean();
+    gitIntegrationTestData.generateStandard().then((response) => {
+      projectId = response.body.projects[0].id;
+      login('test_username');
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationTestData.clean();
+    setFeature('GIT_INTEGRATION', true);
+  });
+
+  it('connects a GitLab repository with an access token', () => {
+    view.visit(projectId);
+    view
+      .openProviders()
+      .chooseGitLab()
+      .shouldNotAskForUrl()
+      .typeToken('glpat-e2e')
+      .submit()
+      .selectRepository('tolgee/gitlab-app')
+      .shouldHavePathStatus('FOUND')
+      .connect();
+
+    view
+      .repositoryCard('tolgee/gitlab-app')
+      .shouldExist()
+      .shouldHaveBranch('main');
+    view.openProviders().shouldOfferGitLabAsConnected();
+  });
+
+  it('keeps the token and skips the token step for the next repository', () => {
+    view.visit(projectId);
+    view
+      .openProviders()
+      .chooseGitLab()
+      .typeToken('glpat-e2e')
+      .submit()
+      .selectRepository('tolgee/gitlab-app')
+      .connect();
+
+    view
+      .openProviders()
+      .chooseConnectedGitLab()
+      .selectRepository('tolgee/gitlab-app')
+      .shouldHavePathStatus('FOUND');
+  });
+
+  it('says under the field that GitLab rejected the token', () => {
+    view.visit(projectId);
+    view
+      .openProviders()
+      .chooseGitLab()
+      .typeToken('rejected')
+      .submitRefused()
+      .shouldRejectToken();
+  });
+
+  it('asks for the address of a self-managed GitLab and refuses one that is not https', () => {
+    view.visit(projectId);
+    view
+      .openProviders()
+      .chooseGitLab()
+      .chooseSelfManaged()
+      .typeUrl('http://gitlab.example.com')
+      .typeToken('glpat-e2e')
+      .submitRefused()
+      .shouldRefuseUrl();
+  });
+
+  it('adds another access token from the Connect form', () => {
+    view.visit(projectId);
+    view
+      .openProviders()
+      .chooseGitLab()
+      .typeToken('glpat-e2e')
+      .submit()
+      .addAnotherAccessToken()
+      .typeToken('glpat-other')
+      .submit()
+      .pickOfferedRepository('tolgee/gitlab-app')
+      .shouldHavePathStatus('FOUND');
+  });
+});
+
 /** The fake provider of the E2E backend has no list of branches. */
 function stubGitBranches(names: string[], protectedNames: string[] = []) {
-  cy.intercept('GET', '**/git-integration/github/repositories/*/branches', {
+  cy.intercept('GET', '**/git-integration/available-repositories/*/branches*', {
     body: names.map((name) => ({
       name,
       isProtected: protectedNames.includes(name),
