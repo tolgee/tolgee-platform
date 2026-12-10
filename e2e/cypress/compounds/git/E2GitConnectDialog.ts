@@ -75,6 +75,11 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  shouldHaveFormat(format: string) {
+    gcyAdvanced({ value: 'git-connect-format-select', format }).should('exist');
+    return this;
+  }
+
   shouldHavePathStatus(status: PathStatus) {
     gcyAdvanced({ value: 'git-connect-path-status', status }).should(
       'be.visible'

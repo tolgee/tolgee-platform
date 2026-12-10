@@ -26,9 +26,16 @@ type Props = {
   branch: string;
   check: PathCheckModel | undefined;
   checking: boolean;
+  /** The extension of the chosen format, without the dot. */
+  extension: string;
 };
 
-export const GitPathStatus = ({ branch, check, checking }: Props) => {
+export const GitPathStatus = ({
+  branch,
+  check,
+  checking,
+  extension,
+}: Props) => {
   const found = !checking && check?.status === 'FOUND';
   return (
     <StyledStatus
@@ -53,7 +60,9 @@ export const GitPathStatus = ({ branch, check, checking }: Props) => {
             params={{ branch, b: <b /> }}
           />
         ) : (
-          check && <Message branch={branch} check={check} />
+          check && (
+            <Message branch={branch} check={check} extension={extension} />
+          )
         )}
       </span>
     </StyledStatus>
@@ -63,9 +72,11 @@ export const GitPathStatus = ({ branch, check, checking }: Props) => {
 const Message = ({
   branch,
   check,
+  extension,
 }: {
   branch: string;
   check: PathCheckModel;
+  extension: string;
 }) => {
   const creates = (
     <T
@@ -133,7 +144,7 @@ const Message = ({
       <T
         keyName="git_connect_path_no_language"
         defaultValue="The file name needs the language (e.g. {example})."
-        params={{ example: 'i18n/en.json' }}
+        params={{ example: `i18n/en.${extension}` }}
       />
     ),
     AMBIGUOUS: (
@@ -147,14 +158,14 @@ const Message = ({
       <T
         keyName="git_connect_path_needs_namespace"
         defaultValue="This project has more than one namespace. Enter a folder, or a file in a folder per namespace (e.g. {example})."
-        params={{ example: 'i18n/common/en.json' }}
+        params={{ example: `i18n/common/en.${extension}` }}
       />
     ),
     WRONG_EXTENSION: (
       <T
         keyName="git_connect_path_wrong_extension"
         defaultValue="The file needs the extension {extension}."
-        params={{ extension: '.json' }}
+        params={{ extension: `.${extension}` }}
       />
     ),
     INVALID: (
