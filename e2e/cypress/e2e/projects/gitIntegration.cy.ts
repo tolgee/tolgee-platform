@@ -240,6 +240,38 @@ describe('Git integration', () => {
     card.shouldHaveSchedule('HOURLY');
   });
 
+  it('commits to a branch without a pull request, after a first push by hand', () => {
+    stubGitBranches(['main']);
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .shouldHavePushMethod('PULL_REQUEST')
+      .pickPushMethod('COMMIT')
+      .shouldNotWarnAboutProtectedBranch()
+      .connect();
+    const card = view.repositoryCard('tolgee/web');
+    card.shouldHaveStatus('never').clickPush();
+    card.shouldHaveStatus('up-to-date').shouldLinkCommit();
+  });
+
+  it('warns about commits to a protected branch', () => {
+    stubGitBranches(['main'], ['main']);
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .pickPushMethod('COMMIT')
+      .shouldWarnAboutProtectedBranch();
+  });
+
+  it('switches a repository to commits in its settings', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().pickPushMethod('COMMIT').connect();
+    card.openEdit().shouldHavePushMethod('COMMIT');
+  });
+
   it('offers a filter of keys by their tags', () => {
     view.visit(projectId);
     view.repositoryCard('tolgee/app').openEdit().shouldOfferKeysFilter();
@@ -462,9 +494,12 @@ describe('Git integration, branches', () => {
 });
 
 /** The fake provider of the E2E backend has no list of branches. */
-function stubGitBranches(names: string[]) {
+function stubGitBranches(names: string[], protectedNames: string[] = []) {
   cy.intercept('GET', '**/git-integration/github/repositories/*/branches', {
-    body: names.map((name) => ({ name })),
+    body: names.map((name) => ({
+      name,
+      isProtected: protectedNames.includes(name),
+    })),
   });
 }
 
