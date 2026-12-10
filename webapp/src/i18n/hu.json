@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, other {{label} szó} }",
   "administration_plan_pricing_tooltip_title": "Csomag ára",
   "administration_plan_scheduled_at": "Ütemezve ekkor",
+  "administration_plans_filter_all_metric_types": "Összes metrikus típus",
+  "administration_plans_filter_show_archived": "Archiváltak megjelenítése",
   "administration_plan_word_tiers_custom_text": "Ez a csomag eltér a szervezet alapértelmezett beállításától.",
   "administration_plan_word_tiers_custom_title": "Egyedi szintek",
   "administration_plan_word_tiers_follow_template_text": "A szószintek és az MT-kreditek megegyeznek a szervezet alapértelmezett beállításával, így minden csomag egységes marad.",

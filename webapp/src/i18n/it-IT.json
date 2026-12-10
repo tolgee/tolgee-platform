@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} parola} other {{label} parole} }",
   "administration_plan_pricing_tooltip_title": "Prezzi del piano",
   "administration_plan_scheduled_at": "Programmato il",
+  "administration_plans_filter_all_metric_types": "Tutti i tipi di metrica",
+  "administration_plans_filter_show_archived": "Mostra archiviati",
   "administration_plan_word_tiers_custom_text": "Questo piano si discosterà dall'impostazione predefinita dell'organizzazione.",
   "administration_plan_word_tiers_custom_title": "Livelli personalizzati",
   "administration_plan_word_tiers_follow_template_text": "I livelli di parole e i crediti MT corrispondono all'impostazione predefinita dell'organizzazione, quindi ogni piano resta coerente.",

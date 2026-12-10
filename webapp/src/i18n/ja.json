@@ -482,6 +482,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, other {{label} 単語}}",
   "administration_plan_pricing_tooltip_title": "プラン料金",
   "administration_plan_scheduled_at": "予定時刻",
+  "administration_plans_filter_all_metric_types": "すべての計測方法",
+  "administration_plans_filter_show_archived": "アーカイブ済を表示",
   "administration_plan_word_tiers_custom_text": "このプランは組織のデフォルトとは異なります。",
   "administration_plan_word_tiers_custom_title": "カスタム tier",
   "administration_plan_word_tiers_follow_template_text": "Word tier と MT クレジットが組織のデフォルトと一致するため、すべてのプランが一貫性を保ちます。",

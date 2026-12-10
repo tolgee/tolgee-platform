@@ -482,6 +482,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} slovo} few {{label} slova} many {{label} slova} other {{label} slov}}",
   "administration_plan_pricing_tooltip_title": "Ceny plánu",
   "administration_plan_scheduled_at": "Naplánováno v",
+  "administration_plans_filter_all_metric_types": "Všechny typy metrik",
+  "administration_plans_filter_show_archived": "Zobrazit archivované",
   "administration_plan_word_tiers_custom_text": "Tento plán se bude lišit od výchozího nastavení organizace.",
   "administration_plan_word_tiers_custom_title": "Vlastní úrovně",
   "administration_plan_word_tiers_follow_template_text": "Úrovně slov a kredity MT odpovídají výchozímu nastavení organizace, takže všechny plány zůstávají konzistentní.",

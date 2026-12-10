@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} Wort} other {{label} Wörter}}",
   "administration_plan_pricing_tooltip_title": "Plan-Preise",
   "administration_plan_scheduled_at": "Geplant am",
+  "administration_plans_filter_all_metric_types": "Alle Metriktypen",
+  "administration_plans_filter_show_archived": "Archivierte anzeigen",
   "administration_plan_word_tiers_custom_text": "Dieser Plan wird vom Standard der Organisation abweichen.",
   "administration_plan_word_tiers_custom_title": "Benutzerdefinierte Stufen",
   "administration_plan_word_tiers_follow_template_text": "Wortstufen und MT-Credits entsprechen dem Standard der Organisation, sodass jeder Plan konsistent bleibt.",

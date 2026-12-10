@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, other {{label} ord} }",
   "administration_plan_pricing_tooltip_title": "Prisplan",
   "administration_plan_scheduled_at": "Planlagt kl.",
+  "administration_plans_filter_all_metric_types": "Alle metrisktyper",
+  "administration_plans_filter_show_archived": "Vis arkiverte",
   "administration_plan_word_tiers_custom_text": "Denne planen vil avvike fra organisasjonens standard.",
   "administration_plan_word_tiers_custom_title": "Egendefinerte nivåer",
   "administration_plan_word_tiers_follow_template_text": "Ordnivåer og MT-kreditter samsvarer med organisasjonens standard, slik at hver plan forblir konsistent.",

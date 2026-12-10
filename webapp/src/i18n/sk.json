@@ -79,6 +79,8 @@
   "administration_plan_pricing_size_keys_plural": "{count, plural, one {{label} kľúč} few {{label} kľúče} many {{label} kľúča} other {{label} kľúčov}}",
   "administration_plan_pricing_size_seats_plural": "{count, plural, one {{label} miesto} few {{label} miesta} many {{label} miesta} other {{label} miest}}",
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} slovo} few {{label} slová} many {{label} slova} other {{label} slov}}",
+  "administration_plans_filter_all_metric_types": "Všetky typy metrík",
+  "administration_plans_filter_show_archived": "Zobraziť archivované",
   "ai_menu_review": "AI kontrola",
   "ai_playground_preview_no_issues": "Neboli zistené žiadne problémy",
   "ai_playground_preview_score": "Skóre {score} / 100",

@@ -402,6 +402,8 @@
   "administration_plan_pricing_size_words": "{count} слів",
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} слово} many {{label} слів} other {{label} слова} }",
   "administration_plan_pricing_tooltip_title": "Ціна плану",
+  "administration_plans_filter_all_metric_types": "Усі типи метрик",
+  "administration_plans_filter_show_archived": "Показати архівовані",
   "administration_plan_word_tiers_custom_text": "Цей план відрізнятиметься від стандартного для організації.",
   "administration_plan_word_tiers_custom_title": "Нестандартні рівні",
   "administration_plan_word_tiers_follow_template_text": "Рівні слів і кредити МП відповідають стандартним значенням організації, тож усі плани залишаються узгодженими.",

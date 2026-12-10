@@ -482,6 +482,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} word} other {{label} words}}",
   "administration_plan_pricing_tooltip_title": "Plan pricing",
   "administration_plan_scheduled_at": "Scheduled at",
+  "administration_plans_filter_all_metric_types": "All metric types",
+  "administration_plans_filter_show_archived": "Show archived",
   "administration_plan_word_tiers_custom_text": "This plan will diverge from the organization default.",
   "administration_plan_word_tiers_custom_title": "Custom tiers",
   "administration_plan_word_tiers_follow_template_text": "Word tiers and MT credits match the organization default, so every plan stays consistent.",

@@ -482,6 +482,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} cuvânt} few {{label} cuvinte} other {{label} de cuvinte}}",
   "administration_plan_pricing_tooltip_title": "Prețul planului",
   "administration_plan_scheduled_at": "Programat la",
+  "administration_plans_filter_all_metric_types": "Toate tipurile de metrici",
+  "administration_plans_filter_show_archived": "Afișează arhivate",
   "administration_plan_word_tiers_custom_text": "Acest plan va diverge de la valoarea implicită a organizației.",
   "administration_plan_word_tiers_custom_title": "Niveluri personalizate",
   "administration_plan_word_tiers_follow_template_text": "Nivelurile de cuvinte și creditele MT corespund valorilor implicite ale organizației, astfel încât fiecare plan rămâne consecvent.",

@@ -401,6 +401,8 @@
   "administration_plan_pricing_size_words": "{count} słów",
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} słowo} many {{label} słów} other {{label} słowa} }",
   "administration_plan_pricing_tooltip_title": "Cennik planu",
+  "administration_plans_filter_all_metric_types": "Wszystkie typy metryk",
+  "administration_plans_filter_show_archived": "Pokaż zarchiwizowane",
   "administration_plan_word_tiers_custom_text": "Ten plan będzie odbiegał od domyślnych ustawień organizacji.",
   "administration_plan_word_tiers_custom_title": "Niestandardowe poziomy",
   "administration_plan_word_tiers_follow_template_text": "Poziomy słów i kredyty MT są zgodne z domyślnymi ustawieniami organizacji, dzięki czemu każdy plan pozostaje spójny.",

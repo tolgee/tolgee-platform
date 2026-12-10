@@ -1,3 +1,10 @@
+## [3.256.2](https://github.com/tolgee/tolgee-platform/compare/v3.256.1...v3.256.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* import metadata of existing keys only with keys.edit permission ([#4157](https://github.com/tolgee/tolgee-platform/issues/4157)) ([2bcc6ec](https://github.com/tolgee/tolgee-platform/commit/2bcc6eccc0737fb2f38e07cbc6ac0cd51f950c8f))
+
 ## [3.256.1](https://github.com/tolgee/tolgee-platform/compare/v3.256.0...v3.256.1) (2026-12-10)
 
 

@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, other {{label} 个单词} }",
   "administration_plan_pricing_tooltip_title": "计划定价",
   "administration_plan_scheduled_at": "计划于",
+  "administration_plans_filter_all_metric_types": "所有度量类型",
+  "administration_plans_filter_show_archived": "显示已归档",
   "administration_plan_word_tiers_custom_text": "此计划将与组织默认设置不同。",
   "administration_plan_word_tiers_custom_title": "自定义层级",
   "administration_plan_word_tiers_follow_template_text": "字数层级和 MT 额度与组织默认设置一致，因此每个计划都保持一致。",

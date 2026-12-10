@@ -481,6 +481,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} mot} other {{label} mots} }",
   "administration_plan_pricing_tooltip_title": "Tarification du plan",
   "administration_plan_scheduled_at": "Planifié à",
+  "administration_plans_filter_all_metric_types": "Tous les types de métrique",
+  "administration_plans_filter_show_archived": "Afficher les archivés",
   "administration_plan_word_tiers_custom_text": "Ce plan divergera du modèle par défaut de l'organisation.",
   "administration_plan_word_tiers_custom_title": "Paliers personnalisés",
   "administration_plan_word_tiers_follow_template_text": "Les paliers de mots et les crédits de TA correspondent à la valeur par défaut de l'organisation, afin que chaque plan reste cohérent.",

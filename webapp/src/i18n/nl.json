@@ -482,6 +482,8 @@
   "administration_plan_pricing_size_words_plural": "{count, plural, one {{label} woord} other {{label} woorden}}",
   "administration_plan_pricing_tooltip_title": "Abonnementsprijzen",
   "administration_plan_scheduled_at": "Gepland op",
+  "administration_plans_filter_all_metric_types": "Alle metrische typen",
+  "administration_plans_filter_show_archived": "Gearchiveerde weergeven",
   "administration_plan_word_tiers_custom_text": "Dit plan wijkt af van de organisatiestandaard.",
   "administration_plan_word_tiers_custom_title": "Aangepaste niveaus",
   "administration_plan_word_tiers_follow_template_text": "Woordniveaus en MT-credits komen overeen met de organisatiestandaard, zodat elk plan consistent blijft.",
