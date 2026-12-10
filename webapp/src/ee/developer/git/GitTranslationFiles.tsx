@@ -156,7 +156,7 @@ export const GitTranslationFiles = ({
   );
   useEffect(() => {
     const byPath = findGitFormatByPath(values.path);
-    if (byPath && byPath.id !== values.format) {
+    if (byPath && byPath.extension !== format.extension) {
       jsonFormat.current = values.format;
       setFieldValue('format', byPath.id);
     }
