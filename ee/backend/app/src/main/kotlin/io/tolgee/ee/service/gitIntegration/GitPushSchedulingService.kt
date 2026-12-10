@@ -8,6 +8,7 @@ import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import io.tolgee.service.branching.BranchService
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.data.domain.PageRequest
@@ -22,10 +23,24 @@ class GitPushSchedulingService(
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val currentDateProvider: CurrentDateProvider,
   private val entityManager: EntityManager,
+  private val branchService: BranchService,
 ) {
+  /**
+   * Translation data changed in the Tolgee branches with [branchIds], or in every branch when it
+   * is null. A null id stands for the default branch, which a change in a project without
+   * branching names that way.
+   */
   @Transactional
-  fun markChanged(projectId: Long) {
-    mark(branchMappingRepository.findAllByProjectId(projectId))
+  fun markChanged(
+    projectId: Long,
+    branchIds: Set<Long?>? = null,
+  ) {
+    val rows = branchMappingRepository.findAllLockedByProjectId(projectId)
+    if (branchIds == null) return rows.forEach { stamp(it) }
+    val isDefaultChanged = null in branchIds || branchService.getDefaultBranch(projectId)?.id in branchIds
+    rows
+      .filter { row -> row.branch?.let { it.id in branchIds } ?: isDefaultChanged }
+      .forEach { stamp(it) }
   }
 
   /** Changed settings wait for the next push the way a change in Tolgee does. */
@@ -49,13 +64,17 @@ class GitPushSchedulingService(
   }
 
   private fun mark(mappings: Collection<GitBranchMapping>) {
-    val now = currentDateProvider.date
     mappings.forEach { mapping ->
       lockFresh(mapping)
-      mapping.lastChangeAt = now
-      planWaiting(mapping)
-      branchMappingRepository.save(mapping)
+      stamp(mapping)
     }
+  }
+
+  /** The caller holds the row's lock. */
+  private fun stamp(mapping: GitBranchMapping) {
+    mapping.lastChangeAt = currentDateProvider.date
+    planWaiting(mapping)
+    branchMappingRepository.save(mapping)
   }
 
   fun findDueIds(limit: Int): List<Long> {

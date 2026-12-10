@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.request.GitBranchMappingRequest
+import io.tolgee.dtos.request.GitBranchMappingSettingsRequest
 import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
@@ -100,6 +102,62 @@ class GitRepositoryConnectionController(
     @PathVariable connectionId: Long,
   ) {
     connectionService.delete(projectHolder.project.id, connectionId)
+  }
+
+  @PostMapping("/{connectionId}/branches")
+  @Operation(
+    summary = "Add a Tolgee branch to a connected Git repository",
+    description = "The branch gets a pull request of its own. The default branch comes with the repository.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_EDIT)
+  @RequiresFeatures(Feature.GIT_INTEGRATION, Feature.BRANCHING)
+  fun addGitBranch(
+    @PathVariable connectionId: Long,
+    @Valid @RequestBody
+    dto: GitBranchMappingRequest,
+  ): GitBranchMappingModel {
+    val mapping = connectionService.addBranch(projectHolder.project.id, connectionId, dto)
+    return modelAssembler.toBranchModel(mapping)
+  }
+
+  @PutMapping("/{connectionId}/branches/{branchMappingId}")
+  @Operation(
+    summary = "Change the Git branch of a Tolgee branch",
+    description =
+      "The Tolgee branch starts again with the new Git branch, like one that was just added. " +
+        "The pull request to the old Git branch stays as it is. Not for the default branch.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_EDIT)
+  @RequiresFeatures(Feature.GIT_INTEGRATION, Feature.BRANCHING)
+  fun changeGitBranch(
+    @PathVariable connectionId: Long,
+    @PathVariable branchMappingId: Long,
+    @Valid @RequestBody
+    dto: GitBranchMappingSettingsRequest,
+  ): GitBranchMappingModel {
+    val projectId = projectHolder.project.id
+    return modelAssembler.toBranchModel(
+      connectionService.changeGitBranch(projectId, connectionId, branchMappingId, dto),
+    )
+  }
+
+  @DeleteMapping("/{connectionId}/branches/{branchMappingId}")
+  @Operation(
+    summary = "Stop pushing a Tolgee branch to a Git repository",
+    description = "An open pull request stays as it is. The default branch goes only with the repository.",
+  )
+  @RequiresProjectPermissions([Scope.GIT_MANAGE])
+  @AllowApiAccess
+  @RequestActivity(ActivityType.GIT_REPOSITORY_EDIT)
+  fun disconnectGitBranch(
+    @PathVariable connectionId: Long,
+    @PathVariable branchMappingId: Long,
+  ) {
+    connectionService.removeBranch(projectHolder.project.id, connectionId, branchMappingId)
   }
 
   @PostMapping("/{connectionId}/branches/{branchMappingId}/push")

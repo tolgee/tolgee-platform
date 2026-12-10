@@ -41,6 +41,7 @@ class GitRepositoryConnectionModelAssembler(
     return GitBranchMappingModel(
       id = entity.id,
       tolgeeBranchName = entity.branch?.name,
+      tolgeeBranchId = entity.branch?.id,
       gitBranch = entity.gitBranch,
       lastPushedAt = entity.lastPushedAt?.time,
       pullRequestNumber = entity.pullRequestNumber,
