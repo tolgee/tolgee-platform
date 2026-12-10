@@ -46,20 +46,25 @@ class CreateOrUpdateTranslationsFacade(
   }
 
   private fun create(dto: SetTranslationsWithKeyDto): SetTranslationsResponseModel {
-    securityService.checkProjectPermission(projectHolder.project.id, Scope.KEYS_EDIT)
+    securityService.checkProjectPermission(projectHolder.project.id, Scope.KEYS_CREATE)
     securityService.checkBranchModify(projectHolder.projectEntity, dto.branch)
+    val convertedToPlurals = dto.translations.convertToPluralIfAnyIsPlural()
+    val translationsToStore = convertedToPlurals?.convertedStrings ?: dto.translations
+    val nonEmptyTranslationTags = translationsToStore.filterValues { !it.isNullOrEmpty() }.keys
+    securityService.checkLanguageTranslatePermissionsByTag(
+      nonEmptyTranslationTags,
+      projectHolder.project.id,
+      keyId = null,
+    )
     activityHolder.activity = ActivityType.CREATE_KEY
     val key = keyService.create(projectHolder.projectEntity, dto.key, dto.namespace)
-    val convertedToPlurals = dto.translations.convertToPluralIfAnyIsPlural()
     if (convertedToPlurals != null) {
       key.isPlural = true
       key.pluralArgName = convertedToPlurals.argName
       keyService.save(key)
     }
 
-    val translations =
-      translationService
-        .setForKey(key, convertedToPlurals?.convertedStrings ?: dto.translations)
+    val translations = translationService.setForKey(key, translationsToStore)
     return getSetTranslationsResponse(key, translations)
   }
 

@@ -45,7 +45,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `forbid creating translation on protected branch without protected scope`() {
     expectForbidden {
@@ -53,7 +53,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY])
   @Test
   fun `allow creating translation on protected branch with protected scope`() {
     expectOk {
@@ -61,7 +61,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `allow creating translation on non-protected branch`() {
     expectOk {
