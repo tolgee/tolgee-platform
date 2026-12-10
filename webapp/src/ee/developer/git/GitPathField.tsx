@@ -10,6 +10,10 @@ import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 
+import {
+  GitRepositoryTarget,
+  gitRepositoryQuery,
+} from 'tg.ee.module/developer/git/gitConnect';
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 
 type SuggestionModel = components['schemas']['GitPathSuggestionModel'];
@@ -46,13 +50,13 @@ const StyledNote = styled('span')`
 `;
 
 type Props = {
-  repositoryId: number;
+  repository: GitRepositoryTarget;
   branch: string;
   /** False when the files of the repository could not be listed, so there is nothing to suggest. */
   suggest: boolean;
 };
 
-export const GitPathField = ({ repositoryId, branch, suggest }: Props) => {
+export const GitPathField = ({ repository, branch, suggest }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
   const { values, setFieldValue } = useFormikContext<{ path: string }>();
@@ -62,10 +66,10 @@ export const GitPathField = ({ repositoryId, branch, suggest }: Props) => {
   const keepOpen = useRef(false);
 
   const suggestionsLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-suggestions',
+    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/path-suggestions',
     method: 'get',
-    path: { projectId: project.id, repositoryId },
-    query: { branch, path: typed },
+    path: { projectId: project.id, repositoryId: repository.repositoryId },
+    query: { ...gitRepositoryQuery(repository), branch, path: typed },
     options: { enabled: suggest && open, keepPreviousData: true },
     fetchOptions: { disableAutoErrorHandle: true },
   });

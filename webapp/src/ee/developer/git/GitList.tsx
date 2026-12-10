@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { focusManager } from 'react-query';
 import { useHistory, useLocation } from 'react-router-dom';
-import { Alert, Box, Button, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { Plus } from '@untitled-ui/icons-react';
 
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
-import { useConfig, useEnabledFeatures } from 'tg.globalContext/helpers';
+import { useEnabledFeatures } from 'tg.globalContext/helpers';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useUrlSearch } from 'tg.hooks/useUrlSearch';
@@ -31,7 +31,6 @@ function hasOpenPullRequest(connection: ConnectionModel) {
 export const GitList = () => {
   const project = useProject();
   const { t } = useTranslate();
-  const config = useConfig();
   const features = useEnabledFeatures();
   const { satisfiesPermission } = useProjectPermissions();
   const history = useHistory();
@@ -48,7 +47,6 @@ export const GitList = () => {
     history.replace(location.pathname);
   }
 
-  const isConfigured = config.git.github.enabled;
   const isEnabled = features.isEnabled('GIT_INTEGRATION');
   const canManage = satisfiesPermission('git.manage');
   const canPush = satisfiesPermission('git.push');
@@ -66,7 +64,6 @@ export const GitList = () => {
     method: 'get',
     path: { projectId: project.id },
     options: {
-      enabled: isConfigured,
       refetchInterval: 30_000,
       noGlobalLoading: true,
       // The cards show what is stored first, then the provider is asked.
@@ -102,19 +99,6 @@ export const GitList = () => {
       );
     })
   );
-
-  if (!isConfigured) {
-    return (
-      <Box mt={6}>
-        <Alert severity="info" data-cy="git-not-configured">
-          {t(
-            'git_not_configured_message',
-            'Git integration is not set up on this server.'
-          )}
-        </Alert>
-      </Box>
-    );
-  }
 
   if (connectionsLoadable.isLoading) {
     return (
