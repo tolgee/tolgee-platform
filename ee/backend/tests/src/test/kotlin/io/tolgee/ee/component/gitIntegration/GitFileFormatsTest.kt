@@ -109,6 +109,8 @@ class GitFileFormatsTest {
     assertThat(GitFileFormats.isSupported(ExportFormat.FLUTTER_ARB)).isTrue()
     assertThat(GitFileFormats.isSupported(ExportFormat.ANDROID_XML)).isTrue()
     assertThat(GitFileFormats.isSupported(ExportFormat.APPLE_STRINGS_STRINGSDICT)).isTrue()
+    assertThat(GitFileFormats.isSupported(ExportFormat.APPLE_XCSTRINGS)).isTrue()
+    assertThat(GitFileFormats.byExtension("App/Localizable.xcstrings")).isEqualTo(ExportFormat.APPLE_XCSTRINGS)
     assertThat(GitFileFormats.isSupported(ExportFormat.PO)).isFalse()
     assertThat(GitFileFormats.byExtension("en.lproj/Localizable.stringsdict"))
       .isEqualTo(ExportFormat.APPLE_STRINGS_STRINGSDICT)
@@ -122,7 +124,7 @@ class GitFileFormatsTest {
   fun `the format of a file that is not JSON follows its extension`() {
     assertThat(GitFileFormats.byExtension("lib/l10n/app_en.arb")).isEqualTo(ExportFormat.FLUTTER_ARB)
     assertThat(GitFileFormats.byExtension("i18n/en.json")).isNull()
-    assertThat(GitFileFormats.extensions).containsExactly("json", "arb", "xml", "strings")
+    assertThat(GitFileFormats.extensions).containsExactly("json", "arb", "xml", "strings", "xcstrings")
   }
 
   private fun assertCounts(

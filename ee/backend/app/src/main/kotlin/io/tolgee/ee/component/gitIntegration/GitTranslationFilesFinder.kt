@@ -76,6 +76,17 @@ object GitTranslationFilesFinder {
   private const val APPLE_EXTENSION = AppleStringsGitFileFormat.STRINGS
   private const val APPLE_FOLDER_END = ".lproj"
   private const val APPLE_FILE = "Localizable"
+
+  /** One file of this kind holds every language, so its path names none. */
+  private const val CATALOG_EXTENSION = XcstringsGitFileFormat.EXTENSION
+
+  /**
+   * Where the namespace is the file name, the keys without a namespace go to the file the platform
+   * expects. The export would give them a file without a name.
+   */
+  private val DEFAULT_FILES =
+    mapOf(ANDROID_EXTENSION to ANDROID_FILE_START, APPLE_EXTENSION to APPLE_FILE, CATALOG_EXTENSION to APPLE_FILE)
+  private val NAMESPACE_AS_FILE = Regex("(^|/)" + Regex.escape(ExportFilePathPlaceholder.NAMESPACE.placeholder) + "\\.")
   private val EXTENSION = ExportFilePathPlaceholder.EXTENSION.placeholder
   private val LANGUAGE_SHAPE = Regex("[a-zA-Z]{2}([-_][a-zA-Z]{4})?([-_]([a-zA-Z]{2}|\\d{3}))?")
   private val ISO_LANGUAGES = Locale.getISOLanguages().toSet()
@@ -107,13 +118,14 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
     extension: String,
   ): GitPathReading {
-    val typed = path.trim().let { it.takeIf { extension != APPLE_EXTENSION } ?: it.removeSuffix("dict") }
+    val isPlurals = extension == APPLE_EXTENSION && path.trim().endsWith(".${AppleStringsGitFileFormat.STRINGSDICT}")
+    val typed = path.trim().let { it.takeIf { !isPlurals } ?: it.removeSuffix("dict") }
     if (typed.isEmpty()) return GitPathReading(null, GitPathProblem.EMPTY)
     if ('\\' in typed || typed.any { it.isISOControl() }) return GitPathReading(null, GitPathProblem.INVALID)
     val reading = toTemplate(typed, project, extension)
     val template = reading.template ?: return reading
     if (project.needsNamespace && NAMESPACE !in template) return GitPathReading(null, GitPathProblem.NEEDS_NAMESPACE)
-    if (!isValid(template)) return GitPathReading(null, GitPathProblem.INVALID)
+    if (!isValid(template, extension)) return GitPathReading(null, GitPathProblem.INVALID)
     return reading
   }
 
@@ -129,14 +141,28 @@ object GitTranslationFilesFinder {
         .map { it to read(it, project, extensionOf(it)) }
         .filter { (_, reading) -> reading.template != null && reading.language != null }
     val existing = files.toSet()
-    return readings
-      .groupBy { (_, reading) -> reading.template!! }
-      .filter { (template, found) -> isPlace(template, found.map { it.second.language!! }, project) }
-      .map { (template, found) ->
-        Candidate(template, found, expectedPaths(template, project, extensionOf(template)), existing, project)
-      }.sortedWith(PLACE_ORDER)
-      .take(MAX_PLACES)
-      .map { GitFilesPlace(it.template, it.files, it.example) }
+    val places =
+      readings
+        .groupBy { (_, reading) -> reading.template!! }
+        .filter { (template, found) -> isPlace(template, found.map { it.second.language!! }, project) }
+        .map { (template, found) ->
+          val extension = extensionOf(found.first().first)
+          Candidate(template, found, expectedPaths(template, project, extension), existing, project)
+        }.sortedWith(PLACE_ORDER)
+        .map { GitFilesPlace(it.template, it.files, it.example) }
+    return (catalogs(files, project, extensions) + places).take(MAX_PLACES)
+  }
+
+  private fun catalogs(
+    files: List<String>,
+    project: GitFilesProject,
+    extensions: Collection<String>,
+  ): List<GitFilesPlace> {
+    if (CATALOG_EXTENSION !in extensions || project.needsNamespace) return emptyList()
+    return files
+      .filter { extensionOf(it) == CATALOG_EXTENSION && !isLeftOut(it) }
+      .sorted()
+      .map { GitFilesPlace(it, listOf(it), it) }
   }
 
   fun extensionOf(path: String) = path.substringAfterLast('.')
@@ -148,7 +174,8 @@ object GitTranslationFilesFinder {
     extension: String,
   ): GitFilesCount {
     val existing = files.toSet()
-    val expected = expectedPaths(template, project, extension)
+    val all = expectedPaths(template, project, extension)
+    val expected = all.takeIf { extension != CATALOG_EXTENSION } ?: all.distinctBy { (_, path) -> path }
     val found = expected.filter { (_, path) -> path in existing }
     val example = found.firstOrNull()?.second ?: baseLanguagePath(template, project, extension)
     return GitFilesCount(
@@ -156,7 +183,12 @@ object GitTranslationFilesFinder {
       new = expected.size - found.size,
       examplePath = example,
       otherNameExample = otherNameExample(template, existing, project, extension, found.isEmpty()),
-      languages = found.map { it.first }.distinct(),
+      languages =
+        found
+          .map { it.first }
+          .distinct()
+          .takeIf { extension != CATALOG_EXTENSION }
+          .orEmpty(),
     )
   }
 
@@ -198,10 +230,12 @@ object GitTranslationFilesFinder {
   ): Map<String, String> {
     val provider = ExportFilePathProvider(template, extension)
     return namespacesOf(template, project)
-      .associate { namespace ->
-        provider.getFilePath(namespace, project.baseLanguageTag) to
-          pathFor(template, extension, namespace, project.baseLanguageTag, project)
+      .flatMap { namespace ->
+        project.languageTags.map { tag ->
+          provider.getFilePath(namespace, tag) to pathFor(template, extension, namespace, tag, project)
+        }
       }.filter { (exported, written) -> exported != written }
+      .toMap()
   }
 
   /** True for a file that can hold translations at all, so the list of a repository stays short. */
@@ -230,7 +264,9 @@ object GitTranslationFilesFinder {
     val ofLanguage =
       template.takeIf { languageTag != project.baseLanguageTag }
         ?: template.replace("$ANDROID_FOLDER/", "$ANDROID_BASE_FOLDER/")
-    return ExportFilePathProvider(ofLanguage, extension).getFilePath(namespace, languageTag)
+    val file = DEFAULT_FILES[extension].takeIf { namespace.isEmpty() }
+    val named = file?.let { ofLanguage.replace(NAMESPACE_AS_FILE, "$1$it.") } ?: ofLanguage
+    return ExportFilePathProvider(named, extension).getFilePath(namespace, languageTag)
   }
 
   /**
@@ -286,13 +322,14 @@ object GitTranslationFilesFinder {
       }
     return here
       .map { it to read(it, project, extension) }
-      .filter { (_, reading) -> reading.template != null && reading.language != null }
+      .filter { (_, reading) -> reading.template != null }
+      .filter { (_, reading) -> reading.language != null || extension == CATALOG_EXTENSION }
       .groupBy { (_, reading) -> reading.template!! }
       .map { (template, found) ->
         GitPathSuggestion(
           path = exampleOf(found, expectedPaths(template, project, extension).map { it.second }, project),
           folder = false,
-          languageCount = found.map { it.second.language }.distinct().size,
+          languageCount = found.mapNotNull { it.second.language }.distinct().size,
         )
       }.sortedBy { it.path }
   }
@@ -314,15 +351,17 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
     extension: String,
   ): GitPathReading {
-    if (hasPlaceholder(typed)) return GitPathReading(typed, null)
+    if (hasPlaceholder(typed)) return GitPathReading(ofBothAppleFiles(typed, extension), null)
     val segments = typed.trimEnd('/').split('/')
-    val isFolder = typed.endsWith('/') || '.' !in segments.last()
+    val isAppleFolder = extension == APPLE_EXTENSION && segments.last().endsWith(APPLE_FOLDER_END)
+    val isFolder = typed.endsWith('/') || '.' !in segments.last() || isAppleFolder
     if (isFolder) return folder(segments, project, extension)
     if (segments.last().substringAfterLast('.') !=
       extension
     ) {
       return GitPathReading(null, GitPathProblem.WRONG_EXTENSION)
     }
+    if (extension == CATALOG_EXTENSION) return GitPathReading(typed, null)
     val pieces = segments.mapIndexed { index, segment -> piecesOf(segment, isFile = index == segments.lastIndex) }
     val languages = languagesIn(pieces, project)
     if (languages.isEmpty()) return GitPathReading(null, GitPathProblem.NO_LANGUAGE)
@@ -355,6 +394,10 @@ object GitTranslationFilesFinder {
     val above = segments.dropLast(1).joinToString("") { "$it/" }
     if (extension == ANDROID_EXTENSION) return androidFolder(above, name, project)
     if (extension == APPLE_EXTENSION) return appleFolder(above, name, project)
+    if (extension == CATALOG_EXTENSION) {
+      val file = NAMESPACE.takeIf { project.needsNamespace } ?: APPLE_FILE
+      return GitPathReading("$above$name/$file.$CATALOG_EXTENSION", null)
+    }
     if (!isOfProject(name, project)) return withoutLanguage(above + name, project, extension)
     val language = above + placeholderOf(name)
     if (project.needsNamespace) return GitPathReading("$language/$NAMESPACE_FILE", null, normalize(name))
@@ -607,9 +650,13 @@ object GitTranslationFilesFinder {
    * The pattern decides where a push writes in the repository, so it must stay inside the folder
    * the person named and must give every language its own file.
    */
-  private fun isValid(template: String): Boolean {
+  private fun isValid(
+    template: String,
+    extension: String,
+  ): Boolean {
     val leavesItsFolder = template.startsWith("/") || '\\' in template || template.split('/').any { it == ".." }
-    return !leavesItsFolder && template.length <= MAX_PATH_LENGTH && LANGUAGE_PLACEHOLDERS.any { it in template }
+    val namesLanguage = extension == CATALOG_EXTENSION || LANGUAGE_PLACEHOLDERS.any { it in template }
+    return !leavesItsFolder && template.length <= MAX_PATH_LENGTH && namesLanguage
   }
 
   private class Candidate(
