@@ -117,6 +117,15 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
   });
 
+  it('offers the formats in the groups of the Export page', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .pickFormat('apple_xcstrings', 7)
+      .shouldHaveFormat('apple_xcstrings');
+  });
+
   it('connects Android resources by a typed path', () => {
     view.visit(projectId);
     view
