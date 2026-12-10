@@ -87,6 +87,11 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  shouldLinkCommit() {
+    this.root.findDcy('git-commit-link').should('be.visible');
+    return this;
+  }
+
   shouldHaveSchedule(schedule: string) {
     this.root
       .findDcyAdvanced({ value: 'git-schedule-badge', schedule })
