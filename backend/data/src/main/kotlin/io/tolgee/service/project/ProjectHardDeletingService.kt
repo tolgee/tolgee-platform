@@ -149,6 +149,13 @@ class ProjectHardDeletingService(
       entityManager.clear()
 
       bigMetaService.deleteAllByProjectId(projectId)
+      // Before the branches: a row of a repository can point at one.
+      entityManager
+        .createQuery(
+          "DELETE FROM GitBranchMapping m WHERE m.connection.id IN " +
+            "(SELECT c.id FROM GitRepositoryConnection c WHERE c.project.id = :projectId)",
+        ).setParameter("projectId", projectId)
+        .executeUpdate()
       branchService.deleteAllByProjectId(projectId)
       projectQaConfigRepository.deleteAllByProjectId(projectId)
       userPreferencesRepository.removeProjectStorage(projectId)
@@ -203,12 +210,6 @@ class ProjectHardDeletingService(
       entityManager
         .createQuery("DELETE FROM WebhookConfig w WHERE w.project.id = :projectId")
         .setParameter("projectId", projectId)
-        .executeUpdate()
-      entityManager
-        .createQuery(
-          "DELETE FROM GitBranchMapping m WHERE m.connection.id IN " +
-            "(SELECT c.id FROM GitRepositoryConnection c WHERE c.project.id = :projectId)",
-        ).setParameter("projectId", projectId)
         .executeUpdate()
       entityManager
         .createQuery("DELETE FROM GitRepositoryConnection c WHERE c.project.id = :projectId")
