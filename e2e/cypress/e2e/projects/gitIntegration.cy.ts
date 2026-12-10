@@ -136,6 +136,18 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
   });
 
+  it('connects Apple strings by a typed path', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .typePath('ios/App/en.lproj/Localizable.stringsdict')
+      .shouldHaveFormat('apple_strings')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
   it('starts connecting with the provider choice', () => {
     view.visit(projectId);
     const form = view
