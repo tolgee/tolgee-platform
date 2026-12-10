@@ -106,8 +106,7 @@ private fun <T> withNonNullErrorMessage(block: () -> T): T {
 
 private fun validationErrorMessage(e: Exception): String? {
   if (e !is ValidationException) return null
-  val errors = e.validationErrors.joinToString("; ") { "${it.message.code}${it.parameters.toList()}" }
-  return "ValidationException: $errors"
+  return e.validationErrors.joinToString("; ") { (listOf(it.message.code) + it.parameters).joinToString(" ") }
 }
 
 fun <T : Any> pagedResponse(

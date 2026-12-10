@@ -38,7 +38,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
       client,
       "create_language",
       mapOf("projectId" to data.projectId, "name" to "English 2", "tag" to "en"),
-      expectedError = "ValidationException",
+      expectedError = "language_tag_exists",
     )
   }
 

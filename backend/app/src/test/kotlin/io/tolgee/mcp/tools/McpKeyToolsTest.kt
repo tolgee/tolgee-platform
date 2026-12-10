@@ -92,7 +92,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
         "newName" to "ns.key",
         "newNamespace" to "ns",
       ),
-      expectedError = "ValidationException: namespace_cannot_be_used_when_feature_is_disabled",
+      expectedError = "namespace_cannot_be_used_when_feature_is_disabled",
     )
   }
 
@@ -492,13 +492,13 @@ class McpKeyToolsTest : AbstractMcpTest() {
       client,
       "create_keys",
       mapOf("projectId" to data.projectId, "keys" to listOf(mapOf("name" to "ns.key", "namespace" to "ns"))),
-      expectedError = "ValidationException",
+      expectedError = "namespace_cannot_be_used_when_feature_is_disabled",
     )
     assertToolFails(
       client,
       "create_keys",
       mapOf("projectId" to data.projectId, "namespace" to "ns", "keys" to listOf(mapOf("name" to "ns.key"))),
-      expectedError = "ValidationException",
+      expectedError = "namespace_cannot_be_used_when_feature_is_disabled",
     )
   }
 
