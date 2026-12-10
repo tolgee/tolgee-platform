@@ -12,6 +12,7 @@ import jakarta.persistence.MapsId
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import org.hibernate.annotations.Type
+import java.util.Date
 
 @Entity
 @Table(
@@ -45,4 +46,15 @@ class UserPreferences(
   @Type(JsonBinaryType::class)
   @Column(columnDefinition = "jsonb")
   var storageJson: Map<String, Any>? = mutableMapOf()
+
+  /** Hibernate must never write this column: native jsonb updates in UserPreferencesRepository own it. */
+  @Type(JsonBinaryType::class)
+  @Column(columnDefinition = "jsonb", insertable = false, updatable = false)
+  var projectStorageJson: Map<String, Any>? = null
+
+  @Column(name = "passkey_prompt_sign_in_skipped_at")
+  var passkeyPromptSignInSkippedAt: Date? = null
+
+  @Column(name = "passkey_prompt_step_up_skipped_at")
+  var passkeyPromptStepUpSkippedAt: Date? = null
 }

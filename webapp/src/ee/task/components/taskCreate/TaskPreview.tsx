@@ -6,10 +6,10 @@ import { components } from 'tg.service/apiSchema.generated';
 import { FlagImage } from '@tginternal/library/components/languages/FlagImage';
 import { useNumberFormatter } from 'tg.hooks/useLocale';
 import { User } from 'tg.component/UserAccount';
-import { AssigneeSearchSelect } from '../assigneeSelect/AssigneeSearchSelect';
 import { useTaskTypeTranslation } from 'tg.translationTools/useTaskTranslation';
+import { TaskType } from 'tg.service/apiSchemaTypes';
+import { AssigneeSearchSelect } from '../assigneeSelect/AssigneeSearchSelect';
 
-type TaskType = components['schemas']['TaskModel']['type'];
 type LanguageModel = components['schemas']['LanguageModel'];
 type KeysScopeView = components['schemas']['KeysScopeView'];
 
@@ -43,28 +43,28 @@ const StyledSmallCaption = styled('div')`
 `;
 
 type Props = {
-  type: TaskType;
   language: LanguageModel;
   assignees: User[];
   onUpdateAssignees: (users: User[]) => void;
   projectId: number;
   hideAssignees?: boolean;
   scope: KeysScopeView | undefined;
+  type: TaskType;
 };
 
 export const TaskPreview = ({
-  type,
   language,
   assignees,
   onUpdateAssignees,
   projectId,
   hideAssignees,
   scope,
+  type,
 }: Props) => {
   const { t } = useTranslate();
-  const formatNumber = useNumberFormatter();
   const theme = useTheme();
   const translateTaskType = useTaskTypeTranslation();
+  const formatNumber = useNumberFormatter();
 
   return (
     <StyledContainer
@@ -85,7 +85,13 @@ export const TaskPreview = ({
 
       <Box display="flex" gap="60px" justifyContent="center">
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_keys')}</StyledMetric>
+          <StyledMetric>
+            {t(
+              'create_task_preview_keys_plural',
+              '{count, plural, one {Key} other {Keys}}',
+              { count: scope?.keyCount ?? 0 }
+            )}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-keys">
             {scope ? (
               <Box display="flex" alignItems="center">
@@ -115,13 +121,25 @@ export const TaskPreview = ({
           </StyledMetric>
         </Box>
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_words')}</StyledMetric>
+          <StyledMetric>
+            {t(
+              'create_task_preview_words_plural',
+              '{count, plural, one {Word} other {Words}}',
+              { count: scope?.wordCount ?? 0 }
+            )}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-words">
             {scope ? formatNumber(scope.wordCount) : <Skeleton />}
           </StyledMetric>
         </Box>
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_characters')}</StyledMetric>
+          <StyledMetric>
+            {t(
+              'create_task_preview_characters_plural',
+              '{count, plural, one {Character} other {Characters}}',
+              { count: scope?.characterCount ?? 0 }
+            )}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-characters">
             {scope ? formatNumber(scope.characterCount) : <Skeleton />}
           </StyledMetric>

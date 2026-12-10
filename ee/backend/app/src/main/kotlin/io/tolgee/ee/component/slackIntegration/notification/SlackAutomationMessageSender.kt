@@ -48,6 +48,11 @@ class SlackAutomationMessageSender(
   ) {
     val context = createContext(slackConfig, data)
     if (context.isBigOperation) {
+      val isSubscribedToAnyModifiedLanguage =
+        context.modifiedLanguageTags.any { slackTranslationChangeMessageFactory.isSubscribedToChange(context, it) }
+      if (!isSubscribedToAnyModifiedLanguage) {
+        return
+      }
       logger.debug("Too many translations to send message, sending only one message")
       val messageDto = slackTooManyTranslationsMessageFactory.createMessageIfTooManyTranslations(context)
       sendRegularMessageWithSaving(messageDto, context)
@@ -102,25 +107,22 @@ class SlackAutomationMessageSender(
 
     val languagesToAdd = existingLanguages - newLanguages
 
-    val additionalAttachments: MutableList<Attachment> = mutableListOf()
-
-    languagesToAdd.forEach { lang ->
-      val authorContext = savedMsg.info.find { it.languageTag == lang }?.authorContext
-
-      val attachment = createAttachmentForLanguage(context, lang, message.keyId, authorContext)
-      attachment?.let {
-        additionalAttachments.add(it)
+    val messageLanguageAttachments = message.attachments.dropLast(1)
+    val savedOnlyLanguageAttachments =
+      languagesToAdd.mapNotNull { lang ->
+        val authorContext = savedMsg.info.find { it.languageTag == lang }?.authorContext
+        createAttachmentForLanguage(context, lang, message.keyId, authorContext)
       }
-    }
+    val buttonAttachment = message.attachments.last()
 
-    val updatedAttachments = additionalAttachments + message.attachments
+    val attachmentsByPriority = messageLanguageAttachments + savedOnlyLanguageAttachments + buttonAttachment
     val updatedLanguages = message.languageTags + languagesToAdd
     val authorContextMap = savedMsg.info.associate { it.languageTag to it.authorContext }
     val updatedMessageDto =
       message.copy(
         attachments =
           addAuthorContextToAttachments(
-            updatedAttachments.toMutableList(),
+            attachmentsByPriority.toMutableList(),
             authorContextMap,
             context.slackConfig,
           ),
@@ -190,7 +192,7 @@ class SlackAutomationMessageSender(
         if (messageDto.blocks.isNotEmpty()) {
           it.blocks(messageDto.blocks)
         }
-        it.attachments(sortSlackMessageAttachments(messageDto.attachments.toMutableList()))
+        it.attachments(prepareAttachments(messageDto))
       }
 
     if (result is SlackChannelMessagesOperations.ChatSuccess) {
@@ -204,12 +206,19 @@ class SlackAutomationMessageSender(
   ) {
     val result =
       slackOperations.sendMessage(context.slackToken, context.slackConfig.channelId, messageDto.blocks) {
-        it.attachments(sortSlackMessageAttachments(messageDto.attachments.toMutableList()))
+        it.attachments(prepareAttachments(messageDto))
       }
     if (result is SlackChannelMessagesOperations.ChatSuccess) {
       saveMessage(messageDto, result.response.ts, context.slackConfig)
     }
   }
+
+  private fun prepareAttachments(messageDto: SlackMessageDto): List<Attachment> =
+    sortAndLimitSlackMessageAttachments(
+      languageAttachmentsByPriority = messageDto.attachments.dropLast(1),
+      buttonAttachment = messageDto.attachments.last(),
+      createHiddenLanguagesAttachment = blocksProvider::getHiddenLanguagesAttachment,
+    )
 
   private fun createContext(
     slackConfig: SlackConfig,

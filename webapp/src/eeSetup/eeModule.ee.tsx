@@ -7,6 +7,7 @@ import { Link, Route, Switch, useRouteMatch } from 'react-router-dom';
 import { Badge, Box, MenuItem } from '@mui/material';
 
 import { billingModule } from 'tg.billing/billingModule';
+import { moduleErrorTranslator } from '../translationTools/moduleErrorTranslator';
 
 import { addUserMenuItems } from '../component/security/UserMenu/UserMenuItems';
 import { PublicOnlyRoute } from '../component/common/PublicOnlyRoute';
@@ -14,15 +15,15 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
-import { useUserTasks } from '../globalContext/useUserTasks';
-import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
-import { SlackApp } from '../ee/organizationApps/SlackApp';
 import {
   useConfig,
   useEnabledFeatures,
-  useIsAdminOrSupporter,
-  useIsBeingImpersonated,
-} from '../globalContext/helpers';
+  useIsEmailVerified,
+} from 'tg.globalContext/helpers';
+import { useQaChecksEnabled } from 'tg.ee.module/qa/hooks/useQaChecksEnabled';
+import { useUserTasks } from '../globalContext/useUserTasks';
+import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
+import { SlackApp } from '../ee/organizationApps/SlackApp';
 import { ProjectTasksView } from '../ee/task/views/projectTasks/ProjectTasksView';
 import { addOperations } from '../views/projects/translations/BatchOperations/operations';
 import { OperationTaskCreate } from '../ee/batchOperations/OperationTaskCreate';
@@ -66,6 +67,11 @@ export {
   getQaChecksFiltersLength,
   getQaChecksFiltersName,
 } from '../ee/qa/components/SubfilterQaChecks';
+export {
+  SubfilterTasks,
+  getTaskFiltersLength,
+  getTaskFiltersName,
+} from '../ee/task/components/SubfilterTasks';
 import { GlossaryRouter } from '../ee/glossary/views/GlossaryRouter';
 import { createAdder } from '../fixtures/pluginAdder';
 import { ProjectSettingsTab } from '../views/projects/project/ProjectSettingsView';
@@ -74,12 +80,14 @@ import { OperationUnassignTranslationLabel } from '../ee/batchOperations/Operati
 import { ProjectSettingsLabels } from '../ee/translationLabels/ProjectSettingsLabels';
 import { ProjectSettingsQa } from '../ee/qa/components/ProjectSettingsQa';
 import { OperationQaRecheck } from '../ee/qa/components/OperationQaRecheck';
+import { OperationAiReview } from 'tg.ee.module/aiReview/batch/OperationAiReview';
 import { BranchesView } from '../ee/branching/BranchesView';
 import { BranchMergePage } from '../ee/branching/BranchMergePage';
 import { Branch } from '../component/CustomIcons';
 import { QaCheck } from '../component/CustomIcons';
 
 export { ProjectSettingsTranslationMemory } from '../ee/translationMemory/components/projectSettings/ProjectSettingsTranslationMemory';
+export { SourceChangeSettings as ProjectSettingsSourceChange } from 'tg.ee.module/aiReview/settings/SourceChangeSettings';
 export { TaskReference } from '../ee/task/components/TaskReference';
 export { BranchReference } from '../ee/branching/components/BranchReference';
 export { TranslationTaskIndicator } from '../ee/task/components/TranslationTaskIndicator';
@@ -97,11 +105,27 @@ export { TaskInfoMessage } from '../ee/task/components/TaskInfoMessage';
 export { AiPrompt } from '../ee/llm/AiPrompt/AiPrompt';
 export { AiContextData } from '../ee/llm/AiContextData/AiContextData';
 export { AiPromptsList } from '../ee/llm/AiPromptsList/AiPromptsList';
+export { AiReviewRulesView } from 'tg.ee.module/aiReview/rules/AiReviewRulesView';
+export { useAiReviewFeatureEnabled } from 'tg.ee.module/aiReview/hooks/useAiReviewFeatureEnabled';
+export { useAiReviewActive } from 'tg.ee.module/aiReview/hooks/useAiReviewActive';
+export { AiReviewCellButton } from 'tg.ee.module/aiReview/translations/AiReviewCellButton';
+export { getAiReviewCellVisibility } from 'tg.ee.module/aiReview/translations/aiReviewVisibility';
+export {
+  SubfilterAiReview,
+  getAiReviewFiltersLength,
+  getAiReviewFiltersName,
+} from 'tg.ee.module/aiReview/translations/SubfilterAiReview';
+export { AiReviewPlaygroundResult } from 'tg.ee.module/aiReview/translations/AiReviewPlaygroundResult';
 
 export { GlobalLimitPopover } from '../ee/billing/limitPopover/GlobalLimitPopover';
 export { CriticalUsageCircle } from '../ee/billing/component/CriticalUsageCircle';
+export { usePlanLimitBanner } from '../ee/billing/component/PlanLimitBanner';
+export { usePastDueBanner } from '../ee/billing/component/PastDueBanner';
 export { TrialAnnouncement } from '../ee/billing/component/topBar/TrialAnnouncement';
 export { TrialChip } from '../ee/billing/component/topBar/TrialChip';
+export { OnboardingSurveyGate } from 'tg.billing/onboardingSurvey/OnboardingSurveyGate';
+
+moduleErrorTranslator.translate = billingModule.translateError;
 
 export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
@@ -184,7 +208,8 @@ export const routes = {
 
 export function useUserTaskCount() {
   const userInfo = useGlobalContext((context) => context.initialData.userInfo);
-  const loadable = useUserTasks({ enabled: !!userInfo });
+  const isEmailVerified = useIsEmailVerified();
+  const loadable = useUserTasks({ enabled: !!userInfo && isEmailVerified });
   return loadable.data?.page?.totalElements ?? 0;
 }
 
@@ -202,27 +227,24 @@ export const useAddBatchOperations = () => {
   const canAssignLabels = satisfiesPermission('translation-labels.assign');
   const taskFeature = isEnabled('TASKS');
   const labelFeature = isEnabled('TRANSLATION_LABELS');
-  const qaChecksFeature = isEnabled('QA_CHECKS');
   const orderTranslationsFeature = isEnabled('ORDER_TRANSLATION');
-  const qaChecksProjectFeature = qaChecksFeature && project.useQaChecks;
-  const isAdminOrSupporter = useIsAdminOrSupporter();
-  const isBeingImpersonated = useIsBeingImpersonated();
-  const hasPrivilegedAccess = isAdminOrSupporter || isBeingImpersonated;
+  const qaChecksEnabled = useQaChecksEnabled();
+  const aiReviewFeature = isEnabled('AI_REVIEW');
+  const canBatchMachine = satisfiesPermission('translations.batch-machine');
   const { t } = useTranslate();
 
   return addOperations([
     {
       items: [
         {
-          id: 'qa_recheck',
-          label: t('batch_operations_qa_recheck'),
-          divider: true,
-          enabled: canEditTranslations,
-          hidden: !qaChecksProjectFeature || !hasPrivilegedAccess,
-          component: OperationQaRecheck,
+          id: 'ai_review',
+          label: t('batch_operations_ai_review', 'AI review'),
+          enabled: canBatchMachine,
+          hidden: !aiReviewFeature || !project.useAiReview,
+          component: OperationAiReview,
         },
       ],
-      placement: { position: 'after', value: 'clear_translations' },
+      placement: { position: 'after', value: 'machine_translate' },
     },
     {
       items: [
@@ -256,6 +278,19 @@ export const useAddBatchOperations = () => {
           enabled: canEditTasks,
           hidden: !orderTranslationsFeature,
           component: OperationOrderTranslation,
+        },
+      ],
+      placement: { position: 'after', value: 'export_translations' },
+    },
+    {
+      items: [
+        {
+          id: 'qa_recheck',
+          label: t('batch_operations_rerun_qa_checks', 'Rerun QA checks'),
+          divider: true,
+          enabled: canEditTranslations,
+          hidden: !qaChecksEnabled,
+          component: OperationQaRecheck,
         },
       ],
       placement: { position: 'after', value: 'export_translations' },
@@ -359,6 +394,7 @@ export const useAddDeveloperViewItems = () => {
 
 export const useAddUserMenuItems = () => {
   const taskCount = useUserTaskCount();
+  const isEmailVerified = useIsEmailVerified();
   return addUserMenuItems(
     [
       {
@@ -383,8 +419,8 @@ export const useAddUserMenuItems = () => {
             </MenuItem>
           );
         },
-        enabled: true,
-        id: 'mu-tasks',
+        enabled: isEmailVerified,
+        id: 'my-tasks',
       },
     ],
     { position: 'start' }
@@ -447,6 +483,8 @@ export const useAddAdministrationMenuItems = () => {
 
 export const useAddProjectSettingsTabs = (projectId: number) => {
   const { t } = useTranslate();
+  const qaRouteMatch = useRouteMatch(LINKS.PROJECT_EDIT_QA.template);
+  const labelsRouteMatch = useRouteMatch(LINKS.PROJECT_EDIT_LABELS.template);
   const tabsAdder = createAdder<ProjectSettingsTab>({
     referencingProperty: 'value',
   });
@@ -464,7 +502,7 @@ export const useAddProjectSettingsTabs = (projectId: number) => {
           dataCy: 'project-settings-menu-qa',
           component: ProjectSettingsQa,
           enabled: true,
-          routeMatch: useRouteMatch(LINKS.PROJECT_EDIT_QA.template),
+          routeMatch: qaRouteMatch,
         },
       ],
       {
@@ -485,7 +523,7 @@ export const useAddProjectSettingsTabs = (projectId: number) => {
           dataCy: 'project-settings-menu-labels',
           component: ProjectSettingsLabels,
           enabled: true,
-          routeMatch: useRouteMatch(LINKS.PROJECT_EDIT_LABELS.template),
+          routeMatch: labelsRouteMatch,
         },
       ],
       {

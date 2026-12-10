@@ -3,6 +3,7 @@ import { TaskFinishedItem } from 'tg.component/layout/Notifications/TaskFinished
 import { TaskCanceledItem } from 'tg.component/layout/Notifications/TaskCanceledItem';
 import { MfaEnabledItem } from 'tg.component/layout/Notifications/MfaEnabledItem';
 import { MfaDisabledItem } from 'tg.component/layout/Notifications/MfaDisabledItem';
+import { PasskeyAddedItem } from 'tg.component/layout/Notifications/PasskeyAddedItem';
 import { PasswordChangedItem } from 'tg.component/layout/Notifications/PasswordChangedItem';
 import { components } from 'tg.service/apiSchema.generated';
 import { NotificationItemProps } from 'tg.component/layout/Notifications/NotificationItem';
@@ -19,5 +20,6 @@ export const notificationComponents: NotificationsComponentMap = {
   TASK_CANCELED: TaskCanceledItem,
   MFA_ENABLED: MfaEnabledItem,
   MFA_DISABLED: MfaDisabledItem,
+  PASSKEY_ADDED: PasskeyAddedItem,
   PASSWORD_CHANGED: PasswordChangedItem,
 };

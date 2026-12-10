@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { RefObject, useMemo, useState } from 'react';
 import ReactList from 'react-list';
+import { EditorView } from '@codemirror/view';
 import { TolgeeFormat } from '@tginternal/editor';
 
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -250,9 +251,9 @@ export const [
       setSidePanelOpen(true);
       editService.setEditValueString(value);
     },
-    async appendEditValueString(value: string) {
+    async insertEditValueAtCursor(value: string) {
       setSidePanelOpen(true);
-      editService.appendEditValueString(value);
+      editService.insertEditValueAtCursor(value);
     },
     setEditForce(edit: EditorProps | undefined) {
       return positionService.setPositionAndFocus(edit);
@@ -333,6 +334,12 @@ export const [
     },
     unregisterElement(element: KeyElement) {
       return viewRefs.unregisterElement(element);
+    },
+    setActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.setActiveEditor(editorRef);
+    },
+    clearActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.clearActiveEditor(editorRef);
     },
     focusElement(element: CellPosition) {
       return viewRefs.focusCell(element);

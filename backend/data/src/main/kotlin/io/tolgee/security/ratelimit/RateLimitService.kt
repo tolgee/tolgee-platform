@@ -16,10 +16,11 @@
 
 package io.tolgee.security.ratelimit
 
+import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.LockingProvider
 import io.tolgee.component.ResilientCacheAccessor
-import io.tolgee.configuration.tolgee.RateLimitProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Caches
 import io.tolgee.security.authentication.AuthenticationFacade
 import jakarta.servlet.http.HttpServletRequest
@@ -27,22 +28,29 @@ import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 
 @Service
 class RateLimitService(
   private val cacheManager: CacheManager,
   private val lockingProvider: LockingProvider,
   private val currentDateProvider: CurrentDateProvider,
-  private val rateLimitProperties: RateLimitProperties,
+  private val tolgeeProperties: TolgeeProperties,
   @Lazy
   private val authenticationFacade: AuthenticationFacade,
   private val resilientCacheAccessor: ResilientCacheAccessor,
+  private val metrics: Metrics,
 ) {
+  private val rateLimitProperties get() = tolgeeProperties.rateLimits
   private val cache: Cache by lazy {
     cacheManager.getCache(Caches.RATE_LIMITS)
       ?: throw RuntimeException("Could not initialize cache!")
   }
+
+  private val inFlightConsumers = ConcurrentHashMap<String, Int>()
 
   /**
    * Consumes a token from the provided rate limit policy.
@@ -70,26 +78,53 @@ class RateLimitService(
     if (policy == null) return
 
     val lockName = getLockName(policy)
-    lockingProvider.withLocking(lockName) {
-      val bucket = resilientCacheAccessor.get(cache, policy.bucketName, Bucket::class.java)
-      try {
-        val consumed = doConsumeBucket(policy, bucket)
+    val concurrent = inFlightConsumers.merge(lockName, 1, Int::plus)!!
+    try {
+      val maxConcurrent = rateLimitProperties.maxConcurrentPerBucket
+      if (maxConcurrent > 0 && concurrent > maxConcurrent) {
+        rejectWithoutConsuming(policy, "concurrency_cap")
+      }
+
+      lockingProvider.tryWithLocking(lockName, Duration.ofMillis(rateLimitProperties.lockWaitMs)) {
+        val bucket = resilientCacheAccessor.get(cache, policy.bucketName, Bucket::class.java)
         try {
-          if (!cond()) {
+          val consumed = doConsumeBucket(policy, bucket)
+          try {
+            if (!cond()) {
+              cache.put(policy.bucketName, consumed)
+            }
+          } catch (e: Exception) {
             cache.put(policy.bucketName, consumed)
+            throw e
           }
-        } catch (e: Exception) {
-          cache.put(policy.bucketName, consumed)
+        } catch (e: RateLimitedException) {
+          updateCacheWithStrike(policy.bucketName, bucket, e.strikeCount, e.lastStrikeAt)
+          throw e
+        } catch (e: RateLimitBlockedException) {
+          updateCacheWithStrike(policy.bucketName, bucket, e.strikeCount, e.lastStrikeAt)
           throw e
         }
-      } catch (e: RateLimitedException) {
-        updateCacheWithStrike(policy.bucketName, bucket, e.strikeCount, e.lastStrikeAt)
-        throw e
-      } catch (e: RateLimitBlockedException) {
-        updateCacheWithStrike(policy.bucketName, bucket, e.strikeCount, e.lastStrikeAt)
-        throw e
+      } ?: rejectWithoutConsuming(policy, "lock_timeout")
+    } finally {
+      inFlightConsumers.compute(lockName) { _, count ->
+        when {
+          count == null || count <= 1 -> null
+          else -> count - 1
+        }
       }
     }
+  }
+
+  /**
+   * Rejects a request due to bucket contention, without touching the bucket itself.
+   * No strike is recorded — the bucket cannot be read or written safely without holding the lock.
+   */
+  private fun rejectWithoutConsuming(
+    policy: RateLimitPolicy,
+    reason: String,
+  ): Nothing {
+    metrics.rateLimitConcurrencyRejectionsCounter(reason).increment()
+    throw RateLimitedException(rateLimitProperties.lockWaitMs, policy.global)
   }
 
   /**
@@ -190,6 +225,7 @@ class RateLimitService(
       (!isAuthentication && rateLimitProperties.endpointLimits)
   }
 
+  /** Does nothing for a caller without an account, guests included: only the per-IP buckets limit them. */
   fun checkPerUserRateLimit(
     bucketName: String,
     limit: Int,
@@ -211,6 +247,26 @@ class RateLimitService(
 
     consumeBucket(policy)
   }
+
+  /** Behind a proxy that hides client addresses, all callers without an account share one bucket. */
+  fun checkActivityRateLimit(bucketName: String) {
+    if (!shouldRateLimit(false)) return
+    val caller =
+      authenticationFacade.authenticatedUserOrNull?.let { "user.${it.id}" }
+        ?: currentRequestAddress()?.let { "ip.$it" }
+        ?: return
+    consumeBucket(
+      RateLimitPolicy(
+        "$bucketName::$caller",
+        rateLimitProperties.activityRequestLimit,
+        Duration.ofMillis(rateLimitProperties.activityRequestWindow),
+        false,
+      ),
+    )
+  }
+
+  private fun currentRequestAddress(): String? =
+    (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request?.remoteAddr
 
   /**
    * Consumes a token from a bucket according to the rate limit policy.

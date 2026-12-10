@@ -93,6 +93,7 @@ const PasswordResetSetView: FunctionComponent<
                   loading={passwordResetSet.isLoading}
                   fullWidth
                   sx={{ mt: 1 }}
+                  data-cy="reset-password-set-submit-button"
                 >
                   {t('reset_password_set_submit')}
                 </LoadingButton>
@@ -118,7 +119,12 @@ const PasswordResetSetView: FunctionComponent<
                 );
               }}
             >
-              <PasswordFieldWithValidation label={<NewPasswordLabel />} />
+              <PasswordFieldWithValidation
+                label={<NewPasswordLabel />}
+                inputProps={{
+                  'data-cy': 'reset-password-set-password-input',
+                }}
+              />
             </StandardForm>
           }
         />

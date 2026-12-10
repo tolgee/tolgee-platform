@@ -45,7 +45,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `forbid creating translation on protected branch without protected scope`() {
     expectForbidden {
@@ -53,7 +53,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY])
   @Test
   fun `allow creating translation on protected branch with protected scope`() {
     expectOk {
@@ -61,13 +61,33 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `allow creating translation on non-protected branch`() {
     expectOk {
       createOrUpdateTranslation("main-new-key", mainBranchName)
     }
   }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT, Scope.TRANSLATIONS_STATE_EDIT])
+  @Test
+  fun `forbid accepting a suggestion on protected branch without protected scope`() {
+    expectForbidden { acceptProtectedKeySuggestion() }
+  }
+
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.TRANSLATIONS_EDIT, Scope.TRANSLATIONS_STATE_EDIT, Scope.BRANCH_PROTECTED_MODIFY],
+  )
+  @Test
+  fun `allow accepting a suggestion on protected branch with protected scope`() {
+    expectOk { acceptProtectedKeySuggestion() }
+  }
+
+  private fun acceptProtectedKeySuggestion() =
+    performProjectAuthPut(
+      "languages/${testData.de.id}/key/${testData.protectedKey.id}/suggestion/" +
+        "${testData.protectedKeySuggestion.id}/accept",
+    )
 
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_STATE_EDIT])
   @Test

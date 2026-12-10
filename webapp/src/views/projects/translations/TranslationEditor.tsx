@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { EditorView } from 'codemirror';
 import { PluralEditor } from './translationVisual/PluralEditor';
 import { useTranslationCell } from './useTranslationCell';
 import { getEditorActions } from './cell/editorMainActions/getEditorActions';
 import { useProject } from 'tg.hooks/useProject';
+import { useTranslationsActions } from 'tg.views/projects/translations/context/TranslationsContext';
 
 type Props = {
   mode: 'placeholders' | 'syntax';
@@ -33,6 +35,12 @@ export const TranslationEditor = ({
   } = tools;
 
   const project = useProject();
+  const { setActiveEditor, clearActiveEditor } = useTranslationsActions();
+
+  useEffect(() => {
+    setActiveEditor(editorRef);
+    return () => clearActiveEditor(editorRef);
+  }, [editorRef]);
 
   const primaryAction = getEditorActions({
     onSave: handleSave,

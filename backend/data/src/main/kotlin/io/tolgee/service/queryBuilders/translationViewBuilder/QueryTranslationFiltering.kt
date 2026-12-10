@@ -1,6 +1,7 @@
 package io.tolgee.service.queryBuilders.translationViewBuilder
 
 import io.tolgee.dtos.cacheable.LanguageDto
+import io.tolgee.dtos.request.translation.AutoTranslatedBy
 import io.tolgee.dtos.request.translation.TranslationFilterByLabel
 import io.tolgee.dtos.request.translation.TranslationFilterByQaCheckType
 import io.tolgee.dtos.request.translation.TranslationFilterByState
@@ -11,6 +12,7 @@ import io.tolgee.model.TranslationSuggestion_
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.TranslationSuggestionState
+import io.tolgee.model.enums.aiReview.AiReviewScoreFilterMode
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueState
 import io.tolgee.model.key.Key_
@@ -57,6 +59,7 @@ class QueryTranslationFiltering(
   }
 
   private val stateFilterBuilder = StateFilterBuilder(queryBase, cb, isCountQuery)
+  private val aiReviewFilterBuilder = AiReviewFilterBuilder(this, queryBase, cb, isCountQuery)
 
   fun applyStateFilters() {
     val byStateMap = filterByStateMap ?: return
@@ -74,9 +77,18 @@ class QueryTranslationFiltering(
   fun applyAutoTranslatedFilter() {
     val langIds = languageIdsForTags(params.filterAutoTranslatedInLang) ?: return
     queryBase.translationConditions.add(
-      buildTranslationExists(langIds) { t -> cb.isTrue(t.get(Translation_.auto)) },
+      buildTranslationExists(langIds) { t ->
+        cb.and(cb.isTrue(t.get(Translation_.auto)), autoTranslatedByCondition(t))
+      },
     )
   }
+
+  private fun autoTranslatedByCondition(t: Root<Translation>): Predicate =
+    when (params.filterAutoTranslatedBy) {
+      null -> cb.conjunction()
+      AutoTranslatedBy.TRANSLATION_MEMORY -> cb.isNull(t.get(Translation_.mtProvider))
+      AutoTranslatedBy.MACHINE_TRANSLATION -> cb.isNotNull(t.get(Translation_.mtProvider))
+    }
 
   /** `filterUntranslatedInLang` — single-language `NOT EXISTS` of a non-empty row. */
   fun applyUntranslatedInLangFilter() {
@@ -105,13 +117,17 @@ class QueryTranslationFiltering(
   /** `filterHasCommentsInLang` — collapsed, over `TranslationComment`. */
   fun applyHasCommentsFilter() {
     val langIds = languageIdsForTags(params.filterHasCommentsInLang) ?: return
-    queryBase.translationConditions.add(buildCommentExists(langIds, unresolvedOnly = false))
+    queryBase.translationConditions.add(buildCommentExists(langIds))
   }
 
   /** `filterHasUnresolvedCommentsInLang` — collapsed, `state = NEEDS_RESOLUTION`. */
   fun applyHasUnresolvedCommentsFilter() {
     val langIds = languageIdsForTags(params.filterHasUnresolvedCommentsInLang) ?: return
-    queryBase.translationConditions.add(buildCommentExists(langIds, unresolvedOnly = true))
+    queryBase.translationConditions.add(
+      buildCommentExists(langIds) {
+        cb.equal(it.get(TranslationComment_.state), TranslationCommentState.NEEDS_RESOLUTION)
+      },
+    )
   }
 
   /** `filterHasSuggestionsInLang` — collapsed, over `TranslationSuggestion`, `state = ACTIVE`. */
@@ -183,6 +199,18 @@ class QueryTranslationFiltering(
     }
   }
 
+  fun applyAiReviewFilters(data: AiReviewFilterData) {
+    val outcomes = params.filterAiReviewStatus.orEmpty()
+    val scoreFilter = params.aiReviewScoreFilter
+    if (outcomes.isEmpty() && scoreFilter == null) return
+    val langIds = languageIdsForTags(params.filterAiReviewInLang)
+    // Tags that resolve to no view language drop the filter, like the other language filters.
+    if (langIds == null && !params.filterAiReviewInLang.isNullOrEmpty()) return
+    queryBase.translationConditions.add(
+      aiReviewFilterBuilder.build(outcomes, scoreFilter, langIds ?: queryBase.languages.map { it.id }, data),
+    )
+  }
+
   /**
    * `filterOutdatedLanguage` / `filterNotOutdatedLanguage` — each collapsed to one subquery.
    */
@@ -218,7 +246,7 @@ class QueryTranslationFiltering(
    * - [languageIds]: emitted as `= L` for a single id, `IN (…)` for many.
    * - [extraConditions]: any predicates specific to the filter (state, outdated, check type, …).
    */
-  private fun <E> buildExistsOrIn(
+  internal fun <E> buildExistsOrIn(
     entityClass: Class<E>,
     keyIdInSub: (Root<E>) -> Expression<Long>,
     languageIdInSub: (Root<E>) -> Path<Long>,
@@ -244,10 +272,10 @@ class QueryTranslationFiltering(
    * LIMIT the planner short-circuits after finding enough matches) or a non-correlated
    * `k.id IN (…)` (count query, one scan + hash join across all keys).
    */
-  private fun wrapExistsOrIn(subquery: Subquery<Long>): Predicate =
+  internal fun wrapExistsOrIn(subquery: Subquery<Long>): Predicate =
     if (isCountQuery) queryBase.root.get(Key_.id).`in`(subquery) else cb.exists(subquery)
 
-  private fun languagePredicate(
+  fun languagePredicate(
     langIdExpr: Path<Long>,
     languageIds: List<Long>,
   ): Predicate =
@@ -271,9 +299,9 @@ class QueryTranslationFiltering(
       extraConditions = { listOf(extra(it)) },
     )
 
-  private fun buildCommentExists(
+  fun buildCommentExists(
     languageIds: List<Long>,
-    unresolvedOnly: Boolean,
+    extra: (Root<TranslationComment>) -> Predicate = { cb.conjunction() },
   ): Predicate =
     buildExistsOrIn(
       TranslationComment::class.java,
@@ -282,13 +310,7 @@ class QueryTranslationFiltering(
         it.get(TranslationComment_.translation).get(Translation_.language).get(Language_.id)
       },
       languageIds = languageIds,
-      extraConditions = { tc ->
-        if (unresolvedOnly) {
-          listOf(cb.equal(tc.get(TranslationComment_.state), TranslationCommentState.NEEDS_RESOLUTION))
-        } else {
-          emptyList()
-        }
-      },
+      extraConditions = { listOf(extra(it)) },
     )
 
   private fun buildActiveSuggestionExists(languageIds: List<Long>): Predicate =
@@ -366,7 +388,7 @@ class QueryTranslationFiltering(
 
   private fun languageByTag(tag: String): LanguageDto? = queryBase.languages.find { it.tag == tag }
 
-  private fun languageIdsForTags(tags: List<String>?): List<Long>? {
+  fun languageIdsForTags(tags: List<String>?): List<Long>? {
     if (tags.isNullOrEmpty()) return null
     val ids = tags.mapNotNull { tag -> languageByTag(tag)?.id }
     return ids.takeIf { it.isNotEmpty() }
@@ -406,3 +428,6 @@ class QueryTranslationFiltering(
     }
   }
 }
+
+internal val TranslationFilters.aiReviewScoreFilter: Pair<AiReviewScoreFilterMode, Int>?
+  get() = filterAiReviewScoreMode?.let { mode -> filterAiReviewScore?.let { score -> mode to score } }

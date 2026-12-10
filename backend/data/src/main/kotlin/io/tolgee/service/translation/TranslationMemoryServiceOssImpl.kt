@@ -19,8 +19,8 @@ class TranslationMemoryServiceOssImpl(
 ) : AbstractTranslationMemoryService(entityManager, translationMemoryManagementService) {
   /**
    * Virtual rows only — computed from the project's translations for every PROJECT-type TM in
-   * `:tmIds`. Driven by a trigram-filtered subquery on `translation` so the planner is forced to
-   * use `translation_lang_text_gist_trgm` (language_id, text) before any other join. Joining
+   * `:tmIds`. Driven by a trigram-filtered subquery on `translation` so that, for short texts, the
+   * planner uses `translation_lang_text_gist_trgm` (language_id, text) before any other join. Joining
    * `key` and target translations off that small candidate set keeps the cost proportional to the
    * number of matched rows, not to the project's total key count.
    *
@@ -28,7 +28,8 @@ class TranslationMemoryServiceOssImpl(
    * so similarity collapses to raw similarity; the EE override re-introduces the penalty case for
    * shared TMs.
    */
-  override val baseSelect: String = """
+  override fun baseSelect(baseTextMatch: String): String =
+    """
     select re.target_text as targetTranslationText,
            re.source_text as baseTranslationText,
            re.key_name as keyName,
@@ -38,7 +39,8 @@ class TranslationMemoryServiceOssImpl(
            similarity(re.source_text, :baseTranslationText) as similarity,
            tm.name as translationMemoryName,
            tmp.priority as assignmentPriority,
-           re.updated_at as updatedAt
+           re.updated_at as updatedAt,
+           re.reviewed as reviewed
     from (
       select
         target_t.text as target_text,
@@ -50,7 +52,8 @@ class TranslationMemoryServiceOssImpl(
         k.id as key_id,
         k.is_plural as any_key_is_plural,
         (cast(:keyId as bigint) is not null and k.id = :keyId) as includes_current_key,
-        target_t.updated_at as updated_at
+        target_t.updated_at as updated_at,
+        target_t.state = 2 as reviewed
       from (
         select base_t.key_id, base_t.text, base_t.language_id
         from translation base_t
@@ -58,7 +61,7 @@ class TranslationMemoryServiceOssImpl(
               (select p.base_language_id from project p where p.id = :projectId)
           and base_t.text <> ''
           and base_t.text is not null
-          and base_t.text % :baseTranslationText
+          and $baseTextMatch
       ) base_match
       join key k on k.id = base_match.key_id and k.project_id = :projectId
       left join namespace ns on ns.id = k.namespace_id

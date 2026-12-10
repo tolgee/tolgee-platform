@@ -27,11 +27,10 @@ abstract class AbstractTranslationMemoryService(
    * SQL fragment producing the raw `(targetTranslationText, baseTranslationText, …)` rows the
    * deduper consumes. Implementations differ in whether they include stored TM entries.
    */
-  protected abstract val baseSelect: String
+  protected abstract fun baseSelect(baseTextMatch: String): String
 
-  protected val dedupedBaseSelect: String
-    get() =
-      """
+  private fun dedupedBaseSelect(baseTranslationText: String): String =
+    """
       select distinct on (baseTranslationText, targetTranslationText)
              targetTranslationText,
              baseTranslationText,
@@ -42,11 +41,14 @@ abstract class AbstractTranslationMemoryService(
              similarity,
              translationMemoryName,
              assignmentPriority,
-             updatedAt
-      from ($baseSelect) raw
-      order by baseTranslationText, targetTranslationText,
-               similarity desc, assignmentPriority asc
+             updatedAt,
+             reviewed
+      from (${baseSelect(baseTextMatch(baseTranslationText))}) raw
+      order by baseTranslationText, targetTranslationText, $tiebreak
       """
+
+  private val tiebreak =
+    "similarity desc, assignmentPriority asc, reviewed desc, updatedAt desc, baseTranslationText, targetTranslationText"
 
   @Transactional
   override fun getSuggestions(
@@ -90,10 +92,10 @@ abstract class AbstractTranslationMemoryService(
       suggestionsQuery(
         sql =
           """
-          with deduped as ($dedupedBaseSelect)
+          with deduped as (${dedupedBaseSelect(baseTranslationText)})
           select deduped.*, count(*) over()
           from deduped
-          order by deduped.similarity desc, deduped.assignmentPriority asc
+          order by $tiebreak
           """.trimIndent(),
         baseTranslationText = baseTranslationText,
         isPlural = isPlural,
@@ -105,10 +107,9 @@ abstract class AbstractTranslationMemoryService(
         .setFirstResult(pageable.offset.toInt())
         .resultList
 
-    // count(*) over() trails the deduped projection; deduped has 10 columns
-    // (indexes 0..9), so the window count is at index 10. PG returns it as bigint —
-    // JDBC may surface Long or BigInteger depending on driver, so go through Number.
-    val count = ((resultList.firstOrNull() as Array<*>?)?.get(10) as Number?)?.toLong() ?: 0L
+    // count(*) over() is the last column; PG returns it as bigint, which JDBC may surface
+    // as Long or BigInteger depending on driver, so go through Number.
+    val count = ((resultList.firstOrNull() as Array<*>?)?.last() as Number?)?.toLong() ?: 0L
     return PageImpl(resultList.map { mapRow(it as Array<*>) }, pageable, count)
   }
 
@@ -144,8 +145,8 @@ abstract class AbstractTranslationMemoryService(
       suggestionsQuery(
         sql =
           """
-          select * from ($dedupedBaseSelect) deduped
-          order by deduped.similarity desc, deduped.assignmentPriority asc
+          select * from (${dedupedBaseSelect(baseTranslationText)}) deduped
+          order by $tiebreak
           """.trimIndent(),
         baseTranslationText = baseTranslationText,
         isPlural = isPlural,
@@ -160,6 +161,24 @@ abstract class AbstractTranslationMemoryService(
 
   private fun setSimilarityThreshold() {
     entityManager.createNativeQuery("set local pg_trgm.similarity_threshold to 0.5").executeUpdate()
+  }
+
+  /**
+   * At the 0.5 threshold a row needs at least half of the searched text's trigrams, and a text has
+   * at most `length + 1` of them once lowercased (pg_trgm lowercases, which can lengthen a text
+   * under ICU collations), so shorter rows are skipped without computing similarity.
+   *
+   * It has to be a `case`: Postgres orders plain `and` conditions by estimated cost and would run
+   * `%` first. The `case` hides `%` from `translation_lang_text_gist_trgm`, so short texts, where
+   * the length check prunes little, keep the indexable form.
+   */
+  private fun baseTextMatch(baseTranslationText: String): String {
+    if (baseTranslationText.length < LENGTH_GUARD_MIN_SOURCE_LENGTH) return "base_t.text % :baseTranslationText"
+    return """
+      case when length(lower(base_t.text)) >= (select array_length(show_trgm(:baseTranslationText), 1)) / 2 - 1
+           then base_t.text % :baseTranslationText
+           else false end
+    """
   }
 
   private fun suggestionsQuery(
@@ -193,4 +212,8 @@ abstract class AbstractTranslationMemoryService(
       // index 8 is assignmentPriority (kept for ordering only — not exposed)
       updatedAt = (row[9] as LocalDateTime?)?.let { Date.from(it.atZone(ZoneId.systemDefault()).toInstant()) },
     )
+
+  companion object {
+    private const val LENGTH_GUARD_MIN_SOURCE_LENGTH = 100
+  }
 }

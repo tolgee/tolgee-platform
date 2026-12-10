@@ -6,6 +6,7 @@ import {
 import { publicProjectsData } from '../../common/apiCalls/testData/testData';
 import {
   assertSwitchedToOrganization,
+  continueToProjectDashboard,
   gcy,
   gcyAdvanced,
   openPublicProject,
@@ -49,8 +50,7 @@ describe('Org-less community user', () => {
       value: 'dashboard-projects-list-item',
       name: 'Community Alpha',
     }).click();
-    cy.url().should('match', /\/projects\/[0-9]+/);
-    waitForGlobalLoading();
+    continueToProjectDashboard();
 
     assertSwitchedToOrganization('publicProjectsUser');
   });
@@ -66,6 +66,15 @@ describe('Org-less community user', () => {
     cy.visit(`${HOST}/projects/add`);
     waitForGlobalLoading();
     cy.url().should('include', '/community-projects');
+  });
+
+  ['/billing', '/preferred-organization'].forEach((route) => {
+    it(`sends the ${route} shortcut to the community projects`, () => {
+      cy.visit(`${HOST}${route}`);
+      waitForGlobalLoading();
+      cy.url().should('include', '/community-projects');
+      gcy('community-projects-view').should('be.visible');
+    });
   });
 
   it('offers a way back to the community projects after adopting', () => {

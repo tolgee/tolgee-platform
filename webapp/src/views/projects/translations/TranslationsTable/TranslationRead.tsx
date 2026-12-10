@@ -4,11 +4,17 @@ import { styled } from '@mui/material';
 import { useTranslationCell } from '../useTranslationCell';
 import { TranslationVisual } from '../translationVisual/TranslationVisual';
 import { ControlsTranslation } from '../cell/ControlsTranslation';
+import { CopyVariantButton } from 'tg.views/projects/translations/cell/CopyVariantButton';
+import { useTolgeeFormat } from 'tg.views/projects/translations/translationVisual/useTolgeeFormat';
 import { TranslationFlags } from '../cell/TranslationFlags';
 import { AiPlaygroundPreview } from '../translationVisual/AiPlaygroundPreview';
 import { TranslationLabels } from 'tg.views/projects/translations/TranslationsList/TranslationLabels';
 import { SuggestionsFirst } from '../Suggestions/SuggestionsFirst';
-import { useQaChecksEnabled, useQaDisabledLanguageIds } from 'tg.ee';
+import {
+  AiReviewPlaygroundResult,
+  useQaChecksEnabled,
+  useQaDisabledLanguageIds,
+} from 'tg.ee';
 import { getFirstPluralVariantWithQaIssues } from 'tg.fixtures/qaUtils';
 
 const StyledContainer = styled('div')`
@@ -83,6 +89,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
     aiPlaygroundEnabled,
     aiPlaygroundData,
     cellClickable,
+    controlsEnabled,
     addLabel,
     removeLabel,
   } = tools;
@@ -91,6 +98,11 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
   const qaDisabledLanguageIds = useQaDisabledLanguageIds();
   const languageQaEnabled =
     qaChecksEnabled && !qaDisabledLanguageIds.has(language.id);
+
+  const controlsShown = !aiPlaygroundEnabled;
+  const hasPluralForms = Boolean(
+    useTolgeeFormat(translation?.text, keyData.keyIsPlural).parameter
+  );
 
   const toggleEdit = () => (isEditing ? handleClose() : handleOpen());
 
@@ -117,6 +129,12 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
           isPlural={keyData.keyIsPlural}
           qaIssues={languageQaEnabled ? translation?.qaIssues : undefined}
           translationId={translation?.id}
+          variantAction={
+            controlsShown
+              ? (variantProps) =>
+                  active && <CopyVariantButton {...variantProps} />
+              : undefined
+          }
         />
         {Boolean(translation?.totalSuggestionCount) && (
           <SuggestionsFirst
@@ -128,12 +146,22 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
           />
         )}
         {aiPlaygroundData && (
-          <AiPlaygroundPreview
-            translation={aiPlaygroundData.translation}
-            tooltip={aiPlaygroundData.contextDescription}
-            isPlural={keyData.keyIsPlural}
-            locale={language.tag}
-          />
+          <AiPlaygroundPreview tooltip={aiPlaygroundData.contextDescription}>
+            {aiPlaygroundData.score != null ? (
+              <AiReviewPlaygroundResult
+                score={aiPlaygroundData.score}
+                issues={aiPlaygroundData.issues}
+              />
+            ) : (
+              <TranslationVisual
+                text={aiPlaygroundData.translation}
+                isPlural={keyData.keyIsPlural}
+                locale={language.tag}
+                maxLines={3}
+                extraPadding={false}
+              />
+            )}
+          </AiPlaygroundPreview>
         )}
       </StyledTranslation>
       <TranslationFlags
@@ -147,7 +175,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
         onSelect={(label) => addLabel(label.id)}
         onDelete={(labelId) => removeLabel(labelId)}
       />
-      {!aiPlaygroundEnabled && (
+      {controlsShown && (
         <ControlsTranslation
           onEdit={() => handleOpen()}
           onComments={() => handleOpen('comments')}
@@ -166,9 +194,12 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
           unresolvedCommentCount={translation?.unresolvedCommentCount}
           qaIssueCount={translation?.qaIssueCount}
           qaChecksStale={translation?.qaChecksStale}
+          aiReview={translation?.aiReview}
+          translationId={translation?.id}
           stateChangeEnabled={canChangeState}
-          editEnabled={cellClickable}
+          editEnabled={controlsEnabled}
           state={state}
+          copyableText={hasPluralForms ? undefined : translation?.text}
           onStateChange={handleStateChange}
           active={active}
           lastFocusable={lastFocusable}

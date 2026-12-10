@@ -10,6 +10,7 @@ import io.tolgee.model.branching.Branch
 import io.tolgee.model.views.projectStats.ProjectLanguageStatsResultView
 import io.tolgee.repository.LanguageStatsRepository
 import io.tolgee.repository.TranslationRepository
+import io.tolgee.repository.branching.BranchRepositoryOss
 import io.tolgee.repository.qa.LanguageQaConfigRepository
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.qa.TranslationQaIssueService
@@ -22,6 +23,7 @@ import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
+import java.util.concurrent.ConcurrentHashMap
 
 @Transactional
 @Service
@@ -37,12 +39,59 @@ class LanguageStatsService(
   private val translationQaIssueService: TranslationQaIssueService,
   private val projectFeatureGuard: ProjectFeatureGuard,
   private val languageQaConfigRepository: LanguageQaConfigRepository,
+  private val branchRepository: BranchRepositoryOss,
 ) : Logging {
+  private val waitingRefreshes: MutableSet<Pair<Long, Long?>> = ConcurrentHashMap.newKeySet()
+
+  private val skippedRefreshes: MutableSet<Pair<Long, Long?>> = ConcurrentHashMap.newKeySet()
+
+  /**
+   * Skips the refresh when another one for the same project and branch is still waiting for the lock: that one
+   * opens its transaction only after this caller's changes were committed, so it already covers them. When that
+   * one fails, it refreshes once more for the callers it skipped.
+   */
+  fun refreshLanguageStatsCoalesced(
+    projectId: Long,
+    branchId: Long? = null,
+  ) {
+    val refreshKey = projectId to branchId
+    if (!waitingRefreshes.add(refreshKey)) {
+      skippedRefreshes.add(refreshKey)
+      return
+    }
+    var lockAcquired = false
+    var skippedCallers = false
+    try {
+      refreshLanguageStatsUnderLock(projectId, branchId) {
+        lockAcquired = true
+        waitingRefreshes.remove(refreshKey)
+        skippedCallers = skippedRefreshes.remove(refreshKey)
+      }
+    } catch (e: Exception) {
+      if (!lockAcquired) skippedCallers = skippedRefreshes.remove(refreshKey)
+      if (!skippedCallers) throw e
+      refreshLanguageStats(projectId, branchId)
+    } finally {
+      if (!lockAcquired) {
+        waitingRefreshes.remove(refreshKey)
+      }
+    }
+  }
+
   fun refreshLanguageStats(
     projectId: Long,
     branchId: Long? = null,
   ) {
+    refreshLanguageStatsUnderLock(projectId, branchId) {}
+  }
+
+  private fun refreshLanguageStatsUnderLock(
+    projectId: Long,
+    branchId: Long?,
+    onLockAcquired: () -> Unit,
+  ) {
     lockingProvider.withLocking("refresh-lang-stats-$projectId-${branchId ?: "default"}") {
+      onLockAcquired()
       executeInNewRepeatableTransaction(platformTransactionManager) tx@{
         val languages = languageService.findAll(projectId)
         val allRawLanguageStats = getLanguageStatsRaw(projectId, branchId)
@@ -101,6 +150,7 @@ class LanguageStatsService(
                 translatedPercentage = rawLanguageStats.translatedWords.toDouble() / baseWords * 100
                 reviewedKeys = rawLanguageStats.reviewedKeys
                 reviewedWords = rawLanguageStats.reviewedWords
+                hostedWords = rawLanguageStats.hostedWords
                 reviewedPercentage = rawLanguageStats.reviewedWords.toDouble() / baseWords * 100
                 untranslatedKeys = projectStats.keyCount - translatedOrReviewedKeys
                 this.untranslatedWords = baseWords - translatedOrReviewedWords
@@ -171,14 +221,15 @@ class LanguageStatsService(
     expectedLangs: Set<Long>,
     branchId: Long? = null,
   ): List<LanguageStatsDto> {
-    val data = getLanguageStats(projectId, branchId)
+    val resolvedBranchId = branchId ?: branchRepository.findDefaultByProjectId(projectId)?.id
+    val data = getLanguageStats(projectId, resolvedBranchId)
     val missingStats = expectedLangs.minus(data.map { it.languageId }.toSet())
-    if (missingStats.isEmpty()) {
+    if (missingStats.isEmpty() && data.none { it.hostedWords == null }) {
       return data
     }
 
-    refreshLanguageStats(projectId, branchId)
-    return languageStatsRepository.getDtosByProjectIdAndBranchId(projectId, branchId)
+    refreshLanguageStats(projectId, resolvedBranchId)
+    return languageStatsRepository.getDtosByProjectIdAndBranchId(projectId, resolvedBranchId)
   }
 
   private fun getLanguageStatsRaw(

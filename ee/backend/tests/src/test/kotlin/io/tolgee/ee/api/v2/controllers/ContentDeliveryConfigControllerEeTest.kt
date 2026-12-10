@@ -188,7 +188,7 @@ class ContentDeliveryConfigControllerEeTest : ProjectAuthControllerTest("/v2/pro
   fun `lists content delivery configs`() {
     performProjectAuthGet("content-delivery-configs").andIsOk.andAssertThatJson {
       node("_embedded.contentDeliveryConfigs") {
-        isArray.hasSize(5)
+        isArray.hasSize(7)
       }
     }
   }
@@ -341,7 +341,7 @@ class ContentDeliveryConfigControllerEeTest : ProjectAuthControllerTest("/v2/pro
     val mockedFileStorage = mock<S3FileStorage>()
     doAnswer {
       mockedFileStorage
-    }.whenever(s3FileStorageFactory).create(any())
+    }.whenever(s3FileStorageFactory).createSsrfSafe(any(), any())
     return mockedFileStorage
   }
 
