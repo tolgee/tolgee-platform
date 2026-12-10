@@ -30,32 +30,58 @@ interface GitFileFormatInterface {
     exported: String,
     reference: String,
   ): String?
+
+  /**
+   * Another file that holds texts of the same language as the file at [path]. A key the export
+   * writes to one of the two leaves the other.
+   */
+  fun companionOf(path: String): String? = null
+
+  /** [content] without the entries whose key [companion] has. */
+  fun withoutKeysOf(
+    content: String,
+    companion: String,
+  ): String = content
 }
 
 object GitFileFormats {
   private val JSON_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   private val ANDROID_FORMATS = setOf(ExportFormat.ANDROID_XML, ExportFormat.COMPOSE_XML)
+  private val OTHER_FORMATS = setOf(ExportFormat.FLUTTER_ARB, ExportFormat.APPLE_STRINGS_STRINGSDICT)
   private const val COMPOSE_FOLDER = "composeResources"
 
   /** The extensions of the files that are looked at in a repository. */
   val extensions: List<String> =
-    listOf(ExportFormat.JSON.extension, ExportFormat.FLUTTER_ARB.extension, ExportFormat.ANDROID_XML.extension)
+    listOf(
+      ExportFormat.JSON.extension,
+      ExportFormat.FLUTTER_ARB.extension,
+      ExportFormat.ANDROID_XML.extension,
+      AppleStringsGitFileFormat.STRINGS,
+    )
 
   fun isJson(format: ExportFormat) = format in JSON_FORMATS
 
-  fun isSupported(format: ExportFormat) =
-    isJson(format) || format == ExportFormat.FLUTTER_ARB || format in ANDROID_FORMATS
+  fun isSupported(format: ExportFormat) = isJson(format) || format in ANDROID_FORMATS || format in OTHER_FORMATS
 
   fun of(format: ExportFormat): GitFileFormatInterface {
     if (format == ExportFormat.FLUTTER_ARB) return ArbGitFileFormat
     if (format in ANDROID_FORMATS) return AndroidGitFileFormat
+    if (format == ExportFormat.APPLE_STRINGS_STRINGSDICT) return AppleStringsGitFileFormat
     return JsonGitFileFormat(pluralForms = format == ExportFormat.JSON_I18NEXT)
   }
+
+  /**
+   * The extension the files of a format are looked for with. Apple's strings have two, and the
+   * export names none: the `.strings` file stands for the pair.
+   */
+  fun extensionOf(format: ExportFormat) = format.extension.ifEmpty { AppleStringsGitFileFormat.STRINGS }
 
   /** Null for a JSON file: which of the JSON formats it is shows only in its content. */
   fun byExtension(path: String): ExportFormat? {
     val extension = path.substringAfterLast('.')
     if (extension == ExportFormat.FLUTTER_ARB.extension) return ExportFormat.FLUTTER_ARB
+    if (extension == AppleStringsGitFileFormat.STRINGS) return ExportFormat.APPLE_STRINGS_STRINGSDICT
+    if (extension == AppleStringsGitFileFormat.STRINGSDICT) return ExportFormat.APPLE_STRINGS_STRINGSDICT
     if (extension != ExportFormat.ANDROID_XML.extension) return null
     if (COMPOSE_FOLDER in path.split('/')) return ExportFormat.COMPOSE_XML
     return ExportFormat.ANDROID_XML

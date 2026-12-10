@@ -225,6 +225,43 @@ class GitTranslationFilesFinderTest {
   }
 
   @Test
+  fun `Apple keeps a language in an lproj folder, and the pattern stands for both files of the pair`() {
+    val template = "ios/App/{languageTag}.lproj/Localizable.{extension}"
+
+    apple("ios/App/en.lproj/Localizable.strings").let {
+      it.template.assert.isEqualTo(template)
+      it.language.assert.isEqualTo("en")
+    }
+    apple("ios/App/pt-BR.lproj/Localizable.stringsdict").template.assert.isEqualTo(template)
+    apple("ios/App/pt_BR.lproj/Localizable.strings")
+      .template.assert
+      .isEqualTo("ios/App/{snakeLanguageTag}.lproj/Localizable.{extension}")
+    apple("ios/App/Base.lproj/Localizable.strings").problem.assert.isEqualTo(GitPathProblem.NO_LANGUAGE)
+    apple("ios/App/en.lproj/Localizable.json").problem.assert.isEqualTo(GitPathProblem.WRONG_EXTENSION)
+    apple("ios/App/").template.assert.isEqualTo(template)
+    apple("ios/App/cs.lproj/").template.assert.isEqualTo(template)
+    GitTranslationFilesFinder
+      .pathOf(template, plain, "strings")
+      .assert
+      .isEqualTo("ios/App/en.lproj/Localizable.strings")
+  }
+
+  @Test
+  fun `Apple files are found and counted by their strings file`() {
+    val template = "App/{languageTag}.lproj/Localizable.{extension}"
+    val files =
+      listOf("App/en.lproj/Localizable.strings", "App/cs.lproj/Localizable.strings", "App/Base.lproj/Main.strings")
+
+    val place = GitTranslationFilesFinder.findPlaces(files, plain, listOf("json", "strings")).single()
+    val count = GitTranslationFilesFinder.count(template, files, plain, "strings")
+
+    place.template.assert.isEqualTo(template)
+    place.examplePath.assert.isEqualTo("App/en.lproj/Localizable.strings")
+    count.found.assert.isEqualTo(2)
+    count.new.assert.isEqualTo(2)
+  }
+
+  @Test
   fun `the place with more project languages comes first, whatever its extension`() {
     val places = places("functions/locales/en.json", "lib/l10n/app_en.arb", "lib/l10n/app_cs.arb")
 
@@ -422,6 +459,8 @@ class GitTranslationFilesFinderTest {
   }
 
   private fun android(path: String) = GitTranslationFilesFinder.read(path, plain, "xml")
+
+  private fun apple(path: String) = GitTranslationFilesFinder.read(path, plain, "strings")
 
   private fun read(
     path: String,
