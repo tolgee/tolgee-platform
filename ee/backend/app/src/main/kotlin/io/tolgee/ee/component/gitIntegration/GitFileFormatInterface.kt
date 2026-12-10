@@ -34,20 +34,30 @@ interface GitFileFormatInterface {
 
 object GitFileFormats {
   private val JSON_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
-  private val BY_EXTENSION = mapOf(ExportFormat.FLUTTER_ARB.extension to ExportFormat.FLUTTER_ARB)
+  private val ANDROID_FORMATS = setOf(ExportFormat.ANDROID_XML, ExportFormat.COMPOSE_XML)
+  private const val COMPOSE_FOLDER = "composeResources"
 
-  /** The extensions of the files that are looked at in a repository, JSON first. */
-  val extensions: List<String> = listOf(ExportFormat.JSON.extension) + BY_EXTENSION.keys
+  /** The extensions of the files that are looked at in a repository. */
+  val extensions: List<String> =
+    listOf(ExportFormat.JSON.extension, ExportFormat.FLUTTER_ARB.extension, ExportFormat.ANDROID_XML.extension)
 
   fun isJson(format: ExportFormat) = format in JSON_FORMATS
 
-  fun isSupported(format: ExportFormat) = isJson(format) || format in BY_EXTENSION.values
+  fun isSupported(format: ExportFormat) =
+    isJson(format) || format == ExportFormat.FLUTTER_ARB || format in ANDROID_FORMATS
 
   fun of(format: ExportFormat): GitFileFormatInterface {
     if (format == ExportFormat.FLUTTER_ARB) return ArbGitFileFormat
+    if (format in ANDROID_FORMATS) return AndroidGitFileFormat
     return JsonGitFileFormat(pluralForms = format == ExportFormat.JSON_I18NEXT)
   }
 
   /** Null for a JSON file: which of the JSON formats it is shows only in its content. */
-  fun byExtension(path: String): ExportFormat? = BY_EXTENSION[path.substringAfterLast('.')]
+  fun byExtension(path: String): ExportFormat? {
+    val extension = path.substringAfterLast('.')
+    if (extension == ExportFormat.FLUTTER_ARB.extension) return ExportFormat.FLUTTER_ARB
+    if (extension != ExportFormat.ANDROID_XML.extension) return null
+    if (COMPOSE_FOLDER in path.split('/')) return ExportFormat.COMPOSE_XML
+    return ExportFormat.ANDROID_XML
+  }
 }

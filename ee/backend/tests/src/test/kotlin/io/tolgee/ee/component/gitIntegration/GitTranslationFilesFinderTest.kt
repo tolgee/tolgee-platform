@@ -172,6 +172,59 @@ class GitTranslationFilesFinderTest {
   }
 
   @Test
+  fun `Android keeps a language in a values folder, and the base language in the plain one`() {
+    val template = "app/src/main/res/values-{androidLanguageTag}/strings.xml"
+
+    android("app/src/main/res/values/strings.xml").let {
+      it.template.assert.isEqualTo(template)
+      it.language.assert.isEqualTo("en")
+    }
+    android("app/src/main/res/values-pt-rBR/strings.xml").let {
+      it.template.assert.isEqualTo(template)
+      it.language.assert.isEqualTo("pt-br")
+    }
+    android("app/src/main/res/values-night/strings.xml").problem.assert.isEqualTo(GitPathProblem.NO_LANGUAGE)
+    android("app/src/main/res/").template.assert.isEqualTo(template)
+    android("app/src/main/res/values-cs/").template.assert.isEqualTo(template)
+    GitTranslationFilesFinder.pathOf(template, plain, "xml").assert.isEqualTo("app/src/main/res/values/strings.xml")
+  }
+
+  @Test
+  fun `Android files are found, counted and written with the base language in the plain folder`() {
+    val template = "res/values-{androidLanguageTag}/strings.xml"
+    val files =
+      listOf(
+        "res/values/strings.xml",
+        "res/values-cs/strings.xml",
+        "res/values/colors.xml",
+        "res/values-night/strings.xml",
+      )
+
+    val place = GitTranslationFilesFinder.findPlaces(files, plain, listOf("json", "xml")).single()
+    val count = GitTranslationFilesFinder.count(template, files, plain, "xml")
+
+    place.template.assert.isEqualTo(template)
+    place.examplePath.assert.isEqualTo("res/values/strings.xml")
+    count.found.assert.isEqualTo(2)
+    count.new.assert.isEqualTo(2)
+    GitTranslationFilesFinder.baseFiles(template, plain, "xml").assert.isEqualTo(
+      mapOf(
+        "res/values/strings.xml" to "res/values/strings.xml",
+        "res/values-cs/strings.xml" to "res/values/strings.xml",
+        "res/values-pt-rBR/strings.xml" to "res/values/strings.xml",
+        "res/values-zh-rCN/strings.xml" to "res/values/strings.xml",
+      ),
+    )
+    GitTranslationFilesFinder
+      .renamedFiles(template, plain, "xml")
+      .assert
+      .isEqualTo(mapOf("res/values-en/strings.xml" to "res/values/strings.xml"))
+    GitTranslationFilesFinder.renamedFiles("i18n/{languageTag}.json", plain, "json").assert.isEmpty()
+    GitTranslationFilesFinder.isTranslationFile("res/layout/main.xml").assert.isFalse()
+    GitTranslationFilesFinder.isTranslationFile("res/values-cs/texts.xml").assert.isTrue()
+  }
+
+  @Test
   fun `the place with more project languages comes first, whatever its extension`() {
     val places = places("functions/locales/en.json", "lib/l10n/app_en.arb", "lib/l10n/app_cs.arb")
 
@@ -367,6 +420,8 @@ class GitTranslationFilesFinderTest {
   fun `suggests nothing for a pattern`() {
     suggest("i18n/{languageTag}", "i18n/en.json").assert.isEmpty()
   }
+
+  private fun android(path: String) = GitTranslationFilesFinder.read(path, plain, "xml")
 
   private fun read(
     path: String,

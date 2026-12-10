@@ -315,6 +315,13 @@ class GitIntegrationTestData : BaseTestData() {
     connection.self.fileStructureTemplate = "lib/l10n/app_{languageTag}.arb"
   }
 
+  /** The [connection] writes Android resources. */
+  fun setAndroidXml() {
+    connection.self.format = ExportFormat.ANDROID_XML
+    connection.self.structureDelimiter = null
+    connection.self.fileStructureTemplate = "app/src/main/res/values-{androidLanguageTag}/strings.xml"
+  }
+
   fun setLanguages(vararg tags: String) {
     connection.self.languages = tags.toSet()
   }
