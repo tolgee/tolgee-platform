@@ -164,8 +164,7 @@ export const GitConnectDialog = ({
       {tokenStep === 'another' && (
         <GitLabTokenDialog
           another
-          onBack={() => setTokenStep(undefined)}
-          onClose={onClose}
+          onClose={() => setTokenStep(undefined)}
           onDone={() => {
             setTokensAdded((count) => count + 1);
             setTokenStep(undefined);
@@ -175,8 +174,7 @@ export const GitConnectDialog = ({
       {tokenStep === 'change' && (
         <GitLabTokenDialog
           changedTokenId={connection?.accessToken?.id}
-          onBack={() => setTokenStep(undefined)}
-          onClose={onClose}
+          onClose={() => setTokenStep(undefined)}
           onDone={() => setTokenStep(undefined)}
         />
       )}

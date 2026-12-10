@@ -513,6 +513,7 @@ declare namespace DataCy {
         "git-gitlab-instance": true;
         "git-gitlab-token": true;
         "git-gitlab-token-back": true;
+        "git-gitlab-token-cancel": true;
         "git-gitlab-token-dialog": true;
         "git-gitlab-token-submit": true;
         "git-gitlab-url": true;
