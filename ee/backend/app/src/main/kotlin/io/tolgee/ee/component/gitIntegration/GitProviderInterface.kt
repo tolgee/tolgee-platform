@@ -20,7 +20,6 @@ data class GitPullRequest(
 
 data class GitCommitInfo(
   val sha: String,
-  val treeSha: String,
   val parentShas: List<String>,
 )
 
@@ -86,31 +85,21 @@ interface GitProviderInterface {
     ref: String,
   ): String?
 
-  /** Creates one commit on top of [parentSha] and returns it. No branch is moved. */
-  fun commitFiles(
+  /**
+   * Puts one commit with [files] on top of [parentSha] and points [branch] at it. Returns the
+   * commit.
+   *
+   * With [expectedTip] the branch is moved only when it still points there. When it does not, null
+   * is returned and the branch is as it was. Without it the branch is created, or moved by force.
+   */
+  fun pushCommit(
     repo: GitRepositoryRef,
+    branch: String,
     parentSha: String,
     files: Map<String, String>,
     message: String,
-  ): String
-
-  /** Points the branch at the commit, creating the branch or moving it by force. */
-  fun setBranch(
-    repo: GitRepositoryRef,
-    branch: String,
-    sha: String,
-  )
-
-  /**
-   * Moves the branch to the commit by force, but only when it still points at [expectedTip].
-   * Returns false when it does not, and then moves nothing.
-   */
-  fun moveBranchFrom(
-    repo: GitRepositoryRef,
-    branch: String,
-    expectedTip: String,
-    sha: String,
-  ): Boolean
+    expectedTip: String?,
+  ): String?
 
   fun findOpenPullRequest(
     repo: GitRepositoryRef,

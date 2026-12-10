@@ -163,15 +163,15 @@ class GitHubProviderTest {
   }
 
   @Test
-  fun `reads the tree and the parent of a commit`() {
+  fun `reads the parents of a commit`() {
     expectInstallationToken()
     expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/abc")
       .andRespond(json("""{"sha":"abc","tree":{"sha":"tree1"},"parents":[{"sha":"parent1"}]}"""))
     expect(HttpMethod.GET, "/repos/tolgee/app/git/commits/root")
       .andRespond(json("""{"sha":"root","tree":{"sha":"tree0"},"parents":[]}"""))
 
-    assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", "tree1", listOf("parent1")))
-    assertThat(provider.getCommit(repo, "root")).isEqualTo(GitCommitInfo("root", "tree0", emptyList()))
+    assertThat(provider.getCommit(repo, "abc")).isEqualTo(GitCommitInfo("abc", listOf("parent1")))
+    assertThat(provider.getCommit(repo, "root")).isEqualTo(GitCommitInfo("root", emptyList()))
   }
 
   @Test
