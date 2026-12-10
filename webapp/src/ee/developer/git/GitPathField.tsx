@@ -14,7 +14,7 @@ import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 
 type SuggestionModel = components['schemas']['GitPathSuggestionModel'];
 
-const StyledLabel = styled('span')`
+export const StyledLabel = styled('span')`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing(0.5)};
