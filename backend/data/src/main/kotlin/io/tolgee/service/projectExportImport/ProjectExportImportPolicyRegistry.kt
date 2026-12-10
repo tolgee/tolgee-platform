@@ -56,6 +56,7 @@ import io.tolgee.model.dataImport.ImportSettings
 import io.tolgee.model.dataImport.ImportTranslation
 import io.tolgee.model.dataImport.issues.ImportFileIssue
 import io.tolgee.model.dataImport.issues.ImportFileIssueParam
+import io.tolgee.model.gitIntegration.GitAccessToken
 import io.tolgee.model.gitIntegration.GitAvailableRepository
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
@@ -198,6 +199,7 @@ object ProjectExportImportPolicyRegistry {
         SlackUserConnection::class,
         OrganizationSlackWorkspace::class,
         GitAvailableRepository::class,
+        GitAccessToken::class,
         GitRepositoryConnection::class,
         GitBranchMapping::class,
         Glossary::class,
