@@ -13,7 +13,6 @@ import { DotsVertical, Plus } from '@untitled-ui/icons-react';
 
 import { useIsBranchingEnabled } from 'tg.component/branching/useIsBranchingEnabled';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
-import { GitHub } from 'tg.component/CustomIcons';
 import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
 import { confirmation } from 'tg.hooks/confirmation';
 import { useProject } from 'tg.hooks/useProject';
@@ -35,6 +34,7 @@ import { useBranchesService } from 'tg.views/projects/translations/context/servi
 import { GitBranchChip } from './GitBranchChip';
 import { GitBranchDialog } from './GitBranchDialog';
 import { useGoToGitHub } from './gitConnect';
+import { GitProviderIcon } from './GitProviderIcon';
 import { GitConnectDialog } from './GitConnectDialog';
 import { useDisconnect, useDisconnectBranch } from './gitDisconnect';
 import { findGitFormat } from './gitFormats';
@@ -120,7 +120,7 @@ export const GitRepositoryCard = ({
       data-cy-name={data.repositoryFullName}
     >
       <StyledHeader>
-        <GitHub width={20} height={20} />
+        <GitProviderIcon provider={data.provider} width={20} height={20} />
         <Typography fontWeight={700} noWrap>
           {data.repositoryFullName}
         </Typography>

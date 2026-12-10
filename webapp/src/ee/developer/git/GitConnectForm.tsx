@@ -4,6 +4,7 @@ import {
   Button,
   DialogActions,
   DialogContent,
+  Link,
   MenuItem,
   styled,
   Typography,
@@ -24,7 +25,11 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
 
 import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
-import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
+import {
+  GitProviderType,
+  GitRepositoryTarget,
+  useGoToGitHub,
+} from 'tg.ee.module/developer/git/gitConnect';
 import {
   GitHubLink,
   StyledHelp,
@@ -48,7 +53,10 @@ import {
   GitPushMethod,
   GitPushMethodField,
 } from 'tg.ee.module/developer/git/GitPushMethodField';
-import { GitRepositoryField } from 'tg.ee.module/developer/git/GitRepositoryField';
+import {
+  GitRepositoryField,
+  RepositoryOption,
+} from 'tg.ee.module/developer/git/GitRepositoryField';
 import {
   GitBranchArrow,
   GitTolgeeBranchChip,
@@ -67,6 +75,7 @@ const DEFAULT_FORMAT = 'generic_structured_json';
 type Values = {
   /** Empty until a repository is chosen. Nothing is preselected. */
   repositoryId: number | '';
+  accessTokenId?: number;
   gitBranch: string;
   pushMethod: GitPushMethod;
   path: string;
@@ -95,6 +104,7 @@ const StyledWide = styled('div')`
 `;
 
 type Props = {
+  provider: GitProviderType;
   /** The repositories to choose from. Not used when a connection is edited. */
   repositories: RepositoryModel[];
   languages: LanguageModel[];
@@ -102,16 +112,22 @@ type Props = {
   connection?: ConnectionModel;
   /** A member's request waits for an owner on GitHub. */
   waiting: boolean;
+  /** The Repository list opens right away, after an access token brought new repositories. */
+  openRepositories?: boolean;
   onBack: () => void;
+  onAddToken: () => void;
   onClose: () => void;
 };
 
 export const GitConnectForm = ({
+  provider,
   repositories,
   languages,
   connection,
   waiting,
+  openRepositories,
   onBack,
+  onAddToken,
   onClose,
 }: Props) => {
   const { t } = useTranslate();
@@ -146,6 +162,7 @@ export const GitConnectForm = ({
 
   const initialValues: Values = {
     repositoryId: connection?.repositoryId ?? '',
+    accessTokenId: connection?.accessTokenId,
     gitBranch: defaultRow?.gitBranch ?? '',
     pushMethod: defaultRow?.pushMethod ?? 'PULL_REQUEST',
     path: connection?.path ?? '',
@@ -255,6 +272,8 @@ export const GitConnectForm = ({
         content: {
           'application/json': {
             ...settings,
+            provider,
+            accessTokenId: values.accessTokenId,
             repositoryId: Number(values.repositoryId),
             gitBranch: values.gitBranch,
             pushMethod: values.pushMethod,
@@ -295,10 +314,13 @@ export const GitConnectForm = ({
         <>
           <StyledContent>
             <Fields
+              provider={provider}
               repositories={repositories}
               languages={languages}
               connection={connection}
               waiting={waiting}
+              openRepositories={openRepositories}
+              onAddToken={onAddToken}
               noFiles={files.noFiles}
               onFilesStatusChange={setFiles}
             />
@@ -346,19 +368,25 @@ export const GitConnectForm = ({
 };
 
 type FieldsProps = {
+  provider: GitProviderType;
   repositories: RepositoryModel[];
   languages: LanguageModel[];
   connection?: ConnectionModel;
   waiting: boolean;
+  openRepositories?: boolean;
+  onAddToken: () => void;
   noFiles: boolean;
   onFilesStatusChange: (status: GitFilesStatus) => void;
 };
 
 const Fields = ({
+  provider,
   repositories,
   languages,
   connection,
   waiting,
+  openRepositories,
+  onAddToken,
   noFiles,
   onFilesStatusChange,
 }: FieldsProps) => {
@@ -366,10 +394,20 @@ const Fields = ({
   const gitHub = useGoToGitHub();
   const { values, setFieldValue } = useFormikContext<Values>();
 
+  const repository: GitRepositoryTarget | undefined =
+    values.repositoryId === ''
+      ? undefined
+      : {
+          provider,
+          repositoryId: values.repositoryId,
+          accessTokenId: values.accessTokenId,
+        };
+
   const branchesLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
+    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/branches',
     method: 'get',
     path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
+    query: { provider, accessTokenId: values.accessTokenId },
     options: { enabled: values.repositoryId !== '' },
     // The default branch is already offered, so a failed list must not take over the page.
     fetchOptions: { disableAutoErrorHandle: true },
@@ -381,8 +419,14 @@ const Fields = ({
     ? branchNames
     : [values.gitBranch, ...branchNames];
 
-  const repositoryOptions = connection
-    ? [{ id: connection.repositoryId, fullName: connection.repositoryFullName }]
+  const repositoryOptions: RepositoryOption[] = connection
+    ? [
+        {
+          id: connection.repositoryId,
+          fullName: connection.repositoryFullName,
+          accessTokenId: connection.accessTokenId,
+        },
+      ]
     : repositories;
 
   // Without files there are no keys to update, and nothing would ever be pushed.
@@ -392,22 +436,52 @@ const Fields = ({
     }
   }, [noFiles]);
 
-  function handleRepositoryChange(repositoryId: number) {
-    const repository = repositories.find((r) => r.id === repositoryId);
-    setFieldValue('repositoryId', repositoryId);
-    setFieldValue('gitBranch', repository?.defaultBranch ?? '');
+  function handleRepositoryChange(chosen: RepositoryOption) {
+    const model = repositories.find(
+      (r) => r.id === chosen.id && r.accessTokenId === chosen.accessTokenId
+    );
+    setFieldValue('repositoryId', chosen.id);
+    setFieldValue('accessTokenId', chosen.accessTokenId);
+    setFieldValue('gitBranch', model?.defaultBranch ?? '');
   }
 
   return (
     <>
       <StyledWide>
         <GitRepositoryField
+          provider={provider}
           repositories={repositoryOptions}
-          value={values.repositoryId}
+          value={
+            repository && {
+              id: repository.repositoryId,
+              fullName: '',
+              accessTokenId: repository.accessTokenId,
+            }
+          }
           onChange={handleRepositoryChange}
           disabled={Boolean(connection)}
+          autoOpen={openRepositories}
         />
-        {!connection && (
+        {!connection && provider === 'GITLAB' && (
+          <StyledHelp sx={{ mt: 0.5 }}>
+            <T
+              keyName="git_connect_missing_repository_help_gitlab"
+              defaultValue="Can't find your repository? <add>Add another access token</add>."
+              params={{
+                add: (
+                  <Link
+                    component="button"
+                    type="button"
+                    onClick={onAddToken}
+                    sx={{ verticalAlign: 'baseline' }}
+                    data-cy="git-connect-add-token"
+                  />
+                ),
+              }}
+            />
+          </StyledHelp>
+        )}
+        {!connection && provider === 'GITHUB' && (
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
               keyName="git_connect_missing_repository_help"
@@ -425,9 +499,9 @@ const Fields = ({
         )}
       </StyledWide>
 
-      {values.repositoryId !== '' && (
+      {repository && (
         <ChosenRepositoryFields
-          repositoryId={values.repositoryId}
+          repository={repository}
           branchOptions={branchOptions}
           branchesFailed={branchesLoadable.isError && !connection}
           isProtected={
@@ -445,7 +519,7 @@ const Fields = ({
 };
 
 type ChosenRepositoryFieldsProps = {
-  repositoryId: number;
+  repository: GitRepositoryTarget;
   branchOptions: string[];
   branchesFailed: boolean;
   isProtected: boolean;
@@ -457,7 +531,7 @@ type ChosenRepositoryFieldsProps = {
 
 /** Everything under the Repository field. It shows once a repository is chosen. */
 const ChosenRepositoryFields = ({
-  repositoryId,
+  repository,
   branchOptions,
   branchesFailed,
   isProtected,
@@ -552,8 +626,8 @@ const ChosenRepositoryFields = ({
       </Box>
       <StyledWide>
         <GitTranslationFiles
-          key={`${repositoryId}:${values.gitBranch}`}
-          repositoryId={repositoryId}
+          key={`${repository.accessTokenId}:${repository.repositoryId}:${values.gitBranch}`}
+          repository={repository}
           branch={values.gitBranch}
           detect={!connection}
           onStatusChange={onFilesStatusChange}

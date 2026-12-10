@@ -23,7 +23,6 @@ import {
 import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
 
 const COMING_PROVIDERS: [string, ComponentType<SVGProps<SVGSVGElement>>][] = [
-  ['GitLab', GitLab],
   ['Azure DevOps', AzureDevOps],
   ['Bitbucket', Bitbucket],
 ];
@@ -41,7 +40,7 @@ const StyledProviders = styled('div')`
   gap: ${({ theme }) => theme.spacing(1.5)};
 `;
 
-const StyledProvider = styled('button')`
+export const StyledProvider = styled('button')`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing(1.25)};
@@ -91,18 +90,26 @@ const StyledInstalled = styled(StyledBadge)`
 `;
 
 type Props = {
+  /** The server has a GitHub App. Without one GitHub cannot be chosen. */
+  gitHubAvailable: boolean;
   /** GitHub already has repositories in the organization's list. */
   installed: boolean;
   /** A member's request waits for an owner on GitHub. */
   waiting: boolean;
+  /** A kept access token reaches GitLab repositories. */
+  gitLabConnected: boolean;
   onGitHub: () => void;
+  onGitLab: () => void;
   onClose: () => void;
 };
 
 export const GitProviderStep = ({
+  gitHubAvailable,
   installed,
   waiting,
+  gitLabConnected,
   onGitHub,
+  onGitLab,
   onClose,
 }: Props) => {
   const { t } = useTranslate();
@@ -120,15 +127,33 @@ export const GitProviderStep = ({
         <StyledProviders>
           <StyledProvider
             type="button"
-            disabled={gitHub.isLoading}
+            disabled={gitHub.isLoading || !gitHubAvailable}
             onClick={installed ? onGitHub : gitHub.signIn}
             data-cy="git-connect-github-button"
           >
             <GitHub width={22} height={22} />
             <StyledName>GitHub</StyledName>
+            {!gitHubAvailable && (
+              <StyledBadge data-cy="git-connect-provider-unavailable">
+                {t('git_connect_provider_not_set_up', 'Not set up')}
+              </StyledBadge>
+            )}
             {installed && (
               <StyledInstalled data-cy="git-connect-provider-installed">
                 {t('git_connect_provider_installed', 'Installed')}
+              </StyledInstalled>
+            )}
+          </StyledProvider>
+          <StyledProvider
+            type="button"
+            onClick={onGitLab}
+            data-cy="git-connect-gitlab-button"
+          >
+            <GitLab width={22} height={22} />
+            <StyledName>GitLab</StyledName>
+            {gitLabConnected && (
+              <StyledInstalled data-cy="git-connect-provider-connected">
+                {t('git_connect_provider_connected', 'Connected')}
               </StyledInstalled>
             )}
           </StyledProvider>
@@ -147,7 +172,7 @@ export const GitProviderStep = ({
             </StyledProvider>
           ))}
         </StyledProviders>
-        {!installed && (
+        {gitHubAvailable && !installed && (
           <StyledHelp>
             <T
               keyName="git_connect_install_hint"

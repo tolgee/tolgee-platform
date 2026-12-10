@@ -56,9 +56,4 @@ export class E2GitView {
   shouldShowDisabledFeature() {
     gcy('disabled-feature-banner').should('be.visible');
   }
-
-  shouldShowNotConfigured() {
-    gcy('git-not-configured').should('be.visible');
-    gcy('git-repository-card').should('not.exist');
-  }
 }
