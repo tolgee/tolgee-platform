@@ -1,3 +1,10 @@
+## [3.256.3](https://github.com/tolgee/tolgee-platform/compare/v3.256.2...v3.256.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* ignoring QA issues in plural variants ([#3951](https://github.com/tolgee/tolgee-platform/issues/3951)) ([1bf76c7](https://github.com/tolgee/tolgee-platform/commit/1bf76c734b96310f2eb37cc4c0947e6bd6aa4ace))
+
 ## [3.256.2](https://github.com/tolgee/tolgee-platform/compare/v3.256.1...v3.256.2) (2026-12-10)
 
 
