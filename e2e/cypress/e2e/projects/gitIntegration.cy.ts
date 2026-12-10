@@ -4,6 +4,7 @@ import {
   visitProjectDeveloperContentDelivery,
 } from '../../common/shared';
 import {
+  gitIntegrationBranchesTestData,
   gitIntegrationPullRequestStatesTestData,
   gitIntegrationStatesTestData,
   gitIntegrationTestData,
@@ -30,6 +31,11 @@ describe('Git integration', () => {
     gitIntegrationTestData.clean();
     setFeature('GIT_INTEGRATION', true);
     setGitHubApp(null);
+  });
+
+  it('shows no branch controls in a project without branching', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').shouldExist().shouldNotOfferBranches();
   });
 
   it('opens from the developer settings', () => {
@@ -418,6 +424,49 @@ describe('Git integration, preview', () => {
     card.shouldHaveStatus('pull-request').shouldNotOfferPreview();
   });
 });
+
+describe('Git integration, branches', () => {
+  const view = new E2GitView();
+  let projectId: number;
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setFeature('BRANCHING', true);
+    setGitHubApp('e2e');
+    gitIntegrationBranchesTestData.clean();
+    gitIntegrationBranchesTestData.generateStandard().then((response) => {
+      projectId = response.body.projects[0].id;
+      login('test_username');
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationBranchesTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('adds a Tolgee branch, changes its Git branch and disconnects it', () => {
+    stubGitBranches(['main', 'feature', 'release']);
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.shouldPushTolgeeBranch('main', 'main');
+
+    card.openAddBranch().shouldHaveGitBranch('feature').submit();
+    card.shouldPushTolgeeBranch('feature', 'feature').shouldNotOfferAddBranch();
+
+    card.configureBranch('feature').pickGitBranch('release').submit();
+    card.shouldPushTolgeeBranch('feature', 'release');
+
+    card.disconnectBranch('release').shouldNotHaveBranch('release');
+  });
+});
+
+/** The fake provider of the E2E backend has no list of branches. */
+function stubGitBranches(names: string[]) {
+  cy.intercept('GET', '**/git-integration/github/repositories/*/branches', {
+    body: names.map((name) => ({ name })),
+  });
+}
 
 function setGitHubApp(value: string | null) {
   ['appId', 'appSlug', 'privateKey', 'clientId', 'clientSecret'].forEach(
