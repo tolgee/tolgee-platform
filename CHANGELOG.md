@@ -1,3 +1,10 @@
+## [3.256.5](https://github.com/tolgee/tolgee-platform/compare/v3.256.4...v3.256.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* keep client-supplied event data from overriding PostHog attribution ([#3924](https://github.com/tolgee/tolgee-platform/issues/3924)) ([d86e1f3](https://github.com/tolgee/tolgee-platform/commit/d86e1f3cc22d2d6ad59be0b4353e71746c837c7d))
+
 ## [3.256.4](https://github.com/tolgee/tolgee-platform/compare/v3.256.3...v3.256.4) (2026-12-10)
 
 
