@@ -26,8 +26,18 @@ class GitHubProvider(
   private val appAuth: GitHubAppAuth,
   private val tolgeeProperties: TolgeeProperties,
 ) : GitProviderInterface {
-  fun listBranchNames(repo: GitRepositoryRef): List<String> {
-    return pages { page -> get(repo, repoUri(repo, "/branches", pageQuery(page))) }.map { it.get("name").asString() }
+  fun listBranches(repo: GitRepositoryRef): List<GitBranchInfo> {
+    return pages { page -> get(repo, repoUri(repo, "/branches", pageQuery(page))) }.map {
+      GitBranchInfo(it.get("name").asString(), it.get("protected")?.asBoolean() ?: false)
+    }
+  }
+
+  override fun isBranchProtected(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): Boolean {
+    val uri = repoUri(repo, "/branches/${encodePath(branch)}")
+    return call { http.json(HttpMethod.GET, uri, token(repo)) }.get("protected")?.asBoolean() ?: false
   }
 
   override fun getBranchTip(

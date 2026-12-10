@@ -43,6 +43,8 @@ class InMemoryGitProvider(
   val pushedCommits = mutableListOf<Commit>()
   var failNextCall: Throwable? = null
 
+  private val protectedBranches = mutableSetOf<String>()
+
   /** Every call for these repositories fails with lost access. */
   val unreachableRepositories = mutableSetOf<String>()
 
@@ -71,6 +73,7 @@ class InMemoryGitProvider(
     pullRequests.clear()
     pushedCommits.clear()
     branches.clear()
+    protectedBranches.clear()
     failNextCall = null
     unreachableRepositories.clear()
     beforeCommit = null
@@ -92,6 +95,15 @@ class InMemoryGitProvider(
     val commit = newCommit(parent, (parent?.let { commits.getValue(it).files } ?: emptyMap()) + files, "seed")
     branches[key(repository, branch)] = commit.sha
     return commit
+  }
+
+  /** The branch refuses a commit from now on. */
+  @Synchronized
+  fun protect(
+    repository: String,
+    branch: String,
+  ) {
+    protectedBranches.add(key(repository, branch))
   }
 
   @Synchronized
@@ -259,6 +271,9 @@ class InMemoryGitProvider(
   ): Boolean {
     failIfAsked(repo)
     beforeMove?.invoke()
+    if (key(repo.fullName, branch) in protectedBranches) {
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "Refused")
+    }
     if (branches[key(repo.fullName, branch)] != expectedTip) return false
     branches[key(repo.fullName, branch)] = sha
     throwOnce(::failAfterSetBranch)
@@ -375,6 +390,12 @@ class InMemoryGitProvider(
       cutFileLists,
     )
   }
+
+  @Synchronized
+  override fun isBranchProtected(
+    repo: GitRepositoryRef,
+    branch: String,
+  ): Boolean = key(repo.fullName, branch) in protectedBranches
 
   @Synchronized
   override fun deleteBranchIfExists(
