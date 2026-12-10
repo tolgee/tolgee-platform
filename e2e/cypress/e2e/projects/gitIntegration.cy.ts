@@ -104,6 +104,19 @@ describe('Git integration', () => {
     view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
   });
 
+  it('takes the format from the extension of a typed path', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .shouldHaveFormat('generic_structured_json')
+      .typePath('lib/l10n/app_en.arb')
+      .shouldHaveFormat('flutter_arb')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
   it('starts connecting with the provider choice', () => {
     view.visit(projectId);
     const form = view
