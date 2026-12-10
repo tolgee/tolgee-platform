@@ -691,6 +691,11 @@ export function useErrorTranslation() {
           'git_branch_already_connected',
           'This branch of the repository is already connected'
         );
+      case 'git_access_token_rejected':
+        return t(
+          'git_access_token_rejected',
+          'GitLab did not accept this token. Check that it has not expired and has the api scope.'
+        );
       case 'git_branch_protected':
         return t(
           'git_branch_protected',
