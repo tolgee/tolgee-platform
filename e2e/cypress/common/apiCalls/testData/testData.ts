@@ -102,6 +102,10 @@ export const webhooksTestData = generateTestDataObject('webhooks');
 
 export const gitIntegrationTestData = generateTestDataObject('git-integration');
 
+export const gitIntegrationBranchesTestData = generateTestDataObject(
+  'git-integration-branches'
+);
+
 export const gitIntegrationStatesTestData = generateTestDataObject(
   'git-integration-states'
 );

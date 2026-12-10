@@ -1,5 +1,6 @@
-import { gcyAdvanced } from '../../common/shared';
+import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
 
+import { E2GitBranchDialog } from './E2GitBranchDialog';
 import { E2GitConnectDialog } from './E2GitConnectDialog';
 import { E2GitPreviewDialog } from './E2GitPreviewDialog';
 
@@ -25,6 +26,58 @@ export class E2GitRepositoryCard {
       .findDcyAdvanced({ value: 'git-branch-row', branch })
       .should('be.visible');
     return this;
+  }
+
+  shouldNotHaveBranch(branch: string) {
+    this.root
+      .findDcyAdvanced({ value: 'git-branch-row', branch })
+      .should('not.exist');
+    return this;
+  }
+
+  /** Expects the row of a Git branch to say which Tolgee branch goes there. */
+  shouldPushTolgeeBranch(tolgeeBranch: string, gitBranch: string) {
+    this.row(gitBranch)
+      .findDcyAdvanced({ value: 'git-tolgee-branch', name: tolgeeBranch })
+      .should('be.visible');
+    return this;
+  }
+
+  shouldNotOfferBranches() {
+    this.root.findDcy('git-tolgee-branch').should('not.exist');
+    this.root.findDcy('git-add-branch-button').should('not.exist');
+    this.root.findDcy('git-branch-menu-button').should('not.exist');
+    return this;
+  }
+
+  shouldNotOfferAddBranch() {
+    this.root.findDcy('git-add-branch-button').should('not.exist');
+    return this;
+  }
+
+  openAddBranch(): E2GitBranchDialog {
+    this.root.findDcy('git-add-branch-button').click();
+    return new E2GitBranchDialog();
+  }
+
+  configureBranch(gitBranch: string): E2GitBranchDialog {
+    this.row(gitBranch).findDcy('git-branch-menu-button').click();
+    gcy('git-branch-menu-configure').click();
+    return new E2GitBranchDialog();
+  }
+
+  disconnectBranch(gitBranch: string) {
+    this.row(gitBranch).findDcy('git-branch-menu-button').click();
+    gcy('git-branch-menu-disconnect').click();
+    confirmStandard();
+    return this;
+  }
+
+  private row(gitBranch: string) {
+    return this.root.findDcyAdvanced({
+      value: 'git-branch-row',
+      branch: gitBranch,
+    });
   }
 
   shouldHaveStatus(status: string) {
