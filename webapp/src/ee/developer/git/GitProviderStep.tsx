@@ -156,7 +156,7 @@ export const GitProviderStep = ({
             />
           </StyledHelp>
         )}
-        {waiting && <GitWaitingNotice />}
+        {waiting && !installed && <GitWaitingNotice />}
       </StyledContent>
       <DialogActions>
         <Button onClick={onClose} data-cy="git-connect-cancel">
