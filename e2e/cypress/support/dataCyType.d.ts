@@ -483,6 +483,7 @@ declare namespace DataCy {
         "git-connect-schedule-item": true;
         "git-connect-schedule-select": true;
         "git-connect-waiting": true;
+        "git-connect-waiting-check": true;
         "git-disconnect-button": true;
         "git-edit-button": true;
         "git-empty": true;
