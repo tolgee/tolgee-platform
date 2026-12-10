@@ -274,7 +274,7 @@ export const GitLabTokenStep = ({
             {t('git_connect_back', 'Back')}
           </Button>
         )}
-        <Button onClick={onClose} data-cy="git-connect-cancel">
+        <Button onClick={onClose} data-cy="git-gitlab-token-cancel">
           {t('global_cancel_button')}
         </Button>
         <LoadingButton
@@ -293,8 +293,8 @@ export const GitLabTokenStep = ({
 };
 
 /**
- * The token step over the dialog it was opened from: to add a token for a repository no kept one
- * reaches, or to replace a kept one. Back returns to the dialog behind, Cancel closes that too.
+ * The token step over what it was opened from: to add a token for a repository no kept one
+ * reaches, or to replace a kept one. Cancel closes only this dialog.
  */
 export const GitLabTokenDialog = (props: Props) => {
   const { t } = useTranslate();
