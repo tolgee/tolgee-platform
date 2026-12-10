@@ -55,6 +55,8 @@ class ProjectMcpTools(
               "description" to p.description,
               "organizationOwnerName" to p.organizationOwner.name,
               "organizationOwnerSlug" to p.organizationOwner.slug,
+              "useNamespaces" to p.useNamespaces,
+              "useBranching" to p.useBranching,
             )
           }
         textResult(objectMapper.writeValueAsString(result))

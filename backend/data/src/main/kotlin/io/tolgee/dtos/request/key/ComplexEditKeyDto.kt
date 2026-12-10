@@ -6,7 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.RelatedKeyDto
 import io.tolgee.dtos.WithRelatedKeysInOrder
 import io.tolgee.model.enums.AssignableTranslationState
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.util.getSafeNamespace
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import org.hibernate.validator.constraints.Length
@@ -62,6 +64,13 @@ data class ComplexEditKeyDto(
   val custom: Map<String, Any?>? = null,
   @Schema(description = "Maximum character limit. Null = don't modify. 0 = remove limit.")
   val maxCharLimit: Int? = null,
+  @field:Valid
+  @field:Size(max = KeyUsageContextItem.MAX_ITEMS)
+  @Schema(
+    description =
+      KeyUsageContextItem.SCHEMA_DESCRIPTION + " If not provided, it won't be modified. An empty list clears it.",
+  )
+  val usageContext: List<KeyUsageContextItem>? = null,
   @Schema(description = "Branch of the key. If not provided, default branch will be used")
   val branch: String? = null,
 ) : WithRelatedKeysInOrder {

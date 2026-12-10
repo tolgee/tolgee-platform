@@ -47,7 +47,7 @@ class McpToolRegistrarTest {
             .build(),
         ).build()
     servers += server
-    val registrar = McpToolRegistrar(server, oauthOnly)
+    val registrar = McpToolRegistrar(server, oauthOnly, McpEndpoint.DEVELOPER)
 
     registrar.addTestTool("any_token", spec(AuthTokenType.ANY))
     registrar.addTestTool("pat_only", spec(AuthTokenType.ONLY_PAT))

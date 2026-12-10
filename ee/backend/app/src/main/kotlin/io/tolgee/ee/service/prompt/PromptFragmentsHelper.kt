@@ -194,6 +194,20 @@ class PromptFragmentsHelper {
 
     result.add(
       Variable(
+        "keyUsageContext",
+        """
+        {{#if key.usageContext}}
+        The key is used in these parts of the application:
+        {{key.usageContext}}
+        {{/if}}
+        """.trimIndent(),
+        type = PromptVariableType.FRAGMENT,
+        option = BasicPromptOption.KEY_USAGE_CONTEXT,
+      ),
+    )
+
+    result.add(
+      Variable(
         "charLimit",
         """
         {{#if key.maxCharLimit}}

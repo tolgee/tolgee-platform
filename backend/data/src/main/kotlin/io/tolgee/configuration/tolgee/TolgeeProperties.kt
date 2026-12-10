@@ -168,6 +168,7 @@ class TolgeeProperties(
         "\n\n",
   )
   var backEndUrl: String? = null,
+  var mcp: McpProperties = McpProperties(),
 ) {
   @PostConstruct
   fun validateProperties() {

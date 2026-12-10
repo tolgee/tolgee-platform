@@ -1,0 +1,194 @@
+package io.tolgee.mcp.tools
+
+import io.tolgee.api.v2.controllers.ImageUploadFacade
+import io.tolgee.api.v2.controllers.KeyScreenshotController
+import io.tolgee.api.v2.controllers.KeyScreenshotFacade
+import io.tolgee.api.v2.controllers.V2ImageUploadController
+import io.tolgee.dtos.request.key.KeyScreenshotsByNameDto
+import io.tolgee.mcp.McpRequestContext
+import io.tolgee.mcp.McpToolsProvider
+import io.tolgee.mcp.buildSpec
+import org.springframework.core.io.ByteArrayResource
+import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
+import java.util.Base64
+
+@Component
+class ScreenshotMcpTools(
+  private val mcpRequestContext: McpRequestContext,
+  private val imageUploadFacade: ImageUploadFacade,
+  private val keyScreenshotFacade: KeyScreenshotFacade,
+  private val objectMapper: ObjectMapper,
+) : McpToolsProvider {
+  companion object {
+    private const val MAX_BASE64_LENGTH = 15_000_000
+  }
+
+  private val uploadImageSpec =
+    buildSpec(V2ImageUploadController::upload, "upload_image").copy(isGlobalRoute = true)
+
+  private val getImageUploadUrlSpec =
+    buildSpec(V2ImageUploadController::upload, "get_image_upload_url").copy(isGlobalRoute = true)
+
+  private val addKeyScreenshotsSpec =
+    buildSpec(KeyScreenshotController::uploadScreenshot, "add_key_screenshots")
+
+  private val getKeyScreenshotsSpec =
+    buildSpec(KeyScreenshotController::getKeyScreenshots, "get_key_screenshots")
+
+  private val removeKeyScreenshotsSpec =
+    buildSpec(KeyScreenshotController::deleteScreenshots, "remove_key_screenshots")
+
+  override fun register(registrar: McpToolRegistrar) {
+    registrar.addTool(
+      "get_image_upload_url",
+      "Get image upload URL",
+      McpToolEffect.ADDITIVE,
+      "(Recommended) Get a short-lived URL for uploading a screenshot image out-of-band, instead of " +
+        "sending the image bytes through the model with upload_image. " +
+        "Returns { uploadUrl, expiresInSeconds }; the server may limit how many images one user uploads this way. " +
+        "Upload the image file to that URL as multipart field 'image' " +
+        "(e.g. `curl -F image=@<file> \"<uploadUrl>\"`); the response contains an " +
+        "'uploadedImageId' to reference in the screenshots field of create_keys or add_key_screenshots.",
+      toolSchema { },
+      spec = getImageUploadUrlSpec,
+    ) { _ ->
+      mcpRequestContext.executeAs(getImageUploadUrlSpec) {
+        val issued = imageUploadFacade.issueUploadUrl()
+        textResult(
+          objectMapper.writeValueAsString(
+            mapOf(
+              "uploadUrl" to issued.uploadUrl,
+              "expiresInSeconds" to issued.expiresInSeconds,
+            ),
+          ),
+        )
+      }
+    }
+
+    registrar.addTool(
+      "upload_image",
+      "Upload image",
+      McpToolEffect.ADDITIVE,
+      "(Not recommended: prefer get_image_upload_url, which avoids sending image bytes through the " +
+        "model.) Upload a screenshot image for later use with create_keys or add_key_screenshots. " +
+        "Returns an uploadedImageId that can be referenced in the screenshots field.",
+      toolSchema {
+        string("image", "Base64-encoded PNG or JPEG image data", required = true)
+      },
+      spec = uploadImageSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(uploadImageSpec) {
+        val base64 = request.arguments.requireString("image")
+        if (base64.length > MAX_BASE64_LENGTH) {
+          return@executeAs errorResult("Image too large (max ~10MB)")
+        }
+
+        val imageBytes =
+          try {
+            Base64.getDecoder().decode(base64)
+          } catch (e: IllegalArgumentException) {
+            return@executeAs errorResult("Invalid base64 encoding")
+          }
+
+        val imageEntity = imageUploadFacade.store(ByteArrayResource(imageBytes))
+        textResult(objectMapper.writeValueAsString(mapOf("uploadedImageId" to imageEntity.id)))
+      }
+    }
+
+    registrar.addTool(
+      "add_key_screenshots",
+      "Add key screenshots",
+      McpToolEffect.ADDITIVE,
+      "Add screenshots to existing translation keys. " +
+        "First obtain an uploadedImageId via get_image_upload_url (recommended) or upload_image (legacy " +
+        "base64), then use this tool to associate the image(s) with keys. " +
+        "Use this when you need to add screenshots to keys that already exist.",
+      toolSchema {
+        projectId()
+        objectArray("keyScreenshots", "List of keys and their screenshots", required = true) {
+          string("keyName", "Translation key name", required = true)
+          string("namespace", "Optional: namespace of the key")
+          screenshotsField("Screenshots to associate with this key", required = true)
+        }
+        string("branch", "Optional: branch name")
+      },
+      spec = addKeyScreenshotsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(addKeyScreenshotsSpec, request.arguments.getProjectId()) {
+        val items =
+          request.arguments.requireList("keyScreenshots").map { entry ->
+            KeyScreenshotsByNameDto(
+              keyName = entry.requireString("keyName"),
+              namespace = entry.getString("namespace"),
+              screenshots = parseScreenshotDtos(entry.requireList("screenshots")),
+            )
+          }
+        keyScreenshotFacade.addUploadedImages(items, request.arguments.getString("branch"))
+        textResult(objectMapper.writeValueAsString(mapOf("success" to true, "keyCount" to items.size)))
+      }
+    }
+
+    registrar.addTool(
+      "get_key_screenshots",
+      "Get key screenshots",
+      McpToolEffect.READ_ONLY,
+      "List the screenshots attached to a translation key, with the positions of the key in each one. " +
+        "Use the returned screenshotId with remove_key_screenshots.",
+      toolSchema {
+        projectId()
+        string("keyName", "Translation key name", required = true)
+        string("namespace", "Optional: namespace of the key")
+        string("branch", "Optional: branch name")
+      },
+      spec = getKeyScreenshotsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(getKeyScreenshotsSpec, request.arguments.getProjectId()) {
+        val references =
+          keyScreenshotFacade.getReferences(
+            request.arguments.requireString("keyName"),
+            request.arguments.getString("namespace"),
+            request.arguments.getString("branch"),
+          )
+        val result =
+          references.map {
+            mapOf(
+              "screenshotId" to it.screenshot.id,
+              "width" to it.screenshot.width,
+              "height" to it.screenshot.height,
+              "originalText" to it.originalText,
+              "positions" to it.positions,
+            )
+          }
+        textResult(objectMapper.writeValueAsString(mapOf("screenshots" to result)))
+      }
+    }
+
+    registrar.addTool(
+      "remove_key_screenshots",
+      "Remove key screenshots",
+      McpToolEffect.DESTRUCTIVE,
+      "Remove screenshots from a translation key, e.g. after a redesign. " +
+        "Get the screenshot IDs from get_key_screenshots. A screenshot no key uses any more is deleted.",
+      toolSchema {
+        projectId()
+        string("keyName", "Translation key name", required = true)
+        numberArray("screenshotIds", "IDs of the screenshots to remove from the key", required = true)
+        string("namespace", "Optional: namespace of the key")
+        string("branch", "Optional: branch name")
+      },
+      spec = removeKeyScreenshotsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(removeKeyScreenshotsSpec, request.arguments.getProjectId()) {
+        val ids = request.arguments.getLongList("screenshotIds") ?: emptyList()
+        keyScreenshotFacade.remove(
+          request.arguments.requireString("keyName"),
+          request.arguments.getString("namespace"),
+          request.arguments.getString("branch"),
+          ids,
+        )
+        textResult(objectMapper.writeValueAsString(mapOf("removed" to true, "screenshotCount" to ids.size)))
+      }
+    }
+  }
+}

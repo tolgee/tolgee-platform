@@ -71,6 +71,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
 
   @Test
   fun `list_namespaces returns namespaces`() {
+    enableNamespaces(data.projectId)
     // Create a key with a namespace
     callTool(
       client,

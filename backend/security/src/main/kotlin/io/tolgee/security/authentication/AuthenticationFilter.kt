@@ -226,6 +226,7 @@ class AuthenticationFilter(
         OAuth2Constants.REVOKE_PATH,
         OAuth2Constants.AUTHORIZATION_SERVER_METADATA_PATH,
         OAuth2Constants.PROTECTED_RESOURCE_METADATA_PATH,
+        OAuth2Constants.LINGUIST_PROTECTED_RESOURCE_METADATA_PATH,
       )
   }
 }

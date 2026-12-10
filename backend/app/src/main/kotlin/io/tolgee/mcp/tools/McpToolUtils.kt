@@ -8,9 +8,15 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.JsonSchema
 import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.tolgee.constants.Message
+import io.tolgee.dtos.RelatedKeyDto
+import io.tolgee.dtos.request.KeyInScreenshotPositionDto
+import io.tolgee.dtos.request.key.KeyScreenshotDto
+import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ExceptionWithCode
+import io.tolgee.mcp.McpEndpoint
 import io.tolgee.mcp.ToolEndpointSpec
+import io.tolgee.model.key.KeyUsageContextItem
 import org.springframework.data.domain.Page
 
 fun textResult(text: String): CallToolResult {
@@ -45,6 +51,7 @@ enum class McpToolEffect(
 class McpToolRegistrar(
   private val server: McpStatelessSyncServer,
   private val oauthOnly: Boolean,
+  private val endpoint: McpEndpoint,
 ) {
   fun addTool(
     name: String,
@@ -56,6 +63,7 @@ class McpToolRegistrar(
     openWorld: Boolean = false,
     handler: (McpSchema.CallToolRequest) -> CallToolResult,
   ) {
+    if (!endpoint.offers(name)) return
     if (oauthOnly && !spec.isAvailableToOAuth) return
 
     val tool =
@@ -90,10 +98,16 @@ private fun <T> withNonNullErrorMessage(block: () -> T): T {
     if (e.message != null) throw e
     throw McpError
       .builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
-      .message((e as? ExceptionWithCode)?.code ?: e.javaClass.name)
+      .message((e as? ExceptionWithCode)?.code ?: validationErrorMessage(e) ?: e.javaClass.name)
       .data(McpError.aggregateExceptionMessages(e))
       .build()
   }
+}
+
+private fun validationErrorMessage(e: Exception): String? {
+  if (e !is ValidationException) return null
+  val errors = e.validationErrors.joinToString("; ") { "${it.message.code}${it.parameters.toList()}" }
+  return "ValidationException: $errors"
 }
 
 fun <T : Any> pagedResponse(
@@ -124,6 +138,8 @@ fun Map<String, Any?>.getInt(key: String): Int? = (this[key] as? Number)?.toInt(
 
 fun Map<String, Any?>.getBoolean(key: String): Boolean? = this[key] as? Boolean
 
+fun Map<String, Any?>.requireInt(key: String): Int = getInt(key) ?: missingParam(key)
+
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getStringList(key: String): List<String>? = this[key] as? List<String>
 
@@ -131,6 +147,9 @@ fun Map<String, Any?>.requireStringList(key: String): List<String> = getStringLi
 
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getStringMap(key: String): Map<String, String?>? = this[key] as? Map<String, String?>
+
+@Suppress("UNCHECKED_CAST")
+fun Map<String, Any?>.getObjectMap(key: String): Map<String, Any?>? = this[key] as? Map<String, Any?>
 
 fun Map<String, Any?>.requireStringMap(key: String): Map<String, String?> = getStringMap(key) ?: missingParam(key)
 
@@ -140,5 +159,79 @@ fun Map<String, Any?>.getList(key: String): List<Map<String, Any?>>? = this[key]
 fun Map<String, Any?>.requireList(key: String): List<Map<String, Any?>> = getList(key) ?: missingParam(key)
 
 @Suppress("UNCHECKED_CAST")
+fun Map<String, Any?>.getListOfLists(key: String): List<List<Map<String, Any?>>>? =
+  this[key] as? List<List<Map<String, Any?>>>
+
+@Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getLongList(key: String): List<Long>? =
   (this[key] as? List<*>)?.mapNotNull { (it as? Number)?.toLong() }
+
+fun SchemaBuilder.screenshotsField(
+  description: String,
+  required: Boolean = false,
+) {
+  objectArray("screenshots", description, required) {
+    number("uploadedImageId", "Image ID from get_image_upload_url (recommended) or upload_image", required = true)
+    objectArray("positions", "Optional: positions of this key's text in the screenshot") {
+      number("x", "X coordinate in pixels", required = true)
+      number("y", "Y coordinate in pixels", required = true)
+      number("width", "Width in pixels", required = true)
+      number("height", "Height in pixels", required = true)
+    }
+  }
+}
+
+fun SchemaBuilder.usageContextField(description: String) {
+  objectArray("usageContext", "$description At most ${KeyUsageContextItem.MAX_ITEMS} entries.") {
+    string(
+      "component",
+      "Name of the UI component (or other place in the app) that shows the text. " +
+        "At most ${KeyUsageContextItem.COMPONENT_MAX_LEN} characters.",
+      required = true,
+    )
+    string(
+      "description",
+      "What this text is for in that component, written for a translator who cannot read the code: " +
+        "where it appears, what the user is doing there, constraints such as tight space. " +
+        "At most ${KeyUsageContextItem.DESCRIPTION_MAX_LEN} characters.",
+    )
+  }
+}
+
+fun parseUsageContext(items: List<Map<String, Any?>>): List<KeyUsageContextItem> =
+  items.map {
+    KeyUsageContextItem(
+      component = it.requireString("component"),
+      description = it.getString("description") ?: "",
+    )
+  }
+
+fun parseRelatedKeysInOrder(
+  items: List<Map<String, Any?>>,
+  branch: String?,
+  defaultNamespace: String? = null,
+): MutableList<RelatedKeyDto> =
+  items
+    .map { item ->
+      RelatedKeyDto(
+        keyName = item.requireString("keyName"),
+        namespace = item.getString("namespace") ?: defaultNamespace,
+        branch = branch,
+      )
+    }.toMutableList()
+
+fun parseScreenshotDtos(screenshots: List<Map<String, Any?>>): List<KeyScreenshotDto> =
+  screenshots.map { s ->
+    KeyScreenshotDto().apply {
+      uploadedImageId = s.requireLong("uploadedImageId")
+      positions =
+        s.getList("positions")?.map { p ->
+          KeyInScreenshotPositionDto(
+            x = p.requireInt("x"),
+            y = p.requireInt("y"),
+            width = p.requireInt("width"),
+            height = p.requireInt("height"),
+          )
+        }
+    }
+  }

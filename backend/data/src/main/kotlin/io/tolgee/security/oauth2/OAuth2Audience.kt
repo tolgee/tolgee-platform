@@ -24,14 +24,15 @@ enum class OAuth2Audience(
 ) {
   API(null),
   MCP(McpConstants.DEVELOPER_ENDPOINT_PATH),
+  MCP_LINGUIST(McpConstants.LINGUIST_ENDPOINT_PATH),
   ;
 
   companion object {
     fun forRequestPath(path: String): OAuth2Audience = entries.firstOrNull { it.matches(path) } ?: API
 
-    // The RFC 9728 document [OAuth2Resources.mcpResource] advertises one fixed resource, while enforcement derives
-    // the audience from the path — so a sibling route resolving to MCP would be enforced against a resource it was
-    // never advertised as.
+    // Each RFC 9728 document advertises one fixed resource ([OAuth2Resources.resourceOf]), while enforcement derives
+    // the audience from the path — so a sibling route resolving to an MCP audience would be enforced against a
+    // resource it was never advertised as.
     private fun OAuth2Audience.matches(path: String): Boolean {
       val prefix = pathPrefix ?: return false
       return path == prefix || path.startsWith("$prefix/")

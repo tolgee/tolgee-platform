@@ -161,6 +161,18 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
           return <T keyName="activity_entity_key_meta.tags" params={params} />;
         },
       },
+      usageContext: {
+        type: 'key_usage_context',
+        label(params) {
+          return (
+            <T
+              keyName="activity_entity_key_meta.usage_context"
+              defaultValue="used in"
+              params={params}
+            />
+          );
+        },
+      },
     },
     references: ({ relations }) => {
       const result: Reference[] = [];

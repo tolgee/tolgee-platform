@@ -121,17 +121,17 @@ class ScreenshotService(
         positions = positions ?: mutableListOf()
         positions!!.add(
           KeyInScreenshotPosition(
-            positionDto.x.adjustByRation(xRatio),
-            positionDto.y.adjustByRation(yRatio),
-            positionDto.width.adjustByRation(xRatio),
-            positionDto.height.adjustByRation(yRatio),
+            positionDto.x.adjustByRatio(xRatio),
+            positionDto.y.adjustByRatio(yRatio),
+            positionDto.width.adjustByRatio(xRatio),
+            positionDto.height.adjustByRatio(yRatio),
           ),
         )
       }
     }
   }
 
-  fun Int.adjustByRation(ratio: Double): Int {
+  fun Int.adjustByRatio(ratio: Double): Int {
     return (this * ratio).roundToInt()
   }
 
@@ -166,10 +166,7 @@ class ScreenshotService(
           throw PermissionException(Message.CURRENT_USER_DOES_NOT_OWN_IMAGE)
         }
 
-        val info =
-          screenshotInfo.let {
-            ScreenshotInfoDto(it.text, it.positions)
-          }
+        val info = ScreenshotInfoDto(screenshotInfo.text, screenshotInfo.positions)
 
         val (screenshot, originalDimension, targetDimension) = saveScreenshot(image)
 
@@ -239,15 +236,69 @@ class ScreenshotService(
   }
 
   @Transactional
+  fun saveUploadedImagesForKeys(keyScreenshots: List<Pair<Key, List<KeyScreenshotDto>>>) {
+    val allImageIds = keyScreenshots.flatMap { (_, screenshots) -> screenshots.map { it.uploadedImageId } }.distinct()
+    val images = imageUploadService.find(allImageIds).associateBy { it.id }
+
+    if (allImageIds.any { it !in images }) {
+      throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
+    }
+
+    images.values.forEach { image ->
+      if (authenticationFacade.authenticatedUser.id != image.userAccount.id) {
+        throw PermissionException(Message.CURRENT_USER_DOES_NOT_OWN_IMAGE)
+      }
+    }
+
+    checkScreenshotsPerKeyLimit(keyScreenshots)
+
+    val createdScreenshots = images.mapValues { (_, image) -> saveScreenshot(image) }
+
+    keyScreenshots
+      .flatMap { (key, screenshots) -> screenshots.map { key to it } }
+      .groupBy { (key, dto) -> key.id to dto.uploadedImageId }
+      .values
+      .forEach { keyWithDtos ->
+        val (key, _) = keyWithDtos.first()
+        val dtos = keyWithDtos.map { (_, dto) -> dto }
+        val saved = createdScreenshots.getValue(dtos.first().uploadedImageId)
+        val mergedPositions = dtos.flatMap { it.positions ?: emptyList() }.ifEmpty { null }
+        val info = ScreenshotInfoDto(dtos.firstNotNullOfOrNull { it.text }, mergedPositions)
+        addReference(key, saved.screenshot, info, saved.originalDimension, saved.targetDimension)
+      }
+  }
+
+  /** Must run before any image is converted: saveScreenshot writes screenshot files that a rollback does not remove. */
+  private fun checkScreenshotsPerKeyLimit(keyScreenshots: List<Pair<Key, List<KeyScreenshotDto>>>) {
+    val max = tolgeeProperties.maxScreenshotsPerKey
+    keyScreenshots
+      .groupBy { (key, _) -> key.id }
+      .values
+      .forEach { group ->
+        val (key, _) = group.first()
+        val newDistinctCount =
+          group
+            .flatMap { (_, screenshots) -> screenshots }
+            .map { it.uploadedImageId }
+            .distinct()
+            .size
+        if (getScreenshotsCountForKey(key) + newDistinctCount > max) {
+          throw BadRequestException(
+            Message.MAX_SCREENSHOTS_EXCEEDED,
+            listOf(max),
+          )
+        }
+      }
+  }
+
+  @Transactional
   fun findAll(key: Key): List<Screenshot> {
     return screenshotRepository.findAllByKey(key)
   }
 
   @Transactional
   fun delete(screenshots: Collection<Screenshot>) {
-    screenshots.forEach {
-      delete(it)
-    }
+    screenshots.forEach(::delete)
   }
 
   @Transactional
@@ -403,12 +454,11 @@ class ScreenshotService(
   fun getScreenshotsForKeys(keyIds: Collection<Long>): Map<Long, List<Screenshot>> {
     return this
       .getKeysWithScreenshots(keyIds)
-      .associate {
-        it.id to
-          it.keyScreenshotReferences
+      .associate { key ->
+        key.id to
+          key.keyScreenshotReferences
             .map { it.screenshot }
-            .toSet()
-            .toList()
+            .distinctBy { it.id }
       }
   }
 

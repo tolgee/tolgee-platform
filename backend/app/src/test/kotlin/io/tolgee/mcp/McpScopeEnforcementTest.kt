@@ -42,7 +42,12 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
     // KEYS_CREATE expands to include KEYS_VIEW
     assertToolSucceeds(client, "list_keys")
 
-    // create_keys scope gate passes but also needs TRANSLATIONS_EDIT internally
+    assertToolSucceeds(client, "create_keys", mapOf("keys" to listOf(mapOf("name" to "bare.key"))))
+    assertToolFails(
+      client,
+      "create_keys",
+      mapOf("keys" to listOf(mapOf("name" to "translated.key", "translations" to mapOf("en" to "Hello")))),
+    )
     assertToolFails(client, "update_key", mapOf("keyName" to "test.key", "newName" to "renamed"))
     assertToolFails(client, "delete_keys", mapOf("keyNames" to listOf("test.key")))
   }
@@ -61,6 +66,11 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
     assertToolSucceeds(
       client,
       "tag_keys",
+      mapOf("keyNames" to listOf("renamed.key"), "tags" to listOf("my-tag")),
+    )
+    assertToolSucceeds(
+      client,
+      "untag_keys",
       mapOf("keyNames" to listOf("renamed.key"), "tags" to listOf("my-tag")),
     )
 
@@ -143,5 +153,23 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
 
     assertThat(exception).isInstanceOf(McpError::class.java)
     assertThat((exception as McpError).jsonRpcError.message()).isEqualTo(Message.PROJECT_NOT_FOUND.code)
+  }
+
+  @Test
+  fun `new key tools need the scope of the REST endpoint they mirror`() {
+    val viewer = clientWithScopes(Scope.KEYS_VIEW)
+
+    assertToolFails(viewer, "restore_key", mapOf("keyName" to "test.key"))
+    assertToolFails(
+      viewer,
+      "set_key_disabled_languages",
+      mapOf("keyName" to "test.key", "languageTags" to listOf("en")),
+    )
+    assertToolFails(viewer, "get_key_screenshots", mapOf("keyName" to "test.key"))
+    assertToolFails(
+      viewer,
+      "remove_key_screenshots",
+      mapOf("keyName" to "test.key", "screenshotIds" to listOf(1)),
+    )
   }
 }

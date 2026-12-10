@@ -67,7 +67,8 @@ class BranchMergeKeyLoader(
       """
       select k.id, k.name, k.branch_id, k.is_plural, k.plural_arg_name, k.max_char_limit,
         ns.id as namespace_id, ns.name as namespace_name,
-        km.id as meta_id, km.description, km.custom::text as custom
+        km.id as meta_id, km.description, km.custom::text as custom,
+        km.usage_context::text as usage_context
       from key k
       left join namespace ns on ns.id = k.namespace_id
       left join key_meta km on km.key_id = k.id
@@ -94,6 +95,7 @@ class BranchMergeKeyLoader(
             id = metaId
             description = row.getString("description")
             custom = row.getJson("custom")
+            usageContext = row.getJson("usage_context")
           }
         }
       keys[key.id] = key
@@ -202,7 +204,8 @@ class BranchMergeKeyLoader(
       """
       select s.id, s.name, s.namespace, s.is_plural, s.plural_arg_name, s.max_char_limit,
         s.original_key_id, s.branch_key_id, s.screenshot_references::text as screenshot_references,
-        m.id as meta_id, m.description, m.custom::text as custom, m.tags::text as tags
+        m.id as meta_id, m.description, m.custom::text as custom, m.tags::text as tags,
+        m.usage_context::text as usage_context
       from branch_key_snapshot s
       left join branch_key_meta_snapshot m on m.key_snapshot_id = s.id
       where s.branch_id = ?
@@ -227,6 +230,7 @@ class BranchMergeKeyLoader(
             description = row.getString("description"),
             custom = row.getJson("custom"),
             tags = row.getJsonSet("tags"),
+            usageContext = row.getJson("usage_context"),
           ).apply { id = metaId }
         }
       snapshots[snapshot.id] = snapshot

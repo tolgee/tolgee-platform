@@ -6697,4 +6697,12 @@
             <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="key-meta-usage-context">
+        <addColumn tableName="key_meta">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+        <addColumn tableName="branch_key_meta_snapshot">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

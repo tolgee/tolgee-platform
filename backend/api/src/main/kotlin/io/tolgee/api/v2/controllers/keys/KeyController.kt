@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
-import io.tolgee.component.KeyComplexEditHelper
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.queryResults.KeyView
@@ -45,7 +44,6 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.security.SecurityService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
-import org.springframework.context.ApplicationContext
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PagedResourcesAssembler
 import org.springframework.data.web.SortDefault
@@ -84,7 +82,6 @@ class KeyController(
   private val keyModelAssembler: KeyModelAssembler,
   private val keyWithDataModelAssembler: KeyWithDataModelAssembler,
   private val securityService: SecurityService,
-  private val applicationContext: ApplicationContext,
   @Suppress("SpringJavaInjectionPointsAutowiringInspection")
   private val keyPagedResourcesAssembler: PagedResourcesAssembler<KeyView>,
   private val keySearchResultModelAssembler: KeySearchResultModelAssembler,
@@ -198,9 +195,8 @@ class KeyController(
     @RequestBody @Valid
     dto: ComplexEditKeyDto,
   ): KeyWithDataModel {
-    keyFacade.checkNamespaceFeature(dto.namespace)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, dto.branch)
-    return KeyComplexEditHelper.edit(applicationContext, id, dto)
+    return keyFacade.complexEdit(id, dto)
   }
 
   @DeleteMapping(value = [""])
@@ -257,6 +253,7 @@ class KeyController(
     @RequestParam branch: String? = null,
   ): KeyImportResolvableResultModel {
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    securityService.checkBranchModify(projectHolder.projectEntity, branch)
     val uploadedImageToScreenshotMap =
       keyService.importKeysResolvable(dto.keys, projectHolder.projectEntity, branch)
     val screenshots =

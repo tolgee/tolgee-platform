@@ -8,4 +8,5 @@ export type KeyFormType = {
   pluralParameter: string;
   custom: string;
   maxCharLimit: number | undefined;
+  usageContext: { component: string; description: string }[];
 };

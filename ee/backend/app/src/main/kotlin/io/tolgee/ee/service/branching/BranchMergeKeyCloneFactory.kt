@@ -24,6 +24,7 @@ class BranchMergeKeyCloneFactory {
         KeyMeta(key = clone).apply {
           description = meta.description
           custom = meta.custom?.let { LinkedHashMap(it) }
+          usageContext = meta.usageContext
         }
       clone.keyMeta = clonedMeta
     }

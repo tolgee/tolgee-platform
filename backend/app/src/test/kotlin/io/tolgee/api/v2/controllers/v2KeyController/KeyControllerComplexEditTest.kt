@@ -24,6 +24,7 @@ import io.tolgee.model.enums.AssignableTranslationState
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.KeyMeta
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.translation.Translation
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.bigMeta.BigMetaService
@@ -675,5 +676,74 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
     waitForNotThrowing(pollTime = 50, timeout = 2000) {
       assertThat(metrics.bigMetaStoringAsyncTimer.count()).isEqualTo(asynMetricBefore + 1)
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex edit stores usage context and the key endpoint returns it`() {
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box")),
+      ),
+    ).andIsOk.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+    }
+
+    performProjectAuthGet("keys/${testData.firstKey.id}").andIsOk.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+      node("usageContext[0].description").isEqualTo("Order total box")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex edit keeps usage context when it is not sent and clears it with an empty list`() {
+    val usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box"))
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, usageContext = usageContext),
+    ).andIsOk
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "Changed"),
+    ).andIsOk
+    executeInNewTransaction {
+      keyService
+        .get(testData.firstKey.id)
+        .keyMeta!!
+        .usageContext.assert
+        .isEqualTo(usageContext)
+    }
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "Changed", usageContext = listOf()),
+    ).andIsOk
+    executeInNewTransaction {
+      keyService
+        .get(testData.firstKey.id)
+        .keyMeta!!
+        .usageContext.assert
+        .isNull()
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [
+      Scope.TRANSLATIONS_EDIT,
+    ],
+  )
+  @Test
+  fun `checks permissions on usage context change`() {
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box")),
+      ),
+    ).andIsForbidden
   }
 }

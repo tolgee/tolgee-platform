@@ -6,6 +6,7 @@ import io.tolgee.dtos.request.key.TagKeyDto
 import io.tolgee.model.key.Tag
 import io.tolgee.security.ProjectHolder
 import io.tolgee.service.key.TagService
+import io.tolgee.service.security.SecurityService
 import jakarta.validation.Validator
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -16,6 +17,7 @@ class TagsFacade(
   private val tagService: TagService,
   private val projectHolder: ProjectHolder,
   private val validator: Validator,
+  private val securityService: SecurityService,
 ) : McpFacade {
   fun getProjectTags(
     search: String?,
@@ -38,6 +40,17 @@ class TagsFacade(
           tag.trim()
         }
       }
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, keyIdToTags.keys.toList())
     return tagService.tagKeysById(projectHolder.project.id, trimmed)
+  }
+
+  fun untagKeysById(keyIdToTags: Map<Long, List<String>>) {
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, keyIdToTags.keys.toList())
+    tagService.untagKeys(projectHolder.project.id, keyIdToTags)
+  }
+
+  fun getTagNamesByKeyId(keyIds: Collection<Long>): Map<Long, List<String>> {
+    if (keyIds.isEmpty()) return emptyMap()
+    return tagService.getTagsForKeyIds(keyIds).mapValues { (_, tags) -> tags.map { it.name }.sorted() }
   }
 }

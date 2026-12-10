@@ -23,6 +23,7 @@ class TagMcpTools(
 ) : McpToolsProvider {
   private val listTagsSpec = buildSpec(TagsController::getAll, "list_tags")
   private val tagKeysSpec = buildSpec(TagsController::tagKey, "tag_keys")
+  private val untagKeysSpec = buildSpec(TagsController::removeTag, "untag_keys")
 
   override fun register(registrar: McpToolRegistrar) {
     registrar.addTool(
@@ -93,6 +94,46 @@ class TagMcpTools(
               ),
             )
           }
+        }
+      }
+    }
+
+    registrar.addTool(
+      "untag_keys",
+      "Untag keys",
+      McpToolEffect.DESTRUCTIVE,
+      "Remove tags from translation keys. Tags a key does not have are ignored. " +
+        "A tag left on no key is removed from the project.",
+      toolSchema {
+        projectId()
+        stringArray("keyNames", "Names of the keys to remove the tags from", required = true)
+        stringArray("tags", "Names of the tags to remove", required = true)
+        string("namespace", "Optional: namespace of the keys")
+        string("branch", "Optional: branch name")
+      },
+      spec = untagKeysSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(untagKeysSpec, request.arguments.getProjectId()) {
+        val keyNames = request.arguments.requireStringList("keyNames")
+        val tags = request.arguments.requireStringList("tags")
+        val namespace = request.arguments.getString("namespace")
+        val branch = request.arguments.getString("branch")
+
+        executeInNewTransaction(transactionManager) {
+          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
+          if (notFound.isNotEmpty()) {
+            return@executeInNewTransaction errorResult("Keys not found: ${notFound.joinToString(", ")}")
+          }
+          tagsFacade.untagKeysById(keys.associate { key -> key.id to tags })
+          textResult(
+            objectMapper.writeValueAsString(
+              mapOf(
+                "untagged" to true,
+                "keyCount" to keys.size,
+                "tags" to tags,
+              ),
+            ),
+          )
         }
       }
     }

@@ -104,7 +104,7 @@ interface KeyRepository : JpaRepository<Key, Long> {
 
   @Query(
     """
-     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, k.branch.name, k.maxCharLimit)
+     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, k.branch.name, k.maxCharLimit, km.usageContext)
      from Key k
      left join k.keyMeta km
      left join k.namespace ns
@@ -206,6 +206,12 @@ interface KeyRepository : JpaRepository<Key, Long> {
             or (:branch is null and (br.id is null or br.is_default))
           )
           and ((:trashed = true and k.deleted_at is not null) or (:trashed = false and k.deleted_at is null))
+          and (:tag is null or exists (
+            select 1 from key_meta tkm
+            join key_meta_tags kmt on kmt.key_metas_id = tkm.id
+            join tag tg on tg.id = kmt.tags_id
+            where tkm.key_id = k.id and tg.name = :tag
+          ))
        order by
        (
        3 * (ns.name <-> searchUnaccent) +
@@ -237,6 +243,12 @@ interface KeyRepository : JpaRepository<Key, Long> {
             or (:branch is null and (br.id is null or br.is_default))
           )
           and ((:trashed = true and k.deleted_at is not null) or (:trashed = false and k.deleted_at is null))
+          and (:tag is null or exists (
+            select 1 from key_meta tkm
+            join key_meta_tags kmt on kmt.key_metas_id = tkm.id
+            join tag tg on tg.id = kmt.tags_id
+            where tkm.key_id = k.id and tg.name = :tag
+          ))
       """,
   )
   fun searchKeys(
@@ -245,12 +257,13 @@ interface KeyRepository : JpaRepository<Key, Long> {
     languageTag: String?,
     branch: String?,
     trashed: Boolean = false,
+    tag: String? = null,
     pageable: Pageable,
   ): Page<KeySearchResultView>
 
   @Query(
     """
-     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, b.name, k.maxCharLimit)
+     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, b.name, k.maxCharLimit, km.usageContext)
      from Key k
      left join k.keyMeta km
      left join k.namespace ns
@@ -258,6 +271,9 @@ interface KeyRepository : JpaRepository<Key, Long> {
      where k.project.id = :projectId
         and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
         and k.deletedAt is null
+        and (:tag is null or exists (
+          select 1 from KeyMeta tkm join tkm.tags tg where tkm.key = k and tg.name = :tag
+        ))
     """,
     countQuery = """
       select count(k) from Key k
@@ -265,17 +281,21 @@ interface KeyRepository : JpaRepository<Key, Long> {
       where k.project.id = :projectId
         and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
         and k.deletedAt is null
+        and (:tag is null or exists (
+          select 1 from KeyMeta tkm join tkm.tags tg where tkm.key = k and tg.name = :tag
+        ))
     """,
   )
   fun getAllByProjectId(
     projectId: Long,
     branch: String?,
+    tag: String? = null,
     pageable: Pageable,
   ): Page<KeyView>
 
   @Query(
     """
-     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, br.name, k.maxCharLimit)
+     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, br.name, k.maxCharLimit, km.usageContext)
      from Key k
      left join k.keyMeta km
      left join k.namespace ns
@@ -329,6 +349,13 @@ interface KeyRepository : JpaRepository<Key, Long> {
   """,
   )
   fun getProjectIdsForKeyIds(keysIds: List<Long>): List<Long>
+
+  @Query(
+    """
+    select distinct b.name from Key k left join k.branch b where k.id in :keysIds
+  """,
+  )
+  fun getBranchNamesForKeyIds(keysIds: List<Long>): List<String?>
 
   @Query(
     """
@@ -395,7 +422,7 @@ interface KeyRepository : JpaRepository<Key, Long> {
 
   @Query(
     """
-     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, br.name, k.maxCharLimit)
+     select new io.tolgee.dtos.queryResults.KeyView(k.id, k.name, ns.name, km.description, km.custom, br.name, k.maxCharLimit, km.usageContext)
      from Key k
      left join k.keyMeta km
      left join k.namespace ns
@@ -538,6 +565,25 @@ interface KeyRepository : JpaRepository<Key, Long> {
     afterId: Long,
     pageable: Pageable,
   ): List<Long>
+
+  @Query(
+    """
+    from Key k
+    left join fetch k.namespace ns
+    left join fetch k.branch br
+    where k.project.id = :projectId and k.name = :name and k.deletedAt is not null
+      and ((:namespace is null and ns is null) or ns.name = :namespace)
+      and ((br.name = :branch and br.deletedAt is null)
+           or (:branch is null and (br is null or br.isDefault)))
+    order by k.deletedAt desc
+    """,
+  )
+  fun findSoftDeletedByName(
+    projectId: Long,
+    name: String,
+    namespace: String?,
+    branch: String?,
+  ): List<Key>
 
   @Query(
     """

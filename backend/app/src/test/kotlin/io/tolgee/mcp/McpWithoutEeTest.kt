@@ -36,10 +36,18 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "set_translation",
       "list_tags",
       "tag_keys",
+      "untag_keys",
       "list_namespaces",
       "get_batch_job_status",
       "machine_translate",
       "store_big_meta",
+      "get_image_upload_url",
+      "upload_image",
+      "add_key_screenshots",
+      "get_key_screenshots",
+      "remove_key_screenshots",
+      "set_key_disabled_languages",
+      "restore_key",
     )
 
   private val eeTools =

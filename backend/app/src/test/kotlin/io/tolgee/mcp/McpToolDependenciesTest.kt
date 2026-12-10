@@ -22,7 +22,7 @@ class McpToolDependenciesTest : AbstractSpringTest() {
     )
 
   /**
-   * Facades without a REST twin: they serve read-only MCP tools whose REST counterparts
+   * Facades without a REST twin: they serve MCP tools whose REST counterparts
    * keep their own bodies. Checks added to those controller bodies do NOT reach MCP, so
    * adding one here needs the same scrutiny as a new controller body check.
    */

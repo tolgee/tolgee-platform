@@ -63,6 +63,11 @@ class KeyMeta(
   @Type(JsonBinaryType::class)
   var custom: MutableMap<String, Any?>? = null
 
+  @ActivityLoggedProp
+  @Column(columnDefinition = "jsonb")
+  @Type(JsonBinaryType::class)
+  var usageContext: List<KeyUsageContextItem>? = null
+
   fun addComment(
     author: UserAccount,
     ft: KeyComment.() -> Unit,
@@ -112,13 +117,16 @@ class KeyMeta(
   override fun resolveKey(): Key? = key
 
   override fun isModified(oldState: Map<String, Any>): Boolean {
-    return oldState["description"] != this.description || oldState["custom"] != this.custom
+    return oldState["description"] != this.description ||
+      oldState["custom"] != this.custom ||
+      oldState["usageContext"] != this.usageContext
   }
 
   override fun hasChanged(snapshot: KeyMetaSnapshot): Boolean {
     val tagNames = this.tags.map { it.name }.toSet()
     return this.description.orEmpty() != snapshot.description.orEmpty() ||
       this.custom != snapshot.custom ||
+      this.usageContext != snapshot.usageContext ||
       tagNames != snapshot.tags
   }
 
@@ -132,7 +140,13 @@ class KeyMeta(
         this.description.orEmpty(),
         snapshot.description.orEmpty(),
       )
-    return isDescriptionConflicting || isConflictingThreeWay(source.custom, this.custom, snapshot.custom)
+    if (isDescriptionConflicting) {
+      return true
+    }
+    if (isConflictingThreeWay(source.custom, this.custom, snapshot.custom)) {
+      return true
+    }
+    return isConflictingThreeWay(source.usageContext, this.usageContext, snapshot.usageContext)
   }
 
   override fun merge(
@@ -142,6 +156,7 @@ class KeyMeta(
   ) {
     this.description = mergeDescription(source, snapshot, resolution)
     this.custom = chooseThreeWay(source.custom, this.custom, snapshot?.custom, resolution)
+    this.usageContext = chooseThreeWay(source.usageContext, this.usageContext, snapshot?.usageContext, resolution)
 
     val snapshotTags = snapshot?.tags?.toSet().orEmpty()
     val sourceTagsByName = source.tags.associateBy { it.name }

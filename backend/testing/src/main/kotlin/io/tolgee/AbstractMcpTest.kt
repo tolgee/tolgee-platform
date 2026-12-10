@@ -5,6 +5,7 @@ import io.modelcontextprotocol.client.McpSyncClient
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport
 import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.mcp.McpConstants
 import io.tolgee.model.ApiKey
 import io.tolgee.model.Pat
 import io.tolgee.model.enums.Scope
@@ -30,12 +31,16 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   companion object {
     const val CREDENTIAL_LESS_TOOLS_CALL =
       """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_keys","arguments":{}}}"""
+    const val MINIMAL_PNG_BASE64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
   }
 
   @LocalServerPort
   protected val port: Int = 0
 
   private val clients = mutableListOf<McpSyncClient>()
+
+  protected var mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
 
   fun createMcpClientWithPat(pat: String): McpSyncClient = createMcpClientWithHeader("tgpat_$pat")
 
@@ -50,7 +55,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   ): HttpResponse<String> {
     val request =
       HttpRequest
-        .newBuilder(URI.create("http://localhost:$port/mcp/developer$query"))
+        .newBuilder(URI.create("http://localhost:$port$mcpEndpointPath$query"))
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")
         .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -72,7 +77,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     val transport =
       HttpClientStreamableHttpTransport
         .builder("http://localhost:$port")
-        .endpoint("/mcp/developer")
+        .endpoint(mcpEndpointPath)
         .httpRequestCustomizer { builder, _, _, _, _ -> customizeRequest(builder) }
         .build()
 
@@ -97,6 +102,12 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       }
     }
     clients.clear()
+    mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
+  }
+
+  @AfterEach
+  fun clearForcedDateAfterTest() {
+    clearForcedDate()
   }
 
   fun createTestDataWithPat(): McpPatTestData {
@@ -121,12 +132,23 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     )
   }
 
-  fun createTestDataWithPak(scopes: Set<Scope> = Scope.entries.toSet()): McpPakTestData {
+  fun enableNamespaces(projectId: Long) {
+    executeInNewTransaction {
+      val project = projectService.get(projectId)
+      project.useNamespaces = true
+      projectService.save(project)
+    }
+  }
+
+  fun createTestDataWithPak(
+    scopes: Set<Scope> = Scope.entries.toSet(),
+    pakKey: String = "test_pak_key",
+    base: BaseTestData = BaseTestData(userName = "pak_test_user", projectName = "pak_test_project"),
+  ): McpPakTestData {
     var apiKey: ApiKey? = null
-    val base = BaseTestData(userName = "pak_test_user", projectName = "pak_test_project")
     base.projectBuilder.build {
       addApiKey {
-        key = "test_pak_key"
+        key = pakKey
         scopesEnum = scopes.toMutableSet()
         userAccount = base.userAccountBuilder.self
         apiKey = this
@@ -142,6 +164,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       apiKey = apiKey!!,
       projectId = base.project.id,
       organizationId = base.projectBuilder.self.organizationOwner.id,
+      userAccountId = base.userAccountBuilder.self.id,
     )
   }
 
@@ -183,6 +206,16 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     assertThat(exception!!.toString()).contains(expectedError)
   }
 
+  fun uploadImage(client: McpSyncClient): Long =
+    callToolAndGetJson(client, "upload_image", mapOf("image" to MINIMAL_PNG_BASE64))["uploadedImageId"].asLong()
+
+  fun expectToolFailure(block: () -> McpSchema.CallToolResult) {
+    runCatching(block).fold(
+      onSuccess = { assertThat(it.isError).isTrue() },
+      onFailure = { },
+    )
+  }
+
   data class McpPatTestData(
     val testData: BaseTestData,
     val pat: Pat,
@@ -195,5 +228,6 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     val apiKey: ApiKey,
     val projectId: Long,
     val organizationId: Long,
+    val userAccountId: Long,
   )
 }

@@ -62,6 +62,15 @@ class SuggestionMcpTools(
     )
   private val declineSpec =
     buildSpec(suggestionControllerClass, "declineSuggestion", "decline_suggestion", long, long, long)
+  private val createSpec =
+    buildSpec(
+      suggestionControllerClass,
+      "createSuggestion",
+      "create_suggestion",
+      Class.forName("io.tolgee.ee.data.translationSuggestion.CreateTranslationSuggestionRequest"),
+      long,
+      long,
+    )
 
   override fun register(registrar: McpToolRegistrar) {
     registrar.addTool(
@@ -134,6 +143,37 @@ class SuggestionMcpTools(
               PageRequest.of(pageNum, PAGE_SIZE, Sort.by("id")),
             )
           textResult(objectMapper.writeValueAsString(pagedResponse(page) { suggestionResult(it) }))
+        }
+      }
+    }
+
+    registrar.addTool(
+      "create_suggestion",
+      "Create translation suggestion",
+      McpToolEffect.ADDITIVE,
+      "Suggest a translation for a key in one language without changing the current translation. " +
+        "A reviewer accepts or declines it (accept_suggestion, decline_suggestion).",
+      toolSchema {
+        projectId()
+        string("keyName", "The translation key name", required = true)
+        string("languageTag", "Language tag (e.g. 'de')", required = true)
+        string("translation", "The suggested translation text", required = true)
+        string("namespace", "Optional: namespace of the key")
+        string("branch", "Optional: branch name")
+      },
+      spec = createSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(createSpec, request.arguments.getProjectId()) {
+        withKeyAndLanguage(request.arguments) { key, language ->
+          executeInNewTransaction(transactionManager) {
+            val suggestion =
+              suggestionsFacade.createSuggestion(
+                language.id,
+                key.id,
+                request.arguments.requireString("translation"),
+              )
+            textResult(objectMapper.writeValueAsString(suggestionResult(suggestion)))
+          }
         }
       }
     }

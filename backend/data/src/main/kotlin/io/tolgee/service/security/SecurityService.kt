@@ -619,6 +619,18 @@ class SecurityService(
     }
   }
 
+  fun checkBranchModifyByKeyIds(
+    project: Project,
+    keyIds: List<Long>,
+  ) {
+    if (!projectFeatureGuard.isFeatureEnabled(Feature.BRANCHING, project)) return
+    keyIds
+      .chunked(KEY_ID_LOOKUP_CHUNK_SIZE)
+      .flatMap { keyRepository.getBranchNamesForKeyIds(it) }
+      .distinct()
+      .forEach { checkBranchModify(project, it) }
+  }
+
   fun checkBranchModify(entity: BranchMergeableEntity<*, *>) {
     val key = entity.resolveKey() ?: return
     val branch = key.branch

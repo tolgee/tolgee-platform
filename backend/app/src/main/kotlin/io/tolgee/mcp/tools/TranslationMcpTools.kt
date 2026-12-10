@@ -70,6 +70,7 @@ class TranslationMcpTools(
                     "languageTag" to t.language.tag,
                     "text" to t.text,
                     "state" to t.state.name,
+                    "outdated" to t.outdated,
                   )
                 },
             )

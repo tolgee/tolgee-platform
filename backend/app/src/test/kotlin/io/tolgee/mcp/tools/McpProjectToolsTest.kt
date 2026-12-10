@@ -41,6 +41,8 @@ class McpProjectToolsTest : AbstractMcpTest() {
     assertThat(json["items"].isArray).isTrue()
     assertThat(json["items"].size()).isGreaterThanOrEqualTo(1)
     assertThat(json["items"][0]["name"].asString()).isEqualTo("test_project")
+    assertThat(json["items"][0]["useNamespaces"].asBoolean()).isFalse()
+    assertThat(json["items"][0]["useBranching"].asBoolean()).isFalse()
   }
 
   @Test
