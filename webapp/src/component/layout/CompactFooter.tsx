@@ -1,11 +1,12 @@
 import { Link, Box, styled } from '@mui/material';
 
-import TwitterLogo from 'tg.svgs/social/twitter.svg?react';
+import XLogo from 'tg.svgs/social/x.svg?react';
 import FacebookLogo from 'tg.svgs/social/facebook.svg?react';
 import GitHubLogo from 'tg.svgs/social/github.svg?react';
 import LinkedInLogo from 'tg.svgs/social/linkedin.svg?react';
 import SlackLogo from 'tg.svgs/social/slack.svg?react';
 import DiscussionsLogo from 'tg.svgs/social/discussions.svg?react';
+import DiscordLogo from 'tg.svgs/social/discord.svg?react';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -49,12 +50,12 @@ export const CompactFooter = () => {
       <StyledContent>
         <StyledSocial>
           <StyledLink
-            href="https://twitter.com/tolgee_i18n"
+            href="https://x.com/tolgee_i18n"
             target="_blank"
             rel="noopener noreferrer"
           >
-            <TwitterLogo />
-            <StyledSocialText>Twitter</StyledSocialText>
+            <XLogo />
+            <StyledSocialText>X</StyledSocialText>
           </StyledLink>
         </StyledSocial>
         <StyledSocial>
@@ -105,6 +106,16 @@ export const CompactFooter = () => {
           >
             <DiscussionsLogo />
             <StyledSocialText>Discussions</StyledSocialText>
+          </StyledLink>
+        </StyledSocial>
+        <StyledSocial>
+          <StyledLink
+            href="https://tolg.ee/discord"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <DiscordLogo />
+            <StyledSocialText>Discord</StyledSocialText>
           </StyledLink>
         </StyledSocial>
       </StyledContent>
