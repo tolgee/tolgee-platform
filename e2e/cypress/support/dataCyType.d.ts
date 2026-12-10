@@ -464,6 +464,7 @@ declare namespace DataCy {
         "git-branch-row": true;
         "git-branch-status": true;
         "git-commit-link": true;
+        "git-connect-add-token": true;
         "git-connect-advanced-toggle": true;
         "git-connect-another-button": true;
         "git-connect-back": true;
@@ -480,6 +481,7 @@ declare namespace DataCy {
         "git-connect-format-item": true;
         "git-connect-format-select": true;
         "git-connect-github-button": true;
+        "git-connect-gitlab-button": true;
         "git-connect-keys-filter": true;
         "git-connect-keys-item": true;
         "git-connect-keys-select": true;
@@ -491,8 +493,10 @@ declare namespace DataCy {
         "git-connect-path-help": true;
         "git-connect-path-status": true;
         "git-connect-path-suggestion": true;
+        "git-connect-provider-connected": true;
         "git-connect-provider-installed": true;
         "git-connect-provider-soon": true;
+        "git-connect-provider-unavailable": true;
         "git-connect-repository-item": true;
         "git-connect-repository-select": true;
         "git-connect-save": true;
@@ -503,7 +507,11 @@ declare namespace DataCy {
         "git-disconnect-button": true;
         "git-edit-button": true;
         "git-empty": true;
-        "git-not-configured": true;
+        "git-gitlab-instance": true;
+        "git-gitlab-token": true;
+        "git-gitlab-token-back": true;
+        "git-gitlab-token-submit": true;
+        "git-gitlab-url": true;
         "git-preview-button": true;
         "git-preview-close-button": true;
         "git-preview-dialog": true;
