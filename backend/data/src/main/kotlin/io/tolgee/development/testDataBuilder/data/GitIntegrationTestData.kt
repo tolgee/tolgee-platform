@@ -329,6 +329,13 @@ class GitIntegrationTestData : BaseTestData() {
     connection.self.fileStructureTemplate = "ios/{languageTag}.lproj/Localizable.{extension}"
   }
 
+  /** The [connection] writes an Apple String Catalog, one file for every language. */
+  fun setXcstrings() {
+    connection.self.format = ExportFormat.APPLE_XCSTRINGS
+    connection.self.structureDelimiter = null
+    connection.self.fileStructureTemplate = "App/Localizable.xcstrings"
+  }
+
   fun setLanguages(vararg tags: String) {
     connection.self.languages = tags.toSet()
   }
