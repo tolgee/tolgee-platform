@@ -1,6 +1,7 @@
 package io.tolgee.repository
 
 import io.tolgee.model.Project
+import io.tolgee.model.SEQUENCE_NAME
 import io.tolgee.model.dataImport.ImportKey
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Tag
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.util.Date
 
 @Repository
 @Lazy
@@ -103,6 +105,21 @@ interface TagRepository : JpaRepository<Tag, Long> {
     nativeQuery = true,
   )
   fun deleteAllUnused(projectId: Long)
+
+  @Modifying
+  @Query(
+    """
+    insert into tag (id, name, project_id, created_at, updated_at)
+    select nextval('$SEQUENCE_NAME'), name, :projectId, :now, :now from unnest(:names) as name
+    on conflict (project_id, name) do nothing
+    """,
+    nativeQuery = true,
+  )
+  fun insertMissing(
+    projectId: Long,
+    names: Array<String>,
+    now: Date,
+  )
 
   @Query(
     """

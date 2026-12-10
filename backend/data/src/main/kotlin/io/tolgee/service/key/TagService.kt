@@ -6,7 +6,6 @@ import io.tolgee.dtos.request.ComplexTagKeysRequest
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
-import io.tolgee.model.SEQUENCE_NAME
 import io.tolgee.model.dataImport.WithKeyMeta
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyMeta
@@ -111,17 +110,7 @@ class TagService(
     }
 
     // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
-    entityManager
-      .createNativeQuery(
-        """
-        insert into tag (id, name, project_id, created_at, updated_at)
-        select nextval('$SEQUENCE_NAME'), name, :projectId, :now, :now from unnest(:names) as name
-        on conflict (project_id, name) do nothing
-        """,
-      ).setParameter("names", missing.sorted().toTypedArray())
-      .setParameter("projectId", projectId)
-      .setParameter("now", currentDateProvider.date)
-      .executeUpdate()
+    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
 
     return getFromProject(projectId, tagNames).associateBy { it.name }
   }
