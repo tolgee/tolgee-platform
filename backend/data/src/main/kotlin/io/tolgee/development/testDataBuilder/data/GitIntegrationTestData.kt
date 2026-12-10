@@ -228,6 +228,13 @@ class GitIntegrationTestData : BaseTestData() {
     connection.self.accessToken = addGitLabToken().self
   }
 
+  /** [connection] is a GitLab repository whose access token stopped working. */
+  fun setGitLabFailing() {
+    setGitLab()
+    connection.self.accessToken!!.expiresAt = Date(1_804_809_600_000)
+    setFailing()
+  }
+
   /** A GitLab access token that belongs to a project of the other organization. */
   fun addGitLabTokenOfOtherProject() =
     root
