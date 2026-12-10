@@ -25,6 +25,7 @@ class AutoTranslationFacade(
   ) {
     val key = keyService.get(keyId)
     keyService.checkInProject(key, projectHolder.project.id)
+    securityService.checkBranchModify(key)
     val languagesToTranslate = getPermittedLanguagesToTranslate(languages, key)
     validateServices(useMachineTranslation, useTranslationMemory)
 

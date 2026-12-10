@@ -4,6 +4,7 @@ import io.tolgee.dtos.queryResults.KeyView
 import io.tolgee.dtos.queryResults.keyDisabledLanguages.KeyDisabledLanguagesQueryResultView
 import io.tolgee.model.Language
 import io.tolgee.model.UserAccount
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.key.Key
 import io.tolgee.service.key.KeySearchResultView
 import org.springframework.context.annotation.Lazy
@@ -332,10 +333,13 @@ interface KeyRepository : JpaRepository<Key, Long> {
 
   @Query(
     """
-    select k.project.id from Key k where k.id in :keysIds and k.deletedAt is not null
+    select distinct b from Key k left join k.branch b where k.id in :keysIds and k.project.id = :projectId
   """,
   )
-  fun getSoftDeletedProjectIdsForKeyIds(keysIds: List<Long>): List<Long>
+  fun getBranchesForKeyIds(
+    keysIds: List<Long>,
+    projectId: Long,
+  ): List<Branch?>
 
   /**
    * Filtering on deletedAt in SQL would let Postgres combine the lookup with the partial index of all deleted keys

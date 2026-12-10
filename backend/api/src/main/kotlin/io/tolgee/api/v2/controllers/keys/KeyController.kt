@@ -256,7 +256,10 @@ class KeyController(
     dto: ImportKeysResolvableDto,
     @RequestParam branch: String? = null,
   ): KeyImportResolvableResultModel {
-    projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    branchesModifiableByImport(dto, branch).forEach {
+      projectFeatureGuard.checkIfUsed(Feature.BRANCHING, it)
+      securityService.checkBranchModify(projectHolder.projectEntity, it)
+    }
     val uploadedImageToScreenshotMap =
       keyService.importKeysResolvable(dto.keys, projectHolder.projectEntity, branch)
     val screenshots =
@@ -270,6 +273,15 @@ class KeyController(
         .map { key -> keyModelAssembler.toModel(key) }
 
     return KeyImportResolvableResultModel(keys, screenshots)
+  }
+
+  private fun branchesModifiableByImport(
+    dto: ImportKeysResolvableDto,
+    branch: String?,
+  ): List<String?> {
+    if (branch != null) return listOf(branch)
+    val defaultBranch: String? = null
+    return (dto.keys.map { it.branch } + defaultBranch).distinct()
   }
 
   @GetMapping("/search")
