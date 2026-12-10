@@ -5,6 +5,7 @@ import {
 } from '../../common/shared';
 import {
   gitIntegrationBranchesTestData,
+  gitIntegrationGitLabTestData,
   gitIntegrationPullRequestStatesTestData,
   gitIntegrationStatesTestData,
   gitIntegrationTestData,
@@ -582,6 +583,50 @@ describe('Git integration, GitLab', () => {
       .submit()
       .pickOfferedRepository('tolgee/gitlab-app')
       .shouldHavePathStatus('FOUND');
+  });
+});
+
+describe('Git integration, GitLab access token', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    gitIntegrationGitLabTestData.clean();
+    gitIntegrationGitLabTestData.generateStandard().then((response) => {
+      login('test_username');
+      view.visit(response.body.projects[0].id);
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationGitLabTestData.clean();
+  });
+
+  it('replaces the access token from a row that lost access', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .shouldHaveStatus('failing-access')
+      .changeToken()
+      .shouldOnlyAskForToken()
+      .shouldNotOfferBack()
+      .typeToken('rejected')
+      .submitRefused()
+      .shouldRejectToken()
+      .typeToken('glpat-e2e')
+      .submit();
+  });
+
+  it('names the access token in Edit and replaces it from there', () => {
+    const edit = view
+      .repositoryCard('tolgee/app')
+      .openEdit()
+      .shouldNameAccessToken('tolgee-bot');
+
+    edit.changeAccessToken().shouldOnlyAskForToken().back();
+    edit.shouldBeOpen();
+
+    edit.changeAccessToken().typeToken('glpat-e2e').submit();
+    edit.shouldBeOpen();
   });
 });
 
