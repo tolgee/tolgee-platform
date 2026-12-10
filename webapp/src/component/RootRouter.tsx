@@ -23,6 +23,10 @@ const SlackConnectedView = React.lazy(
 
 const SignUpView = React.lazy(() => import('./security/SignUp/SignUpView'));
 
+const GoToProjectView = React.lazy(
+  () => import('tg.component/security/goToProject/GoToProjectView')
+);
+
 const PublicProjectListView = React.lazy(
   () => import('tg.views/projects/public/PublicProjectListView')
 );
@@ -106,6 +110,9 @@ export const RootRouter = () => {
             <Route exact path={LINKS.USER_COMMUNITY_PROFILE.template}>
               <CommunityProfileView />
             </Route>
+            <PrivateRoute exact path={LINKS.GO_TO_USER_PROJECT.template}>
+              <GoToProjectView />
+            </PrivateRoute>
             <PrivateRoute path={LINKS.USER_SETTINGS.template}>
               <UserSettingsRouter />
             </PrivateRoute>

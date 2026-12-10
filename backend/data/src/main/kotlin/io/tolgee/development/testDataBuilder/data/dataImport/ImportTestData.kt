@@ -266,6 +266,30 @@ class ImportTestData {
     return user.self
   }
 
+  fun useTranslateAndCreateKeysUser(): UserAccount {
+    val user =
+      this.root.addUserAccount {
+        name = "Translate and create keys user"
+        username = "translate_and_create_keys_user"
+      }
+    this.import.author = user.self
+    this.projectBuilder.addPermission {
+      this.user = user.self
+      this.scopes = arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_CREATE)
+      this.type = null
+    }
+    return user.self
+  }
+
+  fun addImportedDescriptionToExistingKey() {
+    importBuilder.data.importFiles
+      .flatMap { it.data.importKeys }
+      .single { it.self.name == "what a beautiful key" }
+      .addMeta {
+        description = "Imported description"
+      }
+  }
+
   fun addEmptyKey() {
     this.importBuilder.data.importFiles[0].apply {
       addImportKey {

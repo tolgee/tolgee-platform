@@ -8,6 +8,7 @@ import io.tolgee.dtos.dataImport.SimpleImportConflictResult
 import io.tolgee.dtos.request.SingleStepImportRequest
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ImportConflictNotResolvedException
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.Language
 import io.tolgee.model.dataImport.Import
 import io.tolgee.model.dataImport.ImportLanguage
@@ -394,33 +395,36 @@ class StoredDataImporter(
   }
 
   private fun handleKeyMetas() {
+    // must run before the loop: its query auto-flushes, and the loop links persistent metas to unsaved keys
+    val canEditKeys = canEditKeys()
     importDataManager.storedKeysValuesSequence().forEach { importKey ->
       if (!importKey.shouldBeImported) {
         return@forEach
       }
       val ns = importKey.file.namespace
-      val importedKeyMeta = storedMetas[ns to importKey.name]
-      // don't touch key meta when imported key has no meta
-      if (importedKeyMeta != null) {
-        keysToSaveGet(ns, importKey.name)?.let { newKey ->
-          // if key is obtained or created and meta exists, take it and import the data from the imported one
-          // persist is cascaded on key, so it should be fine
-          val keyMeta =
-            importDataManager.existingMetas[ns to importKey.name]?.also {
-              keyMetaService.import(it, importedKeyMeta, importSettings.overrideKeyDescriptions)
-            } ?: importedKeyMeta
-          // also set key and remove import key
-          keyMeta.also {
-            it.key = newKey
-            it.importKey = null
-          }
-          // assign new meta
-          newKey.keyMeta = keyMeta
-          keyMetasToSave.add(keyMeta)
-        }
+      val importedKeyMeta = storedMetas[ns to importKey.name] ?: return@forEach
+      val key = keysToSaveGet(ns, importKey.name) ?: return@forEach
+      if (key.id != 0L && !canEditKeys) {
+        return@forEach
       }
+      val keyMeta =
+        importDataManager.existingMetas[ns to importKey.name]?.also {
+          keyMetaService.import(it, importedKeyMeta, importSettings.overrideKeyDescriptions)
+        } ?: importedKeyMeta
+      keyMeta.key = key
+      keyMeta.importKey = null
+      key.keyMeta = keyMeta
+      keyMetasToSave.add(keyMeta)
     }
   }
+
+  private fun canEditKeys(): Boolean =
+    try {
+      securityService.checkProjectPermission(import.project.id, Scope.KEYS_EDIT)
+      true
+    } catch (e: PermissionException) {
+      false
+    }
 
   private fun addAllKeys() {
     importDataManager.storedKeysValuesSequence().forEach { importKey ->

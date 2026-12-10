@@ -520,6 +520,14 @@ declare namespace DataCy {
         "glossary-translation-save-button": true;
         "glossary-view-button": true;
         "glossary-view-language-select": true;
+        "go-to-project-empty": true;
+        "go-to-project-error": true;
+        "go-to-project-item": true;
+        "go-to-project-list-error": true;
+        "go-to-project-load-more": true;
+        "go-to-project-picker": true;
+        "go-to-project-retry": true;
+        "go-to-project-search": true;
         "guest-login-button": true;
         "guest-login-dialog-sign-up-link": true;
         "guest-sign-up-button": true;

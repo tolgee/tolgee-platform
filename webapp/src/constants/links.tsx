@@ -118,6 +118,8 @@ export class LINKS {
 
   static GO_TO_PREFERRED_ORGANIZATION = Link.ofRoot('preferred-organization');
 
+  static GO_TO_USER_PROJECT = Link.ofRoot('go-to-project');
+
   /**
    * Authenticated user stuff
    */

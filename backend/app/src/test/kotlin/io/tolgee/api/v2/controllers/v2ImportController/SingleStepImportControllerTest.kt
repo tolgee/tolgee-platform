@@ -40,6 +40,9 @@ class SingleStepImportControllerTest : ProjectAuthControllerTest("/v2/projects/"
   @Value("classpath:import/po/codeReferences.po")
   lateinit var codeReferencesPo: Resource
 
+  @Value("classpath:import/po/description.po")
+  lateinit var descriptionPo: Resource
+
   lateinit var testData: SingleStepImportTestData
 
   private val xliffFileName: String = "file.xliff"
@@ -430,6 +433,92 @@ class SingleStepImportControllerTest : ProjectAuthControllerTest("/v2/projects/"
         files = listOf(Pair(jsonFileName, newJson)),
         params,
       ).andIsForbidden
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `imports translations but not metadata of existing key without keys edit permission`() {
+    testData.addKeyWithoutMeta()
+    testData.setUserScopes(arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_VIEW))
+    saveAndPrepare()
+
+    performImport(
+      projectId = testData.project.id,
+      listOf(Pair(poFileName, codeReferencesPo)),
+    ).andIsOk
+
+    executeInNewTransaction {
+      assertPoImported()
+      getTestTranslation()
+        .key.keyMeta
+        .assert
+        .isNull()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `keeps existing description of key without keys edit permission`() {
+    testData.addKeyWithDescription()
+    testData.setUserScopes(arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_VIEW))
+    saveAndPrepare()
+
+    performImport(
+      projectId = testData.project.id,
+      listOf(Pair(poFileName, descriptionPo)),
+      params = mapOf("overrideKeyDescriptions" to true),
+    ).andIsOk
+
+    executeInNewTransaction {
+      assertPoImported()
+      getTestTranslation()
+        .key.keyMeta!!
+        .description.assert
+        .isEqualTo("Existing description")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `allows changing metadata of existing key with keys edit permission`() {
+    testData.addKeyWithoutMeta()
+    testData.setUserScopes(arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_EDIT))
+    saveAndPrepare()
+
+    performImport(
+      projectId = testData.project.id,
+      listOf(Pair(poFileName, codeReferencesPo)),
+    ).andIsOk
+
+    executeInNewTransaction {
+      getTestTranslation()
+        .key.keyMeta!!
+        .codeReferences
+        .map { it.path }
+        .assert
+        .containsExactly("dir/file.py")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `imports metadata of new key with keys create permission only`() {
+    testData.setUserScopes(arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_CREATE))
+    saveAndPrepare()
+
+    performImport(
+      projectId = testData.project.id,
+      listOf(Pair(poFileName, codeReferencesPo)),
+    ).andIsOk
+
+    executeInNewTransaction {
+      getTestTranslation()
+        .key.keyMeta!!
+        .codeReferences
+        .map { it.path }
+        .assert
+        .containsExactly("dir/file.py")
     }
   }
 
