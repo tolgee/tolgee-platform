@@ -63,8 +63,9 @@ export class E2GitLabTokenStep {
     return this;
   }
 
-  back() {
-    gcy('git-gitlab-token-back').click();
+  /** Over the Connect or Edit form this closes only the token step. */
+  cancel() {
+    gcy('git-gitlab-token-cancel').click();
     gcy('git-gitlab-token').should('not.exist');
   }
 }
