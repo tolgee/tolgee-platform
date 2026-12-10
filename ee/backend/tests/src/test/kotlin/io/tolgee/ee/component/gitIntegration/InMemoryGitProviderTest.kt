@@ -30,6 +30,25 @@ class InMemoryGitProviderTest {
   }
 
   @Test
+  fun `a commit is put on a branch only when the branch is where it is expected`() {
+    val provider = InMemoryGitProvider()
+    val seeded = provider.seedBranch("tolgee/app", "main", mapOf("README.md" to "one")).sha
+    val files = mapOf("i18n/en.json" to "{}")
+
+    val created = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "first", expectedTip = null)!!
+    val refused = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "second", expectedTip = seeded)
+    val moved = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "third", expectedTip = created)
+
+    refused.assert.isNull()
+    provider.getBranchTip(repo, "tolgee/1/main").assert.isEqualTo(moved)
+    provider
+      .getCommit(repo, moved!!)
+      .parentShas.assert
+      .containsExactly(seeded)
+    provider.getBranchTip(repo, "main").assert.isEqualTo(seeded)
+  }
+
+  @Test
   fun `the changed paths are unknown when the base is not an ancestor`() {
     val provider = InMemoryGitProvider()
     val first = provider.seedBranch("tolgee/app", "main", mapOf("README.md" to "one", "i18n/en.json" to "{}"))
