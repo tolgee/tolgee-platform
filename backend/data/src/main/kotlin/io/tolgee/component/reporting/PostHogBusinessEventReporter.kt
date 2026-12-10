@@ -56,7 +56,7 @@ class PostHogBusinessEventReporter(
     val id = data.userAccountDto?.id ?: data.instanceId ?: data.anonymousUserId
     val setEntry = getIdentificationMapForPostHog(data)
 
-    val map =
+    val attribution =
       mapOf(
         "${'$'}groups" to
           mapOf(
@@ -66,7 +66,8 @@ class PostHogBusinessEventReporter(
         "organizationId" to data.organizationId,
         "organizationName" to data.organizationName,
         "glossaryId" to data.glossaryId,
-      ) + (data.utmData ?: emptyMap()) + (data.data ?: emptyMap()) + setEntry
+      )
+    val map = (data.utmData ?: emptyMap()) + (data.data ?: emptyMap()) + attribution + setEntry
 
     postHog?.capture(
       id.toString(),
