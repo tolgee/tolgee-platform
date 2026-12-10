@@ -20,7 +20,13 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.TestExecutionListeners
+import org.springframework.test.context.event.ApplicationEventsHolder
+import org.springframework.test.context.event.ApplicationEventsTestExecutionListener
+import org.springframework.test.context.event.RecordApplicationEvents
 
+@RecordApplicationEvents
+@TestExecutionListeners(listeners = [ApplicationEventsTestExecutionListener::class])
 class BusinessEventControllerTest : AuthorizedControllerTest() {
   private lateinit var testData: PublicProjectsControllerTestData
 
@@ -203,10 +209,10 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it does not report an event whose name starts with a dollar sign`() {
     reportAs(testData.nonMember, mapOf("eventName" to "\$create_alias"))
-
     reportAs(testData.nonMember, mapOf("eventName" to "AFTER_DOLLAR_EVENT"))
+
+    publishedEventNames().assert.contains("AFTER_DOLLAR_EVENT").doesNotContain("\$create_alias")
     assertPostHogEventReported(postHog, "AFTER_DOLLAR_EVENT")
-    postHogCaptured("\$create_alias").assert.isFalse()
   }
 
   @Test
@@ -222,6 +228,13 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
     val params = assertPostHogEventReported(postHog, "SERVER_SIDE_EVENT")
     params["\$ip"].assert.isEqualTo("10.0.0.1")
   }
+
+  private fun publishedEventNames(): List<String> =
+    ApplicationEventsHolder
+      .getRequiredApplicationEvents()
+      .stream(OnBusinessEventToCaptureEvent::class.java)
+      .map { it.eventName }
+      .toList()
 
   private fun postHogCaptured(eventName: String): Boolean =
     Mockito.mockingDetails(postHog).invocations.any { it.method.name == "capture" && it.arguments[1] == eventName }
