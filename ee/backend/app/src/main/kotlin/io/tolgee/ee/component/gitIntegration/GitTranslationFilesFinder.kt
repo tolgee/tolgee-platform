@@ -73,6 +73,10 @@ object GitTranslationFilesFinder {
   private val ANDROID_FOLDER = "$ANDROID_BASE_FOLDER-${ExportFilePathPlaceholder.ANDROID_LANGUAGE_TAG.placeholder}"
   private val ANDROID_LANGUAGE_FOLDER = Regex("$ANDROID_BASE_FOLDER-([a-z]{2,3})(?:-r([A-Z]{2}))?")
   private const val ANDROID_FILE_START = "strings"
+  private const val APPLE_EXTENSION = AppleStringsGitFileFormat.STRINGS
+  private const val APPLE_FOLDER_END = ".lproj"
+  private const val APPLE_FILE = "Localizable"
+  private val EXTENSION = ExportFilePathPlaceholder.EXTENSION.placeholder
   private val LANGUAGE_SHAPE = Regex("[a-zA-Z]{2}([-_][a-zA-Z]{4})?([-_]([a-zA-Z]{2}|\\d{3}))?")
   private val ISO_LANGUAGES = Locale.getISOLanguages().toSet()
   private val SEPARATORS = Regex("(?<=[-_.])|(?=[-_.])")
@@ -103,7 +107,7 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
     extension: String,
   ): GitPathReading {
-    val typed = path.trim()
+    val typed = path.trim().let { it.takeIf { extension != APPLE_EXTENSION } ?: it.removeSuffix("dict") }
     if (typed.isEmpty()) return GitPathReading(null, GitPathProblem.EMPTY)
     if ('\\' in typed || typed.any { it.isISOControl() }) return GitPathReading(null, GitPathProblem.INVALID)
     val reading = toTemplate(typed, project, extension)
@@ -326,7 +330,16 @@ object GitTranslationFilesFinder {
     val matches = matchesIn(pieces, project).filter { it.language == language }
     val replaced = pieces.mapIndexed { index, piece -> replaceLanguage(piece, matches.filter { it.segment == index }) }
     val template = withNamespace(replaced, segments, matches, project).joinToString("/")
-    return GitPathReading(template, null, language)
+    return GitPathReading(ofBothAppleFiles(template, extension), null, language)
+  }
+
+  /** The export writes a `.strings` and a `.stringsdict` file for the pattern, so it must not name one of them. */
+  private fun ofBothAppleFiles(
+    template: String,
+    extension: String,
+  ): String {
+    if (extension != APPLE_EXTENSION) return template
+    return template.removeSuffix(".$APPLE_EXTENSION").removeSuffix(".$EXTENSION") + ".$EXTENSION"
   }
 
   /**
@@ -341,6 +354,7 @@ object GitTranslationFilesFinder {
     val name = segments.last()
     val above = segments.dropLast(1).joinToString("") { "$it/" }
     if (extension == ANDROID_EXTENSION) return androidFolder(above, name, project)
+    if (extension == APPLE_EXTENSION) return appleFolder(above, name, project)
     if (!isOfProject(name, project)) return withoutLanguage(above + name, project, extension)
     val language = above + placeholderOf(name)
     if (project.needsNamespace) return GitPathReading("$language/$NAMESPACE_FILE", null, normalize(name))
@@ -358,13 +372,36 @@ object GitTranslationFilesFinder {
     return GitPathReading("$resources$ANDROID_FOLDER/$ANDROID_FILE_START.$ANDROID_EXTENSION", null)
   }
 
+  /** A typed folder of an Apple project: the folder of the `.lproj` folders, or one of them. */
+  private fun appleFolder(
+    above: String,
+    name: String,
+    project: GitFilesProject,
+  ): GitPathReading {
+    val tag = appleLanguageOf(name, project)
+    val folder = above.takeIf { tag != null } ?: "$above$name/"
+    val language = placeholderOf(tag ?: project.baseLanguageTag) + APPLE_FOLDER_END
+    if (project.needsNamespace) return GitPathReading("$folder$language/$NAMESPACE_FILE", null)
+    return GitPathReading("$folder$language/$APPLE_FILE.$EXTENSION", null)
+  }
+
   private fun isLanguageFolder(
     name: String,
     project: GitFilesProject,
     extension: String,
   ): Boolean {
     if (extension == ANDROID_EXTENSION && androidLanguageOf(name, project) != null) return true
+    if (extension == APPLE_EXTENSION && appleLanguageOf(name, project) != null) return true
     return languageOf(name, project) != null
+  }
+
+  /** The language of an `.lproj` folder, as it is written in the name. */
+  private fun appleLanguageOf(
+    folder: String,
+    project: GitFilesProject,
+  ): String? {
+    if (!folder.endsWith(APPLE_FOLDER_END)) return null
+    return folder.removeSuffix(APPLE_FOLDER_END).takeIf { languageOf(it, project) != null }
   }
 
   /** The language of a `values` folder, as a tag: `values` is the base language, `values-pt-rBR` is `pt-BR`. */
@@ -433,17 +470,28 @@ object GitTranslationFilesFinder {
     pieces: List<Pieces>,
     project: GitFilesProject,
   ): List<Match> {
-    val isAndroid = pieces.last().extension == ".$ANDROID_EXTENSION"
+    val extension = pieces.last().extension.removePrefix(".")
     val all =
       pieces.flatMapIndexed { segment, segmentPieces ->
-        val folder = segmentPieces.parts.singleOrNull()?.takeIf { isAndroid && segment < pieces.lastIndex }
-        val tag = folder?.let { androidLanguageOf(it, project) }
+        val folder = segmentPieces.parts.singleOrNull()?.takeIf { segment < pieces.lastIndex }
+        val tag = folder?.let { languageOfFolder(it, extension, project) }
         if (folder != null && tag != null) {
           return@flatMapIndexed listOf(Match(segment, 0..0, folder, normalize(tag), isOfProject(tag, project)))
         }
         matchesIn(segment, segmentPieces.parts, project)
       }
     return all.filter { match -> all.none { it.covers(match) } }
+  }
+
+  /** The language of a folder that names it in the way of a platform: `values-cs`, `cs.lproj`. */
+  private fun languageOfFolder(
+    folder: String,
+    extension: String,
+    project: GitFilesProject,
+  ): String? {
+    if (extension == ANDROID_EXTENSION) return androidLanguageOf(folder, project)
+    if (extension == APPLE_EXTENSION) return appleLanguageOf(folder, project)
+    return null
   }
 
   /** A tag can itself hold a separator ("pt_BR"), so runs of up to five pieces are tried. */
@@ -477,6 +525,7 @@ object GitTranslationFilesFinder {
 
   private fun placeholderOf(text: String): String {
     if (text == ANDROID_BASE_FOLDER || ANDROID_LANGUAGE_FOLDER.matches(text)) return ANDROID_FOLDER
+    if (text.endsWith(APPLE_FOLDER_END)) return placeholderOf(text.removeSuffix(APPLE_FOLDER_END)) + APPLE_FOLDER_END
     if ('_' in text) return SNAKE_LANGUAGE_TAG
     return LANGUAGE_TAG
   }

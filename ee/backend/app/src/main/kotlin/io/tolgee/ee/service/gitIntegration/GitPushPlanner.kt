@@ -68,8 +68,15 @@ class GitPushPlanner(
     val all = export(request)
     val baseFiles = baseFileContents(request, tip)
     val exported = existingKeysOnly(all, request, baseFiles, format)
-    val missingBaseFiles = baseFiles.filterValues { it == null }.keys
-    val files = exported.map { (path, content) -> planFile(request.repo, tip, path, content, format) }
+    val missingBaseFiles =
+      baseFiles
+        .filter { (path, content) -> content == null && format.companionOf(path)?.let { baseFiles[it] } == null }
+        .keys
+    val paths = (exported.keys + exported.keys.mapNotNull { format.companionOf(it) }).distinct()
+    val files =
+      paths.mapNotNull { path ->
+        planFile(request.repo, tip, path, exported[path], format.companionOf(path)?.let { exported[it] }, format)
+      }
     return GitPushPlan(
       targetTip = tip,
       files = files.filter { it.before != it.after },
@@ -165,15 +172,25 @@ class GitPushPlanner(
       }.toMap()
   }
 
+  /**
+   * A file the export writes, or the file that goes with one ([exported] is then null): it is
+   * written again only when a key moved from it to [companion].
+   */
   private fun planFile(
     repo: GitRepositoryRef,
     tip: String,
     path: String,
-    exported: String,
+    exported: String?,
+    companion: String?,
     format: GitFileFormatInterface,
-  ): GitPlannedFile {
+  ): GitPlannedFile? {
     val existing = gitProvider.getFile(repo, path, tip)
-    val merged = merge(format, path, existing, exported)
+    val remaining = existing?.let { content -> companion?.let { format.withoutKeysOf(content, it) } ?: content }
+    if (exported == null) {
+      if (remaining == null || remaining == existing) return null
+      return GitPlannedFile(path, existing, remaining, changedKeys = 0, addedKeys = 0)
+    }
+    val merged = merge(format, path, remaining, exported)
     return GitPlannedFile(path, existing, merged.content, merged.changedKeys, merged.addedKeys)
   }
 
