@@ -247,6 +247,45 @@ class GitTranslationFilesFinderTest {
   }
 
   @Test
+  fun `an Apple pattern or folder typed in other ways is read the same`() {
+    val template = "App/{languageTag}.lproj/Localizable.{extension}"
+
+    apple("App/{languageTag}.lproj/Localizable.strings").template.assert.isEqualTo(template)
+    apple("App/cs.lproj").template.assert.isEqualTo(template)
+    apple("App/mydict").template.assert.isEqualTo("App/mydict/{languageTag}.lproj/Localizable.{extension}")
+  }
+
+  @Test
+  fun `keys without a namespace go to the file the platform expects, where the namespace is the file name`() {
+    val android = GitTranslationFilesFinder.read("app/res/", namespaced, "xml").template!!
+    val apple = GitTranslationFilesFinder.read("App/", namespaced, "strings").template!!
+    val catalog = GitTranslationFilesFinder.read("App/", namespaced, "xcstrings").template!!
+
+    GitTranslationFilesFinder.baseFiles(android, namespaced, "xml").keys.assert.containsExactlyInAnyOrder(
+      "app/res/values/strings.xml",
+      "app/res/values/common.xml",
+      "app/res/values/errors.xml",
+      "app/res/values-cs/strings.xml",
+      "app/res/values-cs/common.xml",
+      "app/res/values-cs/errors.xml",
+    )
+    GitTranslationFilesFinder.renamedFiles(android, namespaced, "xml").values.assert.containsExactlyInAnyOrder(
+      "app/res/values/strings.xml",
+      "app/res/values/common.xml",
+      "app/res/values/errors.xml",
+      "app/res/values-cs/strings.xml",
+    )
+    GitTranslationFilesFinder
+      .baseFiles(apple, namespaced, "strings")
+      .keys.assert
+      .contains("App/en.lproj/Localizable.strings", "App/cs.lproj/common.strings")
+    GitTranslationFilesFinder
+      .baseFiles(catalog, namespaced, "xcstrings")
+      .keys.assert
+      .containsExactlyInAnyOrder("App/Localizable.xcstrings", "App/common.xcstrings", "App/errors.xcstrings")
+  }
+
+  @Test
   fun `Apple files are found and counted by their strings file`() {
     val template = "App/{languageTag}.lproj/Localizable.{extension}"
     val files =
@@ -259,6 +298,41 @@ class GitTranslationFilesFinderTest {
     place.examplePath.assert.isEqualTo("App/en.lproj/Localizable.strings")
     count.found.assert.isEqualTo(2)
     count.new.assert.isEqualTo(2)
+  }
+
+  @Test
+  fun `a String Catalog holds every language, so its path is the pattern`() {
+    val path = "App/Localizable.xcstrings"
+    val catalog = {
+      typed: String,
+      project: GitFilesProject,
+      ->
+      GitTranslationFilesFinder.read(typed, project, "xcstrings")
+    }
+
+    catalog(path, plain).let {
+      it.template.assert.isEqualTo(path)
+      it.problem.assert.isNull()
+    }
+    catalog("App/", plain).template.assert.isEqualTo(path)
+    catalog("App/Localizable.json", plain).problem.assert.isEqualTo(GitPathProblem.WRONG_EXTENSION)
+    catalog(path, namespaced).problem.assert.isEqualTo(GitPathProblem.NEEDS_NAMESPACE)
+    catalog("App/", namespaced).template.assert.isEqualTo("App/{namespace}.xcstrings")
+    GitTranslationFilesFinder.pathOf(path, plain, "xcstrings").assert.isEqualTo(path)
+    GitTranslationFilesFinder.baseFiles(path, plain, "xcstrings").assert.isEqualTo(mapOf(path to path))
+    GitTranslationFilesFinder
+      .findPlaces(listOf(path, "i18n/en.json", "i18n/cs.json"), plain, listOf("json", "xcstrings"))
+      .map { it.examplePath }
+      .assert
+      .containsExactly(path, "i18n/en.json")
+    GitTranslationFilesFinder.count(path, listOf(path), plain, "xcstrings").let {
+      it.found.assert.isEqualTo(1)
+      it.new.assert.isEqualTo(0)
+    }
+    GitTranslationFilesFinder
+      .count(path, emptyList(), plain, "xcstrings")
+      .new.assert
+      .isEqualTo(1)
   }
 
   @Test
