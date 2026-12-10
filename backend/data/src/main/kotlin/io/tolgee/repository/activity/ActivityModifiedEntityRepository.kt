@@ -46,6 +46,9 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     branchId: Long,
   ): Boolean
 
+  @Query("select distinct ame.branchId from ActivityModifiedEntity ame where ame.activityRevision.id = :revisionId")
+  fun findBranchIds(revisionId: Long): List<Long?>
+
   @Query(
     """
       select ame from ActivityModifiedEntity ame
