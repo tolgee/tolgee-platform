@@ -29,6 +29,8 @@ import io.tolgee.model.UserPreferences
 import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.aiReview.AiReviewRule
+import io.tolgee.model.aiReview.TranslationAiReview
 import io.tolgee.model.automations.Automation
 import io.tolgee.model.automations.AutomationAction
 import io.tolgee.model.automations.AutomationTrigger
@@ -44,6 +46,7 @@ import io.tolgee.model.contentDelivery.AzureContentStorageConfig
 import io.tolgee.model.contentDelivery.ContentDeliveryConfig
 import io.tolgee.model.contentDelivery.ContentStorage
 import io.tolgee.model.contentDelivery.S3ContentStorageConfig
+import io.tolgee.model.contributor.CommunityContributionDay
 import io.tolgee.model.contributor.ProjectContributor
 import io.tolgee.model.dataImport.Import
 import io.tolgee.model.dataImport.ImportFile
@@ -67,7 +70,11 @@ import io.tolgee.model.keyBigMeta.KeysDistance
 import io.tolgee.model.mtServiceConfig.MtServiceConfig
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationSetting
+import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
 import io.tolgee.model.oauth2.OAuth2Grant
+import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
+import io.tolgee.model.passkey.UserPasskey
+import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.qa.LanguageQaConfig
 import io.tolgee.model.qa.ProjectQaConfig
 import io.tolgee.model.qa.TranslationQaIssue
@@ -136,16 +143,21 @@ object ProjectExportImportPolicyRegistry {
         Invitation::class,
         Pat::class,
         OAuth2Grant::class,
+        OAuth2ClientDocumentCheck::class,
+        OAuth2SupersededRefreshToken::class,
         UserPreferences::class,
         EmailVerification::class,
         SsoTenant::class,
         AuthProviderChangeRequest::class,
+        UserPasskey::class,
+        WebauthnChallenge::class,
         DismissedAnnouncement::class,
         QuickStart::class,
         ActivityRevision::class,
         ActivityModifiedEntity::class,
         ActivityDescribingEntity::class,
         ProjectContributor::class,
+        CommunityContributionDay::class,
         BranchMerge::class,
         BranchMergeChange::class,
         LanguageStats::class,
@@ -153,6 +165,8 @@ object ProjectExportImportPolicyRegistry {
         MtServiceConfig::class,
         Prompt::class,
         AiPlaygroundResult::class,
+        AiReviewRule::class,
+        TranslationAiReview::class,
         MtCreditBucket::class,
         LlmProvider::class,
         BatchJob::class,

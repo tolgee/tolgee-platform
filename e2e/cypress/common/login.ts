@@ -8,6 +8,12 @@ import {
   enableRegistration,
 } from './apiCalls/common';
 
+export const assertSignedIn = () => {
+  waitForGlobalLoading();
+  gcy('login-button').should('not.exist');
+  gcy('global-user-menu-button').should('be.visible');
+};
+
 const loginWithFakeThirdPartyService = (
   service: string,
   username: string,
@@ -44,6 +50,9 @@ const loginWithFakeThirdPartyService = (
     cy.origin(redirectUrlOrigin, () => {
       cy.contains('Fake third party auth').should('be.visible');
     });
+    // Cypress 16 routes registered before leaving for another origin miss the requests of the
+    // first page loaded after coming back, so return to the app before loading the callback.
+    cy.visit(HOST);
     let url = `${HOST}/login/auth_callback/${service}`;
     url += `?code=this_is_dummy_code_${username}`;
     if (state) {
@@ -139,7 +148,11 @@ export const loginWithFake = (
   }
 };
 
-export const loginViaForm = (username = USERNAME, password = PASSWORD) => {
+export const loginViaForm = (
+  username = USERNAME,
+  password = PASSWORD,
+  otp?: string
+) => {
   cy.xpath('//input[@name="username"]')
     .type(username)
     .should('have.value', username);
@@ -147,6 +160,10 @@ export const loginViaForm = (username = USERNAME, password = PASSWORD) => {
     .type(password)
     .should('have.value', password);
   cy.gcy('login-button').click();
+  if (otp) {
+    cy.xpath('//input[@name="otp"]').type(otp).should('have.value', otp);
+    cy.gcy('login-button').click();
+  }
   return waitForGlobalLoading();
 };
 

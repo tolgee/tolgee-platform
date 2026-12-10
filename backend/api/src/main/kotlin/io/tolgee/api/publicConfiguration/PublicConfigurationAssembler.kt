@@ -14,6 +14,7 @@ import io.tolgee.constants.FileStoragePath
 import io.tolgee.constants.MtServiceType
 import io.tolgee.dtos.response.PublicLlmConfigurationDTO
 import io.tolgee.service.LlmPropertiesService
+import io.tolgee.service.security.passkey.PasskeyRelyingPartyProvider
 import io.tolgee.util.VersionProvider
 import org.springframework.context.ApplicationContext
 import org.springframework.stereotype.Component
@@ -26,6 +27,7 @@ class PublicConfigurationAssembler(
   private val versionProvider: VersionProvider,
   private val contentDeliveryFileStorageProvider: ContentDeliveryFileStorageProvider,
   private val llmPropertiesService: LlmPropertiesService,
+  private val passkeyRelyingPartyProvider: PasskeyRelyingPartyProvider,
 ) {
   fun toDto(): PublicConfigurationDTO {
     return PublicConfigurationDTO(
@@ -54,7 +56,6 @@ class PublicConfigurationAssembler(
       postHogApiKey = properties.postHog.apiKey,
       postHogHost = properties.postHog.host,
       contentDeliveryConfigured = contentDeliveryFileStorageProvider.isServerContentDeliveryConfigured(),
-      userSourceField = properties.userSourceField,
       plausible =
         PlausibleDto(
           properties.plausible.domain,
@@ -70,6 +71,7 @@ class PublicConfigurationAssembler(
           connected = properties.slack.token != null,
         ),
       nativeEnabled = properties.authentication.nativeEnabled,
+      passkeysEnabled = passkeyRelyingPartyProvider.isAvailable,
       passwordResettable = properties.authentication.nativeEnabled,
       allowRegistrations = properties.authentication.registrationsAllowed,
       authMethods = properties.authentication.asAuthMethodsDTO(),
@@ -113,7 +115,7 @@ class PublicConfigurationAssembler(
         .associateWith {
           PublicConfigurationDTO.MtServiceDTO(
             applicationContext.getBean(it.providerClass).isEnabled,
-            it.propertyClass?.let { applicationContext.getBean(it).defaultEnabled } ?: true,
+            it.propertiesGetter(properties).defaultEnabled,
           )
         }
     return mtServices

@@ -129,7 +129,7 @@ class SecurityService(
     val scopes =
       Scope
         .expand(
-          getProjectPermissionScopesNoApiKey(projectId, authenticationFacade.authenticatedUser.id),
+          getProjectPermissionScopesNoApiKey(projectId, authenticationFacade.authenticatedUserOrGuest.id),
         ).toSet()
 
     val credential = authenticationFacade.scopedCredential ?: return scopes
@@ -410,6 +410,21 @@ class SecurityService(
     return languageTags.toSet()
   }
 
+  fun filterTranslatePermissionByLanguageId(
+    projectId: Long,
+    languageIds: Collection<Long>,
+  ): Set<Long> {
+    try {
+      checkProjectPermission(projectId, Scope.TRANSLATIONS_EDIT)
+      runUnlessElevatedAsServerAdmin {
+        checkLanguagePermission(projectId) { data -> data.checkTranslatePermitted(*languageIds.toLongArray()) }
+      }
+    } catch (e: LanguageNotPermittedException) {
+      return languageIds.toSet() - e.languageIds.toSet()
+    }
+    return languageIds.toSet()
+  }
+
   private fun checkLanguagePermission(
     projectId: Long,
     permissionCheckFn: (data: ComputedPermissionDto) -> Unit,
@@ -417,7 +432,7 @@ class SecurityService(
     val usersPermission =
       permissionService.getProjectPermissionData(
         projectId,
-        authenticationFacade.authenticatedUser.id,
+        authenticationFacade.authenticatedUserOrGuest.id,
       )
     permissionCheckFn(usersPermission.computedPermissions)
   }
@@ -432,7 +447,7 @@ class SecurityService(
       val usersPermission =
         permissionService.getProjectPermissionData(
           projectId,
-          authenticationFacade.authenticatedUser.id,
+          authenticationFacade.authenticatedUserOrGuest.id,
         )
       fn(usersPermission.computedPermissions, languageIds.values.map { it.id })
     } catch (e: LanguageNotPermittedException) {
@@ -527,28 +542,32 @@ class SecurityService(
         .chunked(KEY_ID_LOOKUP_CHUNK_SIZE)
         .flatMap { keyRepository.getProjectIdsForKeyIds(it) }
 
-    if (projectIds.size != keyIds.size) {
-      throw NotFoundException(Message.KEY_NOT_FOUND)
-    }
-
-    val firstProjectId = projectIds[0]
-
-    if (projectIds.any { it != firstProjectId }) {
-      throw PermissionException(Message.MULTIPLE_PROJECTS_NOT_SUPPORTED)
-    }
-
-    if (firstProjectId != projectId) {
-      throw PermissionException(Message.KEY_NOT_FROM_PROJECT)
-    }
+    assertKeysExistInSingleProject(projectIds, keyIds.size, projectId)
   }
 
   fun checkSoftDeletedKeyIdsExistAndIsFromProject(
     keyIds: List<Long>,
     projectId: Long,
   ) {
-    val projectIds = keyRepository.getSoftDeletedProjectIdsForKeyIds(keyIds)
+    val projectIds =
+      keyIds
+        .chunked(KEY_ID_LOOKUP_CHUNK_SIZE)
+        .flatMap { chunk ->
+          keyRepository
+            .getProjectIdsAndDeletedAtForKeyIds(chunk)
+            .filter { it.deletedAt != null }
+            .map { it.projectId }
+        }
 
-    if (projectIds.size != keyIds.size) {
+    assertKeysExistInSingleProject(projectIds, keyIds.size, projectId)
+  }
+
+  private fun assertKeysExistInSingleProject(
+    projectIds: List<Long>,
+    expectedKeyCount: Int,
+    projectId: Long,
+  ) {
+    if (projectIds.size != expectedKeyCount) {
       throw NotFoundException(Message.KEY_NOT_FOUND)
     }
 
@@ -658,7 +677,7 @@ class SecurityService(
   }
 
   private val activeUser: UserAccountDto
-    get() = authenticationFacade.authenticatedUserOrNull ?: throw PermissionException(Message.UNAUTHENTICATED)
+    get() = authenticationFacade.authenticatedUserOrGuest
 
   companion object {
     private const val KEY_ID_LOOKUP_CHUNK_SIZE = 10_000

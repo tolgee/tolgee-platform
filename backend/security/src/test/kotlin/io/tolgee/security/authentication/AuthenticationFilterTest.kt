@@ -27,6 +27,7 @@ import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.model.UserAccount
 import io.tolgee.security.oauth2.OAuth2AccessTokenResolver
+import io.tolgee.security.oauth2.OAuth2Audience
 import io.tolgee.security.ratelimit.RateLimitPolicy
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.security.ratelimit.RateLimitedException
@@ -235,6 +236,19 @@ class AuthenticationFilterTest {
   }
 
   @Test
+  fun `it expects the MCP audience on the MCP endpoint and the API audience everywhere else`() {
+    val mcpReq = MockHttpServletRequest("POST", "/mcp/developer")
+    mcpReq.addHeader("Authorization", "Bearer $TEST_VALID_TOKEN")
+    authenticationFilter.doFilter(mcpReq, MockHttpServletResponse(), MockFilterChain())
+    Mockito.verify(oauth2AccessTokenResolver).tryResolve(TEST_VALID_TOKEN, OAuth2Audience.MCP)
+
+    val apiReq = MockHttpServletRequest("GET", "/v2/projects")
+    apiReq.addHeader("Authorization", "Bearer $TEST_VALID_TOKEN")
+    authenticationFilter.doFilter(apiReq, MockHttpServletResponse(), MockFilterChain())
+    Mockito.verify(oauth2AccessTokenResolver).tryResolve(TEST_VALID_TOKEN, OAuth2Audience.API)
+  }
+
+  @Test
   fun `it allows request to go through when using valid PAK`() {
     val req = MockHttpServletRequest()
     val res = MockHttpServletResponse()
@@ -393,6 +407,57 @@ class AuthenticationFilterTest {
         authenticationFilter.doFilter(req, MockHttpServletResponse(), MockFilterChain())
       }
     }
+  }
+
+  @Test
+  fun `every credential-less request carries the guest principal`() {
+    listOf(
+      "GET" to "/v2/projects/42",
+      "POST" to "/v2/projects/42/translations/suggestions",
+      "GET" to "/v2/projects",
+      "GET" to "/v2/user",
+      "GET" to "/v2/public/initial-data",
+    ).forEach { (method, path) ->
+      SecurityContextHolder.clearContext()
+      val req = MockHttpServletRequest(method, path)
+
+      assertDoesNotThrow { authenticationFilter.doFilter(req, MockHttpServletResponse(), MockFilterChain()) }
+
+      val auth = SecurityContextHolder.getContext().authentication as TolgeeAuthentication
+      assertThat(auth.isGuest).describedAs("$method $path").isTrue()
+      assertThat(auth.isAuthenticated).isTrue()
+      assertThat(auth.authorities).isEmpty()
+      assertThat(auth.principal.id).isEqualTo(TolgeeAuthentication.GUEST_USER_ID)
+      assertThat(auth.principal.role).isNull()
+    }
+  }
+
+  @Test
+  fun `the facade reports the guest principal as unauthenticated`() {
+    SecurityContextHolder.clearContext()
+    authenticationFilter.doFilter(
+      MockHttpServletRequest("GET", "/v2/user"),
+      MockHttpServletResponse(),
+      MockFilterChain(),
+    )
+
+    assertThat(authenticationFacade.isGuest).isTrue()
+    assertThat(authenticationFacade.isAuthenticated).isFalse()
+    assertThat(authenticationFacade.authenticatedUserOrNull).isNull()
+    assertThat(authenticationFacade.authenticatedUserOrGuest.id).isEqualTo(TolgeeAuthentication.GUEST_USER_ID)
+    assertThat(authenticationFacade.isAuthorSelfAccess(TolgeeAuthentication.GUEST_USER_ID)).isFalse()
+    assertThrows<AuthenticationException> { authenticationFacade.authenticatedUser }
+  }
+
+  @Test
+  fun `an invalid credential fails the request instead of falling back to the guest`() {
+    val req = MockHttpServletRequest("GET", "/v2/projects/42")
+    req.addHeader("Authorization", "Bearer $TEST_INVALID_TOKEN")
+
+    assertThrows<AuthenticationException> {
+      authenticationFilter.doFilter(req, MockHttpServletResponse(), MockFilterChain())
+    }
+    assertThat(SecurityContextHolder.getContext().authentication).isNull()
   }
 
   @Test

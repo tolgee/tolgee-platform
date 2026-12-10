@@ -12,6 +12,8 @@ import io.tolgee.model.Project
 import io.tolgee.model.Prompt
 import io.tolgee.model.Screenshot
 import io.tolgee.model.UserAccount
+import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.aiReview.AiReviewRule
 import io.tolgee.model.automations.Automation
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.branching.Branch
@@ -84,10 +86,11 @@ class ProjectBuilder(
     var contentStorages = mutableListOf<ContentStorageBuilder>()
     var contentDeliveryConfigs = mutableListOf<ContentDeliveryContentBuilder>()
     var webhookConfigs = mutableListOf<WebhookConfigBuilder>()
-    var importSettings: ImportSettings? = null
+    val importSettings = mutableListOf<ImportSettings>()
     var qaConfig: ProjectQaConfigBuilder? = null
     var slackConfigs = mutableListOf<SlackConfigBuilder>()
     val batchJobs: MutableList<BatchJobBuilder> = mutableListOf()
+    val activityRevisions: MutableList<ActivityRevisionBuilder> = mutableListOf()
     val tasks = mutableListOf<TaskBuilder>()
     val taskKeys = mutableListOf<TaskKeyBuilder>()
     val prompts = mutableListOf<PromptBuilder>()
@@ -99,6 +102,7 @@ class ProjectBuilder(
     val branchMergeChanges = mutableListOf<BranchMergeChangeBuilder>()
     val keySnapshots = mutableListOf<KeySnapshotBuilder>()
     val tags = mutableListOf<TagBuilder>()
+    val aiReviewRules = mutableListOf<AiReviewRuleBuilder>()
   }
 
   var data = DATA()
@@ -264,8 +268,10 @@ class ProjectBuilder(
 
   fun addBatchJob(ft: FT<BatchJob>) = addOperation(data.batchJobs, ft)
 
-  fun setImportSettings(ft: FT<ImportSettings>) {
-    data.importSettings = ImportSettings(this.self).apply(ft)
+  fun addActivityRevision(ft: FT<ActivityRevision>) = addOperation(data.activityRevisions, ft)
+
+  fun addImportSettings(ft: FT<ImportSettings>) {
+    data.importSettings.add(ImportSettings(this.self).apply(ft))
   }
 
   fun setQaConfig(ft: FT<ProjectQaConfig> = {}): ProjectQaConfigBuilder {
@@ -277,6 +283,8 @@ class ProjectBuilder(
   fun addPrompt(ft: FT<Prompt>) = addOperation(data.prompts, ft)
 
   fun addAiPlaygroundResult(ft: FT<AiPlaygroundResult>) = addOperation(data.aiPlaygroundResults, ft)
+
+  fun addAiReviewRule(ft: FT<AiReviewRule>) = addOperation(data.aiReviewRules, ft)
 
   val onlyUser
     get() =

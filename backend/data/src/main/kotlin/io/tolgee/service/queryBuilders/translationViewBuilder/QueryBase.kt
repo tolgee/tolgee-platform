@@ -62,6 +62,8 @@ class QueryBase<T>(
   private val entityManager: EntityManager,
   private val qaEnabled: Boolean,
   val qaDisabledLanguageIds: Set<Long>,
+  private val tasksEnabled: Boolean,
+  private val aiReviewFilterData: AiReviewFilterData? = null,
   val isCountQuery: Boolean = false,
 ) {
   val whereConditions: MutableSet<Predicate> = HashSet()
@@ -108,6 +110,9 @@ class QueryBase<T>(
     addLeftJoinedColumns()
     applyTranslationFilters()
     queryGlobalFiltering.apply()
+    if (tasksEnabled) {
+      queryGlobalFiltering.applyTaskHistoryFilters()
+    }
   }
 
   private fun addLeftJoinedColumns() {
@@ -149,6 +154,9 @@ class QueryBase<T>(
       queryTranslationFiltering.applyQaFilters()
     }
     queryTranslationFiltering.applyOutdatedFilters()
+    if (aiReviewFilterData != null) {
+      queryTranslationFiltering.applyAiReviewFilters(aiReviewFilterData)
+    }
   }
 
   /**
@@ -247,10 +255,10 @@ class QueryBase<T>(
   }
 }
 
-fun CriteriaBuilder.isNotNullOrBlank(expression: Expression<String>): Predicate {
+fun CriteriaBuilder.isNotNullOrEmpty(expression: Expression<String>): Predicate {
   return and(isNotNull(expression), notEqual(expression, ""))
 }
 
-fun CriteriaBuilder.isNullOrBlank(expression: Expression<String>): Predicate {
+fun CriteriaBuilder.isNullOrEmpty(expression: Expression<String>): Predicate {
   return or(isNull(expression), equal(expression, ""))
 }

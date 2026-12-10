@@ -1,11 +1,15 @@
-import { Link } from 'react-router-dom';
+import { Link, useRouteMatch } from 'react-router-dom';
 import { Box, styled, useTheme } from '@mui/material';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
-import { useConfig, useUser } from 'tg.globalContext/helpers';
+import {
+  useConfig,
+  useIsEmailVerified,
+  useUser,
+} from 'tg.globalContext/helpers';
 import { TolgeeLogo } from 'tg.component/common/icons/TolgeeLogo';
 
 import { UserMenu } from '../../security/UserMenu/UserMenu';
@@ -16,6 +20,9 @@ import { TopBarTestClockInfo } from './TopBarTestClockInfo';
 import React, { FC } from 'react';
 import { TrialChip } from 'tg.ee';
 import { NotificationsTopBarButton } from 'tg.component/layout/Notifications/NotificationsTopBarButton';
+import { LoginSignUpButtons } from 'tg.component/layout/TopBar/LoginSignUpButtons';
+import { LINKS } from 'tg.constants/links';
+import { useIsGuest } from 'tg.globalContext/helpers';
 
 export const StyledAppBar = styled(AppBar)(
   ({ theme }) =>
@@ -54,7 +61,6 @@ const StyledLogoWrapper = styled(Box)`
 `;
 
 const StyledTolgeeLink = styled(Link)`
-  color: ${({ theme }) => theme.palette.navbar.text};
   text-decoration: inherit;
   outline: 0;
 
@@ -67,10 +73,12 @@ type Props = {
   hideQuickStart?: boolean;
   isAdminAccess?: boolean;
   isDebuggingCustomerAccount?: boolean;
+  hideAppNavigation?: boolean;
 };
 
 export const TopBar: FC<React.PropsWithChildren<Props>> = ({
   hideQuickStart,
+  hideAppNavigation,
   ...announcementProps
 }) => {
   const config = useConfig();
@@ -80,53 +88,75 @@ export const TopBar: FC<React.PropsWithChildren<Props>> = ({
   const quickStartEnabled = useGlobalContext((c) => c.quickStartGuide.enabled);
 
   const user = useUser();
+  const isEmailVerified = useIsEmailVerified();
+  const isGuest = useIsGuest();
+  const onAuthPage = Boolean(
+    useRouteMatch([LINKS.LOGIN.template, LINKS.SIGN_UP.template])
+  );
 
   const theme = useTheme();
+  const appNavigation = !hideAppNavigation;
+
+  const logoContent = (
+    <Box
+      display="flex"
+      alignItems="center"
+      sx={{ color: theme.palette.navbar.text }}
+    >
+      <StyledLogoWrapper
+        pr={1}
+        display="flex"
+        justifyItems="center"
+        className="logoWrapper"
+      >
+        <TolgeeLogo
+          fontSize="large"
+          sx={{ color: theme.palette.navbar.logo }}
+        />
+      </StyledLogoWrapper>
+      <StyledLogoTitle variant="h5" color="inherit">
+        {config.appName}
+      </StyledLogoTitle>
+      <TrialChip />
+      {config.showVersion && (
+        <StyledVersion variant="body1">{config.version}</StyledVersion>
+      )}
+    </Box>
+  );
 
   return (
     <StyledAppBar
       sx={{
         top: topBannerSize,
-        transform: topBarHidden
-          ? `translate(0px, -55px)`
-          : `translate(0px, 0px)`,
+        transform:
+          appNavigation && topBarHidden
+            ? `translate(0px, -55px)`
+            : `translate(0px, 0px)`,
       }}
     >
       <StyledToolbar>
         <Box flexGrow={1} display="flex">
-          <Box>
-            <StyledTolgeeLink to={'/'}>
-              <Box display="flex" alignItems="center">
-                <StyledLogoWrapper
-                  pr={1}
-                  display="flex"
-                  justifyItems="center"
-                  className="logoWrapper"
-                >
-                  <TolgeeLogo
-                    fontSize="large"
-                    sx={{ color: theme.palette.navbar.logo }}
-                  />
-                </StyledLogoWrapper>
-                <StyledLogoTitle variant="h5" color="inherit">
-                  {config.appName}
-                </StyledLogoTitle>
-                <TrialChip />
-                {config.showVersion && (
-                  <StyledVersion variant="body1">
-                    {config.version}
-                  </StyledVersion>
-                )}
-              </Box>
-            </StyledTolgeeLink>
+          <Box data-cy="top-bar-logo">
+            {appNavigation ? (
+              <StyledTolgeeLink to={'/'} data-cy="top-bar-logo-link">
+                {logoContent}
+              </StyledTolgeeLink>
+            ) : (
+              logoContent
+            )}
           </Box>
-          <TopBarAnnouncements {...announcementProps} />
+          {appNavigation && <TopBarAnnouncements {...announcementProps} />}
         </Box>
-        {user && <NotificationsTopBarButton />}
-        <TopBarTestClockInfo />
-        {quickStartEnabled && !hideQuickStart && <QuickStartTopBarButton />}
-        {!user && <LanguageMenu />}
-        {user && <UserMenu />}
+        {appNavigation && (
+          <>
+            {user && isEmailVerified && <NotificationsTopBarButton />}
+            <TopBarTestClockInfo />
+            {quickStartEnabled && !hideQuickStart && <QuickStartTopBarButton />}
+            {user && <UserMenu />}
+          </>
+        )}
+        {(!user || !appNavigation) && <LanguageMenu />}
+        {isGuest && !onAuthPage && <LoginSignUpButtons />}
       </StyledToolbar>
     </StyledAppBar>
   );

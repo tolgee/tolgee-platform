@@ -4,10 +4,10 @@ import io.tolgee.configuration.annotations.DocProperty
 import io.tolgee.dtos.LlmProviderDto
 import io.tolgee.model.enums.LlmProviderPriority
 import io.tolgee.model.enums.LlmProviderType
-import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.NestedConfigurationProperty
 
-@ConfigurationProperties(prefix = "tolgee.llm")
 @DocProperty(
+  prefix = "tolgee.llm",
   name = "llm",
   displayName = "LLM Providers",
 )
@@ -52,6 +52,7 @@ class LlmProperties : MachineTranslationServiceProperties {
     Check [llm providers documentation](/platform/projects_and_organizations/llm-providers#self-hosted-server-configuration) for more information.
   """,
   )
+  @NestedConfigurationProperty
   var providers: MutableList<LlmProvider> = mutableListOf()
 
   @DocProperty(
@@ -94,6 +95,7 @@ class LlmProperties : MachineTranslationServiceProperties {
     ```
   """,
   )
+  @NestedConfigurationProperty
   var providerDefaults: MutableMap<String, LlmProviderDefaults> = mutableMapOf()
 
   @DocProperty(
@@ -137,8 +139,17 @@ class LlmProperties : MachineTranslationServiceProperties {
       `max_tokens` for Anthropic API.`""",
     )
     override var maxTokens: Long = MAX_TOKENS_DEFAULT,
-    @DocProperty(description = "ChatGPT reasoning effort")
+    @DocProperty(
+      description = """Reasoning effort. `reasoning_effort` option for OpenAI API.
+      `output_config.effort` for Anthropic API.""",
+    )
     override var reasoningEffort: String? = null,
+    @DocProperty(
+      description = """Thinking type for Anthropic API (`thinking.type`),
+      e.g. `disabled`, `between_tools` or `adaptive`. Which types a model accepts differs per model.
+      Defaults to `disabled`. Set it to an empty value to send no `thinking`, so the model uses its default.""",
+    )
+    override var thinking: String? = THINKING_DEFAULT,
     @DocProperty(description = "Set to `json_schema` if the API supports JSON Schema")
     override var format: String? = null,
     @DocProperty(
@@ -167,16 +178,19 @@ class LlmProperties : MachineTranslationServiceProperties {
         deployment = deployment,
         format = format,
         reasoningEffort = reasoningEffort,
+        thinking = thinking,
         tokenPriceInCreditsInput = tokenPriceInCreditsInput,
         tokenPriceInCreditsOutput = tokenPriceInCreditsOutput,
         attempts = attempts,
         maxTokens = maxTokens,
+        serverConfigured = true,
       )
     }
 
     companion object {
       val TYPE_DEFAULT: LlmProviderType = LlmProviderType.OPENAI
       const val MAX_TOKENS_DEFAULT: Long = 8192
+      const val THINKING_DEFAULT = "disabled"
     }
   }
 
@@ -199,8 +213,17 @@ class LlmProperties : MachineTranslationServiceProperties {
       `max_tokens` for Anthropic API.""",
     )
     var maxTokens: Long? = null,
-    @DocProperty(description = "ChatGPT reasoning effort")
+    @DocProperty(
+      description = """Reasoning effort. `reasoning_effort` option for OpenAI API.
+      `output_config.effort` for Anthropic API.""",
+    )
     var reasoningEffort: String? = null,
+    @DocProperty(
+      description = """Thinking type for Anthropic API (`thinking.type`),
+      e.g. `disabled`, `between_tools` or `adaptive`. Which types a model accepts differs per model.
+      Defaults to `disabled`. Set it to an empty value to send no `thinking`, so the model uses its default.""",
+    )
+    var thinking: String? = null,
     @DocProperty(description = "Set to `json_schema` if the API supports JSON Schema")
     var format: String? = null,
     @DocProperty(
@@ -228,6 +251,7 @@ class LlmProperties : MachineTranslationServiceProperties {
         deployment = deployment,
         maxTokens = maxTokens ?: LlmProvider.MAX_TOKENS_DEFAULT,
         reasoningEffort = reasoningEffort,
+        thinking = thinking ?: LlmProvider.THINKING_DEFAULT,
         format = format,
         priority = priority,
         attempts = attempts,

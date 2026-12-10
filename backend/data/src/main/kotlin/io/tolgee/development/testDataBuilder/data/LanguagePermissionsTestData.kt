@@ -102,6 +102,19 @@ class LanguagePermissionsTestData(
       translateLanguages = mutableSetOf(englishLanguage)
     }
 
+  val keysCreateTranslateEnOnlyUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT)
+      type = null
+      translateLanguages = mutableSetOf(englishLanguage)
+    }
+
+  val keysEditTranslateUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.KEYS_EDIT, Scope.TRANSLATIONS_EDIT)
+      type = null
+    }
+
   val stateChangeScopeUser =
     addUserAccountWithPermissions {
       scopes = arrayOf(Scope.TRANSLATIONS_STATE_EDIT, Scope.TRANSLATIONS_EDIT)

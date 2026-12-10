@@ -1,5 +1,6 @@
 package io.tolgee.development.testDataBuilder.data
 
+import io.tolgee.batch.data.TranslationTargetProductSpec
 import io.tolgee.constants.MtServiceType
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.ProjectBuilder
@@ -298,6 +299,22 @@ class TranslationsTestData {
     }
   }
 
+  fun addPluralKeys() {
+    listOf("plural-items", "plural-days").forEach { keyName ->
+      projectBuilder
+        .addKey {
+          name = keyName
+          isPlural = true
+          pluralArgName = "count"
+        }.build {
+          addTranslation {
+            language = englishLanguage
+            text = "{count, plural, one {# thing} other {# things}}"
+          }
+        }
+    }
+  }
+
   fun generateLotOfData(count: Long = 99) {
     root.data.projects[0].apply {
       (1..count).forEach {
@@ -563,6 +580,21 @@ class TranslationsTestData {
     }
   }
 
+  fun addMtAutoTranslatedKeyWithManualGerman() {
+    projectBuilder.addKey { name = "mt en, manual de" }.build {
+      addTranslation {
+        language = englishLanguage
+        text = "Machine translated"
+        auto = true
+        mtProvider = MtServiceType.GOOGLE
+      }
+      addTranslation {
+        language = germanLanguage
+        text = "Manual"
+      }
+    }
+  }
+
   fun addCommentStatesData() {
     projectBuilder.run {
       addKey {
@@ -610,6 +642,32 @@ class TranslationsTestData {
           status = BatchJobChunkExecutionStatus.FAILED
         }.build {
           this.successfulTargetsProvider = { emptyList() }
+        }
+      }.self
+  }
+
+  fun addFailedProductBatchJob(
+    keySucceeded: Boolean = false,
+    alsoMaterialized: Boolean = false,
+  ): BatchJob {
+    return projectBuilder
+      .addBatchJob {
+        status = BatchJobStatus.FAILED
+      }.build {
+        this.targetProductProvider = {
+          TranslationTargetProductSpec(listOf(aKey.id), listOf(germanLanguage.id))
+        }
+        if (alsoMaterialized) {
+          this.targetProvider = { listOf(mapOf("keyId" to aKey.id, "languageId" to germanLanguage.id)) }
+        }
+        addChunkExecution {
+          this.retry = false
+          status = BatchJobChunkExecutionStatus.FAILED
+        }.build {
+          this.successfulTargetsProvider = successfulTargets@{
+            if (!keySucceeded) return@successfulTargets emptyList()
+            listOf(mapOf("keyId" to aKey.id, "languageId" to germanLanguage.id))
+          }
         }
       }.self
   }

@@ -13,11 +13,13 @@ enum class Scope(
   TRANSLATIONS_EDIT("translations.edit"),
   TRANSLATIONS_SUGGEST("translations.suggest"),
   TRANSLATION_SUGGESTIONS_MANAGE("translation-suggestions.manage"),
+  TRANSLATION_SUGGESTIONS_OWN_ACCESS("translation-suggestions.own-access"),
   KEYS_EDIT("keys.edit"),
   SCREENSHOTS_UPLOAD("screenshots.upload"),
   SCREENSHOTS_DELETE("screenshots.delete"),
   SCREENSHOTS_VIEW("screenshots.view"),
   ACTIVITY_VIEW("activity.view"),
+  ACTIVITY_CONTRIBUTIONS_VIEW("activity-contributions.view"),
   LANGUAGES_EDIT("languages.edit"),
   ADMIN("admin"),
   PROJECT_EDIT("project.edit"),
@@ -62,7 +64,8 @@ enum class Scope(
     private val screenshotsView = HierarchyItem(SCREENSHOTS_VIEW, listOf(keysView))
     private val translationsEdit = HierarchyItem(TRANSLATIONS_EDIT, listOf(translationsView))
     private val tasksView = HierarchyItem(TASKS_VIEW, listOf(translationsView))
-    private val activityView = HierarchyItem(ACTIVITY_VIEW)
+    private val suggestionsOwnAccess = HierarchyItem(TRANSLATION_SUGGESTIONS_OWN_ACCESS, listOf(translationsView))
+    private val activityView = HierarchyItem(ACTIVITY_VIEW, listOf(HierarchyItem(ACTIVITY_CONTRIBUTIONS_VIEW)))
     private val membersView = HierarchyItem(MEMBERS_VIEW)
     private val batchJobsView = HierarchyItem(BATCH_JOBS_VIEW)
     private val promptsView = HierarchyItem(PROMPTS_VIEW)
@@ -149,7 +152,7 @@ enum class Scope(
           ),
           HierarchyItem(
             TRANSLATION_SUGGESTIONS_MANAGE,
-            listOf(translationsView),
+            listOf(translationsView, suggestionsOwnAccess),
           ),
           batchJobsView,
           HierarchyItem(BATCH_JOBS_CANCEL),

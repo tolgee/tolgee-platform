@@ -20,8 +20,8 @@ export const useExpirationDateOptions = () => {
         label: (
           <T
             params={{ days: days }}
-            keyName="expiration-date-days-option"
-            defaultValue="{days} days"
+            keyName="expiration_date_days_option_plural"
+            defaultValue="{days, plural, one {# day} other {# days}}"
           />
         ),
       };

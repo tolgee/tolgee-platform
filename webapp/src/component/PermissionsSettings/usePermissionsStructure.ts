@@ -73,6 +73,9 @@ export const usePermissionsStructure = () => {
               {
                 value: 'translation-suggestions.manage',
               },
+              {
+                value: 'translation-suggestions.own-access',
+              },
             ],
           },
           {
@@ -183,6 +186,9 @@ export const usePermissionsStructure = () => {
       },
       {
         value: 'activity.view',
+      },
+      {
+        value: 'activity-contributions.view',
       },
       {
         value: 'languages.edit',

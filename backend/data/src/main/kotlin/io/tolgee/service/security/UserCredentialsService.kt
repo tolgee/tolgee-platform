@@ -22,17 +22,27 @@ class UserCredentialsService(
       userAccountService.findActiveOrDisabled(username)
         ?: throw AuthenticationException(Message.BAD_CREDENTIALS)
 
+    checkAccountMaySignIn(userAccount) { checkNativeUserCredentials(userAccount, password) }
+    return userAccount
+  }
+
+  fun checkCanSignInWithoutPassword(userAccount: UserAccount) {
+    checkAccountMaySignIn(userAccount) {}
+  }
+
+  private fun checkAccountMaySignIn(
+    userAccount: UserAccount,
+    checkCredentials: () -> Unit,
+  ) {
     if (userAccount.accountType == UserAccount.AccountType.MANAGED) {
       throw AuthenticationException(Message.OPERATION_UNAVAILABLE_FOR_ACCOUNT_TYPE)
     }
 
-    checkNativeUserCredentials(userAccount, password)
+    checkCredentials()
 
     if (userAccount.disabledAt != null) {
       throw AuthenticationException(Message.USER_ACCOUNT_DISABLED)
     }
-
-    return userAccount
   }
 
   fun checkUserCredentials(
