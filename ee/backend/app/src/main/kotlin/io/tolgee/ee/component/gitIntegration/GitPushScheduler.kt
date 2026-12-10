@@ -9,6 +9,8 @@ import io.tolgee.constants.Feature
 import io.tolgee.ee.service.gitIntegration.GitPullRequestTracker
 import io.tolgee.ee.service.gitIntegration.GitPushSchedulingService
 import io.tolgee.ee.service.gitIntegration.GitPushService
+import io.tolgee.model.gitIntegration.GitProvider
+import io.tolgee.repository.gitIntegration.GitDueBranch
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import org.springframework.beans.factory.annotation.Qualifier
@@ -71,8 +73,8 @@ class GitPushScheduler(
   }
 
   private fun checkUnderLock(branchMappingId: Long) {
-    val organizationId = schedulingService.findDueCheckOrganizationId(branchMappingId) ?: return
-    if (!isAllowed(organizationId)) {
+    val due = schedulingService.findDueCheck(branchMappingId) ?: return
+    if (!isAllowed(due)) {
       schedulingService.postponeCheck(branchMappingId)
       return
     }
@@ -102,17 +104,18 @@ class GitPushScheduler(
   }
 
   private fun pushUnderLock(branchMappingId: Long) {
-    val organizationId = schedulingService.findDueOrganizationId(branchMappingId) ?: return
-    if (!isAllowed(organizationId)) {
+    val due = schedulingService.findDue(branchMappingId) ?: return
+    if (!isAllowed(due)) {
       schedulingService.postpone(branchMappingId)
       return
     }
     gitPushService.pushLocked(branchMappingId)
   }
 
-  private fun isAllowed(organizationId: Long): Boolean {
-    if (!tolgeeProperties.git.github.isConfigured()) return false
-    return enabledFeaturesProvider.isFeatureEnabled(organizationId, Feature.GIT_INTEGRATION)
+  private fun isAllowed(due: GitDueBranch): Boolean {
+    val needsGitHubApp = due.provider == GitProvider.GITHUB
+    if (needsGitHubApp && !tolgeeProperties.git.github.isConfigured()) return false
+    return enabledFeaturesProvider.isFeatureEnabled(due.organizationId, Feature.GIT_INTEGRATION)
   }
 
   /** A failure must not stop the pass or the schedule; the branch stays due and is tried again. */
