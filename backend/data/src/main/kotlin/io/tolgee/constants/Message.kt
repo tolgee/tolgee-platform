@@ -374,6 +374,7 @@ enum class Message : MessageInterface {
   GIT_FILES_ALREADY_CONNECTED,
   GIT_BRANCH_ALREADY_CONNECTED,
   GIT_BRANCH_PROTECTED,
+  GIT_ACCESS_TOKEN_REJECTED,
   ;
 
   override val code: String
