@@ -188,6 +188,19 @@ class GitPushSchedulerTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a GitLab repository needs no GitHub settings`() {
+    saveTestData {
+      setGitLab()
+      setDue(due)
+    }
+    configureGitHubApp(null)
+
+    scheduler.pushDue(mappingId)
+
+    provider.pushedCommits.assert.hasSize(1)
+  }
+
+  @Test
   fun `a push that never finished is due again`() {
     saveTestData { setDue(due) }
     provider.failNextCall = InstanceDied()
