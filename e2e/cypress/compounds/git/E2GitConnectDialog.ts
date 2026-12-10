@@ -80,6 +80,14 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  /** Opens the list of formats, expects its groups and picks a format. */
+  pickFormat(format: string, groups: number) {
+    gcy('git-connect-format-select').click();
+    gcy('git-connect-format-group').should('have.length', groups);
+    gcyAdvanced({ value: 'git-connect-format-item', format }).click();
+    return this;
+  }
+
   shouldHaveFormatHelp() {
     gcy('git-connect-format-help').should('be.visible');
     return this;
