@@ -1,5 +1,21 @@
 import { useProject } from 'tg.hooks/useProject';
+import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
+
+export type GitProviderType =
+  components['schemas']['GitRepositoryConnectionModel']['provider'];
+
+/** Names a repository at its provider: its id there and, where one is used, the access token. */
+export type GitRepositoryTarget = {
+  provider: GitProviderType;
+  repositoryId: number;
+  accessTokenId?: number;
+};
+
+export const gitRepositoryQuery = (repository: GitRepositoryTarget) => ({
+  provider: repository.provider,
+  accessTokenId: repository.accessTokenId,
+});
 
 /**
  * Remembers which project started the trip to GitHub, because GitHub returns to one fixed address.

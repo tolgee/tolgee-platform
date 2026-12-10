@@ -678,6 +678,20 @@ export interface paths {
      */
     post: operations["exportPost"];
   };
+  "/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/branches": {
+    get: operations["listGitBranches"];
+  };
+  "/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/path-check": {
+    /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+    get: operations["checkGitPath"];
+  };
+  "/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/path-suggestions": {
+    get: operations["suggestGitPaths"];
+  };
+  "/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/translation-files": {
+    /** Looks through the files of the branch for places that hold one file per language. */
+    get: operations["findGitTranslationFiles"];
+  };
   "/v2/projects/{projectId}/git-integration/github/authorize-url": {
     get: operations["getGitHubAuthorizeUrl"];
   };
@@ -692,23 +706,16 @@ export interface paths {
   "/v2/projects/{projectId}/git-integration/github/repositories": {
     get: operations["listGitHubRepositories"];
   };
-  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches": {
-    get: operations["listGitHubBranches"];
-  };
-  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-check": {
-    /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
-    get: operations["checkGitHubPath"];
-  };
-  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-suggestions": {
-    get: operations["suggestGitHubPaths"];
-  };
-  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files": {
-    /** Looks through the files of the branch for places that hold one file per language. */
-    get: operations["findGitHubTranslationFiles"];
-  };
   "/v2/projects/{projectId}/git-integration/github/return": {
     /** Adds the repositories the user can push to on GitHub to the list of repositories available in the organization. */
     post: operations["handleGitHubReturn"];
+  };
+  "/v2/projects/{projectId}/git-integration/gitlab/repositories": {
+    get: operations["listGitLabRepositories"];
+  };
+  "/v2/projects/{projectId}/git-integration/gitlab/tokens": {
+    /** GitLab is asked whether it accepts the token. The token is kept for the project, and the repositories it can push to are offered for connecting. It is never returned. */
+    post: operations["addGitLabToken"];
   };
   "/v2/projects/{projectId}/git-repositories": {
     get: operations["listGitRepositoryConnections"];
@@ -3820,7 +3827,8 @@ export interface components {
         | "git_format_not_supported"
         | "git_files_already_connected"
         | "git_branch_already_connected"
-        | "git_branch_protected";
+        | "git_branch_protected"
+        | "git_access_token_rejected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3983,7 +3991,31 @@ export interface components {
       /** @description Tags to return language translations in */
       languageTags: string[];
     };
+    GitAccessTokenModel: {
+      /**
+       * Format: int64
+       * @description When the token expires, in milliseconds since the epoch. Null when it does not expire.
+       */
+      expiresAt?: number;
+      /** Format: int64 */
+      id: number;
+      /**
+       * @description The name the token has at the provider
+       * @example tolgee-bot
+       */
+      name: string;
+      /**
+       * @description The address of the provider's instance
+       * @example https://gitlab.com
+       */
+      url: string;
+    };
     GitAvailableRepositoryModel: {
+      /**
+       * Format: int64
+       * @description The access token that reaches the repository. Null for a provider that uses none.
+       */
+      accessTokenId?: number;
       defaultBranch: string;
       /** @example tolgee/tolgee-platform */
       fullName: string;
@@ -4375,7 +4407,8 @@ export interface components {
         | "git_format_not_supported"
         | "git_files_already_connected"
         | "git_branch_already_connected"
-        | "git_branch_protected";
+        | "git_branch_protected"
+        | "git_access_token_rejected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -4454,6 +4487,15 @@ export interface components {
     GitInstallationRequestModel: {
       /** @description True for 7 days after the request, or until repositories of a new GitHub account show up */
       waiting: boolean;
+    };
+    GitLabTokenRequest: {
+      /** @description A personal, project or group access token with the `api` scope. */
+      token: string;
+      /**
+       * @description The address of a self-managed GitLab. Null for GitLab.com.
+       * @example https://gitlab.example.com
+       */
+      url?: string;
     };
     GitPathCheckModel: {
       /**
@@ -4543,6 +4585,11 @@ export interface components {
       files: components["schemas"]["GitPreviewFileModel"][];
     };
     GitRepositoryConnectionModel: {
+      /**
+       * Format: int64
+       * @description The access token the repository is reached with. Null for a provider that uses none.
+       */
+      accessTokenId?: number;
       branches: components["schemas"]["GitBranchMappingModel"][];
       commitMessage: string;
       fileStructureTemplate?: string;
@@ -4580,7 +4627,7 @@ export interface components {
        */
       path: string;
       /** @enum {string} */
-      provider: "GITHUB";
+      provider: "GITHUB" | "GITLAB";
       /** @enum {string} */
       pushKeys: "ALL" | "EXISTING";
       /**
@@ -4598,6 +4645,11 @@ export interface components {
       structureDelimiter?: string;
     };
     GitRepositoryConnectionRequest: {
+      /**
+       * Format: int64
+       * @description The access token that reaches the repository. Only for providers that use one.
+       */
+      accessTokenId?: number;
       /** @description Message of the commits, also used as the title of the pull request. */
       commitMessage: string;
       /** @description States of the translations to push. `TRANSLATED` and `REVIEWED` when null. */
@@ -4633,6 +4685,8 @@ export interface components {
       languages?: string[];
       /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
       path: string;
+      /** @enum {string} */
+      provider: "GITHUB" | "GITLAB";
       /**
        * @description `EXISTING` pushes only keys that are in the base language file of the repository. Nothing is pushed while the repository has no such file.
        * @enum {string}
@@ -4650,7 +4704,7 @@ export interface components {
       pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
       /**
        * Format: int64
-       * @description Id of the repository at the Git provider. It has to be in the organization's list of available repositories.
+       * @description Id of the repository at the Git provider. On GitHub it has to be in the organization's list of available repositories.
        */
       repositoryId: number;
       structureDelimiter?: string;
@@ -8835,7 +8889,8 @@ export interface components {
         | "git_format_not_supported"
         | "git_files_already_connected"
         | "git_branch_already_connected"
-        | "git_branch_protected";
+        | "git_branch_protected"
+        | "git_access_token_rejected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -20583,6 +20638,241 @@ export interface operations {
       };
     };
   };
+  listGitBranches: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        provider?: "GITHUB" | "GITLAB";
+        accessTokenId?: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitBranchModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+  checkGitPath: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        provider?: "GITHUB" | "GITLAB";
+        accessTokenId?: number;
+        branch: string;
+        path: string;
+        format:
+          | "JSON"
+          | "JSON_TOLGEE"
+          | "XLIFF"
+          | "PO"
+          | "APPLE_STRINGS_STRINGSDICT"
+          | "APPLE_XLIFF"
+          | "ANDROID_XML"
+          | "COMPOSE_XML"
+          | "FLUTTER_ARB"
+          | "PROPERTIES"
+          | "YAML_RUBY"
+          | "YAML"
+          | "JSON_I18NEXT"
+          | "CSV"
+          | "RESX_ICU"
+          | "XLSX"
+          | "APPLE_XCSTRINGS"
+          | "ANDROID_SDK"
+          | "APPLE_SDK";
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathCheckModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  suggestGitPaths: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        provider?: "GITHUB" | "GITLAB";
+        accessTokenId?: number;
+        branch: string;
+        path: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathSuggestionModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Looks through the files of the branch for places that hold one file per language. */
+  findGitTranslationFiles: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        provider?: "GITHUB" | "GITLAB";
+        accessTokenId?: number;
+        branch: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitTranslationFilesModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   getGitHubAuthorizeUrl: {
     parameters: {
       path: {
@@ -20815,231 +21105,6 @@ export interface operations {
       };
     };
   };
-  listGitHubBranches: {
-    parameters: {
-      path: {
-        repositoryId: number;
-        projectId: number;
-      };
-    };
-    responses: {
-      /** OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["GitBranchModel"][];
-        };
-      };
-      /** Bad Request */
-      400: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Unauthorized */
-      401: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Forbidden */
-      403: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Not Found */
-      404: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-    };
-  };
-  /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
-  checkGitHubPath: {
-    parameters: {
-      path: {
-        repositoryId: number;
-        projectId: number;
-      };
-      query: {
-        branch: string;
-        path: string;
-        format:
-          | "JSON"
-          | "JSON_TOLGEE"
-          | "XLIFF"
-          | "PO"
-          | "APPLE_STRINGS_STRINGSDICT"
-          | "APPLE_XLIFF"
-          | "ANDROID_XML"
-          | "COMPOSE_XML"
-          | "FLUTTER_ARB"
-          | "PROPERTIES"
-          | "YAML_RUBY"
-          | "YAML"
-          | "JSON_I18NEXT"
-          | "CSV"
-          | "RESX_ICU"
-          | "XLSX"
-          | "APPLE_XCSTRINGS"
-          | "ANDROID_SDK"
-          | "APPLE_SDK";
-      };
-    };
-    responses: {
-      /** OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["GitPathCheckModel"];
-        };
-      };
-      /** Bad Request */
-      400: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Unauthorized */
-      401: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Forbidden */
-      403: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Not Found */
-      404: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-    };
-  };
-  suggestGitHubPaths: {
-    parameters: {
-      path: {
-        repositoryId: number;
-        projectId: number;
-      };
-      query: {
-        branch: string;
-        path: string;
-      };
-    };
-    responses: {
-      /** OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["GitPathSuggestionModel"][];
-        };
-      };
-      /** Bad Request */
-      400: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Unauthorized */
-      401: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Forbidden */
-      403: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Not Found */
-      404: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-    };
-  };
-  /** Looks through the files of the branch for places that hold one file per language. */
-  findGitHubTranslationFiles: {
-    parameters: {
-      path: {
-        repositoryId: number;
-        projectId: number;
-      };
-      query: {
-        branch: string;
-      };
-    };
-    responses: {
-      /** OK */
-      200: {
-        content: {
-          "application/json": components["schemas"]["GitTranslationFilesModel"];
-        };
-      };
-      /** Bad Request */
-      400: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Unauthorized */
-      401: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Forbidden */
-      403: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-      /** Not Found */
-      404: {
-        content: {
-          "application/json":
-            | components["schemas"]["ErrorResponseTyped"]
-            | components["schemas"]["ErrorResponseBody"];
-        };
-      };
-    };
-  };
   /** Adds the repositories the user can push to on GitHub to the list of repositories available in the organization. */
   handleGitHubReturn: {
     parameters: {
@@ -21086,6 +21151,106 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["GitHubReturnRequest"];
+      };
+    };
+  };
+  listGitLabRepositories: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitAvailableRepositoryModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** GitLab is asked whether it accepts the token. The token is kept for the project, and the repositories it can push to are offered for connecting. It is never returned. */
+  addGitLabToken: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitAccessTokenModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitLabTokenRequest"];
       };
     };
   };
