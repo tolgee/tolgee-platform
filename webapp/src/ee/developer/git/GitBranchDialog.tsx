@@ -62,9 +62,13 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
   const picked = useRef(Boolean(branch));
 
   const branchesLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
+    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/branches',
     method: 'get',
     path: { projectId: project.id, repositoryId: connection.repositoryId },
+    query: {
+      provider: connection.provider,
+      accessTokenId: connection.accessTokenId,
+    },
     // Said under the field, where the list is missed.
     fetchOptions: { disableAutoErrorHandle: true },
   });

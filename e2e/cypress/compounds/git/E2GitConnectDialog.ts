@@ -2,6 +2,7 @@ import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
 type PathStatus = 'FOUND' | 'NEW' | 'NO_LANGUAGE';
+import { E2GitLabTokenStep } from './E2GitLabTokenStep';
 
 export class E2GitConnectDialog {
   shouldOfferSchedules(count: number) {
@@ -14,6 +15,17 @@ export class E2GitConnectDialog {
     gcy('git-connect-repository-select').click();
     gcyAdvanced({ value: 'git-connect-repository-item', repository }).click();
     return this;
+  }
+
+  /** Picks from the Repository list that is open already, as it is after another access token was added. */
+  pickOfferedRepository(repository: string) {
+    gcyAdvanced({ value: 'git-connect-repository-item', repository }).click();
+    return this;
+  }
+
+  addAnotherAccessToken(): E2GitLabTokenStep {
+    gcy('git-connect-add-token').click();
+    return new E2GitLabTokenStep();
   }
 
   shouldAskForRepositoryFirst() {
