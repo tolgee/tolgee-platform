@@ -717,6 +717,10 @@ export interface paths {
     /** GitLab is asked whether it accepts the token. The token is kept for the project, and the repositories it can push to are offered for connecting. It is never returned. */
     post: operations["addGitLabToken"];
   };
+  "/v2/projects/{projectId}/git-integration/gitlab/tokens/{accessTokenId}": {
+    /** The new token is used for every repository connected with the old one, on the same GitLab. Branches that failed are tried again right away. */
+    put: operations["changeGitLabToken"];
+  };
   "/v2/projects/{projectId}/git-repositories": {
     get: operations["listGitRepositoryConnections"];
     post: operations["connectGitRepository"];
@@ -3991,6 +3995,7 @@ export interface components {
       /** @description Tags to return language translations in */
       languageTags: string[];
     };
+    /** @description The access token the repository is reached with. Null for a provider that uses none. */
     GitAccessTokenModel: {
       /**
        * Format: int64
@@ -4488,6 +4493,10 @@ export interface components {
       /** @description True for 7 days after the request, or until repositories of a new GitHub account show up */
       waiting: boolean;
     };
+    GitLabTokenChangeRequest: {
+      /** @description A personal, project or group access token with the `api` scope. */
+      token: string;
+    };
     GitLabTokenRequest: {
       /** @description A personal, project or group access token with the `api` scope. */
       token: string;
@@ -4585,11 +4594,7 @@ export interface components {
       files: components["schemas"]["GitPreviewFileModel"][];
     };
     GitRepositoryConnectionModel: {
-      /**
-       * Format: int64
-       * @description The access token the repository is reached with. Null for a provider that uses none.
-       */
-      accessTokenId?: number;
+      accessToken?: components["schemas"]["GitAccessTokenModel"];
       branches: components["schemas"]["GitBranchMappingModel"][];
       commitMessage: string;
       fileStructureTemplate?: string;
@@ -21251,6 +21256,60 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["GitLabTokenRequest"];
+      };
+    };
+  };
+  /** The new token is used for every repository connected with the old one, on the same GitLab. Branches that failed are tried again right away. */
+  changeGitLabToken: {
+    parameters: {
+      path: {
+        accessTokenId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitAccessTokenModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitLabTokenChangeRequest"];
       };
     };
   };
