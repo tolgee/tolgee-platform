@@ -1,7 +1,7 @@
 package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import io.tolgee.configuration.tolgee.machineTranslation.BaiduMachineTranslationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.springframework.beans.factory.config.ConfigurableBeanFactory
 import org.springframework.context.annotation.Scope
 import org.springframework.http.HttpHeaders
@@ -13,12 +13,17 @@ import org.springframework.web.client.RestTemplate
 import org.springframework.web.client.postForEntity
 import java.security.MessageDigest
 
+private val htmlTagRegex = Regex("<[^<>]+>")
+private val tagTokenRegex = Regex("\\w+|\\s+|[^\\w\\s]")
+
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
 class BaiduApiService(
-  private val baiduMachineTranslationProperties: BaiduMachineTranslationProperties,
+  private val tolgeeProperties: TolgeeProperties,
   private val restTemplate: RestTemplate,
 ) {
+  private val baiduMachineTranslationProperties get() = tolgeeProperties.machineTranslation.baidu
+
   fun translate(
     text: String,
     sourceTag: String,
@@ -49,11 +54,50 @@ class BaiduApiService(
         requestBody,
       )
 
-    return response.body
-      ?.transResult
-      ?.first()
-      ?.dst
-      ?: throw RuntimeException(response.toString())
+    val results =
+      response.body
+        ?.transResult
+        ?.takeIf { it.isNotEmpty() }
+        ?: throw RuntimeException(response.toString())
+
+    return restoreSourceTags(text, joinLines(text, results))
+  }
+
+  // Baidu splits the query on newlines and returns one result per non-blank line only.
+  private fun joinLines(
+    source: String,
+    results: List<BaiduTranslation>,
+  ): String {
+    val remaining = results.iterator()
+    return source.split("\n").joinToString("\n") { line ->
+      if (line.isBlank()) return@joinToString line
+      if (!remaining.hasNext()) throw RuntimeException("Baidu returned fewer results than lines")
+      remaining.next().dst ?: throw RuntimeException("Baidu returned no translation")
+    }
+  }
+
+  // Baidu treats HTML as plain text and may return `<br>` as `< br >`.
+  private fun restoreSourceTags(
+    source: String,
+    translated: String,
+  ): String {
+    val tags = htmlTagRegex.findAll(source).map { it.value }.toSet()
+    return tags.fold(translated) { result, tag ->
+      spacedTagRegex(tag).replace(result) { match ->
+        if (match.value in tags) return@replace match.value
+        tag
+      }
+    }
+  }
+
+  private fun spacedTagRegex(tag: String): Regex {
+    val pattern =
+      tagTokenRegex
+        .findAll(tag)
+        .map { it.value }
+        .filter { it.isNotBlank() }
+        .joinToString("\\s*") { Regex.escape(it) }
+    return Regex(pattern)
   }
 
   private fun getSalt(): String {

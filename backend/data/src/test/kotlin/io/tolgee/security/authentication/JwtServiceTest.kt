@@ -16,10 +16,10 @@
 
 package io.tolgee.security.authentication
 
-import io.jsonwebtoken.SignatureAlgorithm
-import io.jsonwebtoken.security.Keys
+import io.jsonwebtoken.Jwts
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.model.UserAccount
@@ -31,7 +31,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito
+import java.util.Base64
 import java.util.Date
+import javax.crypto.Mac
 
 class JwtServiceTest {
   companion object {
@@ -46,9 +48,14 @@ class JwtServiceTest {
     const val SUPPORTER_ACTOR_ID = 4343L
   }
 
-  private val testSigningKey = Keys.secretKeyFor(SignatureAlgorithm.HS256)
+  private val testSigningKey =
+    Jwts.SIG.HS256
+      .key()
+      .build()
 
   private val authenticationProperties = Mockito.mock(AuthenticationProperties::class.java)
+
+  private val tolgeeProperties = Mockito.mock(TolgeeProperties::class.java)
 
   private val currentDateProvider = Mockito.mock(CurrentDateProvider::class.java)
 
@@ -63,7 +70,7 @@ class JwtServiceTest {
   private val jwtService: JwtService =
     JwtService(
       testSigningKey,
-      authenticationProperties,
+      tolgeeProperties,
       currentDateProvider,
       userAccountService,
       authenticationFacade,
@@ -73,6 +80,7 @@ class JwtServiceTest {
   fun setupMocks() {
     val now = Date()
 
+    Mockito.`when`(tolgeeProperties.authentication).thenReturn(authenticationProperties)
     Mockito.`when`(authenticationProperties.jwtExpiration).thenReturn(JWT_LIFETIME)
     Mockito.`when`(authenticationProperties.jwtSuperExpiration).thenReturn(SUPER_JWT_LIFETIME)
 
@@ -112,6 +120,24 @@ class JwtServiceTest {
   }
 
   @Test
+  fun `it accepts tokens with a string audience claim (emitted before the jjwt 0_12 upgrade)`() {
+    val now = currentDateProvider.date
+    val encoder = Base64.getUrlEncoder().withoutPadding()
+    val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
+    val claimsJson =
+      """{"iat":${now.time / 1000},"aud":"${JwtService.JWT_TOKEN_AUDIENCE}",""" +
+        """"sub":"$TEST_USER_ID","exp":${(now.time + JWT_LIFETIME) / 1000}}"""
+    val payload = encoder.encodeToString(claimsJson.toByteArray())
+    val mac = Mac.getInstance("HmacSHA256")
+    mac.init(testSigningKey)
+    val signature = encoder.encodeToString(mac.doFinal("$header.$payload".toByteArray()))
+
+    val auth = jwtService.validateToken("$header.$payload.$signature")
+
+    assertThat(auth.principal.id).isEqualTo(TEST_USER_ID)
+  }
+
+  @Test
   fun `it generates and understands tickets`() {
     val ticket = jwtService.emitTicket(TEST_USER_ID, JwtService.TicketType.AUTH_MFA)
     val authenticated = jwtService.validateTicket(ticket, JwtService.TicketType.AUTH_MFA)
@@ -142,6 +168,20 @@ class JwtServiceTest {
 
     val superAuth = jwtService.validateToken(superToken)
     assertThat(superAuth.isSuperToken).isFalse()
+  }
+
+  @Test
+  fun `a guest image ticket validates without an account, other subjects and ticket types do not`() {
+    val guestTicket = jwtService.emitTicket(TolgeeAuthentication.GUEST_USER_ID, JwtService.TicketType.IMG_ACCESS)
+    val authenticated = jwtService.validateTicket(guestTicket, JwtService.TicketType.IMG_ACCESS)
+    assertThat(authenticated.userAccount.id).isEqualTo(TolgeeAuthentication.GUEST_USER_ID)
+    assertThat(authenticated.userAccount.role).isNull()
+
+    val unknownTicket = jwtService.emitTicket(987654321L, JwtService.TicketType.IMG_ACCESS)
+    assertThrows<AuthenticationException> { jwtService.validateTicket(unknownTicket, JwtService.TicketType.IMG_ACCESS) }
+
+    val guestMfaTicket = jwtService.emitTicket(TolgeeAuthentication.GUEST_USER_ID, JwtService.TicketType.AUTH_MFA)
+    assertThrows<AuthenticationException> { jwtService.validateTicket(guestMfaTicket, JwtService.TicketType.AUTH_MFA) }
   }
 
   @Test

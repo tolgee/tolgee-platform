@@ -110,6 +110,10 @@ dependencies {
     implementation "org.springframework.boot:spring-boot-starter-batch-jdbc"
     implementation "org.springframework.boot:spring-boot-starter-websocket"
     implementation "org.springframework.boot:spring-boot-starter-thymeleaf"
+    // Explicit: the CIMD metadata fetcher pins its Apache HttpClient5 connection to pre-resolved addresses; relying on
+    // the transitive copy would break silently if a starter dropped it.
+    implementation 'org.apache.httpcomponents.client5:httpclient5'
+    implementation libs.caffeine
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
     implementation('com.github.transferwise:spring-icu:0.3.0') {
@@ -194,6 +198,7 @@ dependencies {
     implementation libs.hibernateTypes
     liquibaseRuntime libs.hibernateTypes
     implementation 'com.eatthepath:java-otp:0.4.0'
+    implementation libs.webauthn4jCore
     implementation libs.postHog
     implementation libs.micrometerPrometheus
     implementation 'org.dom4j:dom4j:2.1.4'
@@ -219,6 +224,7 @@ dependencies {
      * AWS
      */
     implementation libs.amazonS3
+    implementation libs.amazonApache5Client
     implementation libs.amazonTranslate
     implementation libs.cloudfront
 

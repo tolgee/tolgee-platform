@@ -20,6 +20,7 @@ import io.tolgee.service.key.KeyService
 import io.tolgee.service.key.ScreenshotService
 import io.tolgee.service.key.TagService
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.service.translation.applyMaxCharLimit
@@ -30,7 +31,7 @@ import org.springframework.transaction.TransactionDefinition
 import tools.jackson.databind.ObjectMapper
 import kotlin.properties.Delegates
 
-class KeyComplexEditHelper(
+class KeyComplexEditHelper private constructor(
   applicationContext: ApplicationContext,
   private val keyId: Long,
   private val dto: ComplexEditKeyDto,
@@ -46,11 +47,10 @@ class KeyComplexEditHelper(
   private val objectMapper: ObjectMapper = applicationContext.getBean(ObjectMapper::class.java)
   private val screenshotService: ScreenshotService = applicationContext.getBean(ScreenshotService::class.java)
   private val activityHolder: ActivityHolder = applicationContext.getBean(ActivityHolder::class.java)
-  private val transactionManager: PlatformTransactionManager =
-    applicationContext.getBean(PlatformTransactionManager::class.java)
   private val bigMetaService = applicationContext.getBean(BigMetaService::class.java)
   private val keyMetaService = applicationContext.getBean(KeyMetaService::class.java)
   private val keyCustomValuesValidator = applicationContext.getBean(KeyCustomValuesValidator::class.java)
+  private val projectService = applicationContext.getBean(ProjectService::class.java)
 
   private lateinit var key: Key
   private var modifiedTranslations: Map<Long, String?>? = null
@@ -82,39 +82,54 @@ class KeyComplexEditHelper(
     languageService.findEntitiesByTags(all, projectHolder.project.id)
   }
 
+  private val project: Project by lazy {
+    projectService.get(projectHolder.project.id)
+  }
+
   private val existingTranslations: MutableMap<String, Translation> by lazy {
     translationService
       .getKeyTranslations(
         languages,
-        projectHolder.projectEntity,
+        project,
         key,
       ).associateBy { it.language.tag }
       .toMutableMap()
   }
 
-  fun doComplexUpdate(): KeyWithDataModel {
-    // we don't want phantoms, since we are updating all the translations when isPlural is changed
-    return executeInNewRepeatableTransaction(
-      transactionManager = transactionManager,
-      isolationLevel = TransactionDefinition.ISOLATION_SERIALIZABLE,
-    ) {
-      prepareData()
-      prepareConditions()
-      setActivityHolder()
-      doTranslationsUpdate()
-      doStateUpdate()
-      doUpdateTags()
-      doUpdateScreenshots()
-      val result = doUpdateKey()
-      storeBigMeta()
-      result
+  companion object {
+    fun edit(
+      applicationContext: ApplicationContext,
+      keyId: Long,
+      dto: ComplexEditKeyDto,
+    ): KeyWithDataModel {
+      val transactionManager = applicationContext.getBean(PlatformTransactionManager::class.java)
+      // we don't want phantoms, since we are updating all the translations when isPlural is changed
+      return executeInNewRepeatableTransaction(
+        transactionManager = transactionManager,
+        isolationLevel = TransactionDefinition.ISOLATION_SERIALIZABLE,
+      ) {
+        KeyComplexEditHelper(applicationContext, keyId, dto).doComplexUpdate()
+      }
     }
+  }
+
+  private fun doComplexUpdate(): KeyWithDataModel {
+    prepareData()
+    prepareConditions()
+    setActivityHolder()
+    doTranslationsUpdate()
+    doStateUpdate()
+    doUpdateTags()
+    doUpdateScreenshots()
+    val result = doUpdateKey()
+    storeBigMeta()
+    return result
   }
 
   private fun storeBigMeta() {
     if (isBigMetaProvided) {
       securityService.checkBigMetaUploadPermission(projectHolder.project.id)
-      bigMetaService.store(dto.relatedKeysInOrder!!, projectHolder.projectEntity, forKeyId = key.id)
+      bigMetaService.store(dto.relatedKeysInOrder!!, project, forKeyId = key.id)
     }
   }
 
@@ -312,7 +327,7 @@ class KeyComplexEditHelper(
     areTagsModified = dtoTags != null && areTagsModified(key, dtoTags)
     isKeyNameModified = key.name != dto.name
     isNamespaceChanged = key.namespace?.name != dto.namespace
-    isDescriptionChanged = key.keyMeta?.description != dto.description
+    isDescriptionChanged = key.keyMeta?.description.orEmpty() != dto.description.orEmpty()
     isIsPluralChanged =
       (dto.isPlural != null && key.isPlural != dto.isPlural) ||
       (dto.isPlural == true && dto.pluralArgName != null && key.pluralArgName != dto.pluralArgName)

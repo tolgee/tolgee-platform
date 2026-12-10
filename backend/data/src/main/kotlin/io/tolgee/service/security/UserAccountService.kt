@@ -15,6 +15,7 @@ import io.tolgee.dtos.request.userAccount.UserAccountPermissionsFilters
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.events.OnUserCountChanged
 import io.tolgee.events.user.OnUserCreated
+import io.tolgee.events.user.OnUserDeleted
 import io.tolgee.events.user.OnUserUpdated
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
@@ -30,6 +31,7 @@ import io.tolgee.model.views.ExtendedUserAccountInProject
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
@@ -95,6 +97,9 @@ class UserAccountService(
   @Autowired
   @Lazy
   private lateinit var oauth2AuthorizationService: OAuth2AuthorizationService
+
+  @Autowired
+  private lateinit var userPasskeyRepository: UserPasskeyRepository
 
   private val emailValidator = EmailValidator()
 
@@ -185,17 +190,8 @@ class UserAccountService(
   }
 
   @Transactional
-  fun createUser(
-    /**
-     * the user account to be created
-     */
-    userAccount: UserAccount,
-    /**
-     * The answer for the "Where did you hear about us?"
-     */
-    userSource: String? = null,
-  ): UserAccount {
-    applicationEventPublisher.publishEvent(OnUserCreated(this, userAccount, userSource))
+  fun createUser(userAccount: UserAccount): UserAccount {
+    applicationEventPublisher.publishEvent(OnUserCreated(this, userAccount))
     userAccountRepository.saveAndFlush(userAccount)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = false, this))
     return userAccount
@@ -237,6 +233,7 @@ class UserAccountService(
     toDelete.emailVerification?.let {
       entityManager.remove(it)
     }
+    toDelete.emailVerification = null
     toDelete.apiKeys?.forEach {
       entityManager.remove(it)
     }
@@ -267,6 +264,7 @@ class UserAccountService(
     aiPlaygroundResultService.deleteResultsByUser(toDelete.id)
     userAccountRepository.softDeleteUser(toDelete, currentDateProvider.date)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = true, this))
+    applicationEventPublisher.publishEvent(OnUserDeleted(this, toDelete))
   }
 
   @Transactional
@@ -318,6 +316,7 @@ class UserAccountService(
   ): UserAccount {
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(password)
+    requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
   }
 
@@ -369,7 +368,7 @@ class UserAccountService(
     return savedUser
   }
 
-  private fun notifySelf(
+  fun notifySelf(
     userAccount: UserAccount,
     notificationType: NotificationType,
   ) {
@@ -558,11 +557,13 @@ class UserAccountService(
     val old = UserAccountDto.fromEntity(userAccount)
     updateUserEmail(userAccount, dto, request)
     userAccount.name = dto.name
+    dto.profileVisibility?.let { userAccount.profileVisibility = it }
 
     publishUserInfoUpdatedEvent(old, userAccount)
     return userAccountRepository.save(userAccount)
   }
 
+  @Transactional
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
   fun updatePassword(
     userAccount: UserAccount,
@@ -578,9 +579,30 @@ class UserAccountService(
     revokeSessionsAndOAuthGrants(userAccount)
     userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
+    requirePasskeysReviewIfAny(userAccount)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.PASSWORD_CHANGED)
     return savedUser
+  }
+
+  private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
+    if (!userPasskeyRepository.existsByUserAccountId(userAccount.id)) return
+    userAccount.passkeysReviewRequired = true
+    userAccountRepository.setPasskeysReviewRequired(userAccount.id, true)
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userId")
+  fun clearPasskeysReviewRequired(userId: Long) {
+    userAccountRepository.setPasskeysReviewRequired(userId, false)
+  }
+
+  @Transactional
+  fun setWebauthnUserHandle(
+    userId: Long,
+    handle: ByteArray?,
+  ) {
+    userAccountRepository.setWebauthnUserHandle(userId, handle)
   }
 
   private fun updateUserEmail(

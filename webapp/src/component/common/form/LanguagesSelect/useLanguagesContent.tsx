@@ -72,6 +72,13 @@ export const useLanguagesContent = ({
 }: Props) => {
   const { t } = useTranslate();
 
+  const availableLanguages = languages.filter(
+    (lang) => !disabledLanguages?.includes(lang.id)
+  );
+  const allSelected = availableLanguages.every((lang) =>
+    value.includes(lang.tag)
+  );
+
   const handleLanguageChange = (lang: string) => () => {
     const baseLang = languages.find((l) => l.base)?.tag;
     const result = value.includes(lang)
@@ -85,12 +92,16 @@ export const useLanguagesContent = ({
     onChange(result || []);
   };
 
-  const handleSelectAll = () => {
-    const availableLanguages = languages
-      .filter((lang) => !disabledLanguages?.includes(lang.id))
-      .map((lang) => lang.tag);
+  const handleToggleAll = () => {
+    if (allSelected && enableEmpty) {
+      onChange([]);
+      return;
+    }
     const baseLang = languages.find((l) => l.base)?.tag;
-    const result = putBaseLangFirst(availableLanguages, baseLang);
+    const result = putBaseLangFirst(
+      availableLanguages.map((lang) => lang.tag),
+      baseLang
+    );
     onChange(result || []);
   };
 
@@ -101,13 +112,6 @@ export const useLanguagesContent = ({
     }
     onChange([]);
   };
-
-  const availableLanguages = languages.filter(
-    (lang) => !disabledLanguages?.includes(lang.id)
-  );
-  const allSelected = availableLanguages.every((lang) =>
-    value.includes(lang.tag)
-  );
 
   const isBatchOperation = context === 'batch-operations';
   const isTranslations = context === 'translations';
@@ -126,6 +130,7 @@ export const useLanguagesContent = ({
       key={lang.tag}
       value={lang.tag}
       data-cy="translations-language-select-item"
+      data-cy-tag={lang.tag}
       onClick={handleLanguageChange(lang.tag)}
       disabled={disabledLanguages?.includes(lang.id)}
     >
@@ -138,23 +143,29 @@ export const useLanguagesContent = ({
     return [
       <MenuItem
         key="select-all"
-        onClick={handleSelectAll}
+        onClick={handleToggleAll}
         data-cy="translations-language-select-all"
       >
         <Checkbox checked={allSelected} size="small" />
         <ListItemText primary={t('languages_permitted_list_select_all')} />
       </MenuItem>,
-      <MenuItem
-        key="select-base"
-        onClick={handleSelectBase}
-        disabled={!baseLang}
-        data-cy="translations-language-select-base"
-      >
-        <Checkbox checked={isOnlyBaseSelected} size="small" />
-        <ListItemText
-          primary={t('languages_select_base_language', 'Base language only')}
-        />
-      </MenuItem>,
+      ...(baseLang
+        ? [
+            <MenuItem
+              key="select-base"
+              onClick={handleSelectBase}
+              data-cy="translations-language-select-base"
+            >
+              <Checkbox checked={isOnlyBaseSelected} size="small" />
+              <ListItemText
+                primary={t(
+                  'languages_select_base_language',
+                  'Base language only'
+                )}
+              />
+            </MenuItem>,
+          ]
+        : []),
       <Divider key="divider" />,
       ...languageItems,
     ];
@@ -164,7 +175,7 @@ export const useLanguagesContent = ({
     return [
       <MenuItem
         key="select-all"
-        onClick={handleSelectAll}
+        onClick={handleToggleAll}
         data-cy="translations-language-select-all"
       >
         <Checkbox checked={allSelected} size="small" />

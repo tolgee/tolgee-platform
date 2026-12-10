@@ -18,12 +18,14 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """
     select ame.modifications as modifications, ar.timestamp as timestamp,
     u.name as authorName, u.avatarHash as authorAvatarHash, u.username as authorEmail,
-    u.id as authorId, u.deletedAt as authorDeletedAt, ame.revisionType as revisionType
+    u.id as authorId, u.deletedAt as authorDeletedAt, ame.revisionType as revisionType,
+    ar.systemActor as systemActor
     from ActivityModifiedEntity ame 
     join ame.activityRevision ar
-    join UserAccount u on ar.authorId = u.id
+    left join UserAccount u on ar.authorId = u.id
     where ame.entityClass = 'Translation' and ame.entityId = :translationId
     and ar.type not in :ignoredActivityTypes
+    and (u.id is not null or ar.systemActor is not null)
   """,
   )
   fun getTranslationHistory(
@@ -71,4 +73,38 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """,
   )
   fun findByRevisionId(revisionId: Long): List<ActivityModifiedEntity>
+
+  @Query(
+    """
+    select count(distinct t.key.id)
+    from ActivityModifiedEntity ame
+      join Translation t on t.id = ame.entityId
+      left join Branch b on ame.branchId = b.id
+    where ame.activityRevision.id = :revisionId
+      and ame.entityClass = 'Translation'
+      and (
+        cast(jsonb_exists(ame.modifications, 'text') as boolean) = true
+        or cast(jsonb_exists(ame.modifications, 'state') as boolean) = true
+      )
+      and (b is null or b.isDefault)
+    """,
+  )
+  fun countModifiedTranslationKeys(revisionId: Long): Long
+
+  @Query(
+    """
+    select distinct t.language.tag
+    from ActivityModifiedEntity ame
+      join Translation t on t.id = ame.entityId
+      left join Branch b on ame.branchId = b.id
+    where ame.activityRevision.id = :revisionId
+      and ame.entityClass = 'Translation'
+      and (
+        cast(jsonb_exists(ame.modifications, 'text') as boolean) = true
+        or cast(jsonb_exists(ame.modifications, 'state') as boolean) = true
+      )
+      and (b is null or b.isDefault)
+    """,
+  )
+  fun findModifiedTranslationLanguageTags(revisionId: Long): List<String>
 }

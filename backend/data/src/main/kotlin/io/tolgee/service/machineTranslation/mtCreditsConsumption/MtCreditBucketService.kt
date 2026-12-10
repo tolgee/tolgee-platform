@@ -2,7 +2,8 @@ package io.tolgee.service.machineTranslation.mtCreditsConsumption
 
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.LockingProvider
-import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.constants.MtServiceType
 import io.tolgee.dtos.MtCreditBalanceDto
 import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.model.MtCreditBucket
@@ -28,7 +29,8 @@ class MtCreditBucketService(
   private val lockingProvider: LockingProvider,
   private val transactionManager: PlatformTransactionManager,
   private val entityManager: EntityManager,
-  private val machineTranslationProperties: MachineTranslationProperties,
+  private val tolgeeProperties: TolgeeProperties,
+  private val mtCreditConsumptionChecker: MtCreditConsumptionChecker,
 ) : Logging,
   MtCreditsService {
   override fun consumeCredits(
@@ -55,10 +57,15 @@ class MtCreditBucketService(
 
   @Transactional(noRollbackFor = [OutOfCreditsException::class])
   @ExperimentalTime
-  override fun checkCanConsumeCredits(organizationId: Long) {
+  override fun checkCanConsumeCredits(
+    organizationId: Long,
+    services: Set<MtServiceType>,
+    llmProviders: Set<String>,
+  ) {
     if (!shouldConsumeCredits()) {
       return
     }
+    if (!mtCreditConsumptionChecker.consumesCredits(organizationId, services, llmProviders)) return
 
     lockingProvider.withLocking(getMtCreditBucketLockName(organizationId)) {
       tryUntilItDoesntBreakConstraint {
@@ -75,7 +82,7 @@ class MtCreditBucketService(
   }
 
   private fun shouldConsumeCredits(): Boolean {
-    return machineTranslationProperties.freeCreditsAmount > -1
+    return tolgeeProperties.machineTranslation.freeCreditsAmount > -1
   }
 
   /**
@@ -197,7 +204,7 @@ class MtCreditBucketService(
   }
 
   private fun getRefillAmount(): Long {
-    return machineTranslationProperties.freeCreditsAmount
+    return tolgeeProperties.machineTranslation.freeCreditsAmount
   }
 
   private fun refillIfItsTime(bucket: MtCreditBucket) {

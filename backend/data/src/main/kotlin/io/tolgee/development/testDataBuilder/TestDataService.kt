@@ -4,6 +4,7 @@ import io.tolgee.activity.ActivityHolder
 import io.tolgee.component.eventListeners.BypassableActivityListener
 import io.tolgee.development.testDataBuilder.builders.AuthProviderChangeRequestBuilder
 import io.tolgee.development.testDataBuilder.builders.BatchJobBuilder
+import io.tolgee.development.testDataBuilder.builders.EmailVerificationBuilder
 import io.tolgee.development.testDataBuilder.builders.GlossaryBuilder
 import io.tolgee.development.testDataBuilder.builders.GlossaryTermBuilder
 import io.tolgee.development.testDataBuilder.builders.ImportBuilder
@@ -19,9 +20,10 @@ import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.development.testDataBuilder.builders.UserPreferencesBuilder
 import io.tolgee.development.testDataBuilder.builders.slack.SlackUserConnectionBuilder
 import io.tolgee.model.Project
-import io.tolgee.repository.KeyCodeReferenceRepository
+import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
 import io.tolgee.service.TenantService
+import io.tolgee.service.aiReview.AiReviewTextHash
 import io.tolgee.service.automations.AutomationService
 import io.tolgee.service.bigMeta.BigMetaService
 import io.tolgee.service.contentDelivery.ContentDeliveryConfigService
@@ -97,7 +99,6 @@ class TestDataService(
   private val contentDeliveryConfigService: ContentDeliveryConfigService,
   private val bypassableActivityListeners: List<BypassableActivityListener>,
   private val invitationService: InvitationService,
-  private val keyCodeReferenceRepository: KeyCodeReferenceRepository,
 ) : Logging {
   @Transactional
   fun saveTestData(ft: TestDataBuilder.() -> Unit): TestDataBuilder {
@@ -217,6 +218,7 @@ class TestDataService(
 
   private fun saveOrganizationData(builder: TestDataBuilder) {
     saveAllOrganizations(builder)
+    saveQuickStarts(builder)
     saveOrganizationDependants(builder)
   }
 
@@ -397,6 +399,7 @@ class TestDataService(
     saveImportSettings(builder)
     saveQaConfigs(builder)
     saveBatchJobs(builder)
+    saveActivityRevisions(builder)
     saveTasks(builder)
     saveTaskKeys(builder)
     savePrompts(builder)
@@ -404,10 +407,27 @@ class TestDataService(
     saveLabels(builder)
     saveTags(builder)
     saveSuggestions(builder)
+    saveAiReviewRules(builder)
+    saveAiReviews(builder)
+  }
+
+  private fun saveAiReviewRules(builder: ProjectBuilder) {
+    builder.data.aiReviewRules.forEach { entityManager.persist(it.self) }
+  }
+
+  private fun saveAiReviews(builder: ProjectBuilder) {
+    builder.data.translations
+      .flatMap { it.data.aiReviews }
+      .forEach {
+        if (it.self.textHash.isEmpty()) {
+          it.self.textHash = AiReviewTextHash.of(it.self.translation)
+        }
+        entityManager.persist(it.self)
+      }
   }
 
   private fun saveImportSettings(builder: ProjectBuilder) {
-    builder.data.importSettings?.let {
+    builder.data.importSettings.forEach {
       entityManager.merge(it.userAccount)
       entityManager.persist(it)
     }
@@ -430,6 +450,7 @@ class TestDataService(
     builder.data.slackConfigs.forEach { slackConfig ->
       entityManager.persist(slackConfig.self)
       slackConfig.data.slackMessages.forEach { entityManager.persist(it.self) }
+      slackConfig.data.preferences.forEach { entityManager.persist(it.self) }
     }
   }
 
@@ -567,7 +588,10 @@ class TestDataService(
   private fun saveAllKeyDependants(keyBuilders: List<KeyBuilder>) {
     val metas = keyBuilders.mapNotNull { it.data.meta?.self }
     tagService.saveAll(metas.flatMap { it.tags })
-    keyCodeReferenceRepository.saveAll(metas.flatMap { it.codeReferences })
+    // Must precede keyMetaService.saveAll: metas are already persisted via Key.keyMeta cascade, so saveAll
+    // merges them, and merge replaces still-transient elements of these collections with empty instances.
+    keyMetaService.saveAllCodeReferences(metas.flatMap { it.codeReferences })
+    keyMetaService.saveAllComments(metas.flatMap { it.comments })
     keyMetaService.saveAll(metas)
   }
 
@@ -618,6 +642,7 @@ class TestDataService(
     saveUserAvatars(userAccountBuilders)
     saveUserPreferences(userAccountBuilders.mapNotNull { it.data.userPreferences })
     saveAuthProviderChangeRequests(userAccountBuilders.mapNotNull { it.data.authProviderChangeRequest })
+    saveEmailVerifications(userAccountBuilders.mapNotNull { it.data.emailVerification })
     saveUserPats(userAccountBuilders.flatMap { it.data.pats })
     saveUserSlackConnections(userAccountBuilders.flatMap { it.data.slackUserConnections })
     saveUserOAuth2Grants(userAccountBuilders.flatMap { it.data.oauth2Grants })
@@ -625,6 +650,16 @@ class TestDataService(
 
   private fun saveUserOAuth2Grants(data: List<OAuth2GrantBuilder>) {
     oauth2GrantRepository.saveAll(data.map { it.self })
+  }
+
+  private fun saveEmailVerifications(data: List<EmailVerificationBuilder>) {
+    data.forEach { entityManager.persist(it.self) }
+  }
+
+  private fun saveQuickStarts(builder: TestDataBuilder) {
+    builder.data.userAccounts
+      .mapNotNull { it.data.quickStart }
+      .forEach { entityManager.persist(it.self) }
   }
 
   private fun saveUserPats(data: List<PatBuilder>) {
@@ -672,8 +707,27 @@ class TestDataService(
       it.targetProvider?.let { provider ->
         it.self.target = provider()
       }
+      it.targetProductProvider?.let { provider ->
+        it.self.targetProduct = provider()
+      }
       entityManager.persist(it.self)
       saveChunkExecutions(it)
+    }
+  }
+
+  private fun saveActivityRevisions(builder: ProjectBuilder) {
+    builder.data.activityRevisions.forEach { revisionBuilder ->
+      val revision = revisionBuilder.self
+      if (revision.projectId == null) revision.projectId = builder.self.id
+      if (revision.organizationId == null) revision.organizationId = builder.self.organizationOwner.id
+      if (revision.authorId == null) revision.authorId = revisionBuilder.authorIdProvider()
+      entityManager.persist(revision)
+      revisionBuilder.modifiedEntities.forEach { ref ->
+        val entity = ActivityModifiedEntity(revision, ref.entityClass, ref.entityIdProvider())
+        entity.revisionType = ref.revisionType
+        ref.modifications.forEach { (name, oldNew) -> entity.modifications.put(name, oldNew.first, oldNew.second) }
+        entityManager.persist(entity)
+      }
     }
   }
 

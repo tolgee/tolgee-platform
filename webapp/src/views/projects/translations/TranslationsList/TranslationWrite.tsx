@@ -3,7 +3,12 @@ import { Box, IconButton, Tooltip, styled } from '@mui/material';
 import { Placeholder } from '@tginternal/editor';
 import { useTranslate } from '@tolgee/react';
 import { HelpCircle } from '@untitled-ui/icons-react';
-import { TaskInfoMessage } from 'tg.ee';
+import {
+  AiReviewCellButton,
+  getAiReviewCellVisibility,
+  TaskInfoMessage,
+  useAiReviewFeatureEnabled,
+} from 'tg.ee';
 import { ControlsEditorMain } from '../cell/editorMainActions/ControlsEditorMain';
 import { ControlsEditorSmall } from '../cell/ControlsEditorSmall';
 import { useTranslationsSelector } from '../context/TranslationsContext';
@@ -20,6 +25,7 @@ import { ControlsEditorReadOnly } from '../cell/ControlsEditorReadOnly';
 import { useBaseTranslation } from '../useBaseTranslation';
 import { TranslationLabels } from 'tg.views/projects/translations/TranslationsList/TranslationLabels';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
+import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -138,28 +144,18 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
     enabled: editEnabled,
   });
 
+  const aiReviewFeature = useAiReviewFeatureEnabled();
+  const displayAiReview =
+    aiReviewFeature &&
+    getAiReviewCellVisibility(translation?.aiReview) !== 'none';
+
   const handleModeToggle = () => {
     setMode((mode) => (mode === 'syntax' ? 'placeholders' : 'syntax'));
   };
 
   const handlePlaceholderClick = (placeholder: Placeholder) => {
     if (editorRef.current) {
-      const state = editorRef.current.state;
-      const selection = state.selection;
-      const placeholderText = placeholder.normalizedValue || '';
-      const transactions = selection.ranges.map((value) =>
-        state.update({
-          changes: {
-            from: value.from,
-            to: value.to,
-            insert: placeholderText,
-          },
-          selection: {
-            anchor: value.from + placeholderText.length,
-          },
-        })
-      );
-      editorRef.current.update(transactions);
+      insertAtSelection(editorRef.current, placeholder.normalizedValue || '');
     }
   };
 
@@ -190,7 +186,15 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
         onModeToggle={editEnabled ? handleModeToggle : undefined}
         tasks={keyData.tasks?.filter((t) => t.languageTag === language.tag)}
         onTaskStateChange={setAssignedTaskState}
-      />
+      >
+        {displayAiReview && (
+          <AiReviewCellButton
+            aiReview={translation!.aiReview!}
+            translationId={translation!.id!}
+            state={state}
+          />
+        )}
+      </ControlsEditorSmall>
       <Box onMouseDown={(e) => e.preventDefault()} className="editor">
         {editEnabled ? (
           <TranslationEditor

@@ -17,8 +17,8 @@ export const UsageDetailed: React.FC<
     {
       getLabel: (params: { limit: number; used: number }) => (
         <T
-          keyName="dashboard_billing_used_words"
-          defaultValue="Used {used} of {limit} words"
+          keyName="dashboard_billing_used_words_plural"
+          defaultValue="{limit, plural, one {Used {used} of # word} other {Used {used} of # words}}"
           params={params}
         />
       ),

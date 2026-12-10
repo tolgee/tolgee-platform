@@ -37,15 +37,14 @@ const storageMiddleware: LanguageStorageMiddleware = {
       console.error(e);
     }
 
-    return (
-      initialData?.languageTag ||
-      localStorage.getItem(LANGUAGE_KEY) ||
-      undefined
-    );
+    const userLanguage = tokenService.isDebuggingCustomerAccount()
+      ? undefined
+      : initialData?.languageTag;
+    return userLanguage || localStorage.getItem(LANGUAGE_KEY) || undefined;
   },
   async setLanguage(languageTag) {
     localStorage.setItem(LANGUAGE_KEY, languageTag);
-    if (tokenService.getToken()) {
+    if (tokenService.getToken() && !tokenService.isDebuggingCustomerAccount()) {
       apiSchemaHttpService.schemaRequest(
         '/v2/user-preferences/set-language/{languageTag}',
         'put'

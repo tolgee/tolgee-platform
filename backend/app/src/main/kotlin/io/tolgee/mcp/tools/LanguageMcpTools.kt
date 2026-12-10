@@ -1,13 +1,11 @@
 package io.tolgee.mcp.tools
 
-import io.modelcontextprotocol.server.McpSyncServer
+import io.tolgee.api.v2.controllers.LanguagesFacade
 import io.tolgee.api.v2.controllers.V2LanguagesController
 import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
-import io.tolgee.security.ProjectHolder
-import io.tolgee.service.language.LanguageService
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
@@ -16,27 +14,28 @@ import tools.jackson.databind.ObjectMapper
 @Component
 class LanguageMcpTools(
   private val mcpRequestContext: McpRequestContext,
-  private val languageService: LanguageService,
-  private val projectHolder: ProjectHolder,
+  private val languagesFacade: LanguagesFacade,
   private val objectMapper: ObjectMapper,
 ) : McpToolsProvider {
   private val listLanguagesSpec = buildSpec(V2LanguagesController::getAll, "list_languages")
   private val createLanguageSpec = buildSpec(V2LanguagesController::createLanguage, "create_language")
 
-  override fun register(server: McpSyncServer) {
-    server.addTool(
+  override fun register(registrar: McpToolRegistrar) {
+    registrar.addTool(
       "list_languages",
+      "List languages",
+      McpToolEffect.READ_ONLY,
       "List all languages configured for a Tolgee project. Returns up to 1000 results per page.",
       toolSchema {
-        number("projectId", "ID of the project (required for PAT, auto-resolved for PAK)")
+        projectId()
         number("page", "Optional: page number (0-based, default 0)")
       },
+      spec = listLanguagesSpec,
     ) { request ->
       mcpRequestContext.executeAs(listLanguagesSpec, request.arguments.getProjectId()) {
         val pageNum = request.arguments.getInt("page") ?: 0
         val languages =
-          languageService.getPaged(
-            projectHolder.project.id,
+          languagesFacade.getPaged(
             PageRequest.of(pageNum, 1000, Sort.by("tag")),
             null,
           )
@@ -55,26 +54,29 @@ class LanguageMcpTools(
       }
     }
 
-    server.addTool(
+    registrar.addTool(
       "create_language",
+      "Create language",
+      McpToolEffect.ADDITIVE,
       "Add a new language to a Tolgee project",
       toolSchema {
-        number("projectId", "ID of the project (required for PAT, auto-resolved for PAK)")
+        projectId()
         string("name", "Language display name (e.g. 'German')", required = true)
         string("tag", "Language tag / IETF BCP 47 code (e.g. 'de')", required = true)
-        string("originalName", "Native name of the language (e.g. 'Deutsch')")
+        string("originalName", "Native name of the language (e.g. 'Deutsch'). Defaults to the value of 'name'.")
         string("flagEmoji", "Flag emoji for this language")
       },
+      spec = createLanguageSpec,
     ) { request ->
       mcpRequestContext.executeAs(createLanguageSpec, request.arguments.getProjectId()) {
         val dto =
           LanguageRequest(
             name = request.arguments.requireString("name"),
             tag = request.arguments.requireString("tag"),
-            originalName = request.arguments.getString("originalName"),
+            originalName = request.arguments.getString("originalName") ?: request.arguments.requireString("name"),
             flagEmoji = request.arguments.getString("flagEmoji"),
           )
-        val language = languageService.createLanguage(dto, projectHolder.projectEntity)
+        val language = languagesFacade.createLanguage(dto)
         val result =
           mapOf(
             "id" to language.id,

@@ -17,6 +17,7 @@ type AccountType =
   components['schemas']['PrivateUserAccountModel']['accountType'];
 
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 2000;
+export const COMMUNITY_TEXT_MAX_LENGTH = 10000;
 
 Yup.setLocale({
   // use constant translation keys for messages without values
@@ -183,7 +184,6 @@ export class Validation {
       organizationName: orgRequired
         ? Yup.string().min(3).max(50).required()
         : Yup.string(),
-      userSource: Yup.string().max(255),
     });
 
   static readonly USER_SETTINGS = (
@@ -191,12 +191,10 @@ export class Validation {
     currentEmail: string
   ) =>
     Yup.object().shape({
-      currentPassword: Yup.string()
-        .max(50)
-        .when('email', {
-          is: (email) => email !== currentEmail,
-          then: Yup.string().required('Current password is required'),
-        }),
+      currentPassword: Yup.string().when('email', {
+        is: (email) => email !== currentEmail,
+        then: Yup.string().required('Current password is required'),
+      }),
       name: Yup.string().required(),
       email:
         accountType === 'MANAGED'
@@ -206,7 +204,7 @@ export class Validation {
 
   static readonly USER_PASSWORD_CHANGE = (t: TranslateFunction) =>
     Yup.object().shape({
-      currentPassword: Yup.string().max(50).required(),
+      currentPassword: Yup.string().required(),
       password: Validation.USER_PASSWORD(t),
     });
 
@@ -216,16 +214,20 @@ export class Validation {
     });
 
   static readonly USER_MFA_ENABLE = Yup.object().shape({
-    password: Yup.string().max(50).required(),
+    password: Yup.string().required(),
     otp: Yup.string().required().min(6).max(6),
   });
 
   static readonly USER_MFA_VIEW_RECOVERY = Yup.object().shape({
-    password: Yup.string().max(50).required(),
+    password: Yup.string().required(),
   });
 
   static readonly USER_MFA_DISABLE = Yup.object().shape({
-    password: Yup.string().max(50).required(),
+    password: Yup.string().required(),
+  });
+
+  static readonly PASSKEY_RENAME = Yup.object().shape({
+    name: Yup.string().trim().required().max(100),
   });
 
   static readonly API_KEY_SCOPES = Yup.mixed().test(

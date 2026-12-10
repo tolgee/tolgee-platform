@@ -25,6 +25,8 @@ class TranslationsViewQueryBuilder(
   private val entityManager: EntityManager,
   private val qaEnabled: Boolean,
   private val qaDisabledLanguageIds: Set<Long>,
+  private val tasksEnabled: Boolean,
+  private val aiReviewFilterData: AiReviewFilterData? = null,
 ) {
   private fun <T> getBaseQuery(
     query: CriteriaQuery<T>,
@@ -39,6 +41,8 @@ class TranslationsViewQueryBuilder(
       entityManager,
       qaEnabled = qaEnabled,
       qaDisabledLanguageIds = qaDisabledLanguageIds,
+      tasksEnabled = tasksEnabled,
+      aiReviewFilterData = aiReviewFilterData,
       isCountQuery = isCountQuery,
     )
   }

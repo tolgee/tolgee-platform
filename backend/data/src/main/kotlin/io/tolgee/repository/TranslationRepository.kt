@@ -10,6 +10,7 @@ import io.tolgee.model.views.TranslationMemoryItemView
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -136,6 +137,9 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
    * MT pre-translate pipeline: the trigram-similarity suggestion query in
    * `AbstractTranslationMemoryService` is too slow to run per-key, so the hot path resolves
    * exact matches here and falls back to MT for the rest.
+   *
+   * The md5 probe goes through `sql()` because HQL `md5` renders as `decode(md5(..), 'hex')`,
+   * which doesn't match the `ix_translation_lang_text_md5` expression.
    */
   @Query(
     """
@@ -144,22 +148,25 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
       from Translation baseTranslation
       join baseTranslation.key k
       left join k.branch b
-      join k.project p
       join Translation target on
             target.key = k and
             target.language.id = :targetLanguageId and
             target.text <> '' and
             target.text is not null
-      where baseTranslation.language = p.baseLanguage and
+      where baseTranslation.language.id = :baseLanguageId and
+        sql('md5(?)::uuid', baseTranslation.text) = sql('md5(?)::uuid', :baseTranslationText) and
         baseTranslation.text = :baseTranslationText and
         k <> :key and
         k.deletedAt is null and
         (b is null or b.isDefault = true)
+      order by case when target.state = io.tolgee.model.enums.TranslationState.REVIEWED then 0 else 1 end,
+        target.updatedAt desc, target.id desc
       """,
   )
   fun getTranslationMemoryValue(
     baseTranslationText: String,
     key: Key,
+    baseLanguageId: Long,
     targetLanguageId: Long,
     pageable: Pageable = Pageable.ofSize(1),
   ): List<TranslationMemoryItemView>
@@ -210,6 +217,7 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     languageTags: List<String>,
   ): List<Translation>
 
+  @EntityGraph(attributePaths = ["key", "language"])
   fun findAllByKeyIdInAndLanguageIdIn(
     keysIds: List<Long>,
     languagesIds: List<Long>,
@@ -227,6 +235,60 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     keyIds: Collection<Long>,
     languageIds: Collection<Long>,
   ): List<Translation>
+
+  @Query(
+    """
+    select distinct t from Translation t
+    join fetch t.key k
+    join fetch k.project
+    join fetch t.language
+    left join fetch k.namespace
+    left join fetch k.branch
+    left join fetch k.keyMeta km
+    left join fetch km.tags
+    where t.id in :translationIds
+    """,
+  )
+  fun findAllForAiReviewRuleEvaluation(translationIds: Collection<Long>): List<Translation>
+
+  @Query(
+    """
+    select t.id from Translation t
+    where t.key.id in :keyIds and t.language.id in :languageIds
+    """,
+  )
+  fun getIdsByKeyIdsAndLanguageIds(
+    keyIds: Collection<Long>,
+    languageIds: Collection<Long>,
+  ): List<Long>
+
+  @Query(
+    """
+    select t.id from Translation t
+    join t.key k
+    left join k.branch b
+    where k.project.id = :projectId
+      and t.language.id in :languageIds
+      and k.deletedAt is null
+      and (b is null or b.deletedAt is null)
+    """,
+  )
+  fun getIdsByProjectAndLanguageIds(
+    projectId: Long,
+    languageIds: Collection<Long>,
+  ): List<Long>
+
+  @Query(
+    """
+    select t.id from Translation t
+    join t.key k
+    left join k.branch b
+    where k.project.id = :projectId
+      and k.deletedAt is null
+      and (b is null or b.deletedAt is null)
+    """,
+  )
+  fun getIdsByProject(projectId: Long): List<Long>
 
   @Query(
     """

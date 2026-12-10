@@ -1,6 +1,7 @@
 package io.tolgee.service.export.dataProvider
 
 import io.tolgee.dtos.IExportParams
+import io.tolgee.dtos.request.export.ExportParams
 import io.tolgee.model.Language
 import io.tolgee.model.Language_
 import io.tolgee.model.Project
@@ -18,6 +19,7 @@ import io.tolgee.model.key.Tag
 import io.tolgee.model.translation.Translation
 import io.tolgee.model.translation.Translation_
 import io.tolgee.service.key.TaggedKeyIdsProvider
+import io.tolgee.util.nullIfBlank
 import jakarta.persistence.EntityManager
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.CriteriaQuery
@@ -119,13 +121,13 @@ class ExportDataProvider(
   }
 
   private fun filterKeyId() {
-    if (exportParams.filterKeyId != null) {
+    if (!exportParams.filterKeyId.isNullOrEmpty()) {
       whereConditions.add(key.get(Key_.id).`in`(exportParams.filterKeyId))
     }
   }
 
   private fun filterKeyIdNot() {
-    if (exportParams.filterKeyIdNot != null) {
+    if (!exportParams.filterKeyIdNot.isNullOrEmpty()) {
       whereConditions.add(cb.not(key.get(Key_.id).`in`(exportParams.filterKeyIdNot)))
     }
   }
@@ -137,8 +139,9 @@ class ExportDataProvider(
   }
 
   private fun filterState() {
-    if (exportParams.filterState != null) {
-      var condition = translationJoin.get(Translation_.state).`in`(exportParams.filterState)
+    val filterState = exportParams.filterState?.ifEmpty { ExportParams.DEFAULT_FILTER_STATE }
+    if (filterState != null) {
+      var condition = translationJoin.get(Translation_.state).`in`(filterState)
 
       if (exportParams.shouldContainUntranslated) {
         condition = cb.or(condition, cb.isNull(translationJoin))
@@ -213,6 +216,7 @@ class ExportDataProvider(
   private fun transformResult(resultList: MutableList<ExportDataView>): HashMap<Long, ExportKeyView> {
     val keyMap = LinkedHashMap<Long, ExportKeyView>()
     resultList.forEach { dataView ->
+      val description = dataView.keyDescription.nullIfBlank
       val keyView =
         keyMap.computeIfAbsent(dataView.keyId) {
           @Suppress("UNCHECKED_CAST")
@@ -220,7 +224,7 @@ class ExportDataProvider(
             dataView.keyId,
             dataView.keyName,
             dataView.keyCustom as? Map<String, Any?>?,
-            dataView.keyDescription,
+            description,
             dataView.namespace,
             dataView.keyIsPlural,
           )
@@ -233,7 +237,7 @@ class ExportDataProvider(
           state = dataView.translationState ?: TranslationState.UNTRANSLATED,
           key = keyView,
           languageTag = dataView.languageTag,
-          description = dataView.keyDescription,
+          description = description,
         )
     }
     return keyMap
@@ -241,18 +245,20 @@ class ExportDataProvider(
 
   private val shouldApplyTagFilters
     get() =
-      exportParams.filterTagIn != null || exportParams.filterTagNotIn != null || exportParams.filterTag != null
+      !exportParams.filterTagIn.isNullOrEmpty() ||
+        !exportParams.filterTagNotIn.isNullOrEmpty() ||
+        exportParams.filterTag != null
 
   private val tagFilteredKeyIds by lazy {
     taggedKeyIdsProvider.getFilteredKeys(
       projectId,
       getJoinedTagInFilter(),
-      exportParams.filterTagNotIn,
+      exportParams.filterTagNotIn?.ifEmpty { null },
     )
   }
 
   private fun getJoinedTagInFilter(): MutableList<String>? {
-    if (exportParams.filterTagIn == null && exportParams.filterTag == null) {
+    if (exportParams.filterTagIn.isNullOrEmpty() && exportParams.filterTag == null) {
       return null
     }
 

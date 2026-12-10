@@ -18,7 +18,8 @@ class TranslationMemoryServiceEeImpl(
   entityManager: EntityManager,
   translationMemoryManagementService: TranslationMemoryManagementService,
 ) : AbstractTranslationMemoryService(entityManager, translationMemoryManagementService) {
-  override val baseSelect: String = """
+  override fun baseSelect(baseTextMatch: String): String =
+    """
     select re.target_text as targetTranslationText,
            re.source_text as baseTranslationText,
            re.key_name as keyName,
@@ -32,7 +33,8 @@ class TranslationMemoryServiceEeImpl(
            ) as similarity,
            tm.name as translationMemoryName,
            tmp.priority as assignmentPriority,
-           re.updated_at as updatedAt
+           re.updated_at as updatedAt,
+           re.reviewed as reviewed
     from (
       -- Stored entries: user-created via the add-entry dialog or TMX import. No contributing
       -- key — manual entries are not linked to any project translation.
@@ -45,7 +47,8 @@ class TranslationMemoryServiceEeImpl(
              0::bigint as key_id,
              null::boolean as any_key_is_plural,
              false as includes_current_key,
-             tme.updated_at as updated_at
+             tme.updated_at as updated_at,
+             true as reviewed
       from translation_memory_entry tme
       where tme.translation_memory_id in :tmIds
         and tme.target_language_tag = :targetLanguageTag
@@ -55,7 +58,7 @@ class TranslationMemoryServiceEeImpl(
 
       -- Virtual entries: for every TM in :tmIds, compute rows from each write-access-assigned
       -- project's translations. The trigram-filtered subquery on `translation` is the leading
-      -- scan so the GIST index `translation_lang_text_gist_trgm` drives the plan; subsequent
+      -- scan so that, for short texts, the GIST index `translation_lang_text_gist_trgm` drives the plan; subsequent
       -- joins fan out to find which (project, TM) pairs each candidate contributes to.
       -- updated_at comes from the contributing target translation — that's the "match age"
       -- the user perceives.
@@ -69,13 +72,14 @@ class TranslationMemoryServiceEeImpl(
         k.id as key_id,
         k.is_plural as any_key_is_plural,
         (cast(:keyId as bigint) is not null and k.id = :keyId) as includes_current_key,
-        target_t.updated_at as updated_at
+        target_t.updated_at as updated_at,
+        target_t.state = 2 as reviewed
       from (
         select base_t.key_id, base_t.text, base_t.language_id
         from translation base_t
         where base_t.text <> ''
           and base_t.text is not null
-          and base_t.text % :baseTranslationText
+          and $baseTextMatch
       ) base_match
       join key k on k.id = base_match.key_id and k.deleted_at is null
       join project p on p.id = k.project_id and p.base_language_id = base_match.language_id

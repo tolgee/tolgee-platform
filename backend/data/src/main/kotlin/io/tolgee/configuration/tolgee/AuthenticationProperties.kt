@@ -7,9 +7,8 @@ package io.tolgee.configuration.tolgee
 import io.tolgee.configuration.annotations.AdditionalDocsProperties
 import io.tolgee.configuration.annotations.DocProperty
 import jakarta.validation.constraints.Size
-import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.NestedConfigurationProperty
 
-@ConfigurationProperties(prefix = "tolgee.authentication")
 @AdditionalDocsProperties(
   properties = [
     DocProperty(
@@ -37,7 +36,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties
     ),
   ],
 )
-@DocProperty(description = "Configuration of Tolgee's authentication.", displayName = "Authentication")
+@DocProperty(
+  prefix = "tolgee.authentication",
+  description = "Configuration of Tolgee's authentication.",
+  displayName = "Authentication",
+)
 class AuthenticationProperties(
   @E2eRuntimeMutable
   @DocProperty(
@@ -66,9 +69,9 @@ class AuthenticationProperties(
   var jwtExpiration: Long = 7 * 24 * 60 * 60 * 1000,
   @DocProperty(
     description = "Expiration time of generated JWT tokens for superuser in milliseconds.",
-    defaultExplanation = "= 1 hour",
+    defaultExplanation = "= 8 hours",
   )
-  var jwtSuperExpiration: Long = 60 * 60 * 1000,
+  var jwtSuperExpiration: Long = 8 * 60 * 60 * 1000,
   @DocProperty(
     description =
       "Whether to enable Tolgee-native authentication and registration.\n" +
@@ -177,9 +180,14 @@ class AuthenticationProperties(
         "bundled list flags by mistake.",
   )
   var allowedEmailDomains: MutableList<String> = mutableListOf(),
+  @NestedConfigurationProperty
   var github: GithubAuthenticationProperties = GithubAuthenticationProperties(),
+  @NestedConfigurationProperty
   var google: GoogleAuthenticationProperties = GoogleAuthenticationProperties(),
+  @NestedConfigurationProperty
   var oauth2: OAuth2AuthenticationProperties = OAuth2AuthenticationProperties(),
+  @NestedConfigurationProperty
   var ssoGlobal: SsoGlobalProperties = SsoGlobalProperties(),
+  @NestedConfigurationProperty
   var ssoOrganizations: SsoOrganizationsProperties = SsoOrganizationsProperties(),
 )

@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   HierarchyItem,
   LanguageModel,
@@ -8,6 +9,7 @@ import {
   FilterActions,
   FiltersInternal,
 } from 'tg.views/projects/translations/TranslationFilters/tools';
+import { TaskType } from 'tg.service/apiSchemaTypes';
 
 export type PermissionsAdvancedEeProps = {
   dependencies: HierarchyItem;
@@ -56,7 +58,8 @@ export type GlossaryTermPreviewProps = {
   term: GlossaryTermModel;
   languageTag: string;
   targetLanguageTag?: string;
-  appendValue?: (val: string) => void;
+  insertValue?: (val: string) => void;
+  showGlossaryName?: boolean;
   standalone?: boolean;
   slim?: boolean;
   editEnabled?: boolean;
@@ -72,6 +75,19 @@ export type QaBadgeProps = {
   count?: number;
   stale?: boolean;
   darkWhenNoIssues?: boolean;
+};
+
+export type AiReviewPlaygroundResultProps = {
+  score: number;
+  issues?: components['schemas']['AiReviewIssueModel'][];
+};
+
+export type AiReviewCellButtonProps = {
+  aiReview: components['schemas']['TranslationAiReviewSummaryModel'];
+  translationId: number;
+  state?: components['schemas']['TranslationViewModel']['state'];
+  style?: React.CSSProperties;
+  className?: string;
 };
 
 export type QaLanguageStatsProps = {
@@ -90,4 +106,22 @@ export type SubfilterQaChecksProps = {
   value: FiltersInternal;
   actions: FilterActions;
   selectedLanguages: LanguageModel[];
+};
+
+export type SubfilterAiReviewProps = {
+  value: FiltersInternal;
+  actions: FilterActions;
+  selectedLanguages: LanguageModel[];
+};
+
+export type OnboardingSurveyGateProps = {
+  children: React.ReactNode;
+};
+
+export type SubfilterTasksProps = {
+  value: FiltersInternal;
+  actions: FilterActions;
+  selectedLanguages: LanguageModel[];
+  taskCreation?: boolean;
+  pinnedTaskType?: TaskType;
 };

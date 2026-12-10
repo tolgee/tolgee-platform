@@ -3,10 +3,33 @@ import { E2KeyCreateDialog, KeyDialogFillProps } from './E2KeyCreateDialog';
 import { getTranslationCell } from '../common/translations';
 import { gcy, gcyAdvanced } from '../common/shared';
 import { E2GlossaryPanel } from './glossaries/E2GlossaryPanel';
+import { components } from '../../../webapp/src/service/apiSchema.generated';
+import { openBatchOperationMenu, selectAll } from '../common/batchOperations';
+import { E2AiReviewRunDialog } from './aiReview/E2AiReviewRunDialog';
+
+type TaskType = components['schemas']['TaskModel']['type'];
+
+type TaskStatusFilter =
+  | 'ANY'
+  | 'IN_OPEN_TASK'
+  | 'NOT_IN_OPEN_TASK'
+  | 'HAS_BEEN_IN_TASK'
+  | 'NEVER_IN_TASK';
 
 export class E2TranslationsView {
-  visit(projectId: number) {
-    return cy.visit(`${HOST}/projects/${projectId}/translations`);
+  visit(
+    projectId: number,
+    { languages = [], search }: { languages?: string[]; search?: string } = {}
+  ) {
+    const params = new URLSearchParams();
+    languages.forEach((language) => params.append('languages', language));
+    if (search) {
+      params.append('search', search);
+    }
+    const query = params.toString();
+    return cy.visit(
+      `${HOST}/projects/${projectId}/translations${query ? `?${query}` : ''}`
+    );
   }
 
   getAddButton() {
@@ -51,6 +74,32 @@ export class E2TranslationsView {
     return this;
   }
 
+  openAiReviewFilter() {
+    this.openFilterSelect();
+    gcyAdvanced({ value: 'submenu-item', id: 'ai-review' }).click();
+    return this;
+  }
+
+  toggleAiReviewOutcome(outcome: string) {
+    gcyAdvanced({ value: 'ai-review-filter-item', outcome }).click();
+    return this;
+  }
+
+  setAiReviewScoreFilter(mode: string, value: number) {
+    gcy('ai-review-filter-score-mode').click();
+    gcyAdvanced({ value: 'ai-review-filter-score-mode-item', mode }).click();
+    gcy('ai-review-filter-score-input').clear().type(String(value));
+    return this;
+  }
+
+  openAiReviewRunDialog() {
+    selectAll();
+    openBatchOperationMenu();
+    gcyAdvanced({ value: 'batch-select-item', id: 'ai_review' }).click();
+    gcy('batch-operations-submit-button').click();
+    return new E2AiReviewRunDialog();
+  }
+
   applyFilterForExpand() {
     gcy('translations-filter-apply-for-expand').click();
     return this;
@@ -63,6 +112,45 @@ export class E2TranslationsView {
 
   applyFilterForLanguage(language: string) {
     gcy('translations-filter-apply-for-language').contains(language).click();
+    return this;
+  }
+
+  applyAiReviewFilterForLanguage(tag: string) {
+    gcyAdvanced({
+      value: 'translations-filter-apply-for-language',
+      language: tag,
+    }).click();
+    return this;
+  }
+
+  getTaskTypeFilter(type: TaskType) {
+    return gcyAdvanced({ value: 'translations-filter-task-type', type });
+  }
+
+  /** Opens the condition submenu of one task type; it stays open across selections. */
+  openTaskTypeFilter(type: TaskType) {
+    this.getTaskTypeFilter(type).click();
+    cy.waitForDom();
+    return this;
+  }
+
+  getTaskStatusFilter(status: TaskStatusFilter) {
+    return gcyAdvanced({
+      value: 'translations-filter-task-status',
+      status,
+    });
+  }
+
+  selectTaskStatus(type: TaskType, status: TaskStatusFilter) {
+    this.openTaskTypeFilter(type);
+    this.getTaskStatusFilter(status).click();
+    return this;
+  }
+
+  assertTaskStatusChecked(status: TaskStatusFilter, checked = true) {
+    this.getTaskStatusFilter(status)
+      .find('input')
+      .should(checked ? 'be.checked' : 'not.be.checked');
     return this;
   }
 
