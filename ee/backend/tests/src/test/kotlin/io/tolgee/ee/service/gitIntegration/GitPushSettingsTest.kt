@@ -100,6 +100,24 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `Apple strings are written whole, and a key that became a plural leaves the strings file`() {
+    testData.addI18nextPlural()
+    testData.setAppleStrings()
+    save("ios/en.lproj/Localizable.strings" to "\"hello\" = \"Hi\";\n\"item\" = \"%d items\";\n\"mine\" = \"Mine\";\n")
+
+    val mapping = push()
+
+    pushed["ios/en.lproj/Localizable.strings"]
+      .assert
+      .contains("\"hello\" = \"Hello\";")
+      .endsWith("\"mine\" = \"Mine\";\n\n")
+      .doesNotContain("\"item\"")
+    pushed["ios/en.lproj/Localizable.stringsdict"].assert.contains("<key>item</key>")
+    pushed.keys.assert.contains("ios/cs.lproj/Localizable.strings", "ios/cs.lproj/Localizable.stringsdict")
+    mapping.lastError.assert.isNull()
+  }
+
+  @Test
   fun `a key the base language file does not have is skipped in every language`() {
     testData.setExistingKeysOnly()
     save("i18n/en.json" to """{"hello":"Hi"}""")
