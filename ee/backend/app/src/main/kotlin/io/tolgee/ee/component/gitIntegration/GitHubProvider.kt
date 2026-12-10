@@ -71,7 +71,7 @@ class GitHubProvider(
   ): GitCommitInfo {
     val commit = get(repo, repoUri(repo, "/git/commits/$sha"))
     val parents = commit.get("parents").toList().map { it.get("sha").asString() }
-    return GitCommitInfo(commit.get("sha").asString(), commit.get("tree").get("sha").asString(), parents)
+    return GitCommitInfo(commit.get("sha").asString(), parents)
   }
 
   /** A repository removed from the app's selection answers 404 for its branches too. */
@@ -113,7 +113,22 @@ class GitHubProvider(
     return text.removePrefix(BYTE_ORDER_MARK)
   }
 
-  override fun commitFiles(
+  override fun pushCommit(
+    repo: GitRepositoryRef,
+    branch: String,
+    parentSha: String,
+    files: Map<String, String>,
+    message: String,
+    expectedTip: String?,
+  ): String? {
+    val commit = commitFiles(repo, parentSha, files, message)
+    if (expectedTip != null) return commit.takeIf { moveBranchFrom(repo, branch, expectedTip, commit) }
+    setBranch(repo, branch, commit)
+    return commit
+  }
+
+  /** Creates one commit on top of [parentSha] and returns it. No branch is moved. */
+  fun commitFiles(
     repo: GitRepositoryRef,
     parentSha: String,
     files: Map<String, String>,
@@ -134,7 +149,8 @@ class GitHubProvider(
     return post(repo, "/git/commits", commit).get("sha").asString()
   }
 
-  override fun setBranch(
+  /** Points the branch at the commit, creating the branch or moving it by force. */
+  fun setBranch(
     repo: GitRepositoryRef,
     branch: String,
     sha: String,
@@ -242,7 +258,11 @@ class GitHubProvider(
       ?.asString()
   }
 
-  override fun moveBranchFrom(
+  /**
+   * Moves the branch to the commit by force, but only when it still points at [expectedTip].
+   * Returns false when it does not, and then moves nothing.
+   */
+  fun moveBranchFrom(
     repo: GitRepositoryRef,
     branch: String,
     expectedTip: String,
