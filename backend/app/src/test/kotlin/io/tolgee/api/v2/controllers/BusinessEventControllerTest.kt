@@ -5,6 +5,8 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.posthog.server.PostHog
+import io.tolgee.component.reporting.BusinessEventPublisher
+import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.development.testDataBuilder.data.PublicProjectsControllerTestData
 import io.tolgee.fixtures.EmailTestUtil
 import io.tolgee.fixtures.andIsOk
@@ -27,6 +29,9 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
 
   @Autowired
   private lateinit var emailTestUtil: EmailTestUtil
+
+  @Autowired
+  private lateinit var businessEventPublisher: BusinessEventPublisher
 
   @BeforeEach
   fun setup() {
@@ -149,6 +154,73 @@ class BusinessEventControllerTest : AuthorizedControllerTest() {
     reportAs(testData.nonMember, mapOf("eventName" to "AFTER_GUEST_EVENT"))
     assertPostHogEventReported(postHog, "AFTER_GUEST_EVENT")
     postHogCaptured("GUEST_PROJECT_EVENT").assert.isFalse()
+  }
+
+  @Test
+  fun `it keeps server attribution and drops reserved keys from the data map`() {
+    val organization = testData.privateProject.organizationOwner
+    reportAs(
+      testData.user,
+      mapOf(
+        "eventName" to "DATA_MAP_EVENT",
+        "organizationId" to organization.id,
+        "data" to
+          mapOf(
+            "organizationId" to 999999,
+            "organizationName" to "Other",
+            "glossaryId" to 999999,
+            "\$groups" to mapOf("organization" to 999999),
+            "\$set_once" to mapOf("email" to "other@example.com"),
+            "distinct_id" to "other",
+            "token" to "other",
+            "keep" to "me",
+          ),
+      ),
+    )
+
+    val params = assertPostHogEventReported(postHog, "DATA_MAP_EVENT")
+    params["organizationId"].assert.isEqualTo(organization.id)
+    params["organizationName"].assert.isEqualTo(organization.name)
+    (params["\$groups"] as Map<*, *>)["organization"].assert.isEqualTo(organization.id)
+    params.keys.assert.doesNotContain("glossaryId", "\$set_once", "distinct_id", "token")
+    params["keep"].assert.isEqualTo("me")
+  }
+
+  @Test
+  fun `it does not take attribution from the data map when the server resolves none`() {
+    reportAs(
+      testData.nonMember,
+      mapOf(
+        "eventName" to "UNRESOLVED_DATA_MAP_EVENT",
+        "data" to mapOf("organizationId" to 999999, "organizationName" to "Other"),
+      ),
+    )
+
+    val params = assertPostHogEventReported(postHog, "UNRESOLVED_DATA_MAP_EVENT")
+    params.keys.assert.doesNotContain("organizationId", "organizationName")
+  }
+
+  @Test
+  fun `it does not report an event whose name starts with a dollar sign`() {
+    reportAs(testData.nonMember, mapOf("eventName" to "\$create_alias"))
+
+    reportAs(testData.nonMember, mapOf("eventName" to "AFTER_DOLLAR_EVENT"))
+    assertPostHogEventReported(postHog, "AFTER_DOLLAR_EVENT")
+    postHogCaptured("\$create_alias").assert.isFalse()
+  }
+
+  @Test
+  fun `server-side events keep dollar-prefixed properties`() {
+    businessEventPublisher.publish(
+      OnBusinessEventToCaptureEvent(
+        eventName = "SERVER_SIDE_EVENT",
+        instanceId = "instance",
+        data = mapOf("\$ip" to "10.0.0.1"),
+      ),
+    )
+
+    val params = assertPostHogEventReported(postHog, "SERVER_SIDE_EVENT")
+    params["\$ip"].assert.isEqualTo("10.0.0.1")
   }
 
   private fun postHogCaptured(eventName: String): Boolean =
