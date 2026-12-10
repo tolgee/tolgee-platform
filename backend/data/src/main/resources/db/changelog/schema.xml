@@ -6925,4 +6925,39 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796940311207-1">
+        <createTable tableName="git_access_token">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="git_access_tokenPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="base_url" type="VARCHAR(255)"/>
+            <column name="expires_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="name" type="VARCHAR(255)"/>
+            <column name="provider" type="VARCHAR(255)"/>
+            <column name="token" type="TEXT"/>
+            <column name="project_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796940311207-2">
+        <addColumn tableName="git_repository_connection">
+            <column name="access_token_id" type="BIGINT"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796940311207-3">
+        <createIndex indexName="IDX_git_access_token_project_id" tableName="git_access_token">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796940311207-4">
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="git_access_token" constraintName="FK_git_access_token_project" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="project" validate="true"/>
+    </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1796940311207-5">
+        <addForeignKeyConstraint baseColumnNames="access_token_id" baseTableName="git_repository_connection" constraintName="FK_git_repository_connection_access_token" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="git_access_token" validate="true"/>
+    </changeSet>
 </databaseChangeLog>
