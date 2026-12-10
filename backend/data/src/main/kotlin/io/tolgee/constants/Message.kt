@@ -373,6 +373,7 @@ enum class Message : MessageInterface {
   GIT_FORMAT_NOT_SUPPORTED,
   GIT_FILES_ALREADY_CONNECTED,
   GIT_BRANCH_ALREADY_CONNECTED,
+  GIT_BRANCH_PROTECTED,
   ;
 
   override val code: String

@@ -19,6 +19,7 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushKeys
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
@@ -89,6 +90,7 @@ class GitPushService(
     job: PushJob,
     plan: GitPushPlan,
   ): List<GitPlannedFile>? {
+    if (job.pushMethod == GitPushMethod.COMMIT) return null
     gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch) ?: return null
     val pullRequestTip = gitProvider.findBranchTip(job.repo, job.headBranch) ?: return null
     return planner.filesComparedWith(plan, job.repo, pullRequestTip)
@@ -104,8 +106,72 @@ class GitPushService(
     byHand: Boolean = false,
   ): Boolean {
     val job = load(branchMappingId, confirmed, byHand) ?: return false
+    if (job.awaitsFirstCommit && !byHand) {
+      unplan(branchMappingId)
+      return true
+    }
     store(job, run(job))
     return true
+  }
+
+  /** Left due, the checker would come back every minute for a branch only a person may push. */
+  private fun unplan(branchMappingId: Long) {
+    executeInNewTransaction(transactionManager) {
+      val mapping = schedulingService.findLocked(branchMappingId) ?: return@executeInNewTransaction
+      mapping.nextPushAt = null
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  /**
+   * Switches how the branch is pushed, after waiting for a push of it that is running. A branch
+   * that is committed to from now on gives up its open pull request and waits for a person.
+   */
+  fun switchMethod(
+    branchMappingId: Long,
+    method: GitPushMethod,
+  ): GitBranchMapping {
+    lockingProvider.withLocking(lockName(branchMappingId)) {
+      val job = load(branchMappingId) ?: throw NotFoundException()
+      if (job.pushMethod == method) return@withLocking
+      if (method == GitPushMethod.COMMIT) closePullRequest(job)
+      executeInNewTransaction(transactionManager) {
+        val mapping = schedulingService.findLocked(branchMappingId) ?: return@executeInNewTransaction
+        val waited = mapping.pendingSince != null
+        mapping.switchTo(method)
+        if (method == GitPushMethod.PULL_REQUEST) planPullRequest(mapping, waited)
+        branchMappingRepository.save(mapping)
+      }
+    }
+    return executeInNewTransaction(transactionManager, readOnly = true) {
+      findFresh(branchMappingId) ?: throw NotFoundException()
+    }
+  }
+
+  /**
+   * A branch that was never pushed gets its first pull request the way a new one does. One that
+   * was is pushed again only when changes wait: nothing else is new for it.
+   */
+  private fun planPullRequest(
+    mapping: GitBranchMapping,
+    waited: Boolean,
+  ) {
+    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return
+    if (mapping.lastPushedAt == null) {
+      mapping.nextPushAt = currentDateProvider.date
+      return
+    }
+    if (waited) schedulingService.planWaiting(mapping)
+  }
+
+  private fun closePullRequest(job: PushJob) {
+    try {
+      val open = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
+      open?.let { gitProvider.closePullRequest(job.repo, it.number) }
+      gitProvider.deleteBranchIfExists(job.repo, job.headBranch)
+    } catch (e: GitProviderException) {
+      throw BadRequestException(e.messageCode, listOfNotNull(e.detail))
+    }
   }
 
   private fun load(
@@ -136,6 +202,8 @@ class GitPushService(
                 ?.let { translationFilesService.baseFiles(it) },
           ),
         headBranch = pushBranchName(mapping),
+        pushMethod = mapping.pushMethod,
+        awaitsFirstCommit = mapping.awaitsFirstCommit,
         commitMessage = connection.commitMessage,
         lastChangeAt = mapping.lastChangeAt,
         pullRequestNumber = mapping.pullRequestNumber,
@@ -162,6 +230,7 @@ class GitPushService(
   private fun run(job: PushJob): Outcome {
     val progress = Progress()
     try {
+      if (job.pushMethod == GitPushMethod.COMMIT) return commitChanges(job)
       return pushChanges(job, progress)
     } catch (e: GitProviderException) {
       return Outcome.Failed(e.messageCode, e.detail, progress.moved)
@@ -169,6 +238,36 @@ class GitPushService(
       Sentry.captureException(e)
       logger.error("Git push of branch mapping ${job.mappingId} failed unexpectedly", e)
       return Outcome.Failed(Message.GIT_PROVIDER_REQUEST_FAILED, null, progress.moved)
+    }
+  }
+
+  /** One commit on top of the target branch. When someone pushed in between, it is built again on the new tip. */
+  private fun commitChanges(job: PushJob): Outcome {
+    repeat(COMMIT_ATTEMPTS) {
+      val plan = planner.plan(job.request)
+      val changes = plan.files
+      if (changes.isEmpty()) return Outcome.NothingToPush
+      val files = changes.associate { it.path to it.after }
+      val commit = gitProvider.commitFiles(job.repo, plan.targetTip, files, job.commitMessage)
+      if (moveTarget(job, plan.targetTip, commit)) return Outcome.Committed(commit)
+    }
+    throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "The branch keeps changing")
+  }
+
+  /** The provider does not say why it refused the commit, so it is asked whether the branch is protected. */
+  private fun moveTarget(
+    job: PushJob,
+    tip: String,
+    commit: String,
+  ): Boolean {
+    try {
+      return gitProvider.moveBranchFrom(job.repo, job.gitBranch, tip, commit)
+    } catch (e: GitProviderException) {
+      // The provider can apply the move and still report a failure, for example on a timeout.
+      if (runCatching { gitProvider.findBranchTip(job.repo, job.gitBranch) }.getOrNull() == commit) return true
+      val isProtected = runCatching { gitProvider.isBranchProtected(job.repo, job.gitBranch) }.getOrDefault(false)
+      if (!isProtected) throw e
+      throw GitProviderException(Message.GIT_BRANCH_PROTECTED, null)
     }
   }
 
@@ -387,6 +486,12 @@ class GitPushService(
           storeSuccess(mapping, job, null, 0, now)
         }
 
+        is Outcome.Committed -> {
+          storeSuccess(mapping, job, null, 0, now)
+          mapping.pushedCommitSha = outcome.commit
+          mapping.awaitsFirstCommit = false
+        }
+
         is Outcome.Held -> {
           storeHeld(mapping, outcome.open)
         }
@@ -475,7 +580,7 @@ class GitPushService(
     mapping: GitBranchMapping,
     now: Date,
   ): Date? {
-    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return null
+    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL || mapping.awaitsFirstCommit) return null
     return GitPushTiming.retryAt(now, mapping.failedAttempts)
   }
 
@@ -488,6 +593,8 @@ class GitPushService(
     val mappingId: Long,
     val request: GitPushRequest,
     val headBranch: String,
+    val pushMethod: GitPushMethod,
+    val awaitsFirstCommit: Boolean,
     val commitMessage: String,
     val lastChangeAt: Date?,
     val pullRequestNumber: Int?,
@@ -537,6 +644,11 @@ class GitPushService(
 
     object NothingToPush : Outcome()
 
+    /** A commit on the target branch itself, with no pull request. */
+    class Committed(
+      val commit: String,
+    ) : Outcome()
+
     class Held(
       val open: OpenPullRequest,
     ) : Outcome()
@@ -552,6 +664,8 @@ class GitPushService(
   }
 
   companion object {
+    private const val COMMIT_ATTEMPTS = 3
+
     fun lockName(branchMappingId: Long): String = "git_push_$branchMappingId"
 
     /** The first connection of a repository keeps the name without a number. */
