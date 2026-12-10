@@ -9,6 +9,7 @@ export const GIT_FORMATS = [
   'flutter_arb',
   'android_xml',
   'compose_xml',
+  'apple_strings',
 ].map(getFormatById);
 
 const JSON_EXTENSION = 'json';
@@ -17,9 +18,15 @@ const JSON_EXTENSION = 'json';
  * The format a path gives away by its extension, when it is not a JSON one. Which of the JSON
  * formats a `.json` file is shows only in its content.
  */
+const APPLE_EXTENSION = 'strings';
+
 export const findGitFormatByPath = (path: string) => {
+  // A language's plurals are in a .stringsdict file next to its .strings file.
+  const file = path.endsWith(`.${APPLE_EXTENSION}dict`)
+    ? path.slice(0, -'dict'.length)
+    : path;
   const ofExtension = GIT_FORMATS.filter(
-    (f) => f.extension !== JSON_EXTENSION && path.endsWith(`.${f.extension}`)
+    (f) => f.extension !== JSON_EXTENSION && file.endsWith(`.${f.extension}`)
   );
   const compose = path.includes('composeResources/');
   return (
@@ -36,6 +43,12 @@ export const gitPathExamples = (extension: string) => {
     return {
       file: 'res/values/strings.xml',
       namespaced: 'res/values/common.xml',
+    };
+  }
+  if (extension === APPLE_EXTENSION) {
+    return {
+      file: 'en.lproj/Localizable.strings',
+      namespaced: 'en.lproj/Common.strings',
     };
   }
   return {
