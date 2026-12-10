@@ -8,6 +8,10 @@ import { confirmation } from 'tg.hooks/confirmation';
 import { components } from 'tg.service/apiSchema.generated';
 
 import { isOpenState } from 'tg.ee.module/developer/git/gitBranchState';
+import {
+  GitProviderType,
+  useGitProvider,
+} from 'tg.ee.module/developer/git/gitConnect';
 
 type BranchModel = components['schemas']['GitBranchMappingModel'];
 export type GitPushMethod = BranchModel['pushMethod'];
@@ -28,25 +32,32 @@ export const GitPushMethodField = ({
 }: Props) => {
   const { t } = useTranslate();
   const theme = useTheme();
+  const provider = useGitProvider();
 
   const labels: Record<GitPushMethod, string> = {
-    PULL_REQUEST: t('git_push_method_pull_request', 'Pull request'),
+    PULL_REQUEST: t(
+      'git_push_method_pull_request',
+      '{provider, select, GITLAB {Merge request} other {Pull request}}',
+      { provider }
+    ),
     COMMIT: t('git_push_method_commit', 'Commit'),
   };
   const hints: Record<GitPushMethod, string> = {
     PULL_REQUEST: t(
       'git_push_method_pull_request_hint',
-      'Opens a pull request for review.'
+      'Opens a {provider, select, GITLAB {merge request} other {pull request}} for review.',
+      { provider }
     ),
     COMMIT: t(
       'git_push_method_commit_hint',
-      'No pull request. The first push needs confirmation.'
+      'No {provider, select, GITLAB {merge request} other {pull request}}. The first push needs confirmation.',
+      { provider }
     ),
   };
   const warning = t(
     'git_push_method_protected',
-    'The {branch} branch is protected on GitHub. Commits fail unless the GitHub App may bypass the protection.',
-    { branch: gitBranch }
+    '{provider, select, GITLAB {The {branch} branch is protected on GitLab. Commits fail unless the access token may push to it.} other {The {branch} branch is protected on GitHub. Commits fail unless the GitHub App may bypass the protection.}}',
+    { provider, branch: gitBranch }
   );
   const warningIcon = (
     <AlertTriangle
@@ -109,6 +120,7 @@ export const GitPushMethodField = ({
 
 /** A branch that is committed to from now on gives up its open pull request, so that is asked first. */
 export function confirmPushMethod(
+  provider: GitProviderType,
   branch: BranchModel | undefined,
   method: GitPushMethod,
   proceed: () => void,
@@ -130,8 +142,9 @@ export function confirmPushMethod(
     message: (
       <T
         keyName="git_switch_to_commits_dialog_message"
-        defaultValue="PR <link>#{number}</link> is open. It will be closed, and the first commit waits for your confirmation."
+        defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is open. It will be closed, and the first commit waits for your confirmation."
         params={{
+          provider,
           number: String(branch.pullRequestNumber),
           link: <PullRequestTextLink href={branch.pullRequestUrl} />,
         }}
