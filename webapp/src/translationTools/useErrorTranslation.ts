@@ -691,6 +691,11 @@ export function useErrorTranslation() {
           'git_branch_already_connected',
           'This branch of the repository is already connected'
         );
+      case 'git_branch_protected':
+        return t(
+          'git_branch_protected',
+          'The branch is protected. Allow the GitHub App to bypass the protection, or switch the branch to a pull request'
+        );
       case 'git_files_already_connected':
         return t(
           'git_files_already_connected',
