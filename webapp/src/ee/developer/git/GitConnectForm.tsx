@@ -18,6 +18,7 @@ import { LabelHint } from 'tg.component/common/LabelHint';
 import { StyledInputLabel } from 'tg.component/common/TextField';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { StateType } from 'tg.constants/translationStates';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
@@ -112,10 +113,11 @@ type Props = {
   connection?: ConnectionModel;
   /** A member's request waits for an owner on GitHub. */
   waiting: boolean;
-  /** The Repository list opens right away, after an access token brought new repositories. */
-  openRepositories?: boolean;
+  /** How many access tokens were added from this form. The Repository list opens after each. */
+  tokensAdded: number;
   onBack: () => void;
   onAddToken: () => void;
+  onChangeToken: () => void;
   onClose: () => void;
 };
 
@@ -125,9 +127,10 @@ export const GitConnectForm = ({
   languages,
   connection,
   waiting,
-  openRepositories,
+  tokensAdded,
   onBack,
   onAddToken,
+  onChangeToken,
   onClose,
 }: Props) => {
   const { t } = useTranslate();
@@ -162,7 +165,7 @@ export const GitConnectForm = ({
 
   const initialValues: Values = {
     repositoryId: connection?.repositoryId ?? '',
-    accessTokenId: connection?.accessTokenId,
+    accessTokenId: connection?.accessToken?.id,
     gitBranch: defaultRow?.gitBranch ?? '',
     pushMethod: defaultRow?.pushMethod ?? 'PULL_REQUEST',
     path: connection?.path ?? '',
@@ -303,6 +306,7 @@ export const GitConnectForm = ({
       onSubmit={(values, actions) => {
         const done = () => actions.setSubmitting(false);
         confirmPushMethod(
+          provider,
           defaultRow,
           values.pushMethod,
           () => save(values, done),
@@ -319,8 +323,9 @@ export const GitConnectForm = ({
               languages={languages}
               connection={connection}
               waiting={waiting}
-              openRepositories={openRepositories}
+              tokensAdded={tokensAdded}
               onAddToken={onAddToken}
+              onChangeToken={onChangeToken}
               noFiles={files.noFiles}
               onFilesStatusChange={setFiles}
             />
@@ -373,8 +378,9 @@ type FieldsProps = {
   languages: LanguageModel[];
   connection?: ConnectionModel;
   waiting: boolean;
-  openRepositories?: boolean;
+  tokensAdded: number;
   onAddToken: () => void;
+  onChangeToken: () => void;
   noFiles: boolean;
   onFilesStatusChange: (status: GitFilesStatus) => void;
 };
@@ -385,8 +391,9 @@ const Fields = ({
   languages,
   connection,
   waiting,
-  openRepositories,
+  tokensAdded,
   onAddToken,
+  onChangeToken,
   noFiles,
   onFilesStatusChange,
 }: FieldsProps) => {
@@ -424,7 +431,7 @@ const Fields = ({
         {
           id: connection.repositoryId,
           fullName: connection.repositoryFullName,
-          accessTokenId: connection.accessTokenId,
+          accessTokenId: connection.accessToken?.id,
         },
       ]
     : repositories;
@@ -449,6 +456,7 @@ const Fields = ({
     <>
       <StyledWide>
         <GitRepositoryField
+          key={tokensAdded}
           provider={provider}
           repositories={repositoryOptions}
           value={
@@ -460,7 +468,7 @@ const Fields = ({
           }
           onChange={handleRepositoryChange}
           disabled={Boolean(connection)}
-          autoOpen={openRepositories}
+          autoOpen={tokensAdded > 0}
         />
         {!connection && provider === 'GITLAB' && (
           <StyledHelp sx={{ mt: 0.5 }}>
@@ -478,6 +486,14 @@ const Fields = ({
                   />
                 ),
               }}
+            />
+          </StyledHelp>
+        )}
+        {connection?.accessToken && (
+          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-token-info">
+            <GitTokenInfo
+              token={connection.accessToken}
+              onChange={onChangeToken}
             />
           </StyledHelp>
         )}
@@ -610,7 +626,8 @@ const ChosenRepositoryFields = ({
           <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
             {t(
               'git_connect_branches_error',
-              'Could not load the branches from GitHub.'
+              'Could not load the branches from {provider, select, GITLAB {GitLab} other {GitHub}}.',
+              { provider: repository.provider }
             )}
           </StyledHelp>
         )}
@@ -692,5 +709,47 @@ const ChosenRepositoryFields = ({
         <GitAdvancedSettings languages={languages} />
       </StyledWide>
     </>
+  );
+};
+
+type TokenModel = components['schemas']['GitAccessTokenModel'];
+
+/** Names the access token of a connected repository, with the way to replace it. */
+const GitTokenInfo = ({
+  token,
+  onChange,
+}: {
+  token: TokenModel;
+  onChange: () => void;
+}) => {
+  const formatDate = useDateFormatter();
+  const change = (
+    <Link
+      component="button"
+      type="button"
+      onClick={onChange}
+      sx={{ verticalAlign: 'baseline' }}
+      data-cy="git-connect-change-token"
+    />
+  );
+  if (!token.expiresAt) {
+    return (
+      <T
+        keyName="git_connect_token_info"
+        defaultValue="Access token: {name} · <change>Change token</change>"
+        params={{ name: token.name, change }}
+      />
+    );
+  }
+  return (
+    <T
+      keyName="git_connect_token_info_expiring"
+      defaultValue="Access token: {name} · expires {date} · <change>Change token</change>"
+      params={{
+        name: token.name,
+        date: formatDate(token.expiresAt, { dateStyle: 'medium' }),
+        change,
+      }}
+    />
   );
 };
