@@ -38,8 +38,7 @@ class BusinessEventPublisher(
         eventName = request.eventName,
         projectId = request.projectId,
         organizationId = request.organizationId,
-        utmData = getUtmData(),
-        data = request.data?.filterKeys { !it.startsWith(RESERVED_PREFIX) && it !in RESERVED_DATA_KEYS },
+        data = withoutReservedKeys(request.data),
         anonymousUserId = request.anonymousUserId,
       ),
     )
@@ -138,8 +137,10 @@ class BusinessEventPublisher(
   companion object {
     private const val RESERVED_PREFIX = '$'
 
-    // distinct_id and token: PostHog ingestion reads them out of event properties.
-    // The rest are set by PostHogBusinessEventReporter.captureWithPostHog, which merges data over them.
-    private val RESERVED_DATA_KEYS = setOf("distinct_id", "token", "organizationId", "organizationName", "glossaryId")
+    // PostHog ingestion reads these out of event properties
+    private val RESERVED_DATA_KEYS = setOf("distinct_id", "token")
+
+    private fun withoutReservedKeys(data: Map<String, Any?>?) =
+      data?.filterKeys { !it.startsWith(RESERVED_PREFIX) && it !in RESERVED_DATA_KEYS }
   }
 }
