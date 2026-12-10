@@ -14,7 +14,9 @@ import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   findGitFormat,
+  findGitFormatByPath,
   GIT_FORMATS,
+  isJsonPath,
 } from 'tg.ee.module/developer/git/gitFormats';
 import { GitPathField } from 'tg.ee.module/developer/git/GitPathField';
 import { GitPathStatus } from 'tg.ee.module/developer/git/GitPathStatus';
@@ -149,6 +151,20 @@ export const GitTranslationFiles = ({
     setFieldValue('path', files?.defaultPath ?? '');
   }, [files, looking]);
 
+  const jsonFormat = useRef(
+    format.extension === 'json' ? values.format : DEFAULT_FORMAT
+  );
+  useEffect(() => {
+    const byPath = findGitFormatByPath(values.path);
+    if (byPath && byPath.id !== values.format) {
+      jsonFormat.current = values.format;
+      setFieldValue('format', byPath.id);
+    }
+    if (!byPath && isJsonPath(values.path) && format.extension !== 'json') {
+      setFieldValue('format', jsonFormat.current);
+    }
+  }, [values.path]);
+
   // The last answer holds while the next one is on its way, so the option does not flicker.
   const noFiles =
     !checkLoadable.isError && !!check && NO_FILES.includes(check.status);
@@ -238,6 +254,7 @@ export const GitTranslationFiles = ({
               label={t('git_connect_format', 'Format')}
               minHeight={false}
               data-cy="git-connect-format-select"
+              data-cy-format={values.format}
             >
               {GIT_FORMATS.map((f) => (
                 <MenuItem
@@ -256,6 +273,7 @@ export const GitTranslationFiles = ({
             branch={branch}
             check={checkLoadable.isError ? undefined : check}
             checking={checking}
+            extension={format.extension}
           />
         )}
       </StyledBox>
