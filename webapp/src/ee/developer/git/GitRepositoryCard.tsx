@@ -1,6 +1,17 @@
 import { useState } from 'react';
-import { Box, Button, styled, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  Menu,
+  MenuItem,
+  styled,
+  Typography,
+} from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
+import { DotsVertical, Plus } from '@untitled-ui/icons-react';
+
+import { useIsBranchingEnabled } from 'tg.component/branching/useIsBranchingEnabled';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { GitHub } from 'tg.component/CustomIcons';
 import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
@@ -19,14 +30,17 @@ import {
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
+import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
 
 import { GitBranchChip } from './GitBranchChip';
+import { GitBranchDialog } from './GitBranchDialog';
 import { useGoToGitHub } from './gitConnect';
 import { GitConnectDialog } from './GitConnectDialog';
-import { useDisconnect } from './gitDisconnect';
+import { useDisconnect, useDisconnectBranch } from './gitDisconnect';
 import { findGitFormat } from './gitFormats';
 import { GitPreviewDialog } from './GitPreviewDialog';
 import { GitScheduleBadge } from './gitSchedule';
+import { GitBranchArrow, GitTolgeeBranchChip } from './GitTolgeeBranch';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 type BranchModel = components['schemas']['GitBranchMappingModel'];
@@ -55,6 +69,14 @@ const StyledRow = styled('div')`
   border-top: 1px solid ${({ theme }) => theme.palette.divider};
 `;
 
+const StyledFooter = styled('div')`
+  display: flex;
+  padding: ${({ theme }) => theme.spacing(1, 0.75)};
+  border-top: 1px solid ${({ theme }) => theme.palette.divider};
+`;
+
+const MENU_BUTTON_SIZE = 34;
+
 type Props = {
   data: ConnectionModel;
   canPush: boolean;
@@ -75,7 +97,22 @@ export const GitRepositoryCard = ({
   const format = findGitFormat(data.format, data.structureDelimiter);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [addBranchOpen, setAddBranchOpen] = useState(false);
   const disconnect = useDisconnect(data);
+  const project = useProject();
+  const branching = useIsBranchingEnabled();
+  const tolgeeBranches = useBranchesService({ projectId: project.id });
+  const connected = data.branches.map((b) => b.tolgeeBranchId);
+  // Rows of other Tolgee branches stay when branching is switched off, and must still be removable.
+  const hasBranchRows = data.branches.some((b) => b.tolgeeBranchId);
+  const canManageBranches =
+    canManage && canEdit && (branching || hasBranchRows);
+  const canAddBranch =
+    branching &&
+    canManageBranches &&
+    tolgeeBranches.branches.some(
+      (b) => !b.isDefault && !connected.includes(b.id)
+    );
 
   return (
     <StyledCard
@@ -131,8 +168,32 @@ export const GitRepositoryCard = ({
           canPush={canPush}
           canManage={canManage}
           checking={checking && isOpenState(branch.pullRequestState)}
+          tolgeeBranch={
+            branch.tolgeeBranchName ??
+            (branching ? tolgeeBranches.default?.name : undefined)
+          }
+          withMenu={canManageBranches}
         />
       ))}
+      {canAddBranch && (
+        <StyledFooter>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => setAddBranchOpen(true)}
+            startIcon={<Plus width={16} height={16} />}
+            data-cy="git-add-branch-button"
+          >
+            <T keyName="git_branch_add_button" defaultValue="Add branch" />
+          </Button>
+        </StyledFooter>
+      )}
+      {addBranchOpen && (
+        <GitBranchDialog
+          connection={data}
+          onClose={() => setAddBranchOpen(false)}
+        />
+      )}
     </StyledCard>
   );
 };
@@ -143,6 +204,10 @@ type BranchRowProps = {
   canPush: boolean;
   canManage: boolean;
   checking: boolean;
+  /** Shown before the Git branch when the project uses branching. */
+  tolgeeBranch: string | undefined;
+  /** The rows of a repository keep a place for the menu, so their buttons line up. */
+  withMenu: boolean;
 };
 
 const BranchRow = ({
@@ -151,6 +216,8 @@ const BranchRow = ({
   canPush,
   canManage,
   checking,
+  tolgeeBranch,
+  withMenu,
 }: BranchRowProps) => {
   const project = useProject();
   const messaging = useMessage();
@@ -213,6 +280,12 @@ const BranchRow = ({
     <StyledRow data-cy="git-branch-row" data-cy-branch={branch.gitBranch}>
       <Box flexGrow={1} minWidth={0} display="grid" gap={0.5}>
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
+          {tolgeeBranch && (
+            <>
+              <GitTolgeeBranchChip name={tolgeeBranch} />
+              <GitBranchArrow />
+            </>
+          )}
           <GitBranchChip name={branch.gitBranch} />
           <GitBranchStatus
             status={status}
@@ -254,6 +327,13 @@ const BranchRow = ({
       >
         {pushLabel}
       </LoadingButton>
+      {withMenu && (
+        <Box width={MENU_BUTTON_SIZE} flexShrink={0}>
+          {branch.tolgeeBranchId && (
+            <BranchMenu connection={connection} branch={branch} />
+          )}
+        </Box>
+      )}
       {previewOpen && (
         <GitPreviewDialog
           connection={connection}
@@ -266,6 +346,66 @@ const BranchRow = ({
         />
       )}
     </StyledRow>
+  );
+};
+
+type BranchMenuProps = {
+  connection: ConnectionModel;
+  branch: BranchModel;
+};
+
+const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
+  const { t } = useTranslate();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [configureOpen, setConfigureOpen] = useState(false);
+  const disconnect = useDisconnectBranch(connection, branch);
+
+  return (
+    <>
+      <IconButton
+        size="small"
+        sx={{ width: MENU_BUTTON_SIZE, height: MENU_BUTTON_SIZE }}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        aria-label={t('git_branch_menu_label', 'More actions')}
+        data-cy="git-branch-menu-button"
+      >
+        <DotsVertical width={20} height={20} />
+      </IconButton>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setConfigureOpen(true);
+          }}
+          data-cy="git-branch-menu-configure"
+        >
+          {t('git_branch_menu_configure', 'Configure')}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            disconnect();
+          }}
+          sx={{ color: 'error.main' }}
+          data-cy="git-branch-menu-disconnect"
+        >
+          {t('git_disconnect_button', 'Disconnect')}
+        </MenuItem>
+      </Menu>
+      {configureOpen && (
+        <GitBranchDialog
+          connection={connection}
+          branch={branch}
+          onClose={() => setConfigureOpen(false)}
+        />
+      )}
+    </>
   );
 };
 

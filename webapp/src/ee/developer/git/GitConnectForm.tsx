@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -14,12 +14,14 @@ import { Formik, useFormikContext } from 'formik';
 import { Select } from 'tg.component/common/form/fields/Select';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { LabelHint } from 'tg.component/common/LabelHint';
+import { StyledInputLabel } from 'tg.component/common/TextField';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { StateType } from 'tg.constants/translationStates';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
 
 import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
 import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
@@ -42,6 +44,10 @@ import {
   GitTranslationFiles,
 } from 'tg.ee.module/developer/git/GitTranslationFiles';
 import { GitRepositoryField } from 'tg.ee.module/developer/git/GitRepositoryField';
+import {
+  GitBranchArrow,
+  GitTolgeeBranchChip,
+} from 'tg.ee.module/developer/git/GitTolgeeBranch';
 import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
@@ -398,36 +404,70 @@ const ChosenRepositoryFields = ({
 }: ChosenRepositoryFieldsProps) => {
   const { t } = useTranslate();
   const { values } = useFormikContext<Values>();
+  const project = useProject();
+  const tolgeeBranches = useBranchesService({ projectId: project.id });
+  const defaultTolgeeBranch = tolgeeBranches.default?.name;
+
+  const branchLabel = defaultTolgeeBranch ? (
+    <LabelHint
+      title={
+        connection
+          ? t(
+              'git_connect_default_branch_hint_edit',
+              'Translations from the default Tolgee branch go to this Git branch.'
+            )
+          : t(
+              'git_connect_default_branch_hint',
+              'Translations from the default Tolgee branch go to this Git branch. Add more branches after connecting.'
+            )
+      }
+    >
+      {t('git_connect_default_branch', 'Default branch')}
+    </LabelHint>
+  ) : (
+    <LabelHint
+      title={t(
+        'git_connect_branch_hint',
+        'Translations go to this Git branch.'
+      )}
+    >
+      {t('git_connect_branch', 'Git branch')}
+    </LabelHint>
+  );
+
+  const branchSelect = (label: ReactNode) => (
+    <Select
+      name="gitBranch"
+      label={label}
+      disabled={Boolean(connection)}
+      minHeight={false}
+      data-cy="git-connect-branch-select"
+    >
+      {branchOptions.map((branch) => (
+        <MenuItem key={branch} value={branch} data-cy="git-connect-branch-item">
+          {branch}
+        </MenuItem>
+      ))}
+    </Select>
+  );
 
   return (
     <>
       <Box display="grid" alignContent="start">
-        <Select
-          name="gitBranch"
-          label={
-            <LabelHint
-              title={t(
-                'git_connect_branch_hint',
-                'Translations go to this Git branch.'
-              )}
-            >
-              {t('git_connect_branch', 'Git branch')}
-            </LabelHint>
-          }
-          disabled={Boolean(connection)}
-          minHeight={false}
-          data-cy="git-connect-branch-select"
-        >
-          {branchOptions.map((branch) => (
-            <MenuItem
-              key={branch}
-              value={branch}
-              data-cy="git-connect-branch-item"
-            >
-              {branch}
-            </MenuItem>
-          ))}
-        </Select>
+        {defaultTolgeeBranch ? (
+          <>
+            <StyledInputLabel>{branchLabel}</StyledInputLabel>
+            <Box display="flex" alignItems="center" gap={1.5}>
+              <GitTolgeeBranchChip name={defaultTolgeeBranch} size="default" />
+              <GitBranchArrow />
+              <Box flexGrow={1} minWidth={0} display="grid">
+                {branchSelect(undefined)}
+              </Box>
+            </Box>
+          </>
+        ) : (
+          branchSelect(branchLabel)
+        )}
         {branchesFailed && (
           <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
             {t(
