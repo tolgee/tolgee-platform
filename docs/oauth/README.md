@@ -833,19 +833,29 @@ These are known gaps, deferred to the client rounds that first exercise them:
 
 ## Connecting an MCP client to a local dev checkout
 
-In dev the webapp (vite) and the backend run on different ports, and the backend names the webapp origin
-(`tolgee.front-end-url`) as the OAuth issuer and as the MCP resource. An MCP client therefore has to connect through
-the **webapp** port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2`
-endpoints to the backend (`VITE_APP_API_URL`) on its own, so no extra setup is needed:
+In dev the webapp (vite) and the backend run on different ports. The backend names one origin as the OAuth issuer
+and as the MCP resource: `tolgee.back-end-url`, or `tolgee.front-end-url` when `back-end-url` is unset (see
+[issuer](#issuer)). In dev this origin must be the **webapp** origin, so an MCP client has to connect through the
+webapp port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2` endpoints
+to the backend (`VITE_DEV_PROXY_TARGET`, or `VITE_APP_API_URL` when that is unset).
+
+Set the webapp origin in `application-dev.yaml`:
+
+```yaml
+tolgee:
+  front-end-url: http://localhost:3000
+```
+
+Leave `tolgee.back-end-url` unset, or set it to the same webapp origin. If it names the backend port, the issuer
+moves there and the client fails as described below.
 
 ```bash
-# 3000 is the default webapp port; a feature worktree has its own (VITE_PORT in webapp/.env.development.local)
+# 3000 is the default webapp port; if vite runs on another one (VITE_PORT in webapp/.env.development.local), use it
 claude mcp add --transport http tolgee-local http://localhost:3000/mcp/developer
 ```
 
 Then authenticate from the client (`/mcp` in Claude Code); the browser opens the local login and the consent screen.
 
-- `tolgee.front-end-url` in `application-dev.yaml` must be the webapp origin (`scripts/create-worktree.sh` sets it).
 - Connecting to the backend port directly fails with *"Protected resource ... does not match expected ..."*, because
   the resource the backend advertises is on the webapp origin.
 - A personal access token skips OAuth: add `--header "X-API-Key: tgpat_..."` and either port works.
@@ -857,16 +867,16 @@ on **one origin** (`/oauth2/authorize` redirects to the SPA-served `/oauth2/cons
 SPA then calls `/v2/oauth2/*` on its own origin). Production is
 single-origin (the backend serves the built frontend), so nothing below is needed there — this is only
 to reproduce the flow against a local dev checkout, where the webapp (vite, `:3000` by default) and the backend
-(`:8080` by default) are split. Substitute your own ports below if you run on others — a feature worktree created by
-`scripts/create-worktree.sh` offsets both.
+(`:8080` by default) are split. Substitute your own ports below if you run on others.
 
 ### 1. Single-origin dev server (vite proxy)
 
 `webapp/vite.config.ts` proxies the backend-owned paths (`/v2`, `/api`, `/oauth2/authorize`,
 `/oauth2/token`, `/oauth2/revoke`, `/.well-known`, `/mcp`) to the backend, leaving `/oauth2/consent` as an SPA route.
 
-The proxy is always on and targets `VITE_APP_API_URL` unless `VITE_DEV_PROXY_TARGET` is set. The extension also
-needs the app itself to call the API on the webapp origin, so point the app at the same origin and set the proxy
+The proxy is on whenever `VITE_DEV_PROXY_TARGET` or `VITE_APP_API_URL` is non-empty, and it targets
+`VITE_DEV_PROXY_TARGET` first. With `VITE_APP_API_URL` emptied below, the proxy works only if
+`VITE_DEV_PROXY_TARGET` is set. The extension also needs the app itself to call the API on the webapp origin, so point the app at the same origin and set the proxy
 target in `webapp/.env.development.local`:
 
 ```bash
