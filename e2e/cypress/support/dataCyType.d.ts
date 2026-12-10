@@ -482,6 +482,7 @@ declare namespace DataCy {
         "git-branch-menu-disconnect": true;
         "git-branch-row": true;
         "git-branch-status": true;
+        "git-commit-link": true;
         "git-connect-advanced-toggle": true;
         "git-connect-another-button": true;
         "git-connect-back": true;
@@ -534,6 +535,9 @@ declare namespace DataCy {
         "git-preview-target": true;
         "git-pull-request-link": true;
         "git-push-button": true;
+        "git-push-method-item": true;
+        "git-push-method-select": true;
+        "git-push-method-warning": true;
         "git-reconnect-button": true;
         "git-repository-card": true;
         "git-schedule-badge": true;
