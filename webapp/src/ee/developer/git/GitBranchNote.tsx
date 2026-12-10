@@ -7,6 +7,7 @@ import { components } from 'tg.service/apiSchema.generated';
 import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
 import { StatusKind } from 'tg.ee.module/developer/git/gitBranchState';
+import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 
 type BranchModel = components['schemas']['GitBranchMappingModel'];
 
@@ -103,6 +104,17 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     );
   }
 
+  if (status === 'waiting' && nextPush && branch.pushMethod === 'COMMIT') {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_commits_at"
+          defaultValue="Pushes to {branch} {time}."
+          params={{ branch: branch.gitBranch, time: nextPush }}
+        />
+      </StyledNote>
+    );
+  }
   if (status === 'waiting' && nextPush) {
     return (
       <StyledNote>
@@ -183,6 +195,19 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   if (status === 'up-to-date') {
     return (
       <StyledNote>
+        {branch.commitUrl && branch.commitSha && (
+          <StyledPullRequestLink
+            href={branch.commitUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="always"
+            sx={{ fontFamily: MONOSPACE }}
+            data-cy="git-commit-link"
+          >
+            {branch.commitSha.slice(0, 7)}
+            <LinkExternal01 width={13} height={13} />
+          </StyledPullRequestLink>
+        )}
         <T
           keyName="git_status_pushed_at"
           defaultValue="pushed {time}"
