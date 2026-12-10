@@ -1,3 +1,17 @@
+# [3.256.0](https://github.com/tolgee/tolgee-platform/compare/v3.255.0...v3.256.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* load the debugged user's organization when switching into or out of a customer account ([#3952](https://github.com/tolgee/tolgee-platform/issues/3952)) ([63e096f](https://github.com/tolgee/tolgee-platform/commit/63e096f6e33992a7f91a0afc7d02eae06ef01545)), closes [#3909](https://github.com/tolgee/tolgee-platform/issues/3909)
+* require keys.create and language permissions when creating keys via translations endpoint, and state permission when setting outdated flag ([#4155](https://github.com/tolgee/tolgee-platform/issues/4155)) ([8468d4f](https://github.com/tolgee/tolgee-platform/commit/8468d4f61d7fb8836c7c52a010de1a286632dc8c))
+* treat empty key description as no description ([#4143](https://github.com/tolgee/tolgee-platform/issues/4143)) ([397d184](https://github.com/tolgee/tolgee-platform/commit/397d18495ca5e0e0cf92ed0a014218697491c02c)), closes [#4120](https://github.com/tolgee/tolgee-platform/issues/4120)
+
+
+### Features
+
+* open a project section from a universal link ([#4153](https://github.com/tolgee/tolgee-platform/issues/4153)) ([ce782d9](https://github.com/tolgee/tolgee-platform/commit/ce782d90e2fcc9d2965320f49d62c1ace8b5272e))
+
 # [3.255.0](https://github.com/tolgee/tolgee-platform/compare/v3.254.2...v3.255.0) (2026-12-09)
 
 
