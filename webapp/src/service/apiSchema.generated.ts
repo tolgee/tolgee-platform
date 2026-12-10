@@ -4207,7 +4207,7 @@ export interface components {
     ImportSettingsModel: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportSettingsRequest: {
