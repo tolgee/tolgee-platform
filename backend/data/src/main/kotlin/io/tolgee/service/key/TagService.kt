@@ -1,5 +1,6 @@
 package io.tolgee.service.key
 
+import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.ComplexTagKeysRequest
 import io.tolgee.exceptions.BadRequestException
@@ -7,6 +8,7 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
 import io.tolgee.model.dataImport.WithKeyMeta
 import io.tolgee.model.key.Key
+import io.tolgee.model.key.KeyMeta
 import io.tolgee.model.key.Tag
 import io.tolgee.repository.TagRepository
 import io.tolgee.service.security.SecurityService
@@ -29,37 +31,29 @@ class TagService(
   private val applicationContext: ApplicationContext,
   @Lazy
   private val securityService: SecurityService,
+  private val currentDateProvider: CurrentDateProvider,
 ) : Logging {
   @Transactional
   fun tagKey(
     key: Key,
     tagName: String,
-  ): Tag {
-    val keyMeta = keyMetaService.getOrCreateForKey(key)
-    val tag =
-      find(key.project, tagName)?.let {
-        if (!keyMeta.tags.contains(it)) {
-          // Don't access it.keyMetas - triggers lazy load of all KeyMeta for this tag
-          // Only update owning side (keyMeta.tags) - JPA will sync the join table
-          keyMeta.tags.add(it)
-        }
-        it
-      } ?: let {
-        Tag().apply {
-          project = key.project
-          keyMetas.add(keyMeta)
-          name = tagName
-          keyMeta.tags.add(this)
-        }
-      }
+  ): Tag = tagKey(key, listOf(tagName)).single()
 
-    if (tag.name.length > 100) {
+  @Transactional
+  fun tagKey(
+    key: Key,
+    tagNames: Collection<String>,
+  ): List<Tag> {
+    if (tagNames.isEmpty()) {
+      return emptyList()
+    }
+    if (tagNames.any { it.length > 100 }) {
       throw BadRequestException(Message.TAG_TOO_LOG)
     }
 
-    tagRepository.save(tag)
-    keyMetaService.save(keyMeta)
-    return tag
+    val keyMeta = keyMetaService.getOrCreateForKey(key)
+    val tagsByName = findOrCreate(key.project.id, tagNames.toSet())
+    return tagNames.map { tagName -> tagsByName.getValue(tagName).also { addTag(keyMeta, it) } }
   }
 
   /**
@@ -98,8 +92,7 @@ class TagService(
     val keysByIdMap = keysWithFetchedTags.associateBy { it.id }
     val projectId = getSingleProjectId(keysByIdMap)
 
-    val existingTags =
-      this.getFromProject(projectId, map.values.flatten().toSet()).associateBy { it.name }.toMutableMap()
+    val tagsByName = findOrCreate(projectId, map.values.flatten().toSet())
 
     return map
       .map { (keyId, tagsToAdd) ->
@@ -107,28 +100,37 @@ class TagService(
           tagsToAdd.map { tagToAdd ->
             val keyWithData = keysByIdMap[keyId] ?: throw NotFoundException(Message.KEY_NOT_FOUND)
             val keyMeta = keyMetaService.getOrCreateForKey(keyWithData)
-            val tag =
-              existingTags[tagToAdd]?.let {
-                if (!keyMeta.tags.contains(it)) {
-                  // Don't access it.keyMetas directly - it triggers massive query for all KeyMeta on this tag
-                  // Instead, just update the owning side (keyMeta.tags)
-                  keyMeta.tags.add(it)
-                }
-                it
-              } ?: let {
-                Tag().apply {
-                  project = keysByIdMap[keyId]?.project ?: throw NotFoundException(Message.KEY_NOT_FOUND)
-                  keyMetas.add(keyMeta)
-                  name = tagToAdd
-                  keyMeta.tags.add(this)
-                  existingTags[tagToAdd] = this
-                }
-              }
-            tagRepository.save(tag)
-            keyMetaService.save(keyMeta)
-            tag
+            tagsByName.getValue(tagToAdd).also { addTag(keyMeta, it) }
           }
       }.toMap()
+  }
+
+  private fun findOrCreate(
+    projectId: Long,
+    tagNames: Set<String>,
+  ): Map<String, Tag> {
+    val existing = getFromProject(projectId, tagNames).associateBy { it.name }
+    val missing = tagNames - existing.keys
+    if (missing.isEmpty()) {
+      return existing
+    }
+    if (missing.any { it.isEmpty() }) {
+      throw BadRequestException(Message.TAG_IS_BLANK)
+    }
+
+    // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
+    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
+
+    return getFromProject(projectId, tagNames).associateBy { it.name }
+  }
+
+  private fun addTag(
+    keyMeta: KeyMeta,
+    tag: Tag,
+  ) {
+    // Don't touch tag.keyMetas - it lazy-loads every KeyMeta carrying the tag
+    keyMeta.tags.add(tag)
+    keyMetaService.save(keyMeta)
   }
 
   @Transactional
@@ -180,36 +182,6 @@ class TagService(
     return projectIds.single()
   }
 
-  /**
-   * Parallel transactions that each insert the same missing tag fail on the unique (project_id, name) index. This lock
-   * only narrows that race: two transactions waiting on a bucket can both insert the same tag when the bucket's holder
-   * creates a different one, so callers still rely on the batch chunk retry.
-   */
-  fun lockCreationOfMissingTags(
-    projectId: Long,
-    names: Collection<String>,
-  ) {
-    val existing = getFromProject(projectId, names).map { it.name }.toSet()
-    tagCreationLockBuckets(names.filter { it !in existing }).forEach { lockCreationOfTagBucket(projectId, it) }
-  }
-
-  private fun lockCreationOfTagBucket(
-    projectId: Long,
-    bucket: Int,
-  ) {
-    val lockKey = "tag-creation-$projectId-$bucket"
-    val creatingTag =
-      entityManager
-        .createNativeQuery("select pg_try_advisory_xact_lock(hashtextextended(:lockKey, 0))")
-        .setParameter("lockKey", lockKey)
-        .singleResult as Boolean
-    if (creatingTag) return
-    entityManager
-      .createNativeQuery("select pg_advisory_xact_lock_shared(hashtextextended(:lockKey, 0))")
-      .setParameter("lockKey", lockKey)
-      .singleResult
-  }
-
   private fun getFromProject(
     projectId: Long,
     tags: Collection<String>,
@@ -239,9 +211,7 @@ class TagService(
       this.remove(key, it)
     }
 
-    newTags.forEach {
-      tagKey(key, it)
-    }
+    tagKey(key, newTags)
   }
 
   fun getProjectTags(
@@ -447,12 +417,5 @@ class TagService(
 
   companion object {
     private const val COMPLEX_TAG_BATCH_SIZE = 5000
-    private const val TAG_CREATION_LOCK_BUCKETS = 16
-
-    /**
-     * The buckets must be locked in sorted order, otherwise two transactions can deadlock on each other's buckets.
-     */
-    fun tagCreationLockBuckets(tagNames: Collection<String>): List<Int> =
-      tagNames.map { it.hashCode().mod(TAG_CREATION_LOCK_BUCKETS) }.distinct().sorted()
   }
 }
