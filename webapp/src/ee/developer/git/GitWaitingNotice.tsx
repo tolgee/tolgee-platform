@@ -1,32 +1,40 @@
-import { styled } from '@mui/material';
+import { Alert, Button } from '@mui/material';
 import { T } from '@tolgee/react';
-import { Clock } from '@untitled-ui/icons-react';
 
 import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
-import {
-  GitHubLink,
-  StyledHelp,
-} from 'tg.ee.module/developer/git/GitConnectHelp';
 
-const StyledNotice = styled(StyledHelp)`
-  display: flex;
-  align-items: flex-start;
-  gap: ${({ theme }) => theme.spacing(0.75)};
-`;
-
-/** A member asked an owner on GitHub to approve the app. Refreshing is the only way to learn more. */
+/**
+ * A member asked an owner on GitHub to approve the app. Checking again is a trip to GitHub: the
+ * person's token is not kept, so the list cannot be read again without it.
+ */
 export const GitWaitingNotice = () => {
   const gitHub = useGoToGitHub();
   return (
-    <StyledNotice role="status" data-cy="git-connect-waiting">
-      <Clock width={16} height={16} style={{ flex: 'none', marginTop: 1 }} />
-      <span>
-        <T
-          keyName="git_connect_waiting_for_owner"
-          defaultValue="Waiting for an owner on GitHub to approve the app. Its repositories show up here once it is approved. <refresh>Refresh</refresh>"
-          params={{ refresh: <GitHubLink onClick={gitHub.signIn} /> }}
-        />
-      </span>
-    </StyledNotice>
+    <Alert
+      severity="info"
+      role="status"
+      data-cy="git-connect-waiting"
+      sx={{ '& .MuiAlert-action': { alignItems: 'center', paddingTop: 0 } }}
+      action={
+        <Button
+          color="inherit"
+          size="small"
+          onClick={gitHub.signIn}
+          disabled={gitHub.isLoading}
+          sx={{ whiteSpace: 'nowrap' }}
+          data-cy="git-connect-waiting-check"
+        >
+          <T
+            keyName="git_connect_waiting_check_again"
+            defaultValue="Check again"
+          />
+        </Button>
+      }
+    >
+      <T
+        keyName="git_connect_waiting_for_owner"
+        defaultValue="Some repositories are not listed until an owner on GitHub approves the app."
+      />
+    </Alert>
   );
 };
