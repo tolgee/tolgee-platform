@@ -728,7 +728,7 @@ export interface paths {
     post: operations["addGitBranch"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}": {
-    /** The Tolgee branch starts again with the new Git branch, like one that was just added. The pull request to the old Git branch stays as it is. Not for the default branch. */
+    /** With another Git branch the Tolgee branch starts again, like one that was just added, and the pull request to the old Git branch stays as it is. The Git branch of the default branch cannot be changed. A branch that is switched to commits gives up its open pull request. */
     put: operations["changeGitBranch"];
     /** An open pull request stays as it is. The default branch goes only with the repository. */
     delete: operations["disconnectGitBranch"];
@@ -3819,7 +3819,8 @@ export interface components {
         | "git_provider_request_failed"
         | "git_format_not_supported"
         | "git_files_already_connected"
-        | "git_branch_already_connected";
+        | "git_branch_already_connected"
+        | "git_branch_protected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3993,6 +3994,11 @@ export interface components {
       id: number;
     };
     GitBranchMappingModel: {
+      /** @description A branch that is committed to waits for a first push by hand */
+      awaitsFirstCommit: boolean;
+      /** @description The last commit put on a branch that is committed to */
+      commitSha?: string;
+      commitUrl?: string;
       gitBranch: string;
       /** @description Whether translation data changed since the last push */
       hasPendingChanges: boolean;
@@ -4368,7 +4374,8 @@ export interface components {
         | "git_provider_request_failed"
         | "git_format_not_supported"
         | "git_files_already_connected"
-        | "git_branch_already_connected";
+        | "git_branch_already_connected"
+        | "git_branch_protected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -4396,6 +4403,8 @@ export interface components {
        */
       pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
       pullRequestUrl?: string;
+      /** @enum {string} */
+      pushMethod: "PULL_REQUEST" | "COMMIT";
       /**
        * Format: int64
        * @description Id of the Tolgee branch, or null for the project's default branch
@@ -4408,6 +4417,11 @@ export interface components {
       /** @description The Git branch the pull requests of the Tolgee branch go to */
       gitBranch: string;
       /**
+       * @description How the branch is pushed. Without it the method stays as it is, or is a pull request for a new branch. A branch that is switched to commits gives up its open pull request and waits for a first push by hand.
+       * @enum {string}
+       */
+      pushMethod?: "PULL_REQUEST" | "COMMIT";
+      /**
        * Format: int64
        * @description Id of the Tolgee branch to push. The default branch comes with the repository.
        */
@@ -4416,8 +4430,14 @@ export interface components {
     GitBranchMappingSettingsRequest: {
       /** @description The Git branch the pull requests of the Tolgee branch go to */
       gitBranch: string;
+      /**
+       * @description How the branch is pushed. Without it the method stays as it is, or is a pull request for a new branch. A branch that is switched to commits gives up its open pull request and waits for a first push by hand.
+       * @enum {string}
+       */
+      pushMethod?: "PULL_REQUEST" | "COMMIT";
     };
     GitBranchModel: {
+      isProtected: boolean;
       name: string;
     };
     GitDTO: {
@@ -4618,6 +4638,11 @@ export interface components {
        * @enum {string}
        */
       pushKeys: "ALL" | "EXISTING";
+      /**
+       * @description How the branch is pushed. With `COMMIT` the first push waits for a person.
+       * @enum {string}
+       */
+      pushMethod: "PULL_REQUEST" | "COMMIT";
       /**
        * @description When Tolgee pushes changes by itself.
        * @enum {string}
@@ -8809,7 +8834,8 @@ export interface components {
         | "git_provider_request_failed"
         | "git_format_not_supported"
         | "git_files_already_connected"
-        | "git_branch_already_connected";
+        | "git_branch_already_connected"
+        | "git_branch_protected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -21358,7 +21384,7 @@ export interface operations {
       };
     };
   };
-  /** The Tolgee branch starts again with the new Git branch, like one that was just added. The pull request to the old Git branch stays as it is. Not for the default branch. */
+  /** With another Git branch the Tolgee branch starts again, like one that was just added, and the pull request to the old Git branch stays as it is. The Git branch of the default branch cannot be changed. A branch that is switched to commits gives up its open pull request. */
   changeGitBranch: {
     parameters: {
       path: {

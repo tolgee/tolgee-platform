@@ -116,6 +116,27 @@ export class E2GitConnectDialog {
     return this;
   }
 
+  pickPushMethod(method: 'PULL_REQUEST' | 'COMMIT') {
+    gcy('git-push-method-select').click();
+    gcyAdvanced({ value: 'git-push-method-item', method }).click();
+    return this;
+  }
+
+  shouldHavePushMethod(method: 'PULL_REQUEST' | 'COMMIT') {
+    gcyAdvanced({ value: 'git-push-method-select', method }).should('exist');
+    return this;
+  }
+
+  shouldWarnAboutProtectedBranch() {
+    gcy('git-push-method-warning').should('be.visible');
+    return this;
+  }
+
+  shouldNotWarnAboutProtectedBranch() {
+    gcy('git-push-method-warning').should('not.exist');
+    return this;
+  }
+
   selectSchedule(schedule: 'QUIET' | 'HOURLY' | 'DAILY' | 'MANUAL') {
     gcy('git-connect-schedule-select').click();
     gcyAdvanced({ value: 'git-connect-schedule-item', schedule }).click();

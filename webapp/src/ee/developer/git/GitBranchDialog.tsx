@@ -23,6 +23,11 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
+  confirmPushMethod,
+  GitPushMethod,
+  GitPushMethodField,
+} from 'tg.ee.module/developer/git/GitPushMethodField';
+import {
   GitBranchArrow,
   GitTolgeeBranchChip,
 } from 'tg.ee.module/developer/git/GitTolgeeBranch';
@@ -51,6 +56,9 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
       : undefined
   );
   const [gitBranch, setGitBranch] = useState(branch?.gitBranch ?? '');
+  const [pushMethod, setPushMethod] = useState<GitPushMethod>(
+    branch?.pushMethod ?? 'PULL_REQUEST'
+  );
   const picked = useRef(Boolean(branch));
 
   const branchesLoadable = useApiQuery({
@@ -85,15 +93,23 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
     invalidatePrefix: LIST_URL,
   });
 
+  const isProtected =
+    branchesLoadable.data?.find((b) => b.name === gitBranch)?.isProtected ??
+    false;
+
   function submit() {
     const path = { projectId: project.id, connectionId: connection.id };
     if (branch) {
-      changeMutation.mutate(
-        {
-          path: { ...path, branchMappingId: branch.id },
-          content: { 'application/json': { gitBranch } },
-        },
-        { onSuccess: onClose }
+      // With another Git branch the row starts again, and its pull request stays as it is.
+      const kept = branch.gitBranch === gitBranch ? branch : undefined;
+      confirmPushMethod(kept, pushMethod, () =>
+        changeMutation.mutate(
+          {
+            path: { ...path, branchMappingId: branch.id },
+            content: { 'application/json': { gitBranch, pushMethod } },
+          },
+          { onSuccess: onClose }
+        )
       );
       return;
     }
@@ -101,7 +117,11 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
       {
         path,
         content: {
-          'application/json': { tolgeeBranchId: tolgeeBranch!.id, gitBranch },
+          'application/json': {
+            tolgeeBranchId: tolgeeBranch!.id,
+            gitBranch,
+            pushMethod,
+          },
         },
       },
       {
@@ -195,6 +215,14 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
             )}
           </Typography>
         )}
+        <Box display="grid" mt={2.5}>
+          <GitPushMethodField
+            value={pushMethod}
+            onChange={setPushMethod}
+            gitBranch={gitBranch}
+            isProtected={isProtected}
+          />
+        </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} data-cy="git-branch-dialog-cancel">
