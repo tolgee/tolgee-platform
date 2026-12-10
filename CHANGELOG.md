@@ -1,3 +1,10 @@
+## [3.256.4](https://github.com/tolgee/tolgee-platform/compare/v3.256.3...v3.256.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* tag creation race on concurrent key creation ([#3942](https://github.com/tolgee/tolgee-platform/issues/3942)) ([32cfea0](https://github.com/tolgee/tolgee-platform/commit/32cfea0c5dae2a6ca81802b984d5c882d7f9321b)), closes [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3943](https://github.com/tolgee/tolgee-platform/issues/3943)
+
 ## [3.256.3](https://github.com/tolgee/tolgee-platform/compare/v3.256.2...v3.256.3) (2026-12-10)
 
 
