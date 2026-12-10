@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.constants.Message
 import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushMethod
 import org.springframework.hateoas.RepresentationModel
 import java.io.Serializable
 
@@ -15,6 +16,13 @@ class GitBranchMappingModel(
   @Schema(description = "Id of the Tolgee branch, or null for the project's default branch")
   val tolgeeBranchId: Long?,
   val gitBranch: String,
+  val pushMethod: GitPushMethod,
+  @Schema(description = "A branch that is committed to waits for a first push by hand")
+  @get:JsonProperty("awaitsFirstCommit")
+  val awaitsFirstCommit: Boolean,
+  @Schema(description = "The last commit put on a branch that is committed to")
+  val commitSha: String?,
+  val commitUrl: String?,
   @Schema(description = "Time of the last successful push")
   val lastPushedAt: Long?,
   val pullRequestNumber: Int?,

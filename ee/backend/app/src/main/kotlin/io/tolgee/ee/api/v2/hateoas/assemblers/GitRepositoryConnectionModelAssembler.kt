@@ -5,6 +5,7 @@ import io.tolgee.ee.service.gitIntegration.GitTranslationFilesService
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport
 import org.springframework.stereotype.Component
@@ -43,6 +44,10 @@ class GitRepositoryConnectionModelAssembler(
       tolgeeBranchName = entity.branch?.name,
       tolgeeBranchId = entity.branch?.id,
       gitBranch = entity.gitBranch,
+      pushMethod = entity.pushMethod,
+      awaitsFirstCommit = entity.awaitsFirstCommit,
+      commitSha = commitOf(entity),
+      commitUrl = commitOf(entity)?.let { "$GITHUB/${entity.connection.repositoryFullName}/commit/$it" },
       lastPushedAt = entity.lastPushedAt?.time,
       pullRequestNumber = entity.pullRequestNumber,
       pullRequestUrl = entity.pullRequestUrl,
@@ -54,5 +59,12 @@ class GitRepositoryConnectionModelAssembler(
       nextPushAt = entity.nextPushAt?.time,
       hasPendingChanges = entity.pendingSince != null,
     )
+  }
+
+  private fun commitOf(entity: GitBranchMapping) =
+    entity.pushedCommitSha.takeIf { entity.pushMethod == GitPushMethod.COMMIT }
+
+  companion object {
+    private const val GITHUB = "https://github.com"
   }
 }
