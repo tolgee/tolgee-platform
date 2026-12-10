@@ -122,8 +122,10 @@ describe('Git integration', () => {
     view
       .openConnectAnotherDialog()
       .selectRepository('tolgee/web')
+      .shouldNotHaveFormatHelp()
       .typePath('app/src/main/res/values/strings.xml')
       .shouldHaveFormat('android_xml')
+      .shouldHaveFormatHelp()
       .shouldHavePathStatus('NEW')
       .typePath('shared/composeResources/values/strings.xml')
       .shouldHaveFormat('android_xml')
