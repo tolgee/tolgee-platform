@@ -9,6 +9,7 @@ import { KeysFilterField } from 'tg.component/KeysFilterField';
 import { LanguagesFilterField } from 'tg.component/LanguagesFilterField';
 import { components } from 'tg.service/apiSchema.generated';
 import { StateSelector } from 'tg.views/projects/export/components/StateSelector';
+import { useGitProvider } from 'tg.ee.module/developer/git/gitConnect';
 
 const StyledHeader = styled('div')`
   display: flex;
@@ -47,6 +48,7 @@ type Props = {
 /** Uses the export form's field `states`, `languages` as tags, and `tagsIn` and `tagsNotIn` for the keys filter. */
 export const GitAdvancedSettings = ({ languages }: Props) => {
   const { t } = useTranslate();
+  const provider = useGitProvider();
   const { values, setFieldValue } = useFormikContext<{
     languages: string[];
     tagsIn: string[];
@@ -106,7 +108,11 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
           </StyledLabelledField>
           <TextField
             name="commitMessage"
-            label={t('git_connect_commit_message', 'Commit message/PR title')}
+            label={t(
+              'git_connect_commit_message',
+              'Commit message/{provider, select, GITLAB {MR} other {PR}} title',
+              { provider }
+            )}
             minHeight={false}
             data-cy="git-connect-commit-message"
           />

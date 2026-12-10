@@ -33,7 +33,12 @@ import { useBranchesService } from 'tg.views/projects/translations/context/servi
 
 import { GitBranchChip } from './GitBranchChip';
 import { GitBranchDialog } from './GitBranchDialog';
-import { useGoToGitHub } from './gitConnect';
+import {
+  GitProviderContext,
+  GitProviderType,
+  useGoToGitHub,
+} from './gitConnect';
+import { GitLabTokenDialog } from './GitLabTokenStep';
 import { GitProviderIcon } from './GitProviderIcon';
 import { GitConnectDialog } from './GitConnectDialog';
 import { useDisconnect, useDisconnectBranch } from './gitDisconnect';
@@ -115,86 +120,88 @@ export const GitRepositoryCard = ({
     );
 
   return (
-    <StyledCard
-      data-cy="git-repository-card"
-      data-cy-name={data.repositoryFullName}
-    >
-      <StyledHeader>
-        <GitProviderIcon provider={data.provider} width={20} height={20} />
-        <Typography fontWeight={700} noWrap>
-          {data.repositoryFullName}
-        </Typography>
-        <GitScheduleBadge schedule={data.pushSchedule} />
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          noWrap
-          flexGrow={1}
-          textAlign="right"
-        >
-          {format?.name ?? data.format}
-        </Typography>
-        {canEdit && (
-          <Button
-            size="small"
-            sx={{ minWidth: 0 }}
-            onClick={() => setEditOpen(true)}
-            data-cy="git-edit-button"
+    <GitProviderContext.Provider value={data.provider}>
+      <StyledCard
+        data-cy="git-repository-card"
+        data-cy-name={data.repositoryFullName}
+      >
+        <StyledHeader>
+          <GitProviderIcon provider={data.provider} width={20} height={20} />
+          <Typography fontWeight={700} noWrap>
+            {data.repositoryFullName}
+          </Typography>
+          <GitScheduleBadge schedule={data.pushSchedule} />
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            noWrap
+            flexGrow={1}
+            textAlign="right"
           >
-            <T keyName="git_edit_button" defaultValue="Edit" />
-          </Button>
+            {format?.name ?? data.format}
+          </Typography>
+          {canEdit && (
+            <Button
+              size="small"
+              sx={{ minWidth: 0 }}
+              onClick={() => setEditOpen(true)}
+              data-cy="git-edit-button"
+            >
+              <T keyName="git_edit_button" defaultValue="Edit" />
+            </Button>
+          )}
+          {canManage && !canEdit && (
+            <Button
+              size="small"
+              onClick={disconnect}
+              data-cy="git-disconnect-button"
+            >
+              <T keyName="git_disconnect_button" defaultValue="Disconnect" />
+            </Button>
+          )}
+        </StyledHeader>
+        {editOpen && (
+          <GitConnectDialog
+            connection={data}
+            onClose={() => setEditOpen(false)}
+          />
         )}
-        {canManage && !canEdit && (
-          <Button
-            size="small"
-            onClick={disconnect}
-            data-cy="git-disconnect-button"
-          >
-            <T keyName="git_disconnect_button" defaultValue="Disconnect" />
-          </Button>
+        {data.branches.map((branch) => (
+          <BranchRow
+            key={branch.id}
+            connection={data}
+            branch={branch}
+            canPush={canPush}
+            canManage={canManage}
+            checking={checking && isOpenState(branch.pullRequestState)}
+            tolgeeBranch={
+              branch.tolgeeBranchName ??
+              (branching ? tolgeeBranches.default?.name : undefined)
+            }
+            withMenu={canManageBranches}
+          />
+        ))}
+        {canAddBranch && (
+          <StyledFooter>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setAddBranchOpen(true)}
+              startIcon={<Plus width={16} height={16} />}
+              data-cy="git-add-branch-button"
+            >
+              <T keyName="git_branch_add_button" defaultValue="Add branch" />
+            </Button>
+          </StyledFooter>
         )}
-      </StyledHeader>
-      {editOpen && (
-        <GitConnectDialog
-          connection={data}
-          onClose={() => setEditOpen(false)}
-        />
-      )}
-      {data.branches.map((branch) => (
-        <BranchRow
-          key={branch.id}
-          connection={data}
-          branch={branch}
-          canPush={canPush}
-          canManage={canManage}
-          checking={checking && isOpenState(branch.pullRequestState)}
-          tolgeeBranch={
-            branch.tolgeeBranchName ??
-            (branching ? tolgeeBranches.default?.name : undefined)
-          }
-          withMenu={canManageBranches}
-        />
-      ))}
-      {canAddBranch && (
-        <StyledFooter>
-          <Button
-            size="small"
-            color="inherit"
-            onClick={() => setAddBranchOpen(true)}
-            startIcon={<Plus width={16} height={16} />}
-            data-cy="git-add-branch-button"
-          >
-            <T keyName="git_branch_add_button" defaultValue="Add branch" />
-          </Button>
-        </StyledFooter>
-      )}
-      {addBranchOpen && (
-        <GitBranchDialog
-          connection={data}
-          onClose={() => setAddBranchOpen(false)}
-        />
-      )}
-    </StyledCard>
+        {addBranchOpen && (
+          <GitBranchDialog
+            connection={data}
+            onClose={() => setAddBranchOpen(false)}
+          />
+        )}
+      </StyledCard>
+    </GitProviderContext.Provider>
   );
 };
 
@@ -231,7 +238,9 @@ const BranchRow = ({
     status === 'pull-request' ||
     (isHeld && !branch.hasPendingChanges)
   );
-  const pushLabel = pushLabelOf(status, branch, t);
+  const provider = connection.provider;
+  const [changeTokenOpen, setChangeTokenOpen] = useState(false);
+  const pushLabel = pushLabelOf(status, branch, provider, t);
 
   const pushMutation = useApiMutation({
     url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push',
@@ -257,14 +266,16 @@ const BranchRow = ({
             return;
           }
           if (wasHeld(result, confirmed)) return;
-          messaging.success(<PushResult before={branch} after={result} />);
+          messaging.success(
+            <PushResult before={branch} after={result} provider={provider} />
+          );
         },
       }
     );
   }
 
   function handlePush() {
-    const held = heldPushOf(status, branch);
+    const held = heldPushOf(status, branch, provider);
     if (!held) {
       push();
       return;
@@ -296,7 +307,24 @@ const BranchRow = ({
         </Box>
         <GitBranchNote status={status} branch={branch} />
       </Box>
-      {status === 'failing-access' && canManage && (
+      {status === 'failing-access' && canManage && connection.accessToken && (
+        <Button
+          size="small"
+          color="primary"
+          onClick={() => setChangeTokenOpen(true)}
+          data-cy="git-change-token-button"
+        >
+          {t('git_change_token_button', 'Change token')}
+        </Button>
+      )}
+      {changeTokenOpen && (
+        <GitLabTokenDialog
+          changedTokenId={connection.accessToken?.id}
+          onClose={() => setChangeTokenOpen(false)}
+          onDone={() => setChangeTokenOpen(false)}
+        />
+      )}
+      {status === 'failing-access' && canManage && !connection.accessToken && (
         <LoadingButton
           size="small"
           color="primary"
@@ -409,8 +437,13 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
   );
 };
 
-function heldPushOf(status: StatusKind, branch: BranchModel) {
+function heldPushOf(
+  status: StatusKind,
+  branch: BranchModel,
+  provider: GitProviderType
+) {
   const params = {
+    provider,
     number: String(branch.pullRequestNumber),
     link: <PullRequestTextLink href={branch.pullRequestUrl} />,
   };
@@ -420,13 +453,14 @@ function heldPushOf(status: StatusKind, branch: BranchModel) {
       title: (
         <T
           keyName="git_update_approved_dialog_title"
-          defaultValue="Update approved pull request"
+          defaultValue="Update approved {provider, select, GITLAB {merge request} other {pull request}}"
+          params={{ provider }}
         />
       ),
       message: (
         <T
           keyName="git_update_approved_dialog_message"
-          defaultValue="PR <link>#{number}</link> is approved. Updating it may dismiss the approval and runs CI again."
+          defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is approved. Updating it may dismiss the approval and runs CI again."
           params={params}
         />
       ),
@@ -444,7 +478,7 @@ function heldPushOf(status: StatusKind, branch: BranchModel) {
       message: (
         <T
           keyName="git_resume_updates_dialog_message"
-          defaultValue="Commits that other people added to PR <link>#{number}</link> will be replaced."
+          defaultValue="Commits that other people added to {provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} will be replaced."
           params={params}
         />
       ),
@@ -456,11 +490,14 @@ function heldPushOf(status: StatusKind, branch: BranchModel) {
 const PushResult = ({
   before,
   after,
+  provider,
 }: {
   before: BranchModel;
   after: BranchModel;
+  provider: GitProviderType;
 }) => {
   const number = after.pullRequestNumber;
+  const params = { provider, number: String(number) };
   if (!number || !isOpenState(after.pullRequestState)) {
     return <T keyName="git_status_up_to_date" defaultValue="Up to date" />;
   }
@@ -468,8 +505,8 @@ const PushResult = ({
     return (
       <T
         keyName="git_push_pull_request_opened"
-        defaultValue="Pull request #{number} opened"
-        params={{ number: String(number) }}
+        defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} opened"
+        params={params}
       />
     );
   }
@@ -477,16 +514,16 @@ const PushResult = ({
     return (
       <T
         keyName="git_push_pull_request_up_to_date"
-        defaultValue="Pull request #{number} is up to date"
-        params={{ number: String(number) }}
+        defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} is up to date"
+        params={params}
       />
     );
   }
   return (
     <T
       keyName="git_push_pull_request_updated"
-      defaultValue="Pull request #{number} updated"
-      params={{ number: String(number) }}
+      defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} updated"
+      params={params}
     />
   );
 };
@@ -494,13 +531,20 @@ const PushResult = ({
 function pushLabelOf(
   status: StatusKind,
   branch: BranchModel,
+  provider: GitProviderType,
   t: ReturnType<typeof useTranslate>['t']
 ) {
   if (status === 'paused') {
     return t('git_resume_updates_button', 'Resume updates');
   }
   if (isOpenState(branch.pullRequestState)) {
-    return t('git_update_pull_request_button', 'Update PR');
+    return t(
+      'git_update_pull_request_button',
+      'Update {provider, select, GITLAB {MR} other {PR}}',
+      {
+        provider,
+      }
+    );
   }
   return t('git_push_button', 'Push now');
 }
