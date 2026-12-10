@@ -101,6 +101,15 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `reads a file that starts with a UTF-16 byte order mark`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/en.lproj/Localizable.strings", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("\"a\" = \"Položky\";".toByteArray(Charsets.UTF_16), MediaType.APPLICATION_OCTET_STREAM))
+
+    assertThat(provider.getFile(repo, "en.lproj/Localizable.strings", "abc")).isEqualTo("\"a\" = \"Položky\";")
+  }
+
+  @Test
   fun `refuses a file that is not UTF-8`() {
     expectInstallationToken()
     expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/cs.json", mapOf("ref" to "abc"))

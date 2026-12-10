@@ -322,6 +322,13 @@ class GitIntegrationTestData : BaseTestData() {
     connection.self.fileStructureTemplate = "app/src/main/res/values-{androidLanguageTag}/strings.xml"
   }
 
+  /** The [connection] writes Apple `.strings` and `.stringsdict` files. */
+  fun setAppleStrings() {
+    connection.self.format = ExportFormat.APPLE_STRINGS_STRINGSDICT
+    connection.self.structureDelimiter = null
+    connection.self.fileStructureTemplate = "ios/{languageTag}.lproj/Localizable.{extension}"
+  }
+
   fun setLanguages(vararg tags: String) {
     connection.self.languages = tags.toSet()
   }

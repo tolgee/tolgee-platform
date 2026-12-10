@@ -136,6 +136,25 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `finds Apple strings files, and a stringsdict path stands for the same pair`() {
+    saveTestData()
+    seed("App/en.lproj/Localizable.strings" to "", "App/cs.lproj/Localizable.strings" to "")
+
+    get("translation-files").andIsOk.andAssertThatJson {
+      node("places").isArray.hasSize(1)
+      node("places[0].path").isEqualTo("App/en.lproj/Localizable.strings")
+      node("places[0].format").isEqualTo("APPLE_STRINGS_STRINGSDICT")
+      node("places[0].foundFiles").isEqualTo(2)
+    }
+    check("App/en.lproj/Localizable.stringsdict", format = "APPLE_STRINGS_STRINGSDICT")
+      .andIsOk
+      .andAssertThatJson {
+        node("status").isEqualTo("FOUND")
+        node("foundFiles").isEqualTo(2)
+      }
+  }
+
+  @Test
   fun `finds nothing in a repository without translation files`() {
     saveTestData()
     seed("README.md" to "readme", "package.json" to "{}")
