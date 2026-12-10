@@ -2,6 +2,7 @@ package io.tolgee.ee.service.gitIntegration
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import io.tolgee.constants.Message
+import io.tolgee.ee.component.gitIntegration.GitFileFormats
 import io.tolgee.ee.component.gitIntegration.GitFilesCount
 import io.tolgee.ee.component.gitIntegration.GitFilesProject
 import io.tolgee.ee.component.gitIntegration.GitFormatGuess
@@ -88,11 +89,12 @@ class GitTranslationFilesService(
     val source =
       source(projectId, repositoryId, branch) ?: return GitFoundPlaces(emptyList(), defaultPath, listed = false)
     val places =
-      GitTranslationFilesFinder.findPlaces(source.list.files, project, EXTENSION).map { place ->
+      GitTranslationFilesFinder.findPlaces(source.list.files, project, GitFileFormats.extensions).map { place ->
+        val extension = GitTranslationFilesFinder.extensionOf(place.examplePath)
         GitFoundPlace(
           examplePath = place.examplePath,
           format = source.format(place.examplePath),
-          count = GitTranslationFilesFinder.count(place.template, source.list.files, project, EXTENSION),
+          count = GitTranslationFilesFinder.count(place.template, source.list.files, project, extension),
         )
       }
     return GitFoundPlaces(places, defaultPath, listed = true)
@@ -127,13 +129,12 @@ class GitTranslationFilesService(
     path: String,
   ): List<GitPathSuggestion> {
     val source = source(projectId, repositoryId, branch) ?: return emptyList()
-    return GitTranslationFilesFinder.suggest(
-      path,
-      source.list.files,
-      source.list.folders,
-      projectFacts(projectId),
-      EXTENSION,
-    )
+    val project = projectFacts(projectId)
+    return GitFileFormats.extensions
+      .flatMap { GitTranslationFilesFinder.suggest(path, source.list.files, source.list.folders, project, it) }
+      .distinctBy { it.path }
+      .sortedBy { it.folder }
+      .take(GitTranslationFilesFinder.MAX_SUGGESTIONS)
   }
 
   /** The pattern a connection stores for the path a person entered. */
@@ -207,7 +208,10 @@ class GitTranslationFilesService(
         .flatMap { path -> path.split('/').dropLast(1).runningReduce { folder, name -> "$folder/$name" } }
         .distinct()
     return FileList(
-      files = listed.paths.filter { it.endsWith(".$EXTENSION") && !it.isPackageFile() },
+      files =
+        listed.paths.filter {
+          GitTranslationFilesFinder.extensionOf(it) in GitFileFormats.extensions && !it.isPackageFile()
+        },
       packageFiles = listed.paths.filter { it.isPackageFile() },
       folders = folders,
       complete = true,
@@ -218,6 +222,7 @@ class GitTranslationFilesService(
 
   /** A guess that could not be made is not kept, so the next question asks the provider again. */
   private fun Source.format(path: String): GitFormatGuess {
+    GitFileFormats.byExtension(path)?.let { return GitFormatGuess(it, structureDelimiter = null) }
     try {
       return formats.get(Triple(repositoryId, commit, path)) {
         GitFormatGuesser.guess(gitProvider.getFile(repo, path, commit), nearestPackageFile(path))
