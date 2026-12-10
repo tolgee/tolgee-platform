@@ -723,6 +723,16 @@ export interface paths {
     put: operations["updateGitRepositoryConnection"];
     delete: operations["disconnectGitRepository"];
   };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}/branches": {
+    /** The branch gets a pull request of its own. The default branch comes with the repository. */
+    post: operations["addGitBranch"];
+  };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}": {
+    /** The Tolgee branch starts again with the new Git branch, like one that was just added. The pull request to the old Git branch stays as it is. Not for the default branch. */
+    put: operations["changeGitBranch"];
+    /** An open pull request stays as it is. The default branch goes only with the repository. */
+    delete: operations["disconnectGitBranch"];
+  };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/preview": {
     /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
     get: operations["previewGitPush"];
@@ -3808,7 +3818,8 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_files_already_connected";
+        | "git_files_already_connected"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4356,7 +4367,8 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_files_already_connected";
+        | "git_files_already_connected"
+        | "git_branch_already_connected";
       /** @description A detail of the failure, for example the path of the file or the provider's message */
       lastErrorDetail?: string;
       /**
@@ -4384,8 +4396,26 @@ export interface components {
        */
       pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
       pullRequestUrl?: string;
+      /**
+       * Format: int64
+       * @description Id of the Tolgee branch, or null for the project's default branch
+       */
+      tolgeeBranchId?: number;
       /** @description Name of the Tolgee branch, or null for the project's default branch */
       tolgeeBranchName?: string;
+    };
+    GitBranchMappingRequest: {
+      /** @description The Git branch the pull requests of the Tolgee branch go to */
+      gitBranch: string;
+      /**
+       * Format: int64
+       * @description Id of the Tolgee branch to push. The default branch comes with the repository.
+       */
+      tolgeeBranchId: number;
+    };
+    GitBranchMappingSettingsRequest: {
+      /** @description The Git branch the pull requests of the Tolgee branch go to */
+      gitBranch: string;
     };
     GitBranchModel: {
       name: string;
@@ -8778,7 +8808,8 @@ export interface components {
         | "git_branch_not_found"
         | "git_provider_request_failed"
         | "git_format_not_supported"
-        | "git_files_already_connected";
+        | "git_files_already_connected"
+        | "git_branch_already_connected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -21233,6 +21264,161 @@ export interface operations {
     parameters: {
       path: {
         connectionId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** The branch gets a pull request of its own. The default branch comes with the repository. */
+  addGitBranch: {
+    parameters: {
+      path: {
+        connectionId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitBranchMappingModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitBranchMappingRequest"];
+      };
+    };
+  };
+  /** The Tolgee branch starts again with the new Git branch, like one that was just added. The pull request to the old Git branch stays as it is. Not for the default branch. */
+  changeGitBranch: {
+    parameters: {
+      path: {
+        connectionId: number;
+        branchMappingId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitBranchMappingModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitBranchMappingSettingsRequest"];
+      };
+    };
+  };
+  /** An open pull request stays as it is. The default branch goes only with the repository. */
+  disconnectGitBranch: {
+    parameters: {
+      path: {
+        connectionId: number;
+        branchMappingId: number;
         projectId: number;
       };
     };

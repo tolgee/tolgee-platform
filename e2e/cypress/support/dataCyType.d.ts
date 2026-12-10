@@ -452,6 +452,15 @@ declare namespace DataCy {
         "generate-pat-dialog-content": true;
         "generate-pat-dialog-description-input": true;
         "generate-pat-dialog-title": true;
+        "git-add-branch-button": true;
+        "git-branch-dialog": true;
+        "git-branch-dialog-cancel": true;
+        "git-branch-dialog-git-branch": true;
+        "git-branch-dialog-git-branch-item": true;
+        "git-branch-dialog-submit": true;
+        "git-branch-menu-button": true;
+        "git-branch-menu-configure": true;
+        "git-branch-menu-disconnect": true;
         "git-branch-row": true;
         "git-branch-status": true;
         "git-connect-advanced-toggle": true;
@@ -510,6 +519,7 @@ declare namespace DataCy {
         "git-repository-card": true;
         "git-schedule-badge": true;
         "git-subtitle": true;
+        "git-tolgee-branch": true;
         "global-base-view-content": true;
         "global-base-view-title": true;
         "global-confirmation-cancel": true;
