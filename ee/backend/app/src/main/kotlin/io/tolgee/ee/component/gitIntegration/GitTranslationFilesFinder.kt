@@ -68,6 +68,11 @@ object GitTranslationFilesFinder {
   private val NAMESPACE_FILE = "$NAMESPACE.${ExportFilePathPlaceholder.EXTENSION.placeholder}"
   private val LANGUAGE_PLACEHOLDERS =
     listOf(LANGUAGE_TAG, SNAKE_LANGUAGE_TAG, ExportFilePathPlaceholder.ANDROID_LANGUAGE_TAG.placeholder)
+  private const val ANDROID_EXTENSION = "xml"
+  private const val ANDROID_BASE_FOLDER = "values"
+  private val ANDROID_FOLDER = "$ANDROID_BASE_FOLDER-${ExportFilePathPlaceholder.ANDROID_LANGUAGE_TAG.placeholder}"
+  private val ANDROID_LANGUAGE_FOLDER = Regex("$ANDROID_BASE_FOLDER-([a-z]{2,3})(?:-r([A-Z]{2}))?")
+  private const val ANDROID_FILE_START = "strings"
   private val LANGUAGE_SHAPE = Regex("[a-zA-Z]{2}([-_][a-zA-Z]{4})?([-_]([a-zA-Z]{2}|\\d{3}))?")
   private val ISO_LANGUAGES = Locale.getISOLanguages().toSet()
   private val SEPARATORS = Regex("(?<=[-_.])|(?=[-_.])")
@@ -116,7 +121,7 @@ object GitTranslationFilesFinder {
   ): List<GitFilesPlace> {
     val readings =
       files
-        .filter { extensionOf(it) in extensions && !isLeftOut(it) }
+        .filter { extensionOf(it) in extensions && !isLeftOut(it) && isOffered(it) }
         .map { it to read(it, project, extensionOf(it)) }
         .filter { (_, reading) -> reading.template != null && reading.language != null }
     val existing = files.toSet()
@@ -171,13 +176,57 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
     extension: String,
   ): Map<String, String> {
-    val provider = ExportFilePathProvider(template, extension)
-    val namespaces = project.namespaces.takeIf { NAMESPACE in template } ?: listOf("")
-    return namespaces
+    return namespacesOf(template, project)
       .flatMap { namespace ->
-        val baseFile = provider.getFilePath(namespace, project.baseLanguageTag)
-        project.languageTags.map { provider.getFilePath(namespace, it) to baseFile }
+        val baseFile = pathFor(template, extension, namespace, project.baseLanguageTag, project)
+        project.languageTags.map { pathFor(template, extension, namespace, it, project) to baseFile }
       }.toMap()
+  }
+
+  /**
+   * The files the export names differently from the repository, with their path in the repository.
+   * Android keeps the base language in `values`, and the export writes it to `values-en`.
+   */
+  fun renamedFiles(
+    template: String,
+    project: GitFilesProject,
+    extension: String,
+  ): Map<String, String> {
+    val provider = ExportFilePathProvider(template, extension)
+    return namespacesOf(template, project)
+      .associate { namespace ->
+        provider.getFilePath(namespace, project.baseLanguageTag) to
+          pathFor(template, extension, namespace, project.baseLanguageTag, project)
+      }.filter { (exported, written) -> exported != written }
+  }
+
+  /** True for a file that can hold translations at all, so the list of a repository stays short. */
+  fun isTranslationFile(path: String): Boolean {
+    if (extensionOf(path) != ANDROID_EXTENSION) return true
+    val folder = path.substringBeforeLast('/', "").substringAfterLast('/')
+    return folder == ANDROID_BASE_FOLDER || ANDROID_LANGUAGE_FOLDER.matches(folder)
+  }
+
+  private fun isOffered(path: String): Boolean {
+    return extensionOf(path) != ANDROID_EXTENSION || path.substringAfterLast('/').startsWith(ANDROID_FILE_START)
+  }
+
+  private fun namespacesOf(
+    template: String,
+    project: GitFilesProject,
+  ) = project.namespaces.takeIf { NAMESPACE in template } ?: listOf("")
+
+  private fun pathFor(
+    template: String,
+    extension: String,
+    namespace: String,
+    languageTag: String,
+    project: GitFilesProject,
+  ): String {
+    val ofLanguage =
+      template.takeIf { languageTag != project.baseLanguageTag }
+        ?: template.replace("$ANDROID_FOLDER/", "$ANDROID_BASE_FOLDER/")
+    return ExportFilePathProvider(ofLanguage, extension).getFilePath(namespace, languageTag)
   }
 
   /**
@@ -228,7 +277,7 @@ object GitTranslationFilesFinder {
     val here =
       files.filter { file ->
         val rest = file.removePrefix(folder).split('/')
-        val isHere = rest.size == 1 || (rest.size == 2 && languageOf(rest[0], project) != null)
+        val isHere = rest.size == 1 || (rest.size == 2 && isLanguageFolder(rest[0], project, extension))
         file.startsWith(folder) && isHere && file.endsWith(".$extension") && rest[0].lowercase().startsWith(start)
       }
     return here
@@ -291,10 +340,42 @@ object GitTranslationFilesFinder {
   ): GitPathReading {
     val name = segments.last()
     val above = segments.dropLast(1).joinToString("") { "$it/" }
+    if (extension == ANDROID_EXTENSION) return androidFolder(above, name, project)
     if (!isOfProject(name, project)) return withoutLanguage(above + name, project, extension)
     val language = above + placeholderOf(name)
     if (project.needsNamespace) return GitPathReading("$language/$NAMESPACE_FILE", null, normalize(name))
     return GitPathReading("$language.$extension", null, normalize(name))
+  }
+
+  /** A typed folder of Android resources: `res`, or one of its `values` folders. */
+  private fun androidFolder(
+    above: String,
+    name: String,
+    project: GitFilesProject,
+  ): GitPathReading {
+    val resources = above.takeIf { androidLanguageOf(name, project) != null } ?: "$above$name/"
+    if (project.needsNamespace) return GitPathReading("$resources$ANDROID_FOLDER/$NAMESPACE_FILE", null)
+    return GitPathReading("$resources$ANDROID_FOLDER/$ANDROID_FILE_START.$ANDROID_EXTENSION", null)
+  }
+
+  private fun isLanguageFolder(
+    name: String,
+    project: GitFilesProject,
+    extension: String,
+  ): Boolean {
+    if (extension == ANDROID_EXTENSION && androidLanguageOf(name, project) != null) return true
+    return languageOf(name, project) != null
+  }
+
+  /** The language of a `values` folder, as a tag: `values` is the base language, `values-pt-rBR` is `pt-BR`. */
+  private fun androidLanguageOf(
+    folder: String,
+    project: GitFilesProject,
+  ): String? {
+    if (folder == ANDROID_BASE_FOLDER) return project.baseLanguageTag
+    val (language, region) = ANDROID_LANGUAGE_FOLDER.matchEntire(folder)?.destructured ?: return null
+    val tag = language + region.takeIf { it.isNotEmpty() }?.let { "-$it" }.orEmpty()
+    return tag.takeIf { languageOf(it, project) != null }
   }
 
   private fun withoutLanguage(
@@ -352,7 +433,16 @@ object GitTranslationFilesFinder {
     pieces: List<Pieces>,
     project: GitFilesProject,
   ): List<Match> {
-    val all = pieces.flatMapIndexed { segment, segmentPieces -> matchesIn(segment, segmentPieces.parts, project) }
+    val isAndroid = pieces.last().extension == ".$ANDROID_EXTENSION"
+    val all =
+      pieces.flatMapIndexed { segment, segmentPieces ->
+        val folder = segmentPieces.parts.singleOrNull()?.takeIf { isAndroid && segment < pieces.lastIndex }
+        val tag = folder?.let { androidLanguageOf(it, project) }
+        if (folder != null && tag != null) {
+          return@flatMapIndexed listOf(Match(segment, 0..0, folder, normalize(tag), isOfProject(tag, project)))
+        }
+        matchesIn(segment, segmentPieces.parts, project)
+      }
     return all.filter { match -> all.none { it.covers(match) } }
   }
 
@@ -386,6 +476,7 @@ object GitTranslationFilesFinder {
   }
 
   private fun placeholderOf(text: String): String {
+    if (text == ANDROID_BASE_FOLDER || ANDROID_LANGUAGE_FOLDER.matches(text)) return ANDROID_FOLDER
     if ('_' in text) return SNAKE_LANGUAGE_TAG
     return LANGUAGE_TAG
   }
@@ -428,9 +519,10 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
     extension: String,
   ): List<Pair<String, String>> {
-    val provider = ExportFilePathProvider(template, extension)
-    val namespaces = project.namespaces.takeIf { NAMESPACE in template } ?: listOf("")
-    return project.languageTags.flatMap { tag -> namespaces.map { tag to provider.getFilePath(it, tag) } }
+    val namespaces = namespacesOf(template, project)
+    return project.languageTags.flatMap { tag ->
+      namespaces.map { tag to pathFor(template, extension, it, tag, project) }
+    }
   }
 
   private fun baseLanguagePath(
@@ -439,7 +531,7 @@ object GitTranslationFilesFinder {
     extension: String,
   ): String {
     val namespace = project.namespaces.firstOrNull { it.isNotEmpty() && NAMESPACE in template }.orEmpty()
-    return ExportFilePathProvider(template, extension).getFilePath(namespace, project.baseLanguageTag)
+    return pathFor(template, extension, namespace, project.baseLanguageTag, project)
   }
 
   private fun otherNameExample(
