@@ -2,13 +2,17 @@ package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
+import io.tolgee.dtos.request.GitBranchMappingRequest
+import io.tolgee.dtos.request.GitBranchMappingSettingsRequest
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
 import io.tolgee.ee.component.gitIntegration.GitFileFormats
+import io.tolgee.ee.repository.branching.BranchRepository
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.Project
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPushSchedule
@@ -26,6 +30,7 @@ import java.util.Date
 class GitRepositoryConnectionService(
   private val connectionRepository: GitRepositoryConnectionRepository,
   private val branchMappingRepository: GitBranchMappingRepository,
+  private val branchRepository: BranchRepository,
   private val gitHubConnectService: GitHubConnectService,
   private val gitTranslationFilesService: GitTranslationFilesService,
   private val schedulingService: GitPushSchedulingService,
@@ -169,6 +174,91 @@ class GitRepositoryConnectionService(
     val connection = get(projectId, id)
     branchMappingRepository.deleteAll(connection.branches)
     connectionRepository.delete(connection)
+  }
+
+  /** Adds a Tolgee branch to a connected repository. Its first push comes like the one after connecting. */
+  @Transactional
+  fun addBranch(
+    projectId: Long,
+    connectionId: Long,
+    dto: GitBranchMappingRequest,
+  ): GitBranchMapping {
+    lockProject(projectId)
+    val connection = get(projectId, connectionId)
+    val branch =
+      branchRepository.findActiveByProjectIdAndId(projectId, dto.tolgeeBranchId)
+        ?: throw NotFoundException(Message.BRANCH_NOT_FOUND)
+    val isConnected = branch.isDefault || connection.branches.any { it.branch?.id == branch.id }
+    if (isConnected) throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
+    return addMapping(connection, branch, dto.gitBranch)
+  }
+
+  /**
+   * The Tolgee branch starts again with the new Git branch, like one that was just added. The pull
+   * request to the old Git branch stays as it is.
+   */
+  @Transactional
+  fun changeGitBranch(
+    projectId: Long,
+    connectionId: Long,
+    branchMappingId: Long,
+    dto: GitBranchMappingSettingsRequest,
+  ): GitBranchMapping {
+    lockProject(projectId)
+    val mapping = getBranchMapping(projectId, connectionId, branchMappingId)
+    val branch = mapping.branch ?: throw BadRequestException(Message.OPERATION_NOT_PERMITTED)
+    if (mapping.gitBranch == dto.gitBranch) return mapping
+    removeMapping(mapping)
+    return addMapping(mapping.connection, branch, dto.gitBranch)
+  }
+
+  /** The default branch has no Tolgee branch set, and goes only with the repository. */
+  @Transactional
+  fun removeBranch(
+    projectId: Long,
+    connectionId: Long,
+    branchMappingId: Long,
+  ) {
+    lockProject(projectId)
+    val mapping = getBranchMapping(projectId, connectionId, branchMappingId)
+    if (mapping.branch == null) throw BadRequestException(Message.OPERATION_NOT_PERMITTED)
+    removeMapping(mapping)
+  }
+
+  /** Under the project lock, so a row that is being added for the branch is seen. */
+  @Transactional
+  fun removeBranchesOf(
+    projectId: Long,
+    tolgeeBranchId: Long,
+  ) {
+    lockProject(projectId)
+    branchMappingRepository.findAllByBranchId(tolgeeBranchId).forEach { removeMapping(it) }
+  }
+
+  private fun addMapping(
+    connection: GitRepositoryConnection,
+    branch: Branch,
+    gitBranch: String,
+  ): GitBranchMapping {
+    if (connection.branches.any { it.gitBranch == gitBranch }) {
+      throw BadRequestException(Message.GIT_BRANCH_ALREADY_CONNECTED)
+    }
+    val others = ofRepository(connection.project.id, connection.repositoryId).filter { it.id != connection.id }
+    checkNotConnected(others, gitBranch, connection.fileStructureTemplate.orEmpty(), connection.format)
+    val mapping =
+      GitBranchMapping(connection).apply {
+        this.branch = branch
+        this.gitBranch = gitBranch
+        nextPushAt = firstPushAt(connection.pushSchedule)
+      }
+    branchMappingRepository.save(mapping)
+    connection.branches.add(mapping)
+    return mapping
+  }
+
+  private fun removeMapping(mapping: GitBranchMapping) {
+    mapping.connection.branches.remove(mapping)
+    branchMappingRepository.delete(mapping)
   }
 
   private fun firstPushAt(schedule: GitPushSchedule): Date? {
