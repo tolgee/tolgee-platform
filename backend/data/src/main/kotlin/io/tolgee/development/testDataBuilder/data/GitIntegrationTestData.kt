@@ -8,6 +8,7 @@ import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushMethod
@@ -212,6 +213,34 @@ class GitIntegrationTestData : BaseTestData() {
       }
   }
 
+  /** A GitLab access token of the project that no repository uses yet. */
+  fun addGitLabToken() =
+    projectBuilder.addGitAccessToken {
+      provider = GitProvider.GITLAB
+      baseUrl = "https://gitlab.com"
+      token = GITLAB_TOKEN
+      name = "tolgee-bot"
+    }
+
+  /** [connection] is a GitLab repository, reached with a kept access token. */
+  fun setGitLab() {
+    connection.self.provider = GitProvider.GITLAB
+    connection.self.accessToken = addGitLabToken().self
+  }
+
+  /** A GitLab access token that belongs to a project of the other organization. */
+  fun addGitLabTokenOfOtherProject() =
+    root
+      .addProject {
+        name = "Other organization's project"
+        organizationOwner = otherOrganizationUserBuilder.defaultOrganizationBuilder.self
+      }.addGitAccessToken {
+        provider = GitProvider.GITLAB
+        baseUrl = "https://gitlab.com"
+        token = "glpat-other"
+        name = "other-bot"
+      }
+
   /** A project of the other organization that is connected to the same repository as [connection]. */
   lateinit var connectionOfOtherOrganization: GitRepositoryConnectionBuilder
 
@@ -375,6 +404,7 @@ class GitIntegrationTestData : BaseTestData() {
 
   companion object {
     const val PATH_LANGUAGE_TAG = "../package"
+    const val GITLAB_TOKEN = "glpat-stored"
     const val INSTALLATION_ID = 77L
   }
 }

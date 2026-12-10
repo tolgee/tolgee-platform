@@ -8,4 +8,6 @@ class GitAvailableRepositoryModel(
   @Schema(example = "tolgee/tolgee-platform")
   val fullName: String,
   val defaultBranch: String,
+  @Schema(description = "The access token that reaches the repository. Null for a provider that uses none.")
+  val accessTokenId: Long? = null,
 )

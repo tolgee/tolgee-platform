@@ -1,6 +1,7 @@
 package io.tolgee.repository.gitIntegration
 
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitProvider
 import jakarta.persistence.LockModeType
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Pageable
@@ -9,6 +10,11 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.Date
+
+data class GitDueBranch(
+  val organizationId: Long,
+  val provider: GitProvider,
+)
 
 @Repository
 @Lazy
@@ -75,14 +81,17 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
 
   @Query(
     """
-    select m.connection.project.organizationOwner.id from GitBranchMapping m
+    select new io.tolgee.repository.gitIntegration.GitDueBranch(
+      m.connection.project.organizationOwner.id, m.connection.provider
+    )
+    from GitBranchMapping m
     where m.id = :id and m.nextPushAt <= :now and m.connection.project.deletedAt is null
   """,
   )
-  fun findDueOrganizationId(
+  fun findDue(
     id: Long,
     now: Date,
-  ): Long?
+  ): GitDueBranch?
 
   @Query(
     """
@@ -98,12 +107,15 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
 
   @Query(
     """
-    select m.connection.project.organizationOwner.id from GitBranchMapping m
+    select new io.tolgee.repository.gitIntegration.GitDueBranch(
+      m.connection.project.organizationOwner.id, m.connection.provider
+    )
+    from GitBranchMapping m
     where m.id = :id and m.nextCheckAt <= :now and m.connection.project.deletedAt is null
   """,
   )
-  fun findDueCheckOrganizationId(
+  fun findDueCheck(
     id: Long,
     now: Date,
-  ): Long?
+  ): GitDueBranch?
 }
