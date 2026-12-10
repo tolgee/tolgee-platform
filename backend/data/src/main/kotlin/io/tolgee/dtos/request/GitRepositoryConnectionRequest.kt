@@ -3,6 +3,7 @@ package io.tolgee.dtos.request
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.formats.ExportFormat
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
@@ -55,10 +56,15 @@ open class GitRepositoryConnectionSettingsRequest {
 }
 
 class GitRepositoryConnectionRequest : GitRepositoryConnectionSettingsRequest() {
+  var provider: GitProvider = GitProvider.GITHUB
+
+  @Schema(description = "The access token that reaches the repository. Only for providers that use one.")
+  var accessTokenId: Long? = null
+
   @Schema(
     description =
       "Id of the repository at the Git provider. " +
-        "It has to be in the organization's list of available repositories.",
+        "On GitHub it has to be in the organization's list of available repositories.",
   )
   var repositoryId: Long = 0
 
