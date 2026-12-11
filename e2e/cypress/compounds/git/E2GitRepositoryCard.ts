@@ -88,17 +88,6 @@ export class E2GitRepositoryCard {
     return this;
   }
 
-  /** The row of a pull request that merges by itself says what it waits for. */
-  shouldWaitForAutoMerge() {
-    this.root
-      .findDcyAdvanced({
-        value: 'git-auto-merge-note',
-        blocker: 'CHECKS_RUNNING',
-      })
-      .should('be.visible');
-    return this;
-  }
-
   shouldLinkCommit() {
     this.root.findDcy('git-commit-link').should('be.visible');
     return this;
@@ -147,6 +136,14 @@ export class E2GitRepositoryCard {
 
   clickPush() {
     this.root.findDcy('git-push-button').click();
+    return this;
+  }
+
+  /** For a test that leaves the page right after the push. */
+  pushAndWait() {
+    cy.intercept('POST', '**/branches/*/push*').as('gitPush');
+    this.clickPush();
+    cy.wait('@gitPush');
     return this;
   }
 

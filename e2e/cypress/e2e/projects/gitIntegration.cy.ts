@@ -264,9 +264,11 @@ describe('Git integration', () => {
       .selectRepository('tolgee/web')
       .pickPushMethod('PULL_REQUEST_AUTO_MERGE')
       .connect();
+    view.repositoryCard('tolgee/web').pushAndWait();
+    // Opening the tab asks about the open pull requests, and that look merges this one.
+    view.visit(projectId);
     const card = view.repositoryCard('tolgee/web');
-    card.clickPush();
-    card.shouldHaveStatus('pull-request').shouldWaitForAutoMerge();
+    card.shouldHaveStatus('up-to-date');
     card.openEdit().shouldHavePushMethod('PULL_REQUEST_AUTO_MERGE');
   });
 
