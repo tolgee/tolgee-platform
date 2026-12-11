@@ -36,9 +36,9 @@ class ProjectsFacade(
 
   fun createProject(dto: CreateProjectRequest): ProjectWithLanguagesView {
     validator.checkValid(dto)
-    organizationRoleService.checkOrganizationScope(
+    organizationRoleService.checkOrganizationScopes(
       dto.organizationId,
-      Scope.ORGANIZATION_PROJECTS_CREATE,
+      listOf(Scope.ORGANIZATION_PROJECTS_CREATE),
       Message.USER_IS_NOT_OWNER_OR_MAINTAINER_OF_ORGANIZATION,
     )
     val project = projectCreationService.createProject(dto)

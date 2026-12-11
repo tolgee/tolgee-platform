@@ -11,9 +11,9 @@ annotation class RequiresOrganizationScopes(
   val scopes: Array<Scope>,
 )
 
-fun RequiresOrganizationScopes.validScopes(): Array<Scope> {
+fun RequiresOrganizationScopes.scopesOrThrow(declaredOn: String): Array<Scope> {
   check(scopes.isNotEmpty() && scopes.all { it.organizationLevel }) {
-    "`@RequiresOrganizationScopes` needs at least one scope and only organization-level ones"
+    "`@RequiresOrganizationScopes` needs at least one scope and only organization-level ones on $declaredOn"
   }
   return scopes
 }

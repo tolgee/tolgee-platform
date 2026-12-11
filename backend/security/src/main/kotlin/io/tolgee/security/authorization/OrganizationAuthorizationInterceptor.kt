@@ -150,7 +150,7 @@ class OrganizationAuthorizationInterceptor(
           "for URI ${request.requestURI}!",
       )
     }
-    return orgScopes?.validScopes()?.toSet()
+    return orgScopes?.scopesOrThrow("URI ${request.requestURI}")?.toSet()
   }
 
   private fun canBypass(

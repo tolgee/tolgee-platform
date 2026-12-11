@@ -7,7 +7,9 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 
-class ProjectTransferringTestData {
+class ProjectTransferringTestData(
+  roleInAnotherOrganization: OrganizationRoleType = OrganizationRoleType.OWNER,
+) {
   lateinit var user2: UserAccount
   lateinit var user: UserAccount
   lateinit var organization: Organization
@@ -42,7 +44,7 @@ class ProjectTransferringTestData {
       }.build {
         addRole {
           user = this@ProjectTransferringTestData.user
-          type = OrganizationRoleType.OWNER
+          type = roleInAnotherOrganization
         }
       }
 

@@ -105,9 +105,9 @@ class V2InvitationController(
     }
 
     invitation.organizationRole?.let {
-      organizationRoleService.checkOrganizationScope(
+      organizationRoleService.checkOrganizationScopes(
         invitation.organizationRole!!.organization!!.id,
-        Scope.ORGANIZATION_MEMBERS_MANAGE,
+        listOf(Scope.ORGANIZATION_MEMBERS_MANAGE),
         Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
       )
     }

@@ -57,9 +57,9 @@ class ProjectsPublishingController(
     @RequestBody @Valid
     dto: SetProjectPublicRequest,
   ): ProjectModel {
-    organizationRoleService.checkOrganizationScope(
+    organizationRoleService.checkOrganizationScopes(
       projectHolder.project.organizationOwnerId,
-      Scope.ORGANIZATION_SETTINGS_MANAGE,
+      listOf(Scope.ORGANIZATION_SETTINGS_MANAGE),
       Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
     )
     val project = projectService.setPublic(projectHolder.project.id, dto.public)
@@ -81,9 +81,9 @@ class ProjectsPublishingController(
     @RequestBody @Valid
     dto: CommunityPageRequest,
   ): ProjectModel {
-    organizationRoleService.checkOrganizationScope(
+    organizationRoleService.checkOrganizationScopes(
       projectHolder.project.organizationOwnerId,
-      Scope.ORGANIZATION_SETTINGS_MANAGE,
+      listOf(Scope.ORGANIZATION_SETTINGS_MANAGE),
       Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
     )
     val project = projectService.setCommunityPage(projectHolder.project.id, dto)

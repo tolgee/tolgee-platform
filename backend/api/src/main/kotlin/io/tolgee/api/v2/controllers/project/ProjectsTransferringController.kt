@@ -8,7 +8,6 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.constants.Message
 import io.tolgee.hateoas.project.ProjectTransferOptionModel
-import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.RequiresSuperAuthentication
@@ -48,9 +47,9 @@ class ProjectsTransferringController(
   ): CollectionModel<ProjectTransferOptionModel> {
     val project = projectHolder.project
     val organizations =
-      organizationService.findPermittedPaged(
+      organizationService.findPermittedPagedByScopes(
         PageRequest.of(0, 10),
-        OrganizationRoleType.entries.filter { it.availableScopes.toList().containsAll(TRANSFER_TARGET_SCOPES) },
+        TRANSFER_TARGET_SCOPES,
         search,
         project.organizationOwnerId,
       )
@@ -75,9 +74,11 @@ class ProjectsTransferringController(
     @PathVariable projectId: Long,
     @PathVariable organizationId: Long,
   ) {
-    TRANSFER_TARGET_SCOPES.forEach {
-      organizationRoleService.checkOrganizationScope(organizationId, it, Message.USER_IS_NOT_OWNER_OF_ORGANIZATION)
-    }
+    organizationRoleService.checkOrganizationScopes(
+      organizationId,
+      TRANSFER_TARGET_SCOPES,
+      Message.USER_IS_NOT_OWNER_OF_ORGANIZATION,
+    )
     projectService.transferToOrganization(projectId, organizationId)
   }
 

@@ -115,17 +115,13 @@ class OrganizationRoleService(
     }
   }
 
-  /**
-   * For project routes, where [io.tolgee.security.authorization.RequiresOrganizationScopes] is not
-   * enforced.
-   */
-  fun checkOrganizationScope(
+  fun checkOrganizationScopes(
     organizationId: Long,
-    scope: Scope,
+    scopes: Collection<Scope>,
     message: Message,
   ) {
     val user = authenticationFacade.authenticatedUser
-    if (getOrganizationScopes(user.id, organizationId).contains(scope)) {
+    if (getOrganizationScopes(user.id, organizationId).containsAll(scopes)) {
       return
     }
     if (!user.isAdmin()) {
@@ -135,7 +131,7 @@ class OrganizationRoleService(
       "Use of admin privileges: user#{} failed local security checks for org#{} - bypassing {}",
       user.id,
       organizationId,
-      scope,
+      scopes,
     )
   }
 

@@ -37,4 +37,10 @@ enum class OrganizationRoleType(
   MEMBER(true, ORG_MEMBER_SCOPES),
   OWNER(false, ORG_OWNER_SCOPES),
   MAINTAINER(false, ORG_MAINTAINER_SCOPES),
+  ;
+
+  companion object {
+    fun holding(scopes: Collection<Scope>): List<OrganizationRoleType> =
+      entries.filter { it.availableScopes.toList().containsAll(scopes) }
+  }
 }
