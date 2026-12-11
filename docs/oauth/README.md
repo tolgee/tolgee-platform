@@ -230,6 +230,24 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
 - **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
   (`OrganizationAuthorizationInterceptor`) keep refusing every OAuth token.
 
+Which MCP tool needs which organization scope:
+
+| Tools | Organization scope the token must hold |
+| --- | --- |
+| `create_glossary`, `update_glossary`, `delete_glossary`, `list_glossary_activity`, `list_glossary_activity_modified_entities` | `organization-glossaries.manage` |
+| `create_glossary_term`, `update_glossary_term`, `delete_glossary_terms`, `set_glossary_term_translation` | `organization-glossary-terms.manage` |
+| `list_glossaries`, `get_glossary`, `list_glossary_terms` | any one of the three organization scopes |
+| `create_project` | `organization-projects.create`, on a grant for all projects |
+
+- **Reading glossaries needs an organization scope too.** The REST twins of the read tools require no scope, only
+  that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one project
+  read every glossary of the organization, so on an organization route that requires no scope
+  `McpRequestContext.checkOrgScopes` asks for at least one organization scope, on top of covering the organization.
+- **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
+  would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
+  `oauth_access_not_allowed`. The user must also hold `organization-projects.create` in the target organization
+  (owner or maintainer).
+
 ### Registered clients: how an app becomes "known"
 Before Tolgee will issue tokens to an app, it must know that app's `client_id` and its allowed
 `redirect_uris` (so a stolen code can't be sent to an attacker's URL). Round 1 does this by
@@ -554,9 +572,9 @@ the read, translate, review and comment tools, none that change keys. For each e
 
 `McpToolRegistrar` decides this from each tool's `ToolEndpointSpec.isAvailableToOAuth`, the same rule
 `McpRequestContext` uses to refuse OAuth tokens: the tool must allow OAuth tokens, and any organization scope it
-requires must be one of the three OAuth offers (see "Organization scopes"). Today it leaves out only
-`create_project`, which is PAT-only. Hiding such a tool means a client is never offered a tool that cannot work for
-it. A client
+requires must be one of the three OAuth offers (see "Organization scopes"). Today it leaves out no tool: the
+organization tools (glossaries, glossary activity, `create_project`) are PAT-only in REST and opt in for MCP.
+Hiding a tool means a client is never offered a tool that cannot work for it. A client
 with no credential gets the short list because it will most likely log in through OAuth. Clients that use a
 personal access token or an API key send it on every call, so they still get the full list. A call to a hidden
 tool fails with "Tool not found", and `McpRequestContext` would still refuse it if it ran.
@@ -797,7 +815,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
 - **The "may an OAuth token reach this endpoint" rule still has two implementations.**
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
-  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
+  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`, `create_project`
+  and the glossary tools), and a second
   shared condition would still have to be added in both places. The org-scope rule differs between the two on
   purpose: `OrganizationAuthorizationInterceptor` refuses every OAuth token, while
   `McpRequestContext.checkOrgScopes` accepts one that holds the scope and covers the organization (see

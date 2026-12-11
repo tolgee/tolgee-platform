@@ -9,6 +9,7 @@ import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.dtos.request.project.ProjectFilters
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.views.ProjectWithLanguagesView
@@ -70,6 +71,7 @@ class ProjectsFacade(
 
   fun createProject(dto: CreateProjectRequest): ProjectWithLanguagesView {
     validator.checkValid(dto)
+    checkOAuthTokenMayCreateProjects()
     organizationRoleService.checkOrganizationScopes(
       dto.organizationId,
       listOf(Scope.ORGANIZATION_PROJECTS_CREATE),
@@ -80,5 +82,14 @@ class ProjectsFacade(
       permissionService.grantFullAccessToProject(authenticationFacade.authenticatedUserEntity, project)
     }
     return projectService.getView(project.id)
+  }
+
+  /** A token bound to selected projects is refused: the new project would be outside what its user consented to. */
+  private fun checkOAuthTokenMayCreateProjects() {
+    if (!authenticationFacade.isOAuthTokenAuth) return
+    val credential = authenticationFacade.scopedCredential
+    val allowed =
+      credential != null && credential.projectIds == null && Scope.ORGANIZATION_PROJECTS_CREATE in credential.scopes
+    if (!allowed) throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
   }
 }

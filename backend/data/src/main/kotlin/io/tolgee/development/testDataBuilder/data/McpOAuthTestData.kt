@@ -1,16 +1,29 @@
 package io.tolgee.development.testDataBuilder.data
 
+import io.tolgee.model.Organization
 import io.tolgee.model.Project
+import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 
 /**
  * The MCP resource's project plus [otherProject], a second project the same user manages, so a token bound to one of
- * them can be shown not to reach the other.
+ * them can be shown not to reach the other, and [memberOrganization], where the user is only a member.
  */
 class McpOAuthTestData : BaseTestData(userName = "mcp_oauth_user", projectName = "mcp_oauth_project") {
   lateinit var otherProject: Project
+  lateinit var memberOrganization: Organization
 
   init {
+    memberOrganization =
+      root
+        .addOrganization { name = "mcp_oauth_member_organization" }
+        .build {
+          addRole {
+            user = this@McpOAuthTestData.user
+            type = OrganizationRoleType.MEMBER
+          }
+        }.self
+
     otherProject =
       root
         .addProject {
