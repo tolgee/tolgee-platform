@@ -18,7 +18,10 @@ import io.tolgee.model.enums.TranslationSuggestionState
 import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.enums.qa.QaIssueState
 import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.service.notification.SettingsSnapshot
 import java.util.Date
 
 class WorkNotificationsTestData : BaseTestData("anna", "work") {
@@ -41,6 +44,16 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   val viewer: UserAccountBuilder = root.addUserAccount { username = "viewer" }
 
   init {
+    listOf(userAccountBuilder, tom, eva, jana, marek, viewer).forEach {
+      it.self.summaryFrequency = SummaryFrequency.DAILY
+    }
+    SettingsSnapshot.SUMMARY_GROUPS.forEach { summaryGroup ->
+      userAccountBuilder.addNotificationSetting {
+        group = summaryGroup
+        channel = NotificationChannel.EMAIL
+        enabled = true
+      }
+    }
     projectBuilder.apply {
       german =
         addLanguage {

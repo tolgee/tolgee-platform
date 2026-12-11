@@ -139,7 +139,6 @@ class NotificationService(
     notification.project?.id,
     notification.type.group,
     channel,
-    hasProjectEdit = false,
   )
 
   @Transactional

@@ -12,10 +12,8 @@ data class NotificationProjectSettingsModel(
   @Schema(description = "Chosen languages; null means all available languages")
   val languageIds: List<Long>?,
   val muted: Boolean,
-  @Schema(description = "Only the switches that differ from the defaults")
+  @Schema(description = "Only the switches that differ from the global settings")
   val overrides: Map<NotificationTypeGroup, Map<NotificationChannel, Boolean>>?,
-  @Schema(description = "What each switch is when the project and the global settings leave it alone")
-  val defaults: Map<NotificationTypeGroup, Map<NotificationChannel, Boolean>>,
 ) {
   companion object {
     fun of(settings: ProjectNotificationSettings) =
@@ -30,7 +28,6 @@ data class NotificationProjectSettingsModel(
           settings.stored?.overrides?.entries?.associate { (group, channels) ->
             NotificationTypeGroup.valueOf(group) to channels.mapKeys { NotificationChannel.valueOf(it.key) }
           },
-        defaults = settings.defaults,
       )
   }
 }

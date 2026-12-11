@@ -666,6 +666,13 @@ export function useErrorTranslation() {
           'passkeys_not_available',
           'Passkeys are not available on this server.'
         );
+      case 'summary_email_is_off':
+        return t(
+          'summary_email_is_off',
+          'Pick how often the summary email is sent before you turn this email on.'
+        );
+      case 'invalid_time_zone':
+        return t('invalid_time_zone', 'This time zone is not valid.');
       default:
         return code;
     }

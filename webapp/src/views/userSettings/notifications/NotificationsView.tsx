@@ -10,14 +10,13 @@ import {
   Channel,
   ChannelRow,
 } from 'tg.views/userSettings/notifications/ChannelRow';
-import {
-  StyledColumnHeader,
-  StyledSectionTitle,
-} from 'tg.views/userSettings/notifications/notificationsTableStyles';
+import { StyledSectionTitle } from 'tg.views/userSettings/notifications/notificationsTableStyles';
 import { NotificationProjectsSection } from 'tg.views/userSettings/notifications/NotificationProjectsSection';
 import { useResetNotificationSettings } from 'tg.views/userSettings/notifications/useResetNotificationSettings';
 import { useNotificationSettings } from 'tg.views/userSettings/notifications/useNotificationSettings';
 import { WorkEmailFrequencyRow } from 'tg.views/userSettings/notifications/WorkEmailFrequencyRow';
+import { EmailSentLabel } from 'tg.views/userSettings/notifications/EmailSentLabel';
+import { ChannelColumnHeaders } from 'tg.views/userSettings/notifications/ChannelColumnHeaders';
 import {
   NotificationKind,
   useNotificationKinds,
@@ -80,13 +79,24 @@ export const NotificationsView: React.FC<
     settingsLoadable.refetch();
   };
 
+  const summaryOff = settings.summaryFrequency === 'OFF';
+
   const renderRow = (kind: NotificationKind) => (
     <ChannelRow
       key={kind.group}
       label={kind.label}
       description={kind.description}
       inApp={{ checked: settings[kind.settingsKey].inApp }}
-      email={{ checked: settings[kind.settingsKey].email }}
+      email={{
+        checked: settings[kind.settingsKey].email,
+        disabledReason:
+          kind.emailedInSummary && summaryOff
+            ? t(
+                'settings_notifications_email_needs_frequency',
+                'Choose how often the email is sent first'
+              )
+            : undefined,
+      }}
       onChange={(channel, enabled) => change(kind, channel, enabled)}
       dataCyType={kind.group}
     />
@@ -122,14 +132,14 @@ export const NotificationsView: React.FC<
       ]}
     >
       <StyledRoot>
-        <Box />
-        <StyledColumnHeader>
-          {t('settings_notifications_channel_in_app')}
-        </StyledColumnHeader>
-        <StyledColumnHeader>
-          {t('settings_notifications_channel_email')}
-        </StyledColumnHeader>
-        {kinds.filter((kind) => kind.group === 'TASKS').map(renderRow)}
+        <EmailSentLabel>
+          {t(
+            'settings_notifications_email_sent_instantly',
+            'Email sent instantly'
+          )}
+        </EmailSentLabel>
+        <ChannelColumnHeaders />
+        {kinds.filter((kind) => !kind.emailedInSummary).map(renderRow)}
         <ChannelRow
           label={t('settings_notifications_account_security_description')}
           description={t(
@@ -152,7 +162,12 @@ export const NotificationsView: React.FC<
         />
 
         <StyledSectionSpacer />
-        <StyledSectionTitle display="flex" alignItems="center" gap={0.5}>
+        <StyledSectionTitle
+          display="flex"
+          alignItems="center"
+          gap={0.5}
+          gridColumn="1 / -1"
+        >
           {t('settings_notifications_group_my_work', 'Work for you')}
           <Tooltip
             title={t(
@@ -166,22 +181,12 @@ export const NotificationsView: React.FC<
             </Box>
           </Tooltip>
         </StyledSectionTitle>
-        <StyledColumnHeader>
-          {t('settings_notifications_channel_in_app')}
-        </StyledColumnHeader>
-        <StyledColumnHeader>
-          {t('settings_notifications_channel_email')}
-        </StyledColumnHeader>
-        {kinds.filter((kind) => kind.group !== 'TASKS').map(renderRow)}
-
-        <StyledSectionSpacer />
-        <StyledSectionTitle gridColumn="1 / -1" py={1}>
-          {t('settings_notifications_group_summary_email', 'Summary email')}
-        </StyledSectionTitle>
         <WorkEmailFrequencyRow
           value={settings.summaryFrequency}
           timeZone={preferencesLoadable.data?.timeZone}
         />
+        <ChannelColumnHeaders />
+        {kinds.filter((kind) => kind.emailedInSummary).map(renderRow)}
 
         {projects.length > 0 && (
           <>

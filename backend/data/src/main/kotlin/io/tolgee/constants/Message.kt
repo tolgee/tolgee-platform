@@ -365,6 +365,7 @@ enum class Message : MessageInterface {
   OTP_CODE_ALREADY_USED,
   GLOSSARY_NOT_EMPTY,
   INVALID_TIME_ZONE,
+  SUMMARY_EMAIL_IS_OFF,
   ;
 
   override val code: String

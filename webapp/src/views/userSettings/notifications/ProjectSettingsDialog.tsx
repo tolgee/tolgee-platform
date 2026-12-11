@@ -18,7 +18,10 @@ import {
   Channel,
   ChannelRow,
 } from 'tg.views/userSettings/notifications/ChannelRow';
-import { StyledColumnHeader } from 'tg.views/userSettings/notifications/notificationsTableStyles';
+import { StyledSectionTitle } from 'tg.views/userSettings/notifications/notificationsTableStyles';
+import { ChannelColumnHeaders } from 'tg.views/userSettings/notifications/ChannelColumnHeaders';
+import { EmailSentLabel } from 'tg.views/userSettings/notifications/EmailSentLabel';
+import { useFrequencyLabels } from 'tg.views/userSettings/notifications/WorkEmailFrequencyRow';
 import {
   channelValue,
   NotificationKind,
@@ -29,9 +32,9 @@ import {
   useNotificationSettings,
 } from 'tg.views/userSettings/notifications/useNotificationSettings';
 import {
-  defaultValue,
   effectiveValue,
   isGlobalProject,
+  isSummaryEmail,
   Overrides,
   ProjectSettings,
   selectedLanguages,
@@ -51,6 +54,7 @@ const StyledDialogGrid = styled(Box)`
   display: grid;
   grid-template-columns: 1fr 72px 72px;
   row-gap: ${({ theme }) => theme.spacing(1.5)};
+  padding-top: ${({ theme }) => theme.spacing(2)};
   padding-right: ${({ theme }) => theme.spacing(2)};
   align-items: center;
 `;
@@ -63,6 +67,7 @@ type DialogProps = {
 export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
   const { t } = useTranslate();
   const kinds = useNotificationKinds();
+  const frequencyLabels = useFrequencyLabels();
   const settings = useNotificationSettings().data;
   const [tags, setTags] = useState(
     selectedLanguages(project).map((l) => l.tag)
@@ -102,10 +107,9 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
     on: boolean
   ) => {
     const { [channel]: _, ...rest } = overrides[kind.group] ?? {};
-    const forKind =
-      on === defaultValue(kind, channel, project)
-        ? rest
-        : { ...rest, [channel]: on };
+    const inherited =
+      !settings || channelValue(settings[kind.settingsKey], channel);
+    const forKind = on === inherited ? rest : { ...rest, [channel]: on };
     const { [kind.group]: __, ...others } = overrides;
     setOverrides(
       Object.keys(forKind).length
@@ -147,12 +151,35 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
     return null;
   }
 
-  const channelState = (kind: NotificationKind, channel: Channel) => ({
-    checked: effectiveValue(kind, channel, settings, project, overrides),
-    disabledReason: channelValue(settings[kind.settingsKey], channel)
+  const disabledReason = (kind: NotificationKind, channel: Channel) => {
+    if (isSummaryEmail(kind, channel)) {
+      return settings.summaryFrequency === 'OFF'
+        ? t(
+            'settings_notifications_project_needs_frequency',
+            'Set how often the email is sent in global settings first'
+          )
+        : undefined;
+    }
+    return channelValue(settings[kind.settingsKey], channel)
       ? undefined
-      : t('settings_notifications_off_globally', 'Off in global settings'),
+      : t('settings_notifications_off_globally', 'Off in global settings');
+  };
+
+  const channelState = (kind: NotificationKind, channel: Channel) => ({
+    checked: effectiveValue(kind, channel, settings, overrides),
+    disabledReason: disabledReason(kind, channel),
   });
+
+  const renderRow = (kind: NotificationKind) => (
+    <ChannelRow
+      key={kind.group}
+      label={kind.label}
+      inApp={channelState(kind, 'IN_APP')}
+      email={channelState(kind, 'EMAIL')}
+      onChange={(channel, on) => setOverride(kind, channel, on)}
+      dataCyType={kind.group}
+    />
+  );
 
   return (
     <Dialog
@@ -208,23 +235,27 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
       </DialogTitle>
       <DialogContent>
         <StyledDialogGrid>
-          <Box />
-          <StyledColumnHeader pt={2}>
-            {t('settings_notifications_channel_in_app')}
-          </StyledColumnHeader>
-          <StyledColumnHeader>
-            {t('settings_notifications_channel_email')}
-          </StyledColumnHeader>
-          {kinds.map((kind) => (
-            <ChannelRow
-              key={kind.group}
-              label={kind.label}
-              inApp={channelState(kind, 'IN_APP')}
-              email={channelState(kind, 'EMAIL')}
-              onChange={(channel, on) => setOverride(kind, channel, on)}
-              dataCyType={kind.group}
-            />
-          ))}
+          <EmailSentLabel>
+            {t(
+              'settings_notifications_email_sent_instantly',
+              'Email sent instantly'
+            )}
+          </EmailSentLabel>
+          <ChannelColumnHeaders />
+          {kinds.filter((kind) => !kind.emailedInSummary).map(renderRow)}
+
+          <StyledSectionTitle gridColumn="1 / -1" pt={2}>
+            {t('settings_notifications_group_my_work', 'Work for you')}
+          </StyledSectionTitle>
+          <EmailSentLabel>
+            {t(
+              'settings_notifications_project_dialog_email_sent_with_frequency',
+              'Email sent: {frequency}',
+              { frequency: frequencyLabels[settings.summaryFrequency] }
+            )}
+          </EmailSentLabel>
+          <ChannelColumnHeaders />
+          {kinds.filter((kind) => kind.emailedInSummary).map(renderRow)}
         </StyledDialogGrid>
       </DialogContent>
       <Box display="flex" justifyContent="space-between">

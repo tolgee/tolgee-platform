@@ -69,17 +69,14 @@ export const NotificationProjectRow = ({ project }: Props) => {
       return t('settings_notifications_project_muted', 'Muted');
     }
     if (isGlobalProject(project)) {
-      return t('settings_notifications_project_global', 'Global settings');
+      return t(
+        'settings_notifications_project_inherited',
+        'Inherited global settings'
+      );
     }
     const count = (channel: Channel) =>
       kinds.filter((kind) =>
-        effectiveValue(
-          kind,
-          channel,
-          settings,
-          project,
-          project.overrides ?? {}
-        )
+        effectiveValue(kind, channel, settings, project.overrides ?? {})
       ).length;
     return t(
       'settings_notifications_project_counts',

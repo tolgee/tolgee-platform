@@ -177,11 +177,11 @@ export interface paths {
     get: operations["getNotifications"];
   };
   "/v2/notification-settings": {
-    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
+    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. */
     get: operations["getNotificationsSettings"];
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
-    /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+    /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
     delete: operations["resetNotificationSettings"];
   };
   "/v2/notification-settings/projects": {
@@ -195,7 +195,7 @@ export interface paths {
     delete: operations["deleteProjectSettings"];
   };
   "/v2/notification-settings/summary": {
-    /** OFF turns the summary off and deletes what was counted for it */
+    /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
     put: operations["putSummaryFrequency"];
   };
   "/v2/notification/{id}": {
@@ -299,6 +299,13 @@ export interface paths {
   };
   "/v2/organizations/{organizationId}/glossaries/{glossaryId}/termsWithTranslations": {
     get: operations["getAllWithTranslations"];
+  };
+  "/v2/organizations/{organizationId}/glossary-activity": {
+    /** Lists the changes made to the glossaries of the organization, newest first. */
+    get: operations["getGlossaryActivity"];
+  };
+  "/v2/organizations/{organizationId}/glossary-activity/revisions/{revisionId}/modified-entities": {
+    get: operations["getGlossaryActivityModifiedEntities"];
   };
   "/v2/organizations/{organizationId}/invitations": {
     get: operations["getInvitations"];
@@ -2811,7 +2818,10 @@ export interface components {
     ConsentInfoModel: {
       appName: string;
       clientOrigin?: string;
+      organizationScopes: string[];
+      organizationScopesByRole: { [key: string]: string[] };
       project?: components["schemas"]["OAuth2ProjectModel"];
+      redirectHost?: string;
       redirectsToLocalApp: boolean;
       /** Format: int64 */
       requestedProjectId?: number;
@@ -3638,6 +3648,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"
@@ -3820,7 +3831,9 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "invalid_time_zone";
+        | "glossary_not_empty"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -5236,12 +5249,10 @@ export interface components {
     };
     NotificationProjectSettingsModel: {
       availableLanguages: components["schemas"]["NotificationLanguageModel"][];
-      /** @description What each switch is when the project and the global settings leave it alone */
-      defaults: { [key: string]: { [key: string]: boolean } };
       /** @description Chosen languages; null means all available languages */
       languageIds?: number[];
       muted: boolean;
-      /** @description Only the switches that differ from the defaults */
+      /** @description Only the switches that differ from the global settings */
       overrides?: { [key: string]: { [key: string]: boolean } };
       /** Format: int64 */
       projectId: number;
@@ -5265,7 +5276,12 @@ export interface components {
       newKeys: components["schemas"]["NotificationSettingGroupModel"];
       suggestions: components["schemas"]["NotificationSettingGroupModel"];
       /** @enum {string} */
-      summaryFrequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
+      summaryFrequency:
+        | "HOURLY"
+        | "THREE_TIMES_A_DAY"
+        | "DAILY"
+        | "WEEKLY"
+        | "OFF";
       tasks: components["schemas"]["NotificationSettingGroupModel"];
       translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
@@ -5299,7 +5315,7 @@ export interface components {
        * @example DAILY
        * @enum {string}
        */
-      frequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
+      frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -5332,6 +5348,11 @@ export interface components {
     OAuth2ConsentRequest: {
       /**
        * Format: int64
+       * @description The only organization the token reaches. Null binds it to every organization of the user.
+       */
+      organizationId?: number;
+      /**
+       * Format: int64
        * @description Required when projectScope is SINGLE_PROJECT
        */
       projectId?: number;
@@ -5348,6 +5369,11 @@ export interface components {
       /** Format: int64 */
       id: number;
       name: string;
+      /** Format: int64 */
+      organizationId: number;
+      organizationName: string;
+      /** @enum {string} */
+      organizationRole?: "MEMBER" | "OWNER" | "MAINTAINER";
     };
     OAuth2RedirectModel: {
       redirectUrl: string;
@@ -8020,6 +8046,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"
@@ -8202,7 +8229,9 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "invalid_time_zone";
+        | "glossary_not_empty"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -11581,7 +11610,7 @@ export interface operations {
       };
     };
   };
-  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
+  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. */
   getNotificationsSettings: {
     responses: {
       /** OK */
@@ -11668,7 +11697,7 @@ export interface operations {
       };
     };
   };
-  /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+  /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
   resetNotificationSettings: {
     responses: {
       /** OK */
@@ -11843,7 +11872,7 @@ export interface operations {
       };
     };
   };
-  /** OFF turns the summary off and deletes what was counted for it */
+  /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
   putSummaryFrequency: {
     responses: {
       /** OK */
@@ -13819,6 +13848,230 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PagedModelSimpleGlossaryTermWithTranslationsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Lists the changes made to the glossaries of the organization, newest first. */
+  getGlossaryActivity: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterType?: (
+          | "UNKNOWN"
+          | "SET_TRANSLATION_STATE"
+          | "SET_TRANSLATIONS"
+          | "DISMISS_AUTO_TRANSLATED_STATE"
+          | "SET_OUTDATED_FLAG"
+          | "TRANSLATION_COMMENT_ADD"
+          | "TRANSLATION_COMMENT_DELETE"
+          | "TRANSLATION_COMMENT_EDIT"
+          | "TRANSLATION_COMMENT_SET_STATE"
+          | "SCREENSHOT_DELETE"
+          | "SCREENSHOT_ADD"
+          | "KEY_TAGS_EDIT"
+          | "KEY_NAME_EDIT"
+          | "KEY_CHARACTER_LIMIT_EDIT"
+          | "KEY_DELETE"
+          | "KEY_SOFT_DELETE"
+          | "KEY_RESTORE"
+          | "KEY_HARD_DELETE"
+          | "BATCH_KEY_RESTORE"
+          | "BATCH_KEY_HARD_DELETE"
+          | "CREATE_KEY"
+          | "COMPLEX_EDIT"
+          | "IMPORT"
+          | "CREATE_LANGUAGE"
+          | "EDIT_LANGUAGE"
+          | "DELETE_LANGUAGE"
+          | "HARD_DELETE_LANGUAGE"
+          | "CREATE_PROJECT"
+          | "EDIT_PROJECT"
+          | "NAMESPACE_EDIT"
+          | "BATCH_PRE_TRANSLATE_BY_TM"
+          | "BATCH_MACHINE_TRANSLATE"
+          | "AUTO_TRANSLATE"
+          | "BATCH_CLEAR_TRANSLATIONS"
+          | "BATCH_COPY_TRANSLATIONS"
+          | "BATCH_SET_TRANSLATION_STATE"
+          | "BATCH_TAG_KEYS"
+          | "BATCH_UNTAG_KEYS"
+          | "BATCH_SET_KEYS_NAMESPACE"
+          | "BATCH_ASSIGN_TRANSLATION_LABEL"
+          | "BATCH_UNASSIGN_TRANSLATION_LABEL"
+          | "AUTOMATION"
+          | "CONTENT_DELIVERY_CONFIG_CREATE"
+          | "CONTENT_DELIVERY_CONFIG_UPDATE"
+          | "CONTENT_DELIVERY_CONFIG_DELETE"
+          | "CONTENT_STORAGE_CREATE"
+          | "CONTENT_STORAGE_UPDATE"
+          | "CONTENT_STORAGE_DELETE"
+          | "WEBHOOK_CONFIG_CREATE"
+          | "WEBHOOK_CONFIG_UPDATE"
+          | "WEBHOOK_CONFIG_DELETE"
+          | "COMPLEX_TAG_OPERATION"
+          | "TASKS_CREATE"
+          | "TASK_CREATE"
+          | "TASK_UPDATE"
+          | "TASK_KEYS_UPDATE"
+          | "TASK_FINISH"
+          | "TASK_CLOSE"
+          | "TASK_REOPEN"
+          | "TASK_KEY_UPDATE"
+          | "ORDER_TRANSLATION"
+          | "GLOSSARY_CREATE"
+          | "GLOSSARY_UPDATE"
+          | "GLOSSARY_DELETE"
+          | "GLOSSARY_IMPORT"
+          | "GLOSSARY_TERM_CREATE"
+          | "GLOSSARY_TERM_UPDATE"
+          | "GLOSSARY_TERM_DELETE"
+          | "GLOSSARY_TERM_TRANSLATION_UPDATE"
+          | "TRANSLATION_MEMORY_CREATE"
+          | "TRANSLATION_MEMORY_UPDATE"
+          | "TRANSLATION_MEMORY_DELETE"
+          | "TRANSLATION_MEMORY_ASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UNASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UPDATE_PROJECT_CONFIG"
+          | "TRANSLATION_MEMORY_ENTRY_CREATE"
+          | "TRANSLATION_MEMORY_ENTRY_UPDATE"
+          | "TRANSLATION_MEMORY_ENTRY_DELETE"
+          | "TRANSLATION_MEMORY_IMPORT"
+          | "TRANSLATION_MEMORY_COPY_FROM_PROJECT"
+          | "TRANSLATION_LABELS_EDIT"
+          | "TRANSLATION_LABEL_ASSIGN"
+          | "TRANSLATION_LABEL_CREATE"
+          | "TRANSLATION_LABEL_UPDATE"
+          | "TRANSLATION_LABEL_DELETE"
+          | "CREATE_SUGGESTION"
+          | "DECLINE_SUGGESTION"
+          | "ACCEPT_SUGGESTION"
+          | "REVERSE_SUGGESTION"
+          | "DELETE_SUGGESTION"
+          | "SUGGESTION_SET_ACTIVE"
+          | "AI_PROMPT_CREATE"
+          | "AI_PROMPT_UPDATE"
+          | "AI_PROMPT_DELETE"
+          | "AI_REVIEW_SETTINGS_UPDATE"
+          | "AI_REVIEW_ENABLED_UPDATE"
+          | "AI_REVIEW_RULE_CREATE"
+          | "AI_REVIEW_RULE_UPDATE"
+          | "AI_REVIEW_RULE_DELETE"
+          | "AI_REVIEW"
+          | "AI_REVIEW_DEMOTION"
+          | "BRANCH_CREATE"
+          | "BRANCH_RENAME"
+          | "BRANCH_DELETE"
+          | "BRANCH_PROTECTION_CHANGE"
+          | "BRANCH_MERGE"
+          | "QA_ISSUE_IGNORE"
+          | "QA_ISSUE_UNIGNORE"
+        )[];
+        filterGlossaryId?: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelProjectActivityModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGlossaryActivityModifiedEntities: {
+    parameters: {
+      path: {
+        organizationId: number;
+        revisionId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterEntityClass?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelModifiedEntityModel"];
         };
       };
       /** Bad Request */
