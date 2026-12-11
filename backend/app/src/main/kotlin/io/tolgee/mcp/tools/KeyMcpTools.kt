@@ -342,7 +342,7 @@ class KeyMcpTools(
     registrar.addTool(
       "set_key_disabled_languages",
       "Set key disabled languages",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Set the languages in which a key is disabled (not translated and not exported), replacing the " +
         "current set. Pass an empty array to enable the key in all languages. " +
         "Disabling a language clears the key's translation in it.",

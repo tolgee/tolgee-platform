@@ -286,7 +286,6 @@ class McpToolContractTest : AbstractMcpTest() {
 
     assertThat(tools.filter { it.annotations().destructiveHint() }.map { it.name() })
       .containsExactlyInAnyOrder(
-        "set_key_disabled_languages",
         "remove_key_screenshots",
         "delete_screenshots",
         "delete_branch",
@@ -296,7 +295,7 @@ class McpToolContractTest : AbstractMcpTest() {
     }
     val idempotentWrites =
       tools.filter { !it.annotations().readOnlyHint() && it.annotations().idempotentHint() }.map { it.name() }
-    assertThat(idempotentWrites).contains("set_translation", "update_key", "tag_keys")
+    assertThat(idempotentWrites).contains("set_translation", "update_key", "tag_keys", "set_key_disabled_languages")
     assertThat(idempotentWrites).doesNotContain("create_keys", "delete_keys", "machine_translate")
   }
 
