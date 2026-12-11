@@ -453,6 +453,7 @@ declare namespace DataCy {
         "generate-pat-dialog-description-input": true;
         "generate-pat-dialog-title": true;
         "git-add-branch-button": true;
+        "git-auto-merge-note": true;
         "git-branch-dialog": true;
         "git-branch-dialog-cancel": true;
         "git-branch-dialog-git-branch": true;
