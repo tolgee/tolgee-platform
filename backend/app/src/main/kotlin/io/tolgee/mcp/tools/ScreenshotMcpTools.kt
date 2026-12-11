@@ -208,15 +208,19 @@ class ScreenshotMcpTools(
       McpToolEffect.READ_ONLY,
       "List the screenshots of a Tolgee project with their descriptions and the keys they are attached to. " +
         "Returns up to 100 screenshots per page; each lists its first $MAX_LISTED_KEYS keys and the full keyCount. " +
-        "When keyCount is higher, get all the keys with list_keys and its screenshotId filter before you replace " +
+        "When keyCount is higher, get all the keys with list_keys and its filterScreenshotId before you replace " +
         "the screenshot, or the keys not listed lose it. $URLS_DESCRIPTION " +
         "To replace an outdated screen: find it here by its description, remove it with delete_screenshots, " +
         "upload the new image (get_image_upload_url) and attach it with add_key_screenshots.",
       toolSchema {
         projectId()
         string("search", "Optional: only screenshots whose description contains this text (case-insensitive)")
-        string("keyName", "Optional: only screenshots attached to this key")
-        string("namespace", "Optional: namespace of the key given in keyName")
+        string(
+          "filterKeyName",
+          "Optional: only screenshots attached to this key. Exact key name, case-sensitive, no wildcards; " +
+            "fails with key_not_found when there is no such key.",
+        )
+        string("filterKeyNamespace", "Optional: namespace of the key given in filterKeyName")
         string("branch", "Optional: branch name")
         number("page", "Optional: page number (0-based, default 0)")
       },
@@ -226,8 +230,8 @@ class ScreenshotMcpTools(
         val page =
           keyScreenshotFacade.list(
             branch = request.arguments.getString("branch"),
-            keyName = request.arguments.getString("keyName"),
-            namespace = request.arguments.getString("namespace"),
+            keyName = request.arguments.getString("filterKeyName"),
+            namespace = request.arguments.getString("filterKeyNamespace"),
             search = request.arguments.getString("search"),
             pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, 100, Sort.by("id")),
           )

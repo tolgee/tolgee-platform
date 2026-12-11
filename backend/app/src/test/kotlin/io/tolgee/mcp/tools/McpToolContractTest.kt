@@ -241,7 +241,8 @@ class McpToolContractTest : AbstractMcpTest() {
     createKeyWithScreenshotAndKeyWithout()
     val screenshot = callToolAndGetJson(client, "list_screenshots")["items"][0]
 
-    val keys = callToolAndGetJson(client, "list_keys", mapOf("screenshotId" to screenshot["screenshotId"].asLong()))
+    val keys =
+      callToolAndGetJson(client, "list_keys", mapOf("filterScreenshotId" to screenshot["screenshotId"].asLong()))
     assertThat(keys["items"].values().map { it["keyName"].asString() }).containsExactly("with")
   }
 
@@ -271,8 +272,7 @@ class McpToolContractTest : AbstractMcpTest() {
 
   @Test
   fun `the linguist endpoint offers the project and screenshot read tools`() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-    val linguist = createMcpClientWithPak(data.apiKey.encodedKey!!)
+    val linguist = createMcpClientWithPak(data.apiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH)
 
     val names = linguist.listTools().tools().map { it.name() }
 

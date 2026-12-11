@@ -165,8 +165,7 @@ class McpSuggestionToolsTest : AbstractMcpTest() {
 
   @Test
   fun `create_suggestion on the linguist endpoint files an active suggestion`() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-    val suggestOnly = createMcpClientWithPak(data.suggestOnlyApiKey.encodedKey!!)
+    val suggestOnly = createMcpClientWithPak(data.suggestOnlyApiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH)
 
     val created =
       callToolAndGetJson(
@@ -182,10 +181,8 @@ class McpSuggestionToolsTest : AbstractMcpTest() {
 
   @Test
   fun `create_suggestion is refused without the suggest scope`() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-
     assertToolFails(
-      createMcpClientWithPak(data.viewOnlyApiKey.encodedKey!!),
+      createMcpClientWithPak(data.viewOnlyApiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH),
       "create_suggestion",
       mapOf("keyName" to "key 0", "languageTag" to "cs", "translation" to "Navrh z MCP"),
     )

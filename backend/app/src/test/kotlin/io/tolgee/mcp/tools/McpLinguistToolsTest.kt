@@ -18,9 +18,8 @@ class McpLinguistToolsTest : AbstractMcpTest() {
 
   @BeforeEach
   fun setup() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
     data = createTestDataWithPak(base = McpLinguistTestData())
-    client = createMcpClientWithPak(data.apiKey.encodedKey!!)
+    client = createMcpClientWithPak(data.apiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH)
   }
 
   @Test
@@ -51,13 +50,14 @@ class McpLinguistToolsTest : AbstractMcpTest() {
 
   @Test
   fun `a client that has not logged in can list the linguist tools`() {
-    assertThat(toolNames(createMcpClientWithoutAuth())).contains("set_translation_state")
+    assertThat(
+      toolNames(createMcpClientWithoutAuth(McpConstants.LINGUIST_ENDPOINT_PATH)),
+    ).contains("set_translation_state")
   }
 
   @Test
   fun `developer endpoint offers the linguist tools too`() {
-    mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
-    val developer = createMcpClientWithPak(data.apiKey.encodedKey!!)
+    val developer = createMcpClientWithPak(data.apiKey.encodedKey!!, McpConstants.DEVELOPER_ENDPOINT_PATH)
 
     assertThat(toolNames(developer)).containsAll(McpEndpoint.LINGUIST_TOOLS)
     assertThat(toolNames(developer)).contains("create_keys")
@@ -144,7 +144,7 @@ class McpLinguistToolsTest : AbstractMcpTest() {
   private fun clientWithScopes(vararg scopes: Scope): McpSyncClient {
     val limited =
       createTestDataWithPak(scopes.toSet(), pakKey = "limited_pak", base = McpLinguistTestData("limited", "limited"))
-    return createMcpClientWithPak(limited.apiKey.encodedKey!!)
+    return createMcpClientWithPak(limited.apiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH)
   }
 
   private fun toolNames(client: McpSyncClient) = client.listTools().tools().map { it.name() }

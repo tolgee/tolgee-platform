@@ -598,10 +598,15 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
     attachScreenshot("Checkout page", "checkout.title")
     val login = attachScreenshot("Login form", "login.title")
 
-    val items = callToolAndGetJson(client, "list_screenshots", mapOf("keyName" to "login.title"))["items"]
+    val items = callToolAndGetJson(client, "list_screenshots", mapOf("filterKeyName" to "login.title"))["items"]
 
     assertThat(items.toList().map { it["screenshotId"].asLong() }).containsExactly(login)
-    assertToolFails(client, "list_screenshots", mapOf("keyName" to "no.such.key"), expectedError = "key_not_found")
+    assertToolFails(
+      client,
+      "list_screenshots",
+      mapOf("filterKeyName" to "no.such.key"),
+      expectedError = "key_not_found",
+    )
   }
 
   @Test

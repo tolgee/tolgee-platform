@@ -242,8 +242,7 @@ class McpOAuthAccessTest : AbstractMcpTest() {
 
     mcpInitializeWith(token).statusCode().assert.isEqualTo(401)
 
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-    val names = listedToolNames(createMcpClientWithBearer(token))
+    val names = listedToolNames(createMcpClientWithBearer(token, McpConstants.LINGUIST_ENDPOINT_PATH))
     assertThat(names).contains("set_translation_state", "get_translations")
     assertThat(names).doesNotContain("create_keys")
   }

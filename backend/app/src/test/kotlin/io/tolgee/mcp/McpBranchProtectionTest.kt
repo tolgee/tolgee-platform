@@ -40,7 +40,10 @@ class McpBranchProtectionTest : AbstractMcpTest() {
     testDataService.cleanTestData(testData.root)
   }
 
-  private fun clientWithScopes(vararg scopes: Scope): McpSyncClient {
+  private fun clientWithScopes(
+    vararg scopes: Scope,
+    endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): McpSyncClient {
     testData = BaseTestData(userName = "branch_test_user", projectName = "branch_test_project")
     testData.projectBuilder.self.useBranching = true
     var apiKey: ApiKey? = null
@@ -59,7 +62,7 @@ class McpBranchProtectionTest : AbstractMcpTest() {
       isProtected = true
     }
     testDataService.saveTestData(testData.root)
-    return createMcpClientWithPak(apiKey!!.encodedKey!!)
+    return createMcpClientWithPak(apiKey!!.encodedKey!!, endpoint)
   }
 
   @Test
@@ -164,8 +167,7 @@ class McpBranchProtectionTest : AbstractMcpTest() {
 
   @Test
   fun `linguist state tools deny changes on a protected branch without BRANCH_PROTECTED_MODIFY`() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-    val client = clientWithScopes(Scope.TRANSLATIONS_STATE_EDIT)
+    val client = clientWithScopes(Scope.TRANSLATIONS_STATE_EDIT, endpoint = McpConstants.LINGUIST_ENDPOINT_PATH)
     val translation = mapOf("keyName" to "protected.key", "languageTag" to "en")
 
     assertToolFails(
@@ -184,8 +186,12 @@ class McpBranchProtectionTest : AbstractMcpTest() {
 
   @Test
   fun `linguist state tools allow changes on a protected branch with BRANCH_PROTECTED_MODIFY`() {
-    mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
-    val client = clientWithScopes(Scope.TRANSLATIONS_STATE_EDIT, Scope.BRANCH_PROTECTED_MODIFY)
+    val client =
+      clientWithScopes(
+        Scope.TRANSLATIONS_STATE_EDIT,
+        Scope.BRANCH_PROTECTED_MODIFY,
+        endpoint = McpConstants.LINGUIST_ENDPOINT_PATH,
+      )
     val translation = mapOf("keyName" to "protected.key", "languageTag" to "en")
 
     assertToolSucceeds(client, "set_translation_state", translation + ("state" to "REVIEWED"))

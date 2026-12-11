@@ -41,14 +41,18 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
 
   private val clients = mutableListOf<McpSyncClient>()
 
-  protected var mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
   private val savedTestData = mutableListOf<TestDataBuilder>()
 
-  fun createMcpClientWithPat(pat: String): McpSyncClient = createMcpClientWithHeader("tgpat_$pat")
+  fun createMcpClientWithPat(pat: String): McpSyncClient =
+    createMcpClientWithHeader("tgpat_$pat", McpConstants.DEVELOPER_ENDPOINT_PATH)
 
-  fun createMcpClientWithPak(pak: String): McpSyncClient = createMcpClientWithHeader("tgpak_$pak")
+  fun createMcpClientWithPak(
+    pak: String,
+    endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): McpSyncClient = createMcpClientWithHeader("tgpak_$pak", endpoint)
 
-  fun createMcpClientWithoutAuth(): McpSyncClient = createMcpClientWithHeader(null)
+  fun createMcpClientWithoutAuth(endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH): McpSyncClient =
+    createMcpClientWithHeader(null, endpoint)
 
   /** One raw JSON-RPC POST, for tests about what the endpoint answers before any MCP session exists. */
   fun postRawJsonRpc(
@@ -57,7 +61,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   ): HttpResponse<String> {
     val request =
       HttpRequest
-        .newBuilder(URI.create("http://localhost:$port$mcpEndpointPath$query"))
+        .newBuilder(URI.create("http://localhost:$port${McpConstants.DEVELOPER_ENDPOINT_PATH}$query"))
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")
         .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -65,21 +69,29 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
   }
 
-  fun createMcpClientWithBearer(accessToken: String): McpSyncClient =
-    createMcpClient { it.header("Authorization", "Bearer $accessToken") }
+  fun createMcpClientWithBearer(
+    accessToken: String,
+    endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): McpSyncClient = createMcpClient(endpoint) { it.header("Authorization", "Bearer $accessToken") }
 
-  private fun createMcpClientWithHeader(apiKeyHeader: String?): McpSyncClient =
-    createMcpClient { builder ->
+  private fun createMcpClientWithHeader(
+    apiKeyHeader: String?,
+    endpoint: String,
+  ): McpSyncClient =
+    createMcpClient(endpoint) { builder ->
       if (apiKeyHeader != null) {
         builder.header("X-API-Key", apiKeyHeader)
       }
     }
 
-  private fun createMcpClient(customizeRequest: (HttpRequest.Builder) -> Unit): McpSyncClient {
+  private fun createMcpClient(
+    endpoint: String,
+    customizeRequest: (HttpRequest.Builder) -> Unit,
+  ): McpSyncClient {
     val transport =
       HttpClientStreamableHttpTransport
         .builder("http://localhost:$port")
-        .endpoint(mcpEndpointPath)
+        .endpoint(endpoint)
         .httpRequestCustomizer { builder, _, _, _, _ -> customizeRequest(builder) }
         .build()
 
@@ -104,7 +116,6 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       }
     }
     clients.clear()
-    mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
   }
 
   @AfterEach

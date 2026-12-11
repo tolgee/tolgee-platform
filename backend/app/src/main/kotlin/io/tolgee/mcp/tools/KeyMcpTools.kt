@@ -64,8 +64,14 @@ class KeyMcpTools(
         "Returns up to 100 keys per page. Use search_keys to find specific keys by name or translation text.",
       toolSchema {
         projectId()
-        string("tag", "Optional: only keys that have this tag")
-        number("screenshotId", "Optional: only keys this screenshot is attached to (ID from list_screenshots)")
+        string(
+          "filterTag",
+          "Optional: only keys that have this tag. Exact tag name, case-sensitive, no wildcards (names from list_tags).",
+        )
+        number(
+          "filterScreenshotId",
+          "Optional: only keys this screenshot is attached to (screenshotId from list_screenshots)",
+        )
         string("branch", "Optional: branch name")
         number("page", "Optional: page number (0-based, default 0)")
       },
@@ -77,8 +83,8 @@ class KeyMcpTools(
           keyFacade.getPaged(
             request.arguments.getString("branch"),
             PageRequest.of(pageNum, 100),
-            tag = request.arguments.getString("tag"),
-            screenshotId = request.arguments.getLong("screenshotId"),
+            tag = request.arguments.getString("filterTag"),
+            screenshotId = request.arguments.getLong("filterScreenshotId"),
           )
         val tagsByKeyId = tagsFacade.getTagNamesByKeyId(page.content.map { it.id })
         val result =
@@ -106,7 +112,10 @@ class KeyMcpTools(
         projectId()
         string("query", "Search query (matches key name or translation text)", required = true)
         string("languageTag", "Optional: language tag to search translations in")
-        string("tag", "Optional: only keys that have this tag")
+        string(
+          "filterTag",
+          "Optional: only keys that have this tag. Exact tag name, case-sensitive, no wildcards (names from list_tags).",
+        )
         string("branch", "Optional: branch name")
         number("page", "Optional: page number (0-based, default 0)")
       },
@@ -122,7 +131,7 @@ class KeyMcpTools(
               languageTag = languageTag,
               branch = request.arguments.getString("branch"),
               pageable = PageRequest.of(pageNum, 50),
-              tag = request.arguments.getString("tag"),
+              tag = request.arguments.getString("filterTag"),
             )
           val tagsByKeyId = tagsFacade.getTagNamesByKeyId(results.content.map { it.id })
           val result =

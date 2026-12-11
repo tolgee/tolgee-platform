@@ -185,19 +185,22 @@ class McpTagToolsTest : AbstractMcpTest() {
     createKeys("tagged.key", "plain.key")
     tag("tagged.key", "outdated")
 
-    val listed = callToolAndGetJson(client, "list_keys", mapOf("projectId" to data.projectId, "tag" to "outdated"))
+    val listed =
+      callToolAndGetJson(client, "list_keys", mapOf("projectId" to data.projectId, "filterTag" to "outdated"))
     assertThat(keyNamesOf(listed)).containsExactly("tagged.key")
 
     val found =
       callToolAndGetJson(
         client,
         "search_keys",
-        mapOf("projectId" to data.projectId, "query" to "key", "tag" to "outdated"),
+        mapOf("projectId" to data.projectId, "query" to "key", "filterTag" to "outdated"),
       )
     assertThat(keyNamesOf(found)).containsExactly("tagged.key")
 
-    val none = callToolAndGetJson(client, "list_keys", mapOf("projectId" to data.projectId, "tag" to "missing"))
-    assertThat(keyNamesOf(none)).isEmpty()
+    listOf("missing", "OUTDATED", "outdate%").forEach {
+      val none = callToolAndGetJson(client, "list_keys", mapOf("projectId" to data.projectId, "filterTag" to it))
+      assertThat(keyNamesOf(none)).describedAs(it).isEmpty()
+    }
   }
 
   @Test
