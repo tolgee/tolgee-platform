@@ -2,6 +2,7 @@ package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
@@ -31,7 +32,11 @@ class GitLabProvider(
       try {
         http.json(HttpMethod.GET, uri("${access.baseUrl}$API/personal_access_tokens/self"), access.token)
       } catch (e: GitLabHttpException) {
-        if (e.status == UNAUTHORIZED || e.status == FORBIDDEN) throw rejected(e.detail)
+        if (e.status == HttpStatus.UNAUTHORIZED.value() ||
+          e.status == HttpStatus.FORBIDDEN.value()
+        ) {
+          throw rejected(e.detail)
+        }
         throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, e.detail)
       }
     val scopes =
@@ -128,7 +133,7 @@ class GitLabProvider(
       val bytes = http.bytes(HttpMethod.GET, uri, token(repo)) ?: return null
       return GitFileText.decode(bytes)
     } catch (e: GitLabHttpException) {
-      if (e.status == NOT_FOUND) return null
+      if (e.status == HttpStatus.NOT_FOUND.value()) return null
       throw e.toProviderException()
     } catch (e: CharacterCodingException) {
       throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
@@ -162,7 +167,11 @@ class GitLabProvider(
         .asString()
     } catch (e: GitLabHttpException) {
       // GitLab refused a file that changed since it was read: someone pushed after the look at the branch.
-      if (ontoBranch && e.status == BAD_REQUEST && findBranchTip(repo, branch) != expectedTip) return null
+      if (ontoBranch && e.status == HttpStatus.BAD_REQUEST.value() &&
+        findBranchTip(repo, branch) != expectedTip
+      ) {
+        return null
+      }
       throw e.toProviderException()
     }
   }
@@ -193,7 +202,7 @@ class GitLabProvider(
       return http.head(uri, token(repo)).getFirst(LAST_COMMIT_HEADER)
         ?: throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, path)
     } catch (e: GitLabHttpException) {
-      if (e.status == NOT_FOUND) return null
+      if (e.status == HttpStatus.NOT_FOUND.value()) return null
       throw e.toProviderException()
     }
   }
@@ -310,7 +319,7 @@ class GitLabProvider(
     try {
       http.bytes(HttpMethod.DELETE, projectUri(repo, "/repository/branches/${encode(branch)}"), token(repo))
     } catch (e: GitLabHttpException) {
-      if (e.status == NOT_FOUND) return
+      if (e.status == HttpStatus.NOT_FOUND.value()) return
       throw e.toProviderException()
     }
   }
@@ -349,7 +358,7 @@ class GitLabProvider(
     try {
       return http.json(HttpMethod.GET, uri(projectUrl(repo) + path, query), token(repo))
     } catch (e: GitLabHttpException) {
-      if (e.status == NOT_FOUND) return null
+      if (e.status == HttpStatus.NOT_FOUND.value()) return null
       throw e.toProviderException()
     }
   }
@@ -370,8 +379,8 @@ class GitLabProvider(
     notFound: Message = Message.GIT_PROVIDER_REQUEST_FAILED,
   ): GitProviderException {
     return when (status) {
-      UNAUTHORIZED -> GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, detail)
-      NOT_FOUND -> GitProviderException(notFound, detail)
+      HttpStatus.UNAUTHORIZED.value() -> GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, detail)
+      HttpStatus.NOT_FOUND.value() -> GitProviderException(notFound, detail)
       else -> GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, detail)
     }
   }
@@ -444,10 +453,6 @@ class GitLabProvider(
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORY_PAGES = 5
     private const val MAX_TREE_PAGES = 100
-    private const val BAD_REQUEST = 400
-    private const val UNAUTHORIZED = 401
-    private const val FORBIDDEN = 403
-    private const val NOT_FOUND = 404
 
     /** GitLab may cut a long list of changed files and does not say so. */
     private const val COMPARE_FILE_LIMIT = 1000
