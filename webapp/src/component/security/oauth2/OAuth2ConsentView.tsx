@@ -20,6 +20,7 @@ import {
 } from 'tg.component/security/oauth2/consentProjectChoice';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
+import { ConsentOrganizationPermissions } from 'tg.component/security/oauth2/ConsentOrganizationPermissions';
 import { ConsentAppNotice } from 'tg.component/security/oauth2/ConsentAppNotice';
 
 const StyledButtons = styled(Box)`
@@ -87,7 +88,9 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     if (!info) {
       return;
     }
-    setSelectedScopes(info.scopes);
+    setSelectedScopes(
+      info.scopes.filter((s) => !info.organizationScopes.includes(s))
+    );
     setProjectChoice(initialProjectChoice(info));
   }, [info]);
 
@@ -194,8 +197,22 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
               onChange={setProjectChoice}
             />
             <ConsentPermissions
-              requestedScopes={info.scopes}
+              requestedScopes={info.scopes.filter(
+                (s) => !info.organizationScopes.includes(s)
+              )}
               requiredScopes={info.requiredScopes}
+              selectedScopes={selectedScopes}
+              onSelectedScopesChange={(scopes) =>
+                setSelectedScopes([
+                  ...scopes,
+                  ...selectedScopes.filter((s) =>
+                    info.organizationScopes.includes(s)
+                  ),
+                ])
+              }
+            />
+            <ConsentOrganizationPermissions
+              scopes={info.organizationScopes}
               selectedScopes={selectedScopes}
               onSelectedScopesChange={setSelectedScopes}
             />

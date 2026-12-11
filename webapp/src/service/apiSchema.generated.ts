@@ -2776,6 +2776,7 @@ export interface components {
     ConsentInfoModel: {
       appName: string;
       clientOrigin?: string;
+      organizationScopes: string[];
       project?: components["schemas"]["OAuth2ProjectModel"];
       redirectHost?: string;
       redirectsToLocalApp: boolean;

@@ -359,6 +359,31 @@ describe('OAuth2 consent', () => {
     cy.url({ timeout: NAVIGATION_TIMEOUT }).should('include', 'code=');
   });
 
+  it('offers an organization permission unchecked and grants it once checked', () => {
+    cy.intercept('POST', '/v2/oauth2/consent').as('consent');
+    cy.visit(authorizeUrl('keys.view organization-glossaries.manage'));
+
+    cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
+      'be.visible'
+    );
+    const organizationScope = () =>
+      gcyAdvanced({
+        value: 'oauth2-consent-organization-scope',
+        scope: 'organization-glossaries.manage',
+      });
+    organizationScope().find('input').should('not.be.checked');
+    organizationScope().click();
+    organizationScope().find('input').should('be.checked');
+
+    cy.gcy('oauth2-consent-project-all').click();
+    cy.gcy('oauth2-consent-allow').click();
+
+    cy.wait('@consent')
+      .its('request.body.scopes')
+      .should('include', 'organization-glossaries.manage');
+    cy.url({ timeout: NAVIGATION_TIMEOUT }).should('include', 'code=');
+  });
+
   it('deselects everything the client did not require', () => {
     cy.visit(authorizeUrl('keys.view translations.view translations.edit'));
 
