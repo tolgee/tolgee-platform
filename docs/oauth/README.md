@@ -240,6 +240,13 @@ document describing it. `OAuth2ClientRegistry.find` falls through to this path f
 per pod. Such a client is **unverified**: the consent screen shows its self-asserted name, the `client_id`
 origin, and a warning, so the user can tell it from a client Tolgee vouches for.
 
+The one exception is a client whose exact `client_id` URL is listed in `tolgee.oauth2.verified-client-ids`
+(by default the common AI agents: Claude Code, Claude, VS Code, Codex, Zed and Kilo). `CimdMetadataFetcher` marks it verified, so the consent screen treats it like a
+pre-registered client: no warning, and the local app notice when it redirects to loopback. The match is on the
+whole URL, never the host, because a host can serve documents of other apps. Everything else stays the same:
+the document is fetched from that URL and validated like any other, and a client this server has not read yet
+(`findForExistingGrant`'s bare form) is never verified.
+
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted
 client chose — so it is https-only, follows no redirects, is size- and deadline-capped, and is **DNS-pinned**:
 `UrlSecurity.resolveAndValidateUrl` resolves and vets the host once and the connection is pinned to exactly

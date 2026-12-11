@@ -28,6 +28,39 @@ object OAuth2Constants {
   const val BROWSER_EXTENSION_CLIENT_ID = "tolgee-browser-extension"
   const val CLI_CLIENT_ID = "tolgee-cli"
 
+  // Each id is the URL its vendor serves the document at; the source is where the vendor states it.
+  // https://claude.com/docs/connectors/building/authentication
+  const val CLAUDE_CODE_CLIENT_ID = "https://claude.ai/oauth/claude-code-client-metadata"
+
+  // claude.ai on the web, Desktop and mobile; the document itself, redirecting to the callback the page above names
+  const val CLAUDE_CLIENT_ID = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+
+  // https://code.visualstudio.com/api/extension-guides/ai/mcp
+  const val VS_CODE_CLIENT_ID = "https://vscode.dev/oauth/client-metadata.json"
+
+  // The document itself, the Insiders twin of the one above
+  const val VS_CODE_INSIDERS_CLIENT_ID = "https://insiders.vscode.dev/oauth/client-metadata.json"
+
+  // https://github.com/openai/codex/blob/main/codex-rs/rmcp-client/src/oauth_client_registration.rs
+  const val CODEX_CLIENT_ID = "https://chatgpt.com/oauth/codex/client.json"
+
+  // The document itself, served by zed.dev
+  const val ZED_CLIENT_ID = "https://zed.dev/oauth/client-metadata.json"
+
+  // https://github.com/Kilo-Org/kilocode/blob/main/packages/opencode/src/kilocode/mcp/client-metadata.ts
+  const val KILO_CLIENT_ID = "https://kilo.ai/docs/oauth/kilo/client.json"
+
+  val DEFAULT_VERIFIED_CLIENT_IDS =
+    listOf(
+      CLAUDE_CODE_CLIENT_ID,
+      CLAUDE_CLIENT_ID,
+      VS_CODE_CLIENT_ID,
+      VS_CODE_INSIDERS_CLIENT_ID,
+      CODEX_CLIENT_ID,
+      ZED_CLIENT_ID,
+      KILO_CLIENT_ID,
+    )
+
   /**
    * Where the published Tolgee Tools extension receives the authorization code: the Chrome Web Store build, then the
    * Firefox add-on. Both ids are pinned in the extension's manifest, so these never change between releases.
