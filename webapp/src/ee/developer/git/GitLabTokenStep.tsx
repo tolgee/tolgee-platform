@@ -233,6 +233,7 @@ export const GitLabTokenStep = ({
             label={t('git_gitlab_token', 'Access token')}
             type="password"
             autoComplete="off"
+            placeholder={isChange ? '•'.repeat(20) : undefined}
             value={token}
             onChange={(e) => setToken(e.target.value)}
             error={rejected}
