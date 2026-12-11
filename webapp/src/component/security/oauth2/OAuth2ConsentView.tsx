@@ -149,7 +149,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
         windowTitle={t('oauth2_consent_title', 'Authorize application')}
         title={t('oauth2_consent_heading', 'Allow access')}
         // An unverified client's name is attacker-chosen, and CompactView renders the subtitle above primaryContent:
-        // putting it here would place it before the warning ConsentUnverifiedClient exists to show first.
+        // putting it here would place it before the origin ConsentUnverifiedClient exists to show first.
         subtitle={
           unverified ? undefined : (
             <span data-cy="oauth2-consent-subtitle">

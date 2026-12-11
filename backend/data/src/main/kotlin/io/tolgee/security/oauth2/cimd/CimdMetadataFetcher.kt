@@ -114,7 +114,7 @@ class CimdMetadataFetcher(
 
   /**
    * Stacked combining marks render above their own line box, so a name made of them paints over whatever sits
-   * above it — on the consent screen, the warning that says this app is unverified. A length cap does not bound
+   * above it — on the consent screen, the origin the app came from. A length cap does not bound
    * that: the ink goes up, not along.
    */
   private fun Int.isCombiningMark(): Boolean =

@@ -181,8 +181,7 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
-    cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    // The app's self-asserted name must not reach the subtitle, which renders above the warning.
+    // The app's self-asserted name must not reach the subtitle, which renders above the origin.
     cy.gcy('oauth2-consent-subtitle').should('not.exist');
     cy.gcy('oauth2-consent-app-name').should('contain', 'E2E Unverified App');
     cy.gcy('oauth2-consent-origin').should(
@@ -192,7 +191,7 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent-unverified').find('img').should('not.exist');
   });
 
-  it('says an unverified app is unverified and nothing more, even when it is local', () => {
+  it('shows no local app notice for an unverified app', () => {
     cy.visit(
       authorizeUrl(
         'translations.view',
@@ -204,8 +203,7 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
-    cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    // Both banners ask the same question, and the stronger one is the one that stays.
+    cy.gcy('oauth2-consent-unverified').should('be.visible');
     cy.gcy('oauth2-consent-local-app').should('not.exist');
   });
 

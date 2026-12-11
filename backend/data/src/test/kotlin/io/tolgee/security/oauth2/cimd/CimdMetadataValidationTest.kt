@@ -161,7 +161,7 @@ class CimdMetadataValidationTest {
 
   @Test
   fun `a client_name carrying formatting control characters falls back to the origin`() {
-    // Newlines and bidi overrides would let the name reorder or push aside the unverified warning beside it.
+    // Newlines and bidi overrides would let the name reorder or push aside the origin beside it.
     fetcher
       .buildClient(clientId, document(clientName = """Tolgee\u202eOfficial"""))!!
       .client.name.assert
