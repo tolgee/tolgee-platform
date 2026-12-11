@@ -26,6 +26,9 @@ class BranchMcpTools(
       Class.forName("io.tolgee.ee.api.v2.controllers.branching.BranchController")
     private val createBranchModelClass =
       Class.forName("io.tolgee.ee.api.v2.hateoas.model.branching.CreateBranchModel")
+    private const val NEEDS_BRANCHING =
+      "Fails with feature_not_enabled when the server does not offer branching: " +
+        "get_project lists BRANCHING in enabledFeatures when it does."
   }
 
   private val listBranchesSpec =
@@ -40,7 +43,7 @@ class BranchMcpTools(
       "list_branches",
       "List branches",
       McpToolEffect.READ_ONLY,
-      "List branches in a Tolgee project. Returns up to 100 results per page. Only available for projects with branching enabled (enterprise feature).",
+      "List branches in a Tolgee project. Returns up to 100 results per page. $NEEDS_BRANCHING",
       toolSchema {
         projectId()
         string("search", "Optional: search filter for branch names")
@@ -55,6 +58,7 @@ class BranchMcpTools(
           branchesFacade.getBranches(
             pageable = PageRequest.of(pageNum, 100, Sort.by("id")),
             search = search,
+            literalSearch = true,
           )
         val result =
           pagedResponse(page) { branch ->
@@ -72,18 +76,21 @@ class BranchMcpTools(
     registrar.addTool(
       "create_branch",
       "Create branch",
-      McpToolEffect.ADDITIVE,
-      "Create a new branch in a Tolgee project by forking from an existing branch. Only available for projects with branching enabled (enterprise feature).",
+      McpToolEffect.WRITE,
+      "Create a new branch in a Tolgee project by forking from an existing branch. $NEEDS_BRANCHING",
       toolSchema {
         projectId()
         string("name", "Name of the new branch", required = true)
-        number("originBranchId", "ID of the branch to fork from", required = true)
+        string("originBranch", "Name of the branch to fork from. Give this or originBranchId.")
+        number("originBranchId", "ID of the branch to fork from (from list_branches), instead of originBranch")
       },
       spec = createBranchSpec,
     ) { request ->
       mcpRequestContext.executeAs(createBranchSpec, request.arguments.getProjectId()) {
         val name = request.arguments.requireString("name")
-        val originBranchId = request.arguments.requireLong("originBranchId")
+        val originBranchId =
+          request.arguments.getLong("originBranchId")
+            ?: branchesFacade.getActiveBranch(request.arguments.requireString("originBranch")).id
         val branch = branchesFacade.createBranch(name, originBranchId)
         val result =
           mapOf(
@@ -100,15 +107,17 @@ class BranchMcpTools(
       "delete_branch",
       "Delete branch",
       McpToolEffect.DESTRUCTIVE,
-      "Delete a branch from a Tolgee project.",
+      "Delete a branch from a Tolgee project, with the keys and translations that exist only in it. " +
+        "This cannot be undone. $NEEDS_BRANCHING",
       toolSchema {
         projectId()
-        string("branchName", "Name of the branch to delete", required = true)
+        string("branch", "Name of the branch to delete", required = true)
       },
       spec = deleteBranchSpec,
+      legacyArguments = { it.renamed("branchName" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(deleteBranchSpec, request.arguments.getProjectId()) {
-        val branchName = request.arguments.requireString("branchName")
+        val branchName = request.arguments.requireString("branch")
         executeInNewTransaction(transactionManager) {
           val branch = branchesFacade.getActiveBranch(branchName)
           branchesFacade.deleteBranch(branch.id)

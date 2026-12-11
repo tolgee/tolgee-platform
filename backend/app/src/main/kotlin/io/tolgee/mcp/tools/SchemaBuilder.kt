@@ -10,10 +10,14 @@ class SchemaBuilder {
     name: String,
     description: String,
     required: Boolean = false,
+    enum: List<String>? = null,
   ) {
-    properties[name] = mapOf("type" to "string", "description" to description)
+    properties[name] = stringSchema(enum) + ("description" to description)
     if (required) requiredFields += name
   }
+
+  private fun stringSchema(enum: List<String>?): Map<String, Any?> =
+    mapOf("type" to "string") + if (enum == null) emptyMap() else mapOf("enum" to enum)
 
   fun number(
     name: String,
@@ -68,12 +72,13 @@ class SchemaBuilder {
     name: String,
     description: String,
     required: Boolean = false,
+    enum: List<String>? = null,
   ) {
     properties[name] =
       mapOf(
         "type" to "array",
         "description" to description,
-        "items" to mapOf("type" to "string"),
+        "items" to stringSchema(enum),
       )
     if (required) requiredFields += name
   }
@@ -108,6 +113,7 @@ class SchemaBuilder {
       buildMap<String, Any?> {
         put("type", "object")
         put("properties", nested.properties)
+        put("additionalProperties", false)
         if (nested.requiredFields.isNotEmpty()) {
           put("required", nested.requiredFields)
         }
@@ -136,7 +142,7 @@ class SchemaBuilder {
       "object",
       properties as Map<String, Any?>,
       requiredFields,
-      null,
+      false,
       null,
       null,
     )

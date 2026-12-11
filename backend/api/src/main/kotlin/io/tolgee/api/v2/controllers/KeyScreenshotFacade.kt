@@ -7,6 +7,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.request.ScreenshotInfoDto
 import io.tolgee.dtos.request.key.KeyScreenshotsByNameDto
 import io.tolgee.exceptions.NotFoundException
+import io.tolgee.hateoas.screenshot.ScreenshotModelAssembler
 import io.tolgee.model.Screenshot
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
@@ -33,7 +34,10 @@ class KeyScreenshotFacade(
   private val projectHolder: ProjectHolder,
   private val projectFeatureGuard: ProjectFeatureGuard,
   private val validator: Validator,
+  private val screenshotModelAssembler: ScreenshotModelAssembler,
 ) : McpFacade {
+  fun getFileUrl(filename: String): String = screenshotModelAssembler.signedFileUrl(filename)
+
   fun upload(
     keyId: Long,
     screenshot: MultipartFile,

@@ -625,7 +625,8 @@ class KeyService(
     branch: String?,
     pageable: Pageable,
     tag: String? = null,
-  ): Page<KeyView> = keyRepository.getAllByProjectId(projectId, branch, tag, pageable)
+    screenshotId: Long? = null,
+  ): Page<KeyView> = keyRepository.getAllByProjectId(projectId, branch, tag, screenshotId, pageable)
 
   fun getKeysWithTags(keys: Set<Key>): List<Key> = keyRepository.getWithTags(keys)
 

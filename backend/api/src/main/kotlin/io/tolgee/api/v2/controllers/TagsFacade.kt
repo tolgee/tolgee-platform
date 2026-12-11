@@ -22,7 +22,8 @@ class TagsFacade(
   fun getProjectTags(
     search: String?,
     pageable: Pageable,
-  ): Page<Tag> = tagService.getProjectTags(projectHolder.project.id, search, pageable)
+    literalSearch: Boolean = false,
+  ): Page<Tag> = tagService.getProjectTags(projectHolder.project.id, search, pageable, literalSearch)
 
   fun tagKey(
     keyId: Long,

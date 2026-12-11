@@ -5,9 +5,7 @@ import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.api.v2.controllers.translation.TranslationCommentController
 import io.tolgee.api.v2.controllers.translation.TranslationFacade
 import io.tolgee.api.v2.controllers.translation.TranslationsController
-import io.tolgee.constants.Message
 import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyDto
-import io.tolgee.exceptions.BadRequestException
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
@@ -47,18 +45,21 @@ class LinguistMcpTools(
     registrar.addTool(
       "set_translation_state",
       "Set translation state",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Mark a translation as REVIEWED, or move it back to TRANSLATED. The translation must already exist.",
       translationSchema {
-        string("state", "TRANSLATED or REVIEWED", required = true)
+        string(
+          "state",
+          "The state to set",
+          required = true,
+          enum = AssignableTranslationState.entries.map { it.name },
+        )
       },
       spec = setStateSpec,
     ) { request ->
       mcpRequestContext.executeAs(setStateSpec, request.arguments.getProjectId()) {
         withKey(request.arguments) { key, languageTag ->
-          val state =
-            AssignableTranslationState.entries.find { it.name == request.arguments.requireString("state") }
-              ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("state"))
+          val state = AssignableTranslationState.valueOf(request.arguments.requireString("state"))
           translationResult(translationFacade.setState(key, languageTag, state))
         }
       }
@@ -67,7 +68,7 @@ class LinguistMcpTools(
     registrar.addTool(
       "set_translation_outdated",
       "Set translation outdated flag",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Set or clear the outdated flag of a translation. Tolgee sets the flag itself when the base text changes; " +
         "clear it after checking the translation, or set it to ask for another check.",
       translationSchema {
@@ -77,9 +78,7 @@ class LinguistMcpTools(
     ) { request ->
       mcpRequestContext.executeAs(setOutdatedSpec, request.arguments.getProjectId()) {
         withKey(request.arguments) { key, languageTag ->
-          val outdated =
-            request.arguments.getBoolean("outdated")
-              ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("outdated"))
+          val outdated = request.arguments.requireBoolean("outdated")
           translationResult(translationFacade.setOutdated(key, languageTag, outdated))
         }
       }
@@ -88,7 +87,7 @@ class LinguistMcpTools(
     registrar.addTool(
       "add_translation_comment",
       "Add translation comment",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Add a comment to a translation, e.g. a question about the text or a note for the reviewer. " +
         "The comment is created as needing resolution.",
       translationSchema {
@@ -125,7 +124,7 @@ class LinguistMcpTools(
     registrar.addTool(
       "set_translation_comment_resolved",
       "Resolve translation comment",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Mark a translation comment as resolved, or as needing resolution again. " +
         "Get the comment ID from list_translation_comments.",
       translationSchema {
@@ -136,15 +135,12 @@ class LinguistMcpTools(
     ) { request ->
       mcpRequestContext.executeAs(setCommentStateSpec, request.arguments.getProjectId()) {
         withKey(request.arguments) { key, languageTag ->
-          val resolved =
-            request.arguments.getBoolean("resolved")
-              ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("resolved"))
           commentResult(
             translationFacade.setCommentResolved(
               key,
               languageTag,
               request.arguments.requireLong("commentId"),
-              resolved,
+              request.arguments.requireBoolean("resolved"),
             ),
           )
         }
@@ -167,13 +163,7 @@ class LinguistMcpTools(
     block: (Key, String) -> CallToolResult,
   ): CallToolResult =
     executeInNewTransaction(transactionManager) {
-      val key =
-        keyFacade.find(
-          name = arguments.requireString("keyName"),
-          namespace = arguments.getString("namespace"),
-          branch = arguments.getString("branch"),
-        ) ?: return@executeInNewTransaction errorResult("Key not found")
-      block(key, arguments.requireString("languageTag"))
+      block(keyFacade.get(arguments), arguments.requireString("languageTag"))
     }
 
   private fun translationResult(translation: Translation): CallToolResult =

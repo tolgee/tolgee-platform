@@ -15,7 +15,11 @@ interface BranchRepository : BranchRepositoryOss {
     from Branch b
       left join fetch b.merges
     where b.project.id = :projectId and b.deletedAt IS NULL
-      and (:search is null or lower(b.name) like lower(concat('%', cast(:search AS text), '%')))
+      and (
+        :search is null
+        or (:literalSearch = false and lower(b.name) like lower(concat('%', cast(:search AS text), '%')))
+        or (:literalSearch = true and locate(lower(cast(:search AS text)), lower(b.name)) > 0)
+      )
     order by b.isDefault desc, b.createdAt desc, b.id desc
   """,
   )
@@ -23,6 +27,7 @@ interface BranchRepository : BranchRepositoryOss {
     projectId: Long,
     page: Pageable?,
     search: String?,
+    literalSearch: Boolean = false,
   ): Page<Branch>
 
   @Query(

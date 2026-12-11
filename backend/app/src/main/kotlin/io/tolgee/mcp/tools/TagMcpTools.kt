@@ -45,6 +45,7 @@ class TagMcpTools(
           tagsFacade.getProjectTags(
             search = search,
             pageable = PageRequest.of(pageNum, 1000, Sort.by("name")),
+            literalSearch = true,
           )
         val result =
           pagedResponse(tags) { tag ->
@@ -60,7 +61,7 @@ class TagMcpTools(
     registrar.addTool(
       "tag_keys",
       "Tag keys",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Add tags to translation keys. Creates tags if they don't exist.",
       toolSchema {
         projectId()
@@ -78,22 +79,17 @@ class TagMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
-          if (notFound.isNotEmpty()) {
-            errorResult("Keys not found: ${notFound.joinToString(", ")}")
-          } else {
-            val keyIdToTags = keys.associate { key -> key.id to tags }
-            tagsFacade.tagKeysById(keyIdToTags)
-            textResult(
-              objectMapper.writeValueAsString(
-                mapOf(
-                  "tagged" to true,
-                  "keyCount" to keyNames.size,
-                  "tags" to tags,
-                ),
+          val keys = keyFacade.getByNames(keyNames, namespace, branch)
+          tagsFacade.tagKeysById(keys.associate { key -> key.id to tags })
+          textResult(
+            objectMapper.writeValueAsString(
+              mapOf(
+                "tagged" to true,
+                "keyCount" to keyNames.size,
+                "tags" to tags,
               ),
-            )
-          }
+            ),
+          )
         }
       }
     }
@@ -101,7 +97,7 @@ class TagMcpTools(
     registrar.addTool(
       "untag_keys",
       "Untag keys",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Remove tags from translation keys. Tags a key does not have are ignored. " +
         "A tag left on no key is removed from the project.",
       toolSchema {
@@ -120,10 +116,7 @@ class TagMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
-          if (notFound.isNotEmpty()) {
-            return@executeInNewTransaction errorResult("Keys not found: ${notFound.joinToString(", ")}")
-          }
+          val keys = keyFacade.getByNames(keyNames, namespace, branch)
           tagsFacade.untagKeysById(keys.associate { key -> key.id to tags })
           textResult(
             objectMapper.writeValueAsString(

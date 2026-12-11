@@ -195,25 +195,37 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     assertThat(result.isError).isFalse()
   }
 
+  /** A failed tool call answers with an error result whose text is `{"code": ..., "params": [...]}`. */
+  fun callToolAndGetError(
+    client: McpSyncClient,
+    name: String,
+    arguments: Map<String, Any?> = emptyMap(),
+  ): JsonNode = objectMapper.readTree(callToolAndGetErrorText(client, name, arguments))
+
+  fun callToolAndGetErrorText(
+    client: McpSyncClient,
+    name: String,
+    arguments: Map<String, Any?> = emptyMap(),
+  ): String {
+    val result = callTool(client, name, arguments)
+    assertThat(result.isError).describedAs("$name should fail").isTrue()
+    return (result.content().first() as McpSchema.TextContent).text()
+  }
+
   fun assertToolFails(
     client: McpSyncClient,
     name: String,
     arguments: Map<String, Any?> = emptyMap(),
     expectedError: String = "operation_not_permitted",
   ) {
-    val exception = runCatching { callTool(client, name, arguments) }.exceptionOrNull()
-    assertThat(exception).isNotNull()
-    assertThat(exception!!.toString()).contains(expectedError)
+    assertThat(callToolAndGetErrorText(client, name, arguments)).contains(expectedError)
   }
 
   fun uploadImage(client: McpSyncClient): Long =
     callToolAndGetJson(client, "upload_image", mapOf("image" to MINIMAL_PNG_BASE64))["uploadedImageId"].asLong()
 
   fun expectToolFailure(block: () -> McpSchema.CallToolResult) {
-    runCatching(block).fold(
-      onSuccess = { assertThat(it.isError).isTrue() },
-      onFailure = { },
-    )
+    assertThat(block().isError).isTrue()
   }
 
   data class McpPatTestData(

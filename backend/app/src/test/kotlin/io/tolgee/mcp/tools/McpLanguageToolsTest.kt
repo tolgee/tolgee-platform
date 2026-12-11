@@ -83,8 +83,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
     )
 
     val json = callToolAndGetJson(client, "list_namespaces", mapOf("projectId" to data.projectId))
-    assertThat(json.isArray).isTrue()
-    val nsNames = (0 until json.size()).mapNotNull { json[it]["name"]?.asString() }
+    val nsNames = json["items"].values().map { it["name"].asString() }
     assertThat(nsNames).contains("my-namespace")
   }
 }

@@ -40,11 +40,9 @@ class McpImageUploadUrlExpirationTest : AbstractMcpTest() {
     val data = createTestDataWithPak()
     val client = createMcpClientWithPak(data.apiKey.encodedKey!!)
 
-    val tokens = List(3) { issueToken(client) }
-
-    upload(tokens[0]).andIsCreated
-    upload(tokens[1]).andIsCreated
-    upload(tokens[2]).andIsRateLimited
+    upload(issueToken(client)).andIsCreated
+    upload(issueToken(client)).andIsCreated
+    upload(issueToken(client)).andIsRateLimited
   }
 
   private fun issueToken(client: McpSyncClient): String =

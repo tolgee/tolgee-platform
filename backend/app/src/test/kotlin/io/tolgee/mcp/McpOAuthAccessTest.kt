@@ -105,16 +105,17 @@ class McpOAuthAccessTest : AbstractMcpTest() {
   fun `create_project cannot be called with an OAuth token`() {
     val token = tokenFor(Scope.entries.map { it.value }, null)
 
-    assertToolFails(
-      createMcpClientWithBearer(token),
-      "create_project",
+    val client = createMcpClientWithBearer(token)
+    val arguments =
       mapOf(
         "name" to "OAuth project",
         "organizationId" to testData.project.organizationOwner.id,
         "languages" to listOf(mapOf("name" to "English", "tag" to "en")),
-      ),
-      expectedError = "create_project",
-    )
+      )
+
+    val failure = runCatching { callTool(client, "create_project", arguments) }.exceptionOrNull()
+
+    assertThat(failure.toString()).contains("create_project")
   }
 
   @Test

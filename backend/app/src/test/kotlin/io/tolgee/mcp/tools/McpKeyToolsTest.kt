@@ -214,7 +214,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
           "newName" to "new.name",
         ),
       )
-    assertThat(json["name"].asString()).isEqualTo("new.name")
+    assertThat(json["keyName"].asString()).isEqualTo("new.name")
 
     val key = keyService.find(data.projectId, "new.name", null)
     assertThat(key).isNotNull()
@@ -689,8 +689,8 @@ class McpKeyToolsTest : AbstractMcpTest() {
     val json = createKeys(mapOf("name" to "existing.key"), mapOf("name" to "fresh.key"))
 
     assertThat(json["keyCount"].asInt()).isEqualTo(1)
-    assertThat(json["createdKeys"][0]["name"].asString()).isEqualTo("fresh.key")
-    assertThat(json["skippedExistingKeys"][0]["name"].asString()).isEqualTo("existing.key")
+    assertThat(json["createdKeys"][0]["keyName"].asString()).isEqualTo("fresh.key")
+    assertThat(json["skippedExistingKeys"][0]["keyName"].asString()).isEqualTo("existing.key")
 
     val again = createKeys(mapOf("name" to "existing.key"))
     assertThat(again["created"].asBoolean()).isFalse()

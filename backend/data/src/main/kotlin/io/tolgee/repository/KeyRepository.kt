@@ -274,6 +274,9 @@ interface KeyRepository : JpaRepository<Key, Long> {
         and (:tag is null or exists (
           select 1 from KeyMeta tkm join tkm.tags tg where tkm.key = k and tg.name = :tag
         ))
+        and (:screenshotId is null or exists (
+          select 1 from KeyScreenshotReference ksr where ksr.key = k and ksr.screenshot.id = :screenshotId
+        ))
     """,
     countQuery = """
       select count(k) from Key k
@@ -284,12 +287,16 @@ interface KeyRepository : JpaRepository<Key, Long> {
         and (:tag is null or exists (
           select 1 from KeyMeta tkm join tkm.tags tg where tkm.key = k and tg.name = :tag
         ))
+        and (:screenshotId is null or exists (
+          select 1 from KeyScreenshotReference ksr where ksr.key = k and ksr.screenshot.id = :screenshotId
+        ))
     """,
   )
   fun getAllByProjectId(
     projectId: Long,
     branch: String?,
     tag: String? = null,
+    screenshotId: Long? = null,
     pageable: Pageable,
   ): Page<KeyView>
 

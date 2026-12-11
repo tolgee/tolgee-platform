@@ -135,7 +135,7 @@ class McpBatchToolsTest : AbstractMcpTest() {
         "get_batch_job_status",
         mapOf("projectId" to data.projectId, "jobId" to jobId),
       )
-    assertThat(json["id"].asLong()).isEqualTo(jobId)
+    assertThat(json["jobId"].asLong()).isEqualTo(jobId)
     assertThat(json["status"]).isNotNull()
     assertThat(json["type"].asString()).isEqualTo("MACHINE_TRANSLATE")
     assertThat(json["totalItems"].asInt()).isEqualTo(1)

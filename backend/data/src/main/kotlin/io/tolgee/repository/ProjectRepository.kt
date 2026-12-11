@@ -123,8 +123,11 @@ interface ProjectRepository : JpaRepository<Project, Long> {
             ((ua.role = 'ADMIN' or ua.role = 'SUPPORTER') and :organizationId is not null) or
             (:organizationId is not null and $PUBLIC_PROJECT_VISIBILITY))
         and (
-            :search is null or (lower(r.name) like lower(concat('%', cast(:search as text), '%'))
-            or lower(o.name) like lower(concat('%', cast(:search as text),'%')))
+            :search is null
+            or (:literalSearch = false and (lower(r.name) like lower(concat('%', cast(:search as text), '%'))
+              or lower(o.name) like lower(concat('%', cast(:search as text),'%'))))
+            or (:literalSearch = true and (locate(lower(cast(:search as text)), lower(r.name)) > 0
+              or locate(lower(cast(:search as text)), lower(o.name)) > 0))
         )
         and (:organizationId is null or o.id = :organizationId) and r.deletedAt is null
         and (
@@ -147,6 +150,7 @@ interface ProjectRepository : JpaRepository<Project, Long> {
     @Param("search") search: String? = null,
     organizationId: Long? = null,
     filters: ProjectFilters,
+    literalSearch: Boolean = false,
   ): Page<ProjectView>
 
   /**

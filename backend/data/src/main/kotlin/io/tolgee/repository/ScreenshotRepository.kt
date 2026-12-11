@@ -91,7 +91,7 @@ interface ScreenshotRepository : JpaRepository<Screenshot, Long> {
         and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
         and (:keyId is null or k.id = :keyId)
     )
-    and (:search is null or lower(s.description) like lower(concat('%', cast(:search as string), '%')))
+    and (:search is null or locate(lower(cast(:search as string)), lower(s.description)) > 0)
   """,
   )
   fun findPagedInBranch(

@@ -4,10 +4,13 @@ import io.tolgee.api.v2.controllers.ImageUploadFacade
 import io.tolgee.api.v2.controllers.KeyScreenshotController
 import io.tolgee.api.v2.controllers.KeyScreenshotFacade
 import io.tolgee.api.v2.controllers.V2ImageUploadController
+import io.tolgee.constants.Message
 import io.tolgee.dtos.request.key.KeyScreenshotsByNameDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
+import io.tolgee.model.Screenshot
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -25,6 +28,10 @@ class ScreenshotMcpTools(
   companion object {
     private const val MAX_BASE64_LENGTH = 15_000_000
     private const val MAX_LISTED_KEYS = 20
+    private const val URLS_DESCRIPTION =
+      "Each screenshot has a url of the full image and a thumbnailUrl of a small preview, both fetchable " +
+        "with a plain GET without credentials; when the server secures image access the URLs are signed " +
+        "and stop working after a while, so call again for fresh ones."
   }
 
   private val uploadImageSpec =
@@ -52,7 +59,7 @@ class ScreenshotMcpTools(
     registrar.addTool(
       "get_image_upload_url",
       "Get image upload URL",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "(Recommended) Get a short-lived URL for uploading a screenshot image out-of-band, instead of " +
         "sending the image bytes through the model with upload_image. " +
         "Returns { uploadUrl, expiresInSeconds }; the server may limit how many images one user uploads this way. " +
@@ -78,7 +85,7 @@ class ScreenshotMcpTools(
     registrar.addTool(
       "upload_image",
       "Upload image",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "(Not recommended: prefer get_image_upload_url, which avoids sending image bytes through the " +
         "model.) Upload a screenshot image for later use with create_keys or add_key_screenshots. " +
         "Returns an uploadedImageId that can be referenced in the screenshots field.",
@@ -89,15 +96,13 @@ class ScreenshotMcpTools(
     ) { request ->
       mcpRequestContext.executeAs(uploadImageSpec) {
         val base64 = request.arguments.requireString("image")
-        if (base64.length > MAX_BASE64_LENGTH) {
-          return@executeAs errorResult("Image too large (max ~10MB)")
-        }
+        if (base64.length > MAX_BASE64_LENGTH) throw BadRequestException(Message.FILE_TOO_BIG)
 
         val imageBytes =
           try {
             Base64.getDecoder().decode(base64)
           } catch (e: IllegalArgumentException) {
-            return@executeAs errorResult("Invalid base64 encoding")
+            invalidArgument("image", "not valid base64")
           }
 
         val imageEntity = imageUploadFacade.store(ByteArrayResource(imageBytes))
@@ -108,7 +113,7 @@ class ScreenshotMcpTools(
     registrar.addTool(
       "add_key_screenshots",
       "Add key screenshots",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Add screenshots to existing translation keys. " +
         "First obtain an uploadedImageId via get_image_upload_url (recommended) or upload_image (legacy " +
         "base64), then use this tool to associate the image(s) with keys. " +
@@ -145,6 +150,7 @@ class ScreenshotMcpTools(
       McpToolEffect.READ_ONLY,
       "List the screenshots attached to a translation key, with the description given when each was attached " +
         "(null for screenshots attached without one) and the positions of the key in each one. " +
+        "$URLS_DESCRIPTION " +
         "Use the returned screenshotId with remove_key_screenshots. " +
         "Use list_screenshots to find screenshots across the whole project.",
       toolSchema {
@@ -163,15 +169,7 @@ class ScreenshotMcpTools(
             request.arguments.getString("branch"),
           )
         val result =
-          references.map {
-            mapOf(
-              "screenshotId" to it.screenshot.id,
-              "width" to it.screenshot.width,
-              "height" to it.screenshot.height,
-              "description" to it.screenshot.description,
-              "positions" to it.positions,
-            )
-          }
+          references.map { screenshotMap(it.screenshot) + ("positions" to it.positions) }
         textResult(objectMapper.writeValueAsString(mapOf("screenshots" to result)))
       }
     }
@@ -210,6 +208,8 @@ class ScreenshotMcpTools(
       McpToolEffect.READ_ONLY,
       "List the screenshots of a Tolgee project with their descriptions and the keys they are attached to. " +
         "Returns up to 100 screenshots per page; each lists its first $MAX_LISTED_KEYS keys and the full keyCount. " +
+        "When keyCount is higher, get all the keys with list_keys and its screenshotId filter before you replace " +
+        "the screenshot, or the keys not listed lose it. $URLS_DESCRIPTION " +
         "To replace an outdated screen: find it here by its description, remove it with delete_screenshots, " +
         "upload the new image (get_image_upload_url) and attach it with add_key_screenshots.",
       toolSchema {
@@ -233,14 +233,12 @@ class ScreenshotMcpTools(
           )
         val result =
           pagedResponse(page) { (screenshot, keys) ->
-            mapOf(
-              "screenshotId" to screenshot.id,
-              "description" to screenshot.description,
-              "width" to screenshot.width,
-              "height" to screenshot.height,
-              "keyCount" to keys.size,
-              "keys" to keys.take(MAX_LISTED_KEYS).map { mapOf("name" to it.name, "namespace" to it.namespace?.name) },
-            )
+            screenshotMap(screenshot) +
+              mapOf(
+                "keyCount" to keys.size,
+                "keys" to
+                  keys.take(MAX_LISTED_KEYS).map { mapOf("keyName" to it.name, "namespace" to it.namespace?.name) },
+              )
           }
         textResult(objectMapper.writeValueAsString(result))
       }
@@ -275,4 +273,14 @@ class ScreenshotMcpTools(
       }
     }
   }
+
+  private fun screenshotMap(screenshot: Screenshot): Map<String, Any?> =
+    mapOf(
+      "screenshotId" to screenshot.id,
+      "description" to screenshot.description,
+      "width" to screenshot.width,
+      "height" to screenshot.height,
+      "url" to keyScreenshotFacade.getFileUrl(screenshot.filename),
+      "thumbnailUrl" to keyScreenshotFacade.getFileUrl(screenshot.thumbnailFilename),
+    )
 }

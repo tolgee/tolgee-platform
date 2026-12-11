@@ -35,17 +35,22 @@ class TranslationFacade(
   private val authenticationFacade: AuthenticationFacade,
   private val validator: Validator,
 ) : McpFacade {
-  /** Returns the key's translations in the requested (or all) languages the caller may view. */
+  /**
+   * Returns the key's translation in each requested (or every) language the caller may view, null where the key is
+   * not translated yet.
+   */
   fun getKeyTranslations(
     key: Key,
     languages: Set<String>?,
-  ): List<Translation> {
-    val requestedTags =
-      languages?.takeIf { it.isNotEmpty() }
-        ?: languageService.findAll(projectHolder.project.id).map { it.tag }.toSet()
+  ): Map<String, Translation?> {
+    val projectTags = languageService.findAll(projectHolder.project.id).map { it.tag }.sorted()
+    val requestedTags = languages?.takeIf { it.isNotEmpty() } ?: projectTags.toSet()
+    val unknownTags = requestedTags - projectTags.toSet()
+    if (unknownTags.isNotEmpty()) throw NotFoundException(Message.LANGUAGE_NOT_FOUND, unknownTags.toList())
     val permittedTags = securityService.filterViewPermissionByTag(projectHolder.project.id, requestedTags)
-    if (permittedTags.isEmpty()) return emptyList()
-    return translationService.findForKeyByLanguages(key, permittedTags)
+    if (permittedTags.isEmpty()) return emptyMap()
+    val translations = translationService.findForKeyByLanguages(key, permittedTags).associateBy { it.language.tag }
+    return projectTags.filter { it in permittedTags }.associateWith { translations[it] }
   }
 
   @Transactional

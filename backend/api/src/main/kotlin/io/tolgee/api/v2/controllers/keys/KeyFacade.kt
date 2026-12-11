@@ -47,9 +47,10 @@ class KeyFacade(
     branch: String?,
     pageable: Pageable,
     tag: String? = null,
+    screenshotId: Long? = null,
   ): Page<KeyView> {
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
-    return keyService.getPaged(projectHolder.project.id, branch, pageable, tag)
+    return keyService.getPaged(projectHolder.project.id, branch, pageable, tag, screenshotId)
   }
 
   fun getView(id: Long): KeyView = keyService.getView(projectHolder.project.id, id)
@@ -122,6 +123,12 @@ class KeyFacade(
     return keyService.find(projectHolder.project.id, name, getSafeNamespace(namespace), branch)
   }
 
+  fun get(
+    name: String,
+    namespace: String?,
+    branch: String?,
+  ): Key = find(name, namespace, branch) ?: throw NotFoundException(Message.KEY_NOT_FOUND, name)
+
   fun edit(
     id: Long,
     dto: EditKeyDto,
@@ -176,13 +183,17 @@ class KeyFacade(
     keyService.softDeleteMultiple(ids)
   }
 
-  fun resolveKeysByName(
+  /** @throws NotFoundException naming every key that does not exist */
+  fun getByNames(
     keyNames: List<String>,
     namespace: String?,
     branch: String?,
-  ): Pair<List<Key>, List<String>> {
+  ): List<Key> {
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
-    return keyService.resolveKeysByName(projectHolder.project.id, keyNames, getSafeNamespace(namespace), branch)
+    val (keys, notFound) =
+      keyService.resolveKeysByName(projectHolder.project.id, keyNames, getSafeNamespace(namespace), branch)
+    if (notFound.isNotEmpty()) throw NotFoundException(Message.KEY_NOT_FOUND, notFound)
+    return keys
   }
 
   fun checkNamespaceFeature(namespace: String?) {

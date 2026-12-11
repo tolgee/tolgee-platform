@@ -88,6 +88,7 @@ class McpConfig {
             .tools(false)
             .build(),
         ).immediateExecution(true)
+        .validateToolInputs(false)
         .build()
 
     val registrar = McpToolRegistrar(server, oauthOnly, endpoint)

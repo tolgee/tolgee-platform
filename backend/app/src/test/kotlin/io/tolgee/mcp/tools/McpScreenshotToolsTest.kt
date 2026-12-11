@@ -578,7 +578,7 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
     assertThat(items[0]["height"].asInt()).isGreaterThan(0)
     assertThat(items[0]["keyCount"].asInt()).isEqualTo(2)
     assertThat(
-      items[0]["keys"].toList().map { it["name"].asString() },
+      items[0]["keys"].toList().map { it["keyName"].asString() },
     ).containsExactly("checkout.title", "checkout.total")
     assertThat(items[0]["keys"][0]["namespace"].isNull).isTrue()
   }
@@ -612,7 +612,7 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
     val item = callToolAndGetJson(client, "list_screenshots", mapOf())["items"][0]
 
     assertThat(item["keyCount"].asInt()).isEqualTo(22)
-    assertThat(item["keys"].toList().map { it["name"].asString() }).isEqualTo(keyNames.take(20))
+    assertThat(item["keys"].toList().map { it["keyName"].asString() }).isEqualTo(keyNames.take(20))
   }
 
   @Test

@@ -1,5 +1,6 @@
 package io.tolgee.mcp.tools
 
+import io.tolgee.api.v2.controllers.LanguagesFacade
 import io.tolgee.api.v2.controllers.TagsFacade
 import io.tolgee.api.v2.controllers.keys.KeyController
 import io.tolgee.api.v2.controllers.keys.KeyFacade
@@ -11,6 +12,7 @@ import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
 import io.tolgee.model.key.Key
+import io.tolgee.service.key.KeyTrashPurgeScheduler
 import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.getSafeNamespace
 import org.springframework.data.domain.PageRequest
@@ -23,6 +25,7 @@ class KeyMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val keyFacade: KeyFacade,
   private val tagsFacade: TagsFacade,
+  private val languagesFacade: LanguagesFacade,
   private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
@@ -59,6 +62,7 @@ class KeyMcpTools(
       toolSchema {
         projectId()
         string("tag", "Optional: only keys that have this tag")
+        number("screenshotId", "Optional: only keys this screenshot is attached to (ID from list_screenshots)")
         string("branch", "Optional: branch name")
         number("page", "Optional: page number (0-based, default 0)")
       },
@@ -71,6 +75,7 @@ class KeyMcpTools(
             request.arguments.getString("branch"),
             PageRequest.of(pageNum, 100),
             tag = request.arguments.getString("tag"),
+            screenshotId = request.arguments.getLong("screenshotId"),
           )
         val tagsByKeyId = tagsFacade.getTagNamesByKeyId(page.content.map { it.id })
         val result =
@@ -78,7 +83,7 @@ class KeyMcpTools(
             mapOf(
               "keyId" to key.id,
               "keyName" to key.name,
-              "keyNamespace" to key.namespace,
+              "namespace" to key.namespace,
               "tags" to tagsByKeyId[key.id].orEmpty(),
             )
           }
@@ -91,7 +96,8 @@ class KeyMcpTools(
       "Search keys",
       McpToolEffect.READ_ONLY,
       "Search for translation keys in a Tolgee project by name or translation text. " +
-        "Returns up to 50 matching keys per page, each with its tags. " +
+        "Returns up to 50 matching keys per page, each with its tags; the best matches come first. " +
+        "The match is fuzzy, so similar names and texts are returned as well. " +
         "Note: namespace filtering is not yet supported; filter results client-side if needed.",
       toolSchema {
         projectId()
@@ -106,10 +112,11 @@ class KeyMcpTools(
       mcpRequestContext.executeAs(searchKeysSpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
           val pageNum = request.arguments.getInt("page") ?: 0
+          val languageTag = request.arguments.getString("languageTag")?.also { languagesFacade.getByTag(it) }
           val results =
             keyFacade.searchKeys(
               search = request.arguments.requireString("query"),
-              languageTag = request.arguments.getString("languageTag"),
+              languageTag = languageTag,
               branch = request.arguments.getString("branch"),
               pageable = PageRequest.of(pageNum, 50),
               tag = request.arguments.getString("tag"),
@@ -120,7 +127,7 @@ class KeyMcpTools(
               mapOf(
                 "keyId" to r.id,
                 "keyName" to r.name,
-                "keyNamespace" to r.namespace,
+                "namespace" to r.namespace,
                 "baseTranslation" to r.baseTranslation,
                 "translation" to r.translation,
                 "tags" to tagsByKeyId[r.id].orEmpty(),
@@ -134,7 +141,7 @@ class KeyMcpTools(
     registrar.addTool(
       "create_keys",
       "Create keys",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Create translation keys in a Tolgee project with optional translations, tags, metadata and screenshots. " +
         "Provide as much context (description, usage context, related keys, screenshots) " +
         "as you can in this call: " +
@@ -158,7 +165,7 @@ class KeyMcpTools(
             "Optional but recommended: where the key is used. List the UI components that show this text and " +
               "what the text is for in each. The AI translator reads it; human translators usually cannot read the code.",
           )
-          objectField("custom", "Optional: arbitrary structured metadata stored on the key")
+          objectField("custom", CUSTOM_DESCRIPTION)
           screenshotsField(
             "Optional: screenshots to associate (get an uploadedImageId via get_image_upload_url first)",
           )
@@ -234,35 +241,26 @@ class KeyMcpTools(
     ) { request ->
       mcpRequestContext.executeAs(getKeySpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
-          val key =
-            keyFacade.find(
-              name = request.arguments.requireString("keyName"),
-              namespace = request.arguments.getString("namespace"),
-              branch = request.arguments.getString("branch"),
+          val key = keyFacade.get(request.arguments)
+          val result =
+            mapOf(
+              "keyId" to key.id,
+              "keyName" to key.name,
+              "namespace" to key.namespace?.name,
+              "description" to key.keyMeta?.description,
+              "usageContext" to key.keyMeta?.usageContext,
+              "tags" to
+                key.keyMeta
+                  ?.tags
+                  ?.map { it.name }
+                  ?.sorted()
+                  .orEmpty(),
+              "custom" to key.keyMeta?.custom,
+              "isPlural" to key.isPlural,
+              "pluralArgName" to key.pluralArgName,
+              "maxCharLimit" to key.maxCharLimit,
             )
-          if (key == null) {
-            errorResult("Key not found")
-          } else {
-            val result =
-              mapOf(
-                "keyId" to key.id,
-                "keyName" to key.name,
-                "namespace" to key.namespace?.name,
-                "description" to key.keyMeta?.description,
-                "usageContext" to key.keyMeta?.usageContext,
-                "tags" to
-                  key.keyMeta
-                    ?.tags
-                    ?.map { it.name }
-                    ?.sorted()
-                    .orEmpty(),
-                "custom" to key.keyMeta?.custom,
-                "isPlural" to key.isPlural,
-                "pluralArgName" to key.pluralArgName,
-                "maxCharLimit" to key.maxCharLimit,
-              )
-            textResult(objectMapper.writeValueAsString(result))
-          }
+          textResult(objectMapper.writeValueAsString(result))
         }
       }
     }
@@ -270,22 +268,22 @@ class KeyMcpTools(
     registrar.addTool(
       "update_key",
       "Update key",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Update an existing translation key's name, namespace, description, usage context, custom metadata, " +
         "plural setting or character limit. Anything left out keeps its current value.",
       toolSchema {
         projectId()
         string("keyName", "Current key name (used to find the key)", required = true)
-        string("keyNamespace", "Optional: current namespace of the key (used to find the key)")
-        string("keyBranch", "Optional: branch name (used to find the key, for branching projects)")
-        string("newName", "New key name (provide the current name if unchanged)", required = true)
+        string("namespace", "Optional: current namespace of the key (used to find the key)")
+        string("branch", "Optional: branch name (used to find the key, for branching projects)")
+        string("newName", "Optional: new key name")
         string("newNamespace", "Optional: new namespace for the key; an empty string moves it to no namespace")
         string("newDescription", "Optional: new description for the key")
         usageContextField(
           "Optional: replaces where the key is used (UI components and what the text is for in each). " +
             "Pass an empty array to clear it.",
         )
-        objectField("custom", "Optional: replaces the custom metadata stored on the key")
+        objectField("custom", "$CUSTOM_DESCRIPTION Replaces the whole object.")
         boolean(
           "isPlural",
           "Optional: whether the key is a plural. Fails if turning it off would lose plural forms.",
@@ -297,20 +295,21 @@ class KeyMcpTools(
         number("maxCharLimit", "Optional: maximum number of characters of a translation; 0 removes the limit")
       },
       spec = editKeySpec,
+      legacyArguments = { it.renamed("keyNamespace" to "namespace", "keyBranch" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(editKeySpec, request.arguments.getProjectId()) {
         val args = request.arguments
         val (keyId, dto) =
           executeInNewTransaction(transactionManager) {
             val key =
-              keyFacade.find(
+              keyFacade.get(
                 name = args.requireString("keyName"),
-                namespace = args.getString("keyNamespace"),
-                branch = args.getString("keyBranch"),
-              ) ?: return@executeInNewTransaction null
+                namespace = args.getString("namespace"),
+                branch = args.getString("branch"),
+              )
             key.id to
               ComplexEditKeyDto(
-                name = args.requireString("newName"),
+                name = args.getString("newName") ?: key.name,
                 namespace = newNamespace(args, key),
                 description = args.getString("newDescription") ?: key.keyMeta?.description,
                 usageContext = args.getList("usageContext")?.let(::parseUsageContext),
@@ -321,12 +320,12 @@ class KeyMcpTools(
                 maxCharLimit = args.getInt("maxCharLimit"),
                 branch = key.branch?.name,
               )
-          } ?: return@executeAs errorResult("Key not found")
+          }
         val updated = keyFacade.complexEdit(keyId, dto)
         val result =
           mapOf(
-            "id" to updated.id,
-            "name" to updated.name,
+            "keyId" to updated.id,
+            "keyName" to updated.name,
             "namespace" to updated.namespace,
           )
         textResult(objectMapper.writeValueAsString(result))
@@ -350,12 +349,7 @@ class KeyMcpTools(
       spec = setDisabledLanguagesSpec,
     ) { request ->
       mcpRequestContext.executeAs(setDisabledLanguagesSpec, request.arguments.getProjectId()) {
-        val key =
-          keyFacade.find(
-            name = request.arguments.requireString("keyName"),
-            namespace = request.arguments.getString("namespace"),
-            branch = request.arguments.getString("branch"),
-          ) ?: return@executeAs errorResult("Key not found")
+        val key = keyFacade.get(request.arguments)
         val disabled = keyFacade.setDisabledLanguages(key.id, request.arguments.requireStringList("languageTags"))
         textResult(objectMapper.writeValueAsString(mapOf("disabledLanguages" to disabled)))
       }
@@ -364,7 +358,7 @@ class KeyMcpTools(
     registrar.addTool(
       "restore_key",
       "Restore deleted key",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Restore a deleted translation key from the trash, with its translations. " +
         "If the key was deleted more than once, the most recently deleted one is restored.",
       toolSchema {
@@ -389,8 +383,10 @@ class KeyMcpTools(
     registrar.addTool(
       "delete_keys",
       "Delete keys",
-      McpToolEffect.DESTRUCTIVE,
-      "Delete translation keys from a Tolgee project.",
+      McpToolEffect.WRITE,
+      "Delete translation keys from a Tolgee project. The keys go to the trash with their translations: " +
+        "restore_key brings one back within ${KeyTrashPurgeScheduler.RETENTION_DAYS} days. " +
+        "If any of the names does not exist, nothing is deleted.",
       toolSchema {
         projectId()
         stringArray("keyNames", "Names of the keys to delete", required = true)
@@ -405,17 +401,9 @@ class KeyMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
-          if (notFound.isNotEmpty()) {
-            errorResult("Keys not found: ${notFound.joinToString(", ")}")
-          } else {
-            keyFacade.delete(keys.map { it.id }.toSet())
-            textResult(
-              objectMapper.writeValueAsString(
-                mapOf("deleted" to true, "keyCount" to keys.size),
-              ),
-            )
-          }
+          val keys = keyFacade.getByNames(keyNames, namespace, branch)
+          keyFacade.delete(keys.map { it.id }.toSet())
+          textResult(objectMapper.writeValueAsString(mapOf("deleted" to true, "keyCount" to keys.size)))
         }
       }
     }
@@ -432,5 +420,11 @@ class KeyMcpTools(
   private fun keyRef(
     name: String,
     namespace: String?,
-  ) = mapOf("name" to name, "namespace" to namespace)
+  ) = mapOf("keyName" to name, "namespace" to namespace)
+
+  companion object {
+    private const val CUSTOM_DESCRIPTION =
+      "Optional: your own metadata stored on the key, a free-form JSON object with any keys and values " +
+        "(e.g. {\"figmaNode\": \"12:34\", \"owner\": \"checkout\"}). At most 5000 characters as JSON."
+  }
 }

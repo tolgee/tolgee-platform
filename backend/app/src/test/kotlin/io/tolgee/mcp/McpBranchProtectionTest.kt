@@ -126,8 +126,8 @@ class McpBranchProtectionTest : AbstractMcpTest() {
 
     val withProtectedModify =
       clientWithScopes(Scope.BATCH_MACHINE_TRANSLATE, Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY)
-    val failure = runCatching { callTool(withProtectedModify, "machine_translate", arguments) }.exceptionOrNull()
-    assertThat(failure?.toString().orEmpty()).doesNotContain("operation_not_permitted")
+    val result = callTool(withProtectedModify, "machine_translate", arguments)
+    assertThat(result.content().toString()).doesNotContain("operation_not_permitted")
   }
 
   @Test

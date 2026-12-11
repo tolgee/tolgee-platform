@@ -39,13 +39,14 @@ class McpToolAnnotationsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `read tools are read-only and delete tools are destructive`() {
+  fun `read tools are read-only and only irreversible deletes are destructive`() {
     val tools = listAllTools().associateBy { it.name() }
 
     assertThat(tools["list_keys"]!!.annotations().readOnlyHint()).isTrue()
     assertThat(tools["create_keys"]!!.annotations().readOnlyHint()).isFalse()
     assertThat(tools["create_keys"]!!.annotations().destructiveHint()).isFalse()
-    assertThat(tools["delete_keys"]!!.annotations().destructiveHint()).isTrue()
+    assertThat(tools["delete_keys"]!!.annotations().destructiveHint()).isFalse()
+    assertThat(tools["delete_screenshots"]!!.annotations().destructiveHint()).isTrue()
   }
 
   @Test

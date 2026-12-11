@@ -107,8 +107,8 @@ class McpScreenshotBranchProtectionTest : AbstractMcpTest() {
     val onFeature = listScreenshots(clientWithProtect, "feature")
     val onDefault = listScreenshots(clientWithProtect, null)
 
-    assertThat(onFeature.map { it["keys"][0]["name"].asString() }).containsExactly("feature.existing")
-    assertThat(onDefault.map { it["keys"][0]["name"].asString() }).containsExactly("protected.existing")
+    assertThat(onFeature.map { it["keys"][0]["keyName"].asString() }).containsExactly("feature.existing")
+    assertThat(onDefault.map { it["keys"][0]["keyName"].asString() }).containsExactly("protected.existing")
   }
 
   @Test

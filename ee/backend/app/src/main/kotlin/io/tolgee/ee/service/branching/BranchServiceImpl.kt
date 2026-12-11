@@ -68,8 +68,9 @@ class BranchServiceImpl(
     projectId: Long,
     page: Pageable,
     search: String?,
+    literalSearch: Boolean,
   ): Page<Branch> {
-    return branchRepository.getAllProjectBranches(projectId, page, search)
+    return branchRepository.getAllProjectBranches(projectId, page, search, literalSearch)
   }
 
   private fun getActiveBranch(

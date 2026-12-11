@@ -1,12 +1,13 @@
 package io.tolgee.mcp.tools
 
+import io.modelcontextprotocol.json.McpJsonDefaults
 import io.modelcontextprotocol.server.McpStatelessServerFeatures
 import io.modelcontextprotocol.server.McpStatelessSyncServer
-import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.JsonSchema
 import io.modelcontextprotocol.spec.McpSchema.TextContent
+import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.constants.Message
 import io.tolgee.dtos.RelatedKeyDto
 import io.tolgee.dtos.request.KeyInScreenshotPositionDto
@@ -14,11 +15,18 @@ import io.tolgee.dtos.request.key.KeyScreenshotDto
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ExceptionWithCode
+import io.tolgee.exceptions.ExceptionWithMessage
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.mcp.McpEndpoint
 import io.tolgee.mcp.ToolEndpointSpec
 import io.tolgee.model.Screenshot
+import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyUsageContextItem
+import jakarta.validation.ConstraintViolationException
+import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Page
+import tools.jackson.databind.json.JsonMapper
 
 fun textResult(text: String): CallToolResult {
   return CallToolResult
@@ -28,21 +36,37 @@ fun textResult(text: String): CallToolResult {
     .build()
 }
 
-fun errorResult(message: String): CallToolResult {
+/** The same `code` and `params` a REST error response carries, so an agent can act on the code. */
+fun errorResult(
+  code: String,
+  params: List<Any?>? = null,
+): CallToolResult {
+  val body = mapOf("code" to code) + if (params.isNullOrEmpty()) emptyMap() else mapOf("params" to params)
   return CallToolResult
     .builder()
-    .content(listOf(TextContent(message)))
+    .content(listOf(TextContent(errorJson.writeValueAsString(body))))
     .isError(true)
     .build()
 }
 
+private val errorJson = JsonMapper()
+private val logger = LoggerFactory.getLogger(McpToolRegistrar::class.java)
+
+/**
+ * What a tool does to the data, as the hints an MCP client shows or asks confirmation by.
+ * Only [DESTRUCTIVE] removes data for good; a change that history, the trash or the opposite call can undo is a write.
+ */
 enum class McpToolEffect(
   val readOnly: Boolean,
   val destructive: Boolean,
+  val idempotent: Boolean,
 ) {
-  READ_ONLY(readOnly = true, destructive = false),
-  ADDITIVE(readOnly = false, destructive = false),
-  DESTRUCTIVE(readOnly = false, destructive = true),
+  READ_ONLY(readOnly = true, destructive = false, idempotent = true),
+  WRITE(readOnly = false, destructive = false, idempotent = false),
+
+  /** A write where calling again with the same arguments changes nothing more. */
+  IDEMPOTENT_WRITE(readOnly = false, destructive = false, idempotent = true),
+  DESTRUCTIVE(readOnly = false, destructive = true, idempotent = false),
 }
 
 /**
@@ -54,6 +78,10 @@ class McpToolRegistrar(
   private val oauthOnly: Boolean,
   private val endpoint: McpEndpoint,
 ) {
+  /**
+   * @param legacyArguments turns the arguments an older version of the tool took into the ones the schema describes,
+   * so prompts written for that version keep working
+   */
   fun addTool(
     name: String,
     title: String,
@@ -62,6 +90,7 @@ class McpToolRegistrar(
     schema: JsonSchema,
     spec: ToolEndpointSpec,
     openWorld: Boolean = false,
+    legacyArguments: (Map<String, Any?>) -> Map<String, Any?> = { it },
     handler: (McpSchema.CallToolRequest) -> CallToolResult,
   ) {
     if (!endpoint.offers(name)) return
@@ -80,34 +109,52 @@ class McpToolRegistrar(
             .title(title)
             .readOnlyHint(effect.readOnly)
             .destructiveHint(effect.destructive)
+            .idempotentHint(effect.idempotent)
             .openWorldHint(openWorld)
             .build(),
         ).build()
 
     server.addTool(
       McpStatelessServerFeatures.SyncToolSpecification(tool) { _, request ->
-        withNonNullErrorMessage { handler(request) }
+        try {
+          val arguments = legacyArguments(request.arguments.orEmpty())
+          validateArguments(tool, arguments)
+          handler(McpSchema.CallToolRequest(request.name, arguments, request.meta))
+        } catch (e: Exception) {
+          toErrorResult(e)
+        }
       },
     )
   }
 }
 
-private fun <T> withNonNullErrorMessage(block: () -> T): T {
-  try {
-    return block()
-  } catch (e: Exception) {
-    if (e.message != null) throw e
-    throw McpError
-      .builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
-      .message((e as? ExceptionWithCode)?.code ?: validationErrorMessage(e) ?: e.javaClass.name)
-      .data(McpError.aggregateExceptionMessages(e))
-      .build()
-  }
+private fun validateArguments(
+  tool: McpSchema.Tool,
+  arguments: Map<String, Any?>,
+) {
+  val response = McpJsonDefaults.getSchemaValidator().validate(tool.inputSchema(), arguments)
+  if (!response.valid()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(response.errorMessage()))
 }
 
-private fun validationErrorMessage(e: Exception): String? {
-  if (e !is ValidationException) return null
-  return e.validationErrors.joinToString("; ") { (listOf(it.message.code) + it.parameters).joinToString(" ") }
+private fun toErrorResult(e: Exception): CallToolResult {
+  if (e is ValidationException) {
+    val error = e.validationErrors.first()
+    return errorResult(error.message.code, error.parameters.toList())
+  }
+  if (e is ConstraintViolationException) {
+    return errorResult(
+      Message.REQUEST_VALIDATION_ERROR.code,
+      e.constraintViolations.map { "${it.propertyPath}: ${it.message}" },
+    )
+  }
+  if (e is NotFoundException) {
+    return errorResult(e.code, (e.resourceId as? Collection<*>)?.toList() ?: listOfNotNull(e.resourceId))
+  }
+  if (e is ExceptionWithMessage) return errorResult(e.code, e.params)
+  if (e is OutOfCreditsException) return errorResult(e.reason.tolgeeMessage.code)
+  if (e is ExceptionWithCode) return errorResult(e.code)
+  logger.error("MCP tool failed unexpectedly", e)
+  return errorResult("unexpected_error_occurred")
 }
 
 fun <T : Any> pagedResponse(
@@ -123,8 +170,22 @@ fun <T : Any> pagedResponse(
 
 fun Map<String, Any?>.getProjectId(): Long? = getLong("projectId")
 
-private fun missingParam(key: String): Nothing =
-  throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(key))
+fun invalidArgument(
+  name: String,
+  problem: String,
+): Nothing = throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(name, problem))
+
+private fun missingParam(key: String): Nothing = invalidArgument(key, "required")
+
+/** Moves the value of an argument an older version of a tool took to the name the tool takes now. */
+fun Map<String, Any?>.renamed(vararg names: Pair<String, String>): Map<String, Any?> =
+  names.fold(this) { arguments, (old, new) ->
+    if (old !in arguments) return@fold arguments
+    arguments - old + (new to (arguments[new] ?: arguments[old]))
+  }
+
+fun KeyFacade.get(arguments: Map<String, Any?>): Key =
+  get(arguments.requireString("keyName"), arguments.getString("namespace"), arguments.getString("branch"))
 
 fun Map<String, Any?>.getLong(key: String): Long? = (this[key] as? Number)?.toLong()
 
@@ -137,6 +198,8 @@ fun Map<String, Any?>.requireString(key: String): String = getString(key) ?: mis
 fun Map<String, Any?>.getInt(key: String): Int? = (this[key] as? Number)?.toInt()
 
 fun Map<String, Any?>.getBoolean(key: String): Boolean? = this[key] as? Boolean
+
+fun Map<String, Any?>.requireBoolean(key: String): Boolean = getBoolean(key) ?: missingParam(key)
 
 fun Map<String, Any?>.requireInt(key: String): Int = getInt(key) ?: missingParam(key)
 
