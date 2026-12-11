@@ -12,8 +12,11 @@ import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
+import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.node
+import io.tolgee.model.enums.Scope
+import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.ResultActions
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.math.BigDecimal
@@ -501,6 +505,61 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
           ),
       ),
     ).andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `import keys refuses translations in a language the user may not translate`() {
+    val testData = LanguagePermissionsTestData()
+    testDataService.saveTestData(testData.root)
+    projectSupplier = { testData.project }
+    userAccount = testData.keysCreateTranslateEnOnlyUser
+
+    performProjectAuthPost("keys/import", importOneKey("de_key", mapOf("translations" to mapOf("de" to "Hallo"))))
+      .andIsForbidden
+      .andAssertThatJson { node("code").isEqualTo("language_not_permitted") }
+    performProjectAuthPost("keys/import", importOneKey("en_key", mapOf("translations" to mapOf("en" to "Hello"))))
+      .andIsOk
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @Test
+  fun `import keys checks permissions on screenshots`() {
+    saveTestDataAndPrepare()
+    val image = imageUploadService.store(generateImage(100, 100), userAccount!!, null)
+
+    performProjectAuthPost(
+      "keys/import",
+      importOneKey("new_key", mapOf("screenshots" to listOf(mapOf("uploadedImageId" to image.id)))),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+    keyService.find(testData.project.id, "new_key", null).assert.isNull()
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @Test
+  fun `import keys checks permissions on related keys`() {
+    saveTestDataAndPrepare()
+
+    performProjectAuthPost(
+      "keys/import",
+      mapOf(
+        "keys" to listOf(mapOf("name" to "new_key")),
+        "relatedKeysInOrder" to listOf(listOf(mapOf("keyName" to "new_key"), mapOf("keyName" to "first_key"))),
+      ),
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
+    keyService.find(testData.project.id, "new_key", null).assert.isNull()
+  }
+
+  private fun importOneKey(
+    name: String,
+    fields: Map<String, Any>,
+  ) = mapOf("keys" to listOf(mapOf("name" to name) + fields))
+
+  private fun ResultActions.andIsForbiddenFor(scope: Scope) {
+    andIsForbidden.andAssertThatJson {
+      node("code").isEqualTo("operation_not_permitted")
+      node("params").isArray.containsExactly(scope.value)
+    }
   }
 
   private fun saveTestDataAndPrepare() {

@@ -746,4 +746,89 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
       ),
     ).andIsForbidden
   }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on key rename`() {
+    performFirstKeyEdit(ComplexEditKeyDto(name = "renamed")).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on namespace change`() {
+    projectService.save(projectService.get(project.id).apply { useNamespaces = true })
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, namespace = "ns"),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on description change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "New description"),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on max char limit change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, maxCharLimit = 10),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on tags change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, tags = listOf("new-tag")),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_DELETE])
+  @Test
+  fun `checks permissions on adding a screenshot`() {
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, screenshotUploadedImageIds = listOf(image.id)),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_UPLOAD])
+  @Test
+  fun `checks permissions on removing a screenshot`() {
+    performProjectAuthPut(
+      "keys/${testData.keyWithReferences.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.keyWithReferences.name,
+        screenshotIdsToDelete = listOf(testData.screenshot.id),
+      ),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_DELETE)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
+  @Test
+  fun `checks permissions on related keys`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        relatedKeysInOrder =
+          mutableListOf(
+            RelatedKeyDto(null, testData.firstKey.name),
+            RelatedKeyDto(null, testData.secondKey.name),
+          ),
+      ),
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
+  }
+
+  private fun performFirstKeyEdit(dto: ComplexEditKeyDto): ResultActions =
+    performProjectAuthPut("keys/${testData.firstKey.id}/complex-update", dto)
+
+  private fun ResultActions.andIsForbiddenFor(scope: Scope) {
+    andIsForbidden.andAssertThatJson {
+      node("code").isEqualTo("operation_not_permitted")
+      node("params").isArray.containsExactly(scope.value)
+    }
+  }
 }
