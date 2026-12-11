@@ -245,7 +245,6 @@ class GlossaryMcpTools(
         organizationId()
         glossaryId()
         string("search", "Optional: search in term descriptions and base language texts")
-        stringArray("languageTags", "Optional: only search the base language text when it is one of these languages")
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listTermsSpec,
@@ -256,7 +255,7 @@ class GlossaryMcpTools(
               args.requireLong("glossaryId"),
               pageOf(args),
               args.getString("search"),
-              args.getStringList("languageTags")?.toSet(),
+              null,
             )
           pagedResponse(page) { term ->
             term.toMap() +
