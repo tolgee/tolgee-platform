@@ -117,10 +117,6 @@ class GitPushSchedulingService(
   fun planWaiting(mapping: GitBranchMapping) {
     val now = currentDateProvider.date
     mapping.pendingSince = mapping.pendingSince ?: now
-    if (mapping.awaitsFirstCommit) {
-      mapping.nextPushAt = null
-      return
-    }
     mapping.nextPushAt =
       GitPushTiming.nextPushAt(
         now = now,
@@ -130,6 +126,15 @@ class GitPushSchedulingService(
         lastFailedAt = mapping.lastFailedAt,
         failedAttempts = mapping.failedAttempts,
       )
+  }
+
+  /**
+   * A commit lands with no review. So a row that starts to commit is not pushed at once like a
+   * new pull request: it waits the quiet time, counted from now. The caller holds the row's lock.
+   */
+  fun planFirstCommit(mapping: GitBranchMapping) {
+    mapping.pendingSince = currentDateProvider.date
+    planWaiting(mapping)
   }
 
   /**

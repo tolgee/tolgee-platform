@@ -132,10 +132,8 @@ class GitIntegrationTestData : BaseTestData() {
       }.addTranslation("en", "Feature text")
   }
 
-  /** The [branchMapping] is committed to, and still waits for its first commit. */
   fun setCommitMethod() {
     branchMapping.self.pushMethod = GitPushMethod.COMMIT
-    branchMapping.self.awaitsFirstCommit = true
   }
 
   fun setSchedule(schedule: GitPushSchedule) {

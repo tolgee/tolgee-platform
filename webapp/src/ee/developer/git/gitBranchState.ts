@@ -36,7 +36,7 @@ export function statusOf(branch: BranchModel): StatusKind {
   if (branch.lastError) return 'failing';
   if (state === 'PAUSED') return 'paused';
   if (state === 'APPROVED') return 'approved';
-  if (!branch.lastPushedAt || branch.awaitsFirstCommit) return 'never';
+  if (!branch.lastPushedAt) return 'never';
   if (state === 'CLOSED' && !branch.hasPendingChanges) return 'closed';
   if (branch.hasPendingChanges && state === 'OPEN') {
     return 'waiting-pull-request';

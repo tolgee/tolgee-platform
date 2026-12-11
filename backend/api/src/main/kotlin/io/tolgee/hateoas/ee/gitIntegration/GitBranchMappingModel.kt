@@ -17,9 +17,6 @@ class GitBranchMappingModel(
   val tolgeeBranchId: Long?,
   val gitBranch: String,
   val pushMethod: GitPushMethod,
-  @Schema(description = "A branch that is committed to waits for a first push by hand")
-  @get:JsonProperty("awaitsFirstCommit")
-  val awaitsFirstCommit: Boolean,
   @Schema(description = "The last commit put on a branch that is committed to")
   val commitSha: String?,
   val commitUrl: String?,
