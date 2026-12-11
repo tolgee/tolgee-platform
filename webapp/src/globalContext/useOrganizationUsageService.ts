@@ -20,6 +20,8 @@ export const useOrganizationUsageService = ({
   const [planLimitErrors, setPlanLimitErrors] = useState(0);
   const [planLimitErrorCode, setPlanLimitErrorCode] = useState<string>();
   const [spendingLimitErrors, setSpendingLimitErrors] = useState(0);
+  const [spendingLimitErrorCode, setSpendingLimitErrorCode] =
+    useState<string>();
 
   const usageEnabled =
     organization?.id !== undefined && enabled && isOrganizationMember;
@@ -49,7 +51,8 @@ export const useOrganizationUsageService = ({
     setPlanLimitErrors((v) => v + 1);
   };
 
-  const incrementSpendingLimitErrors = () => {
+  const incrementSpendingLimitErrors = (code?: string) => {
+    setSpendingLimitErrorCode(code);
     setSpendingLimitErrors((v) => v + 1);
   };
 
@@ -74,6 +77,7 @@ export const useOrganizationUsageService = ({
    * We don't want to disturb the translators that much with the error.
    */
   const increaseCreditSpendingLimitErrors = () => {
+    setSpendingLimitErrorCode('credit_spending_limit_exceeded');
     setSpendingLimitErrors((v) => {
       if (v > 0) {
         return v;
@@ -100,6 +104,7 @@ export const useOrganizationUsageService = ({
       planLimitErrors,
       planLimitErrorCode,
       spendingLimitErrors,
+      spendingLimitErrorCode,
     },
     actions: {
       refetchUsage,

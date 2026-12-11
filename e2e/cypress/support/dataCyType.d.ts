@@ -1045,6 +1045,7 @@ declare namespace DataCy {
         "source-change-locked-hint": true;
         "source-change-select": true;
         "source-change-select-item": true;
+        "spending-limit-dialog-change-limit": true;
         "spending-limit-dialog-close": true;
         "spending-limit-exceeded-popover": true;
         "sso-migration-info-text": true;
