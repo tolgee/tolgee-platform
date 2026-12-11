@@ -241,7 +241,7 @@ describe('Git integration', () => {
     card.shouldHaveSchedule('HOURLY');
   });
 
-  it('commits to a branch without a pull request, after a first push by hand', () => {
+  it('commits to a branch without a pull request', () => {
     stubGitBranches(['main']);
     view.visit(projectId);
     view
