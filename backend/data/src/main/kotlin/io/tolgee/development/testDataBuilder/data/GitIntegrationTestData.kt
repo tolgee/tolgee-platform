@@ -132,6 +132,10 @@ class GitIntegrationTestData : BaseTestData() {
       }.addTranslation("en", "Feature text")
   }
 
+  fun setAutoMerge() {
+    branchMapping.self.pushMethod = GitPushMethod.PULL_REQUEST_AUTO_MERGE
+  }
+
   fun setCommitMethod() {
     branchMapping.self.pushMethod = GitPushMethod.COMMIT
   }
