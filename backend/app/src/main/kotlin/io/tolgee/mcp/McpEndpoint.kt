@@ -8,13 +8,12 @@ enum class McpEndpoint(
   ;
 
   fun offers(tool: String): Boolean {
-    if (tool in LINGUIST_ONLY_TOOLS) return this == LINGUIST
     if (this == DEVELOPER) return true
-    return tool in LINGUIST_SHARED_TOOLS
+    return tool in LINGUIST_TOOLS
   }
 
   companion object {
-    val LINGUIST_ONLY_TOOLS =
+    val LINGUIST_TOOLS =
       setOf(
         "set_translation_state",
         "set_translation_outdated",
@@ -22,10 +21,6 @@ enum class McpEndpoint(
         "list_translation_comments",
         "set_translation_comment_resolved",
         "create_suggestion",
-      )
-
-    val LINGUIST_SHARED_TOOLS =
-      setOf(
         "list_projects",
         "list_languages",
         "list_namespaces",

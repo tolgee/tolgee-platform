@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import tools.jackson.databind.ObjectMapper
 
-/** Tools offered only on the linguist endpoint; see [io.tolgee.mcp.McpEndpoint]. */
 @Component
 class LinguistMcpTools(
   private val mcpRequestContext: McpRequestContext,

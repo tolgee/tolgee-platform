@@ -39,8 +39,7 @@ class McpLinguistToolsTest : AbstractMcpTest() {
   fun `linguist endpoint offers translation tools and no key-structure tools`() {
     val names = toolNames(client)
 
-    assertThat(names).containsAll(McpEndpoint.LINGUIST_ONLY_TOOLS - EE_TOOLS)
-    assertThat(names).containsAll(McpEndpoint.LINGUIST_SHARED_TOOLS - EE_TOOLS)
+    assertThat(names).containsAll(McpEndpoint.LINGUIST_TOOLS - EE_TOOLS)
     assertThat(names).doesNotContain(
       "create_keys",
       "update_key",
@@ -67,11 +66,11 @@ class McpLinguistToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `developer endpoint does not offer the linguist-only tools`() {
+  fun `developer endpoint offers the linguist tools too`() {
     mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
     val developer = createMcpClientWithPak(data.apiKey.encodedKey!!)
 
-    assertThat(toolNames(developer)).doesNotContainAnyElementsOf(McpEndpoint.LINGUIST_ONLY_TOOLS)
+    assertThat(toolNames(developer)).containsAll(McpEndpoint.LINGUIST_TOOLS - EE_TOOLS)
     assertThat(toolNames(developer)).contains("create_keys")
   }
 

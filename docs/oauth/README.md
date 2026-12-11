@@ -511,8 +511,8 @@ tiny single objects, so the cost to an honest caller is one retry with a credent
 
 ### Which tools an MCP client sees
 
-`McpEndpoint` decides which tools each endpoint offers: `/mcp/developer` gets every tool except the
-translator-only ones, `/mcp/linguist` gets those plus the read and translate tools both share. For each endpoint
+`McpEndpoint` decides which tools each endpoint offers: `/mcp/developer` gets every tool, `/mcp/linguist` only
+the read, translate, review and comment tools, none that change keys. For each endpoint
 `McpConfig` builds two MCP servers and picks one per request:
 
 - An OAuth token, or no credential at all, gets the server with only the tools an OAuth token can run.
