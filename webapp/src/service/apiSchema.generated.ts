@@ -4031,8 +4031,6 @@ export interface components {
       id: number;
     };
     GitBranchMappingModel: {
-      /** @description A branch that is committed to waits for a first push by hand */
-      awaitsFirstCommit: boolean;
       /** @description The last commit put on a branch that is committed to */
       commitSha?: string;
       commitUrl?: string;
