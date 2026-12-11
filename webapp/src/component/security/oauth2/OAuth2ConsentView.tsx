@@ -144,6 +144,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const unverified = info.verified === false;
   const destination = (
     <ConsentDestinationNotice
+      unverified={unverified}
       redirectsToLocalApp={info.redirectsToLocalApp}
       redirectHost={info.redirectHost}
     />

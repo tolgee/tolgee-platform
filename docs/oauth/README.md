@@ -251,7 +251,8 @@ the document is fetched from that URL and validated like any other, and a client
 Verified says which app this is, not who started the request: a local program can present a verified loopback
 client's id, and anyone can send a link to a real app's sign-in. So every consent screen, verified or not, names
 where the code goes (the redirect host, or "an application running on this computer") and asks the user to
-continue only if they started the sign-in themselves. The redirect host is left out for the clients Tolgee
+continue only if they started the sign-in themselves, in a single block: the warning itself for an unverified
+client, an info notice otherwise. The redirect host is left out for the clients Tolgee
 ships, whose redirects the operator configured: the extension's is an opaque browser-assigned host.
 
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted

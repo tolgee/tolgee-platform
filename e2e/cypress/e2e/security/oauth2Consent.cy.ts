@@ -155,7 +155,9 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
-    cy.gcy('oauth2-consent-local-app').should('be.visible');
+    cy.gcy('oauth2-consent-destination')
+      .findDcy('oauth2-consent-local-app')
+      .should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
     // The CLI is one of ours, so it is not presented as an app nobody vetted.
     cy.gcy('oauth2-consent-unverified').should('not.exist');
@@ -199,6 +201,8 @@ describe('OAuth2 consent', () => {
       .findDcy('oauth2-consent-local-app')
       .should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
+    // One block only: the warning carries the destination, with no second notice next to it.
+    cy.gcy('oauth2-consent-destination').should('not.exist');
   });
 
   it('keeps the unverified warning and says the code stays on this computer for a local unverified app', () => {
@@ -213,8 +217,10 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
-    cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    cy.gcy('oauth2-consent-local-app').should('be.visible');
+    cy.gcy('oauth2-consent-unverified-warning')
+      .findDcy('oauth2-consent-local-app')
+      .should('be.visible');
+    cy.gcy('oauth2-consent-destination').should('not.exist');
   });
 
   it('forwards the resource indicator into the authorize call', () => {
