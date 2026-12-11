@@ -3,6 +3,7 @@ package io.tolgee.ee.component.gitIntegration
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
@@ -59,7 +60,7 @@ class GitHubProvider(
         .get("sha")
         .asString()
     } catch (e: GitHubHttpException) {
-      if (e.status == NOT_FOUND) return null
+      if (e.status == HttpStatus.NOT_FOUND.value()) return null
       throw e.toProviderException()
     }
   }
@@ -97,7 +98,7 @@ class GitHubProvider(
       val bytes = http.bytes(HttpMethod.GET, uri, token, accept = GitHubHttp.ACCEPT_RAW) ?: return null
       return GitFileText.decode(bytes)
     } catch (e: GitHubHttpException) {
-      if (e.status == NOT_FOUND) return null
+      if (e.status == HttpStatus.NOT_FOUND.value()) return null
       throw e.toProviderException()
     } catch (e: CharacterCodingException) {
       throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
@@ -150,7 +151,7 @@ class GitHubProvider(
     try {
       http.json(HttpMethod.POST, repoUri(repo, "/git/refs"), token, mapOf("ref" to "refs/heads/$branch", "sha" to sha))
     } catch (e: GitHubHttpException) {
-      if (e.status != UNPROCESSABLE) throw e.toProviderException()
+      if (e.status != HttpStatus.UNPROCESSABLE_CONTENT.value()) throw e.toProviderException()
       // 422 here means the branch exists already.
       call {
         val uri = repoUri(repo, "/git/refs/heads/${encodePath(branch)}")
@@ -283,7 +284,7 @@ class GitHubProvider(
         http.json(HttpMethod.GET, uri, token)
       } catch (e: GitHubHttpException) {
         // A commit that was rewritten away is not found any more.
-        if (e.status == NOT_FOUND) return GitComparison(baseIsAncestor = false, changedPaths = null)
+        if (e.status == HttpStatus.NOT_FOUND.value()) return GitComparison(baseIsAncestor = false, changedPaths = null)
         throw e.toProviderException()
       }
     val baseIsAncestor = comparison.get("status").asString() in ANCESTOR_STATUSES
@@ -322,7 +323,7 @@ class GitHubProvider(
       http.json(HttpMethod.DELETE, repoUri(repo, "/git/refs/heads/${encodePath(branch)}"), token)
     } catch (e: GitHubHttpException) {
       // Both mean the branch is not there: 422 for a missing reference, 404 for a missing path.
-      if (e.status == UNPROCESSABLE || e.status == NOT_FOUND) return
+      if (e.status == HttpStatus.UNPROCESSABLE_CONTENT.value() || e.status == HttpStatus.NOT_FOUND.value()) return
       throw e.toProviderException()
     }
   }
@@ -433,8 +434,12 @@ class GitHubProvider(
     notFoundDetail: String? = null,
   ): GitProviderException {
     return when (status) {
-      UNAUTHORIZED, FORBIDDEN -> GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, gitHubMessage)
-      NOT_FOUND -> GitProviderException(notFound, notFoundDetail ?: gitHubMessage)
+      HttpStatus.UNAUTHORIZED.value(), HttpStatus.FORBIDDEN.value() ->
+        GitProviderException(
+          Message.GIT_PROVIDER_ACCESS_LOST,
+          gitHubMessage,
+        )
+      HttpStatus.NOT_FOUND.value() -> GitProviderException(notFound, notFoundDetail ?: gitHubMessage)
       else -> GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, gitHubMessage)
     }
   }
@@ -477,10 +482,6 @@ class GitHubProvider(
     private const val PAGE_SIZE = 100
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORIES = 500
-    private const val UNAUTHORIZED = 401
-    private const val FORBIDDEN = 403
-    private const val NOT_FOUND = 404
-    private const val UNPROCESSABLE = 422
 
     /** GitHub lists at most this many files in a comparison and does not say when it cut the list. */
     private const val COMPARE_FILE_LIMIT = 300
