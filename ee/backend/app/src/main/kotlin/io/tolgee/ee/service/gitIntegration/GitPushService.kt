@@ -106,26 +106,13 @@ class GitPushService(
     byHand: Boolean = false,
   ): Boolean {
     val job = load(branchMappingId, confirmed, byHand) ?: return false
-    if (job.awaitsFirstCommit && !byHand) {
-      unplan(branchMappingId)
-      return true
-    }
     store(job, run(job))
     return true
   }
 
-  /** Left due, the checker would come back every minute for a branch only a person may push. */
-  private fun unplan(branchMappingId: Long) {
-    executeInNewTransaction(transactionManager) {
-      val mapping = schedulingService.findLocked(branchMappingId) ?: return@executeInNewTransaction
-      mapping.nextPushAt = null
-      branchMappingRepository.save(mapping)
-    }
-  }
-
   /**
    * Switches how the branch is pushed, after waiting for a push of it that is running. A branch
-   * that is committed to from now on gives up its open pull request and waits for a person.
+   * that is committed to from now on gives up its open pull request.
    */
   fun switchMethod(
     branchMappingId: Long,
@@ -139,7 +126,10 @@ class GitPushService(
         val mapping = schedulingService.findLocked(branchMappingId) ?: return@executeInNewTransaction
         val waited = mapping.pendingSince != null
         mapping.switchTo(method)
-        if (method == GitPushMethod.PULL_REQUEST) planPullRequest(mapping, waited)
+        when (method) {
+          GitPushMethod.PULL_REQUEST -> planPullRequest(mapping, waited)
+          GitPushMethod.COMMIT -> schedulingService.planFirstCommit(mapping)
+        }
         branchMappingRepository.save(mapping)
       }
     }
@@ -203,7 +193,6 @@ class GitPushService(
           ),
         headBranch = pushBranchName(mapping),
         pushMethod = mapping.pushMethod,
-        awaitsFirstCommit = mapping.awaitsFirstCommit,
         commitMessage = connection.commitMessage,
         lastChangeAt = mapping.lastChangeAt,
         pullRequestNumber = mapping.pullRequestNumber,
@@ -494,7 +483,6 @@ class GitPushService(
         is Outcome.Committed -> {
           storeSuccess(mapping, job, null, 0, now)
           mapping.pushedCommitSha = outcome.commit
-          mapping.awaitsFirstCommit = false
         }
 
         is Outcome.Held -> {
@@ -585,7 +573,7 @@ class GitPushService(
     mapping: GitBranchMapping,
     now: Date,
   ): Date? {
-    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL || mapping.awaitsFirstCommit) return null
+    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return null
     return GitPushTiming.retryAt(now, mapping.failedAttempts)
   }
 
@@ -599,7 +587,6 @@ class GitPushService(
     val request: GitPushRequest,
     val headBranch: String,
     val pushMethod: GitPushMethod,
-    val awaitsFirstCommit: Boolean,
     val commitMessage: String,
     val lastChangeAt: Date?,
     val pullRequestNumber: Int?,
