@@ -1,22 +1,18 @@
 package io.tolgee.service.notification.work
 
-import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Feature
-import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.repository.qa.LanguageQaConfigRepository
+import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Component
-import java.time.Duration
-import java.util.Date
 
 @Component
 class NotificationProjectFlags(
   private val projectService: ProjectService,
   private val projectFeatureGuard: ProjectFeatureGuard,
   private val languageQaConfigRepository: LanguageQaConfigRepository,
-  private val notificationPendingRepository: NotificationPendingRepository,
-  private val currentDateProvider: CurrentDateProvider,
+  private val languageService: LanguageService,
 ) {
   fun load(projectId: Long): ProjectFlags {
     val project = projectService.getDto(projectId)
@@ -24,7 +20,7 @@ class NotificationProjectFlags(
     return ProjectFlags(
       qaOn = qaOn,
       qaDisabledLanguageIds = qaDisabledLanguageIds(projectId, qaOn),
-      usesReviews = usesReviews(project),
+      baseLanguageId = languageService.getProjectBaseLanguage(projectId).id,
     )
   }
 
@@ -35,23 +31,12 @@ class NotificationProjectFlags(
     if (!qaOn) return emptySet()
     return languageQaConfigRepository.findDisabledLanguageIds(projectId)
   }
-
-  private fun usesReviews(project: ProjectDto): Boolean {
-    if (projectFeatureGuard.isFeatureEnabled(Feature.AI_REVIEW, project)) return true
-    val since = Date(currentDateProvider.date.time - REVIEW_WINDOW.toMillis())
-    return notificationPendingRepository.countReviewsSince(project.id, since) >= MIN_HUMAN_REVIEWS
-  }
-
-  companion object {
-    private val REVIEW_WINDOW = Duration.ofDays(90)
-    private const val MIN_HUMAN_REVIEWS = 10
-  }
 }
 
 data class ProjectFlags(
   val qaOn: Boolean,
   val qaDisabledLanguageIds: Set<Long>,
-  val usesReviews: Boolean,
+  val baseLanguageId: Long,
 ) {
   fun isQaOn(languageId: Long): Boolean = qaOn && languageId !in qaDisabledLanguageIds
 }

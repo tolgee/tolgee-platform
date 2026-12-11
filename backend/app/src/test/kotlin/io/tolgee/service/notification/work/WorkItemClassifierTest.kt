@@ -42,7 +42,10 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
 
   private var nextPendingId = 1L
 
-  private val reviewingProject = ProjectFlags(qaOn = true, qaDisabledLanguageIds = emptySet(), usesReviews = true)
+  private fun flags(
+    qaOn: Boolean = true,
+    qaDisabledLanguageIds: Set<Long> = emptySet(),
+  ) = ProjectFlags(qaOn, qaDisabledLanguageIds, baseLanguageId = testData.englishLanguage.id)
 
   @BeforeEach
   fun setup() {
@@ -65,7 +68,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     val reviewed = testData.addGermanCase("c.reviewed", "E", state = TranslationState.REVIEWED)
     save()
 
-    val result = classify(reviewingProject, outdatedAndQa, qaAndLowScore, lowScore, notReviewed, reviewed)
+    val result = classify(flags(), outdatedAndQa, qaAndLowScore, lowScore, notReviewed, reviewed)
 
     result.associate { it.itemId to (it.reason to it.audience) }.assert.isEqualTo(
       mapOf(
@@ -78,16 +81,31 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
-  fun `a QA issue counts only where QA is on, and not reviewed only in reviewing projects`() {
+  fun `a QA issue counts only where QA is on`() {
     val qaIssue = testData.addGermanCase("c.qa", "A", openQaIssue = true)
     save()
     val germanId = testData.german.self.id
 
-    classify(reviewingProject.copy(qaDisabledLanguageIds = setOf(germanId)), qaIssue)
+    classify(flags(qaDisabledLanguageIds = setOf(germanId)), qaIssue)
       .single()
       .reason.assert
       .isEqualTo(WorkReason.NOT_REVIEWED)
-    classify(reviewingProject.copy(qaOn = false, usesReviews = false), qaIssue).assert.isEmpty()
+    classify(flags(qaOn = false), qaIssue)
+      .single()
+      .reason.assert
+      .isEqualTo(WorkReason.NOT_REVIEWED)
+  }
+
+  @Test
+  fun `a base translation is to check only for outdated, a QA issue or a low score`() {
+    val changed = testData.addBaseCase("c.base.changed", "Hello")
+    val withQaIssue = testData.addBaseCase("c.base.qa", "Hello", openQaIssue = true)
+    save()
+
+    classify(flags(), changed, withQaIssue)
+      .map { it.itemId to it.reason }
+      .assert
+      .containsExactly(withQaIssue.self.id to WorkReason.QA_ISSUE)
   }
 
   @Test
@@ -102,7 +120,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
       )
     save()
 
-    classify(reviewingProject, approved).assert.isEmpty()
+    classify(flags(), approved).assert.isEmpty()
   }
 
   @Test
@@ -111,7 +129,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     val missingText = testData.addGermanCase("c.null", null, outdated = true)
     save()
 
-    classify(reviewingProject, empty, missingText).assert.isEmpty()
+    classify(flags(), empty, missingText).assert.isEmpty()
   }
 
   @Test
@@ -119,7 +137,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     val cleared = testData.addGermanCase("c.cleared", "")
     save()
 
-    val result = classify(reviewingProject, translationItem(cleared, cleared = true)).single()
+    val result = classify(flags(), translationItem(cleared, cleared = true)).single()
 
     result.type.assert.isEqualTo(NotificationType.NEW_KEYS)
     result.itemId.assert.isEqualTo(cleared.self.key.id)
@@ -133,7 +151,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     val refilled = testData.addGermanCase("c.refilled", "Neu")
     save()
 
-    val result = classify(reviewingProject, translationItem(refilled, cleared = true)).single()
+    val result = classify(flags(), translationItem(refilled, cleared = true)).single()
 
     result.type.assert.isEqualTo(NotificationType.TRANSLATIONS_TO_CHECK)
     result.itemId.assert.isEqualTo(refilled.self.id)
@@ -146,14 +164,14 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     val keyId = testData.cartPay.self.id
     val newKey = newKeyItem(keyId)
 
-    classify(reviewingProject, newKey)
+    classify(flags(), newKey)
       .single()
       .let { it.type to it.audience }
       .assert
       .isEqualTo(NotificationType.NEW_KEYS to NotificationAudience.EDIT)
 
     jdbcTemplate.update("update key set deleted_at = now() where id = ?", keyId)
-    classify(reviewingProject, newKey).assert.isEmpty()
+    classify(flags(), newKey).assert.isEmpty()
   }
 
   @Test
@@ -162,7 +180,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     save()
     jdbcTemplate.update("update language set deleted_at = now() where id = ?", testData.french.self.id)
 
-    classify(reviewingProject, testData.cartTotalFr, german)
+    classify(flags(), testData.cartTotalFr, german)
       .map { it.itemId }
       .assert
       .containsExactly(german.self.id)
@@ -182,7 +200,7 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
           dueItem("SUGGESTIONS", active.id, keyId, germanId),
           dueItem("SUGGESTIONS", declined.id, keyId, germanId),
         ),
-        reviewingProject,
+        flags(),
       )
 
     result.single().let { Triple(it.itemId, it.languageId, it.audience) }.assert.isEqualTo(
@@ -202,44 +220,12 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
             translationItem(outdated, authorId = testData.anna.id, systemActor = SystemActor.AI_TRANSLATOR),
             translationItem(outdated, authorId = testData.tom.self.id),
           ),
-          reviewingProject,
+          flags(),
         ).single()
 
     result.pendingIds.assert.hasSize(2)
     result.authorIds.assert.containsExactly(testData.tom.self.id)
     result.hasSystemActor.assert.isTrue()
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `project reviews after 10 human reviews in 90 days and AI reviews do not count`() {
-    setForcedDate(Date(T0))
-    save()
-    projectSupplier = { testData.project }
-    val translationId = testData.cartTotalDe.self.id
-
-    repeat(9) {
-      setState(translationId, "REVIEWED")
-      setState(translationId, "TRANSLATED")
-    }
-    addAiReviewerRevision(translationId)
-    jdbcTemplate.update(
-      "insert into notification_review_day (project_id, day, count) values (?, ?, 50)",
-      testData.project.id,
-      java.sql.Date(T0 - Duration.ofDays(91).toMillis()),
-    )
-    expandPending()
-    projectFlags
-      .load(testData.project.id)
-      .usesReviews.assert
-      .isFalse()
-
-    setState(translationId, "REVIEWED")
-    expandPending()
-    projectFlags
-      .load(testData.project.id)
-      .usesReviews.assert
-      .isTrue()
   }
 
   private fun save() {
@@ -297,43 +283,4 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     authorId = authorId,
     systemActor = systemActor?.name,
   )
-
-  private fun setState(
-    translationId: Long,
-    state: String,
-  ) {
-    performProjectAuthPut("translations/$translationId/set-state/$state").andIsOk
-  }
-
-  private fun addAiReviewerRevision(translationId: Long) {
-    val revisionId = jdbcTemplate.queryForObject("select nextval('hibernate_sequence')", Long::class.java)!!
-    jdbcTemplate.update(
-      "insert into activity_revision (id, timestamp, project_id, system_actor) values (?, ?, ?, 'AI_REVIEWER')",
-      revisionId,
-      java.sql.Timestamp(T0),
-      testData.project.id,
-    )
-    jdbcTemplate.update(
-      """
-      insert into activity_modified_entity (activity_revision_id, entity_class, entity_id, revision_type, modifications)
-      values (?, 'Translation', ?, 1, cast(? as jsonb))
-      """,
-      revisionId,
-      translationId,
-      """{"state": {"old": "TRANSLATED", "new": "REVIEWED"}}""",
-    )
-    notificationPendingRepository.insertPendingRevision(revisionId, testData.project.id, Date(T0))
-  }
-
-  private fun expandPending() {
-    executeInNewTransaction {
-      notificationPendingRepository
-        .findPendingRevisions(testData.project.id, 100)
-        .forEach { expander.expandRevisionWithinBudget(it, NotificationWorkBudget(System.nanoTime(), 10_000)) }
-    }
-  }
-
-  companion object {
-    private const val T0 = 1_800_000_000_000
-  }
 }

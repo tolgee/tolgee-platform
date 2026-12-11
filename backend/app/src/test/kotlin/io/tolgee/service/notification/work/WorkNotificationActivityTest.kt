@@ -70,10 +70,6 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
   @Test
   fun `item after closing starts a new notification at 1 also when the closed one counted it`() {
     jdbcTemplate.update("delete from notification where id = ?", toCheck.id)
-    jdbcTemplate.update(
-      "insert into notification_review_day (project_id, day, count) values (?, current_date, 10)",
-      testData.project.id,
-    )
     changedByTom()
     count()
     val first = openToCheckIds().single()

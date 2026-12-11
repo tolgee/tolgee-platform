@@ -44,10 +44,9 @@ class NotificationCleaner(
         val ended = deleteInBatches(DELETE_ENDED_WORK, Timestamp.from(now - ENDED_WORK_MAX_AGE))
         val read = deleteInBatches(DELETE_OTHER_READ, Timestamp.from(now - READ_MAX_AGE))
         val unread = deleteInBatches(DELETE_OTHER, Timestamp.from(now - UNREAD_MAX_AGE))
-        val reviewDays = deleteInBatches(DELETE_REVIEW_DAYS, Timestamp.from(now - REVIEW_DAY_MAX_AGE))
         logger.info(
           "Notification cleanup deleted $items memory rows, $ended ended work notifications, " +
-            "${read + unread} other notifications and $reviewDays review days",
+            "${read + unread} other notifications",
         )
       }
     }
@@ -72,7 +71,6 @@ class NotificationCleaner(
     private val ENDED_WORK_MAX_AGE = Duration.ofDays(14)
     private val READ_MAX_AGE = Duration.ofDays(14)
     private val UNREAD_MAX_AGE = Duration.ofDays(90)
-    private val REVIEW_DAY_MAX_AGE = Duration.ofDays(90)
 
     /**
      * A row older than the oldest open notification and the oldest summary counter of its project and type
@@ -111,12 +109,6 @@ class NotificationCleaner(
     private val DELETE_OTHER = """
       delete from notification where id in (
         select id from notification where updated_at < ? and type not in ${NotificationType.WORK_TYPES_SQL} limit ?
-      )
-    """
-
-    private const val DELETE_REVIEW_DAYS = """
-      delete from notification_review_day where ctid in (
-        select ctid from notification_review_day where day < cast(? as date) limit ?
       )
     """
   }
