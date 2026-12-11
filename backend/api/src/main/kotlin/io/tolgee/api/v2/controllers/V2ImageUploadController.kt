@@ -41,6 +41,7 @@ class V2ImageUploadController(
   private val uploadedImageModelAssembler: UploadedImageModelAssembler,
   private val imageUploadService: ImageUploadService,
   private val authenticationFacade: AuthenticationFacade,
+  private val imageUploadFacade: ImageUploadFacade,
 ) {
   @PostMapping("", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @Operation(summary = "Upload an image for later use")
@@ -51,8 +52,7 @@ class V2ImageUploadController(
     @RequestParam("image") image: MultipartFile,
     @RequestPart("info", required = false) info: ImageUploadInfoDto?,
   ): ResponseEntity<UploadedImageModel> {
-    imageUploadService.validateIsImage(image)
-    val imageEntity = imageUploadService.store(image, authenticationFacade.authenticatedUserEntity, info)
+    val imageEntity = imageUploadFacade.upload(image, info)
     return ResponseEntity(imageEntity.model, HttpStatus.CREATED)
   }
 

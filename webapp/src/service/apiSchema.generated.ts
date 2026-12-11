@@ -1261,6 +1261,10 @@ export interface paths {
   "/v2/public/export-info/formats": {
     get: operations["get_20"];
   };
+  "/v2/public/image-upload": {
+    /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+    post: operations["uploadWithToken"];
+  };
   "/v2/public/initial-data": {
     /** Returns initial data required by the UI to load */
     get: operations["get_19"];
@@ -2606,6 +2610,8 @@ export interface components {
       tags?: string[];
       /** @description Translations to update */
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
       /** @description If true, it will fail with 400 (with code plural_forms_data_loss) if plural is disabled and there are plural forms, which would be lost by the action. You can get rid of this warning by setting this value to false. */
       warnOnDataLoss?: boolean;
     };
@@ -3163,6 +3169,8 @@ export interface components {
       states?: { [key: string]: "TRANSLATED" | "REVIEWED" };
       tags?: string[];
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     CreateMultipleTasksRequest: {
       tasks: components["schemas"]["CreateTaskRequest"][];
@@ -3332,6 +3340,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     EditProjectRequest: {
       /** Format: int64 */
@@ -4177,8 +4187,17 @@ export interface components {
     };
     ImportKeysDto: {
       keys: components["schemas"]["ImportKeysItemDto"][];
+      /** @description Groups of keys that appear together, each group listing its keys in the order they appear (e.g. one group per screen). Stored as key context together with the keys, so the translations of the other keys in a group are available to machine translation. Keys in different groups are not related. */
+      relatedKeysInOrder?: components["schemas"]["RelatedKeyDto"][][];
     };
     ImportKeysItemDto: {
+      /**
+       * @description Arbitrary structured metadata (custom values) stored on the key
+       * @example {
+       *   "reactComponent": "SignUpButton"
+       * }
+       */
+      custom?: { [key: string]: { [key: string]: unknown } };
       /**
        * @description Description of key
        * @example This key is used on homepage. It's a label of sign up button.
@@ -4191,6 +4210,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. Unlike the other fields, screenshots are attached even when the key already exists. */
+      screenshots?: components["schemas"]["KeyScreenshotDto"][];
       /**
        * @description Tags of the key
        * @example [
@@ -4207,6 +4228,8 @@ export interface components {
        * }
        */
       translations: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     ImportKeysResolvableDto: {
       keys: components["schemas"]["ImportKeysResolvableItemDto"][];
@@ -4528,8 +4551,12 @@ export interface components {
        * @example homepage
        */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyScreenshotDto: {
+      /** @description What the screenshot shows, e.g. the page, the component and its state. Not shown in the Tolgee UI: it is mainly for agents, so they can tell screenshots apart without opening the images. Stored on the screenshot, so every key using the image shares it. */
+      description?: string;
       positions?: components["schemas"]["KeyInScreenshotPositionDto"][];
       text?: string;
       /**
@@ -4586,6 +4613,19 @@ export interface components {
       /** @enum {string} */
       type: "TRANSLATE" | "REVIEW";
       userAssigned: boolean;
+    };
+    /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+    KeyUsageContextItem: {
+      /**
+       * @description Name of the UI component (or other place in the app) using the key
+       * @example CheckoutSummary
+       */
+      component: string;
+      /**
+       * @description What this text is for in that component, in terms a translator who cannot read the code understands
+       * @example Label of the order total on the last checkout step. Space is tight.
+       */
+      description: string;
     };
     KeyWithBaseTranslationModel: {
       /**
@@ -4659,6 +4699,8 @@ export interface components {
       translations: {
         [key: string]: components["schemas"]["TranslationModel"];
       };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyWithTranslationsModel: {
       /**
@@ -6482,6 +6524,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6501,6 +6544,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6543,6 +6587,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -7173,6 +7218,8 @@ export interface components {
     ScreenshotModel: {
       /** Format: int64 */
       createdAt?: number;
+      /** @description What the screenshot shows. Set when the screenshot is attached. Not shown in the Tolgee UI: it is mainly for agents managing screenshots. */
+      description?: string;
       fileUrl: string;
       /**
        * @description File name, which may be downloaded from the screenshot path.
@@ -8811,6 +8858,10 @@ export interface components {
        */
       dueDate?: number;
       name?: string;
+    };
+    UploadedImageMcpModel: {
+      /** Format: int64 */
+      uploadedImageId: number;
     };
     UploadedImageModel: {
       /** Format: int64 */
@@ -30866,6 +30917,62 @@ export interface operations {
           "application/json":
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+  uploadWithToken: {
+    parameters: {
+      query: {
+        token: string;
+      };
+    };
+    responses: {
+      /** Created */
+      201: {
+        content: {
+          "*/*": components["schemas"]["UploadedImageMcpModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          image: string;
         };
       };
     };

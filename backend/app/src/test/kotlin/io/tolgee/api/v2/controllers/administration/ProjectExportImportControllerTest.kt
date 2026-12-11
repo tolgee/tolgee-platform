@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.MvcResult
+import org.springframework.test.web.servlet.ResultActions
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -181,30 +182,32 @@ class ProjectExportImportControllerTest : AuthorizedControllerTest() {
     assertScreenshotBlobRejected(pngSignature + "corrupt-png-body".toByteArray())
   }
 
-  // A 6000x1 image decodes fine but its scaled thumbnail height floors to 0, so ImageConverter.getThumbnail
-  // throws — a decodable-but-unthumbnailable blob that must still be a clean 400, not a 500.
   @Test
-  fun `import rejects an archive whose screenshot blob is a decodable but non-thumbnailable image`() {
-    val degenerate =
+  fun `import accepts an archive whose screenshot is one pixel high`() {
+    val onePixelHigh =
       ByteArrayOutputStream().use { out ->
         ImageIO.write(BufferedImage(6000, 1, BufferedImage.TYPE_INT_RGB), "png", out)
         out.toByteArray()
       }
-    assertScreenshotBlobRejected(degenerate)
+    importWithScreenshotBlob(onePixelHigh).andIsOk
   }
 
   private fun assertScreenshotBlobRejected(corruptBlob: ByteArray) {
+    importWithScreenshotBlob(corruptBlob).andIsBadRequest
+  }
+
+  private fun importWithScreenshotBlob(blob: ByteArray): ResultActions {
     val zip =
       rewriteZipEntries(exportedZipBytes()) { entryName, bytes ->
         if (!entryName.startsWith("blobs/screenshots/")) return@rewriteZipEntries bytes
-        corruptBlob
+        blob
       }
 
     userAccount = testData.adminUser
-    performAuthMultipart(
+    return performAuthMultipart(
       "/v2/administration/projects/${testData.project.id}/import",
       listOf(MockMultipartFile("file", "export.zip", "application/zip", zip)),
-    ).andIsBadRequest
+    )
   }
 
   @Test

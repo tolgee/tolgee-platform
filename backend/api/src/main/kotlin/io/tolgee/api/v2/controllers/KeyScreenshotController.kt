@@ -13,7 +13,6 @@ import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.ScreenshotInfoDto
-import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.hateoas.screenshot.ScreenshotModel
@@ -58,6 +57,7 @@ class KeyScreenshotController(
   private val projectHolder: ProjectHolder,
   private val screenshotModelAssembler: ScreenshotModelAssembler,
   private val securityService: SecurityService,
+  private val keyScreenshotFacade: KeyScreenshotFacade,
 ) {
   @PostMapping("", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @Operation(summary = "Upload screenshot")
@@ -71,14 +71,7 @@ class KeyScreenshotController(
     @RequestPart("screenshot") screenshot: MultipartFile,
     @RequestPart("info", required = false) info: ScreenshotInfoDto?,
   ): ResponseEntity<ScreenshotModel> {
-    val contentTypes = listOf("image/png", "image/jpeg", "image/gif")
-    if (!contentTypes.contains(screenshot.contentType!!)) {
-      throw ValidationException(Message.FILE_NOT_IMAGE)
-    }
-    val keyEntity = keyService.findOptional(keyId).orElseThrow { NotFoundException() }
-    keyEntity.checkInProject()
-    securityService.checkBranchModify(keyEntity)
-    val screenShotEntity = screenshotService.store(screenshot, keyEntity, info)
+    val screenShotEntity = keyScreenshotFacade.upload(keyId, screenshot, info)
     return ResponseEntity(screenShotEntity.model, HttpStatus.CREATED)
   }
 

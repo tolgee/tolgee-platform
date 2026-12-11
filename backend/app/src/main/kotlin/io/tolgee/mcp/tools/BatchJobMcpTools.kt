@@ -44,7 +44,7 @@ class BatchJobMcpTools(
           val view = batchJobsFacade.getView(jobId)
           val result =
             mapOf(
-              "id" to view.batchJob.id,
+              "jobId" to view.batchJob.id,
               "status" to view.batchJob.status.name,
               "type" to view.batchJob.type.name,
               "progress" to view.progress,
@@ -59,8 +59,10 @@ class BatchJobMcpTools(
     registrar.addTool(
       "machine_translate",
       "Machine translate keys",
-      McpToolEffect.DESTRUCTIVE,
-      "Start machine translation for specified keys into target languages. Returns a batch job ID — use get_batch_job_status to poll for completion.",
+      McpToolEffect.WRITE,
+      "Start machine translation for specified keys into target languages; it overwrites the current " +
+        "translations in those languages, the previous texts stay in the translation history. " +
+        "Returns a jobId: use get_batch_job_status to poll for completion.",
       toolSchema {
         projectId()
         stringArray("keyNames", "Names of keys to translate", required = true)
@@ -78,20 +80,9 @@ class BatchJobMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (resolvedKeys, notFoundKeys) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
-          if (notFoundKeys.isNotEmpty()) {
-            return@executeInNewTransaction errorResult("Keys not found: ${notFoundKeys.joinToString(", ")}")
-          }
-
-          val resolvedLangs = targetLanguageTags.map { tag -> tag to languagesFacade.findByTag(tag) }
-          val notFoundLangs = resolvedLangs.filter { it.second == null }.map { it.first }
-          if (notFoundLangs.isNotEmpty()) {
-            return@executeInNewTransaction errorResult("Languages not found: ${notFoundLangs.joinToString(", ")}")
-          }
-
           val data = MachineTranslationRequest()
-          data.keyIds = resolvedKeys.map { it.id }
-          data.targetLanguageIds = resolvedLangs.mapNotNull { it.second?.id }
+          data.keyIds = keyFacade.getByNames(keyNames, namespace, branch).map { it.id }
+          data.targetLanguageIds = languagesFacade.getByTags(targetLanguageTags).map { it.id }
 
           val batchJob = batchJobsFacade.startMachineTranslation(data)
 

@@ -1,5 +1,10 @@
 import { DefaultParamType, T, TFnType, TranslationKey } from '@tolgee/react';
 import * as Yup from 'yup';
+import {
+  USAGE_CONTEXT_COMPONENT_MAX_LENGTH,
+  USAGE_CONTEXT_DESCRIPTION_MAX_LENGTH,
+  USAGE_CONTEXT_MAX_ITEMS,
+} from 'tg.views/projects/translations/KeyEdit/usageContextLimits';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { organizationService } from '../service/OrganizationService';
@@ -550,6 +555,20 @@ export class Validation {
 
   static readonly KEY_SETTINGS_FORM = (t: TranslateFunction) =>
     Yup.object().shape({
+      usageContext: Yup.array()
+        .max(USAGE_CONTEXT_MAX_ITEMS)
+        .of(
+          Yup.object().shape({
+            component: Yup.string()
+              .trim()
+              .max(USAGE_CONTEXT_COMPONENT_MAX_LENGTH)
+              .when('description', {
+                is: (description?: string) => Boolean(description?.trim()),
+                then: (schema) => schema.required(),
+              }),
+            description: Yup.string().max(USAGE_CONTEXT_DESCRIPTION_MAX_LENGTH),
+          })
+        ),
       custom: Yup.string().test(
         'invalid-custom-values',
         t('validation_invalid_custom_values'),

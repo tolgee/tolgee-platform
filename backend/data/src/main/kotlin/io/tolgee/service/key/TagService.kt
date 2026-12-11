@@ -218,8 +218,9 @@ class TagService(
     projectId: Long,
     search: String? = null,
     pageable: Pageable,
+    literalSearch: Boolean = false,
   ): Page<Tag> {
-    return tagRepository.findAllByProject(projectId, search, pageable)
+    return tagRepository.findAllByProject(projectId, search, pageable, literalSearch)
   }
 
   fun getTagsForKeyIds(keyIds: Iterable<Long>): Map<Long, List<Tag>> {

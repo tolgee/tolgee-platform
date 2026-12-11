@@ -8,6 +8,7 @@ import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
@@ -30,7 +31,9 @@ class TranslationMcpTools(
       "get_translations",
       "Get translations",
       McpToolEffect.READ_ONLY,
-      "Get translations for a specific key in a Tolgee project. Returns translations in all project languages, or only the specified languages if provided.",
+      "Get translations for a specific key in a Tolgee project. Returns one entry for every project language " +
+        "(or only the specified languages if provided) the credential may view; a language the key is not " +
+        "translated in yet has text null and state UNTRANSLATED.",
       toolSchema {
         projectId()
         string("keyName", "The translation key name", required = true)
@@ -44,45 +47,37 @@ class TranslationMcpTools(
       spec = getTranslationsSpec,
     ) { request ->
       mcpRequestContext.executeAs(getTranslationsSpec, request.arguments.getProjectId()) {
-        val key =
-          keyFacade.find(
-            name = request.arguments.requireString("keyName"),
-            namespace = request.arguments.getString("namespace"),
-            branch = request.arguments.getString("branch"),
+        val key = keyFacade.get(request.arguments)
+        val translations =
+          translationFacade.getKeyTranslations(
+            key,
+            request.arguments.getStringList("languages")?.toSet(),
           )
-
-        if (key == null) {
-          errorResult("Key not found")
-        } else {
-          val translations =
-            translationFacade.getKeyTranslations(
-              key,
-              request.arguments.getStringList("languages")?.toSet(),
-            )
-          val result =
-            mapOf(
-              "keyId" to key.id,
-              "keyName" to key.name,
-              "namespace" to key.namespace?.name,
-              "translations" to
-                translations.map { t ->
-                  mapOf(
-                    "languageTag" to t.language.tag,
-                    "text" to t.text,
-                    "state" to t.state.name,
-                  )
-                },
-            )
-          textResult(objectMapper.writeValueAsString(result))
-        }
+        val result =
+          mapOf(
+            "keyId" to key.id,
+            "keyName" to key.name,
+            "namespace" to key.namespace?.name,
+            "translations" to
+              translations.map { (languageTag, translation) ->
+                mapOf(
+                  "languageTag" to languageTag,
+                  "text" to translation?.text,
+                  "state" to (translation?.state ?: TranslationState.UNTRANSLATED).name,
+                  "outdated" to (translation?.outdated ?: false),
+                )
+              },
+          )
+        textResult(objectMapper.writeValueAsString(result))
       }
     }
 
     registrar.addTool(
       "set_translation",
       "Set translation",
-      McpToolEffect.DESTRUCTIVE,
-      "Set or update translations for a key in one or more languages. The key must already exist — use create_keys to create it first.",
+      McpToolEffect.IDEMPOTENT_WRITE,
+      "Set or update translations for a key in one or more languages; the previous texts stay in the " +
+        "translation history. The key must already exist: use create_keys to create it first.",
       toolSchema {
         projectId()
         string("keyName", "The translation key name", required = true)
@@ -106,28 +101,19 @@ class TranslationMcpTools(
           )
 
         executeInNewTransaction(transactionManager) {
-          val key =
-            keyFacade.find(
-              name = dto.key,
-              namespace = dto.namespace,
-              branch = dto.branch,
+          val key = keyFacade.get(dto.key, dto.namespace, dto.branch)
+          val response = createOrUpdateTranslationsFacade.setTranslations(dto, key)
+          val result =
+            mapOf(
+              "keyId" to response.keyId,
+              "keyName" to response.keyName,
+              "namespace" to key.namespace?.name,
+              "translations" to
+                response.translations.map { (tag, t) ->
+                  mapOf("languageTag" to tag, "text" to t.text, "state" to t.state.name)
+                },
             )
-
-          if (key != null) {
-            val response = createOrUpdateTranslationsFacade.setTranslations(dto, key)
-            val result =
-              mapOf(
-                "keyId" to response.keyId,
-                "keyName" to response.keyName,
-                "translations" to
-                  response.translations.map { (tag, t) ->
-                    mapOf("languageTag" to tag, "text" to t.text, "state" to t.state.name)
-                  },
-              )
-            textResult(objectMapper.writeValueAsString(result))
-          } else {
-            errorResult("Key '${dto.key}' not found. Use create_keys to create it first.")
-          }
+          textResult(objectMapper.writeValueAsString(result))
         }
       }
     }

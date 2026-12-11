@@ -149,6 +149,7 @@ class BranchMergeExecutor(
       val newMeta = keyMetaService.getOrCreateForKey(newKey)
       newMeta.description = sourceMeta.description
       newMeta.custom = sourceMeta.custom?.let { LinkedHashMap(it) }
+      newMeta.usageContext = sourceMeta.usageContext
       newMeta.tags.clear()
       newMeta.tags.addAll(sourceMeta.tags)
     }

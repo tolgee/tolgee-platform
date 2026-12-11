@@ -57,8 +57,9 @@ class LanguageMcpTools(
     registrar.addTool(
       "create_language",
       "Create language",
-      McpToolEffect.ADDITIVE,
-      "Add a new language to a Tolgee project",
+      McpToolEffect.WRITE,
+      "Add a new language to a Tolgee project. Existing keys start untranslated in it: " +
+        "fill it with set_translation or machine_translate.",
       toolSchema {
         projectId()
         string("name", "Language display name (e.g. 'German')", required = true)

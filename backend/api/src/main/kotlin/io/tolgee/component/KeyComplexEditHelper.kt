@@ -25,6 +25,7 @@ import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.service.translation.applyMaxCharLimit
 import io.tolgee.util.executeInNewRepeatableTransaction
+import io.tolgee.util.nullIfEmpty
 import org.springframework.context.ApplicationContext
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
@@ -67,6 +68,7 @@ class KeyComplexEditHelper private constructor(
   private var isNamespaceChanged: Boolean = false
   private var isCustomDataChanged: Boolean = false
   private var isDescriptionChanged: Boolean = false
+  private var isUsageContextChanged: Boolean = false
   private var isMaxCharLimitChanged: Boolean = false
   private var isIsPluralChanged: Boolean = false
   private var newIsPlural by Delegates.notNull<Boolean>()
@@ -143,6 +145,12 @@ class KeyComplexEditHelper private constructor(
     if (isDescriptionChanged) {
       keyMetaService.getOrCreateForKey(key).apply {
         description = dto.description
+      }
+    }
+
+    if (isUsageContextChanged) {
+      keyMetaService.getOrCreateForKey(key).apply {
+        usageContext = dto.usageContext?.nullIfEmpty()
       }
     }
 
@@ -328,6 +336,7 @@ class KeyComplexEditHelper private constructor(
     isKeyNameModified = key.name != dto.name
     isNamespaceChanged = key.namespace?.name != dto.namespace
     isDescriptionChanged = key.keyMeta?.description.orEmpty() != dto.description.orEmpty()
+    isUsageContextChanged = dto.usageContext != null && key.keyMeta?.usageContext != dto.usageContext?.nullIfEmpty()
     isIsPluralChanged =
       (dto.isPlural != null && key.isPlural != dto.isPlural) ||
       (dto.isPlural == true && dto.pluralArgName != null && key.pluralArgName != dto.pluralArgName)
@@ -357,6 +366,7 @@ class KeyComplexEditHelper private constructor(
       isKeyNameModified ||
         isNamespaceChanged ||
         isDescriptionChanged ||
+        isUsageContextChanged ||
         isMaxCharLimitChanged ||
         isIsPluralChanged ||
         isCustomDataChanged

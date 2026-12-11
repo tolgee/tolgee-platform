@@ -105,16 +105,17 @@ class McpOAuthAccessTest : AbstractMcpTest() {
   fun `create_project cannot be called with an OAuth token`() {
     val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
 
-    assertToolFails(
-      createMcpClientWithBearer(token),
-      "create_project",
+    val client = createMcpClientWithBearer(token)
+    val arguments =
       mapOf(
         "name" to "OAuth project",
         "organizationId" to testData.project.organizationOwner.id,
         "languages" to listOf(mapOf("name" to "English", "tag" to "en")),
-      ),
-      expectedError = "create_project",
-    )
+      )
+
+    val failure = runCatching { callTool(client, "create_project", arguments) }.exceptionOrNull()
+
+    assertThat(failure.toString()).contains("create_project")
   }
 
   @Test
@@ -215,6 +216,37 @@ class McpOAuthAccessTest : AbstractMcpTest() {
       .contains("invalid_token")
   }
 
+  @Test
+  fun `a developer-audience token is refused by the linguist endpoint with invalid_token`() {
+    val response = mcpInitializeWith(tokenFor(listOf(Scope.KEYS_VIEW.value), null), McpConstants.LINGUIST_ENDPOINT_PATH)
+
+    response.statusCode().assert.isEqualTo(401)
+    response
+      .headers()
+      .firstValue("WWW-Authenticate")
+      .orElse("")
+      .assert
+      .contains("invalid_token")
+      .contains("/.well-known/oauth-protected-resource/mcp/linguist")
+  }
+
+  @Test
+  fun `a linguist-audience token is offered the linguist tools and refused by the developer endpoint`() {
+    val token =
+      oauth2Tokens.issue(
+        subject = testData.user.id,
+        scopes = Scope.entries.map { it.value },
+        projectIds = listOf(testData.project.id),
+        audience = OAuth2Audience.MCP_LINGUIST,
+      )
+
+    mcpInitializeWith(token).statusCode().assert.isEqualTo(401)
+
+    val names = listedToolNames(createMcpClientWithBearer(token, McpConstants.LINGUIST_ENDPOINT_PATH))
+    assertThat(names).contains("set_translation_state", "get_translations")
+    assertThat(names).doesNotContain("create_keys")
+  }
+
   private fun listedProjectIds(result: JsonNode): List<Long> {
     val items = result["items"]
     return (0 until items.size()).map { items[it]["id"].asLong() }
@@ -222,13 +254,16 @@ class McpOAuthAccessTest : AbstractMcpTest() {
 
   private fun projectArgument() = mapOf("projectId" to testData.project.id)
 
-  private fun mcpInitializeWith(token: String): HttpResponse<String> {
+  private fun mcpInitializeWith(
+    token: String,
+    path: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): HttpResponse<String> {
     val body =
       """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",""" +
         """"capabilities":{},"clientInfo":{"name":"test-client","version":"1.0"}}}"""
     val request =
       HttpRequest
-        .newBuilder(URI.create("http://localhost:$port/mcp/developer"))
+        .newBuilder(URI.create("http://localhost:$port$path"))
         .header("Authorization", "Bearer $token")
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")

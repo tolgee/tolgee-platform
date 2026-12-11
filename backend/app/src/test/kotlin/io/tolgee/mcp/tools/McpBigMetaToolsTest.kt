@@ -43,12 +43,15 @@ class McpBigMetaToolsTest : AbstractMcpTest() {
         mapOf(
           "relatedKeysInOrder" to
             listOf(
-              mapOf("keyName" to "auto.one"),
-              mapOf("keyName" to "auto.two"),
+              listOf(
+                mapOf("keyName" to "auto.one"),
+                mapOf("keyName" to "auto.two"),
+              ),
             ),
         ),
       )
     assertThat(json["stored"].asBoolean()).isTrue()
+    assertThat(json["keyCount"].asInt()).isEqualTo(2)
   }
 
   @Test

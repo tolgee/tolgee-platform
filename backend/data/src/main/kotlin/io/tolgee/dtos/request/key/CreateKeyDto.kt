@@ -6,7 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.RelatedKeyDto
 import io.tolgee.dtos.WithRelatedKeysInOrder
 import io.tolgee.model.enums.AssignableTranslationState
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.util.getSafeNamespace
+import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -33,6 +35,7 @@ class CreateKeyDto(
   @Schema(description = "Ids of screenshots uploaded with /v2/image-upload endpoint")
   @Deprecated("Use screenshots instead")
   val screenshotUploadedImageIds: List<Long>? = null,
+  @field:Valid
   val screenshots: List<KeyScreenshotDto>? = null,
   override var relatedKeysInOrder: MutableList<RelatedKeyDto>? = null,
   @field:Size(max = 2000)
@@ -52,6 +55,10 @@ class CreateKeyDto(
   @Schema(description = "Maximum character limit for translations of this key. Null means no limit.")
   @field:Min(1)
   val maxCharLimit: Int? = null,
+  @field:Valid
+  @field:Size(max = KeyUsageContextItem.MAX_ITEMS)
+  @Schema(description = KeyUsageContextItem.SCHEMA_DESCRIPTION)
+  val usageContext: List<KeyUsageContextItem>? = null,
   val branch: String? = null,
 ) : WithRelatedKeysInOrder {
   @JsonSetter("namespace")

@@ -264,6 +264,16 @@ class LanguageService(
     return sortedByTagsParam.toSet()
   }
 
+  fun getEntitiesByTags(
+    tags: Collection<String>,
+    projectId: Long,
+  ): Set<Language> {
+    val languages = findEntitiesByTags(tags, projectId)
+    val notFound = tags.toSet() - languages.map { it.tag }.toSet()
+    if (notFound.isNotEmpty()) throw NotFoundException(Message.LANGUAGE_NOT_FOUND, notFound.toList())
+    return languages
+  }
+
   @Transactional
   fun getLanguagesForExport(
     languages: Set<String>?,

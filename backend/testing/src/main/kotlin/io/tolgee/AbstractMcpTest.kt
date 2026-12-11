@@ -4,7 +4,9 @@ import io.modelcontextprotocol.client.McpClient
 import io.modelcontextprotocol.client.McpSyncClient
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport
 import io.modelcontextprotocol.spec.McpSchema
+import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.mcp.McpConstants
 import io.tolgee.model.ApiKey
 import io.tolgee.model.Pat
 import io.tolgee.model.enums.Scope
@@ -30,6 +32,8 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   companion object {
     const val CREDENTIAL_LESS_TOOLS_CALL =
       """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_keys","arguments":{}}}"""
+    const val MINIMAL_PNG_BASE64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
   }
 
   @LocalServerPort
@@ -37,11 +41,18 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
 
   private val clients = mutableListOf<McpSyncClient>()
 
-  fun createMcpClientWithPat(pat: String): McpSyncClient = createMcpClientWithHeader("tgpat_$pat")
+  private val savedTestData = mutableListOf<TestDataBuilder>()
 
-  fun createMcpClientWithPak(pak: String): McpSyncClient = createMcpClientWithHeader("tgpak_$pak")
+  fun createMcpClientWithPat(pat: String): McpSyncClient =
+    createMcpClientWithHeader("tgpat_$pat", McpConstants.DEVELOPER_ENDPOINT_PATH)
 
-  fun createMcpClientWithoutAuth(): McpSyncClient = createMcpClientWithHeader(null)
+  fun createMcpClientWithPak(
+    pak: String,
+    endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): McpSyncClient = createMcpClientWithHeader("tgpak_$pak", endpoint)
+
+  fun createMcpClientWithoutAuth(endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH): McpSyncClient =
+    createMcpClientWithHeader(null, endpoint)
 
   /** One raw JSON-RPC POST, for tests about what the endpoint answers before any MCP session exists. */
   fun postRawJsonRpc(
@@ -50,7 +61,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   ): HttpResponse<String> {
     val request =
       HttpRequest
-        .newBuilder(URI.create("http://localhost:$port/mcp/developer$query"))
+        .newBuilder(URI.create("http://localhost:$port${McpConstants.DEVELOPER_ENDPOINT_PATH}$query"))
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")
         .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -58,21 +69,29 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
   }
 
-  fun createMcpClientWithBearer(accessToken: String): McpSyncClient =
-    createMcpClient { it.header("Authorization", "Bearer $accessToken") }
+  fun createMcpClientWithBearer(
+    accessToken: String,
+    endpoint: String = McpConstants.DEVELOPER_ENDPOINT_PATH,
+  ): McpSyncClient = createMcpClient(endpoint) { it.header("Authorization", "Bearer $accessToken") }
 
-  private fun createMcpClientWithHeader(apiKeyHeader: String?): McpSyncClient =
-    createMcpClient { builder ->
+  private fun createMcpClientWithHeader(
+    apiKeyHeader: String?,
+    endpoint: String,
+  ): McpSyncClient =
+    createMcpClient(endpoint) { builder ->
       if (apiKeyHeader != null) {
         builder.header("X-API-Key", apiKeyHeader)
       }
     }
 
-  private fun createMcpClient(customizeRequest: (HttpRequest.Builder) -> Unit): McpSyncClient {
+  private fun createMcpClient(
+    endpoint: String,
+    customizeRequest: (HttpRequest.Builder) -> Unit,
+  ): McpSyncClient {
     val transport =
       HttpClientStreamableHttpTransport
         .builder("http://localhost:$port")
-        .endpoint("/mcp/developer")
+        .endpoint(endpoint)
         .httpRequestCustomizer { builder, _, _, _, _ -> customizeRequest(builder) }
         .build()
 
@@ -99,6 +118,17 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     clients.clear()
   }
 
+  @AfterEach
+  fun cleanSavedTestData() {
+    savedTestData.forEach { testDataService.cleanTestData(it) }
+    savedTestData.clear()
+  }
+
+  @AfterEach
+  fun clearForcedDateAfterTest() {
+    clearForcedDate()
+  }
+
   fun createTestDataWithPat(): McpPatTestData {
     var pat: Pat? = null
     val base = BaseTestData()
@@ -113,6 +143,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       isDefault = true
     }
     testDataService.saveTestData(base.root)
+    savedTestData += base.root
     return McpPatTestData(
       testData = base,
       pat = pat!!,
@@ -121,12 +152,23 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     )
   }
 
-  fun createTestDataWithPak(scopes: Set<Scope> = Scope.projectAssignable): McpPakTestData {
+  fun enableNamespaces(projectId: Long) {
+    executeInNewTransaction {
+      val project = projectService.get(projectId)
+      project.useNamespaces = true
+      projectService.save(project)
+    }
+  }
+
+  fun createTestDataWithPak(
+    scopes: Set<Scope> = Scope.projectAssignable,
+    pakKey: String = "test_pak_key",
+    base: BaseTestData = BaseTestData(userName = "pak_test_user", projectName = "pak_test_project"),
+  ): McpPakTestData {
     var apiKey: ApiKey? = null
-    val base = BaseTestData(userName = "pak_test_user", projectName = "pak_test_project")
     base.projectBuilder.build {
       addApiKey {
-        key = "test_pak_key"
+        key = pakKey
         scopesEnum = scopes.toMutableSet()
         userAccount = base.userAccountBuilder.self
         apiKey = this
@@ -137,11 +179,13 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       isDefault = true
     }
     testDataService.saveTestData(base.root)
+    savedTestData += base.root
     return McpPakTestData(
       testData = base,
       apiKey = apiKey!!,
       projectId = base.project.id,
       organizationId = base.projectBuilder.self.organizationOwner.id,
+      userAccountId = base.userAccountBuilder.self.id,
     )
   }
 
@@ -172,15 +216,36 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     assertThat(result.isError).isFalse()
   }
 
+  fun callToolAndGetError(
+    client: McpSyncClient,
+    name: String,
+    arguments: Map<String, Any?> = emptyMap(),
+  ): JsonNode = objectMapper.readTree(callToolAndGetErrorText(client, name, arguments))
+
+  fun callToolAndGetErrorText(
+    client: McpSyncClient,
+    name: String,
+    arguments: Map<String, Any?> = emptyMap(),
+  ): String {
+    val result = callTool(client, name, arguments)
+    assertThat(result.isError).describedAs("$name should fail").isTrue()
+    return (result.content().first() as McpSchema.TextContent).text()
+  }
+
   fun assertToolFails(
     client: McpSyncClient,
     name: String,
     arguments: Map<String, Any?> = emptyMap(),
     expectedError: String = "operation_not_permitted",
   ) {
-    val exception = runCatching { callTool(client, name, arguments) }.exceptionOrNull()
-    assertThat(exception).isNotNull()
-    assertThat(exception!!.toString()).contains(expectedError)
+    assertThat(callToolAndGetErrorText(client, name, arguments)).contains(expectedError)
+  }
+
+  fun uploadImage(client: McpSyncClient): Long =
+    callToolAndGetJson(client, "upload_image", mapOf("image" to MINIMAL_PNG_BASE64))["uploadedImageId"].asLong()
+
+  fun expectToolFailure(block: () -> McpSchema.CallToolResult) {
+    assertThat(block().isError).isTrue()
   }
 
   data class McpPatTestData(
@@ -195,5 +260,6 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     val apiKey: ApiKey,
     val projectId: Long,
     val organizationId: Long,
+    val userAccountId: Long,
   )
 }

@@ -21,9 +21,10 @@ access token**. The token is an opaque string the existing API already understan
 **Two halves:**
 - **Authorization server** (new) — mints tokens: the `/oauth2/authorize` and `/oauth2/token`
   endpoints.
-- **Resource servers** — there are now two, the REST API and the MCP endpoint (`/mcp/developer`),
-  and each token is bound to exactly one of them (RFC 8707 audience binding): a token minted for MCP
-  is rejected by the REST API and vice versa.
+- **Resource servers** — the REST API and the two MCP endpoints (`/mcp/developer` for key and project
+  work, `/mcp/linguist` for translating and reviewing), and each token is bound to exactly one of them
+  (RFC 8707 audience binding): a token minted for one MCP endpoint is rejected by the other and by the
+  REST API, and vice versa.
 
 ## 2. How To (the flow)
 
@@ -115,9 +116,9 @@ we deliberately did not take it:
   the same way. OAuth tokens are not a special case.
 
 What is given up is offline validation by a *third-party* resource server, which none of Tolgee's own
-resource servers (the REST API and the MCP endpoint) needs. Each token is bound to exactly one of them
+resource servers (the REST API and the two MCP endpoints) needs. Each token is bound to exactly one of them
 by an `audience` on the grant (RFC 8707): `OAuth2AccessTokenResolver` checks it against the resource the
-request arrived at, so a token minted for one surface is `invalid_token` on the other. Grants predating this were
+request arrived at, so a token minted for one surface is `invalid_token` on the others. Grants predating this were
 backfilled to `api` when the column was added, so every one of them keeps working against the REST API; the
 column has no default after that, so an insert path that forgets the audience fails at the database instead of
 silently minting a REST token. A grant that was being
@@ -510,7 +511,9 @@ tiny single objects, so the cost to an honest caller is one retry with a credent
 
 ### Which tools an MCP client sees
 
-`McpConfig` builds two MCP servers on the same endpoint and picks one per request:
+`McpEndpoint` decides which tools each endpoint offers: `/mcp/developer` gets every tool, `/mcp/linguist` only
+the read, translate, review and comment tools, none that change keys. For each endpoint
+`McpConfig` builds two MCP servers and picks one per request:
 
 - An OAuth token, or no credential at all, gets the server with only the tools an OAuth token can run.
 - A personal access token or a project API key gets the full server.

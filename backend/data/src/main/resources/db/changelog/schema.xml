@@ -6719,4 +6719,17 @@
             <dropColumn tableName="user_preferences" columnName="passkey_prompt_step_up_skip_count"/>
         </rollback>
     </changeSet>
+    <changeSet author="jancizmar" id="key-meta-usage-context">
+        <addColumn tableName="key_meta">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+        <addColumn tableName="branch_key_meta_snapshot">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="screenshot-description">
+        <addColumn tableName="screenshot">
+            <column name="description" type="VARCHAR(500)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
