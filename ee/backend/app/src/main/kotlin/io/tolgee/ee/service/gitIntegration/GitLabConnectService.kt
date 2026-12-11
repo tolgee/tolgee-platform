@@ -107,17 +107,20 @@ class GitLabConnectService(
     val token =
       accessTokenId?.let { accessTokenRepository.findByProjectIdAndId(projectId, it) }
         ?: throw BadRequestException(Message.GIT_REPOSITORY_NOT_ALLOWED)
+    // The list is cut for a token that reaches very many projects, so one that is not in it is asked for alone.
     val repository =
-      providerCall { repositoriesOf(token) }.find { it.id == repositoryId }
-        ?: throw BadRequestException(Message.GIT_REPOSITORY_NOT_ALLOWED)
+      providerCall {
+        repositoriesOf(token).find { it.id == repositoryId }
+          ?: gitLab.findPushableRepository(accessOf(token), repositoryId)
+      } ?: throw BadRequestException(Message.GIT_REPOSITORY_NOT_ALLOWED)
     return GitLabAvailableRepository(token, repository)
   }
 
   fun listBranches(repo: GitRepositoryRef): List<GitBranchInfo> = providerCall { gitLab.listBranches(repo) }
 
-  /** A token that was entered and never used for a repository is not kept. */
-  fun removeUnused(projectId: Long) {
-    accessTokenRepository.deleteUnused(projectId)
+  /** A token goes with the last repository that uses it. */
+  fun removeIfUnused(token: GitAccessToken) {
+    accessTokenRepository.deleteIfUnused(token.id)
   }
 
   private fun removeForgotten(projectId: Long) {
@@ -161,7 +164,7 @@ class GitLabConnectService(
 
     fun repoOf(
       token: GitAccessToken,
-      fullName: String,
-    ) = GitRepositoryRef(0, fullName, GitProvider.GITLAB, accessOf(token))
+      repository: GitLabRepository,
+    ) = GitRepositoryRef(0, repository.fullName, GitProvider.GITLAB, accessOf(token), repository.id)
   }
 }

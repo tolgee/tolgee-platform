@@ -21,8 +21,14 @@ interface GitLabDirectoryInterface {
    */
   fun readToken(access: GitTokenAccess): GitLabTokenInfo
 
-  /** The projects the token can push to. */
+  /** The projects the token can push to, the most recently active first. A long list is cut. */
   fun listPushableRepositories(access: GitTokenAccess): List<GitLabRepository>
+
+  /** One project by its id, or null when the token cannot push to it. */
+  fun findPushableRepository(
+    access: GitTokenAccess,
+    repositoryId: Long,
+  ): GitLabRepository?
 
   fun listBranches(repo: GitRepositoryRef): List<GitBranchInfo>
 }

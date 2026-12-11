@@ -70,9 +70,13 @@ class GitRepositoryConnectionService(
     dto: GitRepositoryConnectionRequest,
   ): GitRepositoryConnection {
     val template = templateOf(project.id, dto)
+    val key = GitRepositoryKey(dto.provider, dto.repositoryId, dto.accessTokenId)
+    // GitLab is asked over the network, which must not happen while the project is locked. What a
+    // GitHub repository is depends on the organization, so that one is read under the lock.
+    val asked = key.takeIf { it.provider == GitProvider.GITLAB }?.let { lookupService.get(project.id, it) }
     lockProject(project.id)
-    val repository = lookupService.get(project.id, GitRepositoryKey(dto.provider, dto.repositoryId, dto.accessTokenId))
-    val ofRepository = ofRepository(project.id, dto.provider, dto.repositoryId)
+    val repository = asked ?: lookupService.get(project.id, key)
+    val ofRepository = ofRepository(project.id, dto.provider, dto.repositoryId, repository.accessToken?.baseUrl)
     checkNotConnected(ofRepository, dto.gitBranch, template, dto.format)
     val connection =
       GitRepositoryConnection(project).apply {
@@ -178,10 +182,14 @@ class GitRepositoryConnectionService(
     projectId: Long,
     id: Long,
   ) {
+    lockProject(projectId)
     val connection = get(projectId, id)
+    val accessToken = connection.accessToken
     branchMappingRepository.deleteAll(connection.branches)
     connectionRepository.delete(connection)
-    gitLabConnectService.removeUnused(projectId)
+    // The query that removes the token has to see that the connection is gone.
+    connectionRepository.flush()
+    accessToken?.let { gitLabConnectService.removeIfUnused(it) }
   }
 
   /** Adds a Tolgee branch to a connected repository. Its first push comes like the one after connecting. */
@@ -318,14 +326,21 @@ class GitRepositoryConnectionService(
   }
 
   private fun ofRepository(connection: GitRepositoryConnection) =
-    ofRepository(connection.project.id, connection.provider, connection.repositoryId)
+    ofRepository(
+      connection.project.id,
+      connection.provider,
+      connection.repositoryId,
+      connection.accessToken?.baseUrl,
+    )
 
+  /** A GitLab project id is unique only at its GitLab, so the address in [baseUrl] tells two of them apart. */
   private fun ofRepository(
     projectId: Long,
     provider: GitProvider,
     repositoryId: Long,
+    baseUrl: String?,
   ) = connectionRepository.findAllByProjectId(projectId).filter {
-    it.provider == provider && it.repositoryId == repositoryId
+    it.provider == provider && it.repositoryId == repositoryId && it.accessToken?.baseUrl == baseUrl
   }
 
   /**

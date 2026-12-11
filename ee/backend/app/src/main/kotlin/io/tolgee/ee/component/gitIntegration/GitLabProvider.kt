@@ -9,6 +9,7 @@ import org.springframework.web.util.UriUtils
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.nio.charset.CharacterCodingException
+import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -52,21 +53,27 @@ class GitLabProvider(
   private fun rejected(detail: String?) = GitProviderException(Message.GIT_ACCESS_TOKEN_REJECTED, detail)
 
   override fun listPushableRepositories(access: GitTokenAccess): List<GitLabRepository> {
-    val query =
-      mapOf(
-        "membership" to "true",
-        "min_access_level" to DEVELOPER_ACCESS,
-        "archived" to "false",
-        "simple" to "true",
-        "order_by" to "last_activity_at",
-      )
+    val query = PUSHABLE + ("order_by" to "last_activity_at")
     return pages(MAX_REPOSITORY_PAGES) { page ->
       call { http.json(HttpMethod.GET, uri("${access.baseUrl}$API/projects", query + pageQuery(page)), access.token) }
-    }.items.mapNotNull { project ->
-      // A project without a branch has nothing to push to.
-      val defaultBranch = project.get("default_branch").textOrNull() ?: return@mapNotNull null
-      GitLabRepository(project.get("id").asLong(), project.get("path_with_namespace").asString(), defaultBranch)
-    }
+    }.items.mapNotNull { it.toRepository() }
+  }
+
+  /** The list is asked for the one id, so the same rules decide as in [listPushableRepositories]. */
+  override fun findPushableRepository(
+    access: GitTokenAccess,
+    repositoryId: Long,
+  ): GitLabRepository? {
+    val query = PUSHABLE + mapOf("id_after" to "${repositoryId - 1}", "id_before" to "${repositoryId + 1}")
+    return call { http.json(HttpMethod.GET, uri("${access.baseUrl}$API/projects", query), access.token) }
+      .firstOrNull()
+      ?.toRepository()
+  }
+
+  /** A project without a branch has nothing to push to. */
+  private fun JsonNode.toRepository(): GitLabRepository? {
+    val defaultBranch = get("default_branch").textOrNull() ?: return null
+    return GitLabRepository(get("id").asLong(), get("path_with_namespace").asString(), defaultBranch)
   }
 
   override fun listBranches(repo: GitRepositoryRef): List<GitBranchInfo> {
@@ -212,8 +219,11 @@ class GitLabProvider(
     head: String,
     base: String,
   ): GitPullRequest? {
-    val query = mapOf("state" to "opened", "source_branch" to head, "target_branch" to base, "per_page" to "1")
-    return get(repo, "/merge_requests", query).firstOrNull()?.toPullRequest()
+    val query = mapOf("state" to "opened", "source_branch" to head, "target_branch" to base)
+    // A fork can have a branch of the same name, and its merge request is listed here too.
+    return get(repo, "/merge_requests", query)
+      .firstOrNull { it.get("source_project_id") == it.get("target_project_id") }
+      ?.toPullRequest()
   }
 
   override fun openPullRequest(
@@ -291,8 +301,9 @@ class GitLabProvider(
     head: String,
   ): GitComparison {
     val unknown = GitComparison(baseIsAncestor = false, changedPaths = null)
-    // A commit that was rewritten away is not found any more.
-    val mergeBase = find(repo, "/repository/merge_base", listOf("refs[]" to base, "refs[]" to head)) ?: return unknown
+    // A commit that was rewritten away is not found any more, which this call answers with 400.
+    val refs = listOf("refs[]" to base, "refs[]" to head)
+    val mergeBase = find(repo, "/repository/merge_base", refs, alsoMissing = HttpStatus.BAD_REQUEST) ?: return unknown
     if (mergeBase.get("id")?.asString() != base) return unknown
     val comparison = find(repo, "/repository/compare", listOf("from" to base, "to" to head)) ?: return unknown
     val diffs = comparison.get("diffs")?.toList().orEmpty()
@@ -335,10 +346,13 @@ class GitLabProvider(
     fetch: (page: Int) -> JsonNode,
   ): Pages {
     val items = mutableListOf<JsonNode>()
+    val stopAt = System.nanoTime() + PAGING_TIME.toNanos()
     for (page in 1..limit) {
       val pageItems = fetch(page).toList()
       items.addAll(pageItems)
       if (pageItems.size < PAGE_SIZE) return Pages(items, cut = false)
+      // A GitLab that answers slowly must not keep the caller for as long as it likes.
+      if (System.nanoTime() > stopAt) break
     }
     return Pages(items, cut = true)
   }
@@ -354,11 +368,12 @@ class GitLabProvider(
     repo: GitRepositoryRef,
     path: String,
     query: List<Pair<String, String>> = emptyList(),
+    alsoMissing: HttpStatus? = null,
   ): JsonNode? {
     try {
       return http.json(HttpMethod.GET, uri(projectUrl(repo) + path, query), token(repo))
     } catch (e: GitLabHttpException) {
-      if (e.status == HttpStatus.NOT_FOUND.value()) return null
+      if (e.status == HttpStatus.NOT_FOUND.value() || e.status == alsoMissing?.value()) return null
       throw e.toProviderException()
     }
   }
@@ -409,7 +424,9 @@ class GitLabProvider(
     return repo.access ?: throw GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, null)
   }
 
-  private fun projectUrl(repo: GitRepositoryRef) = "${access(repo).baseUrl}$API/projects/${encode(repo.fullName)}"
+  private fun projectUrl(repo: GitRepositoryRef): String {
+    return "${access(repo).baseUrl}$API/projects/${checkNotNull(repo.repositoryId)}"
+  }
 
   private fun projectUri(
     repo: GitRepositoryRef,
@@ -448,11 +465,19 @@ class GitLabProvider(
     private const val API = "/api/v4"
     private const val API_SCOPE = "api"
     private const val DEVELOPER_ACCESS = "30"
+    private val PUSHABLE =
+      mapOf(
+        "membership" to "true",
+        "min_access_level" to DEVELOPER_ACCESS,
+        "archived" to "false",
+        "simple" to "true",
+      )
     private const val LAST_COMMIT_HEADER = "X-Gitlab-Last-Commit-Id"
     private const val PAGE_SIZE = 100
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORY_PAGES = 5
     private const val MAX_TREE_PAGES = 100
+    private val PAGING_TIME: Duration = Duration.ofSeconds(90)
 
     /** GitLab may cut a long list of changed files and does not say so. */
     private const val COMPARE_FILE_LIMIT = 1000

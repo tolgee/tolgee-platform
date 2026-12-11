@@ -37,6 +37,7 @@ import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -191,7 +192,8 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   fun `lists the branches of a GitLab repository without Tolgee's own`() {
     val token = testData.addGitLabToken().self
     save()
-    val repo = GitRepositoryRef(0, APP.fullName, GitProvider.GITLAB, GitTokenAccess(token.baseUrl, token.token))
+    val access = GitTokenAccess(token.baseUrl, token.token)
+    val repo = GitRepositoryRef(0, APP.fullName, GitProvider.GITLAB, access, APP.id)
     whenever(gitLabProvider.listBranches(repo))
       .doReturn(listOf(GitBranchInfo("main", true), GitBranchInfo("tolgee/1/main", false)))
 
@@ -281,6 +283,42 @@ class GitLabConnectControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
     performProjectAuthDelete("git-repositories/$second").andIsOk
     tokens().assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `disconnecting a repository keeps a token that was just entered for another one`() {
+    val used = testData.addGitLabToken().self
+    val justEntered = testData.addSelfManagedGitLabToken().self
+    save()
+    val connected = connectedId(connect(used.id))
+
+    performProjectAuthDelete("git-repositories/$connected").andIsOk
+
+    tokens().map { it.id }.assert.containsExactly(justEntered.id)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the same project id at two GitLabs is two repositories`() {
+    val cloud = testData.addGitLabToken().self
+    val selfManaged = testData.addSelfManagedGitLabToken().self
+    save()
+
+    connect(cloud.id).andIsOk
+    connect(selfManaged.id).andIsOk
+    connect(selfManaged.id).andIsBadRequest.andHasErrorMessage(Message.GIT_FILES_ALREADY_CONNECTED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a repository the cut list does not hold is asked for alone`() {
+    val token = testData.addGitLabToken().self
+    save()
+    whenever(gitLabProvider.listPushableRepositories(any())).doReturn(listOf(WEB))
+    whenever(gitLabProvider.findPushableRepository(any(), eq(APP.id))).doReturn(APP)
+
+    connect(token.id).andIsOk
   }
 
   @Test
