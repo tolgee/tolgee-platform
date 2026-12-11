@@ -155,9 +155,12 @@ export const KeyEditModal: React.FC<React.PropsWithChildren<Props>> = ({
                   maxCharLimit:
                     values.maxCharLimit != null ? values.maxCharLimit : 0,
                   warnOnDataLoss: !warningOpen,
-                  usageContext: values.usageContext.filter(
-                    (item) => item.component.trim() || item.description.trim()
-                  ),
+                  usageContext: keyInfoLoadable.isSuccess
+                    ? values.usageContext.filter(
+                        (item) =>
+                          item.component.trim() || item.description.trim()
+                      )
+                    : undefined,
                 },
               },
             },

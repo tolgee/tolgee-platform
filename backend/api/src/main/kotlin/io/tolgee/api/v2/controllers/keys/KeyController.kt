@@ -253,7 +253,8 @@ class KeyController(
     @RequestParam branch: String? = null,
   ): KeyImportResolvableResultModel {
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
-    securityService.checkBranchModify(projectHolder.projectEntity, branch)
+    val branches = if (branch != null) listOf(branch) else dto.keys.map { it.branch }.distinct()
+    branches.forEach { securityService.checkBranchModify(projectHolder.projectEntity, it) }
     val uploadedImageToScreenshotMap =
       keyService.importKeysResolvable(dto.keys, projectHolder.projectEntity, branch)
     val screenshots =

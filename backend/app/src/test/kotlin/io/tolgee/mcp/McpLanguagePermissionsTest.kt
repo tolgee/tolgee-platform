@@ -56,6 +56,29 @@ class McpLanguagePermissionsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `set_translation_outdated denies languages outside the user's state-change languages`() {
+    val client = clientFor({ stateChangeScopeUser }, Scope.TRANSLATIONS_STATE_EDIT)
+
+    assertToolFails(
+      client,
+      "set_translation_outdated",
+      mapOf("keyName" to "key", "languageTag" to "de", "outdated" to true),
+      expectedError = "language_not_permitted",
+    )
+  }
+
+  @Test
+  fun `set_translation_outdated allows a language the user may change the state of`() {
+    val client = clientFor({ stateChangeScopeUser }, Scope.TRANSLATIONS_STATE_EDIT)
+
+    assertToolSucceeds(
+      client,
+      "set_translation_outdated",
+      mapOf("keyName" to "key", "languageTag" to "en", "outdated" to true),
+    )
+  }
+
+  @Test
   fun `get_translations returns only languages the user may view`() {
     val client = clientFor({ viewEnOnlyUser }, Scope.TRANSLATIONS_VIEW)
 

@@ -67,6 +67,7 @@ class TranslationFacade(
     outdated: Boolean,
   ): Translation {
     val translation = getTranslation(key, languageTag)
+    securityService.checkStateChangePermission(translation)
     securityService.checkBranchModify(translation)
     translationService.setOutdated(translation, outdated)
     return translation

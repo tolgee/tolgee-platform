@@ -54,6 +54,14 @@ class KeysBranchModificationTest : BranchModificationTestBase() {
     expectForbidden { performProjectAuthPost("keys/import-resolvable?branch=$protectedBranchName", keys) }
   }
 
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @Test
+  fun `forbid resolvable import of a key that names a protected branch itself`() {
+    val keys = mapOf("keys" to listOf(mapOf("name" to "imported-key", "branch" to protectedBranchName)))
+
+    expectForbidden { performProjectAuthPost("keys/import-resolvable", keys) }
+  }
+
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.BRANCH_PROTECTED_MODIFY])
   @Test
   fun `allow importing keys to protected branch with protected scope`() {
