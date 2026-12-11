@@ -25,7 +25,7 @@ class GitLabProviderTest {
   private val server = MockRestServiceServer.bindTo(restTemplate).build()
   private val provider = GitLabProvider(GitLabHttp(restTemplate))
   private val access = GitTokenAccess("https://gitlab.example.com", "glpat-secret")
-  private val repo = GitRepositoryRef(0, "tolgee/app", GitProvider.GITLAB, access)
+  private val repo = GitRepositoryRef(0, "tolgee/app", GitProvider.GITLAB, access, repositoryId = 501)
 
   @Test
   fun `reads the name and the expiry of a token with the api scope`() {
@@ -90,6 +90,30 @@ class GitLabProviderTest {
     )
 
     assertThat(provider.listPushableRepositories(access)).containsExactly(GitLabRepository(501, "tolgee/app", "main"))
+  }
+
+  @Test
+  fun `finds one project by its id with the rules of the list`() {
+    val query = "membership=true&min_access_level=30&archived=false&simple=true&id_after=500&id_before=502"
+    expectApi(HttpMethod.GET, "/projects?$query")
+      .andRespond(json("""[{"id":501,"path_with_namespace":"tolgee/renamed","default_branch":"main"}]"""))
+    expectApi(HttpMethod.GET, "/projects?$query").andRespond(json("[]"))
+
+    assertThat(provider.findPushableRepository(access, 501)).isEqualTo(GitLabRepository(501, "tolgee/renamed", "main"))
+    assertThat(provider.findPushableRepository(access, 501)).isNull()
+  }
+
+  @Test
+  fun `an answer that does not end is not read past its limit`() {
+    val endless = ByteArray(GitLabHttp.MAX_ANSWER_BYTES + 1) { ' '.code.toByte() }
+    expectApi(HttpMethod.GET, "/personal_access_tokens/self")
+      .andRespond(withSuccess(endless, MediaType.APPLICATION_JSON))
+
+    assertThatThrownBy { provider.readToken(access) }
+      .isInstanceOfSatisfying(GitProviderException::class.java) {
+        assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+        assertThat(it.detail).isEqualTo("The answer of GitLab is too large")
+      }
   }
 
   @Test
@@ -285,7 +309,7 @@ class GitLabProviderTest {
 
   @Test
   fun `finds, opens, changes and closes a merge request`() {
-    expect(HttpMethod.GET, "/merge_requests?state=opened&source_branch=tolgee%2F1%2Fmain&target_branch=main&per_page=1")
+    expect(HttpMethod.GET, "/merge_requests?state=opened&source_branch=tolgee%2F1%2Fmain&target_branch=main")
       .andRespond(json("[]"))
     expect(HttpMethod.POST, "/merge_requests")
       .andExpect(
@@ -310,6 +334,24 @@ class GitLabProviderTest {
 
     assertThat(opened).isEqualTo(GitPullRequest(7, "https://gitlab.example.com/tolgee/app/-/merge_requests/7"))
     server.verify()
+  }
+
+  @Test
+  fun `a merge request from a fork with a branch of the same name is not Tolgee's`() {
+    expect(HttpMethod.GET, "/merge_requests?state=opened&source_branch=tolgee%2F1%2Fmain&target_branch=main")
+      .andRespond(
+        json(
+          """[
+            {"iid":9,"web_url":"https://gitlab.example.com/tolgee/app/-/merge_requests/9",
+             "source_project_id":777,"target_project_id":501},
+            {"iid":7,"web_url":"https://gitlab.example.com/tolgee/app/-/merge_requests/7",
+             "source_project_id":501,"target_project_id":501}
+          ]""",
+        ),
+      )
+
+    assertThat(provider.findOpenPullRequest(repo, "tolgee/1/main", "main"))
+      .isEqualTo(GitPullRequest(7, "https://gitlab.example.com/tolgee/app/-/merge_requests/7"))
   }
 
   @Test
@@ -384,7 +426,7 @@ class GitLabProviderTest {
       "/repository/merge_base?refs%5B%5D=base1&refs%5B%5D=head1",
     ).andRespond(json("""{"id":"older"}"""))
     expect(HttpMethod.GET, "/repository/merge_base?refs%5B%5D=gone&refs%5B%5D=head1")
-      .andRespond(error(HttpStatus.NOT_FOUND, "404 Not Found"))
+      .andRespond(error(HttpStatus.BAD_REQUEST, "Could not find ref: gone"))
 
     assertThat(provider.compare(repo, "base1", "head1")).isEqualTo(GitComparison(false, null))
     assertThat(provider.compare(repo, "gone", "head1")).isEqualTo(GitComparison(false, null))
@@ -442,7 +484,7 @@ class GitLabProviderTest {
   private fun expect(
     method: HttpMethod,
     pathAndQuery: String,
-  ) = expectApi(method, "/projects/tolgee%2Fapp$pathAndQuery")
+  ) = expectApi(method, "/projects/501$pathAndQuery")
 
   private fun expectApi(
     method: HttpMethod,

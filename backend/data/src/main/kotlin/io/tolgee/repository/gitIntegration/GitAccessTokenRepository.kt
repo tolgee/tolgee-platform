@@ -42,9 +42,9 @@ interface GitAccessTokenRepository : JpaRepository<GitAccessToken, Long> {
   @Query(
     """
     delete from GitAccessToken t
-    where t.project.id = :projectId
+    where t.id = :id
       and not exists (select 1 from GitRepositoryConnection c where c.accessToken = t)
   """,
   )
-  fun deleteUnused(projectId: Long)
+  fun deleteIfUnused(id: Long)
 }

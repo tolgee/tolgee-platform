@@ -220,6 +220,14 @@ class GitIntegrationTestData : BaseTestData() {
       name = "tolgee-bot"
     }
 
+  fun addSelfManagedGitLabToken() =
+    projectBuilder.addGitAccessToken {
+      provider = GitProvider.GITLAB
+      baseUrl = "https://gitlab.example.com"
+      token = "glpat-self-managed"
+      name = "self-managed-bot"
+    }
+
   /** [connection] is a GitLab repository, reached with a kept access token. */
   fun setGitLab() {
     connection.self.provider = GitProvider.GITLAB

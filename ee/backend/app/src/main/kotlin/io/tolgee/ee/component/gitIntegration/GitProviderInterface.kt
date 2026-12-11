@@ -10,6 +10,8 @@ data class GitRepositoryRef(
   val provider: GitProvider = GitProvider.GITHUB,
   /** Set for a provider that is reached with an access token. */
   val access: GitTokenAccess? = null,
+  /** The provider's id of the repository. GitLab is asked by it, because a project can be renamed or moved. */
+  val repositoryId: Long? = null,
 )
 
 data class GitTokenAccess(
