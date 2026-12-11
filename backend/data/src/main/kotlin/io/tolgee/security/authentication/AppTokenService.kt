@@ -34,6 +34,7 @@ class AppTokenService(
     installId: Long,
     userId: Long,
     isReadOnly: Boolean,
+    actingAsUserAccountId: Long? = null,
   ): String {
     val builder =
       baseBuilder(installId)
@@ -42,6 +43,10 @@ class AppTokenService(
 
     if (isReadOnly) {
       builder.claim(JWT_APP_TOKEN_READ_ONLY_CLAIM, true)
+    }
+
+    if (actingAsUserAccountId != null) {
+      builder.claim(JWT_APP_TOKEN_ACTING_USER_ID_CLAIM, actingAsUserAccountId.toString())
     }
 
     return TOKEN_PREFIX + builder.compact()
@@ -147,6 +152,7 @@ class AppTokenService(
       userId = userId,
       issuedAt = jws.payload.issuedAt,
       isReadOnly = isReadOnly,
+      actingAsUserId = (jws.payload[JWT_APP_TOKEN_ACTING_USER_ID_CLAIM] as? String)?.toLong(),
     )
   }
 
@@ -157,6 +163,7 @@ class AppTokenService(
     const val JWT_APP_TOKEN_APP_ID_CLAIM = "tg.app.app"
     const val JWT_APP_TOKEN_CONTEXT_CLAIM = "tg.app.ctx"
     const val JWT_APP_TOKEN_READ_ONLY_CLAIM = "tg.app.ro"
+    const val JWT_APP_TOKEN_ACTING_USER_ID_CLAIM = "tg.app.act"
     const val CONTEXT_USER = "user"
     const val CONTEXT_INSTALL = "install"
     const val CONTEXT_APP = "app"
@@ -171,4 +178,5 @@ data class AppTokenClaims(
   val isReadOnly: Boolean,
   val appId: Long? = null,
   val isAppContext: Boolean = false,
+  val actingAsUserId: Long? = null,
 )
