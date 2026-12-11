@@ -3,6 +3,7 @@ package io.tolgee.ee.component.gitIntegration
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hamcrest.Matchers.containsString
@@ -533,6 +534,69 @@ class GitHubProviderTest {
     assertThat(provider.openPullRequest(repo, "tolgee/1/main", "main", "i18n: update translations", "what changed"))
       .isEqualTo(GitPullRequest(8, "https://github.com/tolgee/app/pull/8"))
     provider.updatePullRequestBody(repo, 8, "new text")
+    server.verify()
+  }
+
+  @Test
+  fun `a pull request GitHub calls clean can be merged, and a conflict or a moved target say so`() {
+    expectInstallationToken()
+    listOf("clean", "dirty", "behind", "unknown").forEach { state ->
+      expect(HttpMethod.GET, "/repos/tolgee/app/pulls/8").andRespond(json("""{"mergeable_state":"$state"}"""))
+    }
+
+    assertThat(provider.findMergeBlocker(repo, 8)).isNull()
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CONFLICT)
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.BEHIND)
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CHECKS_RUNNING)
+  }
+
+  @Test
+  fun `a blocked pull request tells whether checks run, checks failed or an approval is missing`() {
+    expectInstallationToken()
+    val answers =
+      listOf(
+        """{"reviewDecision":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"PENDING"}}}]}}""",
+        """{"reviewDecision":"REVIEW_REQUIRED","commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE"}}}]}}""",
+        """{"reviewDecision":"REVIEW_REQUIRED","commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}""",
+        """{"reviewDecision":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SUCCESS"}}}]}}""",
+      )
+    answers.forEach { pullRequest ->
+      expect(HttpMethod.GET, "/repos/tolgee/app/pulls/8").andRespond(json("""{"mergeable_state":"blocked"}"""))
+      expect(HttpMethod.POST, "/graphql")
+        .andRespond(json("""{"data":{"repository":{"pullRequest":$pullRequest}}}"""))
+    }
+
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CHECKS_RUNNING)
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CHECKS_FAILED)
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.NEEDS_APPROVAL)
+    assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.OTHER)
+  }
+
+  @Test
+  fun `merges with the first way the repository allows, only at the expected commit`() {
+    expectInstallationToken()
+    expect(HttpMethod.PUT, "/repos/tolgee/app/pulls/8/merge")
+      .andExpect(jsonPath("$.merge_method").value("squash"))
+      .andExpect(jsonPath("$.sha").value("head1"))
+      .andRespond(error(HttpStatus.METHOD_NOT_ALLOWED, "Squash merges are not allowed on this repository."))
+    expect(HttpMethod.PUT, "/repos/tolgee/app/pulls/8/merge")
+      .andExpect(jsonPath("$.merge_method").value("merge"))
+      .andRespond(json("""{"merged":true}"""))
+
+    provider.mergePullRequest(repo, 8, "head1")
+
+    server.verify()
+  }
+
+  @Test
+  fun `a merge GitHub refuses fails with GitHub's words and tries no other way`() {
+    expectInstallationToken()
+    expect(HttpMethod.PUT, "/repos/tolgee/app/pulls/8/merge")
+      .andRespond(error(HttpStatus.METHOD_NOT_ALLOWED, "Pull Request is not mergeable"))
+
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED, "Pull Request is not mergeable") {
+      provider.mergePullRequest(repo, 8, "head1")
+    }
     server.verify()
   }
 

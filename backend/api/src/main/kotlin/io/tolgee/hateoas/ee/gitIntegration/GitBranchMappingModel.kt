@@ -3,6 +3,7 @@ package io.tolgee.hateoas.ee.gitIntegration
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import org.springframework.hateoas.RepresentationModel
@@ -33,6 +34,12 @@ class GitBranchMappingModel(
   )
   val pullRequestState: GitPullRequestState?,
   val pullRequestMergedAt: Long?,
+  @Schema(
+    description =
+      "Why an open pull request of an auto-merge branch was not merged at the last look. " +
+        "Null when nothing blocks it or nothing is known yet",
+  )
+  val mergeBlocker: GitMergeBlocker?,
   @Schema(description = "Why the last push failed, or null when it did not")
   val lastError: Message?,
   @Schema(description = "A detail of the failure, for example the path of the file or the provider's message")
