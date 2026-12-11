@@ -17,7 +17,6 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationProjectSettingsService
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.ProjectNotificationRule
-import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import jakarta.validation.Valid
@@ -45,15 +44,15 @@ class NotificationSettingsController(
   private val projectService: ProjectService,
   private val permissionService: PermissionService,
   private val notificationProjectSettingsService: NotificationProjectSettingsService,
-  private val summaryScheduleService: SummaryScheduleService,
 ) {
   @GetMapping
   @Operation(
     summary = "Get notification settings",
     description =
       "Returns the global notification settings of the currently logged in user. " +
-        "A global value of false turns the channel off in every project. True only means it is not " +
-        "switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects.",
+        "A global value of false turns the channel off in every project. " +
+        "Summary emails are the exception: a project can turn them on, and the summary frequency OFF " +
+        "turns them off everywhere.",
   )
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getNotificationsSettings(): NotificationSettingModel {
@@ -68,7 +67,7 @@ class NotificationSettingsController(
   @Operation(
     summary = "Reset notification settings",
     description =
-      "Turns every switch back on, removes all project settings and sets the summary frequency to its default",
+      "Sets every switch and the summary frequency back to the defaults and removes all project settings",
   )
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun resetNotificationSettings() {
@@ -78,13 +77,15 @@ class NotificationSettingsController(
   @PutMapping("/summary")
   @Operation(
     summary = "Set the summary email frequency",
-    description = "OFF turns the summary off and deletes what was counted for it",
+    description =
+      "OFF turns the summary off, deletes what was counted for it and switches off the email of " +
+        "every group that is emailed only in the summary",
   )
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun putSummaryFrequency(
     @RequestBody @Valid request: NotificationSummaryRequest,
   ) {
-    summaryScheduleService.setFrequency(authenticationFacade.authenticatedUserEntity, request.frequency)
+    notificationSettingsService.setSummaryFrequency(authenticationFacade.authenticatedUserEntity, request.frequency)
   }
 
   @PutMapping

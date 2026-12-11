@@ -5,8 +5,9 @@ import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.fixtures.EmailTestUtil
 import io.tolgee.model.UserAccount
+import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.service.notification.NotificationSettingsService
-import io.tolgee.service.notification.ProjectNotificationRule
 import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
@@ -63,12 +64,12 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `the summary includes only projects the person manages or turned Email on for`() {
+  fun `the summary includes only people who turned the email on`() {
     counter(testData.anna.id, "NEW_KEYS", 3)
     counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 14, """{"OUTDATED": 6, "QA_ISSUE": 8}""")
     counter(testData.tom.self.id, "TRANSLATIONS_TO_CHECK", 2)
     counter(testData.eva.self.id, "TRANSLATIONS_TO_CHECK", 4)
-    emailOverride(testData.eva.self)
+    emailOn(testData.eva.self)
 
     send(testData.anna.id)
     send(testData.tom.self.id)
@@ -192,12 +193,13 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
     )
   }
 
-  private fun emailOverride(user: UserAccount) {
+  private fun emailOn(user: UserAccount) {
     executeInNewTransaction {
-      notificationSettingsService.saveProjectSetting(
+      notificationSettingsService.save(
         user,
-        testData.project,
-        ProjectNotificationRule(overrides = mapOf("TRANSLATIONS_TO_CHECK" to mapOf("EMAIL" to true))),
+        NotificationTypeGroup.TRANSLATIONS_TO_CHECK,
+        NotificationChannel.EMAIL,
+        true,
       )
     }
   }

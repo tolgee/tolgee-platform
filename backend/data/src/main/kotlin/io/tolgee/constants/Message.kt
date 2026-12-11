@@ -366,6 +366,7 @@ enum class Message : MessageInterface {
   GLOSSARY_NOT_EMPTY,
   ADMIN_ACCESS_NOT_ALLOWED_FROM_IP,
   INVALID_TIME_ZONE,
+  SUMMARY_EMAIL_IS_OFF,
   ;
 
   override val code: String

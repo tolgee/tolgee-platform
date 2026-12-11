@@ -4,6 +4,7 @@ import io.tolgee.development.testDataBuilder.data.OrganizationTestData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -24,6 +25,7 @@ class UserPreferencesControllerTest : AuthorizedControllerTest() {
   @BeforeEach
   fun setup() {
     testData = OrganizationTestData()
+    testData.franta.summaryFrequency = SummaryFrequency.DAILY
     testDataService.saveTestData(testData.root)
   }
 

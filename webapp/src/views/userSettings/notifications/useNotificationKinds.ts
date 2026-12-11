@@ -12,6 +12,7 @@ export type NotificationKind = {
   settingsKey: Exclude<keyof Settings, 'summaryFrequency' | 'customized'>;
   label: string;
   description: string;
+  emailedInSummary: boolean;
 };
 
 export const channelValue = (channels: GroupChannels, channel: Channel) =>
@@ -30,6 +31,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'settings_notifications_new_keys_description',
         'Keys waiting for translation in your languages'
       ),
+      emailedInSummary: true,
     },
     {
       group: 'TRANSLATIONS_TO_CHECK',
@@ -39,6 +41,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'settings_notifications_translations_to_check_description',
         'Outdated, not reviewed, with QA issues or a low AI score'
       ),
+      emailedInSummary: true,
     },
     {
       group: 'SUGGESTIONS',
@@ -51,6 +54,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'settings_notifications_suggestions_to_decide_description',
         'Suggestions waiting for your decision'
       ),
+      emailedInSummary: true,
     },
     {
       group: 'MENTIONS',
@@ -60,6 +64,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'settings_notifications_mentions_and_replies_description',
         'Mentions and replies in your threads'
       ),
+      emailedInSummary: false,
     },
     {
       group: 'COMMENTS',
@@ -69,15 +74,17 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'settings_notifications_all_comments_description',
         'All new comments in your languages'
       ),
+      emailedInSummary: true,
     },
   ];
 
   if (isEnabled('TASKS')) {
-    kinds.push({
+    kinds.unshift({
       group: 'TASKS',
       settingsKey: 'tasks',
       label: t('settings_notifications_tasks_description'),
       description: t('settings_notifications_tasks_subdescription'),
+      emailedInSummary: false,
     });
   }
 
