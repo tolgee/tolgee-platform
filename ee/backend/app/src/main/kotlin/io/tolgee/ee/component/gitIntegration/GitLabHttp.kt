@@ -1,18 +1,18 @@
 package io.tolgee.ee.component.gitIntegration
 
 import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
-import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
-import org.springframework.web.client.HttpStatusCodeException
-import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.URI
+import java.time.Duration
 
 /**
  * A failed call to GitLab. It carries GitLab's own message and never the request, which holds the
@@ -53,7 +53,7 @@ class GitLabHttp(
     uri: URI,
     token: String,
     body: Any? = null,
-  ): ByteArray? = exchange(method, uri, token, body).body
+  ): ByteArray? = exchange(method, uri, token, body).body.takeIf { it.isNotEmpty() }
 
   /** The headers of a HEAD request, which GitLab answers for a file without sending its content. */
   fun head(
@@ -61,24 +61,54 @@ class GitLabHttp(
     token: String,
   ): HttpHeaders = exchange(HttpMethod.HEAD, uri, token, null).headers
 
+  private class Answer(
+    val headers: HttpHeaders,
+    val body: ByteArray,
+  )
+
+  /**
+   * The address of a self-managed GitLab is entered by a user, so the answer is not trusted to end:
+   * it is read up to a size and a time, also when it is an error. That is why the request does not
+   * go through the template's own reading of the answer, only through its guarded connection.
+   */
   private fun exchange(
     method: HttpMethod,
     uri: URI,
     token: String,
     body: Any?,
-  ): ResponseEntity<ByteArray> {
-    val headers = HttpHeaders()
-    headers.set(TOKEN_HEADER, token)
-    body?.let { headers.contentType = MediaType.APPLICATION_JSON }
+  ): Answer {
+    val deadline = System.nanoTime() + CALL_TIME.toNanos()
     try {
-      val response = restTemplate.exchange(uri, method, HttpEntity(body, headers), ByteArray::class.java)
-      // Redirects are off, so a moved project answers 301 with a body that is not the resource.
-      if (!response.statusCode.is2xxSuccessful) throw GitLabHttpException(response.statusCode.value(), null)
-      return response
-    } catch (e: HttpStatusCodeException) {
-      throw GitLabHttpException(e.statusCode.value(), readMessage(e.responseBodyAsByteArray))
-    } catch (e: ResourceAccessException) {
+      val request = restTemplate.requestFactory.createRequest(uri, method)
+      request.headers.set(TOKEN_HEADER, token)
+      if (body != null) {
+        request.headers.contentType = MediaType.APPLICATION_JSON
+        request.body.write(objectMapper.writeValueAsBytes(body))
+      }
+      request.execute().use { response ->
+        val bytes = readLimited(response.body, deadline)
+        // Redirects are off, so a moved project answers 301 with a body that is not the resource.
+        val status = response.statusCode
+        if (!status.is2xxSuccessful) throw GitLabHttpException(status.value(), readMessage(bytes))
+        return Answer(response.headers, bytes)
+      }
+    } catch (e: IOException) {
       throw GitLabHttpException(null, "GitLab could not be reached")
+    }
+  }
+
+  private fun readLimited(
+    input: InputStream,
+    deadline: Long,
+  ): ByteArray {
+    val read = ByteArrayOutputStream()
+    val buffer = ByteArray(BUFFER_BYTES)
+    while (true) {
+      val count = input.read(buffer)
+      if (count < 0) return read.toByteArray()
+      read.write(buffer, 0, count)
+      if (read.size() > MAX_ANSWER_BYTES) throw GitLabHttpException(null, "The answer of GitLab is too large")
+      if (System.nanoTime() > deadline) throw GitLabHttpException(null, "GitLab took too long to answer")
     }
   }
 
@@ -92,5 +122,8 @@ class GitLabHttp(
 
   companion object {
     private const val TOKEN_HEADER = "PRIVATE-TOKEN"
+    private const val BUFFER_BYTES = 8 * 1024
+    const val MAX_ANSWER_BYTES = 32 * 1024 * 1024
+    private val CALL_TIME: Duration = Duration.ofSeconds(60)
   }
 }

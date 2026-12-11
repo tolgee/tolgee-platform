@@ -62,7 +62,7 @@ class GitRepositoryLookupService(
     key: GitRepositoryKey,
   ): GitConnectableRepository {
     val found = gitLabConnectService.getAvailableRepository(projectId, key.accessTokenId, key.repositoryId)
-    val repo = GitLabConnectService.repoOf(found.token, found.repository.fullName)
+    val repo = GitLabConnectService.repoOf(found.token, found.repository)
     return GitConnectableRepository(key, found.repository.fullName, repo, found.token)
   }
 }
