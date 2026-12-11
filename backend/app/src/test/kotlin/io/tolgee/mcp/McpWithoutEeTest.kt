@@ -75,6 +75,8 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "update_glossary_term",
       "delete_glossary_terms",
       "set_glossary_term_translation",
+      "list_glossary_activity",
+      "list_glossary_activity_modified_entities",
     )
 
   @BeforeEach

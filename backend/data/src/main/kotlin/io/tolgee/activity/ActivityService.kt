@@ -3,12 +3,16 @@ package io.tolgee.activity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.projectActivity.ActivityViewByRevisionsProvider
+import io.tolgee.activity.projectActivity.EntityExistenceProvider
 import io.tolgee.activity.projectActivity.ModificationsByRevisionsProvider
+import io.tolgee.activity.projectActivity.ModifiedEntityViewFactory
 import io.tolgee.activity.projectActivity.ProjectActivityViewByPageableProvider
 import io.tolgee.activity.projectActivity.ProjectActivityViewByRevisionProvider
+import io.tolgee.activity.projectActivity.RelationDataProvider
 import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.dtos.queryResults.TranslationHistoryView
 import io.tolgee.events.OnProjectActivityStoredEvent
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.views.activity.ModifiedEntityView
@@ -203,6 +207,37 @@ class ActivityService(
         branch?.id,
       )
     return provider.get()
+  }
+
+  @Transactional(readOnly = true)
+  fun findOrganizationActivity(
+    organizationId: Long,
+    types: Collection<ActivityType>,
+    entityClass: String,
+    entityId: Long?,
+    pageable: Pageable,
+  ): Page<ProjectActivityView> {
+    val revisions =
+      activityRevisionRepository.getForOrganization(organizationId, types, entityClass, entityId, pageable)
+    val views = ActivityViewByRevisionsProvider(applicationContext, revisions.content).get()
+    return PageImpl(views, revisions.pageable, revisions.totalElements)
+  }
+
+  /** Not found unless the revision belongs to the organization, to no project, and is one of the [types]. */
+  @Transactional(readOnly = true)
+  fun getOrganizationRevisionModifications(
+    organizationId: Long,
+    revisionId: Long,
+    types: Collection<ActivityType>,
+    pageable: Pageable,
+    filterEntityClass: List<String>?,
+  ): Page<ModifiedEntityView> {
+    activityRevisionRepository.findForOrganization(organizationId, revisionId, types) ?: throw NotFoundException()
+    val raw = activityModifiedEntityRepository.getModifiedEntitiesOfRevision(revisionId, filterEntityClass, pageable)
+    val relationData = RelationDataProvider(entityManager, raw).provide()
+    val existences = EntityExistenceProvider(applicationContext, raw, relationData).provide()
+    val factory = ModifiedEntityViewFactory(existences, relationData)
+    return raw.map { factory.create(it) }
   }
 
   fun hasModifiedEntitiesOnBranch(

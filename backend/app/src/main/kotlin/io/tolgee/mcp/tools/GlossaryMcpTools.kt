@@ -2,6 +2,7 @@ package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import io.tolgee.api.v2.controllers.glossary.GlossaryActivityFacade
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.BadRequestException
@@ -25,6 +26,7 @@ import tools.jackson.databind.ObjectMapper
 class GlossaryMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val glossaryFacade: GlossaryFacade,
+  private val glossaryActivityFacade: GlossaryActivityFacade,
   private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
@@ -36,6 +38,7 @@ class GlossaryMcpTools(
     private val glossaryController = Class.forName("$CONTROLLERS.GlossaryController")
     private val termController = Class.forName("$CONTROLLERS.GlossaryTermController")
     private val translationController = Class.forName("$CONTROLLERS.GlossaryTermTranslationController")
+    private val activityController = Class.forName("$CONTROLLERS.GlossaryActivityController")
 
     private fun spec(
       controller: Class<*>,
@@ -101,6 +104,27 @@ class GlossaryMcpTools(
       long,
       long,
       Class.forName("$DTOS.UpdateGlossaryTermTranslationRequest"),
+    )
+
+  private val listActivitySpec =
+    spec(
+      activityController,
+      "getGlossaryActivity",
+      "list_glossary_activity",
+      long,
+      Pageable::class.java,
+      List::class.java,
+      Long::class.javaObjectType,
+    )
+  private val listModifiedEntitiesSpec =
+    spec(
+      activityController,
+      "getGlossaryActivityModifiedEntities",
+      "list_glossary_activity_modified_entities",
+      long,
+      long,
+      Pageable::class.java,
+      List::class.java,
     )
 
   override fun register(registrar: McpToolRegistrar) {
@@ -350,6 +374,86 @@ class GlossaryMcpTools(
               args.requireString("text"),
             )
           mapOf("languageTag" to languageTag, "text" to translation?.text)
+        },
+    )
+
+    registrar.addTool(
+      "list_glossary_activity",
+      "List glossary activity",
+      McpToolEffect.READ_ONLY,
+      "List the changes made to the glossaries of a Tolgee organization, newest first. " +
+        "Deleted glossaries, terms and translations can be recovered from it: " +
+        "list_glossary_activity_modified_entities returns the deleted data of one revision. " +
+        "Returns up to 100 results per page.",
+      toolSchema {
+        organizationId()
+        string("type", "Optional: only this type of change", enum = GlossaryActivityFacade.TYPES.map { it.name })
+        number("glossaryId", "Optional: only changes of this glossary, its terms and their translations")
+        number("page", "Optional: page number (0-based, default 0)")
+      },
+      spec = listActivitySpec,
+      handler =
+        inOrganization(listActivitySpec) { args ->
+          val type =
+            args.getString("type")?.let { name ->
+              GlossaryActivityFacade.TYPES.find { it.name == name }
+                ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("type"))
+            }
+          val page =
+            glossaryActivityFacade.getActivity(
+              pageOf(args),
+              type?.let { listOf(it) },
+              args.getLong("glossaryId"),
+            )
+          pagedResponse(page) {
+            mapOf(
+              "revisionId" to it.revisionId,
+              "timestamp" to it.timestamp,
+              "type" to it.type,
+              "authorId" to it.authorId,
+              "authorUsername" to it.authorUsername,
+              "counts" to it.counts,
+            )
+          }
+        },
+    )
+
+    registrar.addTool(
+      "list_glossary_activity_modified_entities",
+      "List entities modified by a glossary activity",
+      McpToolEffect.READ_ONLY,
+      "List the glossaries, terms and term translations changed in one revision from list_glossary_activity, " +
+        "each with the old and new value of every changed property. A deleted entity has only old values. " +
+        "The relations tie a GlossaryTermTranslation to its term and a GlossaryTerm to its glossary. " +
+        "Returns up to 100 results per page.",
+      toolSchema {
+        organizationId()
+        number("revisionId", "ID of the revision, as list_glossary_activity returns it", required = true)
+        stringArray(
+          "entityClasses",
+          "Optional: only entities of these classes: Glossary, GlossaryTerm, GlossaryTermTranslation",
+        )
+        number("page", "Optional: page number (0-based, default 0)")
+      },
+      spec = listModifiedEntitiesSpec,
+      handler =
+        inOrganization(listModifiedEntitiesSpec) { args ->
+          val page =
+            glossaryActivityFacade.getModifiedEntities(
+              args.requireLong("revisionId"),
+              pageOf(args),
+              args.getStringList("entityClasses"),
+            )
+          pagedResponse(page) {
+            mapOf(
+              "entityClass" to it.entityClass,
+              "entityId" to it.entityId,
+              "exists" to it.exists,
+              "modifications" to it.modifications,
+              "description" to it.description,
+              "relations" to it.describingRelations,
+            )
+          }
         },
     )
   }

@@ -1,5 +1,6 @@
 package io.tolgee.model.glossary
 
+import io.tolgee.activity.annotation.ActivityDescribingProp
 import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
 import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.activity.annotation.ActivityLoggedProp
@@ -32,6 +33,8 @@ import java.util.Locale
 )
 @ActivityEntityDescribingPaths(paths = ["term.glossary", "term"])
 class GlossaryTermTranslation(
+  @ActivityLoggedProp
+  @ActivityDescribingProp
   var languageTag: String,
   @Column(columnDefinition = "text", nullable = false)
   @ActivityLoggedProp
