@@ -186,7 +186,7 @@ class OrganizationService(
   ): Page<OrganizationView> {
     return findPermittedPaged(
       pageable,
-      requestParamsDto.filterCurrentUserOwner,
+      if (requestParamsDto.filterCurrentUserOwner) listOf(OrganizationRoleType.OWNER) else OrganizationRoleType.entries,
       requestParamsDto.search,
       exceptOrganizationId,
     )
@@ -195,14 +195,14 @@ class OrganizationService(
   @Transactional(readOnly = true)
   fun findPermittedPaged(
     pageable: Pageable,
-    filterCurrentUserOwner: Boolean = false,
+    roleTypes: Collection<OrganizationRoleType>,
     search: String? = null,
     exceptOrganizationId: Long? = null,
   ): Page<OrganizationView> {
     return organizationRepository.findAllPermitted(
       userId = authenticationFacade.authenticatedUser.id,
       pageable = pageable,
-      roleType = if (filterCurrentUserOwner) OrganizationRoleType.OWNER else null,
+      roleTypes = roleTypes,
       search = search,
       exceptOrganizationId = exceptOrganizationId,
     )

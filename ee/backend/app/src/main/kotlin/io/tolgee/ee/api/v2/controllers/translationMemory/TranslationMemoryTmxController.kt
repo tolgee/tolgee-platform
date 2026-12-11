@@ -43,7 +43,7 @@ class TranslationMemoryTmxController(
   @PostMapping("/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @Operation(summary = "Import TMX file into translation memory")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationScopes([Scope.ORGANIZATION_TRANSLATION_MEMORY_MANAGE])
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_TRANSLATION_MEMORY_ENTRIES_MANAGE])
   @RequestActivity(ActivityType.TRANSLATION_MEMORY_IMPORT)
   @RequiresFeatures(Feature.TRANSLATION_MEMORY)
   @Transactional

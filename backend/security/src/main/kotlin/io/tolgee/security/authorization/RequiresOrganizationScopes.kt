@@ -10,3 +10,10 @@ import io.tolgee.model.enums.Scope
 annotation class RequiresOrganizationScopes(
   val scopes: Array<Scope>,
 )
+
+fun RequiresOrganizationScopes.validScopes(): Array<Scope> {
+  check(scopes.isNotEmpty() && scopes.all { it.organizationLevel }) {
+    "`@RequiresOrganizationScopes` needs at least one scope and only organization-level ones"
+  }
+  return scopes
+}

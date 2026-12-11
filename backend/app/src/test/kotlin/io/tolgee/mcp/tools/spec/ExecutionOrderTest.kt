@@ -70,7 +70,7 @@ class ExecutionOrderTest : McpToolEndpointSpecTestBase() {
     inOrder.verify(authenticationFacade).isApiAuthentication
     // 3. Project context setup
     inOrder.verify(projectContextService).setup(any<Long>(), any(), any(), any())
-    // 4. Org role check
+    // 4. Org scopes check
     inOrder.verify(organizationHolder).organizationOrNull
     // 5. Read-only mode
     inOrder.verify(authenticationFacade).isReadOnly

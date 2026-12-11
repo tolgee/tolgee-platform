@@ -26,6 +26,8 @@ import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.service.security.UserPreferencesService
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
@@ -51,7 +53,7 @@ class OrganizationRoleService(
   private val self: OrganizationRoleService,
   private val cacheManager: CacheManager,
   private val applicationEventPublisher: ApplicationEventPublisher,
-) {
+) : Logging {
   fun canUserViewStrict(
     userId: Long,
     organizationId: Long,
@@ -123,13 +125,18 @@ class OrganizationRoleService(
     message: Message,
   ) {
     val user = authenticationFacade.authenticatedUser
-    if (user.isAdmin()) {
-      return
-    }
     if (getOrganizationScopes(user.id, organizationId).contains(scope)) {
       return
     }
-    throw PermissionException(message)
+    if (!user.isAdmin()) {
+      throw PermissionException(message)
+    }
+    logger.info(
+      "Use of admin privileges: user#{} failed local security checks for org#{} - bypassing {}",
+      user.id,
+      organizationId,
+      scope,
+    )
   }
 
   fun getOrganizationScopes(

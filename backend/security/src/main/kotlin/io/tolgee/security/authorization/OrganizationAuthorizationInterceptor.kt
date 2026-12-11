@@ -150,14 +150,7 @@ class OrganizationAuthorizationInterceptor(
           "for URI ${request.requestURI}!",
       )
     }
-    if (orgScopes != null && (orgScopes.scopes.isEmpty() || orgScopes.scopes.any { !it.organizationLevel })) {
-      throw RuntimeException(
-        "`@RequiresOrganizationScopes` needs at least one scope and only organization-level ones " +
-          "for URI ${request.requestURI}!",
-      )
-    }
-
-    return orgScopes?.scopes?.toSet()
+    return orgScopes?.validScopes()?.toSet()
   }
 
   private fun canBypass(

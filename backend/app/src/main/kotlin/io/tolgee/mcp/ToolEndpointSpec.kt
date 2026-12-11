@@ -15,6 +15,7 @@ import io.tolgee.security.authorization.RequiresOneOfFeatures
 import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.security.authorization.UseDefaultPermissions
+import io.tolgee.security.authorization.validScopes
 import io.tolgee.security.ratelimit.RateLimited
 import org.springframework.core.annotation.AnnotationUtils
 import org.springframework.core.annotation.MergedAnnotations
@@ -90,7 +91,7 @@ private fun buildSpecFromMethod(
     requiredScopes = AnnotationUtils.getAnnotation(method, RequiresProjectPermissions::class.java)?.scopes,
     useDefaultPermissions = AnnotationUtils.getAnnotation(method, UseDefaultPermissions::class.java) != null,
     isGlobalRoute = AnnotationUtils.getAnnotation(method, IsGlobalRoute::class.java) != null,
-    requiredOrgScopes = AnnotationUtils.getAnnotation(method, RequiresOrganizationScopes::class.java)?.scopes,
+    requiredOrgScopes = AnnotationUtils.getAnnotation(method, RequiresOrganizationScopes::class.java)?.validScopes(),
     requiredFeatures = AnnotationUtils.getAnnotation(method, RequiresFeatures::class.java)?.features,
     requiredOneOfFeatures = AnnotationUtils.getAnnotation(method, RequiresOneOfFeatures::class.java)?.features,
     allowedTokenType = allowApiAccess.tokenType,

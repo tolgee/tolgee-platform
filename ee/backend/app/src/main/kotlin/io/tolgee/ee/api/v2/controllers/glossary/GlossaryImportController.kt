@@ -39,7 +39,7 @@ class GlossaryImportController(
   @PostMapping("/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @Operation(summary = "Import glossary terms from CSV")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARIES_MANAGE])
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE])
   @RequiresFeatures(Feature.GLOSSARY)
   @RequestActivity(ActivityType.GLOSSARY_IMPORT)
   @Transactional
