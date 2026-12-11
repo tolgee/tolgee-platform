@@ -254,7 +254,7 @@ class GitPushService(
     try {
       return gitProvider.pushCommit(job.repo, job.gitBranch, tip, files, job.commitMessage, expectedTip = tip)
     } catch (e: GitProviderException) {
-      landedCommit(job.repo, job.gitBranch, parent = tip, expectedTip = tip)?.let { return it }
+      landedCommit(job.repo, job.gitBranch, parent = tip, expectedTip = tip, files)?.let { return it }
       val isProtected = runCatching { gitProvider.isBranchProtected(job.repo, job.gitBranch) }.getOrDefault(false)
       if (!isProtected) throw e
       throw GitProviderException(Message.GIT_BRANCH_PROTECTED, null)
@@ -263,18 +263,24 @@ class GitPushService(
 
   /**
    * The provider can put the commit on the branch and still report a failure, for example on a
-   * timeout. A tip that sits on [parent] and was not there before is that commit.
+   * timeout. A tip that sits on [parent], was not there before and holds the [files] is that
+   * commit. Without the look at the files, a commit a person pushed at that moment would count as it.
    */
   private fun landedCommit(
     repo: GitRepositoryRef,
     branch: String,
     parent: String,
     expectedTip: String?,
+    files: Map<String, String>,
   ): String? {
     val tip = runCatching { gitProvider.findBranchTip(repo, branch) }.getOrNull() ?: return null
     if (tip == expectedTip || tip == parent) return null
-    val sitsOnParent = runCatching { gitProvider.getCommit(repo, tip).parentShas == listOf(parent) }.getOrDefault(false)
-    return tip.takeIf { sitsOnParent }
+    val isThatCommit =
+      runCatching {
+        gitProvider.getCommit(repo, tip).parentShas == listOf(parent) &&
+          files.all { (path, content) -> gitProvider.getFile(repo, path, tip) == content }
+      }.getOrDefault(false)
+    return tip.takeIf { isThatCommit }
   }
 
   private fun pushChanges(
@@ -357,7 +363,9 @@ class GitPushService(
       try {
         gitProvider.pushCommit(job.repo, job.headBranch, targetTip, files, job.commitMessage, expectedTip)
       } catch (e: Exception) {
-        landedCommit(job.repo, job.headBranch, targetTip, expectedTip)?.let { progress.moved = Moved(it, targetTip) }
+        landedCommit(job.repo, job.headBranch, targetTip, expectedTip, files)?.let {
+          progress.moved = Moved(it, targetTip)
+        }
         throw e
       }
     if (commit != null) progress.moved = Moved(commit, targetTip)
@@ -677,7 +685,13 @@ class GitPushService(
 
     fun repoOf(connection: GitRepositoryConnection): GitRepositoryRef {
       val access = connection.accessToken?.let { GitLabConnectService.accessOf(it) }
-      return GitRepositoryRef(connection.installationId, connection.repositoryFullName, connection.provider, access)
+      return GitRepositoryRef(
+        connection.installationId,
+        connection.repositoryFullName,
+        connection.provider,
+        access,
+        connection.repositoryId,
+      )
     }
 
     private val PUSH_BRANCH = Regex("tolgee/\\d+(-\\d+)?/.+")

@@ -39,6 +39,11 @@ class FakeGitLabDirectory : GitLabDirectoryInterface {
 
   override fun listPushableRepositories(access: GitTokenAccess) = listOf(GitLabRepository(501, REPOSITORY, "main"))
 
+  override fun findPushableRepository(
+    access: GitTokenAccess,
+    repositoryId: Long,
+  ) = listPushableRepositories(access).find { it.id == repositoryId }
+
   override fun listBranches(repo: GitRepositoryRef) =
     listOf(GitBranchInfo("main", false), GitBranchInfo("develop", false))
 

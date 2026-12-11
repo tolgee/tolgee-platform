@@ -127,6 +127,19 @@ class GitCommitPushTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a commit a person pushes while Tolgee's is refused does not count as Tolgee's`() {
+    testData.setCommitMethod()
+    save()
+    provider.protect(repository, "main")
+    provider.beforeMove = { provider.seedBranch(repository, "main", mapOf("src/app.ts" to "code")) }
+
+    val mapping = gitPushService.push(mappingId)
+
+    mapping.lastError.assert.isEqualTo(Message.GIT_BRANCH_PROTECTED)
+    mapping.pushedCommitSha.assert.isNull()
+  }
+
+  @Test
   fun `switching to commits closes the open pull request and plans the first commit after the quiet time`() {
     save()
     gitPushService.push(mappingId)
