@@ -250,8 +250,8 @@ Which MCP tool needs which organization scope:
   to every OAuth token and not offered to OAuth clients.
 - **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
   would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
-  `oauth_access_not_allowed`. The user must also hold `organization-projects.create` in the target organization
-  (owner or maintainer).
+  `oauth_access_not_allowed`. The user's own role must also hold `organization-projects.create` in the target
+  organization (owner or maintainer): the server admin bypass that REST and a PAT get does not apply to a token.
 
 ### Registered clients: how an app becomes "known"
 Before Tolgee will issue tokens to an app, it must know that app's `client_id` and its allowed

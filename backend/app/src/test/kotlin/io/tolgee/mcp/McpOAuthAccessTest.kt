@@ -130,6 +130,19 @@ class McpOAuthAccessTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `create_project is refused for a server admin who is no member of the organization`() {
+    val token =
+      oauth2Tokens.issue(
+        subject = testData.admin.id,
+        scopes = listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value),
+        projectIds = null,
+        audience = OAuth2Audience.MCP,
+      )
+
+    assertCreateProjectRefused(token, ownOrganizationId, "user_is_not_owner_or_maintainer_of_organization")
+  }
+
+  @Test
   fun `a personal access token client is offered create_project`() {
     val patData = createTestDataWithPat()
     try {
