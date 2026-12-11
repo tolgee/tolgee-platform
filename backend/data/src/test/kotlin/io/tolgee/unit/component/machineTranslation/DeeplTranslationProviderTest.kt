@@ -54,7 +54,7 @@ class DeeplTranslationProviderTest {
   @Test
   fun `enables XML tag handling when the text carries the plural number tag`() {
     val apiService = mock<DeeplApiService>()
-    val provider = DeeplTranslationProvider(DeeplMachineTranslationProperties(), apiService)
+    val provider = DeeplTranslationProvider(TolgeeProperties(), apiService)
 
     provider.translate(
       ProviderTranslateParams(
