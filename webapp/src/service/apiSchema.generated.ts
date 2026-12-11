@@ -161,7 +161,7 @@ export interface paths {
     put: operations["setLicenseKey"];
   };
   "/v2/image-upload": {
-    post: operations["upload_1"];
+    post: operations["upload"];
   };
   "/v2/image-upload/{ids}": {
     delete: operations["delete_19"];
@@ -1263,7 +1263,7 @@ export interface paths {
   };
   "/v2/public/image-upload": {
     /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
-    post: operations["upload"];
+    post: operations["uploadWithToken"];
   };
   "/v2/public/initial-data": {
     /** Returns initial data required by the UI to load */
@@ -11079,7 +11079,7 @@ export interface operations {
       };
     };
   };
-  upload_1: {
+  upload: {
     responses: {
       /** Created */
       201: {
@@ -30830,7 +30830,7 @@ export interface operations {
     };
   };
   /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
-  upload: {
+  uploadWithToken: {
     parameters: {
       query: {
         token: string;
