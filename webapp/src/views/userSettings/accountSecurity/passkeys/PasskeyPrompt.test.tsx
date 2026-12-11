@@ -139,6 +139,34 @@ describe('PasskeyPrompt', () => {
     }
   );
 
+  it('stays open when clicked outside', () => {
+    state.trigger = 'SIGN_IN';
+    render();
+    const backdrop = document.querySelector<HTMLElement>(
+      '.MuiDialog-container'
+    )!;
+    act(() => {
+      backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      backdrop.click();
+    });
+    expect(state.skip).not.toHaveBeenCalled();
+    expect(state.closePrompt).not.toHaveBeenCalled();
+  });
+
+  it('records a skip on Escape', () => {
+    state.trigger = 'SIGN_IN';
+    render();
+    act(() => {
+      document
+        .querySelector(DIALOG)!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+        );
+    });
+    expect(state.skip).toHaveBeenCalledWith(skipOf('SIGN_IN'));
+    expect(state.closePrompt).toHaveBeenCalled();
+  });
+
   it('opens the add passkey dialog without recording a skip', () => {
     state.trigger = 'SIGN_IN';
     render();

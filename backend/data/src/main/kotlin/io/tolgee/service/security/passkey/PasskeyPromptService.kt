@@ -23,6 +23,7 @@ class PasskeyPromptService(
   ) {
     val preferences = userPreferencesService.findOrCreate(userId)
     trigger.skippedAt.set(preferences, currentDateProvider.date)
+    trigger.skipCount.set(preferences, trigger.skipCount.get(preferences) + 1)
     userPreferencesService.save(preferences)
   }
 
@@ -32,11 +33,13 @@ class PasskeyPromptService(
     val createdAt = user.createdAt ?: return emptySet()
     val now = currentDateProvider.date.toInstant()
     if (createdAt.toInstant() + PROMPT_MIN_ACCOUNT_AGE > now) return emptySet()
-    val preferences = userPreferencesRepository.findById(user.id).orElse(null)
+    val preferences =
+      userPreferencesRepository.findById(user.id).orElse(null) ?: return PasskeyPromptTrigger.entries.toSet()
     return PasskeyPromptTrigger.entries
       .filter { trigger ->
-        val skippedAt = preferences?.let(trigger.skippedAt::get) ?: return@filter true
-        skippedAt.toInstant() + PROMPT_SKIP_DURATION <= now
+        val skippedAt = trigger.skippedAt.get(preferences) ?: return@filter true
+        val skipIndex = (trigger.skipCount.get(preferences) - 1).coerceIn(PROMPT_SKIP_DURATIONS.indices)
+        skippedAt.toInstant() + PROMPT_SKIP_DURATIONS[skipIndex] <= now
       }.toSet()
   }
 
@@ -47,8 +50,15 @@ class PasskeyPromptService(
         PasskeyPromptTrigger.STEP_UP -> UserPreferences::passkeyPromptStepUpSkippedAt
       }
 
+  private val PasskeyPromptTrigger.skipCount: KMutableProperty1<UserPreferences, Int>
+    get() =
+      when (this) {
+        PasskeyPromptTrigger.SIGN_IN -> UserPreferences::passkeyPromptSignInSkipCount
+        PasskeyPromptTrigger.STEP_UP -> UserPreferences::passkeyPromptStepUpSkipCount
+      }
+
   companion object {
     val PROMPT_MIN_ACCOUNT_AGE: Duration = Duration.ofDays(7)
-    val PROMPT_SKIP_DURATION: Duration = Duration.ofDays(90)
+    val PROMPT_SKIP_DURATIONS: List<Duration> = listOf(Duration.ofDays(3), Duration.ofDays(14), Duration.ofDays(90))
   }
 }

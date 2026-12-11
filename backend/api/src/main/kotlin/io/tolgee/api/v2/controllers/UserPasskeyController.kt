@@ -117,7 +117,8 @@ class UserPasskeyController(
     summary = "Skip passkey prompt",
     description =
       "Records that the user declined the offer to add a passkey. " +
-        "The offer is not made again on the same occasion for 90 days.",
+        "The offer is made again on the same occasion 3 days after the first skip, " +
+        "14 days after the second one and 90 days after each later one.",
   )
   fun skipPasskeyPrompt(
     @RequestBody @Valid

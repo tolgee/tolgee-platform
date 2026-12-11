@@ -6697,4 +6697,14 @@
             <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="passkeys-13">
+        <addColumn tableName="user_preferences">
+            <column defaultValueNumeric="0" name="passkey_prompt_sign_in_skip_count" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueNumeric="0" name="passkey_prompt_step_up_skip_count" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

@@ -89,45 +89,61 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `skipped sign-in prompt is due again after 90 days`() {
+  fun `skipped sign-in prompt is due again after 3 days`() {
     skip("SIGN_IN")
     assertPrompt(signIn = false, stepUp = true)
 
-    setForcedDate(daysFromNow(89))
+    setForcedDate(daysFromNow(2))
     assertPrompt(signIn = false, stepUp = true)
 
-    setForcedDate(daysFromNow(91))
+    setForcedDate(daysFromNow(4))
     assertPrompt(signIn = true, stepUp = true)
   }
 
   @Test
-  fun `skipped step-up prompt is due again after 90 days`() {
+  fun `skipped step-up prompt is due again after 3 days`() {
     skip("STEP_UP")
     assertPrompt(signIn = true, stepUp = false)
 
-    setForcedDate(daysFromNow(89))
+    setForcedDate(daysFromNow(2))
     assertPrompt(signIn = true, stepUp = false)
 
-    setForcedDate(daysFromNow(91))
+    setForcedDate(daysFromNow(4))
     assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `each skip keeps the prompt away longer, 3 days, then 14, then 90 for good`() {
+    var day = 0L
+    listOf(3L, 14L, 90L, 90L).forEach { daysAway ->
+      setForcedDate(daysFromNow(day))
+      skip("SIGN_IN")
+
+      setForcedDate(daysFromNow(day + daysAway - 1))
+      assertPrompt(signIn = false, stepUp = true)
+
+      day += daysAway + 1
+      setForcedDate(daysFromNow(day))
+      assertPrompt(signIn = true, stepUp = true)
+    }
   }
 
   @Test
   fun `triggers are skipped independently`() {
     skip("SIGN_IN")
-    setForcedDate(daysFromNow(60))
+    setForcedDate(daysFromNow(2))
     skip("STEP_UP")
     assertPrompt(signIn = false, stepUp = false)
 
-    setForcedDate(daysFromNow(91))
+    setForcedDate(daysFromNow(4))
     assertPrompt(signIn = true, stepUp = false)
 
-    setForcedDate(daysFromNow(151))
+    setForcedDate(daysFromNow(6))
     assertPrompt(signIn = true, stepUp = true)
   }
 
   @Test
-  fun `skipping stores the time of the skipped trigger only`() {
+  fun `skipping stores the time and the count of the skipped trigger only`() {
     val now = daysFromNow(1)
     setForcedDate(now)
 
@@ -135,7 +151,9 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
 
     promptUserPreferences().let {
       it?.passkeyPromptStepUpSkippedAt.assert.hasSameTimeAs(now)
+      it?.passkeyPromptStepUpSkipCount.assert.isEqualTo(1)
       it?.passkeyPromptSignInSkippedAt.assert.isNull()
+      it?.passkeyPromptSignInSkipCount.assert.isEqualTo(0)
     }
   }
 
@@ -156,17 +174,6 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
     listOf("passkeyPromptSignInSkippedAt", "passkey_prompt_sign_in_skipped_at").forEach { field ->
       performAuthPut("/v2/user-preferences/storage/$field", "0").andIsOk
     }
-
-    assertPrompt(signIn = false, stepUp = true)
-  }
-
-  @Test
-  fun `skipping again restarts the 90 days`() {
-    skip("SIGN_IN")
-    setForcedDate(daysFromNow(91))
-    skip("SIGN_IN")
-
-    setForcedDate(daysFromNow(150))
 
     assertPrompt(signIn = false, stepUp = true)
   }
@@ -233,6 +240,8 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
     promptUserPreferences().let {
       it?.passkeyPromptSignInSkippedAt.assert.isNull()
       it?.passkeyPromptStepUpSkippedAt.assert.isNull()
+      (it?.passkeyPromptSignInSkipCount ?: 0).assert.isEqualTo(0)
+      (it?.passkeyPromptStepUpSkipCount ?: 0).assert.isEqualTo(0)
     }
   }
 

@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.MapsId
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Type
 import java.util.Date
 
@@ -57,4 +58,12 @@ class UserPreferences(
 
   @Column(name = "passkey_prompt_step_up_skipped_at")
   var passkeyPromptStepUpSkippedAt: Date? = null
+
+  @Column(name = "passkey_prompt_sign_in_skip_count")
+  @ColumnDefault("0")
+  var passkeyPromptSignInSkipCount: Int = 0
+
+  @Column(name = "passkey_prompt_step_up_skip_count")
+  @ColumnDefault("0")
+  var passkeyPromptStepUpSkipCount: Int = 0
 }
