@@ -88,6 +88,17 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  /** The row of a pull request that merges by itself says what it waits for. */
+  shouldWaitForAutoMerge() {
+    this.root
+      .findDcyAdvanced({
+        value: 'git-auto-merge-note',
+        blocker: 'CHECKS_RUNNING',
+      })
+      .should('be.visible');
+    return this;
+  }
+
   shouldLinkCommit() {
     this.root.findDcy('git-commit-link').should('be.visible');
     return this;
