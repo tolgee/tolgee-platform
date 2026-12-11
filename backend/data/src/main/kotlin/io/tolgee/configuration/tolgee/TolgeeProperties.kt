@@ -168,6 +168,7 @@ class TolgeeProperties(
         "\n\n",
   )
   var backEndUrl: String? = null,
+  @NestedConfigurationProperty
   var mcp: McpProperties = McpProperties(),
 ) {
   @PostConstruct

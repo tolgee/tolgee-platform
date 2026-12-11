@@ -3,16 +3,21 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.client.McpSyncClient
 import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.AbstractMcpTest
+import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.McpScreenshotBranchTestData
-import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.model.key.Key
 import io.tolgee.testing.assertions.Assertions.assertThat
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.transaction.PlatformTransactionManager
 
 class McpScreenshotBranchProtectionTest : AbstractMcpTest() {
@@ -23,12 +28,14 @@ class McpScreenshotBranchProtectionTest : AbstractMcpTest() {
   @Autowired
   lateinit var transactionManager: PlatformTransactionManager
 
+  @MockitoBean
   @Autowired
-  lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
+  lateinit var enabledFeaturesProvider: EnabledFeaturesProvider
 
   @BeforeEach
   fun setup() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    doReturn(arrayOf(Feature.BRANCHING)).whenever(enabledFeaturesProvider).get(anyOrNull())
+    doReturn(true).whenever(enabledFeaturesProvider).isFeatureEnabled(anyOrNull(), any())
     testData = McpScreenshotBranchTestData()
     testDataService.saveTestData(testData.root)
     clientWithoutProtect = createMcpClientWithPak(testData.pakWithoutProtectScope.encodedKey!!)
@@ -37,7 +44,6 @@ class McpScreenshotBranchProtectionTest : AbstractMcpTest() {
 
   @AfterEach
   fun cleanup() {
-    enabledFeaturesProvider.forceEnabled = null
     testDataService.cleanTestData(testData.root)
   }
 
