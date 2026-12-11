@@ -9,6 +9,8 @@ import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
 import org.springframework.core.io.ByteArrayResource
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 import java.util.Base64
@@ -22,6 +24,7 @@ class ScreenshotMcpTools(
 ) : McpToolsProvider {
   companion object {
     private const val MAX_BASE64_LENGTH = 15_000_000
+    private const val MAX_LISTED_KEYS = 20
   }
 
   private val uploadImageSpec =
@@ -38,6 +41,12 @@ class ScreenshotMcpTools(
 
   private val removeKeyScreenshotsSpec =
     buildSpec(KeyScreenshotController::deleteScreenshots, "remove_key_screenshots")
+
+  private val listScreenshotsSpec =
+    buildSpec(KeyScreenshotController::getKeyScreenshots, "list_screenshots")
+
+  private val deleteScreenshotsSpec =
+    buildSpec(KeyScreenshotController::deleteScreenshots, "delete_screenshots")
 
   override fun register(registrar: McpToolRegistrar) {
     registrar.addTool(
@@ -136,7 +145,8 @@ class ScreenshotMcpTools(
       McpToolEffect.READ_ONLY,
       "List the screenshots attached to a translation key, with the description given when each was attached " +
         "(null for screenshots attached without one) and the positions of the key in each one. " +
-        "Use the returned screenshotId with remove_key_screenshots.",
+        "Use the returned screenshotId with remove_key_screenshots. " +
+        "Use list_screenshots to find screenshots across the whole project.",
       toolSchema {
         projectId()
         string("keyName", "Translation key name", required = true)
@@ -191,6 +201,77 @@ class ScreenshotMcpTools(
           ids,
         )
         textResult(objectMapper.writeValueAsString(mapOf("removed" to true, "screenshotCount" to ids.size)))
+      }
+    }
+
+    registrar.addTool(
+      "list_screenshots",
+      "List screenshots",
+      McpToolEffect.READ_ONLY,
+      "List the screenshots of a Tolgee project with their descriptions and the keys they are attached to. " +
+        "Returns up to 100 screenshots per page; each lists its first $MAX_LISTED_KEYS keys and the full keyCount. " +
+        "To replace an outdated screen: find it here by its description, remove it with delete_screenshots, " +
+        "upload the new image (get_image_upload_url) and attach it with add_key_screenshots.",
+      toolSchema {
+        projectId()
+        string("search", "Optional: only screenshots whose description contains this text (case-insensitive)")
+        string("keyName", "Optional: only screenshots attached to this key")
+        string("namespace", "Optional: namespace of the key given in keyName")
+        string("branch", "Optional: branch name")
+        number("page", "Optional: page number (0-based, default 0)")
+      },
+      spec = listScreenshotsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(listScreenshotsSpec, request.arguments.getProjectId()) {
+        val page =
+          keyScreenshotFacade.list(
+            branch = request.arguments.getString("branch"),
+            keyName = request.arguments.getString("keyName"),
+            namespace = request.arguments.getString("namespace"),
+            search = request.arguments.getString("search"),
+            pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, 100, Sort.by("id")),
+          )
+        val result =
+          pagedResponse(page) { (screenshot, keys) ->
+            mapOf(
+              "screenshotId" to screenshot.id,
+              "description" to screenshot.description,
+              "width" to screenshot.width,
+              "height" to screenshot.height,
+              "keyCount" to keys.size,
+              "keys" to keys.take(MAX_LISTED_KEYS).map { mapOf("name" to it.name, "namespace" to it.namespace?.name) },
+            )
+          }
+        textResult(objectMapper.writeValueAsString(result))
+      }
+    }
+
+    registrar.addTool(
+      "delete_screenshots",
+      "Delete screenshots",
+      McpToolEffect.DESTRUCTIVE,
+      "Delete screenshots by ID: each is removed from all its keys in the branch, e.g. after a redesign. " +
+        "Get the IDs from list_screenshots. If any ID is not found, nothing is deleted. " +
+        "Use remove_key_screenshots to detach a screenshot from one key only.",
+      toolSchema {
+        projectId()
+        numberArray("screenshotIds", "IDs of the screenshots to delete", required = true)
+        string("branch", "Optional: branch name")
+      },
+      spec = deleteScreenshotsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(deleteScreenshotsSpec, request.arguments.getProjectId()) {
+        val ids =
+          request.arguments
+            .getLongList("screenshotIds")
+            .orEmpty()
+            .toSet()
+        val keyCount = keyScreenshotFacade.delete(ids, request.arguments.getString("branch"))
+        textResult(
+          objectMapper.writeValueAsString(
+            mapOf("deleted" to true, "screenshotCount" to ids.size, "keyCount" to keyCount),
+          ),
+        )
       }
     }
   }

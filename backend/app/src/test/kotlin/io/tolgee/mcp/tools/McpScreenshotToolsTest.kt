@@ -560,4 +560,123 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
       expectedError = "screenshot_not_of_key",
     )
   }
+
+  @Test
+  fun `list_screenshots pages the project's screenshots with their keys`() {
+    val checkout = attachScreenshot("Checkout page, order summary", "checkout.title", "checkout.total")
+    val login = attachScreenshot("Login form", "login.title")
+
+    val json = callToolAndGetJson(client, "list_screenshots", mapOf())
+
+    assertThat(json["page"].asInt()).isEqualTo(0)
+    assertThat(json["totalPages"].asInt()).isEqualTo(1)
+    assertThat(json["totalItems"].asInt()).isEqualTo(2)
+    val items = json["items"]
+    assertThat(items.toList().map { it["screenshotId"].asLong() }).containsExactly(checkout, login)
+    assertThat(items[0]["description"].asString()).isEqualTo("Checkout page, order summary")
+    assertThat(items[0]["width"].asInt()).isGreaterThan(0)
+    assertThat(items[0]["height"].asInt()).isGreaterThan(0)
+    assertThat(items[0]["keyCount"].asInt()).isEqualTo(2)
+    assertThat(
+      items[0]["keys"].toList().map { it["name"].asString() },
+    ).containsExactly("checkout.title", "checkout.total")
+    assertThat(items[0]["keys"][0]["namespace"].isNull).isTrue()
+  }
+
+  @Test
+  fun `list_screenshots searches the description ignoring case`() {
+    val checkout = attachScreenshot("Checkout page, order summary", "checkout.title")
+    attachScreenshot("Login form", "login.title")
+
+    val items = callToolAndGetJson(client, "list_screenshots", mapOf("search" to "CHECKOUT"))["items"]
+
+    assertThat(items.toList().map { it["screenshotId"].asLong() }).containsExactly(checkout)
+  }
+
+  @Test
+  fun `list_screenshots filters by key and fails for an unknown key`() {
+    attachScreenshot("Checkout page", "checkout.title")
+    val login = attachScreenshot("Login form", "login.title")
+
+    val items = callToolAndGetJson(client, "list_screenshots", mapOf("keyName" to "login.title"))["items"]
+
+    assertThat(items.toList().map { it["screenshotId"].asLong() }).containsExactly(login)
+    assertToolFails(client, "list_screenshots", mapOf("keyName" to "no.such.key"), expectedError = "key_not_found")
+  }
+
+  @Test
+  fun `list_screenshots returns the first 20 keys and the full key count`() {
+    val keyNames = (1..22).map { "many.key.%02d".format(it) }
+    attachScreenshot("Settings page", *keyNames.toTypedArray())
+
+    val item = callToolAndGetJson(client, "list_screenshots", mapOf())["items"][0]
+
+    assertThat(item["keyCount"].asInt()).isEqualTo(22)
+    assertThat(item["keys"].toList().map { it["name"].asString() }).isEqualTo(keyNames.take(20))
+  }
+
+  @Test
+  fun `delete_screenshots removes the screenshot from all its keys and deletes it`() {
+    val checkout = attachScreenshot("Checkout page", "checkout.title", "checkout.total")
+    val login = attachScreenshot("Login form", "login.title")
+
+    val json = callToolAndGetJson(client, "delete_screenshots", mapOf("screenshotIds" to listOf(checkout)))
+
+    assertThat(json["deleted"].asBoolean()).isTrue()
+    assertThat(json["screenshotCount"].asInt()).isEqualTo(1)
+    assertThat(json["keyCount"].asInt()).isEqualTo(2)
+    assertThat(screenshotService.find(checkout)).isNull()
+    assertThat(screenshotService.find(login)).isNotNull()
+    val left = callToolAndGetJson(client, "get_key_screenshots", mapOf("keyName" to "checkout.title"))["screenshots"]
+    assertThat(left.size()).isEqualTo(0)
+  }
+
+  @Test
+  fun `delete_screenshots deletes nothing when one id is unknown`() {
+    val checkout = attachScreenshot("Checkout page", "checkout.title")
+
+    assertToolFails(
+      client,
+      "delete_screenshots",
+      mapOf("screenshotIds" to listOf(checkout, 999999)),
+      expectedError = "resource_not_found",
+    )
+
+    assertThat(screenshotService.find(checkout)).isNotNull()
+  }
+
+  @Test
+  fun `a screenshot of another project is neither listed nor deleted`() {
+    val foreign = attachScreenshot("Foreign page", "foreign.key")
+    val other =
+      createTestDataWithPak(
+        pakKey = "other_project_pak",
+        base = BaseTestData(userName = "other_pak_user", projectName = "other_pak_project"),
+      )
+    val otherClient = createMcpClientWithPak(other.apiKey.encodedKey!!)
+
+    assertThat(callToolAndGetJson(otherClient, "list_screenshots", mapOf())["items"].size()).isEqualTo(0)
+    assertToolFails(
+      otherClient,
+      "delete_screenshots",
+      mapOf("screenshotIds" to listOf(foreign)),
+      expectedError = "resource_not_found",
+    )
+    assertThat(screenshotService.find(foreign)).isNotNull()
+  }
+
+  private fun attachScreenshot(
+    description: String,
+    vararg keyNames: String,
+  ): Long {
+    val screenshot = mapOf("uploadedImageId" to uploadImage(), "description" to description)
+    callTool(
+      client,
+      "create_keys",
+      mapOf("keys" to keyNames.map { mapOf("name" to it, "screenshots" to listOf(screenshot)) }),
+    )
+    return callToolAndGetJson(client, "get_key_screenshots", mapOf("keyName" to keyNames.first()))["screenshots"][0][
+      "screenshotId",
+    ].asLong()
+  }
 }

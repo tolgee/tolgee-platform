@@ -99,6 +99,48 @@ class McpScreenshotBranchProtectionTest : AbstractMcpTest() {
     assertThat(screenshotsOf("protected.existing", "main")).isNotEmpty()
   }
 
+  @Test
+  fun `list_screenshots lists only the screenshots of the given branch`() {
+    addScreenshot(clientWithProtect, "protected.existing", "main", uploadImage(clientWithProtect))
+    addScreenshot(clientWithProtect, "feature.existing", "feature", uploadImage(clientWithProtect))
+
+    val onFeature = listScreenshots(clientWithProtect, "feature")
+    val onDefault = listScreenshots(clientWithProtect, null)
+
+    assertThat(onFeature.map { it["keys"][0]["name"].asString() }).containsExactly("feature.existing")
+    assertThat(onDefault.map { it["keys"][0]["name"].asString() }).containsExactly("protected.existing")
+  }
+
+  @Test
+  fun `delete_screenshots on a protected branch without protected scope deletes nothing`() {
+    addScreenshot(clientWithProtect, "protected.existing", "main", uploadImage(clientWithProtect))
+    val id = listScreenshots(clientWithProtect, "main").single()["screenshotId"].asLong()
+
+    assertToolFails(
+      clientWithoutProtect,
+      "delete_screenshots",
+      mapOf("projectId" to testData.project.id, "branch" to "main", "screenshotIds" to listOf(id)),
+      expectedError = "operation_not_permitted",
+    )
+    assertThat(screenshotsOf("protected.existing", "main")).isNotEmpty()
+
+    callTool(
+      clientWithProtect,
+      "delete_screenshots",
+      mapOf("projectId" to testData.project.id, "branch" to "main", "screenshotIds" to listOf(id)),
+    )
+    assertThat(screenshotsOf("protected.existing", "main")).isEmpty()
+  }
+
+  private fun listScreenshots(
+    client: McpSyncClient,
+    branch: String?,
+  ) = callToolAndGetJson(
+    client,
+    "list_screenshots",
+    mapOf("projectId" to testData.project.id, "branch" to branch).filterValues { it != null },
+  )["items"].toList()
+
   private fun addScreenshot(
     client: McpSyncClient,
     keyName: String,

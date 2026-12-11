@@ -51,6 +51,7 @@ class McpLinguistToolsTest : AbstractMcpTest() {
       "get_image_upload_url",
       "add_key_screenshots",
       "remove_key_screenshots",
+      "delete_screenshots",
       "store_big_meta",
       "create_branch",
       "delete_branch",

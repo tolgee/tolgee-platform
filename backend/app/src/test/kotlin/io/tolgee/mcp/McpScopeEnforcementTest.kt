@@ -166,6 +166,8 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
       mapOf("keyName" to "test.key", "languageTags" to listOf("en")),
     )
     assertToolFails(viewer, "get_key_screenshots", mapOf("keyName" to "test.key"))
+    assertToolFails(viewer, "list_screenshots")
+    assertToolFails(viewer, "delete_screenshots", mapOf("screenshotIds" to listOf(1)))
     assertToolFails(
       viewer,
       "remove_key_screenshots",

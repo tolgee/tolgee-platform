@@ -16,6 +16,7 @@ class McpScreenshotBranchTestData : BaseTestData("mcp_branch_user", "mcp_branch_
       Scope.KEYS_EDIT,
       Scope.KEYS_VIEW,
       Scope.SCREENSHOTS_UPLOAD,
+      Scope.SCREENSHOTS_DELETE,
       Scope.SCREENSHOTS_VIEW,
       Scope.TRANSLATIONS_EDIT,
     )

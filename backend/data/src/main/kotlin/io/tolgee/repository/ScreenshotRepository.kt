@@ -4,6 +4,8 @@ import io.tolgee.model.Screenshot
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import org.springframework.context.annotation.Lazy
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -76,6 +78,47 @@ interface ScreenshotRepository : JpaRepository<Screenshot, Long> {
   """,
   )
   fun getAllKeyScreenshotReferences(key: Key): List<KeyScreenshotReference>
+
+  @Query(
+    """
+    select s from Screenshot s
+    where s.id in (
+      select ksr.screenshot.id from KeyScreenshotReference ksr
+        join ksr.key k
+        left join k.branch b
+      where k.project.id = :projectId
+        and k.deletedAt is null
+        and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
+        and (:keyId is null or k.id = :keyId)
+    )
+    and (:search is null or lower(s.description) like lower(concat('%', cast(:search as string), '%')))
+  """,
+  )
+  fun findPagedInBranch(
+    projectId: Long,
+    branch: String?,
+    keyId: Long?,
+    search: String?,
+    pageable: Pageable,
+  ): Page<Screenshot>
+
+  @Query(
+    """
+    from KeyScreenshotReference ksr
+      join fetch ksr.key k
+      left join fetch k.namespace
+      left join k.branch b
+    where ksr.screenshot.id in :screenshotIds
+      and k.project.id = :projectId
+      and k.deletedAt is null
+      and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
+  """,
+  )
+  fun getReferencesInBranch(
+    screenshotIds: Collection<Long>,
+    projectId: Long,
+    branch: String?,
+  ): List<KeyScreenshotReference>
 
   /**
    * Returns screenshots that will become orphans after all key_screenshot_reference

@@ -18,6 +18,8 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.getSafeNamespace
 import jakarta.validation.Validator
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
@@ -82,6 +84,41 @@ class KeyScreenshotFacade(
     val attached = screenshotService.getAllKeyScreenshotReferences(key).map { it.screenshot.id }
     if (!attached.containsAll(screenshotIds)) throw NotFoundException(Message.SCREENSHOT_NOT_OF_KEY)
     screenshotService.removeScreenshotReferencesById(key, screenshotIds)
+  }
+
+  @Transactional(readOnly = true)
+  fun list(
+    branch: String?,
+    keyName: String?,
+    namespace: String?,
+    search: String?,
+    pageable: Pageable,
+  ): Page<Pair<Screenshot, List<Key>>> {
+    projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    val projectId = projectHolder.project.id
+    val keyId = keyName?.let { findKey(it, namespace, branch).id }
+    val page = screenshotService.findPagedInBranch(projectId, branch, keyId, search?.ifBlank { null }, pageable)
+    val keysByScreenshotId =
+      screenshotService
+        .getReferencesInBranch(page.content.map { it.id }, projectId, branch)
+        .groupBy({ it.screenshot.id }, { it.key })
+    return page.map { it to keysByScreenshotId[it.id].orEmpty().sortedBy { key -> key.name } }
+  }
+
+  /**
+   * @return the number of keys the screenshots were removed from
+   */
+  @Transactional
+  fun delete(
+    screenshotIds: Set<Long>,
+    branch: String?,
+  ): Int {
+    projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    securityService.checkBranchModify(projectHolder.projectEntity, branch)
+    val references = screenshotService.getReferencesInBranch(screenshotIds, projectHolder.project.id, branch)
+    if (references.map { it.screenshot.id }.toSet() != screenshotIds) throw NotFoundException()
+    screenshotService.removeScreenshotReferences(references)
+    return references.distinctBy { it.key.id }.size
   }
 
   private fun findKey(

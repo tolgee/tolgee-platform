@@ -46,6 +46,8 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "add_key_screenshots",
       "get_key_screenshots",
       "remove_key_screenshots",
+      "list_screenshots",
+      "delete_screenshots",
       "set_key_disabled_languages",
       "restore_key",
     )

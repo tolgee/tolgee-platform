@@ -26,6 +26,8 @@ import io.tolgee.service.ImageUploadService.Companion.UPLOADED_IMAGES_STORAGE_FO
 import io.tolgee.util.ImageConverter
 import jakarta.persistence.EntityManager
 import org.springframework.core.io.InputStreamSource
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.awt.Dimension
@@ -373,6 +375,23 @@ class ScreenshotService(
 
   fun findByIdIn(ids: Collection<Long>): List<Screenshot> {
     return screenshotRepository.findAllById(ids)
+  }
+
+  fun findPagedInBranch(
+    projectId: Long,
+    branch: String?,
+    keyId: Long?,
+    search: String?,
+    pageable: Pageable,
+  ): Page<Screenshot> = screenshotRepository.findPagedInBranch(projectId, branch, keyId, search, pageable)
+
+  fun getReferencesInBranch(
+    screenshotIds: Collection<Long>,
+    projectId: Long,
+    branch: String?,
+  ): List<KeyScreenshotReference> {
+    if (screenshotIds.isEmpty()) return emptyList()
+    return screenshotRepository.getReferencesInBranch(screenshotIds, projectId, branch)
   }
 
   fun find(id: Long): Screenshot? {
