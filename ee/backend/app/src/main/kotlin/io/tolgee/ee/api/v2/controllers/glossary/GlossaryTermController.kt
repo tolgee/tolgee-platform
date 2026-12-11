@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermTranslationModelAssembler
@@ -49,6 +50,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Glossary term")
 class GlossaryTermController(
   private val glossaryTermService: GlossaryTermService,
+  private val glossaryFacade: GlossaryFacade,
   private val glossaryTermModelAssembler: GlossaryTermModelAssembler,
   private val simpleGlossaryTermModelAssembler: SimpleGlossaryTermModelAssembler,
   private val simpleGlossaryTermWithTranslationsModelAssembler: SimpleGlossaryTermWithTranslationsModelAssembler,
@@ -67,10 +69,19 @@ class GlossaryTermController(
     organizationId: Long,
     @PathVariable
     glossaryId: Long,
-    @RequestBody
+    @RequestBody @Valid
     dto: CreateGlossaryTermWithTranslationRequest,
   ): CreateUpdateGlossaryTermResponse {
-    val (term, translation) = glossaryTermService.createWithTranslation(organizationId, glossaryId, dto)
+    val (term, translation) =
+      glossaryFacade.createTerm(
+        glossaryId,
+        dto.text,
+        dto.description,
+        dto.flagNonTranslatable,
+        dto.flagCaseSensitive,
+        dto.flagAbbreviation,
+        dto.flagForbiddenTerm,
+      )
     return CreateUpdateGlossaryTermResponse(
       term = simpleGlossaryTermModelAssembler.toModel(term),
       translation = translation?.let { glossaryTermTranslationModelAssembler.toModel(translation) },
@@ -89,7 +100,7 @@ class GlossaryTermController(
     @PathVariable glossaryId: Long,
     @RequestBody @Valid dto: DeleteMultipleGlossaryTermsRequest,
   ) {
-    glossaryTermService.deleteMultiple(organizationId, glossaryId, dto.termIds)
+    glossaryFacade.deleteTerms(glossaryId, dto.termIds)
   }
 
   @PutMapping("/terms/{termId:[0-9]+}")
@@ -105,7 +116,17 @@ class GlossaryTermController(
     @PathVariable termId: Long,
     @RequestBody @Valid dto: UpdateGlossaryTermWithTranslationRequest,
   ): CreateUpdateGlossaryTermResponse {
-    val (term, translation) = glossaryTermService.updateWithTranslation(organizationId, glossaryId, termId, dto)
+    val (term, translation) =
+      glossaryFacade.updateTerm(
+        glossaryId,
+        termId,
+        dto.text,
+        dto.description,
+        dto.flagNonTranslatable,
+        dto.flagCaseSensitive,
+        dto.flagAbbreviation,
+        dto.flagForbiddenTerm,
+      )
     return CreateUpdateGlossaryTermResponse(
       term = simpleGlossaryTermModelAssembler.toModel(term),
       translation = translation?.let { glossaryTermTranslationModelAssembler.toModel(translation) },
@@ -169,14 +190,7 @@ class GlossaryTermController(
     @RequestParam("search", required = false) search: String?,
     @RequestParam("languageTags", required = false) languageTags: List<String>?,
   ): PagedModel<SimpleGlossaryTermWithTranslationsModel> {
-    val terms =
-      glossaryTermService.findAllWithTranslationsPaged(
-        organizationId,
-        glossaryId,
-        pageable,
-        search,
-        languageTags?.toSet(),
-      )
+    val terms = glossaryFacade.getTermsWithTranslationsPaged(glossaryId, pageable, search, languageTags?.toSet())
     return pagedAssembler.toModel(terms, simpleGlossaryTermWithTranslationsModelAssembler)
   }
 

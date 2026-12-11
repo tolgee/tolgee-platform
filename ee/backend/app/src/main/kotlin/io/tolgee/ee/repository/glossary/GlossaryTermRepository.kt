@@ -19,6 +19,8 @@ interface GlossaryTermRepository : JpaRepository<GlossaryTerm, Long> {
 
   fun findByGlossary(glossary: Glossary): List<GlossaryTerm>
 
+  fun existsByGlossary(glossary: Glossary): Boolean
+
   fun deleteAllByGlossary(glossary: Glossary)
 
   @Query(

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermTranslationModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.glossary.GlossaryTermTranslationModel
@@ -16,6 +17,7 @@ import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.UseDefaultPermissions
+import jakarta.validation.Valid
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Glossary term translations")
 class GlossaryTermTranslationController(
   private val glossaryTermService: GlossaryTermService,
+  private val glossaryFacade: GlossaryFacade,
   private val glossaryTermTranslationService: GlossaryTermTranslationService,
   private val modelAssembler: GlossaryTermTranslationModelAssembler,
 ) {
@@ -50,11 +53,10 @@ class GlossaryTermTranslationController(
     glossaryId: Long,
     @PathVariable
     termId: Long,
-    @RequestBody
+    @RequestBody @Valid
     dto: UpdateGlossaryTermTranslationRequest,
   ): GlossaryTermTranslationModel {
-    val glossaryTerm = glossaryTermService.get(organizationId, glossaryId, termId)
-    val translation = glossaryTermTranslationService.updateOrCreate(glossaryTerm, dto)
+    val translation = glossaryFacade.setTermTranslation(glossaryId, termId, dto.languageTag, dto.text)
     return translation?.let { modelAssembler.toModel(translation) } ?: GlossaryTermTranslationModel.defaultValue(
       dto.languageTag,
     )
