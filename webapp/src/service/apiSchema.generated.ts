@@ -275,6 +275,13 @@ export interface paths {
   "/v2/organizations/{organizationId}/glossaries/{glossaryId}/termsWithTranslations": {
     get: operations["getAllWithTranslations"];
   };
+  "/v2/organizations/{organizationId}/glossary-activity": {
+    /** Lists the changes made to the glossaries of the organization, newest first. */
+    get: operations["getGlossaryActivity"];
+  };
+  "/v2/organizations/{organizationId}/glossary-activity/revisions/{revisionId}/modified-entities": {
+    get: operations["getGlossaryActivityModifiedEntities"];
+  };
   "/v2/organizations/{organizationId}/invitations": {
     get: operations["getInvitations"];
   };
@@ -3786,7 +3793,8 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "glossary_not_empty";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8083,7 +8091,8 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "glossary_not_empty";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -13350,6 +13359,230 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PagedModelSimpleGlossaryTermWithTranslationsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Lists the changes made to the glossaries of the organization, newest first. */
+  getGlossaryActivity: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterType?: (
+          | "UNKNOWN"
+          | "SET_TRANSLATION_STATE"
+          | "SET_TRANSLATIONS"
+          | "DISMISS_AUTO_TRANSLATED_STATE"
+          | "SET_OUTDATED_FLAG"
+          | "TRANSLATION_COMMENT_ADD"
+          | "TRANSLATION_COMMENT_DELETE"
+          | "TRANSLATION_COMMENT_EDIT"
+          | "TRANSLATION_COMMENT_SET_STATE"
+          | "SCREENSHOT_DELETE"
+          | "SCREENSHOT_ADD"
+          | "KEY_TAGS_EDIT"
+          | "KEY_NAME_EDIT"
+          | "KEY_CHARACTER_LIMIT_EDIT"
+          | "KEY_DELETE"
+          | "KEY_SOFT_DELETE"
+          | "KEY_RESTORE"
+          | "KEY_HARD_DELETE"
+          | "BATCH_KEY_RESTORE"
+          | "BATCH_KEY_HARD_DELETE"
+          | "CREATE_KEY"
+          | "COMPLEX_EDIT"
+          | "IMPORT"
+          | "CREATE_LANGUAGE"
+          | "EDIT_LANGUAGE"
+          | "DELETE_LANGUAGE"
+          | "HARD_DELETE_LANGUAGE"
+          | "CREATE_PROJECT"
+          | "EDIT_PROJECT"
+          | "NAMESPACE_EDIT"
+          | "BATCH_PRE_TRANSLATE_BY_TM"
+          | "BATCH_MACHINE_TRANSLATE"
+          | "AUTO_TRANSLATE"
+          | "BATCH_CLEAR_TRANSLATIONS"
+          | "BATCH_COPY_TRANSLATIONS"
+          | "BATCH_SET_TRANSLATION_STATE"
+          | "BATCH_TAG_KEYS"
+          | "BATCH_UNTAG_KEYS"
+          | "BATCH_SET_KEYS_NAMESPACE"
+          | "BATCH_ASSIGN_TRANSLATION_LABEL"
+          | "BATCH_UNASSIGN_TRANSLATION_LABEL"
+          | "AUTOMATION"
+          | "CONTENT_DELIVERY_CONFIG_CREATE"
+          | "CONTENT_DELIVERY_CONFIG_UPDATE"
+          | "CONTENT_DELIVERY_CONFIG_DELETE"
+          | "CONTENT_STORAGE_CREATE"
+          | "CONTENT_STORAGE_UPDATE"
+          | "CONTENT_STORAGE_DELETE"
+          | "WEBHOOK_CONFIG_CREATE"
+          | "WEBHOOK_CONFIG_UPDATE"
+          | "WEBHOOK_CONFIG_DELETE"
+          | "COMPLEX_TAG_OPERATION"
+          | "TASKS_CREATE"
+          | "TASK_CREATE"
+          | "TASK_UPDATE"
+          | "TASK_KEYS_UPDATE"
+          | "TASK_FINISH"
+          | "TASK_CLOSE"
+          | "TASK_REOPEN"
+          | "TASK_KEY_UPDATE"
+          | "ORDER_TRANSLATION"
+          | "GLOSSARY_CREATE"
+          | "GLOSSARY_UPDATE"
+          | "GLOSSARY_DELETE"
+          | "GLOSSARY_IMPORT"
+          | "GLOSSARY_TERM_CREATE"
+          | "GLOSSARY_TERM_UPDATE"
+          | "GLOSSARY_TERM_DELETE"
+          | "GLOSSARY_TERM_TRANSLATION_UPDATE"
+          | "TRANSLATION_MEMORY_CREATE"
+          | "TRANSLATION_MEMORY_UPDATE"
+          | "TRANSLATION_MEMORY_DELETE"
+          | "TRANSLATION_MEMORY_ASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UNASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UPDATE_PROJECT_CONFIG"
+          | "TRANSLATION_MEMORY_ENTRY_CREATE"
+          | "TRANSLATION_MEMORY_ENTRY_UPDATE"
+          | "TRANSLATION_MEMORY_ENTRY_DELETE"
+          | "TRANSLATION_MEMORY_IMPORT"
+          | "TRANSLATION_MEMORY_COPY_FROM_PROJECT"
+          | "TRANSLATION_LABELS_EDIT"
+          | "TRANSLATION_LABEL_ASSIGN"
+          | "TRANSLATION_LABEL_CREATE"
+          | "TRANSLATION_LABEL_UPDATE"
+          | "TRANSLATION_LABEL_DELETE"
+          | "CREATE_SUGGESTION"
+          | "DECLINE_SUGGESTION"
+          | "ACCEPT_SUGGESTION"
+          | "REVERSE_SUGGESTION"
+          | "DELETE_SUGGESTION"
+          | "SUGGESTION_SET_ACTIVE"
+          | "AI_PROMPT_CREATE"
+          | "AI_PROMPT_UPDATE"
+          | "AI_PROMPT_DELETE"
+          | "AI_REVIEW_SETTINGS_UPDATE"
+          | "AI_REVIEW_ENABLED_UPDATE"
+          | "AI_REVIEW_RULE_CREATE"
+          | "AI_REVIEW_RULE_UPDATE"
+          | "AI_REVIEW_RULE_DELETE"
+          | "AI_REVIEW"
+          | "AI_REVIEW_DEMOTION"
+          | "BRANCH_CREATE"
+          | "BRANCH_RENAME"
+          | "BRANCH_DELETE"
+          | "BRANCH_PROTECTION_CHANGE"
+          | "BRANCH_MERGE"
+          | "QA_ISSUE_IGNORE"
+          | "QA_ISSUE_UNIGNORE"
+        )[];
+        filterGlossaryId?: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelProjectActivityModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGlossaryActivityModifiedEntities: {
+    parameters: {
+      path: {
+        organizationId: number;
+        revisionId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterEntityClass?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelModifiedEntityModel"];
         };
       };
       /** Bad Request */
