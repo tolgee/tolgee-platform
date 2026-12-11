@@ -1,13 +1,11 @@
 import { styled } from '@mui/material';
 import { components } from 'tg.service/apiSchema.generated';
 import { TranslationSuggestion } from './TranslationSuggestion';
+import { MAX_DISPLAYED_SUGGESTIONS } from './utils';
 import { useTranslate } from '@tolgee/react';
 
 type TranslationSuggestionSimpleModel =
   components['schemas']['TranslationSuggestionSimpleModel'];
-
-// Mirror of TranslationSuggestionServiceEeImpl.MAX_DISPLAYED_SUGGESTIONS (backend caps the embed); keep in sync.
-export const MAX_DISPLAYED_SUGGESTIONS = 3;
 
 const StyledWrapper = styled('div')`
   display: grid;

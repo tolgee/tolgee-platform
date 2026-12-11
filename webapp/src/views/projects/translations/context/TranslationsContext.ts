@@ -62,6 +62,8 @@ type Props = {
   pageSize?: number;
   prefilter?: PrefilterType;
   aiPlayground: boolean;
+  qaChecksEnabled: boolean;
+  aiReviewFeatureEnabled: boolean;
 };
 
 export const [
@@ -136,6 +138,7 @@ export const [
     baseLang: props.baseLang,
     prefilter: props.prefilter,
     allLanguageTags,
+    qaChecksEnabled: props.qaChecksEnabled,
   });
 
   const aiPlaygroundService = useAiPlaygroundService({
@@ -146,7 +149,11 @@ export const [
     enabled: props.aiPlayground,
   });
 
-  const { setEventBlockers } = useWebsocketService(translationService);
+  const { setEventBlockers } = useWebsocketService(
+    translationService,
+    props.qaChecksEnabled,
+    props.aiReviewFeatureEnabled
+  );
 
   const viewRefs = useRefsService();
 
@@ -179,6 +186,7 @@ export const [
     taskService,
     branchName: branchesService.selectedName,
     allLanguages: allLanguagesData,
+    qaChecksEnabled: props.qaChecksEnabled,
   });
 
   const tagsService = useTagsService({
