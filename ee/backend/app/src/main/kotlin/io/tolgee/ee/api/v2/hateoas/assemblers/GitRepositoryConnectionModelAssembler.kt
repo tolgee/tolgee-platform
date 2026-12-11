@@ -47,7 +47,6 @@ class GitRepositoryConnectionModelAssembler(
       tolgeeBranchId = entity.branch?.id,
       gitBranch = entity.gitBranch,
       pushMethod = entity.pushMethod,
-      awaitsFirstCommit = entity.awaitsFirstCommit,
       commitSha = commitOf(entity),
       commitUrl = commitOf(entity)?.let { commitUrl(entity.connection, it) },
       lastPushedAt = entity.lastPushedAt?.time,

@@ -202,13 +202,15 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `a repository connected with commits waits for the first push`() {
+  fun `a repository connected with commits gets its first commit after the quiet time`() {
+    val now = Date()
+    setForcedDate(now)
     performProjectAuthPost("git-repositories", request(repositoryId = webRepositoryId) + ("pushMethod" to "COMMIT"))
       .andIsOk
       .andAssertThatJson {
         node("branches[0].pushMethod").isEqualTo("COMMIT")
-        node("branches[0].awaitsFirstCommit").isEqualTo(true)
-        node("branches[0].nextPushAt").isNull()
+        node("branches[0].hasPendingChanges").isEqualTo(true)
+        node("branches[0].nextPushAt").isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
       }
   }
 
@@ -219,11 +221,10 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
     performProjectAuthPut(url, mapOf("gitBranch" to "main", "pushMethod" to "COMMIT")).andIsOk.andAssertThatJson {
       node("pushMethod").isEqualTo("COMMIT")
-      node("awaitsFirstCommit").isEqualTo(true)
+      node("hasPendingChanges").isEqualTo(true)
       node("commitUrl").isNull()
     }
     performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
-      node("awaitsFirstCommit").isEqualTo(false)
       node("commitSha").isString
       node("commitUrl").asString().startsWith("https://github.com/tolgee/app/commit/")
     }

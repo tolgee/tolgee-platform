@@ -272,14 +272,14 @@ class GitRepositoryConnectionService(
     branchMappingRepository.delete(mapping)
   }
 
-  /** A new row is pushed by the rhythm at once, unless it is committed to: that waits for a person. */
+  /** A new row is pushed by the rhythm at once, unless it is committed to: see [GitPushSchedulingService.planFirstCommit]. */
   private fun GitBranchMapping.start(
     method: GitPushMethod,
     schedule: GitPushSchedule,
   ) {
     pushMethod = method
-    awaitsFirstCommit = method == GitPushMethod.COMMIT
-    nextPushAt = firstPushAt(schedule).takeIf { !awaitsFirstCommit }
+    if (method == GitPushMethod.COMMIT) return schedulingService.planFirstCommit(this)
+    nextPushAt = firstPushAt(schedule)
   }
 
   private fun firstPushAt(schedule: GitPushSchedule): Date? {
