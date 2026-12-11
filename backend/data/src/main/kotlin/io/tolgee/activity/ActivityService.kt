@@ -3,12 +3,9 @@ package io.tolgee.activity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.projectActivity.ActivityViewByRevisionsProvider
-import io.tolgee.activity.projectActivity.EntityExistenceProvider
 import io.tolgee.activity.projectActivity.ModificationsByRevisionsProvider
-import io.tolgee.activity.projectActivity.ModifiedEntityViewFactory
 import io.tolgee.activity.projectActivity.ProjectActivityViewByPageableProvider
 import io.tolgee.activity.projectActivity.ProjectActivityViewByRevisionProvider
-import io.tolgee.activity.projectActivity.RelationDataProvider
 import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.dtos.queryResults.TranslationHistoryView
 import io.tolgee.events.OnProjectActivityStoredEvent
@@ -233,11 +230,14 @@ class ActivityService(
     filterEntityClass: List<String>?,
   ): Page<ModifiedEntityView> {
     activityRevisionRepository.findForOrganization(organizationId, revisionId, types) ?: throw NotFoundException()
-    val raw = activityModifiedEntityRepository.getModifiedEntitiesOfRevision(revisionId, filterEntityClass, pageable)
-    val relationData = RelationDataProvider(entityManager, raw).provide()
-    val existences = EntityExistenceProvider(applicationContext, raw, relationData).provide()
-    val factory = ModifiedEntityViewFactory(existences, relationData)
-    return raw.map { factory.create(it) }
+    return ModificationsByRevisionsProvider(
+      applicationContext,
+      projectId = null,
+      listOf(revisionId),
+      pageable,
+      filterEntityClass,
+      branchId = null,
+    ).get()
   }
 
   fun hasModifiedEntitiesOnBranch(

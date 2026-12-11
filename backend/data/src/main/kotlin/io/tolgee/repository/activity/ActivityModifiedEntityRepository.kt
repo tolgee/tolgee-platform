@@ -49,23 +49,8 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
   @Query(
     """
       select ame from ActivityModifiedEntity ame
-        where ame.activityRevision.id = :revisionId
-        and cast(empty_json(ame.modifications) as boolean) = false
-        and (:filterEntityClass is null or ame.entityClass in :filterEntityClass)
-        order by ame.entityClass, ame.entityId
-    """,
-  )
-  fun getModifiedEntitiesOfRevision(
-    revisionId: Long,
-    filterEntityClass: List<String>?,
-    pageable: Pageable,
-  ): Page<ActivityModifiedEntity>
-
-  @Query(
-    """
-      select ame from ActivityModifiedEntity ame
         left join Branch b on ame.branchId = b.id
-        where ame.activityRevision.projectId = :projectId 
+        where (:projectId is null or ame.activityRevision.projectId = :projectId)
         and ame.activityRevision.id in :revisionIds
         and cast(empty_json(ame.modifications) as boolean) = false 
         and (:filterEntityClass is null or ame.entityClass in :filterEntityClass)
@@ -74,7 +59,7 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """,
   )
   fun getModifiedEntities(
-    projectId: Long,
+    projectId: Long?,
     revisionIds: List<Long>,
     filterEntityClass: List<String>?,
     pageable: Pageable,
