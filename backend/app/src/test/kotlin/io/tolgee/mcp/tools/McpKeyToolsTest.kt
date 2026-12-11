@@ -363,33 +363,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys stores comments on the key`() {
-    callTool(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to
-          listOf(
-            mapOf(
-              "name" to "meta.key",
-              "comments" to listOf("Shown in the hero", "Reviewed by design"),
-            ),
-          ),
-      ),
-    )
-
-    executeInNewTransaction(transactionManager) {
-      val key = keyService.find(data.projectId, "meta.key", null)
-      assertThat(key).isNotNull()
-      val meta = key!!.keyMeta
-      assertThat(meta).isNotNull()
-      assertThat(meta!!.comments.map { it.text })
-        .containsExactlyInAnyOrder("Shown in the hero", "Reviewed by design")
-    }
-  }
-
-  @Test
   fun `create_keys stores related-key big meta for translation context`() {
     callTool(
       client,
@@ -438,44 +411,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys does not update comments on an existing key`() {
-    callTool(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to
-          listOf(
-            mapOf(
-              "name" to "keep.meta",
-              "comments" to listOf("first comment"),
-            ),
-          ),
-      ),
-    )
-
-    callTool(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to
-          listOf(
-            mapOf(
-              "name" to "keep.meta",
-              "comments" to listOf("second comment"),
-            ),
-          ),
-      ),
-    )
-
-    executeInNewTransaction(transactionManager) {
-      val key = keyService.find(data.projectId, "keep.meta", null)!!
-      assertThat(key.keyMeta!!.comments.map { it.text }).containsExactly("first comment")
-    }
-  }
-
-  @Test
   fun `create_keys refuses a namespace when the project does not use namespaces`() {
     assertToolFails(
       client,
@@ -518,44 +453,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys rejects an over-long comment and creates no keys`() {
-    assertToolFails(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to listOf(mapOf("name" to "longcomment.key", "comments" to listOf("x".repeat(2001)))),
-      ),
-      expectedError = "key_comment_too_long",
-    )
-
-    assertThat(keyService.find(data.projectId, "longcomment.key", null)).isNull()
-  }
-
-  @Test
-  fun `create_keys skips blank comments`() {
-    callTool(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to
-          listOf(
-            mapOf(
-              "name" to "blank.meta.key",
-              "comments" to listOf("  "),
-            ),
-          ),
-      ),
-    )
-
-    executeInNewTransaction(transactionManager) {
-      val key = keyService.find(data.projectId, "blank.meta.key", null)!!
-      assertThat(key.keyMeta?.comments ?: emptyList()).isEmpty()
-    }
-  }
-
-  @Test
   fun `create_keys rolls back the whole batch when one key is invalid`() {
     assertToolFails(
       client,
@@ -565,10 +462,10 @@ class McpKeyToolsTest : AbstractMcpTest() {
         "keys" to
           listOf(
             mapOf("name" to "good.key"),
-            mapOf("name" to "bad.key", "comments" to listOf("x".repeat(2001))),
+            mapOf("name" to "bad.key", "tags" to listOf("x".repeat(101))),
           ),
       ),
-      expectedError = "key_comment_too_long",
+      expectedError = "tag_too_log",
     )
 
     assertThat(keyService.find(data.projectId, "good.key", null)).isNull()
@@ -800,18 +697,16 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `get_key returns comments, custom data, plural setting and character limit`() {
+  fun `get_key returns custom data, plural setting and character limit`() {
     createKeys(
       mapOf(
         "name" to "full.key",
         "custom" to mapOf("owner" to "checkout"),
-        "comments" to listOf("Shown in the cart"),
       ),
     )
 
     val json = callToolAndGetJson(client, "get_key", mapOf("keyName" to "full.key"))
 
-    assertThat(json["comments"][0].asString()).isEqualTo("Shown in the cart")
     assertThat(json["custom"]["owner"].asString()).isEqualTo("checkout")
     assertThat(json["isPlural"].asBoolean()).isFalse()
     assertThat(json["maxCharLimit"].isNull).isTrue()

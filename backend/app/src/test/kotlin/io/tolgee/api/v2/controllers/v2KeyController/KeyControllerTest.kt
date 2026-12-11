@@ -311,7 +311,6 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
                 mapOf("en" to "hello"),
               "tags" to listOf("tag1", "tag2", "test"),
               "custom" to mapOf("reactComponent" to "SignUpButton"),
-              "comments" to listOf("Imported comment"),
             ),
             mapOf(
               "name" to "key_without_tags",
@@ -350,13 +349,6 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       key.keyMeta!!
         .custom.assert
         .isEqualTo(mapOf("reactComponent" to "SignUpButton"))
-
-      val comments = key.keyMeta!!.comments
-      comments.assert.hasSize(1)
-      comments
-        .first()
-        .text.assert
-        .isEqualTo("Imported comment")
 
       key.assert.isNotNull()
       key.keyMeta!!

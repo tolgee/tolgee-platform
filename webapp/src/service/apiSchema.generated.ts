@@ -3738,8 +3738,7 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used"
-        | "key_comment_too_long";
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4131,13 +4130,6 @@ export interface components {
       relatedKeysInOrder?: components["schemas"]["RelatedKeyDto"][][];
     };
     ImportKeysItemDto: {
-      /**
-       * @description Comments to attach to the key
-       * @example [
-       *   "Shown in the homepage hero section"
-       * ]
-       */
-      comments?: string[];
       /**
        * @description Arbitrary structured metadata (custom values) stored on the key
        * @example {
@@ -7993,8 +7985,7 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used"
-        | "key_comment_too_long";
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

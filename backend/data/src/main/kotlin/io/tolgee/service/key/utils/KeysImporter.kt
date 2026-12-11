@@ -8,10 +8,8 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.convertToPluralIfAnyIsPlural
 import io.tolgee.model.Project
 import io.tolgee.model.key.Key
-import io.tolgee.model.key.KeyComment
 import io.tolgee.model.key.KeyMeta
 import io.tolgee.model.key.Namespace
-import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.branching.BranchService
 import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.key.KeyService
@@ -40,8 +38,6 @@ class KeysImporter(
   private val branchService: BranchService = applicationContext.getBean(BranchService::class.java)
   private val keyCustomValuesValidator: KeyCustomValuesValidator =
     applicationContext.getBean(KeyCustomValuesValidator::class.java)
-  private val authenticationFacade: AuthenticationFacade =
-    applicationContext.getBean(AuthenticationFacade::class.java)
 
   fun import(): List<Key> {
     val languageTags = keys.flatMap { it.translations.keys }.toSet()
@@ -63,7 +59,6 @@ class KeysImporter(
     val toTag = mutableMapOf<Key, List<String>>()
     val keyMetasToSave = mutableListOf<KeyMeta>()
     val updatedTranslationIds = mutableListOf<Long>()
-    val commentsToSave = mutableListOf<KeyComment>()
 
     keys.forEach { keyDto ->
       val safeNamespace = getSafeNamespace(keyDto.namespace)
@@ -105,16 +100,12 @@ class KeysImporter(
         if (tags.isNotEmpty()) {
           toTag[key] = tags
         }
-        buildKeyMeta(key, keyDto)?.let { keyMeta ->
-          keyMetasToSave.add(keyMeta)
-          commentsToSave.addAll(keyMeta.comments)
-        }
+        buildKeyMeta(key, keyDto)?.let { keyMetasToSave.add(it) }
       }
     }
 
     tagService.tagKeys(toTag)
     keyMetaService.saveAll(keyMetasToSave)
-    keyMetaService.saveAllComments(commentsToSave)
     return created
   }
 
@@ -137,8 +128,7 @@ class KeysImporter(
     val hasMeta =
       keyDto.description != null ||
         keyDto.custom != null ||
-        !keyDto.usageContext.isNullOrEmpty() ||
-        !keyDto.comments.isNullOrEmpty()
+        !keyDto.usageContext.isNullOrEmpty()
     if (!hasMeta) return null
 
     val keyMeta = key.keyMeta ?: KeyMeta(key = key)
@@ -148,13 +138,6 @@ class KeysImporter(
     keyDto.custom?.let {
       keyCustomValuesValidator.validate(it)
       keyMeta.custom = it.toMutableMap()
-    }
-    val author = authenticationFacade.authenticatedUserEntity
-    keyDto.comments?.filter { it.isNotBlank() }?.forEach { commentText ->
-      if (commentText.length > KeyComment.TEXT_MAX_LENGTH) {
-        throw BadRequestException(Message.KEY_COMMENT_TOO_LONG, listOf(KeyComment.TEXT_MAX_LENGTH))
-      }
-      keyMeta.addComment(author) { text = commentText }
     }
     return keyMeta
   }

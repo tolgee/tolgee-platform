@@ -140,7 +140,7 @@ class KeyMcpTools(
         "as you can in this call: " +
         "auto-translation (if configured) runs right after creation and won't be redone if you add context later. " +
         "Keys that already exist are skipped and listed in skippedExistingKeys: their translations, tags, " +
-        "description, usage context, custom metadata and comments are not updated, " +
+        "description, usage context and custom metadata are not updated, " +
         "but any screenshots passed for them are still attached. " +
         "Use update_key and set_translation to modify existing keys. " +
         "To attach screenshots, first obtain an uploadedImageId via get_image_upload_url (recommended) " +
@@ -158,7 +158,6 @@ class KeyMcpTools(
               "what the text is for in each. The AI translator reads it; human translators usually cannot read the code.",
           )
           objectField("custom", "Optional: arbitrary structured metadata stored on the key")
-          stringArray("comments", "Optional: comments to attach to the key")
           screenshotsField(
             "Optional: screenshots to associate (get an uploadedImageId via get_image_upload_url first)",
           )
@@ -191,7 +190,6 @@ class KeyMcpTools(
               tags = k.getStringList("tags"),
               description = k.getString("description"),
               custom = k.getObjectMap("custom"),
-              comments = k.getStringList("comments"),
               screenshots = k.getList("screenshots")?.let(::parseScreenshotDtos),
               usageContext = k.getList("usageContext")?.let(::parseUsageContext),
             )
@@ -222,8 +220,8 @@ class KeyMcpTools(
       "get_key",
       "Get key",
       McpToolEffect.READ_ONLY,
-      "Get a translation key's metadata by its name: namespace, description, usage context, tags, code " +
-        "references, comments, custom metadata, plural settings and character limit. " +
+      "Get a translation key's metadata by its name: namespace, description, usage context, tags, " +
+        "custom metadata, plural settings and character limit. " +
         "To get the key's translations, use get_translations; for screenshots, get_key_screenshots.",
       toolSchema {
         projectId()
@@ -256,11 +254,6 @@ class KeyMcpTools(
                     ?.tags
                     ?.map { it.name }
                     ?.sorted()
-                    .orEmpty(),
-                "comments" to
-                  key.keyMeta
-                    ?.comments
-                    ?.map { it.text }
                     .orEmpty(),
                 "custom" to key.keyMeta?.custom,
                 "isPlural" to key.isPlural,

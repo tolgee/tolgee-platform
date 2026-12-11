@@ -45,11 +45,6 @@ class ImportKeysItemDto(
   )
   val custom: Map<String, Any?>? = null,
   @Schema(
-    description = "Comments to attach to the key",
-    example = "[\"Shown in the homepage hero section\"]",
-  )
-  val comments: List<String>? = null,
-  @Schema(
     description =
       "Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. " +
         "Unlike the other fields, screenshots are attached even when the key already exists.",

@@ -361,7 +361,6 @@ enum class Message : MessageInterface {
   PASSKEY_NOT_FOUND,
   TOO_MANY_PASSKEYS,
   OTP_CODE_ALREADY_USED,
-  KEY_COMMENT_TOO_LONG,
   ;
 
   override val code: String
