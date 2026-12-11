@@ -61,6 +61,10 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "list_suggestions",
       "accept_suggestion",
       "decline_suggestion",
+      "get_project_description",
+      "set_project_description",
+      "list_language_descriptions",
+      "set_language_description",
     )
 
   @BeforeEach
