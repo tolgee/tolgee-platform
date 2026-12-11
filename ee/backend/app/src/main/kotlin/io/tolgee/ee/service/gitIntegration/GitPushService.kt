@@ -127,8 +127,12 @@ class GitPushService(
         val waited = mapping.pendingSince != null
         mapping.switchTo(method)
         when (method) {
-          GitPushMethod.PULL_REQUEST -> planPullRequest(mapping, waited)
+          GitPushMethod.PULL_REQUEST, GitPushMethod.PULL_REQUEST_AUTO_MERGE -> planPullRequest(mapping, waited)
           GitPushMethod.COMMIT -> schedulingService.planFirstCommit(mapping)
+        }
+        // An open pull request that may be merged by Tolgee from now on is looked at right away.
+        if (method == GitPushMethod.PULL_REQUEST_AUTO_MERGE && mapping.pullRequestState?.isOpen == true) {
+          mapping.nextCheckAt = currentDateProvider.date
         }
         branchMappingRepository.save(mapping)
       }
@@ -523,6 +527,8 @@ class GitPushService(
       if (mapping.pullRequestState != GitPullRequestState.MERGED) mapping.pullRequestState = null
     }
     mapping.lastPushedAt = pushedAt
+    // A push starts the checks again, so what blocked the merge before is not known any more.
+    mapping.mergeBlocker = null
     mapping.clearFailure()
     val changedDuringPush = mapping.lastChangeAt?.takeIf { it.time != job.lastChangeAt?.time }
     mapping.pendingSince = changedDuringPush

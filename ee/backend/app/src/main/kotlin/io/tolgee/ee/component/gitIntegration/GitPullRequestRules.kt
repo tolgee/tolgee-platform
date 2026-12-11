@@ -1,5 +1,6 @@
 package io.tolgee.ee.component.gitIntegration
 
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import java.util.Date
 
@@ -35,6 +36,8 @@ sealed class GitPullRequestDecision {
      * has to be rebuilt on the new tip even when its files come out the same, or it would conflict.
      */
     val targetChanged: Boolean,
+    /** Set for an auto-merge pull request that was looked at and not merged. */
+    val mergeBlocker: GitMergeBlocker? = null,
   ) : GitPullRequestDecision()
 }
 
