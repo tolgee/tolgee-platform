@@ -19,6 +19,8 @@ package io.tolgee.security.authentication
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.UserAccountDto
+import io.tolgee.dtos.cacheable.isAdmin
+import io.tolgee.dtos.cacheable.isSupporterOrAdmin
 import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.model.apps.App
@@ -100,7 +102,23 @@ class AppTokenAuthenticator(
       userAccount = user,
       isInstallContext = false,
       isReadOnly = claims.isReadOnly,
+      actingAsUserAccount = resolveImpersonationActor(claims),
     )
+  }
+
+  private fun resolveImpersonationActor(claims: AppTokenClaims): UserAccountDto? {
+    val actorId = claims.actingAsUserId ?: return null
+    val actor =
+      userAccountService.findDto(actorId)
+        ?: throw AuthenticationException(Message.USER_NOT_FOUND)
+
+    val canImpersonate = actor.isAdmin() || (claims.isReadOnly && actor.isSupporterOrAdmin())
+    if (!canImpersonate) {
+      // actor got demoted and is no longer admin/supporter; impersonation not allowed
+      throw AuthenticationException(Message.INVALID_JWT_TOKEN)
+    }
+
+    return actor
   }
 
   private fun installContextAuth(

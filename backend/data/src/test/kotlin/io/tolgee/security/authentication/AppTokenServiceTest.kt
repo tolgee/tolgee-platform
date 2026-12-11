@@ -50,6 +50,30 @@ class AppTokenServiceTest {
   }
 
   @Test
+  fun `carries the impersonating actor of the minting session`() {
+    val token =
+      appTokenService.mintUserContextToken(
+        installId = INSTALL_ID,
+        userId = USER_ID,
+        isReadOnly = false,
+        actingAsUserAccountId = ACTOR_ID,
+      )
+    appTokenService
+      .validateToken(token)
+      .actingAsUserId.assert
+      .isEqualTo(ACTOR_ID)
+  }
+
+  @Test
+  fun `a token minted without impersonation carries no actor`() {
+    val token = mintUserToken(isReadOnly = false)
+    appTokenService
+      .validateToken(token)
+      .actingAsUserId.assert
+      .isNull()
+  }
+
+  @Test
   fun `an install-context token is read-write`() {
     val token = appTokenService.mintInstallContextToken(INSTALL_ID)
     val claims = appTokenService.validateToken(token)
@@ -173,5 +197,6 @@ class AppTokenServiceTest {
     private const val INSTALL_ID = 42L
     private const val APP_ID = 99L
     private const val USER_ID = 1337L
+    private const val ACTOR_ID = 7331L
   }
 }

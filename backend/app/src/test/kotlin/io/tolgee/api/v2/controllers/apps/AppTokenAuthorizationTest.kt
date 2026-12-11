@@ -11,6 +11,7 @@ import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.security.authentication.AppTokenAuthenticator
 import io.tolgee.security.authentication.AppTokenService
 import io.tolgee.service.apps.AppManifestHttpClient
 import io.tolgee.service.apps.AppsTestFixtures
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
@@ -46,13 +48,23 @@ class AppTokenAuthorizationTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var appLifecycleHttpClient: AppLifecycleHttpClient
 
+  @Autowired
+  lateinit var appTokenAuthenticator: AppTokenAuthenticator
+
   lateinit var testData: AppsTestData
+  lateinit var admin: UserAccount
   var installId: Long = 0
   lateinit var installToken: String
 
   @BeforeEach
   fun setup() {
     testData = AppsTestData()
+    admin =
+      testData.root
+        .addUserAccount {
+          username = "apps-test-admin@test.com"
+          role = UserAccount.Role.ADMIN
+        }.self
     testDataService.saveTestData(testData.root)
     userAccount = testData.user
     AppsTestFixtures.mockManifest(appManifestHttpClient, MANIFEST)
@@ -337,6 +349,45 @@ class AppTokenAuthorizationTest : AuthorizedControllerTest() {
       .validateToken(token)
       .isReadOnly.assert
       .isEqualTo(false)
+  }
+
+  @Test
+  fun `a user-context token minted under impersonation carries and restores the acting admin`() {
+    val impersonationJwt =
+      jwtService.emitToken(testData.user.id, actingAsUserAccountId = admin.id, isSuper = true)
+    val response =
+      perform(
+        post("/v2/organizations/${testData.organization.id}/apps/$installId/token")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer $impersonationJwt"),
+      ).andIsOk.andReturn().response.contentAsString
+    val token = objectMapper.readTree(response).get("token").asText()
+
+    appTokenService
+      .validateToken(token)
+      .actingAsUserId.assert
+      .isEqualTo(admin.id)
+
+    val auth = appTokenAuthenticator.authenticate(MockHttpServletRequest(), token)
+    auth!!.actingAsUserAccount!!.id.assert.isEqualTo(admin.id)
+    auth.principal.id.assert.isEqualTo(testData.user.id)
+  }
+
+  @Test
+  fun `a user-context token minted without impersonation restores no acting user`() {
+    val response =
+      performAuthPost("/v2/organizations/${testData.organization.id}/apps/$installId/token", null)
+        .andIsOk
+        .andReturn()
+        .response.contentAsString
+    val token = objectMapper.readTree(response).get("token").asText()
+
+    appTokenService
+      .validateToken(token)
+      .actingAsUserId.assert
+      .isNull()
+
+    val auth = appTokenAuthenticator.authenticate(MockHttpServletRequest(), token)
+    auth!!.actingAsUserAccount.assert.isNull()
   }
 
   private fun asApp(builder: MockHttpServletRequestBuilder): ResultActions = asToken(installToken, builder)

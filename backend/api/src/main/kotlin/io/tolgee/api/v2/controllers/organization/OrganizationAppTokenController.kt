@@ -50,6 +50,7 @@ class OrganizationAppTokenController(
         installId = installId,
         userId = authenticationFacade.authenticatedUser.id,
         isReadOnly = authenticationFacade.isReadOnly,
+        actingAsUserAccountId = authenticationFacade.actingUser?.id,
       )
     return AppTokenModel(token = token)
   }

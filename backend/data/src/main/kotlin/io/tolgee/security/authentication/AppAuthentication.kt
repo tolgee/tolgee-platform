@@ -12,11 +12,12 @@ class AppAuthentication(
   val isInstallContext: Boolean,
   isReadOnly: Boolean,
   val actsForUserId: Long? = null,
+  actingAsUserAccount: UserAccountDto? = null,
 ) : TolgeeAuthentication(
     credentials = credentials,
     deviceId = null,
     userAccount = userAccount,
-    actingAsUserAccount = null,
+    actingAsUserAccount = actingAsUserAccount,
     isReadOnly = isReadOnly,
     isSuperToken = false,
   ) {
