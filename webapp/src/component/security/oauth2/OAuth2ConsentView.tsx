@@ -20,7 +20,7 @@ import {
 } from 'tg.component/security/oauth2/consentProjectChoice';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
-import { ConsentLocalAppNotice } from 'tg.component/security/oauth2/ConsentLocalAppNotice';
+import { ConsentDestinationNotice } from 'tg.component/security/oauth2/ConsentDestinationNotice';
 import { ConsentUnverifiedClient } from 'tg.component/security/oauth2/ConsentUnverifiedClient';
 
 const StyledButtons = styled(Box)`
@@ -142,6 +142,12 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   }
 
   const unverified = info.verified === false;
+  const destination = (
+    <ConsentDestinationNotice
+      redirectsToLocalApp={info.redirectsToLocalApp}
+      redirectHost={info.redirectHost}
+    />
+  );
 
   return (
     <DashboardPage hideQuickStart>
@@ -167,11 +173,11 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
               <ConsentUnverifiedClient
                 appName={info.appName}
                 clientOrigin={info.clientOrigin}
-              />
+              >
+                {destination}
+              </ConsentUnverifiedClient>
             )}
-            {!unverified && info.redirectsToLocalApp && (
-              <ConsentLocalAppNotice />
-            )}
+            {!unverified && destination}
             {isRequestedProjectInaccessible(info) && (
               <Alert
                 severity="warning"

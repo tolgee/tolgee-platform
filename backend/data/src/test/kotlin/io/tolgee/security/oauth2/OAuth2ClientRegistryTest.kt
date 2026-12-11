@@ -30,6 +30,15 @@ class OAuth2ClientRegistryTest {
   }
 
   @Test
+  fun `the consent screen names the site a redirect leaves for, and no site for a local one`() {
+    OAuth2Client.redirectHost("https://Claude.AI/api/mcp/auth_callback").assert.isEqualTo("claude.ai")
+    OAuth2Client.redirectHost("https://127.0.0.1.evil.example/callback").assert.isEqualTo("127.0.0.1.evil.example")
+    OAuth2Client.redirectHost("http://127.0.0.1:53211/callback").assert.isNull()
+    OAuth2Client.redirectHost("http://localhost/callback").assert.isNull()
+    OAuth2Client.redirectHost("not a uri").assert.isNull()
+  }
+
+  @Test
   fun `two redirect spellings share an equivalence key exactly when they accept the same presented URIs`() {
     // The consented-terms hash projects registered redirects through redirectEquivalenceKey, so if the key and the
     // matcher ever disagree the hash either mass-revokes on a neutral edit or misses one that moved the goalposts.

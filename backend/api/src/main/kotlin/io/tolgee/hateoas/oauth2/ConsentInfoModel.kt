@@ -10,5 +10,7 @@ data class ConsentInfoModel(
   val verified: Boolean,
   // The code goes to a port on the user's machine, which no client_id can prove the ownership of.
   val redirectsToLocalApp: Boolean,
+  // The site an outside app's code goes to; null for a local app and for the clients Tolgee ships.
+  val redirectHost: String?,
   val clientOrigin: String?,
 )

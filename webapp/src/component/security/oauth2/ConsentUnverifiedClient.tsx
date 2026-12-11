@@ -19,6 +19,7 @@ const StyledOrigin = styled('div')`
 type Props = {
   appName: string;
   clientOrigin?: string;
+  children?: React.ReactNode;
 };
 
 /**
@@ -28,6 +29,7 @@ type Props = {
 export const ConsentUnverifiedClient: React.FC<Props> = ({
   appName,
   clientOrigin,
+  children,
 }) => {
   return (
     <Box data-cy="oauth2-consent-unverified" sx={{ mb: 2 }}>
@@ -37,7 +39,8 @@ export const ConsentUnverifiedClient: React.FC<Props> = ({
           defaultValue="Tolgee hasn't verified this app. Only continue if you opened this request from an app you trust."
         />
       </Alert>
-      <Box sx={{ mt: 2 }}>
+      <Box sx={{ mt: 2 }}>{children}</Box>
+      <Box>
         {clientOrigin && (
           <StyledOrigin data-cy="oauth2-consent-origin">
             {clientOrigin}

@@ -120,6 +120,7 @@ class OAuth2FlowController(
       requestedProjectId = requestedProjectId,
       verified = client.verified,
       redirectsToLocalApp = OAuth2Client.redirectsToLocalApp(grant.redirectUri),
+      redirectHost = cimd?.let { OAuth2Client.redirectHost(grant.redirectUri) },
       clientOrigin = cimd?.clientOrigin,
     )
   }

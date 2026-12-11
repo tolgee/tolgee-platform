@@ -156,17 +156,21 @@ describe('OAuth2 consent', () => {
       'be.visible'
     );
     cy.gcy('oauth2-consent-local-app').should('be.visible');
+    cy.gcy('oauth2-consent-destination-site').should('not.exist');
     // The CLI is one of ours, so it is not presented as an app nobody vetted.
     cy.gcy('oauth2-consent-unverified').should('not.exist');
   });
 
-  it('does not claim a local application when the code goes to a site', () => {
+  it('asks whether the user started the sign-in, with no destination, for the extension going to a site', () => {
     cy.visit(authorizeUrl('translations.view', CLIENT_ID, SITE_REDIRECT_URI));
 
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
+    cy.gcy('oauth2-consent-destination').should('be.visible');
+    cy.gcy('oauth2-consent-destination-site').should('not.exist');
     cy.gcy('oauth2-consent-local-app').should('not.exist');
+    cy.gcy('oauth2-consent-unverified').should('not.exist');
   });
 
   it('renders the unverified-app treatment for a CIMD client', () => {
@@ -190,9 +194,14 @@ describe('OAuth2 consent', () => {
       new URL(cimdBaseUrl).origin
     );
     cy.gcy('oauth2-consent-unverified').find('img').should('not.exist');
+    // The fixture's own callback is a loopback address, so the destination is this computer, not a site.
+    cy.gcy('oauth2-consent-unverified')
+      .findDcy('oauth2-consent-local-app')
+      .should('be.visible');
+    cy.gcy('oauth2-consent-destination-site').should('not.exist');
   });
 
-  it('says an unverified app is unverified and nothing more, even when it is local', () => {
+  it('keeps the unverified warning and says the code stays on this computer for a local unverified app', () => {
     cy.visit(
       authorizeUrl(
         'translations.view',
@@ -205,8 +214,7 @@ describe('OAuth2 consent', () => {
       'be.visible'
     );
     cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    // Both banners ask the same question, and the stronger one is the one that stays.
-    cy.gcy('oauth2-consent-local-app').should('not.exist');
+    cy.gcy('oauth2-consent-local-app').should('be.visible');
   });
 
   it('forwards the resource indicator into the authorize call', () => {

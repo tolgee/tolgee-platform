@@ -2726,6 +2726,7 @@ export interface components {
       appName: string;
       clientOrigin?: string;
       project?: components["schemas"]["OAuth2ProjectModel"];
+      redirectHost?: string;
       redirectsToLocalApp: boolean;
       /** Format: int64 */
       requestedProjectId?: number;

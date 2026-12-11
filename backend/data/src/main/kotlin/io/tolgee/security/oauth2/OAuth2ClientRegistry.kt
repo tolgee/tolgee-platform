@@ -142,6 +142,10 @@ data class OAuth2Client(
     /** Whether the code goes to something listening on the user's own machine rather than to a website. */
     fun redirectsToLocalApp(redirectUri: String): Boolean = isLoopbackHost(UrlOrigins.parse(redirectUri)?.host)
 
+    /** The site the code is sent to, for the consent screen; null when it stays on the user's machine. */
+    fun redirectHost(redirectUri: String): String? =
+      UrlOrigins.parse(redirectUri)?.lowercaseHost?.takeUnless { isLoopbackHost(it) }
+
     /**
      * The spelling two registered redirects share exactly when [allowsRedirectUri] accepts the same presented URIs
      * for both. A loopback entry's port only matters when that entry also carries a query: [matchesLoopback] ignores
