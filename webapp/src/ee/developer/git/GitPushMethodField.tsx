@@ -50,7 +50,7 @@ export const GitPushMethodField = ({
     ),
     COMMIT: t(
       'git_push_method_commit_hint',
-      'No {provider, select, GITLAB {merge request} other {pull request}}. The first push needs confirmation.',
+      'No {provider, select, GITLAB {merge request} other {pull request}}. Changes are committed straight to the branch.',
       { provider }
     ),
   };
@@ -142,7 +142,7 @@ export function confirmPushMethod(
     message: (
       <T
         keyName="git_switch_to_commits_dialog_message"
-        defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is open. It will be closed, and the first commit waits for your confirmation."
+        defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is open. It will be closed, and changes are committed straight to the branch."
         params={{
           provider,
           number: String(branch.pullRequestNumber),

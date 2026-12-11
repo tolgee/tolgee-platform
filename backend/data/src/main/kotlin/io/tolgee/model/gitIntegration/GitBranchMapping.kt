@@ -37,10 +37,6 @@ class GitBranchMapping(
   @ColumnDefault("'PULL_REQUEST'")
   var pushMethod: GitPushMethod = GitPushMethod.PULL_REQUEST
 
-  /** A branch that is committed to waits for a person before its first commit, and is not pushed by itself until then. */
-  @ColumnDefault("false")
-  var awaitsFirstCommit: Boolean = false
-
   var lastPushedAt: Date? = null
 
   var pullRequestNumber: Int? = null
@@ -99,10 +95,9 @@ class GitBranchMapping(
     this.nextCheckAt = nextCheckAt
   }
 
-  /** A branch that is committed to from now on has no pull request, and its first commit waits for a person. */
+  /** A branch that is committed to from now on has no pull request. */
   fun switchTo(method: GitPushMethod) {
     pushMethod = method
-    awaitsFirstCommit = method == GitPushMethod.COMMIT
     pullRequestNumber = null
     pullRequestUrl = null
     pullRequestState = null
