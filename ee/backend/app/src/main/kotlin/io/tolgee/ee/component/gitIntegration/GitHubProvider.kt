@@ -2,6 +2,7 @@ package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
@@ -193,6 +194,74 @@ class GitHubProvider(
     number: Int,
   ) {
     call { http.json(HttpMethod.PATCH, repoUri(repo, "/pulls/$number"), token(repo), mapOf("state" to "closed")) }
+  }
+
+  /**
+   * GitHub's `mergeable_state` says whether the pull request can be merged. For the two states
+   * that only say "not yet", the checks and the reviews are asked for the reason.
+   */
+  override fun findMergeBlocker(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): GitMergeBlocker? {
+    val pullRequest = call { http.json(HttpMethod.GET, repoUri(repo, "/pulls/$number"), token(repo)) }
+    return when (pullRequest.get("mergeable_state")?.asString()) {
+      "clean", "has_hooks" -> null
+      "dirty" -> GitMergeBlocker.CONFLICT
+      "behind" -> GitMergeBlocker.BEHIND
+      "unstable", "blocked" -> reasonOf(repo, number)
+      // GitHub works the state out after it is asked, so "unknown" is an answer that comes later.
+      "unknown", null -> GitMergeBlocker.CHECKS_RUNNING
+      else -> GitMergeBlocker.OTHER
+    }
+  }
+
+  private fun reasonOf(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): GitMergeBlocker {
+    val variables =
+      mapOf(
+        "owner" to repo.fullName.substringBefore('/'),
+        "name" to repo.fullName.substringAfter('/'),
+        "number" to number,
+      )
+    val pullRequest = graphQl(repo, MERGE_QUERY, variables).get("data")?.get("repository")?.get("pullRequest")
+    val checks =
+      pullRequest
+        ?.get("commits")
+        ?.get("nodes")
+        ?.firstOrNull()
+        ?.get("commit")
+        ?.get("statusCheckRollup")
+        ?.get("state")
+        ?.asString()
+    val review = pullRequest?.get("reviewDecision")?.takeUnless { it.isNull }?.asString()
+    return when {
+      checks in CHECKS_RUNNING -> GitMergeBlocker.CHECKS_RUNNING
+      checks in CHECKS_FAILED -> GitMergeBlocker.CHECKS_FAILED
+      review in REVIEW_MISSING -> GitMergeBlocker.NEEDS_APPROVAL
+      else -> GitMergeBlocker.OTHER
+    }
+  }
+
+  /** A repository allows only some ways to merge, and says so only when one it refuses is tried. */
+  override fun mergePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    headSha: String,
+  ) {
+    MERGE_METHODS.forEach { method ->
+      try {
+        val body = mapOf("merge_method" to method, "sha" to headSha)
+        http.json(HttpMethod.PUT, repoUri(repo, "/pulls/$number/merge"), token(repo), body)
+        return
+      } catch (e: GitHubHttpException) {
+        val isRefusedMethod =
+          e.status == HttpStatus.METHOD_NOT_ALLOWED.value() && e.gitHubMessage?.contains(METHOD_REFUSED) == true
+        if (!isRefusedMethod || method == MERGE_METHODS.last()) throw e.toProviderException()
+      }
+    }
   }
 
   override fun getPullRequestStatus(
@@ -494,6 +563,24 @@ class GitHubProvider(
     private val MOVE_BRANCH_MUTATION =
       $$"""
       mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }
+      """.trimIndent()
+
+    /** One commit is merged, so squashing changes nothing but the kind of commit. It keeps the history in a line. */
+    private val MERGE_METHODS = listOf("squash", "merge", "rebase")
+    private const val METHOD_REFUSED = "not allowed on this repository"
+    private val CHECKS_RUNNING = setOf("PENDING", "EXPECTED")
+    private val CHECKS_FAILED = setOf("FAILURE", "ERROR")
+    private val REVIEW_MISSING = setOf("REVIEW_REQUIRED", "CHANGES_REQUESTED")
+    private val MERGE_QUERY =
+      $$"""
+      query($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            reviewDecision
+            commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+          }
+        }
+      }
       """.trimIndent()
     private val STATUS_QUERY =
       $$"""

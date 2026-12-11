@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
@@ -262,6 +263,43 @@ class GitLabProvider(
     call { http.json(HttpMethod.PUT, projectUri(repo, "/merge_requests/$number"), token(repo), change) }
   }
 
+  /**
+   * GitLab says a merge request can be merged while its pipeline still runs, when the project does
+   * not ask for a passing pipeline. So the pipeline is looked at first.
+   */
+  override fun findMergeBlocker(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): GitMergeBlocker? {
+    val mergeRequest = get(repo, "/merge_requests/$number")
+    if (mergeRequest.get("draft")?.asBoolean() == true) return GitMergeBlocker.OTHER
+    val pipeline =
+      mergeRequest
+        .get("head_pipeline")
+        ?.takeUnless { it.isNull }
+        ?.get("status")
+        ?.asString()
+    if (pipeline in PIPELINE_RUNNING) return GitMergeBlocker.CHECKS_RUNNING
+    if (pipeline in PIPELINE_FAILED) return GitMergeBlocker.CHECKS_FAILED
+    // A GitLab older than 15.6 has only the plain status.
+    val detailed = mergeRequest.get("detailed_merge_status").textOrNull()
+    if (detailed == null) {
+      return GitMergeBlocker.OTHER.takeIf { mergeRequest.get("merge_status")?.asString() != "can_be_merged" }
+    }
+    if (detailed == "mergeable") return null
+    return MERGE_BLOCKERS[detailed] ?: GitMergeBlocker.OTHER
+  }
+
+  override fun mergePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    headSha: String,
+  ) {
+    call {
+      http.json(HttpMethod.PUT, projectUri(repo, "/merge_requests/$number/merge"), token(repo), mapOf("sha" to headSha))
+    }
+  }
+
   override fun getPullRequestStatus(
     repo: GitRepositoryRef,
     number: Int,
@@ -482,6 +520,21 @@ class GitLabProvider(
     /** GitLab may cut a long list of changed files and does not say so. */
     private const val COMPARE_FILE_LIMIT = 1000
 
+    private val PIPELINE_RUNNING =
+      setOf("created", "waiting_for_resource", "preparing", "pending", "running", "scheduled")
+    private val PIPELINE_FAILED = setOf("failed", "canceled")
+    private val MERGE_BLOCKERS =
+      mapOf(
+        "checking" to GitMergeBlocker.CHECKS_RUNNING,
+        "unchecked" to GitMergeBlocker.CHECKS_RUNNING,
+        "preparing" to GitMergeBlocker.CHECKS_RUNNING,
+        "approvals_syncing" to GitMergeBlocker.CHECKS_RUNNING,
+        "ci_still_running" to GitMergeBlocker.CHECKS_RUNNING,
+        "ci_must_pass" to GitMergeBlocker.CHECKS_FAILED,
+        "not_approved" to GitMergeBlocker.NEEDS_APPROVAL,
+        "conflict" to GitMergeBlocker.CONFLICT,
+        "need_rebase" to GitMergeBlocker.BEHIND,
+      )
     private val STATES =
       mapOf(
         "opened" to GitPullRequestStatus.State.OPEN,
