@@ -55,6 +55,7 @@ class GitRepositoryConnectionModelAssembler(
       pullRequestChanges = entity.pullRequestChanges,
       pullRequestState = entity.pullRequestState,
       pullRequestMergedAt = entity.pullRequestMergedAt?.time,
+      mergeBlocker = entity.mergeBlocker.takeIf { entity.pullRequestState?.isOpen == true },
       lastError = entity.lastError,
       lastErrorDetail = entity.lastErrorDetail,
       nextPushAt = entity.nextPushAt?.time,

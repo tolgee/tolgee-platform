@@ -14,6 +14,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.util.Logging
@@ -40,7 +41,8 @@ class GitPullRequestTracker(
   fun checkLocked(branchMappingId: Long) {
     val check = load(branchMappingId) ?: return
     try {
-      store(branchMappingId, decide(check.repo, check.number, check.headBranch, check.gitBranch, check.facts))
+      val decision = decide(check.repo, check.number, check.headBranch, check.gitBranch, check.facts)
+      store(branchMappingId, mergedWhenReady(check, decision))
     } catch (e: GitProviderException) {
       storeNextCheck(branchMappingId)
     } catch (e: Exception) {
@@ -65,6 +67,24 @@ class GitPullRequestTracker(
       parentsOf = { sha -> gitProvider.getCommit(repo, sha).parentShas },
       compare = { from, to -> gitProvider.compare(repo, from, to) },
     )
+  }
+
+  /**
+   * An auto-merge pull request is merged as soon as the provider lets it. One a person committed
+   * to is left alone, like every other update of it. After the merge it is read again, so it ends
+   * the way a pull request does that a person merged.
+   */
+  private fun mergedWhenReady(
+    check: Check,
+    decision: GitPullRequestDecision,
+  ): GitPullRequestDecision {
+    if (!check.autoMerge || decision !is GitPullRequestDecision.Open) return decision
+    val headSha = decision.pushedCommitSha
+    if (decision.state == GitPullRequestState.PAUSED || headSha == null) return decision
+    val blocker = gitProvider.findMergeBlocker(check.repo, check.number)
+    if (blocker != null) return decision.copy(mergeBlocker = blocker)
+    gitProvider.mergePullRequest(check.repo, check.number, headSha)
+    return decide(check.repo, check.number, check.headBranch, check.gitBranch, check.facts)
   }
 
   /**
@@ -132,6 +152,7 @@ class GitPullRequestTracker(
         number = number,
         headBranch = GitPushService.pushBranchName(mapping),
         gitBranch = mapping.gitBranch,
+        autoMerge = mapping.pushMethod == GitPushMethod.PULL_REQUEST_AUTO_MERGE,
         facts =
           GitPullRequestFacts(
             pushedCommitSha = mapping.pushedCommitSha,
@@ -162,6 +183,7 @@ class GitPullRequestTracker(
       val mapping = findLockedOpen(branchMappingId) ?: return@executeInNewTransaction
       val previous = mapping.pullRequestState
       mapping.storeOpenPullRequest(decision.state, decision.pushedCommitSha, decision.checkedTargetSha, nextCheckAt())
+      mapping.mergeBlocker = decision.mergeBlocker
       if (hasSomethingToPlan(mapping, previous, decision)) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
     }
@@ -241,6 +263,7 @@ class GitPullRequestTracker(
     val number: Int,
     val headBranch: String,
     val gitBranch: String,
+    val autoMerge: Boolean,
     val facts: GitPullRequestFacts,
   )
 
