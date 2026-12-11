@@ -51,16 +51,24 @@ export const CommentNotificationItem: FunctionComponent<
     >
       <Box data-cy="notifications-comment-item" minWidth={0}>
         <Box>
-          {notification.type === 'COMMENT_MENTION' ? (
+          {notification.type === 'COMMENT_MENTION' && (
             <T
               keyName="notifications-comment-mention"
               defaultValue="<b>{name}</b> mentioned you in a comment"
               params={params}
             />
-          ) : (
+          )}
+          {notification.type === 'COMMENT_REPLY' && (
             <T
               keyName="notifications-comment-reply"
               defaultValue="<b>{name}</b> replied in a comment thread"
+              params={params}
+            />
+          )}
+          {notification.type === 'COMMENT_ADDED' && (
+            <T
+              keyName="notifications-comment-added"
+              defaultValue="<b>{name}</b> added a comment"
               params={params}
             />
           )}

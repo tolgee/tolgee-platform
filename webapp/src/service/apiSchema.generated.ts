@@ -5229,7 +5229,8 @@ export interface components {
         | "TRANSLATIONS_TO_CHECK"
         | "SUGGESTIONS"
         | "COMMENT_MENTION"
-        | "COMMENT_REPLY";
+        | "COMMENT_REPLY"
+        | "COMMENT_ADDED";
       /** Format: int64 */
       updatedAt?: number;
     };
