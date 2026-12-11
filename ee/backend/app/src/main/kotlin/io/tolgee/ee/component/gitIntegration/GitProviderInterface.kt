@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitProvider
 import java.util.Date
 
@@ -134,6 +135,22 @@ interface GitProviderInterface {
     repo: GitRepositoryRef,
     number: Int,
     body: String,
+  )
+
+  /** What keeps the open pull request from being merged now, or null when nothing does. */
+  fun findMergeBlocker(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): GitMergeBlocker?
+
+  /**
+   * Merges the pull request when its branch still points at [headSha]. Throws
+   * [GitProviderException] when the provider refuses.
+   */
+  fun mergePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    headSha: String,
   )
 
   fun closePullRequest(

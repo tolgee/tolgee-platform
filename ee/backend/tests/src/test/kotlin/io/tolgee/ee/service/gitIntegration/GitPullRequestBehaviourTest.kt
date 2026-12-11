@@ -14,7 +14,9 @@ import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
+import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
@@ -852,6 +854,90 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .meta!!
       .assert
       .containsEntry("number", first.pullRequestNumber)
+  }
+
+  @Test
+  fun `an auto-merge pull request is merged at the check, like one a person merged`() {
+    saveTestData { setAutoMerge() }
+    push()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+    mapping().mergeBlocker.assert.isNull()
+    provider
+      .tip(repository, "main")!!
+      .files["i18n/en.json"]
+      .assert
+      .contains("Hello")
+    provider.tip(repository, headBranch).assert.isNull()
+    mergeEntries().assert.hasSize(1)
+  }
+
+  @Test
+  fun `an auto-merge pull request that cannot be merged yet says why and is merged later`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.mergeBlockers[first.pullRequestNumber!!] = GitMergeBlocker.CHECKS_FAILED
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.CHECKS_FAILED)
+
+    provider.mergeBlockers.clear()
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+  }
+
+  @Test
+  fun `an approved auto-merge pull request is merged, and one a person committed to is not`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, headBranch, mapOf("i18n/en.json" to "by a person"))
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    provider.pullRequests
+      .single()
+      .merged.assert
+      .isFalse()
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+    provider.approve(first.pullRequestNumber!!)
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+  }
+
+  @Test
+  fun `a pull request without auto-merge is never merged by the check`() {
+    saveTestData()
+    push()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+  }
+
+  @Test
+  fun `switching to auto-merge keeps the open pull request and looks at it right away`() {
+    saveTestData()
+    val first = push()
+
+    val switched = gitPushService.switchMethod(first.id, GitPushMethod.PULL_REQUEST_AUTO_MERGE)
+
+    switched.pullRequestNumber.assert.isEqualTo(first.pullRequestNumber)
+    switched.pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    switched.nextCheckAt!!
+      .time.assert
+      .isEqualTo(now.time)
+    provider.pullRequests
+      .single()
+      .open.assert
+      .isTrue()
   }
 
   private fun check() = pullRequestTracker.checkLocked(testData.branchMapping.self.id)

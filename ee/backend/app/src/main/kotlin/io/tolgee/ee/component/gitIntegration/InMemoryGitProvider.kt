@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import java.util.Date
 import kotlin.reflect.KMutableProperty0
 
@@ -39,6 +40,9 @@ class InMemoryGitProvider(
   val commits = linkedMapOf<String, Commit>()
   val pullRequests = mutableListOf<PullRequest>()
 
+  /** What keeps a pull request from being merged, by its number. One that is not here can be merged. */
+  val mergeBlockers = mutableMapOf<Int, GitMergeBlocker>()
+
   /** Commits made through [commitFiles], which is what Tolgee uses; seeding does not count. */
   val pushedCommits = mutableListOf<Commit>()
   var failNextCall: Throwable? = null
@@ -71,6 +75,7 @@ class InMemoryGitProvider(
   fun reset() {
     commits.clear()
     pullRequests.clear()
+    mergeBlockers.clear()
     pushedCommits.clear()
     branches.clear()
     protectedBranches.clear()
@@ -327,6 +332,29 @@ class InMemoryGitProvider(
     failIfAsked(repo)
     throwOnce(::failUpdatePullRequestBody)
     pullRequest(number).body = body
+  }
+
+  @Synchronized
+  override fun findMergeBlocker(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): GitMergeBlocker? {
+    failIfAsked(repo)
+    return mergeBlockers[number]
+  }
+
+  @Synchronized
+  override fun mergePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    headSha: String,
+  ) {
+    failIfAsked(repo)
+    val head = branches[key(repo.fullName, pullRequest(number).head)]
+    if (mergeBlockers[number] != null || head != headSha) {
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "Not mergeable")
+    }
+    merge(repo.fullName, number)
   }
 
   @Synchronized
