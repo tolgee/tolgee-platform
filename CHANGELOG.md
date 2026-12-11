@@ -1,3 +1,15 @@
+# [3.257.0](https://github.com/tolgee/tolgee-platform/compare/v3.256.5...v3.257.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* require protected-branch permission in batch jobs, imports, trash and auto-translation ([#4158](https://github.com/tolgee/tolgee-platform/issues/4158)) ([d0e53f9](https://github.com/tolgee/tolgee-platform/commit/d0e53f934d87085b554d4690a12aa6b8548b1c1d))
+
+
+### Features
+
+* keep the passkey prompt open on outside click and bring it back sooner after a skip ([#4182](https://github.com/tolgee/tolgee-platform/issues/4182)) ([9583f5c](https://github.com/tolgee/tolgee-platform/commit/9583f5cd693ff1a5522ccf599cb832b65fe7f6ee))
+
 ## [3.256.5](https://github.com/tolgee/tolgee-platform/compare/v3.256.4...v3.256.5) (2026-12-10)
 
 
