@@ -3,7 +3,6 @@ package io.tolgee.mcp
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
-import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.AuthTokenType
@@ -13,9 +12,10 @@ import io.tolgee.security.authentication.WriteOperation
 import io.tolgee.security.authorization.IsGlobalRoute
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresOneOfFeatures
-import io.tolgee.security.authorization.RequiresOrganizationRole
+import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.security.authorization.UseDefaultPermissions
+import io.tolgee.security.authorization.scopesOrThrow
 import io.tolgee.security.ratelimit.RateLimited
 import org.springframework.core.annotation.AnnotationUtils
 import org.springframework.core.annotation.MergedAnnotations
@@ -38,16 +38,16 @@ data class ToolEndpointSpec(
   val isWriteOperation: Boolean,
   val useDefaultPermissions: Boolean = false,
   val isGlobalRoute: Boolean = false,
-  val requiredOrgRole: OrganizationRoleType? = null,
+  val requiredOrgScopes: Array<Scope>? = null,
   val requiredFeatures: Array<out Feature>? = null,
   val requiredOneOfFeatures: Array<out Feature>? = null,
   val activityType: ActivityType? = null,
   val rateLimitPolicy: RateLimitSpec? = null,
   val allowsOAuthToken: Boolean = allowedTokenType == AuthTokenType.ANY,
 ) {
-  /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgRole]. */
+  /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgScopes]. */
   val isAvailableToOAuth: Boolean
-    get() = allowsOAuthToken && requiredOrgRole == null
+    get() = allowsOAuthToken && requiredOrgScopes == null
 }
 
 fun buildSpec(
@@ -91,7 +91,12 @@ private fun buildSpecFromMethod(
     requiredScopes = AnnotationUtils.getAnnotation(method, RequiresProjectPermissions::class.java)?.scopes,
     useDefaultPermissions = AnnotationUtils.getAnnotation(method, UseDefaultPermissions::class.java) != null,
     isGlobalRoute = AnnotationUtils.getAnnotation(method, IsGlobalRoute::class.java) != null,
-    requiredOrgRole = AnnotationUtils.getAnnotation(method, RequiresOrganizationRole::class.java)?.role,
+    requiredOrgScopes =
+      AnnotationUtils
+        .getAnnotation(
+          method,
+          RequiresOrganizationScopes::class.java,
+        )?.scopesOrThrow("MCP tool $mcpOperation"),
     requiredFeatures = AnnotationUtils.getAnnotation(method, RequiresFeatures::class.java)?.features,
     requiredOneOfFeatures = AnnotationUtils.getAnnotation(method, RequiresOneOfFeatures::class.java)?.features,
     allowedTokenType = allowApiAccess.tokenType,
@@ -116,7 +121,7 @@ private val handledAnnotations =
     RequiresProjectPermissions::class.java,
     UseDefaultPermissions::class.java,
     IsGlobalRoute::class.java,
-    RequiresOrganizationRole::class.java,
+    RequiresOrganizationScopes::class.java,
     RequiresFeatures::class.java,
     RequiresOneOfFeatures::class.java,
     RequestActivity::class.java,

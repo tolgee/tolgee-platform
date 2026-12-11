@@ -37,7 +37,7 @@ interface OrganizationRepository : JpaRepository<Organization, Long> {
         from Organization o 
         join o.basePermission bp
         left join OrganizationRole r on r.user.id = :userId
-          and r.organization = o and (r.type = :roleType or :roleType is null)
+          and r.organization = o and r.type in :roleTypes
         left join o.projects p on p.deletedAt is null
         left join p.permissions perm on perm.user.id = :userId
         where ((perm is not null and (perm.type <> 'NONE' or perm.type is null)) or r is not null)
@@ -48,7 +48,7 @@ interface OrganizationRepository : JpaRepository<Organization, Long> {
       """select count(o)
         from Organization o 
         left join OrganizationRole r on r.user.id = :userId
-          and r.organization = o and (r.type = :roleType or :roleType is null)
+          and r.organization = o and r.type in :roleTypes
         left join o.projects p on p.deletedAt is null
         left join p.permissions perm on perm.user.id = :userId
         where ((perm is not null and (perm.type <> 'NONE' or perm.type is null)) or r is not null)
@@ -59,7 +59,7 @@ interface OrganizationRepository : JpaRepository<Organization, Long> {
   fun findAllPermitted(
     userId: Long?,
     pageable: Pageable,
-    roleType: OrganizationRoleType? = null,
+    roleTypes: Collection<OrganizationRoleType> = OrganizationRoleType.entries,
     search: String? = null,
     exceptOrganizationId: Long? = null,
   ): Page<OrganizationView>

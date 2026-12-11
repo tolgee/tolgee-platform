@@ -61,7 +61,7 @@ class McpRequestContext(
         spec.isWriteOperation,
       )
     }
-    checkOrgRole(spec)
+    checkOrgScopes(spec)
     // 5. ReadOnlyModeInterceptor
     checkReadOnlyMode(spec)
     // 6. FeatureAuthorizationInterceptor
@@ -130,16 +130,16 @@ class McpRequestContext(
     }
   }
 
-  /** Mirrors [OrganizationAuthorizationInterceptor.preHandleInternal], reuses [OrganizationRoleService.isUserOfRole] */
-  private fun checkOrgRole(spec: ToolEndpointSpec) {
-    val requiredRole = spec.requiredOrgRole ?: return
+  /** Mirrors [OrganizationAuthorizationInterceptor.preHandleInternal], reuses [OrganizationRoleService.getOrganizationScopes] */
+  private fun checkOrgScopes(spec: ToolEndpointSpec) {
+    val requiredScopes = spec.requiredOrgScopes?.toSet() ?: return
     if (authenticationFacade.isOAuthTokenAuth) {
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     }
     val orgId = organizationHolder.organizationOrNull?.id ?: return
     val userId = authenticationFacade.authenticatedUser.id
 
-    if (!organizationRoleService.isUserOfRole(userId, orgId, requiredRole)) {
+    if (!organizationRoleService.getOrganizationScopes(userId, orgId).containsAll(requiredScopes)) {
       throw PermissionException()
     }
   }

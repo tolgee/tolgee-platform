@@ -161,7 +161,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   }
 
   fun createTestDataWithPak(
-    scopes: Set<Scope> = Scope.entries.toSet(),
+    scopes: Set<Scope> = Scope.projectAssignable,
     pakKey: String = "test_pak_key",
     base: BaseTestData = BaseTestData(userName = "pak_test_user", projectName = "pak_test_project"),
   ): McpPakTestData {

@@ -4,6 +4,7 @@ import io.tolgee.api.mcp.McpFacade
 import io.tolgee.api.mcp.checkValid
 import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.request.project.CreateProjectRequest
@@ -69,7 +70,11 @@ class ProjectsFacade(
 
   fun createProject(dto: CreateProjectRequest): ProjectWithLanguagesView {
     validator.checkValid(dto)
-    organizationRoleService.checkUserCanCreateProject(dto.organizationId)
+    organizationRoleService.checkOrganizationScopes(
+      dto.organizationId,
+      listOf(Scope.ORGANIZATION_PROJECTS_CREATE),
+      Message.USER_IS_NOT_OWNER_OR_MAINTAINER_OF_ORGANIZATION,
+    )
     val project = projectCreationService.createProject(dto)
     if (organizationRoleService.findType(dto.organizationId) == OrganizationRoleType.MAINTAINER) {
       permissionService.grantFullAccessToProject(authenticationFacade.authenticatedUserEntity, project)

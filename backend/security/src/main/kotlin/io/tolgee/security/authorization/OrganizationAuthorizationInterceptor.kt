@@ -21,7 +21,7 @@ import io.tolgee.dtos.cacheable.isAdmin
 import io.tolgee.dtos.cacheable.isSupporterOrAdmin
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
-import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.Scope
 import io.tolgee.security.OrganizationHolder
 import io.tolgee.security.RequestContextService
 import io.tolgee.security.authentication.AuthenticationFacade
@@ -38,7 +38,7 @@ import org.springframework.web.method.HandlerMethod
 /**
  * This interceptor performs an authorization step to access organization-related endpoints.
  * By default it enforces the org view floor (see [OrganizationRoleService.canUserViewStrictOrPublic]).
- * Anything beyond viewing must require a role via `@RequiresOrganizationRole`.
+ * Anything beyond viewing must require scopes via `@RequiresOrganizationScopes`.
  */
 @Component
 class OrganizationAuthorizationInterceptor(
@@ -70,12 +70,12 @@ class OrganizationAuthorizationInterceptor(
         ?: return true
 
     var bypassed = false
-    val requiredRole = getRequiredRole(request, handler)
+    val requiredScopes = getRequiredScopes(request, handler)
     logger.debug(
       "Checking access to org#{} by user#{} (Requires {})",
       organization.id,
       userId,
-      requiredRole ?: "read-only",
+      requiredScopes ?: "read-only",
     )
 
     // raw floor, not canUserViewOrPublic: admin/supporter access must fall through to canBypass below to stay audit-logged
@@ -99,10 +99,10 @@ class OrganizationAuthorizationInterceptor(
       bypassed = true
     }
 
-    if (requiredRole != null && !organizationRoleService.isUserOfRole(userId, organization.id, requiredRole)) {
+    if (requiredScopes != null && !userHoldsScopes(userId, organization.id, requiredScopes)) {
       if (!canBypass(request, handler)) {
         logger.debug(
-          "Rejecting access to org#{} for user#{} - Insufficient role",
+          "Rejecting access to org#{} for user#{} - Insufficient organization scopes",
           organization.id,
           userId,
         )
@@ -127,26 +127,30 @@ class OrganizationAuthorizationInterceptor(
     return true
   }
 
-  private fun getRequiredRole(
+  private fun userHoldsScopes(
+    userId: Long,
+    organizationId: Long,
+    scopes: Set<Scope>,
+  ): Boolean = organizationRoleService.getOrganizationScopes(userId, organizationId).containsAll(scopes)
+
+  private fun getRequiredScopes(
     request: HttpServletRequest,
     handler: HandlerMethod,
-  ): OrganizationRoleType? {
+  ): Set<Scope>? {
     val defaultPerms = AnnotationUtils.getAnnotation(handler.method, UseDefaultPermissions::class.java)
-    val orgPermission = AnnotationUtils.getAnnotation(handler.method, RequiresOrganizationRole::class.java)
+    val orgScopes = AnnotationUtils.getAnnotation(handler.method, RequiresOrganizationScopes::class.java)
 
-    if (defaultPerms == null && orgPermission == null) {
+    if (defaultPerms == null && orgScopes == null) {
       // A permission policy MUST be explicitly defined.
       throw RuntimeException("No permission policy have been set for URI ${request.requestURI}!")
     }
-
-    if (defaultPerms != null && orgPermission != null) {
-      // Policy doesn't make sense
+    if (defaultPerms != null && orgScopes != null) {
       throw RuntimeException(
-        "Both `@UseDefaultPermissions` and `@RequiresOrganizationRole` have been set for this endpoint!",
+        "Both `@UseDefaultPermissions` and `@RequiresOrganizationScopes` have been set " +
+          "for URI ${request.requestURI}!",
       )
     }
-
-    return orgPermission?.role
+    return orgScopes?.scopesOrThrow("URI ${request.requestURI}")?.toSet()
   }
 
   private fun canBypass(

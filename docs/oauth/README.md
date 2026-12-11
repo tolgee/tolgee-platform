@@ -763,8 +763,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
   lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
-  shared condition would still have to be added in both places. The same is true of the org-role refusal, which `OrganizationAuthorizationInterceptor`
-  and `McpRequestContext.checkOrgRole` each state.
+  shared condition would still have to be added in both places. The same is true of the org-scope refusal, which `OrganizationAuthorizationInterceptor`
+  and `McpRequestContext.checkOrgScopes` each state.
 
 - **Project API keys lose the author self-access bypass** (released behaviour, changed by
   `fix: stop a project API key inheriting the account's elevations`). Several endpoints let you act on something because you

@@ -9,7 +9,7 @@ import io.tolgee.mcp.tools.McpToolEffect
 import io.tolgee.mcp.tools.McpToolRegistrar
 import io.tolgee.mcp.tools.textResult
 import io.tolgee.mcp.tools.toolSchema
-import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.oauth2.OAuth2Audience
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -30,7 +30,7 @@ class McpToolRegistrarTest {
   fun `the full server gets every tool`() {
     val names = registeredToolNames(oauthOnly = false)
 
-    assertThat(names).isEqualTo(setOf("any_token", "pat_only", "pat_only_opted_in", "org_role"))
+    assertThat(names).isEqualTo(setOf("any_token", "pat_only", "pat_only_opted_in", "org_scope"))
   }
 
   @Test
@@ -70,7 +70,7 @@ class McpToolRegistrarTest {
     registrar.addTestTool("any_token", spec(AuthTokenType.ANY))
     registrar.addTestTool("pat_only", spec(AuthTokenType.ONLY_PAT))
     registrar.addTestTool("pat_only_opted_in", spec(AuthTokenType.ONLY_PAT).copy(allowsOAuthToken = true))
-    registrar.addTestTool("org_role", spec(AuthTokenType.ANY, OrganizationRoleType.OWNER))
+    registrar.addTestTool("org_scope", spec(AuthTokenType.ANY, arrayOf(Scope.ORGANIZATION_MEMBERS_MANAGE)))
 
     return servers
       .last()
@@ -102,12 +102,12 @@ class McpToolRegistrarTest {
 
   private fun spec(
     allowedTokenType: AuthTokenType,
-    requiredOrgRole: OrganizationRoleType? = null,
+    requiredOrgScopes: Array<Scope>? = null,
   ) = ToolEndpointSpec(
     mcpOperation = "test_op",
     requiredScopes = null,
     allowedTokenType = allowedTokenType,
     isWriteOperation = false,
-    requiredOrgRole = requiredOrgRole,
+    requiredOrgScopes = requiredOrgScopes,
   )
 }
