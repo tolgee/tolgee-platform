@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpStatusCodeException
@@ -70,7 +71,7 @@ class GitHubHttp(
   private fun statusOf(e: HttpStatusCodeException): Int {
     val headers = e.responseHeaders
     val rateLimited = headers?.getFirst("x-ratelimit-remaining") == "0" || headers?.getFirst("retry-after") != null
-    if (rateLimited) return TOO_MANY_REQUESTS
+    if (rateLimited) return HttpStatus.TOO_MANY_REQUESTS.value()
     return e.statusCode.value()
   }
 
@@ -82,6 +83,5 @@ class GitHubHttp(
     const val ACCEPT_JSON = "application/vnd.github+json"
     const val ACCEPT_RAW = "application/vnd.github.raw+json"
     private const val API_VERSION = "2022-11-28"
-    private const val TOO_MANY_REQUESTS = 429
   }
 }
