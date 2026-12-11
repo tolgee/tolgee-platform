@@ -116,6 +116,19 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     );
   }
 
+  const waitsToPush = status === 'waiting' || status === 'never';
+  if (waitsToPush && nextPush && branch.pushMethod === 'COMMIT') {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_commits_at"
+          defaultValue="Pushes to {branch} {time}."
+          params={{ branch: branch.gitBranch, time: nextPush }}
+        />
+      </StyledNote>
+    );
+  }
+
   if (status === 'never' && branch.nextPushAt) {
     return (
       <StyledNote>
@@ -128,17 +141,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     );
   }
 
-  if (status === 'waiting' && nextPush && branch.pushMethod === 'COMMIT') {
-    return (
-      <StyledNote>
-        <T
-          keyName="git_status_commits_at"
-          defaultValue="Pushes to {branch} {time}."
-          params={{ branch: branch.gitBranch, time: nextPush }}
-        />
-      </StyledNote>
-    );
-  }
   if (status === 'waiting' && nextPush) {
     return (
       <StyledNote>
