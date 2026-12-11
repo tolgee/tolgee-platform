@@ -17,6 +17,7 @@ import io.tolgee.security.authentication.SsoAuthenticationInterceptor
 import io.tolgee.security.authorization.OrganizationFeatureGuard
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.organization.OrganizationRoleService
+import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.kotlin.mock
@@ -33,6 +34,7 @@ abstract class McpToolEndpointSpecTestBase {
   protected lateinit var emailValidationInterceptor: EmailValidationInterceptor
   protected lateinit var ssoAuthenticationInterceptor: SsoAuthenticationInterceptor
   protected lateinit var projectService: ProjectService
+  protected lateinit var organizationService: OrganizationService
 
   protected lateinit var sut: McpRequestContext
 
@@ -56,6 +58,7 @@ abstract class McpToolEndpointSpecTestBase {
     emailValidationInterceptor = mock()
     ssoAuthenticationInterceptor = mock()
     projectService = mock()
+    organizationService = mock()
     // No implicit project by default (a mock's numeric getter would otherwise answer 0, not null); the PAK case overrides.
     whenever(authenticationFacade.implicitProjectId).thenReturn(null)
 
@@ -71,6 +74,7 @@ abstract class McpToolEndpointSpecTestBase {
         emailValidationInterceptor,
         ssoAuthenticationInterceptor,
         projectService,
+        organizationService,
       )
   }
 
@@ -86,6 +90,7 @@ abstract class McpToolEndpointSpecTestBase {
     activityType: ActivityType? = null,
     rateLimitPolicy: RateLimitSpec? = null,
     isWriteOperation: Boolean = false,
+    isOrganizationRoute: Boolean = false,
   ) = ToolEndpointSpec(
     mcpOperation = mcpOperation,
     requiredScopes = requiredScopes,
@@ -98,5 +103,6 @@ abstract class McpToolEndpointSpecTestBase {
     requiredOneOfFeatures = requiredOneOfFeatures,
     activityType = activityType,
     rateLimitPolicy = rateLimitPolicy,
+    isOrganizationRoute = isOrganizationRoute,
   )
 }

@@ -18,12 +18,14 @@ import io.tolgee.security.authorization.UseDefaultPermissions
 import io.tolgee.security.authorization.scopesOrThrow
 import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimited
+import org.springframework.core.annotation.AnnotatedElementUtils
 import org.springframework.core.annotation.AnnotationUtils
 import org.springframework.core.annotation.MergedAnnotations
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestMapping
 import kotlin.reflect.KFunction
 import kotlin.reflect.jvm.javaMethod
 
@@ -45,6 +47,7 @@ data class ToolEndpointSpec(
   val activityType: ActivityType? = null,
   val rateLimitPolicy: RateLimitSpec? = null,
   val allowsOAuthToken: Boolean = allowedTokenType == AuthTokenType.ANY,
+  val isOrganizationRoute: Boolean = false,
 ) {
   /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgScopes]. */
   val isAvailableToOAuth: Boolean
@@ -105,6 +108,11 @@ private fun buildSpecFromMethod(
     allowedTokenType = allowApiAccess.tokenType,
     activityType = AnnotationUtils.getAnnotation(method, RequestActivity::class.java)?.activity,
     rateLimitPolicy = rateLimited?.let { RateLimitSpec(it.limit, it.refillDurationInMs) },
+    isOrganizationRoute =
+      AnnotatedElementUtils
+        .findMergedAnnotation(method.declaringClass, RequestMapping::class.java)
+        ?.path
+        ?.any { it.startsWith("/v2/organizations/{organizationId") } == true,
     isWriteOperation =
       when {
         AnnotationUtils.getAnnotation(method, WriteOperation::class.java) != null -> true
