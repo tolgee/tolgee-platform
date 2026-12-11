@@ -45,6 +45,30 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `forbid auto translating key on protected branch without protected scope`() {
+    expectForbidden {
+      autoTranslate(testData.protectedKey.id)
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT, Scope.BRANCH_PROTECTED_MODIFY])
+  @Test
+  fun `allow auto translating key on protected branch with protected scope`() {
+    expectOk {
+      autoTranslate(testData.protectedKey.id)
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `allow auto translating key on non-protected branch`() {
+    expectOk {
+      autoTranslate(testData.branchedKey.id)
+    }
+  }
+
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `forbid creating translation on protected branch without protected scope`() {
@@ -187,4 +211,7 @@ class TranslationsBranchModificationTest : BranchModificationTestBase() {
       setTranslationStateToTranslated(translation.id)
     }
   }
+
+  private fun autoTranslate(keyId: Long) =
+    performProjectAuthPut("keys/$keyId/auto-translate?languages=de&useTranslationMemory=true")
 }

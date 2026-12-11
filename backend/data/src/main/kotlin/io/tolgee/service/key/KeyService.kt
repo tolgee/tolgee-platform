@@ -417,9 +417,7 @@ class KeyService(
     projectId: Long,
     keyId: Long,
   ): Key {
-    val key =
-      keyRepository.findSoftDeletedByIdsAndProjectId(listOf(keyId), projectId).firstOrNull()
-        ?: throw NotFoundException(Message.KEY_NOT_FOUND)
+    val key = getModifiableTrashedKey(projectId, keyId, Message.KEY_NOT_FOUND)
 
     // Check that no active key with the same name+namespace+branch exists
     val branch = key.branch?.name
@@ -498,20 +496,25 @@ class KeyService(
     return keyRepository.findSoftDeletedByIdsAndProjectId(ids, projectId)
   }
 
-  fun getSoftDeletedProjectIdsForKeyIds(keyIds: List<Long>): List<Long> {
-    return keyRepository.getSoftDeletedProjectIdsForKeyIds(keyIds)
-  }
-
   @Transactional
   fun hardDeleteSingleTrashedKey(
     projectId: Long,
     keyId: Long,
   ) {
-    val projectIds = getSoftDeletedProjectIdsForKeyIds(listOf(keyId))
-    if (projectIds.isEmpty() || projectIds.single() != projectId) {
-      throw NotFoundException(Message.KEY_NOT_FROM_PROJECT)
-    }
+    getModifiableTrashedKey(projectId, keyId, Message.KEY_NOT_FROM_PROJECT)
     hardDeleteMultiple(listOf(keyId))
+  }
+
+  private fun getModifiableTrashedKey(
+    projectId: Long,
+    keyId: Long,
+    notFoundMessage: Message,
+  ): Key {
+    val key =
+      findSoftDeletedByIdsAndProjectId(listOf(keyId), projectId).firstOrNull()
+        ?: throw NotFoundException(notFoundMessage)
+    securityService.checkBranchModify(key)
+    return key
   }
 
   fun findDistinctDeleters(

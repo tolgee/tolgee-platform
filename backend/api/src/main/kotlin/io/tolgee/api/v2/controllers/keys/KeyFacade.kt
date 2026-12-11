@@ -61,6 +61,7 @@ class KeyFacade(
   ) {
     validator.checkValid(dto)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    securityService.checkBranchModify(projectHolder.projectEntity, branch)
     keyService.importKeys(dto.keys, projectHolder.projectEntity, branch)
   }
 
