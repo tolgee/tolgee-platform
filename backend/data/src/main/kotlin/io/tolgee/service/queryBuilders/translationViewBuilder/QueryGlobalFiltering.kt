@@ -25,6 +25,8 @@ import io.tolgee.model.key.Tag_
 import io.tolgee.model.task.TaskKey
 import io.tolgee.model.task.TaskKey_
 import io.tolgee.model.task.Task_
+import io.tolgee.model.temp.NotificationKey
+import io.tolgee.model.temp.NotificationKey_
 import io.tolgee.model.temp.UnsuccessfulJobKey
 import io.tolgee.model.temp.UnsuccessfulJobKey_
 import io.tolgee.model.translation.Translation
@@ -70,6 +72,7 @@ class QueryGlobalFiltering(
     filterSearch()
     filterRevisionId()
     filterFailedTargets()
+    filterNotification()
     filterTask()
     filterBranch()
     filterDeletedByUserId()
@@ -102,6 +105,17 @@ class QueryGlobalFiltering(
       val subquery: Subquery<Long> = queryBase.query.subquery(Long::class.java)
       val unsuccessfulJobKey = subquery.from(UnsuccessfulJobKey::class.java)
       subquery.select(unsuccessfulJobKey.get(UnsuccessfulJobKey_.keyId))
+      queryBase.whereConditions.add(
+        queryBase.keyIdExpression.`in`(subquery),
+      )
+    }
+  }
+
+  private fun filterNotification() {
+    if (params.filterNotification != null || (params.filterSummaryFrom != null && params.filterSummaryTo != null)) {
+      val subquery: Subquery<Long> = queryBase.query.subquery(Long::class.java)
+      val notificationKey = subquery.from(NotificationKey::class.java)
+      subquery.select(notificationKey.get(NotificationKey_.keyId))
       queryBase.whereConditions.add(
         queryBase.keyIdExpression.`in`(subquery),
       )

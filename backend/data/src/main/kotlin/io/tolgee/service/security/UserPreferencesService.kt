@@ -8,11 +8,14 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.UserPreferences
 import io.tolgee.repository.UserPreferencesRepository
 import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.util.tryUntilItDoesntBreakConstraint
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
+import java.time.DateTimeException
+import java.time.ZoneId
 
 @Service
 class UserPreferencesService(
@@ -23,6 +26,7 @@ class UserPreferencesService(
   @param:Lazy
   private val organizationRoleService: OrganizationRoleService,
   private val objectMapper: ObjectMapper,
+  private val summaryScheduleService: SummaryScheduleService,
 ) {
   fun setLanguage(
     tag: String,
@@ -31,6 +35,23 @@ class UserPreferencesService(
     val preferences = findOrCreate(userAccount.id)
     preferences.language = tag
     userPreferencesRepository.save(preferences)
+  }
+
+  fun setTimeZone(
+    timeZone: String,
+    onlyIfEmpty: Boolean,
+    userAccount: UserAccount,
+  ) {
+    try {
+      ZoneId.of(timeZone)
+    } catch (e: DateTimeException) {
+      throw BadRequestException(Message.INVALID_TIME_ZONE)
+    }
+    val preferences = findOrCreate(userAccount.id)
+    if (onlyIfEmpty && preferences.timeZone != null) return
+    preferences.timeZone = timeZone
+    userPreferencesRepository.save(preferences)
+    summaryScheduleService.recalculate(userAccount.id, userAccount.summaryFrequency, ZoneId.of(timeZone))
   }
 
   fun setPreferredOrganization(

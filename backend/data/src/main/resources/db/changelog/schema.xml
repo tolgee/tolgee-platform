@@ -6732,4 +6732,264 @@
             <column name="description" type="VARCHAR(500)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision">
+        <createTable tableName="notification_pending_revision">
+            <column name="revision_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fk_notification_pending_revision_revision"
+                             referencedTableName="activity_revision" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_revision_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="cursor_entity_class" type="VARCHAR(255)"/>
+            <column name="cursor_entity_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="notification_pending_revision" indexName="notification_pending_revision_project_created">
+            <column name="project_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision-autovacuum">
+        <comment>
+            Rows here live only seconds to minutes, so the table gets many dead rows.
+            Postgres defaults (scale_factor 0.2, threshold 50) vacuum only after 20% of the
+            table is dead. With 5% and 1000 dead rows, scans walk over fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_revision
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_revision
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item">
+        <createTable tableName="notification_pending_item">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cleared" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="author_id" type="BIGINT"/>
+            <column name="system_actor" type="VARCHAR(64)"/>
+            <column name="waiting_for_job_id" type="BIGINT"/>
+            <column name="recheck_after" type="TIMESTAMP"/>
+            <column name="flag_wait_since" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql dbms="postgresql">
+            CREATE INDEX notification_pending_item_recheck
+                ON notification_pending_item (project_id, recheck_after) WHERE recheck_after IS NOT NULL;
+            CREATE INDEX notification_pending_item_waiting_job
+                ON notification_pending_item (project_id, waiting_for_job_id) WHERE waiting_for_job_id IS NOT NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="notification_pending_item"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item-autovacuum">
+        <comment>
+            Rows here live only minutes, or hours while they wait for automatic work, so the
+            table gets many dead rows. Postgres defaults (scale_factor 0.2, threshold 50) vacuum
+            only after 20% of the table is dead. With 5% and 1000 dead rows, scans walk over
+            fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-work-columns">
+        <addColumn tableName="notification">
+            <column name="number" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="started_at" type="TIMESTAMP"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+        </addColumn>
+        <sql>
+            CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS');
+        </sql>
+        <rollback>
+            <sql>DROP INDEX notification_open_work_uq;</sql>
+            <dropColumn tableName="notification" columnName="number"/>
+            <dropColumn tableName="notification" columnName="reason_counts"/>
+            <dropColumn tableName="notification" columnName="started_at"/>
+            <dropColumn tableName="notification" columnName="ended_at"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item">
+        <createTable tableName="notification_item">
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="audience" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_added_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skipped_user_id" type="BIGINT"/>
+            <column name="skipped_summary_user_id" type="BIGINT"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_item" columnNames="project_id, type, item_id, language_id, audience"
+                       constraintName="notification_item_pk"/>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-autovacuum">
+        <comment>
+            Every count updates its rows, so the table gets many dead rows. Same settings as
+            notification_pending_item.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-last-web-activity">
+        <addColumn tableName="user_account">
+            <column name="last_web_activity_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-project-setting">
+        <createTable tableName="notification_project_setting">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="muted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_ids" type="JSONB"/>
+            <column name="overrides" type="JSONB"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_project_setting" columnNames="user_id, project_id"
+                       constraintName="notification_project_setting_pk"/>
+        <createIndex tableName="notification_project_setting" indexName="notification_project_setting_project_idx">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-project-setting-hibernate-pk">
+        <dropPrimaryKey tableName="notification_project_setting" constraintName="notification_project_setting_pk"/>
+        <addPrimaryKey tableName="notification_project_setting" columnNames="project_id, user_id"
+                       constraintName="notification_project_settingPK"/>
+        <dropIndex tableName="notification_project_setting" indexName="notification_project_setting_project_idx"/>
+        <createIndex tableName="notification_project_setting" indexName="notification_project_setting_user_idx">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-preferences-time-zone">
+        <addColumn tableName="user_preferences">
+            <column name="time_zone" type="VARCHAR(64)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-summary-frequency">
+        <addColumn tableName="user_account">
+            <column name="summary_frequency" type="VARCHAR(32)" defaultValue="OFF">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-summary-counter">
+        <createTable tableName="notification_summary_counter">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="since" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="notification_summary_counter" columnNames="user_id, project_id, type"
+                       constraintName="notification_summary_counter_pk"/>
+        <createIndex tableName="notification_summary_counter" indexName="notification_summary_counter_project_idx">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-next-summary-at">
+        <addColumn tableName="user_account">
+            <column name="next_summary_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-linked-comment">
+        <addColumn tableName="notification">
+            <column name="linked_comment_id" type="BIGINT"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="notification" baseColumnNames="linked_comment_id"
+                                 constraintName="notification_linked_comment_fk"
+                                 referencedTableName="translation_comment" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="notification" indexName="notification_linked_comment_id">
+            <column name="linked_comment_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="organization-role-organization-id-index">
+        <createIndex tableName="organization_role" indexName="organization_role_organization_id">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

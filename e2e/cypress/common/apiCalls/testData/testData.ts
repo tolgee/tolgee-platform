@@ -187,6 +187,12 @@ export const tmSuggestionsTestData = generateTestDataObject('tm-suggestions');
 
 export const notificationTestData = generateTestDataObject('notification');
 
+export const workNotificationsTestData =
+  generateTestDataObject('work-notifications');
+
+export const commentMentionsTestData =
+  generateTestDataObject('comment-mentions');
+
 export const authProviderChange = generateTestDataObject(
   'auth-provider-change'
 );

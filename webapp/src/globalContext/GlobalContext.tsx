@@ -12,6 +12,8 @@ import { useQuickStartGuideService } from './useQuickStartGuideService';
 import { useAuthService } from './useAuthService';
 import { useLayoutService } from './useLayoutService';
 import { useWebsocketService } from './useWsClientService';
+import { useActivityPing } from 'tg.hooks/useActivityPing';
+import { useSaveBrowserTimeZoneIfMissing } from 'tg.hooks/useSaveBrowserTimeZoneIfMissing';
 import { useConfirmationDialogService } from './useConfirmationDialogService';
 import { useMessageService } from './useMessageService';
 import { useUserDraggingService } from './useUserDraggingService';
@@ -31,6 +33,9 @@ export const [GlobalContext, useGlobalActions, useGlobalContext] =
       !initialData.state?.serverConfiguration.needsEmailVerification;
     const quickStart = useQuickStartGuideService(initialData, isEmailVerified);
     const { userIsDragging } = useUserDraggingService();
+
+    useActivityPing(Boolean(auth.state.jwtToken));
+    useSaveBrowserTimeZoneIfMissing(auth.state.jwtToken);
 
     const wsClient = useWebsocketService(
       auth.state.jwtToken,

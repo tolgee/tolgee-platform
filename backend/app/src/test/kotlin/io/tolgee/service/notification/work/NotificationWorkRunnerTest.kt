@@ -1,0 +1,184 @@
+package io.tolgee.service.notification.work
+
+import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
+import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
+import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+import java.time.Duration
+
+class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
+  private lateinit var testData: WorkNotificationsTestData
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var runner: NotificationWorkRunner
+
+  @Autowired
+  @MockitoSpyBean
+  lateinit var expander: NotificationRevisionExpander
+
+  @Autowired
+  lateinit var sweeper: NotificationWorkSweeper
+
+  private val notificationsProperties get() = tolgeeProperties.notifications
+
+  @BeforeEach
+  fun setup() {
+    testData = WorkNotificationsTestData()
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.anna
+    projectSupplier = { testData.project }
+  }
+
+  @AfterEach
+  fun cleanup() {
+    jdbcTemplate.update(
+      "delete from tolgee_batch_job_chunk_execution where batch_job_id in " +
+        "(select id from tolgee_batch_job where type = 'NOTIFICATION_WORK')",
+    )
+    jdbcTemplate.update("delete from tolgee_batch_job where type = 'NOTIFICATION_WORK'")
+    clearForcedDate()
+    Mockito.reset(expander)
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a busy lock ends the run with no work`() {
+    change("v1")
+    change("v2")
+
+    executeInNewTransaction {
+      entityManager
+        .createNativeQuery("select pg_try_advisory_xact_lock(hashtextextended(:key, 0))")
+        .setParameter("key", "notification-work-${testData.project.id}")
+        .singleResult
+      executeInNewTransaction { runner.run(testData.project.id) }
+      pendingRevisionIds().assert.hasSize(2)
+    }
+
+    executeInNewTransaction { runner.run(testData.project.id) }
+    pendingRevisionIds().assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a pending revision that throws is dropped and the next one is processed`() {
+    change("v1")
+    change("v2")
+    val failingRevisionId = pendingRevisionIds().minOf { it!! }
+    doThrow(IllegalStateException("broken revision"))
+      .whenever(expander)
+      .expandRevisionWithinBudget(argThat { revisionId == failingRevisionId }, any())
+
+    executeInNewTransaction { runner.run(testData.project.id) }
+
+    pendingRevisionIds().assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an SQL error fails the run's job once and keeps the pending revision`() {
+    change("v1")
+    doAnswer { jdbcTemplate.execute("select * from no_such_table") }
+      .whenever(expander)
+      .expandRevisionWithinBudget(any(), any())
+    moveCurrentDate(Duration.ofSeconds(31))
+
+    sweeper.sweep()
+
+    waitForNotThrowing(pollTime = 100, timeout = 10_000) {
+      jdbcTemplate
+        .queryForList(
+          "select status from tolgee_batch_job where project_id = ? and type = 'NOTIFICATION_WORK'",
+          String::class.java,
+          testData.project.id,
+        ).assert
+        .containsExactly("FAILED")
+    }
+    pendingRevisionIds().assert.hasSize(1)
+    jdbcTemplate
+      .queryForObject(
+        "select count(*) from tolgee_batch_job_chunk_execution e join tolgee_batch_job j on j.id = e.batch_job_id " +
+          "where j.project_id = ? and j.type = 'NOTIFICATION_WORK'",
+        Long::class.java,
+        testData.project.id,
+      ).assert
+      .isEqualTo(1L)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a run that expands everything in its first unit still processes one due page`() {
+    change("v1")
+    val budget = notificationsProperties.runBudgetInMs
+    notificationsProperties.runBudgetInMs = 0
+    try {
+      executeInNewTransaction { runner.run(testData.project.id) }
+    } finally {
+      notificationsProperties.runBudgetInMs = budget
+    }
+
+    pendingRevisionIds().assert.isEmpty()
+    pendingItemCount().assert.isEqualTo(0L)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an unfinished expansion leaves counting to the next run`() {
+    change("v1")
+    change("v2")
+    val budget = notificationsProperties.runBudgetInMs
+    notificationsProperties.runBudgetInMs = 0
+    try {
+      executeInNewTransaction { runner.run(testData.project.id) }
+    } finally {
+      notificationsProperties.runBudgetInMs = budget
+    }
+    pendingRevisionIds().assert.hasSize(1)
+    pendingItemCount().assert.isGreaterThan(0L)
+
+    executeInNewTransaction { runner.run(testData.project.id) }
+
+    pendingRevisionIds().assert.isEmpty()
+    pendingItemCount().assert.isEqualTo(0L)
+  }
+
+  private fun pendingItemCount(): Long =
+    jdbcTemplate.queryForObject(
+      "select count(*) from notification_pending_item where project_id = ?",
+      Long::class.java,
+      testData.project.id,
+    )!!
+
+  private fun change(text: String) {
+    performProjectAuthPut(
+      "translations",
+      SetTranslationsWithKeyDto(key = "cart.total", translations = mapOf("de" to text)),
+    ).andIsOk
+  }
+
+  private fun pendingRevisionIds(): List<Long?> =
+    jdbcTemplate.queryForList(
+      "select revision_id from notification_pending_revision where project_id = ?",
+      Long::class.java,
+      testData.project.id,
+    )
+}

@@ -1,17 +1,57 @@
 package io.tolgee.service.notification
 
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
+import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
-import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationProjectSetting
+import io.tolgee.model.notifications.NotificationProjectSettingId
 import io.tolgee.model.notifications.NotificationSetting
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.repository.notification.NotificationProjectSettingRepository
 import io.tolgee.repository.notification.NotificationSettingRepository
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 class NotificationSettingsService(
   private val notificationSettingRepository: NotificationSettingRepository,
+  private val notificationProjectSettingRepository: NotificationProjectSettingRepository,
+  private val summaryScheduleService: SummaryScheduleService,
 ) {
+  @Transactional
+  fun resetAll(user: UserAccount) {
+    notificationSettingRepository.deleteByUserId(user.id)
+    notificationProjectSettingRepository.deleteByUserId(user.id)
+    summaryScheduleService.setFrequency(user, SummaryFrequency.DEFAULT)
+  }
+
+  fun isCustomized(user: UserAccount): Boolean =
+    user.summaryFrequency != SummaryFrequency.DEFAULT ||
+      notificationSettingRepository
+        .findByUserId(user.id)
+        .any { it.enabled != SettingsSnapshot.isOnByDefault(it.group, it.channel) } ||
+      notificationProjectSettingRepository.findByUserId(user.id).isNotEmpty()
+
+  /** "Never" switches the summary emails off, and picking a frequency later does not switch them back on. */
+  @Transactional
+  fun setSummaryFrequency(
+    user: UserAccount,
+    frequency: SummaryFrequency,
+  ) {
+    if (frequency == SummaryFrequency.OFF) {
+      SettingsSnapshot.SUMMARY_GROUPS.forEach { save(user, it, NotificationChannel.EMAIL, false) }
+      notificationProjectSettingRepository.findByUserId(user.id).forEach {
+        saveProjectSetting(user, it.project, it.toRule().withoutSummaryEmails())
+      }
+    }
+    summaryScheduleService.setFrequency(user, frequency)
+  }
+
+  /** The global switches. A global `false` turns the channel off in every project. */
   fun getSettings(user: UserAccount): List<NotificationSetting> {
     val dbData = notificationSettingRepository.findByUserId(user.id)
 
@@ -22,15 +62,86 @@ class NotificationSettingsService(
     }
   }
 
-  fun getSettingValue(
-    notification: Notification,
+  fun isEnabled(
+    userId: Long,
+    projectId: Long?,
+    group: NotificationTypeGroup,
     channel: NotificationChannel,
-  ) = notificationSettingRepository
-    .findByUserIdAndGroupAndChannel(
-      notification.user.id,
-      notification.type.group,
-      channel,
-    )?.enabled ?: true
+  ): Boolean = loadForRun(projectId, listOf(userId)).isEnabled(userId, group, channel)
+
+  fun loadForRun(
+    projectId: Long?,
+    userIds: Collection<Long>,
+  ): SettingsSnapshot {
+    if (userIds.isEmpty()) return SettingsSnapshot.PERMISSIONS_ONLY
+    val projectRules =
+      projectId
+        ?.let { notificationProjectSettingRepository.findByProjectIdAndUserIds(it, userIds) }
+        .orEmpty()
+        .associate { it.user.id to it.toRule() }
+    return SettingsSnapshot(loadGlobalValues(userIds), projectRules)
+  }
+
+  private fun loadGlobalValues(userIds: Collection<Long>) =
+    notificationSettingRepository
+      .findByUserIdIn(userIds)
+      .associate { Triple(it.user.id, it.group, it.channel) to it.enabled }
+
+  private fun NotificationProjectSetting.toRule() = ProjectNotificationRule(muted, languageIds, overrides)
+
+  private fun ProjectNotificationRule.withoutSummaryEmails() =
+    copy(
+      overrides =
+        overrides
+          ?.mapValues { (group, channels) ->
+            channels.filterKeys {
+              !SettingsSnapshot.isSummaryEmail(NotificationTypeGroup.valueOf(group), NotificationChannel.valueOf(it))
+            }
+          }?.filterValues { it.isNotEmpty() }
+          ?.ifEmpty { null },
+    )
+
+  private fun ProjectNotificationRule.turnsOnSummaryEmail() =
+    overrides.orEmpty().any { (group, channels) ->
+      channels.any { (channel, on) ->
+        on &&
+          SettingsSnapshot.isSummaryEmail(NotificationTypeGroup.valueOf(group), NotificationChannel.valueOf(channel))
+      }
+    }
+
+  fun getProjectSettings(userId: Long): Map<Long, NotificationProjectSetting> =
+    notificationProjectSettingRepository.findByUserId(userId).associateBy { it.project.id }
+
+  @Transactional
+  fun saveProjectSetting(
+    user: UserAccount,
+    project: Project,
+    rule: ProjectNotificationRule,
+  ) {
+    if (user.summaryFrequency == SummaryFrequency.OFF && rule.turnsOnSummaryEmail()) {
+      throw BadRequestException(Message.SUMMARY_EMAIL_IS_OFF)
+    }
+    if (!rule.changesAnything()) {
+      notificationProjectSettingRepository.deleteByUserIdAndProjectId(user.id, project.id)
+      return
+    }
+    val entity =
+      notificationProjectSettingRepository
+        .findById(NotificationProjectSettingId(user.id, project.id))
+        .orElse(null) ?: NotificationProjectSetting(user, project)
+    entity.muted = rule.muted
+    entity.languageIds = rule.languageIds
+    entity.overrides = rule.overrides
+    notificationProjectSettingRepository.save(entity)
+  }
+
+  private fun ProjectNotificationRule.changesAnything() = muted || languageIds != null || !overrides.isNullOrEmpty()
+
+  @Transactional
+  fun deleteProjectSetting(
+    userId: Long,
+    projectId: Long,
+  ) = notificationProjectSettingRepository.deleteByUserIdAndProjectId(userId, projectId)
 
   private fun getDefaultSettings(
     user: UserAccount,
@@ -40,7 +151,7 @@ class NotificationSettingsService(
     this.user = user
     this.group = group
     this.channel = channel
-    this.enabled = true
+    this.enabled = SettingsSnapshot.isOnByDefault(group, channel)
   }
 
   fun save(
@@ -49,13 +160,14 @@ class NotificationSettingsService(
     channel: NotificationChannel,
     enabled: Boolean,
   ) {
+    if (enabled && channel == NotificationChannel.EMAIL && group in SettingsSnapshot.SUMMARY_GROUPS &&
+      user.summaryFrequency == SummaryFrequency.OFF
+    ) {
+      throw BadRequestException(Message.SUMMARY_EMAIL_IS_OFF)
+    }
     val setting =
       notificationSettingRepository.findByUserIdAndGroupAndChannel(user.id, group, channel)
-        ?: NotificationSetting().apply {
-          this.user = user
-          this.group = group
-          this.channel = channel
-        }
+        ?: getDefaultSettings(user, group, channel)
     setting.enabled = enabled
     notificationSettingRepository.save(setting)
   }

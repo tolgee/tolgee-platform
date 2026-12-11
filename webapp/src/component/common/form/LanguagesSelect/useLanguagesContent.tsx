@@ -12,7 +12,10 @@ import { putBaseLangFirst } from 'tg.fixtures/putBaseLangFirst';
 import { components } from 'tg.service/apiSchema.generated';
 import { messageService } from 'tg.service/MessageService';
 
-type LanguageModel = components['schemas']['LanguageModel'];
+export type LanguageModel = Pick<
+  components['schemas']['LanguageModel'],
+  'id' | 'tag' | 'name'
+> & { base?: boolean };
 
 const LanguageName = ({ name }: { name: string }) => {
   const [showTooltip, setShowTooltip] = useState(false);

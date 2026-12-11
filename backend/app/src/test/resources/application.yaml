@@ -103,6 +103,10 @@ tolgee:
   batch:
     concurrency: 10
     old-job-cleanup-enabled: false
+  notifications:
+    sweeper-enabled: false
+    summary-enabled: false
+    cleanup-enabled: false
   front-end-url: https://dummy-url.com
   oauth2:
     browser-extension-enabled: true

@@ -191,7 +191,8 @@ class WebSecurityConfig(
       )
     private val ADMIN_ENDPOINTS = arrayOf("/v2/administration/**", "/v2/ee-license/**")
     private val INTERNAL_ENDPOINTS = arrayOf("/internal/**")
-    private val TEST_CLOCK_ENDPOINTS = arrayOf("/internal/time/**", "/internal/test-clock-helper/**")
+    private val TEST_CLOCK_ENDPOINTS =
+      arrayOf("/internal/time/**", "/internal/test-clock-helper/**", "/internal/notifications/**")
     private val PROJECT_ENDPOINTS = arrayOf("/v2/projects/**", "/api/project/**", "/api/repository/**")
     private val ORGANIZATION_ENDPOINTS = arrayOf("/v2/organizations/**")
   }

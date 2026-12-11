@@ -16,22 +16,26 @@ import io.tolgee.model.views.TranslationView
 import io.tolgee.repository.aiReview.AiReviewRuleRepository
 import io.tolgee.repository.qa.LanguageQaConfigRepository
 import io.tolgee.repository.qa.TranslationQaIssueRepository
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.aiReview.AiReviewResultApplies
 import io.tolgee.service.aiReview.AiReviewTextHash
 import io.tolgee.service.branching.BranchService
 import io.tolgee.service.key.TagService
 import io.tolgee.service.label.LabelService
+import io.tolgee.service.notification.work.WorkNotificationKeys
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.queryBuilders.CursorUtil
 import jakarta.persistence.EntityManager
 import jakarta.persistence.Tuple
+import org.hibernate.Session
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
+import java.util.Date
 
 @Component
 class TranslationViewDataProvider(
@@ -45,6 +49,9 @@ class TranslationViewDataProvider(
   private val aiReviewRuleRepository: AiReviewRuleRepository,
   @Lazy
   private val branchService: BranchService,
+  @Lazy
+  private val workNotificationKeys: WorkNotificationKeys,
+  private val authenticationFacade: AuthenticationFacade,
 ) {
   companion object {
     private const val IN_CLAUSE_CHUNK_SIZE = 10_000
@@ -66,6 +73,7 @@ class TranslationViewDataProvider(
     val aiReviewFilterData = resolveAiReviewFilterData(project, aiReviewEnabled, params)
 
     createFailedKeysInJobTempTable(params.filterFailedKeysOfJob)
+    createNotificationKeysTempTable(projectId, params)
 
     val countBuilder =
       getTranslationsViewQueryBuilder(
@@ -315,6 +323,37 @@ class TranslationViewDataProvider(
     }
   }
 
+  private fun createNotificationKeysTempTable(
+    projectId: Long,
+    params: TranslationFilters,
+  ) {
+    val keyIds = notificationKeyIds(projectId, params) ?: return
+    em.unwrap(Session::class.java).doWork { connection ->
+      connection.createStatement().use { it.execute("DROP TABLE IF EXISTS temp_notification_keys") }
+      connection
+        .prepareStatement("CREATE TEMP TABLE temp_notification_keys AS SELECT unnest(?::bigint[]) AS key_id")
+        .use {
+          it.setArray(1, connection.createArrayOf("bigint", keyIds.toTypedArray()))
+          it.execute()
+        }
+    }
+  }
+
+  private fun notificationKeyIds(
+    projectId: Long,
+    params: TranslationFilters,
+  ): List<Long>? {
+    params.filterNotification?.let { notificationId ->
+      return keyIdsOfUser { workNotificationKeys.getKeyIds(it, notificationId) }
+    }
+    val from = params.filterSummaryFrom ?: return null
+    val to = params.filterSummaryTo ?: return null
+    return keyIdsOfUser { workNotificationKeys.getSummaryKeyIds(it, projectId, Date(from), Date(to)) }
+  }
+
+  private fun keyIdsOfUser(keyIds: (Long) -> List<Long>): List<Long> =
+    authenticationFacade.authenticatedUserOrNull?.id?.let(keyIds) ?: emptyList()
+
   private fun createFailedKeysInJobTempTable(filterFailedKeysOfJob: Long?) {
     if (filterFailedKeysOfJob == null) {
       return
@@ -352,7 +391,7 @@ class TranslationViewDataProvider(
 
   private fun deleteFailedKeysInJobTempTable() {
     em
-      .createNativeQuery("DROP TABLE IF EXISTS temp_unsuccessful_job_keys")
+      .createNativeQuery("DROP TABLE IF EXISTS temp_unsuccessful_job_keys, temp_notification_keys")
       .executeUpdate()
   }
 
@@ -368,6 +407,7 @@ class TranslationViewDataProvider(
     val aiReviewEnabled = projectFeatureGuard.isFeatureEnabled(Feature.AI_REVIEW, project)
     val aiReviewFilterData = resolveAiReviewFilterData(project, aiReviewEnabled, params)
     createFailedKeysInJobTempTable(params.filterFailedKeysOfJob)
+    createNotificationKeysTempTable(projectId, params)
     val translationsViewQueryBuilder =
       TranslationsViewQueryBuilder(
         cb = em.criteriaBuilder,

@@ -1,5 +1,6 @@
 package io.tolgee.autoTranslating
 
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.MtServiceType
 import io.tolgee.development.testDataBuilder.data.AutoTranslateTestData
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
@@ -8,6 +9,8 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.testing.ContextRecreatingTest
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
@@ -54,6 +57,29 @@ class AutoTranslatingTest : MachineTranslationTest() {
         .isEqualTo(INITIAL_BUCKET_CREDITS - expectedCost)
     }
   }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `auto-translation revision has the Tolgee AI actor and keeps the starter as author`() {
+    saveTestData()
+    testUsingMtWorks()
+    waitForNotThrowing {
+      val revision = autoTranslateRevisions().single()
+      revision.systemActor.assert.isEqualTo(SystemActor.AI_TRANSLATOR)
+      revision.authorId.assert.isEqualTo(testData.user.id)
+    }
+  }
+
+  private fun autoTranslateRevisions(): List<ActivityRevision> =
+    executeInNewTransaction {
+      entityManager
+        .createQuery(
+          "from ActivityRevision ar where ar.projectId = :projectId and ar.type = :type",
+          ActivityRevision::class.java,
+        ).setParameter("projectId", testData.project.id)
+        .setParameter("type", ActivityType.AUTO_TRANSLATE)
+        .resultList
+    }
 
   @ProjectJWTAuthTestMethod
   @Test

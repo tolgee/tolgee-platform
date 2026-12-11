@@ -20,6 +20,22 @@ class Metrics(
       .register(meterRegistry)
   }
 
+  fun registerNotificationBacklog(
+    oldestPendingAgeSeconds: () -> Double,
+    mostOverdueItemAgeSeconds: () -> Double,
+  ) {
+    Gauge
+      .builder("tolgee.notifications.pending.oldest.age.seconds", oldestPendingAgeSeconds) { it() }
+      .description("Age of the oldest change that work notifications did not process yet")
+      .strongReference(true)
+      .register(meterRegistry)
+    Gauge
+      .builder("tolgee.notifications.items.overdue.max.age.seconds", mostOverdueItemAgeSeconds) { it() }
+      .description("How long the most overdue waiting work notification item is past its recheck time")
+      .strongReference(true)
+      .register(meterRegistry)
+  }
+
   // ==========================================================================
   // Rate Limiting Metrics
   // ==========================================================================

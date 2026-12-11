@@ -10,6 +10,7 @@ import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { UserName } from 'tg.component/common/UserName';
 import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
 import { SmallActionButton } from '../../common/SmallActionButton';
+import { CommentText } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/CommentText';
 
 type TranslationCommentModel = components['schemas']['TranslationCommentModel'];
 
@@ -156,7 +157,7 @@ export const Comment: React.FC<React.PropsWithChildren<Props>> = ({
         })}
         data-cy="comment-text"
       >
-        {data.text}
+        <CommentText text={data.text} mentionedUsers={data.mentionedUsers} />
       </StyledTextPre>
       <StyledTime>
         {date.toLocaleTimeString(lang, {

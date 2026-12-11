@@ -59,7 +59,7 @@ export const TranslationEditor = ({
       onChange={setEditValue}
       activeVariant={editVal!.activeVariant}
       onActiveVariantChange={setVariant}
-      autofocus={true}
+      autofocus={editVal?.mode !== 'comments'}
       activeEditorRef={editorRef}
       mode={mode}
       baseValue={baseValue}
