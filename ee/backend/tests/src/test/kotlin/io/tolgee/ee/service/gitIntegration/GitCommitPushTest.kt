@@ -4,6 +4,7 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
+import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProvider
 import io.tolgee.ee.component.gitIntegration.InMemoryGitProviderConfiguration
 import io.tolgee.model.gitIntegration.GitBranchMapping
@@ -67,7 +68,6 @@ class GitCommitPushTest : AbstractSpringTest() {
     target.files["i18n/en.json"].assert.contains("Hello")
     target.message.assert.isEqualTo("i18n: update translations")
     mapping.pushedCommitSha.assert.isEqualTo(target.sha)
-    mapping.awaitsFirstCommit.assert.isFalse()
     mapping.lastError.assert.isNull()
     mapping.pullRequestNumber.assert.isNull()
     provider.pullRequests.assert.isEmpty()
@@ -75,22 +75,14 @@ class GitCommitPushTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `the first commit waits for a person, and the rhythm takes over after it`() {
+  fun `the first commit is pushed by the rhythm, with no person`() {
     testData.setCommitMethod()
     val seeded = save().sha
 
-    schedulingService.markChanged(testData.project.id)
     gitPushService.pushLocked(mappingId)
 
-    stored().nextPushAt.assert.isNull()
-    stored().pendingSince.assert.isNotNull()
-    target.sha.assert.isEqualTo(seeded)
-
-    gitPushService.push(mappingId)
-    schedulingService.markChanged(testData.project.id)
-
     target.sha.assert.isNotEqualTo(seeded)
-    stored().nextPushAt.assert.isNotNull()
+    stored().lastPushedAt.assert.isNotNull()
   }
 
   @Test
@@ -123,7 +115,7 @@ class GitCommitPushTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a protected branch fails with its cause and is not tried again by itself`() {
+  fun `a protected branch fails with its cause`() {
     testData.setCommitMethod()
     val seeded = save().sha
     provider.protect(repository, "main")
@@ -131,13 +123,11 @@ class GitCommitPushTest : AbstractSpringTest() {
     val mapping = gitPushService.push(mappingId)
 
     mapping.lastError.assert.isEqualTo(Message.GIT_BRANCH_PROTECTED)
-    mapping.nextPushAt.assert.isNull()
-    mapping.awaitsFirstCommit.assert.isTrue()
     target.sha.assert.isEqualTo(seeded)
   }
 
   @Test
-  fun `switching to commits closes the open pull request and waits for a person`() {
+  fun `switching to commits closes the open pull request and plans the first commit after the quiet time`() {
     save()
     gitPushService.push(mappingId)
     provider.pullRequests
@@ -153,9 +143,11 @@ class GitCommitPushTest : AbstractSpringTest() {
       .isFalse()
     provider.tip(repository, head).assert.isNull()
     mapping.pushMethod.assert.isEqualTo(GitPushMethod.COMMIT)
-    mapping.awaitsFirstCommit.assert.isTrue()
     mapping.pullRequestNumber.assert.isNull()
-    mapping.nextPushAt.assert.isNull()
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt!!
+      .time.assert
+      .isEqualTo(mapping.pendingSince!!.time + GitPushTiming.QUIET_PERIOD.toMillis())
   }
 
   @Test
@@ -167,7 +159,6 @@ class GitCommitPushTest : AbstractSpringTest() {
     val upToDate = gitPushService.switchMethod(mappingId, GitPushMethod.PULL_REQUEST)
 
     upToDate.pushMethod.assert.isEqualTo(GitPushMethod.PULL_REQUEST)
-    upToDate.awaitsFirstCommit.assert.isFalse()
     upToDate.nextPushAt.assert.isNull()
     upToDate.pendingSince.assert.isNull()
 
@@ -190,19 +181,6 @@ class GitCommitPushTest : AbstractSpringTest() {
       .switchMethod(mappingId, GitPushMethod.PULL_REQUEST)
       .nextPushAt.assert
       .isNotNull()
-  }
-
-  @Test
-  fun `a first push that commits nothing keeps waiting for a person`() {
-    testData.setCommitMethod()
-    testData.setExistingKeysOnly()
-    val seeded = save().sha
-
-    val mapping = gitPushService.push(mappingId)
-
-    mapping.lastError.assert.isNull()
-    mapping.awaitsFirstCommit.assert.isTrue()
-    target.sha.assert.isEqualTo(seeded)
   }
 
   private fun save(): InMemoryGitProvider.Commit {
