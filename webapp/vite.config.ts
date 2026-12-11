@@ -16,6 +16,8 @@ const hasBilling = existsSync(billingFrontendDir);
 
 export default defineConfig(({ mode }) => {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) };
+  const proxyTarget =
+    process.env.VITE_DEV_PROXY_TARGET || process.env.VITE_APP_API_URL;
 
   return {
     // depending on your application, base can also be "/"
@@ -86,8 +88,8 @@ export default defineConfig(({ mode }) => {
       host: process.env.VITE_HOST || undefined,
       // this sets a default port to 3000
       port: Number(process.env.VITE_PORT) || 3000,
-      // Single-origin proxy for local OAuth testing; see docs/oauth/README.md.
-      proxy: process.env.VITE_DEV_PROXY_TARGET
+      // OAuth and MCP clients reach the backend through the webapp origin; see docs/oauth/README.md.
+      proxy: proxyTarget
         ? Object.fromEntries(
             [
               '/v2',
@@ -96,12 +98,13 @@ export default defineConfig(({ mode }) => {
               '/oauth2/token',
               '/oauth2/revoke',
               '/.well-known',
+              '/mcp',
             ].map((path) => [
               path,
               // Not the string shorthand: Vite expands that to changeOrigin: true, and the backend does not read
               // X-Forwarded-* (see the `server:` comment in application.yaml), so it would emit URLs for its own host.
               {
-                target: process.env.VITE_DEV_PROXY_TARGET,
+                target: proxyTarget,
                 changeOrigin: false,
               },
             ])

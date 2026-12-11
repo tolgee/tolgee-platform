@@ -143,6 +143,42 @@ class KeysBranchModificationTest : BranchModificationTestBase() {
     }
   }
 
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @Test
+  fun `forbid restoring trashed key on protected branch without protected scope`() {
+    trashProtectedKey()
+    expectForbidden {
+      restoreKey(testData.protectedKey.id)
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.BRANCH_PROTECTED_MODIFY])
+  @Test
+  fun `allow restoring trashed key on protected branch with protected scope`() {
+    trashProtectedKey()
+    expectOk {
+      restoreKey(testData.protectedKey.id)
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_DELETE])
+  @Test
+  fun `forbid permanently deleting trashed key on protected branch without protected scope`() {
+    trashProtectedKey()
+    expectForbidden {
+      permanentlyDeleteKey(testData.protectedKey.id)
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_DELETE, Scope.BRANCH_PROTECTED_MODIFY])
+  @Test
+  fun `allow permanently deleting trashed key on protected branch with protected scope`() {
+    trashProtectedKey()
+    expectOk {
+      permanentlyDeleteKey(testData.protectedKey.id)
+    }
+  }
+
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
   @Test
   fun `forbid setting disabled languages on protected branch without protected scope`() {
@@ -196,4 +232,8 @@ class KeysBranchModificationTest : BranchModificationTestBase() {
     enabledFeaturesProvider.forceEnabled = emptySet()
     deleteKey(testData.protectedKey.id).andIsBadRequest
   }
+
+  private fun restoreKey(keyId: Long) = performProjectAuthPut("keys/trash/$keyId/restore")
+
+  private fun permanentlyDeleteKey(keyId: Long) = performProjectAuthDelete("keys/trash/$keyId")
 }

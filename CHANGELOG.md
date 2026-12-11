@@ -1,3 +1,24 @@
+## [3.256.5](https://github.com/tolgee/tolgee-platform/compare/v3.256.4...v3.256.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* keep client-supplied event data from overriding PostHog attribution ([#3924](https://github.com/tolgee/tolgee-platform/issues/3924)) ([d86e1f3](https://github.com/tolgee/tolgee-platform/commit/d86e1f3cc22d2d6ad59be0b4353e71746c837c7d))
+
+## [3.256.4](https://github.com/tolgee/tolgee-platform/compare/v3.256.3...v3.256.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* tag creation race on concurrent key creation ([#3942](https://github.com/tolgee/tolgee-platform/issues/3942)) ([32cfea0](https://github.com/tolgee/tolgee-platform/commit/32cfea0c5dae2a6ca81802b984d5c882d7f9321b)), closes [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3943](https://github.com/tolgee/tolgee-platform/issues/3943)
+
+## [3.256.3](https://github.com/tolgee/tolgee-platform/compare/v3.256.2...v3.256.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* ignoring QA issues in plural variants ([#3951](https://github.com/tolgee/tolgee-platform/issues/3951)) ([1bf76c7](https://github.com/tolgee/tolgee-platform/commit/1bf76c734b96310f2eb37cc4c0947e6bd6aa4ace))
+
 ## [3.256.2](https://github.com/tolgee/tolgee-platform/compare/v3.256.1...v3.256.2) (2026-12-10)
 
 

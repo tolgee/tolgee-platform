@@ -102,7 +102,7 @@ describe('Passkey prompt', () => {
       virtualAuthenticatorCredentials().should('have.length', 1);
     });
 
-    it('stays away after "Not now" until 90 days pass', () => {
+    it('stays away after "Not now" until 3 days pass', () => {
       signIn(PROMPT_USER);
       prompt.assertShown('SIGN_IN');
       prompt.notNow();
@@ -114,11 +114,11 @@ describe('Passkey prompt', () => {
       signIn(PROMPT_USER);
       prompt.assertNotShown();
 
-      signOutByJumpingDaysAhead(89);
+      signOutByJumpingDaysAhead(2);
       signIn(PROMPT_USER);
       prompt.assertNotShown();
 
-      signOutByJumpingDaysAhead(91);
+      signOutByJumpingDaysAhead(4);
       signIn(PROMPT_USER);
       prompt.assertShown('SIGN_IN');
     });
@@ -224,14 +224,14 @@ describe('Passkey prompt', () => {
       prompt.assertNotShown();
     });
 
-    it('comes back 90 days after "Not now"', () => {
+    it('comes back 3 days after "Not now"', () => {
       login(PROMPT_USER, PASSWORD);
       createTokenWithNonSuperToken(PROMPT_USER, 'First token');
       confirmWithPassword();
       prompt.assertShown('STEP_UP');
       prompt.notNow();
 
-      signOutByJumpingDaysAhead(91);
+      signOutByJumpingDaysAhead(4);
       login(PROMPT_USER, PASSWORD);
       createTokenWithNonSuperToken(PROMPT_USER, 'Second token');
       confirmWithPassword();
