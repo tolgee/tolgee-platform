@@ -79,7 +79,7 @@ class McpOAuthAccessTest : AbstractMcpTest() {
 
   @Test
   fun `an OAuth client is not offered create_project`() {
-    val token = tokenFor(Scope.entries.map { it.value }, null)
+    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
 
     val toolNames = listedToolNames(createMcpClientWithBearer(token))
 
@@ -89,7 +89,7 @@ class McpOAuthAccessTest : AbstractMcpTest() {
 
   @Test
   fun `create_project is the only tool an OAuth client is not offered`() {
-    val token = tokenFor(Scope.entries.map { it.value }, null)
+    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
     val patData = createTestDataWithPat()
     try {
       val patToolNames = listedToolNames(createMcpClientWithPat(patData.pat.token!!)).toSet()
@@ -103,7 +103,7 @@ class McpOAuthAccessTest : AbstractMcpTest() {
 
   @Test
   fun `create_project cannot be called with an OAuth token`() {
-    val token = tokenFor(Scope.entries.map { it.value }, null)
+    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
 
     assertToolFails(
       createMcpClientWithBearer(token),
