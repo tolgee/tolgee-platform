@@ -48,12 +48,18 @@ data class ToolEndpointSpec(
   val rateLimitPolicy: RateLimitSpec? = null,
   val allowsOAuthToken: Boolean = allowedTokenType == AuthTokenType.ANY,
   val isOrganizationRoute: Boolean = false,
+  /**
+   * On an organization route requiring no scopes, an OAuth token must hold one of these. Only the token: the
+   * user's role need not, as the REST twin asks nothing of it. Empty refuses every OAuth token there.
+   */
+  val oauthAnyOfOrgScopes: Set<Scope> = emptySet(),
 ) {
   /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgScopes]. */
   val isAvailableToOAuth: Boolean
     get() =
       allowsOAuthToken &&
-        (requiredOrgScopes == null || OAuth2Scopes.ORGANIZATION.containsAll(requiredOrgScopes.toList()))
+        (requiredOrgScopes == null || OAuth2Scopes.ORGANIZATION.containsAll(requiredOrgScopes.toList())) &&
+        (!isOrganizationRoute || requiredOrgScopes != null || oauthAnyOfOrgScopes.isNotEmpty())
 }
 
 fun buildSpec(

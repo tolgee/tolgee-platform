@@ -19,7 +19,6 @@ import io.tolgee.security.authentication.SsoAuthenticationInterceptor
 import io.tolgee.security.authorization.FeatureAuthorizationInterceptor
 import io.tolgee.security.authorization.OrganizationAuthorizationInterceptor
 import io.tolgee.security.authorization.OrganizationFeatureGuard
-import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimitInterceptor
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.organization.OrganizationRoleService
@@ -181,7 +180,7 @@ class McpRequestContext(
     }
     if (spec.requiredOrgScopes == null && !spec.isOrganizationRoute) return
     val requiredScopes = spec.requiredOrgScopes.orEmpty().toSet()
-    if (authenticationFacade.isOAuthTokenAuth && !oauthTokenGrants(requiredScopes, orgId)) {
+    if (authenticationFacade.isOAuthTokenAuth && !oauthTokenGrants(spec, requiredScopes, orgId)) {
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     }
     if (orgId == null || requiredScopes.isEmpty()) return
@@ -193,12 +192,13 @@ class McpRequestContext(
   }
 
   private fun oauthTokenGrants(
+    spec: ToolEndpointSpec,
     requiredScopes: Set<Scope>,
     orgId: Long?,
   ): Boolean {
     val credential = authenticationFacade.scopedCredential ?: return false
     if (orgId == null || !credential.scopes.containsAll(requiredScopes)) return false
-    if (requiredScopes.isEmpty() && credential.scopes.none { it in OAuth2Scopes.ORGANIZATION }) return false
+    if (requiredScopes.isEmpty() && credential.scopes.none { it in spec.oauthAnyOfOrgScopes }) return false
     val projectIds = credential.projectIds ?: return true
     return projectIds.any { projectService.findDto(it)?.organizationOwnerId == orgId }
   }

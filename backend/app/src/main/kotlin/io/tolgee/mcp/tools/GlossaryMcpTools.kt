@@ -10,6 +10,7 @@ import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.ToolEndpointSpec
 import io.tolgee.mcp.buildSpec
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.glossary.GlossaryTerm
 import io.tolgee.util.executeInNewTransaction
@@ -46,18 +47,27 @@ class GlossaryMcpTools(
       tool: String,
       vararg paramTypes: Class<*>,
     ) = buildSpec(controller, method, tool, *paramTypes).copy(allowsOAuthToken = true)
+
+    private fun readSpec(
+      controller: Class<*>,
+      method: String,
+      tool: String,
+      vararg paramTypes: Class<*>,
+    ) = spec(controller, method, tool, *paramTypes).copy(
+      oauthAnyOfOrgScopes = setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE, Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE),
+    )
   }
 
   private val listGlossariesSpec =
-    spec(glossaryController, "getAll", "list_glossaries", long, Pageable::class.java, String::class.java)
-  private val getGlossarySpec = spec(glossaryController, "get", "get_glossary", long, long)
+    readSpec(glossaryController, "getAll", "list_glossaries", long, Pageable::class.java, String::class.java)
+  private val getGlossarySpec = readSpec(glossaryController, "get", "get_glossary", long, long)
   private val createGlossarySpec =
     spec(glossaryController, "create", "create_glossary", long, Class.forName("$DTOS.CreateGlossaryRequest"))
   private val updateGlossarySpec =
     spec(glossaryController, "update", "update_glossary", long, long, Class.forName("$DTOS.UpdateGlossaryRequest"))
   private val deleteGlossarySpec = spec(glossaryController, "delete", "delete_glossary", long, long)
   private val listTermsSpec =
-    spec(
+    readSpec(
       termController,
       "getAllWithTranslations",
       "list_glossary_terms",

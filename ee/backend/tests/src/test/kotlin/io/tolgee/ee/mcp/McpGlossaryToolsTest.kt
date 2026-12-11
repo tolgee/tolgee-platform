@@ -340,6 +340,25 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `an OAuth token holding only the project creation scope cannot read glossaries`() {
+    val client = oauthClient(Scope.ORGANIZATION_PROJECTS_CREATE)
+
+    assertToolFails(client, "list_glossaries", org(), expectedError = "oauth_access_not_allowed")
+    assertToolFails(client, "get_glossary", glossary(), expectedError = "oauth_access_not_allowed")
+    assertToolFails(client, "list_glossary_terms", glossary(), expectedError = "oauth_access_not_allowed")
+  }
+
+  @Test
+  fun `an OAuth token of a plain member holding a glossary scope reads glossaries`() {
+    val client = oauthClient(Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE, user = testData.userMember)
+
+    assertToolSucceeds(client, "list_glossaries", org())
+    assertToolSucceeds(client, "get_glossary", glossary())
+    assertToolSucceeds(client, "list_glossary_terms", glossary())
+    assertToolFails(client, "create_glossary_term", glossary("text" to "x"))
+  }
+
+  @Test
   fun `an OAuth token bound to a project of another organization is refused`() {
     val client =
       oauthClient(
@@ -379,10 +398,11 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
   private fun oauthClient(
     vararg scopes: Scope,
     projectId: Long? = null,
+    user: UserAccount = testData.userOwner,
   ): McpSyncClient =
     createMcpClientWithBearer(
       oauth2Tokens.issue(
-        subject = testData.userOwner.id,
+        subject = user.id,
         scopes = scopes.map { it.value },
         projectIds = projectId?.let { listOf(it) },
         audience = OAuth2Audience.MCP,

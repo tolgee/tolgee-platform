@@ -236,13 +236,18 @@ Which MCP tool needs which organization scope:
 | --- | --- |
 | `create_glossary`, `update_glossary`, `delete_glossary`, `list_glossary_activity`, `list_glossary_activity_modified_entities` | `organization-glossaries.manage` |
 | `create_glossary_term`, `update_glossary_term`, `delete_glossary_terms`, `set_glossary_term_translation` | `organization-glossary-terms.manage` |
-| `list_glossaries`, `get_glossary`, `list_glossary_terms` | any one of the three organization scopes |
+| `list_glossaries`, `get_glossary`, `list_glossary_terms` | `organization-glossaries.manage` or `organization-glossary-terms.manage` |
 | `create_project` | `organization-projects.create`, on a grant for all projects |
 
-- **Reading glossaries needs an organization scope too.** The REST twins of the read tools require no scope, only
-  that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one project
-  read every glossary of the organization, so on an organization route that requires no scope
-  `McpRequestContext.checkOrgScopes` asks for at least one organization scope, on top of covering the organization.
+- **Reading glossaries needs a glossary scope on the token.** The REST twins of the read tools require no scope,
+  only that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one
+  project read every glossary of the organization. So on an organization route that requires no scope,
+  `McpRequestContext.checkOrgScopes` refuses an OAuth token unless it holds one of the scopes the tool's spec
+  declares (`ToolEndpointSpec.oauthAnyOfOrgScopes`, for the read tools the two glossary scopes), on top of
+  covering the organization. A token holding only `organization-projects.create` is refused. This is asked of the
+  token alone: the user's role need not hold the scope, since a plain member reads glossaries over REST, so here
+  the "token scopes intersected with the user's scopes" rule does not apply. A tool that declares none is refused
+  to every OAuth token and not offered to OAuth clients.
 - **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
   would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
   `oauth_access_not_allowed`. The user must also hold `organization-projects.create` in the target organization

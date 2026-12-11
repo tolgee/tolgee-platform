@@ -10,6 +10,7 @@ import io.tolgee.exceptions.PermissionException
 import io.tolgee.mcp.ToolEndpointSpec
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.Scope
+import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.oauth2.OAuth2TokenCredentials
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -100,23 +101,31 @@ class OrganizationRouteTest : McpToolEndpointSpecTestBase() {
     whenever(projectDto.organizationOwnerId).thenReturn(ORGANIZATION_ID + 1)
     whenever(projectService.findDto(PROJECT_ID)).thenReturn(projectDto)
 
-    assertOAuthRefused(spec(isOrganizationRoute = true))
+    assertOAuthRefused(readSpec)
   }
 
   @Test
-  fun `an OAuth token holding no organization scope is refused on a route requiring no scopes`() {
-    visibleOrganization(OrganizationRoleType.MEMBER)
-    oauthToken(setOf(Scope.KEYS_VIEW), projectIds = null)
+  fun `an OAuth token holding none of the scopes the tool accepts is refused on a route requiring no scopes`() {
+    visibleOrganization(OrganizationRoleType.OWNER)
+    oauthToken(setOf(Scope.KEYS_VIEW, Scope.ORGANIZATION_PROJECTS_CREATE), projectIds = null)
 
-    assertOAuthRefused(spec(isOrganizationRoute = true))
+    assertOAuthRefused(readSpec)
   }
 
   @Test
-  fun `an OAuth token holding an organization scope passes on a route requiring no scopes`() {
+  fun `an OAuth token holding one of the scopes the tool accepts passes even when its user's role lacks it`() {
     visibleOrganization(OrganizationRoleType.MEMBER)
-    oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = null)
+    oauthToken(setOf(Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE), projectIds = null)
 
-    sut.executeInOrganization(spec(isOrganizationRoute = true), ORGANIZATION_ID) {}
+    sut.executeInOrganization(readSpec, ORGANIZATION_ID) {}
+  }
+
+  @Test
+  fun `an OAuth token is refused on a route requiring no scopes when the tool accepts none`() {
+    visibleOrganization(OrganizationRoleType.OWNER)
+    oauthToken(OAuth2Scopes.ORGANIZATION, projectIds = null)
+
+    assertOAuthRefused(spec(isOrganizationRoute = true))
   }
 
   @Test
@@ -141,6 +150,12 @@ class OrganizationRouteTest : McpToolEndpointSpecTestBase() {
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessageContaining("no organization was resolved")
   }
+
+  private val readSpec
+    get() =
+      spec(isOrganizationRoute = true).copy(
+        oauthAnyOfOrgScopes = setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE, Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE),
+      )
 
   private val manageSpec
     get() = spec(isOrganizationRoute = true, requiredOrgScopes = arrayOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE))
