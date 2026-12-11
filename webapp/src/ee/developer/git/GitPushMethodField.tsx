@@ -16,6 +16,12 @@ import {
 type BranchModel = components['schemas']['GitBranchMappingModel'];
 export type GitPushMethod = BranchModel['pushMethod'];
 
+const METHODS: GitPushMethod[] = [
+  'PULL_REQUEST',
+  'PULL_REQUEST_AUTO_MERGE',
+  'COMMIT',
+];
+
 type Props = {
   value: GitPushMethod;
   onChange: (method: GitPushMethod) => void;
@@ -40,6 +46,11 @@ export const GitPushMethodField = ({
       '{provider, select, GITLAB {Merge request} other {Pull request}}',
       { provider }
     ),
+    PULL_REQUEST_AUTO_MERGE: t(
+      'git_push_method_auto_merge',
+      '{provider, select, GITLAB {Merge request} other {Pull request}} with auto-merge',
+      { provider }
+    ),
     COMMIT: t('git_push_method_commit', 'Commit'),
   };
   const hints: Record<GitPushMethod, string> = {
@@ -47,6 +58,10 @@ export const GitPushMethodField = ({
       'git_push_method_pull_request_hint',
       'Opens a {provider, select, GITLAB {merge request} other {pull request}} for review.',
       { provider }
+    ),
+    PULL_REQUEST_AUTO_MERGE: t(
+      'git_push_method_auto_merge_hint',
+      'Merges by itself once checks and approvals pass.'
     ),
     COMMIT: t(
       'git_push_method_commit_hint',
@@ -91,7 +106,7 @@ export const GitPushMethodField = ({
       data-cy="git-push-method-select"
       data-cy-method={value}
     >
-      {(['PULL_REQUEST', 'COMMIT'] as const).map((method) => (
+      {METHODS.map((method) => (
         <MenuItem
           key={method}
           value={method}
