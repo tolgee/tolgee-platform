@@ -16,6 +16,7 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ExceptionWithCode
 import io.tolgee.mcp.McpEndpoint
 import io.tolgee.mcp.ToolEndpointSpec
+import io.tolgee.model.Screenshot
 import io.tolgee.model.key.KeyUsageContextItem
 import org.springframework.data.domain.Page
 
@@ -171,6 +172,14 @@ fun SchemaBuilder.screenshotsField(
 ) {
   objectArray("screenshots", description, required) {
     number("uploadedImageId", "Image ID from get_image_upload_url (recommended) or upload_image", required = true)
+    string(
+      "description",
+      "Recommended: what the screenshot shows (page, component, state, viewport), " +
+        "e.g. 'Checkout page, order summary, desktop, collapsed'. " +
+        "get_key_screenshots returns it, so you can later pick the screenshot to replace without opening the " +
+        "image. Stored on the screenshot and shared by every key using the image. Not shown in the Tolgee UI. " +
+        "At most ${Screenshot.DESCRIPTION_MAX_LENGTH} characters.",
+    )
     objectArray("positions", "Optional: positions of this key's text in the screenshot") {
       number("x", "X coordinate in pixels", required = true)
       number("y", "Y coordinate in pixels", required = true)
@@ -223,6 +232,7 @@ fun parseScreenshotDtos(screenshots: List<Map<String, Any?>>): List<KeyScreensho
   screenshots.map { s ->
     KeyScreenshotDto().apply {
       uploadedImageId = s.requireLong("uploadedImageId")
+      description = s.getString("description")
       positions =
         s.getList("positions")?.map { p ->
           KeyInScreenshotPositionDto(

@@ -49,6 +49,7 @@ class ImportKeysItemDto(
       "Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. " +
         "Unlike the other fields, screenshots are attached even when the key already exists.",
   )
+  @field:Valid
   val screenshots: List<KeyScreenshotDto>? = null,
   @field:Valid
   @field:Size(max = KeyUsageContextItem.MAX_ITEMS)

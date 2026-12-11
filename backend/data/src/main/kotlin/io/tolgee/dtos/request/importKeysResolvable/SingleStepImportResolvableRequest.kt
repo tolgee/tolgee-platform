@@ -2,6 +2,7 @@ package io.tolgee.dtos.request.importKeysResolvable
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.service.dataImport.OverrideMode
+import jakarta.validation.Valid
 
 data class SingleStepImportResolvableRequest(
   @field:Schema(
@@ -27,5 +28,6 @@ data class SingleStepImportResolvableRequest(
   @get:Schema(
     description = "List of keys to import",
   )
+  @field:Valid
   var keys: List<SingleStepImportResolvableItemRequest> = listOf(),
 )

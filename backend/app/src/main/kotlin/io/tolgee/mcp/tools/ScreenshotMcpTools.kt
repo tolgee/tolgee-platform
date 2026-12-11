@@ -103,7 +103,8 @@ class ScreenshotMcpTools(
       "Add screenshots to existing translation keys. " +
         "First obtain an uploadedImageId via get_image_upload_url (recommended) or upload_image (legacy " +
         "base64), then use this tool to associate the image(s) with keys. " +
-        "Use this when you need to add screenshots to keys that already exist.",
+        "Use this when you need to add screenshots to keys that already exist. " +
+        "Give each screenshot a description of what it shows, so it can be told apart later.",
       toolSchema {
         projectId()
         objectArray("keyScreenshots", "List of keys and their screenshots", required = true) {
@@ -133,7 +134,8 @@ class ScreenshotMcpTools(
       "get_key_screenshots",
       "Get key screenshots",
       McpToolEffect.READ_ONLY,
-      "List the screenshots attached to a translation key, with the positions of the key in each one. " +
+      "List the screenshots attached to a translation key, with the description given when each was attached " +
+        "(null for screenshots attached without one) and the positions of the key in each one. " +
         "Use the returned screenshotId with remove_key_screenshots.",
       toolSchema {
         projectId()
@@ -156,7 +158,7 @@ class ScreenshotMcpTools(
               "screenshotId" to it.screenshot.id,
               "width" to it.screenshot.width,
               "height" to it.screenshot.height,
-              "originalText" to it.originalText,
+              "description" to it.screenshot.description,
               "positions" to it.positions,
             )
           }
@@ -169,7 +171,8 @@ class ScreenshotMcpTools(
       "Remove key screenshots",
       McpToolEffect.DESTRUCTIVE,
       "Remove screenshots from a translation key, e.g. after a redesign. " +
-        "Get the screenshot IDs from get_key_screenshots. A screenshot no key uses any more is deleted.",
+        "Get the screenshot IDs from get_key_screenshots and pick the ones to remove by their description. " +
+        "A screenshot no key uses any more is deleted.",
       toolSchema {
         projectId()
         string("keyName", "Translation key name", required = true)

@@ -35,6 +35,7 @@ class CreateKeyDto(
   @Schema(description = "Ids of screenshots uploaded with /v2/image-upload endpoint")
   @Deprecated("Use screenshots instead")
   val screenshotUploadedImageIds: List<Long>? = null,
+  @field:Valid
   val screenshots: List<KeyScreenshotDto>? = null,
   override var relatedKeysInOrder: MutableList<RelatedKeyDto>? = null,
   @field:Size(max = 2000)

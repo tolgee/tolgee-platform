@@ -60,6 +60,7 @@ class ScreenshotModelAssembler(
           }
         },
       location = entity.location,
+      description = entity.description,
       width = entity.width,
       height = entity.height,
     ).add(Link.of(fileUrl, "file"))

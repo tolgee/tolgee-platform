@@ -4494,6 +4494,8 @@ export interface components {
       usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyScreenshotDto: {
+      /** @description What the screenshot shows, e.g. the page, the component and its state. Not shown in the Tolgee UI: it is mainly for agents, so they can tell screenshots apart without opening the images. Stored on the screenshot, so every key using the image shares it. */
+      description?: string;
       positions?: components["schemas"]["KeyInScreenshotPositionDto"][];
       text?: string;
       /**
@@ -7125,6 +7127,8 @@ export interface components {
     ScreenshotModel: {
       /** Format: int64 */
       createdAt?: number;
+      /** @description What the screenshot shows. Set when the screenshot is attached. Not shown in the Tolgee UI: it is mainly for agents managing screenshots. */
+      description?: string;
       fileUrl: string;
       /**
        * @description File name, which may be downloaded from the screenshot path.

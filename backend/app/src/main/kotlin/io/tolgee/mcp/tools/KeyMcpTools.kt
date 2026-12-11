@@ -144,7 +144,8 @@ class KeyMcpTools(
         "but any screenshots passed for them are still attached. " +
         "Use update_key and set_translation to modify existing keys. " +
         "To attach screenshots, first obtain an uploadedImageId via get_image_upload_url (recommended) " +
-        "or upload_image, then reference it in the screenshots field here.",
+        "or upload_image, then reference it in the screenshots field here, " +
+        "with a description of what each screenshot shows.",
       toolSchema {
         projectId()
         objectArray("keys", "List of keys to create", required = true) {

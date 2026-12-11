@@ -6705,4 +6705,9 @@
             <column name="usage_context" type="JSONB"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="screenshot-description">
+        <addColumn tableName="screenshot">
+            <column name="description" type="VARCHAR(500)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

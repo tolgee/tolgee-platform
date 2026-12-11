@@ -199,7 +199,7 @@ class ProjectExportImportPolicyGuardTest : AbstractSpringTest() {
             "updatedAt",
           ),
         TranslationSnapshot::class.java to setOf("language", "value", "state", "labels", "createdAt", "updatedAt"),
-        KeyMetaSnapshot::class.java to setOf("description", "custom", "tags", "createdAt", "updatedAt"),
+        KeyMetaSnapshot::class.java to setOf("description", "custom", "usageContext", "tags", "createdAt", "updatedAt"),
       )
     pinned.forEach { (clazz, expected) ->
       val actual =

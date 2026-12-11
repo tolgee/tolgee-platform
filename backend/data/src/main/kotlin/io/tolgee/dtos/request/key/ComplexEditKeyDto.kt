@@ -35,6 +35,7 @@ data class ComplexEditKeyDto(
   @Schema(description = "Ids of screenshots uploaded with /v2/image-upload endpoint")
   @Deprecated("Use screenshotsToAdd instead")
   val screenshotUploadedImageIds: List<Long>? = null,
+  @field:Valid
   val screenshotsToAdd: List<KeyScreenshotDto>? = null,
   override var relatedKeysInOrder: MutableList<RelatedKeyDto>? = null,
   @field:Size(max = 2000)

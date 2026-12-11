@@ -506,6 +506,50 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `get_key_screenshots returns the description given when the screenshot was attached`() {
+    callTool(client, "create_keys", mapOf("keys" to listOf(mapOf("name" to "described.key"))))
+    callTool(
+      client,
+      "add_key_screenshots",
+      mapOf(
+        "keyScreenshots" to
+          listOf(
+            mapOf(
+              "keyName" to "described.key",
+              "screenshots" to
+                listOf(mapOf("uploadedImageId" to uploadImage(), "description" to "Checkout page, order summary")),
+            ),
+          ),
+      ),
+    )
+
+    val listed = callToolAndGetJson(client, "get_key_screenshots", mapOf("keyName" to "described.key"))["screenshots"]
+
+    assertThat(listed[0]["description"].asString()).isEqualTo("Checkout page, order summary")
+    assertThat(listed[0].has("originalText")).isFalse()
+  }
+
+  @Test
+  fun `create_keys rejects an over-long screenshot description and creates no keys`() {
+    assertToolFails(
+      client,
+      "create_keys",
+      mapOf(
+        "keys" to
+          listOf(
+            mapOf(
+              "name" to "longdescription.key",
+              "screenshots" to listOf(mapOf("uploadedImageId" to uploadImage(), "description" to "x".repeat(501))),
+            ),
+          ),
+      ),
+      expectedError = "description",
+    )
+
+    assertThat(keyService.find(data.projectId, "longdescription.key", null)).isNull()
+  }
+
+  @Test
   fun `remove_key_screenshots refuses a screenshot that is not on the key`() {
     callTool(client, "create_keys", mapOf("keys" to listOf(mapOf("name" to "bare.key"))))
 

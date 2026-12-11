@@ -371,6 +371,7 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
             KeyScreenshotDto().apply {
               text = "text"
               uploadedImageId = it.id
+              description = "Checkout page"
               positions =
                 listOf(
                   KeyInScreenshotPositionDto().apply {
@@ -389,6 +390,7 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
         node("[1]") {
           node("id").isNumber.isGreaterThan(BigDecimal(0))
           node("filename").isString.endsWith(".png").hasSizeGreaterThan(20)
+          node("description").isEqualTo("Checkout page")
           node("keyReferences") {
             isArray
             node("[0]") {
