@@ -116,7 +116,7 @@ class NotificationPendingRepository(
   }
 
   /** `rowCount` counts every row read, also the ones that make no item: the caller pages on it. */
-  fun expandRevisionPageAndCountReviews(
+  fun expandRevisionPage(
     revision: PendingRevision,
     pageSize: Int,
     now: Date,
@@ -183,18 +183,6 @@ class NotificationPendingRepository(
         from items i
         join activity_revision ar on ar.id = :revisionId
         returning 1
-      ),
-      review_days as (
-        insert into notification_review_day (project_id, day, count)
-        select :projectId, cast(ar.timestamp as date), r.count
-        from (
-          select count(*) as count from kept k
-          where k.entity_class = 'Translation' and k.modifications -> 'state' ->> 'new' = 'REVIEWED'
-        ) r
-        join activity_revision ar on ar.id = :revisionId and ar.system_actor is null
-        where r.count > 0
-        on conflict (project_id, day) do update set count = notification_review_day.count + excluded.count
-        returning 1
       )
       select
         (select count(*) from page) as row_count,
@@ -220,17 +208,6 @@ class NotificationPendingRepository(
         lastEntityId = rs.getLongOrNull("last_id"),
       )
     }!!
-
-  fun countReviewsSince(
-    projectId: Long,
-    since: Date,
-  ): Int =
-    jdbcTemplate.queryForObject(
-      "select coalesce(sum(count), 0) from notification_review_day where project_id = ? and day >= ?",
-      Int::class.java,
-      projectId,
-      java.sql.Date(since.time),
-    )!!
 
   fun updateCursor(
     revisionId: Long,

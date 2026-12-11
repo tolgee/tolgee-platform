@@ -105,7 +105,9 @@ class WorkItemClassifier(
     if (state.outdated) return WorkReason.OUTDATED
     if (state.openQaIssue && flags.isQaOn(languageId)) return WorkReason.QA_ISSUE
     if (state.aiReviewStatus in LOW_SCORE_STATUSES) return WorkReason.LOW_SCORE
-    if (state.translationState == TranslationState.TRANSLATED && flags.usesReviews) return WorkReason.NOT_REVIEWED
+    if (state.translationState == TranslationState.TRANSLATED && languageId != flags.baseLanguageId) {
+      return WorkReason.NOT_REVIEWED
+    }
     return null
   }
 

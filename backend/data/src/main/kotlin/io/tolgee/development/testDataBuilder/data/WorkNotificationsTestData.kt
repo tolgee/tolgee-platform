@@ -166,6 +166,17 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
     return translation
   }
 
+  fun addBaseCase(
+    keyName: String,
+    text: String,
+    openQaIssue: Boolean = false,
+  ): TranslationBuilder {
+    lateinit var translation: TranslationBuilder
+    projectBuilder.addKey(keyName) { translation = addTranslation("en", text) }
+    if (openQaIssue) translation.addQaIssue { this.state = QaIssueState.OPEN }
+    return translation
+  }
+
   fun addGermanSuggestion(suggestionState: TranslationSuggestionState): TranslationSuggestion =
     cartPay
       .addSuggestion {

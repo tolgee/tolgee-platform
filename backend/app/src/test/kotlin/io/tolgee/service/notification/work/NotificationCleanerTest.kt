@@ -127,30 +127,6 @@ class NotificationCleanerTest : AbstractSpringTest() {
       .containsExactlyInAnyOrder(readNew.id, unreadOld.id, openWork.id)
   }
 
-  @Test
-  fun `review day older than 90 days is deleted`() {
-    save()
-    val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
-    listOf(91L, 89L).forEach {
-      jdbcTemplate.update(
-        "insert into notification_review_day (project_id, day, count) values (?, ?, 1)",
-        testData.project.id,
-        SqlDate.valueOf(today.minusDays(it)),
-      )
-    }
-
-    notificationCleaner.cleanup()
-
-    jdbcTemplate
-      .queryForList(
-        "select day from notification_review_day where project_id = ?",
-        SqlDate::class.java,
-        testData.project.id,
-      ).map { it!!.toLocalDate() }
-      .assert
-      .containsExactly(today.minusDays(89))
-  }
-
   private fun daysAgo(days: Long) = Date.from(now - Duration.ofDays(days))
 
   private fun WorkNotificationsTestData.other(seen: Boolean): Notification =

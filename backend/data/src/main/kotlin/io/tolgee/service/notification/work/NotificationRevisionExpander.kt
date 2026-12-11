@@ -20,7 +20,7 @@ class NotificationRevisionExpander(
     while (true) {
       val pageSize = notificationsProperties.pageSize
       val page =
-        notificationPendingRepository.expandRevisionPageAndCountReviews(
+        notificationPendingRepository.expandRevisionPage(
           current,
           pageSize,
           currentDateProvider.date,
