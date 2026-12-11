@@ -2,7 +2,6 @@ package io.tolgee.dtos.request.importKeysResolvable
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.request.key.KeyScreenshotDto
-import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import org.hibernate.validator.constraints.Length
@@ -18,7 +17,6 @@ class SingleStepImportResolvableItemRequest(
   @field:Length(max = 100)
   @Schema(description = "The namespace of the key. (When empty or null default namespace will be used)")
   val namespace: String? = null,
-  @field:Valid
   val screenshots: List<KeyScreenshotDto>? = null,
   /**
    * Map of language tag -> text

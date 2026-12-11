@@ -34,7 +34,7 @@ class PublicImageUploadController(
         "add_key_screenshots.",
   )
   @ResponseStatus(HttpStatus.CREATED)
-  fun upload(
+  fun uploadWithToken(
     @RequestParam("token") token: String,
     @RequestParam("image") image: MultipartFile,
   ): UploadedImageMcpModel {

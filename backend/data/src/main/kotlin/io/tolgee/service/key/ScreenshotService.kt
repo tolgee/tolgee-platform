@@ -232,6 +232,9 @@ class ScreenshotService(
     description: String?,
   ) {
     if (description.isNullOrBlank()) return
+    if (description.length > Screenshot.DESCRIPTION_MAX_LENGTH) {
+      throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("description"))
+    }
     screenshot.description = description
     screenshotRepository.save(screenshot)
   }
