@@ -8,8 +8,10 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.ProjectNotificationRule
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
@@ -28,6 +30,9 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var batchJobConcurrentLauncher: BatchJobConcurrentLauncher
+
+  @Autowired
+  lateinit var summaryScheduleService: SummaryScheduleService
 
   private fun save(
     isPublic: Boolean = true,
@@ -78,7 +83,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     save(isPublic = false)
     comment(testData.user, "${mention(testData.zed.self)} and ${mention(testData.clara.self)}, hello")
 
-    notifications().assert.isEmpty()
+    mentionNotifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
@@ -108,7 +113,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     }
     comment(testData.user, "${mention(lena)} yes, it is final")
 
-    notifications().assert.isEmpty()
+    mentionNotifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
@@ -170,40 +175,123 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `comments off stops replies`() {
+  fun `comments off still notifies a reply`() {
     save()
     comment(testData.tom.self, "First")
     switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
     clearNotifications()
 
-    comment(testData.user, "Thanks!")
+    val reply = comment(testData.user, "Thanks!")
 
-    notifications().assert.isEmpty()
+    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_REPLY", testData.user.id, reply))
+    emailTargets().assert.containsExactly(EmailTarget(testData.tom.self.id, reply, "COMMENT_REPLY"))
+  }
+
+  @Test
+  fun `a comment notifies the translators of its language, without an instant email`() {
+    lateinit var gerd: UserAccount
+    save { gerd = addGermanTranslator().self }
+
+    val commentId = comment(testData.user, "Is this formal enough?")
+
+    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_ADDED", testData.user.id, commentId))
+    notifications().map { it.userId }.assert.doesNotContain(gerd.id, testData.vera.self.id)
     emailTargets().assert.isEmpty()
   }
 
   @Test
-  fun `mentions off sends a reply to a thread participant`() {
+  fun `plain comments are counted for the summary`() {
     save()
-    comment(testData.tom.self, "First")
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
+
+    comment(testData.user, "Is this formal enough?")
+    comment(testData.user, "And this?")
+
+    summaryCounters().assert.containsExactly(testData.tom.self.id to 2)
+  }
+
+  @Test
+  fun `plain comments are not counted without comment emails`() {
+    save()
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = false)
+
+    comment(testData.user, "Is this formal enough?")
+
+    summaryCounters().assert.isEmpty()
+  }
+
+  @Test
+  fun `a comment after an empty summary slot waits for the next slot`() {
+    save()
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
+    jdbcTemplate.update(
+      "update user_account set next_summary_at = ? where id = ?",
+      java.sql.Timestamp(currentDateProvider.date.time - 40 * 60 * 1000),
+      testData.tom.self.id,
+    )
+
+    comment(testData.user, "Is this formal enough?")
+
+    jdbcTemplate
+      .queryForObject(
+        "select next_summary_at from user_account where id = ?",
+        java.sql.Timestamp::class.java,
+        testData.tom.self.id,
+      ).assert
+      .isNull()
+  }
+
+  @Test
+  fun `comments off stops plain comments`() {
+    save()
+    switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
+
+    comment(testData.user, "Is this formal enough?")
+
+    notifications().assert.isEmpty()
+  }
+
+  @Test
+  fun `the project language setting narrows plain comments`() {
+    save { addGermanTranslator() }
+    val german =
+      testData.projectBuilder
+        .getLanguageByTag("de")!!
+        .self.id
+    executeInNewTransaction {
+      notificationSettingsService.saveProjectSetting(
+        testData.tom.self,
+        testData.project,
+        ProjectNotificationRule(languageIds = listOf(german)),
+      )
+    }
+
+    comment(testData.user, "Is this formal enough?")
+
+    notifications().assert.isEmpty()
+  }
+
+  @Test
+  fun `mentions off turns a mention into a plain comment for a translator of the language`() {
+    save()
     switchOff(testData.tom.self, NotificationTypeGroup.MENTIONS)
+
+    val commentId = comment(testData.user, "${mention(testData.tom.self)} hello")
+
+    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_ADDED", testData.user.id, commentId))
+    emailTargets().assert.isEmpty()
+  }
+
+  @Test
+  fun `mentions off sends nothing to a viewer`() {
+    save()
+    comment(testData.tom.self, "Looks fine, ${mention(testData.vera.self)} can you check?")
+    switchOff(testData.vera.self, NotificationTypeGroup.MENTIONS)
     clearNotifications()
 
-    val commentId = comment(testData.user, "${mention(testData.tom.self)} again")
+    comment(testData.user, "${mention(testData.vera.self)} thanks")
 
-    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_REPLY", testData.user.id, commentId))
-    emailTargets().assert.containsExactly(EmailTarget(testData.tom.self.id, commentId, "COMMENT_REPLY"))
-  }
-
-  @Test
-  fun `mentions off sends nothing outside the person's threads`() {
-    save()
-    switchOff(testData.tom.self, NotificationTypeGroup.MENTIONS)
-
-    comment(testData.user, "${mention(testData.tom.self)} hello")
-
-    notifications().assert.isEmpty()
-    emailTargets().assert.isEmpty()
+    notifications().map { it.userId }.assert.doesNotContain(testData.vera.self.id)
   }
 
   @Test
@@ -211,7 +299,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     save()
     comment(testData.user, "${mention(testData.user)} note to self")
 
-    notifications().assert.isEmpty()
+    mentionNotifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
@@ -220,7 +308,9 @@ class CommentNotificationsTest : AbstractSpringTest() {
     save()
     val commentId = comment(testData.user, "${mention(testData.clara.self)} thanks for the suggestion")
 
-    notifications().assert.containsExactly(Row(testData.clara.self.id, "COMMENT_MENTION", testData.user.id, commentId))
+    mentionNotifications().assert.containsExactly(
+      Row(testData.clara.self.id, "COMMENT_MENTION", testData.user.id, commentId),
+    )
   }
 
   @Test
@@ -232,10 +322,29 @@ class CommentNotificationsTest : AbstractSpringTest() {
       .queryForObject("select count(*) from translation_comment where id = ?", Long::class.java, commentId)
       .assert
       .isEqualTo(1L)
-    notifications().assert.isEmpty()
+    mentionNotifications().assert.isEmpty()
   }
 
   private fun mention(user: UserAccount) = "@[user:${user.id}]"
+
+  private fun summary(
+    user: UserAccount,
+    frequency: SummaryFrequency,
+    commentEmails: Boolean,
+  ) {
+    executeInNewTransaction {
+      val entity = userAccountService.get(user.id)
+      summaryScheduleService.setFrequency(entity, frequency)
+      notificationSettingsService.save(entity, NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, commentEmails)
+    }
+  }
+
+  private fun summaryCounters(): List<Pair<Long, Int>> =
+    jdbcTemplate.query(
+      "select user_id, number from notification_summary_counter where project_id = ? and type = 'COMMENT_ADDED'",
+      { rs, _ -> rs.getLong(1) to rs.getInt(2) },
+      testData.project.id,
+    )
 
   private fun switchOff(
     user: UserAccount,
@@ -265,6 +374,8 @@ class CommentNotificationsTest : AbstractSpringTest() {
     )
     jdbcTemplate.update("delete from tolgee_batch_job where type = 'NOTIFICATION_EMAIL'")
   }
+
+  private fun mentionNotifications() = notifications().filter { it.type != "COMMENT_ADDED" }
 
   private fun notifications(): List<Row> =
     jdbcTemplate.query(

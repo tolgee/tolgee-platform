@@ -41,5 +41,8 @@ class EmailNotificationComposer(
       NotificationType.COMMENT_MENTION,
       NotificationType.COMMENT_REPLY,
       -> throw IllegalStateException("Comment emails use their own template, see CommentEmailSender")
+
+      NotificationType.COMMENT_ADDED,
+      -> throw IllegalStateException("Comments are emailed only in the summary")
     }.composeEmail(notification)
 }

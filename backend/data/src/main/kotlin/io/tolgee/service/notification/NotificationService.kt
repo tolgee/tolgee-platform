@@ -4,6 +4,7 @@ import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.batch.request.NotificationEmailRequest
 import io.tolgee.batch.request.NotificationEmailTarget
+import io.tolgee.component.CurrentDateProvider
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.dtos.response.CursorValue
 import io.tolgee.events.OnNotificationsChangedForUser
@@ -11,13 +12,16 @@ import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.repository.notification.NotificationRepository
+import io.tolgee.service.notification.summary.SummaryScheduleService
 import jakarta.transaction.Transactional
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.sql.Timestamp
 import java.time.Instant
@@ -30,6 +34,9 @@ class NotificationService(
   private val notificationSettingsService: NotificationSettingsService,
   @Lazy
   private val batchJobService: BatchJobService,
+  private val jdbcTemplate: JdbcTemplate,
+  private val currentDateProvider: CurrentDateProvider,
+  private val summaryScheduleService: SummaryScheduleService,
 ) {
   fun getNotifications(
     userId: Long,
@@ -82,15 +89,40 @@ class NotificationService(
   fun notifyAboutComment(notifications: List<Notification>) {
     val emailTargets =
       notifications
-        .filter { isEnabled(it, NotificationChannel.EMAIL) }
+        .filter { it.type.group == NotificationTypeGroup.MENTIONS && isEnabled(it, NotificationChannel.EMAIL) }
         .map { NotificationEmailTarget(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
     notifications.forEach { saveIfInAppEnabled(it) }
+    countForSummary(notifications.filter { it.type == NotificationType.COMMENT_ADDED })
     if (emailTargets.isEmpty()) return
     batchJobService.startJob(
       request = NotificationEmailRequest(emailTargets),
       type = BatchJobType.NOTIFICATION_EMAIL,
       isHidden = true,
     )
+  }
+
+  private fun countForSummary(comments: List<Notification>) {
+    val counted =
+      comments.filter {
+        it.user.summaryFrequency != SummaryFrequency.OFF && isEnabled(it, NotificationChannel.EMAIL)
+      }
+    if (counted.isEmpty()) return
+    summaryScheduleService.forgetSlotsPassedWithNothingWaiting(counted.map { it.user.id }, currentDateProvider.date)
+    val now = Timestamp(currentDateProvider.date.time)
+    jdbcTemplate.batchUpdate(
+      """
+      insert into notification_summary_counter (user_id, project_id, type, number, since)
+      values (?, ?, ?, 1, ?)
+      on conflict (user_id, project_id, type) do update set number = notification_summary_counter.number + 1
+      """,
+      counted,
+      counted.size,
+    ) { ps, notification ->
+      ps.setLong(1, notification.user.id)
+      ps.setLong(2, requireNotNull(notification.project).id)
+      ps.setString(3, notification.type.name)
+      ps.setTimestamp(4, now)
+    }
   }
 
   private fun saveIfInAppEnabled(notification: Notification) {

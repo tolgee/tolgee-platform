@@ -17,7 +17,8 @@ enum class NotificationType(
   TRANSLATIONS_TO_CHECK(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
   SUGGESTIONS(NotificationTypeGroup.SUGGESTIONS),
   COMMENT_MENTION(NotificationTypeGroup.MENTIONS),
-  COMMENT_REPLY(NotificationTypeGroup.COMMENTS),
+  COMMENT_REPLY(NotificationTypeGroup.MENTIONS),
+  COMMENT_ADDED(NotificationTypeGroup.COMMENTS),
   ;
 
   companion object {
