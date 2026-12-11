@@ -59,11 +59,11 @@ class UserPreferences(
   @Column(name = "passkey_prompt_step_up_skipped_at")
   var passkeyPromptStepUpSkippedAt: Date? = null
 
-  @Column(name = "passkey_prompt_sign_in_skip_count")
+  @Column(name = "passkey_prompt_sign_in_skip_count", nullable = false)
   @ColumnDefault("0")
   var passkeyPromptSignInSkipCount: Int = 0
 
-  @Column(name = "passkey_prompt_step_up_skip_count")
+  @Column(name = "passkey_prompt_step_up_skip_count", nullable = false)
   @ColumnDefault("0")
   var passkeyPromptStepUpSkipCount: Int = 0
 }
