@@ -1,10 +1,7 @@
 package io.tolgee.service.key.utils
 
 import io.tolgee.component.KeyCustomValuesValidator
-import io.tolgee.constants.Message
-import io.tolgee.constants.ValidationConstants
 import io.tolgee.dtos.request.translation.ImportKeysItemDto
-import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.convertToPluralIfAnyIsPlural
 import io.tolgee.model.Project
 import io.tolgee.model.key.Key
@@ -96,9 +93,8 @@ class KeysImporter(
         }
         existing[namespaceKeyPair] = key
 
-        val tags = validTags(keyDto)
-        if (tags.isNotEmpty()) {
-          toTag[key] = tags
+        if (!keyDto.tags.isNullOrEmpty()) {
+          toTag[key] = keyDto.tags
         }
         buildKeyMeta(key, keyDto)?.let { keyMetasToSave.add(it) }
       }
@@ -107,18 +103,6 @@ class KeysImporter(
     tagService.tagKeys(toTag)
     keyMetaService.saveAll(keyMetasToSave)
     return created
-  }
-
-  private fun validTags(keyDto: ImportKeysItemDto): List<String> {
-    val tags =
-      keyDto.tags
-        .orEmpty()
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-    if (tags.any { it.length > ValidationConstants.MAX_TAG_LENGTH }) {
-      throw BadRequestException(Message.TAG_TOO_LOG)
-    }
-    return tags
   }
 
   private fun buildKeyMeta(

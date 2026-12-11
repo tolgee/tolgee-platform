@@ -87,12 +87,13 @@ class KeyFacade(
   fun importKeys(
     dto: ImportKeysDto,
     branch: String?,
+    checkNamespaceFeature: Boolean = false,
   ): List<Key> {
     validator.checkValid(dto)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
     val project = projectHolder.projectEntity
     securityService.checkBranchModify(project, branch)
-    dto.keys.forEach { checkNamespaceFeature(getSafeNamespace(it.namespace)) }
+    if (checkNamespaceFeature) dto.keys.forEach { checkNamespaceFeature(getSafeNamespace(it.namespace)) }
     val screenshots =
       dto.keys
         .filter { !it.screenshots.isNullOrEmpty() }

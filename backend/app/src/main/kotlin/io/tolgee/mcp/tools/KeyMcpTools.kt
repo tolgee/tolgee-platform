@@ -5,9 +5,12 @@ import io.tolgee.api.v2.controllers.TagsFacade
 import io.tolgee.api.v2.controllers.keys.KeyController
 import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.api.v2.controllers.keys.KeyTrashController
+import io.tolgee.constants.Message
+import io.tolgee.constants.ValidationConstants
 import io.tolgee.dtos.request.key.ComplexEditKeyDto
 import io.tolgee.dtos.request.translation.ImportKeysDto
 import io.tolgee.dtos.request.translation.ImportKeysItemDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
@@ -195,7 +198,7 @@ class KeyMcpTools(
               name = k.requireString("name"),
               namespace = k.getString("namespace") ?: defaultNamespace,
               translations = k.getStringMap("translations") ?: emptyMap(),
-              tags = k.getStringList("tags"),
+              tags = k.getStringList("tags")?.let(::validTags),
               description = k.getString("description"),
               custom = k.getObjectMap("custom"),
               screenshots = k.getList("screenshots")?.let(::parseScreenshotDtos),
@@ -210,7 +213,7 @@ class KeyMcpTools(
 
         val created =
           keyFacade
-            .importKeys(ImportKeysDto(keys, relatedKeysInOrder), branch)
+            .importKeys(ImportKeysDto(keys, relatedKeysInOrder), branch, checkNamespaceFeature = true)
             .map { keyRef(it.name, it.namespace?.name) }
         val result =
           mapOf(
@@ -427,4 +430,10 @@ class KeyMcpTools(
       "Optional: your own metadata stored on the key, a free-form JSON object with any keys and values " +
         "(e.g. {\"figmaNode\": \"12:34\", \"owner\": \"checkout\"}). At most 5000 characters as JSON."
   }
+}
+
+private fun validTags(tags: List<String>): List<String> {
+  val trimmed = tags.map { it.trim() }.filter { it.isNotEmpty() }
+  if (trimmed.any { it.length > ValidationConstants.MAX_TAG_LENGTH }) throw BadRequestException(Message.TAG_TOO_LOG)
+  return trimmed
 }
