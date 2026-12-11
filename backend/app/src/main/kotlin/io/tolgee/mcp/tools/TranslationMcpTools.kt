@@ -45,6 +45,14 @@ class TranslationMcpTools(
         )
       },
       spec = getTranslationsSpec,
+      output =
+        outputSchema {
+          keyIdentity()
+          objectArray("translations", "One entry per language") {
+            translationFields()
+            outdatedField()
+          }
+        },
     ) { request ->
       mcpRequestContext.executeAs(getTranslationsSpec, request.arguments.getProjectId()) {
         val key = keyFacade.get(request.arguments)
@@ -90,6 +98,11 @@ class TranslationMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = setTranslationsSpec,
+      output =
+        outputSchema {
+          keyIdentity()
+          objectArray("translations", "The translations that were set") { translationFields() }
+        },
     ) { request ->
       mcpRequestContext.executeAs(setTranslationsSpec, request.arguments.getProjectId()) {
         val dto =

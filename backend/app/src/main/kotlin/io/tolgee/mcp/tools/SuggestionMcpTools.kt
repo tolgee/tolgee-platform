@@ -88,6 +88,12 @@ class SuggestionMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listKeysSpec,
+      output =
+        pagedOutputSchema("The keys of this page") {
+          number("keyId", "ID of the key")
+          string("keyName", "Name of the key")
+          string("keyNamespace", "Namespace of the key, null when it has none", nullable = true)
+        },
     ) { request ->
       mcpRequestContext.executeAs(listKeysSpec, request.arguments.getProjectId()) {
         val tag = request.arguments.requireString("languageTag")
@@ -129,6 +135,7 @@ class SuggestionMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listSpec,
+      output = pagedOutputSchema("The suggestions of this page") { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(listSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -167,6 +174,7 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = createSpec,
+      output = outputSchema { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(createSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -203,6 +211,11 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = acceptSpec,
+      output =
+        outputSchema {
+          objectField("accepted", "The accepted suggestion") { suggestionFields() }
+          numberArray("declined", "IDs of the other suggestions declined by declineOther")
+        },
     ) { request ->
       mcpRequestContext.executeAs(acceptSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -239,6 +252,7 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = declineSpec,
+      output = outputSchema { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(declineSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->

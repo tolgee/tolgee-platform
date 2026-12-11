@@ -194,7 +194,13 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     name: String,
     arguments: Map<String, Any?> = emptyMap(),
   ): McpSchema.CallToolResult {
-    return client.callTool(McpSchema.CallToolRequest(name, arguments))
+    val result = client.callTool(McpSchema.CallToolRequest(name, arguments))
+    if (result.isError == true) {
+      assertThat((result.content().first() as McpSchema.TextContent).text())
+        .describedAs("$name failed without a Tolgee error code: does its result match its output schema?")
+        .startsWith("{\"code\":")
+    }
+    return result
   }
 
   fun callToolAndGetJson(

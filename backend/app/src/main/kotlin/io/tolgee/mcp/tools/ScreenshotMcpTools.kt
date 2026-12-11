@@ -68,6 +68,11 @@ class ScreenshotMcpTools(
         "'uploadedImageId' to reference in the screenshots field of create_keys or add_key_screenshots.",
       toolSchema { },
       spec = getImageUploadUrlSpec,
+      output =
+        outputSchema {
+          string("uploadUrl", "URL to upload the image file to, as multipart field 'image'")
+          number("expiresInSeconds", "How long the URL stays valid")
+        },
     ) { _ ->
       mcpRequestContext.executeAs(getImageUploadUrlSpec) {
         val issued = imageUploadFacade.issueUploadUrl()
@@ -93,6 +98,10 @@ class ScreenshotMcpTools(
         string("image", "Base64-encoded PNG or JPEG image data", required = true)
       },
       spec = uploadImageSpec,
+      output =
+        outputSchema {
+          number("uploadedImageId", "ID to reference in the screenshots field of create_keys or add_key_screenshots")
+        },
     ) { request ->
       mcpRequestContext.executeAs(uploadImageSpec) {
         val base64 = request.arguments.requireString("image")
@@ -129,6 +138,11 @@ class ScreenshotMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = addKeyScreenshotsSpec,
+      output =
+        outputSchema {
+          boolean("success", "Always true")
+          number("keyCount", "Number of entries in keyScreenshots")
+        },
     ) { request ->
       mcpRequestContext.executeAs(addKeyScreenshotsSpec, request.arguments.getProjectId()) {
         val items =
@@ -160,6 +174,18 @@ class ScreenshotMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = getKeyScreenshotsSpec,
+      output =
+        outputSchema {
+          objectArray("screenshots", "The screenshots attached to the key") {
+            screenshotFields()
+            objectArray("positions", "Positions of the key's text in the screenshot", nullable = true) {
+              number("x", "X coordinate in pixels")
+              number("y", "Y coordinate in pixels")
+              number("width", "Width in pixels")
+              number("height", "Height in pixels")
+            }
+          }
+        },
     ) { request ->
       mcpRequestContext.executeAs(getKeyScreenshotsSpec, request.arguments.getProjectId()) {
         val references =
@@ -189,6 +215,11 @@ class ScreenshotMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = removeKeyScreenshotsSpec,
+      output =
+        outputSchema {
+          boolean("removed", "Always true")
+          number("screenshotCount", "Number of screenshot IDs given")
+        },
     ) { request ->
       mcpRequestContext.executeAs(removeKeyScreenshotsSpec, request.arguments.getProjectId()) {
         val ids = request.arguments.getLongList("screenshotIds") ?: emptyList()
@@ -225,6 +256,12 @@ class ScreenshotMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listScreenshotsSpec,
+      output =
+        pagedOutputSchema("The screenshots of this page") {
+          screenshotFields()
+          number("keyCount", "Number of keys the screenshot is attached to")
+          objectArray("keys", "The first $MAX_LISTED_KEYS keys the screenshot is attached to") { keyNameAndNamespace() }
+        },
     ) { request ->
       mcpRequestContext.executeAs(listScreenshotsSpec, request.arguments.getProjectId()) {
         val page =
@@ -261,6 +298,12 @@ class ScreenshotMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = deleteScreenshotsSpec,
+      output =
+        outputSchema {
+          boolean("deleted", "Always true")
+          number("screenshotCount", "Number of screenshots deleted")
+          number("keyCount", "Number of keys the screenshots were removed from")
+        },
     ) { request ->
       mcpRequestContext.executeAs(deleteScreenshotsSpec, request.arguments.getProjectId()) {
         val ids =

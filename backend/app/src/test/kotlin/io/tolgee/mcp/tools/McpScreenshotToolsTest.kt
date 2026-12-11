@@ -134,6 +134,17 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
       assertThat(pos.width).isEqualTo(100)
       assertThat(pos.height).isEqualTo(30)
     }
+
+    val listed =
+      callToolAndGetJson(
+        client,
+        "get_key_screenshots",
+        mapOf(
+          "projectId" to data.projectId,
+          "keyName" to "positioned.key",
+        ),
+      )
+    assertThat(listed["screenshots"][0]["positions"][0]["width"].asInt()).isEqualTo(100)
   }
 
   @Test

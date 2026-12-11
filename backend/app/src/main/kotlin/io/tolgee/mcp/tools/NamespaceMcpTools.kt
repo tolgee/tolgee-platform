@@ -31,6 +31,11 @@ class NamespaceMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listNamespacesSpec,
+      output =
+        pagedOutputSchema("The namespaces of this page") {
+          number("id", "ID of the namespace")
+          string("name", "Name of the namespace")
+        },
     ) { request ->
       mcpRequestContext.executeAs(listNamespacesSpec, request.arguments.getProjectId()) {
         val namespaces =

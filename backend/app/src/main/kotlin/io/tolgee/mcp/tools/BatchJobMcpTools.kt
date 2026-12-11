@@ -37,6 +37,12 @@ class BatchJobMcpTools(
         number("jobId", "ID of the batch job", required = true)
       },
       spec = getBatchJobSpec,
+      output =
+        outputSchema {
+          batchJobFields()
+          number("progress", "Number of items processed so far")
+          string("errorMessage", "Error code when the job failed, null otherwise", nullable = true)
+        },
     ) { request ->
       mcpRequestContext.executeAs(getBatchJobSpec, request.arguments.getProjectId()) {
         val jobId = request.arguments.requireLong("jobId")
@@ -72,6 +78,7 @@ class BatchJobMcpTools(
       },
       openWorld = true,
       spec = machineTranslateSpec,
+      output = outputSchema { batchJobFields() },
     ) { request ->
       mcpRequestContext.executeAs(machineTranslateSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")

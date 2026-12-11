@@ -51,6 +51,7 @@ class BranchMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listBranchesSpec,
+      output = pagedOutputSchema("The branches of this page") { branchFields() },
     ) { request ->
       mcpRequestContext.executeAs(listBranchesSpec, request.arguments.getProjectId()) {
         val search = request.arguments.getString("search")
@@ -86,6 +87,7 @@ class BranchMcpTools(
         number("originBranchId", "ID of the branch to fork from (from list_branches), instead of originBranch")
       },
       spec = createBranchSpec,
+      output = outputSchema { branchFields() },
     ) { request ->
       mcpRequestContext.executeAs(createBranchSpec, request.arguments.getProjectId()) {
         val name = request.arguments.requireString("name")
@@ -115,6 +117,7 @@ class BranchMcpTools(
         string("branch", "Name of the branch to delete", required = true)
       },
       spec = deleteBranchSpec,
+      output = outputSchema { boolean("deleted", "Always true") },
       legacyArguments = { it.renamed("branchName" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(deleteBranchSpec, request.arguments.getProjectId()) {

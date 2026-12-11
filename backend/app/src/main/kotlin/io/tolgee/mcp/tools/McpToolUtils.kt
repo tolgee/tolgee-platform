@@ -61,6 +61,7 @@ class McpToolRegistrar(
     description: String,
     schema: JsonSchema,
     spec: ToolEndpointSpec,
+    output: Map<String, Any?>? = null,
     openWorld: Boolean = false,
     legacyArguments: (Map<String, Any?>) -> Map<String, Any?> = { it },
     handler: (McpSchema.CallToolRequest) -> CallToolResult,
@@ -75,6 +76,7 @@ class McpToolRegistrar(
         .title(title)
         .description(description)
         .inputSchema(schema)
+        .outputSchema(output)
         .annotations(
           McpSchema.ToolAnnotations
             .builder()
@@ -91,12 +93,28 @@ class McpToolRegistrar(
         try {
           val arguments = legacyArguments(request.arguments.orEmpty())
           validateArguments(tool, arguments)
-          handler(McpSchema.CallToolRequest(request.name, arguments, request.meta))
+          val result = handler(McpSchema.CallToolRequest(request.name, arguments, request.meta))
+          withStructuredContent(result, output)
         } catch (e: Exception) {
           toErrorResult(e)
         }
       },
     )
+  }
+
+  private fun withStructuredContent(
+    result: CallToolResult,
+    output: Map<String, Any?>?,
+  ): CallToolResult {
+    if (output == null || result.isError == true) return result
+    val text = (result.content().first() as TextContent).text()
+    return CallToolResult
+      .builder()
+      .content(result.content())
+      .isError(false)
+      .structuredContent(objectMapper.readValue(text, Map::class.java))
+      .meta(result.meta())
+      .build()
   }
 
   internal fun toErrorResult(e: Exception): CallToolResult {

@@ -31,6 +31,11 @@ class LanguageMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listLanguagesSpec,
+      output =
+        pagedOutputSchema("The languages of this page") {
+          languageFields()
+          boolean("base", "Whether it is the base language of the project")
+        },
     ) { request ->
       mcpRequestContext.executeAs(listLanguagesSpec, request.arguments.getProjectId()) {
         val pageNum = request.arguments.getInt("page") ?: 0
@@ -68,6 +73,7 @@ class LanguageMcpTools(
         string("flagEmoji", "Flag emoji for this language")
       },
       spec = createLanguageSpec,
+      output = outputSchema { languageFields() },
     ) { request ->
       mcpRequestContext.executeAs(createLanguageSpec, request.arguments.getProjectId()) {
         val dto =

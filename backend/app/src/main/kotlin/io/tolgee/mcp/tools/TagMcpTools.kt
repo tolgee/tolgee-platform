@@ -37,6 +37,11 @@ class TagMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listTagsSpec,
+      output =
+        pagedOutputSchema("The tags of this page") {
+          number("id", "ID of the tag")
+          string("name", "Name of the tag")
+        },
     ) { request ->
       mcpRequestContext.executeAs(listTagsSpec, request.arguments.getProjectId()) {
         val search = request.arguments.getString("search")
@@ -71,6 +76,12 @@ class TagMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = tagKeysSpec,
+      output =
+        outputSchema {
+          boolean("tagged", "Always true")
+          number("keyCount", "Number of keys given")
+          stringArray("tags", "The tags given")
+        },
     ) { request ->
       mcpRequestContext.executeAs(tagKeysSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")
@@ -108,6 +119,12 @@ class TagMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = untagKeysSpec,
+      output =
+        outputSchema {
+          boolean("untagged", "Always true")
+          number("keyCount", "Number of keys given")
+          stringArray("tags", "The tags given")
+        },
     ) { request ->
       mcpRequestContext.executeAs(untagKeysSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")

@@ -76,6 +76,11 @@ class KeyMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listKeysSpec,
+      output =
+        pagedOutputSchema("The keys of this page") {
+          keyIdentity()
+          stringArray("tags", "Tags of the key")
+        },
     ) { request ->
       mcpRequestContext.executeAs(listKeysSpec, request.arguments.getProjectId()) {
         val pageNum = request.arguments.getInt("page") ?: 0
@@ -120,6 +125,17 @@ class KeyMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = searchKeysSpec,
+      output =
+        pagedOutputSchema("The matching keys of this page, best matches first") {
+          keyIdentity()
+          string("baseTranslation", "Text in the base language, null when not translated", nullable = true)
+          string(
+            "translation",
+            "Text in the language given in languageTag, null without languageTag or when not translated",
+            nullable = true,
+          )
+          stringArray("tags", "Tags of the key")
+        },
     ) { request ->
       mcpRequestContext.executeAs(searchKeysSpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
@@ -196,6 +212,15 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = createKeysSpec,
+      output =
+        outputSchema {
+          boolean("created", "Whether any key was created")
+          number("keyCount", "Number of keys created")
+          objectArray("createdKeys", "The keys created") { keyNameAndNamespace() }
+          objectArray("skippedExistingKeys", "Keys that already existed and were left as they are") {
+            keyNameAndNamespace()
+          }
+        },
     ) { request ->
       mcpRequestContext.executeAs(createKeysSpec, request.arguments.getProjectId()) {
         val branch = request.arguments.getString("branch")
@@ -250,6 +275,28 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = getKeySpec,
+      output =
+        outputSchema {
+          keyIdentity()
+          string("description", "Description / developer context of the key", nullable = true)
+          objectArray(
+            "usageContext",
+            "Where the key is used: the UI components showing it and what the text is for in each",
+            nullable = true,
+          ) {
+            string("component", "Name of the UI component (or other place in the app) that shows the text")
+            string("description", "What the text is for in that component")
+          }
+          stringArray("tags", "Tags of the key, sorted")
+          objectField("custom", "Custom metadata stored on the key, a free-form JSON object", nullable = true)
+          boolean("isPlural", "Whether the key is a plural")
+          string("pluralArgName", "Name of the plural argument", nullable = true)
+          number(
+            "maxCharLimit",
+            "Maximum number of characters of a translation, null when not limited",
+            nullable = true,
+          )
+        },
     ) { request ->
       mcpRequestContext.executeAs(getKeySpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
@@ -307,6 +354,7 @@ class KeyMcpTools(
         number("maxCharLimit", "Optional: maximum number of characters of a translation; 0 removes the limit")
       },
       spec = editKeySpec,
+      output = outputSchema { keyIdentity() },
       legacyArguments = { it.renamed("keyNamespace" to "namespace", "keyBranch" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(editKeySpec, request.arguments.getProjectId()) {
@@ -354,6 +402,10 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = setDisabledLanguagesSpec,
+      output =
+        outputSchema {
+          stringArray("disabledLanguages", "Tags of the languages the key is now disabled in")
+        },
     ) { request ->
       mcpRequestContext.executeAs(setDisabledLanguagesSpec, request.arguments.getProjectId()) {
         val key = keyFacade.get(request.arguments)
@@ -375,6 +427,11 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = restoreKeySpec,
+      output =
+        outputSchema {
+          boolean("restored", "Always true")
+          number("keyId", "ID of the restored key")
+        },
     ) { request ->
       mcpRequestContext.executeAs(restoreKeySpec, request.arguments.getProjectId()) {
         val key =
@@ -401,6 +458,11 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = deleteKeysSpec,
+      output =
+        outputSchema {
+          boolean("deleted", "Always true")
+          number("keyCount", "Number of keys moved to the trash")
+        },
     ) { request ->
       mcpRequestContext.executeAs(deleteKeysSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")

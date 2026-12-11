@@ -43,6 +43,11 @@ class BigMetaMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = storeBigMetaSpec,
+      output =
+        outputSchema {
+          boolean("stored", "Always true")
+          number("keyCount", "Number of keys in the stored groups")
+        },
       legacyArguments = ::legacyFlatListAsGroup,
     ) { request ->
       mcpRequestContext.executeAs(storeBigMetaSpec, request.arguments.getProjectId()) {

@@ -56,6 +56,11 @@ class LinguistMcpTools(
         )
       },
       spec = setStateSpec,
+      output =
+        outputSchema {
+          translationFields()
+          outdatedField()
+        },
     ) { request ->
       mcpRequestContext.executeAs(setStateSpec, request.arguments.getProjectId()) {
         inTransactionWithKey(request.arguments) { key, languageTag ->
@@ -75,6 +80,11 @@ class LinguistMcpTools(
         boolean("outdated", "true to flag the translation as outdated, false to clear the flag", required = true)
       },
       spec = setOutdatedSpec,
+      output =
+        outputSchema {
+          translationFields()
+          outdatedField()
+        },
     ) { request ->
       mcpRequestContext.executeAs(setOutdatedSpec, request.arguments.getProjectId()) {
         inTransactionWithKey(request.arguments) { key, languageTag ->
@@ -94,6 +104,7 @@ class LinguistMcpTools(
         string("text", "The comment text", required = true)
       },
       spec = addCommentSpec,
+      output = outputSchema { commentFields() },
     ) { request ->
       mcpRequestContext.executeAs(addCommentSpec, request.arguments.getProjectId()) {
         inTransactionWithKey(request.arguments) { key, languageTag ->
@@ -111,6 +122,7 @@ class LinguistMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listCommentsSpec,
+      output = pagedOutputSchema("The comments of this page") { commentFields() },
     ) { request ->
       mcpRequestContext.executeAs(listCommentsSpec, request.arguments.getProjectId()) {
         inTransactionWithKey(request.arguments) { key, languageTag ->
@@ -132,6 +144,7 @@ class LinguistMcpTools(
         boolean("resolved", "true to resolve the comment, false to reopen it", required = true)
       },
       spec = setCommentStateSpec,
+      output = outputSchema { commentFields() },
     ) { request ->
       mcpRequestContext.executeAs(setCommentStateSpec, request.arguments.getProjectId()) {
         inTransactionWithKey(request.arguments) { key, languageTag ->

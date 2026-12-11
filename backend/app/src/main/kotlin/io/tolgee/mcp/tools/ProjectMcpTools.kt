@@ -9,6 +9,8 @@ import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
+import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.enums.TranslationProtection
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
@@ -42,6 +44,14 @@ class ProjectMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listProjectsSpec,
+      output =
+        pagedOutputSchema("The projects of this page") {
+          projectFields()
+          string("organizationOwnerName", "Name of the organization that owns the project")
+          string("organizationOwnerSlug", "Slug of the organization that owns the project")
+          boolean("useNamespaces", "Whether the project uses namespaces")
+          boolean("useBranching", "Whether the project uses branching")
+        },
     ) { request ->
       mcpRequestContext.executeAs(listProjectsSpec) {
         val search = request.arguments?.getString("search")
@@ -82,6 +92,7 @@ class ProjectMcpTools(
         string("baseLanguageTag", "Tag of the base language (default: first language)")
       },
       spec = createProjectSpec,
+      output = outputSchema { projectFields() },
     ) { request ->
       mcpRequestContext.executeAs(createProjectSpec) {
         val args = request.arguments
@@ -168,6 +179,30 @@ class ProjectMcpTools(
         projectId()
       },
       spec = getProjectSpec,
+      output =
+        outputSchema {
+          projectFields()
+          string("baseLanguageTag", "Tag of the base language", nullable = true)
+          objectArray("languages", "The languages of the project") {
+            string("tag", "Language tag (e.g. 'de')")
+            string("name", "Display name of the language")
+            boolean("base", "Whether it is the base language")
+          }
+          boolean("useNamespaces", "Whether the project uses namespaces")
+          boolean("useBranching", "Whether the project uses branching")
+          string(
+            "suggestionsMode",
+            "Whether translation suggestions are on",
+            enum = SuggestionsMode.entries.map { it.name },
+          )
+          string(
+            "translationProtection",
+            "Which translations are protected from direct changes",
+            enum = TranslationProtection.entries.map { it.name },
+          )
+          stringArray("enabledFeatures", "Optional features the server offers for the project (e.g. BRANCHING)")
+          stringArray("scopes", "Permission scopes the current credential has in the project, sorted")
+        },
     ) { request ->
       mcpRequestContext.executeAs(getProjectSpec, request.arguments?.getProjectId()) {
         val detail = projectsFacade.getDetail()
