@@ -237,8 +237,8 @@ A third-party client we have never seen — an MCP client such as Claude Code, V
 itself with **CIMD (Client ID Metadata Document)**: its `client_id` *is* an HTTPS URL serving a small JSON
 document describing it. `OAuth2ClientRegistry.find` falls through to this path for a URL-form `client_id`
 (a pre-registered id always wins first), fetches the document, validates it, and caches the resolved client
-per pod. Such a client is **unverified**: the consent screen shows its self-asserted name with the `client_id`
-origin above it, so the user can tell it from a client Tolgee vouches for.
+per pod. Such a client is **unverified**: the consent screen shows its self-asserted name, the `client_id`
+origin, and a warning, so the user can tell it from a client Tolgee vouches for.
 
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted
 client chose — so it is https-only, follows no redirects, is size- and deadline-capped, and is **DNS-pinned**:
@@ -247,7 +247,7 @@ those addresses, closing the DNS-rebinding hole a re-resolving client would othe
 so a hostile document cannot 500 `/oauth2/authorize`. Validation is fail-closed: the document's `client_id`
 must equal the fetched URL, the auth method must be `none`, and every `redirect_uri` must be same-origin
 HTTPS or loopback. Everything the document can make Tolgee retain is bounded: the `client_name` (also stripped of
-formatting control characters, so it cannot displace the origin it is rendered next to), the number of
+formatting control characters, so it cannot displace the unverified warning it is rendered next to), the number of
 `redirect_uris` and the length of each URI. Concurrent resolutions are capped process-wide — the cap covers the DNS
 lookup as well as the request, since `InetAddress.getAllByName` takes no timeout and cannot be cancelled. The cap has
 two dimensions, and they bound different things: the per-origin one isolates a slow *legitimate* publisher, so one

@@ -1,10 +1,11 @@
 import React from 'react';
-import { Box, styled } from '@mui/material';
+import { T } from '@tolgee/react';
+import { Alert, Box, styled } from '@mui/material';
 
 const StyledName = styled('div')`
   overflow-wrap: anywhere;
   unicode-bidi: isolate;
-  /* Stacked combining marks render above their line box; without a bound they paint over the origin above. */
+  /* Stacked combining marks render above their line box; without a bound they paint over the warning above. */
   max-height: ${({ theme }) => theme.spacing(6)};
   overflow: hidden;
 `;
@@ -30,12 +31,20 @@ export const ConsentUnverifiedClient: React.FC<Props> = ({
 }) => {
   return (
     <Box data-cy="oauth2-consent-unverified" sx={{ mb: 2 }}>
-      {clientOrigin && (
-        <StyledOrigin data-cy="oauth2-consent-origin">
-          {clientOrigin}
-        </StyledOrigin>
-      )}
-      <StyledName data-cy="oauth2-consent-app-name">{appName}</StyledName>
+      <Alert severity="warning" data-cy="oauth2-consent-unverified-warning">
+        <T
+          keyName="oauth2_consent_unverified_warning"
+          defaultValue="Tolgee hasn't verified this app. Only continue if you opened this request from an app you trust."
+        />
+      </Alert>
+      <Box sx={{ mt: 2 }}>
+        {clientOrigin && (
+          <StyledOrigin data-cy="oauth2-consent-origin">
+            {clientOrigin}
+          </StyledOrigin>
+        )}
+        <StyledName data-cy="oauth2-consent-app-name">{appName}</StyledName>
+      </Box>
     </Box>
   );
 };
