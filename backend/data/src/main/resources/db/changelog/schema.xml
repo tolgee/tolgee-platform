@@ -6714,5 +6714,9 @@
             <column name="passkey_prompt_step_up_skip_count" valueNumeric="1"/>
             <where>passkey_prompt_step_up_skipped_at IS NOT NULL</where>
         </update>
+        <rollback>
+            <dropColumn tableName="user_preferences" columnName="passkey_prompt_sign_in_skip_count"/>
+            <dropColumn tableName="user_preferences" columnName="passkey_prompt_step_up_skip_count"/>
+        </rollback>
     </changeSet>
 </databaseChangeLog>
