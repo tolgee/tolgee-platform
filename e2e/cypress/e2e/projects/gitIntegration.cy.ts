@@ -1,0 +1,359 @@
+import {
+  confirmStandard,
+  gcy,
+  visitProjectDeveloperContentDelivery,
+} from '../../common/shared';
+import {
+  gitIntegrationPullRequestStatesTestData,
+  gitIntegrationStatesTestData,
+  gitIntegrationTestData,
+} from '../../common/apiCalls/testData/testData';
+import { login, setProperty, v2apiFetch } from '../../common/apiCalls/common';
+import { setFeature } from '../../common/features';
+import { E2GitView } from '../../compounds/git/E2GitView';
+
+describe('Git integration', () => {
+  const view = new E2GitView();
+  let projectId: number;
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationTestData.clean();
+    gitIntegrationTestData.generateStandard().then((response) => {
+      projectId = response.body.projects[0].id;
+      login('test_username');
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationTestData.clean();
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp(null);
+  });
+
+  it('opens from the developer settings', () => {
+    visitProjectDeveloperContentDelivery(projectId);
+    view.openFromDeveloperMenu();
+  });
+
+  it('shows a connected repository with its branch', () => {
+    view.visit(projectId);
+    view
+      .repositoryCard('tolgee/app')
+      .shouldExist()
+      .shouldHaveBranch('main')
+      .shouldHaveStatus('never')
+      .shouldAllowPush();
+    view.shouldOfferAnotherRepository();
+  });
+
+  it('disconnects a repository and shows the empty state', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').disconnect();
+    view.shouldBeEmpty();
+  });
+
+  it('offers the push rhythm when connecting', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
+      .shouldOfferSchedules(4);
+  });
+
+  it('connects the translation files it found', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').disconnect();
+    view
+      .openConnectDialog()
+      .selectRepository('tolgee/app')
+      .shouldHavePathStatus('FOUND')
+      .connect();
+    view.repositoryCard('tolgee/app').shouldExist().shouldHaveBranch('main');
+  });
+
+  it('checks a path that is typed in', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
+      .shouldOfferLocation('i18n/en.json')
+      .enterDifferentPath()
+      .typePath('locales/')
+      .shouldHavePathStatus('NEW')
+      .typePath('i18n/all.json')
+      .shouldHavePathStatus('NO_LANGUAGE')
+      .shouldNotAllowConnect()
+      .typePath('i1')
+      .pickSuggestion('i18n/')
+      .pickSuggestion('i18n/en.json')
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('FOUND');
+  });
+
+  it('connects a repository without translation files', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .shouldNotOfferLocations()
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.repositoryCard('tolgee/web').shouldExist().shouldHaveBranch('main');
+  });
+
+  it('starts connecting with the provider choice', () => {
+    view.visit(projectId);
+    const form = view
+      .openProviders()
+      .shouldOfferGitHubAsInstalled()
+      .shouldShowComingProviders(3)
+      .chooseGitHub();
+    form.shouldAskForRepositoryFirst().back();
+  });
+
+  it('shows the rest of the form once a repository is chosen', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .shouldAskForRepositoryFirst()
+      .selectRepository('tolgee/app')
+      .shouldHavePathStatus('FOUND');
+  });
+
+  it('finds a repository by typing', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .searchRepository('web', 'tolgee/web')
+      .shouldHavePath('i18n/en.json')
+      .shouldHavePathStatus('NEW');
+  });
+
+  it('connects the same repository again for other files', () => {
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/app')
+      .shouldOfferLocation('i18n/en.json')
+      .enterDifferentPath()
+      .typePath('emails/')
+      .shouldHavePathStatus('NEW')
+      .connect();
+    view.shouldHaveRepositoryCards('tolgee/app', 2);
+  });
+
+  it('says that an owner on GitHub has to approve the app', () => {
+    v2apiFetch(
+      `projects/${projectId}/git-integration/github/installation-request`,
+      { method: 'POST' }
+    );
+    view.visit(projectId);
+    view.openConnectAnotherDialog().shouldShowWaitingForOwner().back();
+  });
+
+  it('edits the rhythm of a repository', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card
+      .openEdit()
+      .shouldLockRepositoryAndBranch()
+      .shouldHavePath('i18n/en.json')
+      .shouldNotCheckPath()
+      .selectSchedule('HOURLY')
+      .connect();
+    card.shouldHaveSchedule('HOURLY');
+  });
+
+  it('offers a filter of keys by their tags', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').openEdit().shouldOfferKeysFilter();
+  });
+
+  it('needs at least one language', () => {
+    view.visit(projectId);
+    view
+      .repositoryCard('tolgee/app')
+      .openEdit()
+      .chooseNoLanguages()
+      .shouldNotAllowConnect();
+  });
+
+  it('edits the path of a repository', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().typePath('locales/').shouldHavePathStatus('NEW').connect();
+    card.openEdit().shouldHavePath('locales/en.json');
+  });
+
+  it('does not offer existing keys for a path without files', () => {
+    view.visit(projectId);
+    view
+      .repositoryCard('tolgee/app')
+      .openEdit()
+      .typePath('locales/')
+      .shouldHavePathStatus('NEW')
+      .shouldNotOfferExistingKeys();
+  });
+
+  it('says in the preview that only existing keys are pushed', () => {
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().pushOnlyExistingKeys().connect();
+    card.openPreview().shouldSayOnlyExistingKeys();
+  });
+
+  it('shows the rhythm on the card', () => {
+    view.visit(projectId);
+    view.repositoryCard('tolgee/app').shouldHaveSchedule('MANUAL');
+  });
+
+  it('is read-only without the feature', () => {
+    setFeature('GIT_INTEGRATION', false);
+    view.visit(projectId);
+    view.shouldShowDisabledFeature();
+    view.repositoryCard('tolgee/app').shouldNotAllowPush();
+  });
+
+  it('says when GitHub is not set up on the server', () => {
+    setGitHubApp(null);
+    view.visit(projectId);
+    view.shouldShowNotConfigured();
+  });
+});
+
+describe('Git integration, branch states', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationStatesTestData.clean();
+    gitIntegrationStatesTestData.generateStandard().then((response) => {
+      login('test_username');
+      view.visit(response.body.projects[0].id);
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationStatesTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows a branch whose changes wait', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .shouldHaveSchedule('QUIET')
+      .shouldHaveStatus('waiting');
+  });
+
+  it('offers to reconnect after lost access', () => {
+    view
+      .repositoryCard('tolgee/web')
+      .shouldHaveStatus('failing-access')
+      .shouldOfferReconnect();
+  });
+});
+
+describe('Git integration, pull request states', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationPullRequestStatesTestData.clean();
+    gitIntegrationPullRequestStatesTestData
+      .generateStandard()
+      .then((response) => {
+        login('test_username');
+        view.visit(response.body.projects[0].id);
+      });
+  });
+
+  afterEach(() => {
+    gitIntegrationPullRequestStatesTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows a merged, an approved, a paused and a closed pull request', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .shouldHaveStatus('up-to-date')
+      .shouldLinkPullRequest(1);
+    view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
+    view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
+    view.repositoryCard('tolgee/repo-3').shouldHaveStatus('closed');
+  });
+
+  it('updates an approved pull request only after a confirmation', () => {
+    const card = view.repositoryCard('tolgee/repo-1').stubPush('APPROVED');
+
+    card.clickPush();
+    gcy('global-confirmation-cancel').click();
+    card.shouldHaveStatus('approved').shouldNotHavePushed();
+
+    card.clickPush();
+    confirmStandard();
+    card.shouldHavePushedConfirming('APPROVED');
+  });
+
+  it('resumes the updates of a paused pull request only after a confirmation', () => {
+    const card = view.repositoryCard('tolgee/repo-2').stubPush('PAUSED');
+
+    card.clickPush();
+    gcy('global-confirmation-cancel').click();
+    card.shouldHaveStatus('paused').shouldNotHavePushed();
+
+    card.clickPush();
+    confirmStandard();
+    card.shouldHavePushedConfirming('REPLACE_COMMITS');
+  });
+});
+
+describe('Git integration, preview', () => {
+  const view = new E2GitView();
+
+  beforeEach(() => {
+    setFeature('GIT_INTEGRATION', true);
+    setGitHubApp('e2e');
+    gitIntegrationTestData.clean();
+    gitIntegrationTestData.generateStandard().then((response) => {
+      login('test_username');
+      view.visit(response.body.projects[0].id);
+    });
+  });
+
+  afterEach(() => {
+    gitIntegrationTestData.clean();
+    setGitHubApp(null);
+  });
+
+  it('shows what a push would change', () => {
+    view
+      .repositoryCard('tolgee/app')
+      .openPreview()
+      .shouldTarget('tolgee/app:main')
+      .shouldHaveFiles(1)
+      .shouldHaveFile('i18n/en.json');
+  });
+
+  it('pushes from the preview', () => {
+    const card = view.repositoryCard('tolgee/app');
+    card.openPreview().shouldHaveFile('i18n/en.json').push();
+    card.shouldHaveStatus('pull-request').shouldHavePullRequestChanges(1);
+  });
+
+  it('has no preview once nothing waits', () => {
+    const card = view.repositoryCard('tolgee/app');
+    card.openPreview().push();
+    card.shouldHaveStatus('pull-request').shouldNotOfferPreview();
+  });
+});
+
+function setGitHubApp(value: string | null) {
+  ['appId', 'appSlug', 'privateKey', 'clientId', 'clientSecret'].forEach(
+    (name) => setProperty(`git.github.${name}`, value)
+  );
+}

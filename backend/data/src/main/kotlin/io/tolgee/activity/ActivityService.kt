@@ -58,6 +58,24 @@ class ActivityService(
     applicationContext.publishEvent(OnProjectActivityStoredEvent(this, mergedActivityRevision))
   }
 
+  /** Clears the persistence context, so it has to be the last write of the caller's transaction. */
+  @Transactional
+  fun storeSystemActivity(activity: SystemActivity) {
+    val revision =
+      ActivityRevision().apply {
+        type = activity.type
+        systemActor = activity.actor
+        projectId = activity.projectId
+        organizationId = activity.organizationId
+        meta = activity.meta
+      }
+    val entity =
+      ActivityModifiedEntity(revision, activity.entityClass.simpleName!!, activity.entityId).apply {
+        branchId = activity.branchId
+      }
+    storeActivityData(revision, mutableMapOf(activity.entityClass to mutableMapOf(activity.entityId to entity)))
+  }
+
   private fun persistModifiedEntities(modifiedEntities: ModifiedEntitiesType): MutableList<ActivityModifiedEntity> {
     val list = modifiedEntities.values.flatMap { it.values }.toMutableList()
     jdbcTemplate.batchUpdate(

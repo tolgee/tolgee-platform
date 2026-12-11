@@ -1,0 +1,510 @@
+import { useEffect, useState } from 'react';
+import {
+  Box,
+  Button,
+  DialogActions,
+  DialogContent,
+  MenuItem,
+  styled,
+  Typography,
+} from '@mui/material';
+import { T, useTranslate } from '@tolgee/react';
+import { Formik, useFormikContext } from 'formik';
+
+import { Select } from 'tg.component/common/form/fields/Select';
+import LoadingButton from 'tg.component/common/form/LoadingButton';
+import { LabelHint } from 'tg.component/common/LabelHint';
+import { Validation } from 'tg.constants/GlobalValidationSchema';
+import { StateType } from 'tg.constants/translationStates';
+import { useProject } from 'tg.hooks/useProject';
+import { useMessage } from 'tg.hooks/useSuccessMessage';
+import { components } from 'tg.service/apiSchema.generated';
+import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+
+import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
+import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
+import {
+  GitHubLink,
+  StyledHelp,
+} from 'tg.ee.module/developer/git/GitConnectHelp';
+import { useDisconnect } from 'tg.ee.module/developer/git/gitDisconnect';
+import {
+  findGitFormat,
+  GIT_FORMATS,
+} from 'tg.ee.module/developer/git/gitFormats';
+import {
+  GIT_SCHEDULES,
+  GitPushSchedule,
+  GitScheduleLabel,
+} from 'tg.ee.module/developer/git/gitSchedule';
+import {
+  GitFilesStatus,
+  GitTranslationFiles,
+} from 'tg.ee.module/developer/git/GitTranslationFiles';
+import { GitRepositoryField } from 'tg.ee.module/developer/git/GitRepositoryField';
+import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
+
+type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
+type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
+type LanguageModel = components['schemas']['LanguageModel'];
+type SettingsRequest =
+  components['schemas']['GitRepositoryConnectionSettingsRequest'];
+
+const LIST_URL = '/v2/projects/{projectId}/git-repositories';
+const DEFAULT_FORMAT = 'generic_structured_json';
+
+type Values = {
+  /** Empty until a repository is chosen. Nothing is preselected. */
+  repositoryId: number | '';
+  gitBranch: string;
+  path: string;
+  format: string;
+  pushSchedule: GitPushSchedule;
+  commitMessage: string;
+  languages: string[];
+  states: StateType[];
+  tagsIn: string[];
+  tagsNotIn: string[];
+  pushKeys: ConnectionModel['pushKeys'];
+};
+
+const StyledContent = styled(DialogContent)`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing(2.5, 3)};
+  margin-top: 8px;
+  width: 85vw;
+  max-width: 700px;
+`;
+
+const StyledWide = styled('div')`
+  grid-column: 1 / span 2;
+  display: grid;
+`;
+
+type Props = {
+  /** The repositories to choose from. Not used when a connection is edited. */
+  repositories: RepositoryModel[];
+  languages: LanguageModel[];
+  /** The connection to edit. Without it the form connects a repository. */
+  connection?: ConnectionModel;
+  /** A member's request waits for an owner on GitHub. */
+  waiting: boolean;
+  onBack: () => void;
+  onClose: () => void;
+};
+
+export const GitConnectForm = ({
+  repositories,
+  languages,
+  connection,
+  waiting,
+  onBack,
+  onClose,
+}: Props) => {
+  const { t } = useTranslate();
+  const project = useProject();
+  const messaging = useMessage();
+  const allLanguages = languages.map((language) => language.tag);
+  const [files, setFiles] = useState<GitFilesStatus>({
+    ready: false,
+    noFiles: false,
+  });
+  const disconnect = useDisconnect(connection, onClose);
+
+  const createMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-repositories',
+    method: 'post',
+    invalidatePrefix: LIST_URL,
+  });
+
+  const updateMutation = useApiMutation({
+    url: '/v2/projects/{projectId}/git-repositories/{connectionId}',
+    method: 'put',
+    invalidatePrefix: LIST_URL,
+  });
+
+  const initialValues: Values = {
+    repositoryId: connection?.repositoryId ?? '',
+    gitBranch: connection?.branches[0]?.gitBranch ?? '',
+    path: connection?.path ?? '',
+    format:
+      (connection &&
+        findGitFormat(connection.format, connection.structureDelimiter)?.id) ||
+      DEFAULT_FORMAT,
+    pushSchedule: connection?.pushSchedule ?? 'QUIET',
+    commitMessage: connection?.commitMessage ?? 'i18n: update translations',
+    // A language that left the project since is not kept: the server would refuse it.
+    languages:
+      connection?.languages?.filter((tag) => allLanguages.includes(tag)) ??
+      allLanguages,
+    states: connection?.filterState ?? ['TRANSLATED', 'REVIEWED'],
+    tagsIn: connection?.filterTagIn ?? [],
+    tagsNotIn: connection?.filterTagNotIn ?? [],
+    pushKeys: connection?.pushKeys ?? 'ALL',
+  };
+
+  function settingsOf(values: Values): SettingsRequest {
+    const format = GIT_FORMATS.find((f) => f.id === values.format)!;
+    // A format or a delimiter the list does not offer, set through the API, stays as it is stored.
+    const keepsStoredFormat =
+      connection !== undefined && values.format === initialValues.format;
+    const everyLanguage = allLanguages.every((tag) =>
+      values.languages.includes(tag)
+    );
+    return {
+      path: values.path,
+      commitMessage: values.commitMessage,
+      pushSchedule: values.pushSchedule,
+      format: keepsStoredFormat ? connection.format : format.format,
+      structureDelimiter: keepsStoredFormat
+        ? connection.structureDelimiter ?? ''
+        : format.defaultStructureDelimiter ?? '',
+      // Every language means "all", so a language added to the project later is pushed too.
+      languages: everyLanguage ? undefined : values.languages,
+      filterState: values.states,
+      filterTagIn: values.tagsIn,
+      filterTagNotIn: values.tagsNotIn,
+      pushKeys: values.pushKeys,
+    };
+  }
+
+  function save(values: Values, onSettled: () => void) {
+    const settings = settingsOf(values);
+    if (connection) {
+      updateMutation.mutate(
+        {
+          path: { projectId: project.id, connectionId: connection.id },
+          content: { 'application/json': settings },
+        },
+        {
+          onSuccess() {
+            onClose();
+            messaging.success(
+              <T
+                keyName="git_edit_success"
+                defaultValue="Repository settings saved"
+              />
+            );
+          },
+          onSettled,
+        }
+      );
+      return;
+    }
+    createMutation.mutate(
+      {
+        path: { projectId: project.id },
+        content: {
+          'application/json': {
+            ...settings,
+            repositoryId: Number(values.repositoryId),
+            gitBranch: values.gitBranch,
+          },
+        },
+      },
+      {
+        onSuccess() {
+          onClose();
+          messaging.success(
+            <T
+              keyName="git_connect_success"
+              defaultValue="Repository connected"
+            />
+          );
+        },
+        onSettled,
+      }
+    );
+  }
+
+  return (
+    <Formik<Values>
+      initialValues={initialValues}
+      validationSchema={Validation.GIT_CONNECT_FORM}
+      validateOnBlur={false}
+      onSubmit={(values, actions) =>
+        save(values, () => actions.setSubmitting(false))
+      }
+    >
+      {({ handleSubmit, values }) => (
+        <>
+          <StyledContent>
+            <Fields
+              repositories={repositories}
+              languages={languages}
+              connection={connection}
+              waiting={waiting}
+              noFiles={files.noFiles}
+              onFilesStatusChange={setFiles}
+            />
+          </StyledContent>
+          <DialogActions>
+            {connection && (
+              <Button
+                onClick={disconnect}
+                variant="outlined"
+                sx={{ mr: 'auto' }}
+                data-cy="git-disconnect-button"
+              >
+                <T keyName="git_disconnect_button" defaultValue="Disconnect" />
+              </Button>
+            )}
+            {!connection && (
+              <Button
+                onClick={onBack}
+                sx={{ mr: 'auto' }}
+                data-cy="git-connect-back"
+              >
+                {t('git_connect_back', 'Back')}
+              </Button>
+            )}
+            <Button onClick={onClose} data-cy="git-connect-cancel">
+              {t('global_cancel_button')}
+            </Button>
+            <LoadingButton
+              onClick={() => handleSubmit()}
+              color="primary"
+              variant="contained"
+              loading={createMutation.isLoading || updateMutation.isLoading}
+              disabled={!files.ready || values.languages.length === 0}
+              data-cy="git-connect-save"
+            >
+              {connection
+                ? t('global_form_save', 'Save')
+                : t('git_connect_save', 'Connect')}
+            </LoadingButton>
+          </DialogActions>
+        </>
+      )}
+    </Formik>
+  );
+};
+
+type FieldsProps = {
+  repositories: RepositoryModel[];
+  languages: LanguageModel[];
+  connection?: ConnectionModel;
+  waiting: boolean;
+  noFiles: boolean;
+  onFilesStatusChange: (status: GitFilesStatus) => void;
+};
+
+const Fields = ({
+  repositories,
+  languages,
+  connection,
+  waiting,
+  noFiles,
+  onFilesStatusChange,
+}: FieldsProps) => {
+  const project = useProject();
+  const gitHub = useGoToGitHub();
+  const { values, setFieldValue } = useFormikContext<Values>();
+
+  const branchesLoadable = useApiQuery({
+    url: '/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches',
+    method: 'get',
+    path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
+    options: { enabled: !connection && values.repositoryId !== '' },
+    // The default branch is already offered, so a failed list must not take over the page.
+    fetchOptions: { disableAutoErrorHandle: true },
+  });
+
+  const branchNames = branchesLoadable.data?.map((branch) => branch.name) ?? [];
+  // The default branch is offered before the list arrives, so the form is usable right away.
+  const branchOptions = branchNames.includes(values.gitBranch)
+    ? branchNames
+    : [values.gitBranch, ...branchNames];
+
+  const repositoryOptions = connection
+    ? [{ id: connection.repositoryId, fullName: connection.repositoryFullName }]
+    : repositories;
+
+  // Without files there are no keys to update, and nothing would ever be pushed.
+  useEffect(() => {
+    if (noFiles && values.pushKeys === 'EXISTING') {
+      setFieldValue('pushKeys', 'ALL');
+    }
+  }, [noFiles]);
+
+  function handleRepositoryChange(repositoryId: number) {
+    const repository = repositories.find((r) => r.id === repositoryId);
+    setFieldValue('repositoryId', repositoryId);
+    setFieldValue('gitBranch', repository?.defaultBranch ?? '');
+  }
+
+  return (
+    <>
+      <StyledWide>
+        <GitRepositoryField
+          repositories={repositoryOptions}
+          value={values.repositoryId}
+          onChange={handleRepositoryChange}
+          disabled={Boolean(connection)}
+        />
+        {!connection && (
+          <StyledHelp sx={{ mt: 0.5 }}>
+            <T
+              keyName="git_connect_missing_repository_help"
+              defaultValue="Can't find your repository? <access>Change access on GitHub</access>."
+              params={{
+                access: <GitHubLink onClick={gitHub.changeAccess} />,
+              }}
+            />
+          </StyledHelp>
+        )}
+        {!connection && waiting && (
+          <Box mt={1.5}>
+            <GitWaitingNotice />
+          </Box>
+        )}
+      </StyledWide>
+
+      {values.repositoryId !== '' && (
+        <ChosenRepositoryFields
+          repositoryId={values.repositoryId}
+          branchOptions={branchOptions}
+          branchesFailed={branchesLoadable.isError}
+          languages={languages}
+          connection={connection}
+          noFiles={noFiles}
+          onFilesStatusChange={onFilesStatusChange}
+        />
+      )}
+    </>
+  );
+};
+
+type ChosenRepositoryFieldsProps = {
+  repositoryId: number;
+  branchOptions: string[];
+  branchesFailed: boolean;
+  languages: LanguageModel[];
+  connection?: ConnectionModel;
+  noFiles: boolean;
+  onFilesStatusChange: (status: GitFilesStatus) => void;
+};
+
+/** Everything under the Repository field. It shows once a repository is chosen. */
+const ChosenRepositoryFields = ({
+  repositoryId,
+  branchOptions,
+  branchesFailed,
+  languages,
+  connection,
+  noFiles,
+  onFilesStatusChange,
+}: ChosenRepositoryFieldsProps) => {
+  const { t } = useTranslate();
+  const { values } = useFormikContext<Values>();
+
+  return (
+    <>
+      <Box display="grid" alignContent="start">
+        <Select
+          name="gitBranch"
+          label={
+            <LabelHint
+              title={t(
+                'git_connect_branch_hint',
+                'Translations go to this Git branch.'
+              )}
+            >
+              {t('git_connect_branch', 'Git branch')}
+            </LabelHint>
+          }
+          disabled={Boolean(connection)}
+          minHeight={false}
+          data-cy="git-connect-branch-select"
+        >
+          {branchOptions.map((branch) => (
+            <MenuItem
+              key={branch}
+              value={branch}
+              data-cy="git-connect-branch-item"
+            >
+              {branch}
+            </MenuItem>
+          ))}
+        </Select>
+        {branchesFailed && (
+          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
+            {t(
+              'git_connect_branches_error',
+              'Could not load the branches from GitHub.'
+            )}
+          </StyledHelp>
+        )}
+      </Box>
+
+      <StyledWide>
+        <GitTranslationFiles
+          key={`${repositoryId}:${values.gitBranch}`}
+          repositoryId={repositoryId}
+          branch={values.gitBranch}
+          detect={!connection}
+          onStatusChange={onFilesStatusChange}
+        />
+      </StyledWide>
+
+      <Select
+        name="pushSchedule"
+        label={t('git_connect_schedule', 'Push changes')}
+        minHeight={false}
+        data-cy="git-connect-schedule-select"
+      >
+        {GIT_SCHEDULES.map((schedule) => (
+          <MenuItem
+            key={schedule}
+            value={schedule}
+            data-cy="git-connect-schedule-item"
+            data-cy-schedule={schedule}
+          >
+            <GitScheduleLabel schedule={schedule} />
+          </MenuItem>
+        ))}
+      </Select>
+
+      <Select
+        name="pushKeys"
+        label={t('git_connect_keys', 'Keys')}
+        minHeight={false}
+        data-cy="git-connect-keys-select"
+      >
+        <MenuItem
+          value="ALL"
+          data-cy="git-connect-keys-item"
+          data-cy-keys="ALL"
+        >
+          {t('git_connect_keys_all', 'Push all keys')}
+        </MenuItem>
+        <MenuItem
+          value="EXISTING"
+          disabled={noFiles}
+          sx={{ '&.Mui-disabled': { opacity: 1 } }}
+          data-cy="git-connect-keys-item"
+          data-cy-keys="EXISTING"
+        >
+          <Box display="grid">
+            <Box component="span" color={noFiles ? 'text.disabled' : undefined}>
+              {t('git_connect_keys_existing', 'Only update existing keys')}
+            </Box>
+            {noFiles && (
+              <Typography variant="caption" color="text.secondary">
+                {t(
+                  'git_connect_keys_existing_no_files',
+                  'No files at this path yet'
+                )}
+              </Typography>
+            )}
+          </Box>
+        </MenuItem>
+      </Select>
+
+      <StyledWide>
+        <GitAdvancedSettings languages={languages} />
+      </StyledWide>
+    </>
+  );
+};

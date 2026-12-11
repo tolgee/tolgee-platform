@@ -97,6 +97,16 @@ export const contentDeliveryTestData =
 
 export const webhooksTestData = generateTestDataObject('webhooks');
 
+export const gitIntegrationTestData = generateTestDataObject('git-integration');
+
+export const gitIntegrationStatesTestData = generateTestDataObject(
+  'git-integration-states'
+);
+
+export const gitIntegrationPullRequestStatesTestData = generateTestDataObject(
+  'git-integration-pull-request-states'
+);
+
 export const contentDeliveryBranchingTestData = generateTestDataObject(
   'content-delivery-branching'
 );

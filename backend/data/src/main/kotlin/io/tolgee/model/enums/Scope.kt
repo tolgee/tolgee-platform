@@ -50,6 +50,8 @@ enum class Scope(
   BRANCH_MANAGEMENT("branch.management"),
   BRANCH_PROTECTED_MODIFY("branch.protected-modify"),
   ORGANIZATION_QUOTAS_VIEW("organization-quotas.view"),
+  GIT_MANAGE("git.manage"),
+  GIT_PUSH("git.push"),
   ;
 
   fun expand() = Scope.expand(this)
@@ -160,6 +162,7 @@ enum class Scope(
           HierarchyItem(BATCH_MACHINE_TRANSLATE, listOf(translationsEdit)),
           HierarchyItem(CONTENT_DELIVERY_MANAGE, listOf(HierarchyItem(CONTENT_DELIVERY_PUBLISH))),
           HierarchyItem(WEBHOOKS_MANAGE),
+          HierarchyItem(GIT_MANAGE, listOf(HierarchyItem(GIT_PUSH))),
           HierarchyItem(
             ALL_VIEW,
             listOf(

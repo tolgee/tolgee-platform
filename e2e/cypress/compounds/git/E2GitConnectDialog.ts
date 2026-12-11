@@ -1,0 +1,153 @@
+import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
+import { waitForGlobalLoading } from '../../common/loading';
+
+type PathStatus = 'FOUND' | 'NEW' | 'NO_LANGUAGE';
+
+export class E2GitConnectDialog {
+  shouldOfferSchedules(count: number) {
+    gcy('git-connect-schedule-select').click();
+    gcy('git-connect-schedule-item').should('have.length', count);
+    return this;
+  }
+
+  selectRepository(repository: string) {
+    gcy('git-connect-repository-select').click();
+    gcyAdvanced({ value: 'git-connect-repository-item', repository }).click();
+    return this;
+  }
+
+  shouldAskForRepositoryFirst() {
+    gcy('git-connect-repository-select').should('be.visible');
+    gcy('git-connect-branch-select').should('not.exist');
+    gcy('git-connect-save').should('be.disabled');
+    return this;
+  }
+
+  searchRepository(text: string, repository: string) {
+    gcy('git-connect-repository-select').find('input').clear().type(text);
+    gcy('git-connect-repository-item').should('have.length', 1);
+    gcyAdvanced({ value: 'git-connect-repository-item', repository }).click();
+    return this;
+  }
+
+  shouldShowWaitingForOwner() {
+    gcy('git-connect-waiting').should('be.visible');
+    return this;
+  }
+
+  back() {
+    gcy('git-connect-back').click();
+    gcy('git-connect-github-button').should('be.visible');
+  }
+
+  shouldOfferLocation(path: string) {
+    gcy('git-connect-location-select').click();
+    gcyAdvanced({ value: 'git-connect-location-item', path }).should(
+      'be.visible'
+    );
+    return this;
+  }
+
+  /** Expects the list of locations to be open. */
+  enterDifferentPath() {
+    gcy('git-connect-location-other').click();
+    return this;
+  }
+
+  shouldNotOfferLocations() {
+    gcy('git-connect-path').should('be.visible');
+    gcy('git-connect-location-select').should('not.exist');
+    return this;
+  }
+
+  typePath(path: string) {
+    gcy('git-connect-path').clear().type(path);
+    return this;
+  }
+
+  pickSuggestion(path: string) {
+    gcyAdvanced({ value: 'git-connect-path-suggestion', path }).click();
+    return this;
+  }
+
+  shouldHavePath(path: string) {
+    gcy('git-connect-path').should('have.value', path);
+    return this;
+  }
+
+  shouldHavePathStatus(status: PathStatus) {
+    gcyAdvanced({ value: 'git-connect-path-status', status }).should(
+      'be.visible'
+    );
+    return this;
+  }
+
+  shouldNotCheckPath() {
+    gcy('git-connect-path').should('be.visible');
+    gcy('git-connect-path-status').should('not.exist');
+    return this;
+  }
+
+  shouldNotAllowConnect() {
+    gcy('git-connect-save').should('be.disabled');
+    return this;
+  }
+
+  selectSchedule(schedule: 'QUIET' | 'HOURLY' | 'DAILY' | 'MANUAL') {
+    gcy('git-connect-schedule-select').click();
+    gcyAdvanced({ value: 'git-connect-schedule-item', schedule }).click();
+    return this;
+  }
+
+  pushOnlyExistingKeys() {
+    gcy('git-connect-keys-select').click();
+    gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).click();
+    return this;
+  }
+
+  shouldOfferKeysFilter() {
+    gcy('git-connect-advanced-toggle').click();
+    gcy('git-connect-keys-filter').findDcy('keys-filter-select').click();
+    gcyAdvanced({ value: 'submenu-item', id: 'tags' }).should('be.visible');
+    return this;
+  }
+
+  /** All languages are chosen at first, so "All languages" clears the choice. */
+  chooseNoLanguages() {
+    gcy('git-connect-advanced-toggle').click();
+    gcy('git-connect-languages').findDcy('languages-filter-select').click();
+    gcy('languages-filter-all').click();
+    cy.get('body').type('{esc}');
+    return this;
+  }
+
+  shouldNotOfferExistingKeys() {
+    gcy('git-connect-keys-select').click();
+    gcyAdvanced({ value: 'git-connect-keys-item', keys: 'EXISTING' }).should(
+      'have.attr',
+      'aria-disabled',
+      'true'
+    );
+    return this;
+  }
+
+  shouldLockRepositoryAndBranch() {
+    gcy('git-connect-repository-select').find('input').should('be.disabled');
+    gcy('git-connect-branch-select').find('input').should('be.disabled');
+    return this;
+  }
+
+  /** Connects the repository, or saves the edited one. */
+  connect() {
+    gcy('git-connect-save').should('not.be.disabled').click();
+    waitForGlobalLoading();
+    gcy('git-connect-dialog').should('not.exist');
+  }
+
+  disconnect() {
+    gcy('git-disconnect-button').click();
+    confirmStandard();
+    waitForGlobalLoading();
+    gcy('git-connect-dialog').should('not.exist');
+  }
+}

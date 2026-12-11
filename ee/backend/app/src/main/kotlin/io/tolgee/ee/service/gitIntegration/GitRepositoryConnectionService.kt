@@ -1,0 +1,230 @@
+package io.tolgee.ee.service.gitIntegration
+
+import io.tolgee.component.CurrentDateProvider
+import io.tolgee.constants.Message
+import io.tolgee.dtos.request.GitRepositoryConnectionRequest
+import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
+import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.formats.ExportFormat
+import io.tolgee.model.Project
+import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import io.tolgee.service.language.LanguageService
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.Date
+
+@Service
+class GitRepositoryConnectionService(
+  private val connectionRepository: GitRepositoryConnectionRepository,
+  private val branchMappingRepository: GitBranchMappingRepository,
+  private val gitHubConnectService: GitHubConnectService,
+  private val gitTranslationFilesService: GitTranslationFilesService,
+  private val schedulingService: GitPushSchedulingService,
+  private val languageService: LanguageService,
+  private val currentDateProvider: CurrentDateProvider,
+  private val entityManager: EntityManager,
+) {
+  fun findAll(projectId: Long): List<GitRepositoryConnection> {
+    return connectionRepository.findAllByProjectId(projectId)
+  }
+
+  fun get(
+    projectId: Long,
+    id: Long,
+  ): GitRepositoryConnection {
+    return connectionRepository.findByProjectIdAndId(projectId, id) ?: throw NotFoundException()
+  }
+
+  fun getBranchMapping(
+    projectId: Long,
+    connectionId: Long,
+    branchMappingId: Long,
+  ): GitBranchMapping {
+    return branchMappingRepository.findByProjectIdAndConnectionIdAndId(projectId, connectionId, branchMappingId)
+      ?: throw NotFoundException()
+  }
+
+  @Transactional
+  fun create(
+    project: Project,
+    dto: GitRepositoryConnectionRequest,
+  ): GitRepositoryConnection {
+    val template = templateOf(project.id, dto)
+    lockProject(project.id)
+    val repository = gitHubConnectService.getAvailableRepository(project.id, dto.repositoryId)
+    val ofRepository = ofRepository(project.id, repository.repositoryId)
+    checkNotConnected(ofRepository, dto.gitBranch, template, dto.format)
+    val connection =
+      GitRepositoryConnection(project).apply {
+        provider = repository.provider
+        installationId = repository.installationId
+        repositoryId = repository.repositoryId
+        headNumber = freeHeadNumber(ofRepository)
+        repositoryFullName = repository.fullName
+        set(dto, template)
+      }
+    connectionRepository.save(connection)
+    val mapping =
+      GitBranchMapping(connection).apply {
+        gitBranch = dto.gitBranch
+        nextPushAt = firstPushAt(dto.pushSchedule)
+      }
+    branchMappingRepository.save(mapping)
+    connection.branches.add(mapping)
+    return connection
+  }
+
+  /**
+   * Changes the settings and pushes nothing. When the pushed files would differ, the branches
+   * wait for the next push like after a change in Tolgee, so an approved pull request is not
+   * touched without a confirmation and a closed one gets a successor.
+   */
+  @Transactional
+  fun update(
+    projectId: Long,
+    id: Long,
+    dto: GitRepositoryConnectionSettingsRequest,
+  ): GitRepositoryConnection {
+    val template = templateOf(projectId, dto)
+    lockProject(projectId)
+    val connection = get(projectId, id)
+    val others = ofRepository(projectId, connection.repositoryId).filter { it.id != connection.id }
+    connection.branches.forEach { checkNotConnected(others, it.gitBranch, template, dto.format) }
+    // A return from GitHub may be writing the installation and the name of the same row.
+    entityManager.refresh(connection, LockModeType.PESSIMISTIC_WRITE)
+    val pushedBefore = connection.whatIsPushed()
+    connection.set(dto, template)
+    connectionRepository.save(connection)
+    if (connection.whatIsPushed() != pushedBefore) {
+      schedulingService.markSettingsChanged(connection)
+      return connection
+    }
+    schedulingService.planAgain(connection)
+    return connection
+  }
+
+  /** The settings that decide the content of the pushed files. The rhythm and the commit message do not. */
+  private fun GitRepositoryConnection.whatIsPushed(): List<Any?> {
+    return listOf(
+      fileStructureTemplate,
+      format,
+      structureDelimiter,
+      supportArrays,
+      languages,
+      filterState,
+      filterTagIn,
+      filterTagNotIn,
+      pushKeys,
+    )
+  }
+
+  private fun templateOf(
+    projectId: Long,
+    dto: GitRepositoryConnectionSettingsRequest,
+  ): String {
+    checkFormat(dto.format)
+    checkLanguages(projectId, dto.languages.orEmpty())
+    return gitTranslationFilesService.templateFor(projectId, dto.path, dto.format)
+  }
+
+  private fun GitRepositoryConnection.set(
+    dto: GitRepositoryConnectionSettingsRequest,
+    template: String,
+  ) {
+    commitMessage = dto.commitMessage
+    format = dto.format
+    structureDelimiter = dto.structureDelimiter
+    pushSchedule = dto.pushSchedule
+    supportArrays = dto.structureDelimiter != null
+    fileStructureTemplate = template
+    languages = dto.languages?.takeIf { it.isNotEmpty() }
+    filterState = dto.filterState ?: DEFAULT_STATES
+    filterTagIn = dto.filterTagIn?.takeIf { it.isNotEmpty() }
+    filterTagNotIn = dto.filterTagNotIn?.takeIf { it.isNotEmpty() }
+    pushKeys = dto.pushKeys
+  }
+
+  private fun checkLanguages(
+    projectId: Long,
+    tags: Set<String>,
+  ) {
+    val known = languageService.getProjectLanguages(projectId).map { it.tag }
+    if (!known.containsAll(tags)) throw BadRequestException(Message.LANGUAGE_NOT_FROM_PROJECT)
+  }
+
+  @Transactional
+  fun delete(
+    projectId: Long,
+    id: Long,
+  ) {
+    val connection = get(projectId, id)
+    branchMappingRepository.deleteAll(connection.branches)
+    connectionRepository.delete(connection)
+  }
+
+  private fun firstPushAt(schedule: GitPushSchedule): Date? {
+    if (schedule == GitPushSchedule.MANUAL) return null
+    return currentDateProvider.date
+  }
+
+  /**
+   * One at a time per project, on the project as it is now. Without it two requests could connect
+   * the same branch, and a transfer to another organization (which locks the project too) could
+   * miss a connection that is being created.
+   */
+  private fun lockProject(projectId: Long) {
+    val project = entityManager.find(Project::class.java, projectId) ?: throw NotFoundException()
+    entityManager.refresh(project, LockModeType.PESSIMISTIC_WRITE)
+  }
+
+  /**
+   * A repository can be connected more than once, each connection with a Tolgee branch and a pull
+   * request of its own. Two connections that write the same files into one branch would undo
+   * each other's changes.
+   */
+  private fun checkNotConnected(
+    ofRepository: List<GitRepositoryConnection>,
+    gitBranch: String,
+    template: String,
+    format: ExportFormat,
+  ) {
+    val ofBranch = ofRepository.filter { it.branches.any { branch -> branch.gitBranch == gitBranch } }
+    if (ofBranch.isEmpty()) return
+    val projectId = ofBranch.first().project.id
+    // Patterns written differently can give the same files, so the files themselves are compared.
+    val files = gitTranslationFilesService.writtenFiles(projectId, template, format)
+    val isConnected = ofBranch.any { other -> gitTranslationFilesService.baseFiles(other).keys.any { it in files } }
+    if (isConnected) throw BadRequestException(Message.GIT_FILES_ALREADY_CONNECTED)
+  }
+
+  private fun ofRepository(
+    projectId: Long,
+    repositoryId: Long,
+  ) = connectionRepository.findAllByProjectId(projectId).filter { it.repositoryId == repositoryId }
+
+  /**
+   * The lowest number no connection of the repository has. A repository that is connected again
+   * gets the number, and so the Tolgee branch and its open pull request, of the one before.
+   */
+  private fun freeHeadNumber(ofRepository: List<GitRepositoryConnection>): Int {
+    val taken = ofRepository.map { it.headNumber }
+    return generateSequence(0) { it + 1 }.first { it !in taken }
+  }
+
+  private fun checkFormat(format: ExportFormat) {
+    if (format !in SUPPORTED_FORMATS) throw BadRequestException(Message.GIT_FORMAT_NOT_SUPPORTED)
+  }
+
+  companion object {
+    private val DEFAULT_STATES = listOf(TranslationState.TRANSLATED, TranslationState.REVIEWED)
+    private val SUPPORTED_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
+  }
+}

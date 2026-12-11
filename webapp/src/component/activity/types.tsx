@@ -54,6 +54,7 @@ export type EntityEnum =
   | 'Params'
   | 'ContentDeliveryConfig'
   | 'WebhookConfig'
+  | 'GitRepositoryConnection'
   | 'ContentStorage'
   | 'Task'
   | 'Label'
@@ -187,7 +188,7 @@ export type Activity = {
 
 export type ActivityOptions = {
   label: (params?: TranslateParams) => React.ReactElement;
-  description?: (data: ProjectActivityModel) => string | undefined;
+  description?: (data: ProjectActivityModel) => React.ReactNode;
   title?: (data: ActivityModel) => React.ReactElement | undefined;
   entities?: Partial<Record<EntityEnum, boolean | string[]>>;
   titleReferences?: string[];

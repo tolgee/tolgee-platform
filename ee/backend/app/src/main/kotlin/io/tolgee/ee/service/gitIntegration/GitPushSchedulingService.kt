@@ -1,0 +1,153 @@
+package io.tolgee.ee.service.gitIntegration
+
+import io.tolgee.component.CurrentDateProvider
+import io.tolgee.ee.component.gitIntegration.GitHubRepository
+import io.tolgee.ee.component.gitIntegration.GitPushTiming
+import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.model.gitIntegration.GitRepositoryConnection
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
+import java.util.Date
+
+@Service
+class GitPushSchedulingService(
+  private val branchMappingRepository: GitBranchMappingRepository,
+  private val connectionRepository: GitRepositoryConnectionRepository,
+  private val currentDateProvider: CurrentDateProvider,
+  private val entityManager: EntityManager,
+) {
+  @Transactional
+  fun markChanged(projectId: Long) {
+    mark(branchMappingRepository.findAllByProjectId(projectId))
+  }
+
+  /** Changed settings wait for the next push the way a change in Tolgee does. */
+  @Transactional
+  fun markSettingsChanged(connection: GitRepositoryConnection) {
+    mark(connection.branches)
+  }
+
+  /**
+   * After a new rhythm: changes that wait are pushed when the new rhythm says, and a first push
+   * that was planned at connecting does not come by itself once the rhythm is manual.
+   */
+  @Transactional
+  fun planAgain(connection: GitRepositoryConnection) {
+    connection.branches.forEach { mapping ->
+      lockFresh(mapping)
+      if (mapping.pendingSince != null) planWaiting(mapping)
+      if (connection.pushSchedule == GitPushSchedule.MANUAL) mapping.nextPushAt = null
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  private fun mark(mappings: Collection<GitBranchMapping>) {
+    val now = currentDateProvider.date
+    mappings.forEach { mapping ->
+      lockFresh(mapping)
+      mapping.lastChangeAt = now
+      planWaiting(mapping)
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  fun findDueIds(limit: Int): List<Long> {
+    if (limit < 1) return emptyList()
+    return branchMappingRepository.findDueIds(currentDateProvider.date, PageRequest.ofSize(limit))
+  }
+
+  /** The organization of a branch that is due, or null when it is not due or no longer connected. */
+  fun findDueOrganizationId(branchMappingId: Long): Long? {
+    return branchMappingRepository.findDueOrganizationId(branchMappingId, currentDateProvider.date)
+  }
+
+  /** The checker could not push now, for a reason that has nothing to do with the repository. */
+  @Transactional
+  fun postpone(branchMappingId: Long) {
+    val mapping = findLocked(branchMappingId) ?: return
+    mapping.nextPushAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
+    branchMappingRepository.save(mapping)
+  }
+
+  fun findDueCheckIds(limit: Int): List<Long> {
+    if (limit < 1) return emptyList()
+    return branchMappingRepository.findDueCheckIds(currentDateProvider.date, PageRequest.ofSize(limit))
+  }
+
+  fun findDueCheckOrganizationId(branchMappingId: Long): Long? {
+    return branchMappingRepository.findDueCheckOrganizationId(branchMappingId, currentDateProvider.date)
+  }
+
+  @Transactional
+  fun postponeCheck(branchMappingId: Long) {
+    val mapping = findLocked(branchMappingId) ?: return
+    mapping.nextCheckAt = Date(currentDateProvider.date.time + POSTPONE.toMillis())
+    branchMappingRepository.save(mapping)
+  }
+
+  /** The caller holds the row's lock. */
+  fun planWaiting(mapping: GitBranchMapping) {
+    val now = currentDateProvider.date
+    mapping.pendingSince = mapping.pendingSince ?: now
+    mapping.nextPushAt =
+      GitPushTiming.nextPushAt(
+        now = now,
+        schedule = mapping.connection.pushSchedule,
+        pendingSince = mapping.pendingSince,
+        lastPushedAt = mapping.lastPushedAt,
+        lastFailedAt = mapping.lastFailedAt,
+        failedAttempts = mapping.failedAttempts,
+      )
+  }
+
+  /**
+   * After a return from GitHub. A reinstalled app has a new installation id and a repository may
+   * have been renamed, so the organization's connections take both from the fresh list, and their
+   * failing branches are tried again right away.
+   */
+  @Transactional
+  fun onRepositoriesRefreshed(
+    organizationId: Long,
+    repositories: List<GitHubRepository>,
+  ) {
+    if (repositories.isEmpty()) return
+    val byId = repositories.associateBy { it.id }
+    val now = currentDateProvider.date
+    connectionRepository.findAllByOrganizationIdAndRepositoryIdIn(organizationId, byId.keys).forEach { connection ->
+      val repository = byId.getValue(connection.repositoryId)
+      connection.installationId = repository.installationId
+      connection.repositoryFullName = repository.fullName
+      connectionRepository.save(connection)
+      if (connection.pushSchedule == GitPushSchedule.MANUAL) return@forEach
+      connection.branches.forEach { mapping ->
+        lockFresh(mapping)
+        if (mapping.lastError == null) return@forEach
+        mapping.nextPushAt = now
+        branchMappingRepository.save(mapping)
+      }
+    }
+  }
+
+  fun findLocked(branchMappingId: Long): GitBranchMapping? {
+    return branchMappingRepository.findWithConnectionById(branchMappingId)?.also { lockFresh(it) }
+  }
+
+  /**
+   * A push or a change may be storing to the same row right now. Saving writes every column, so
+   * without the fresh row and the lock this write would put old values back.
+   */
+  private fun lockFresh(mapping: GitBranchMapping) {
+    entityManager.refresh(mapping, LockModeType.PESSIMISTIC_WRITE)
+  }
+
+  companion object {
+    private val POSTPONE: Duration = Duration.ofHours(1)
+  }
+}

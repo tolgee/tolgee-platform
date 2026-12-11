@@ -530,6 +530,14 @@ export class Validation {
     url: Yup.string().required().max(255),
   });
 
+  static readonly GIT_CONNECT_FORM = Yup.object().shape({
+    repositoryId: Yup.number().required(),
+    gitBranch: Yup.string().required().max(255),
+    commitMessage: Yup.string().required().max(200),
+    languages: Yup.array().min(1),
+    states: Yup.array().min(1),
+  });
+
   static readonly NEW_KEY_FORM = (t: TranslateFunction) =>
     Yup.object().shape({
       name: Yup.string().required(),

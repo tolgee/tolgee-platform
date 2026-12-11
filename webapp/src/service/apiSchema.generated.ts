@@ -678,6 +678,59 @@ export interface paths {
      */
     post: operations["exportPost"];
   };
+  "/v2/projects/{projectId}/git-integration/github/authorize-url": {
+    get: operations["getGitHubAuthorizeUrl"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/install-url": {
+    get: operations["getGitHubInstallUrl"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/installation-request": {
+    get: operations["getGitHubInstallationRequest"];
+    /** Called after GitHub returns from a member's request. The organization then shows that it waits. */
+    post: operations["storeGitHubInstallationRequest"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories": {
+    get: operations["listGitHubRepositories"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/branches": {
+    get: operations["listGitHubBranches"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-check": {
+    /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+    get: operations["checkGitHubPath"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/path-suggestions": {
+    get: operations["suggestGitHubPaths"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/repositories/{repositoryId}/translation-files": {
+    /** Looks through the files of the branch for places that hold one file per language. */
+    get: operations["findGitHubTranslationFiles"];
+  };
+  "/v2/projects/{projectId}/git-integration/github/return": {
+    /** Adds the repositories the user can push to on GitHub to the list of repositories available in the organization. */
+    post: operations["handleGitHubReturn"];
+  };
+  "/v2/projects/{projectId}/git-repositories": {
+    get: operations["listGitRepositoryConnections"];
+    post: operations["connectGitRepository"];
+  };
+  "/v2/projects/{projectId}/git-repositories/pull-requests/check": {
+    /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
+    post: operations["checkGitPullRequests"];
+  };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}": {
+    /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
+    put: operations["updateGitRepositoryConnection"];
+    delete: operations["disconnectGitRepository"];
+  };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/preview": {
+    /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+    get: operations["previewGitPush"];
+  };
+  "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push": {
+    /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it: `APPROVED` to update an approved one, `REPLACE_COMMITS` to replace the commits of other people, which covers an approved one too. */
+    post: operations["pushToGitBranch"];
+  };
   "/v2/projects/{projectId}/glossaries": {
     get: operations["getAssignedGlossaries"];
   };
@@ -1665,6 +1718,8 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "git.manage"
+        | "git.push"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -1755,6 +1810,8 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "git.manage"
+        | "git.push"
       )[];
       /**
        * @description List of languages user can view. If null, all languages view is permitted.
@@ -2186,6 +2243,11 @@ export interface components {
         exportFormats?: components["schemas"]["ExportFormatModel"][];
       };
     };
+    CollectionModelGitRepositoryConnectionModel: {
+      _embedded?: {
+        gitRepositoryConnections?: components["schemas"]["GitRepositoryConnectionModel"][];
+      };
+    };
     CollectionModelGlossaryLanguageDto: {
       _embedded?: {
         glossaryLanguageDtoList?: components["schemas"]["GlossaryLanguageDto"][];
@@ -2462,7 +2524,11 @@ export interface components {
         | "BRANCH_PROTECTION_CHANGE"
         | "BRANCH_MERGE"
         | "QA_ISSUE_IGNORE"
-        | "QA_ISSUE_UNIGNORE";
+        | "QA_ISSUE_UNIGNORE"
+        | "GIT_REPOSITORY_CONNECT"
+        | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_REPOSITORY_EDIT"
+        | "GIT_PULL_REQUEST_MERGED";
     };
     CommunityActivityStatsModel: {
       buckets: components["schemas"]["Bucket"][];
@@ -2669,6 +2735,8 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "git.manage"
+        | "git.push"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -3344,6 +3412,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "GIT_INTEGRATION"
       )[];
       isPayAsYouGo: boolean;
       /** Format: int64 */
@@ -3728,7 +3797,18 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "git_provider_not_configured"
+        | "git_connect_state_invalid"
+        | "git_repository_not_allowed"
+        | "git_file_path_invalid"
+        | "git_repository_file_invalid"
+        | "git_repository_file_conflict"
+        | "git_provider_access_lost"
+        | "git_branch_not_found"
+        | "git_provider_request_failed"
+        | "git_format_not_supported"
+        | "git_files_already_connected";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3891,6 +3971,737 @@ export interface components {
       /** @description Tags to return language translations in */
       languageTags: string[];
     };
+    GitAvailableRepositoryModel: {
+      defaultBranch: string;
+      /** @example tolgee/tolgee-platform */
+      fullName: string;
+      /**
+       * Format: int64
+       * @description Id of the repository at the Git provider
+       */
+      id: number;
+    };
+    GitBranchMappingModel: {
+      gitBranch: string;
+      /** @description Whether translation data changed since the last push */
+      hasPendingChanges: boolean;
+      /** Format: int64 */
+      id: number;
+      /**
+       * @description Why the last push failed, or null when it did not
+       * @enum {string}
+       */
+      lastError?:
+        | "unauthenticated"
+        | "api_access_forbidden"
+        | "api_key_not_found"
+        | "invalid_api_key"
+        | "invalid_project_api_key"
+        | "project_api_key_expired"
+        | "bad_credentials"
+        | "mfa_enabled"
+        | "invalid_otp_code"
+        | "mfa_not_enabled"
+        | "can_not_revoke_own_permissions"
+        | "data_corrupted"
+        | "invitation_code_does_not_exist_or_expired"
+        | "invitation_email_mismatch"
+        | "language_tag_exists"
+        | "language_name_exists"
+        | "language_not_found"
+        | "operation_not_permitted"
+        | "registrations_not_allowed"
+        | "project_not_found"
+        | "resource_not_found"
+        | "scope_not_found"
+        | "key_exists"
+        | "third_party_auth_error_message"
+        | "third_party_auth_no_email"
+        | "third_party_auth_non_matching_email"
+        | "third_party_auth_no_sub"
+        | "third_party_auth_unknown_error"
+        | "email_already_verified"
+        | "third_party_unauthorized"
+        | "third_party_google_workspace_mismatch"
+        | "third_party_switch_initiated"
+        | "third_party_switch_conflict"
+        | "username_already_exists"
+        | "email_domain_not_allowed"
+        | "username_or_password_invalid"
+        | "user_already_has_permissions"
+        | "user_already_has_role"
+        | "user_not_found"
+        | "file_not_image"
+        | "file_too_big"
+        | "invalid_timestamp"
+        | "email_not_verified"
+        | "missing_callback_url"
+        | "invalid_jwt_token"
+        | "expired_jwt_token"
+        | "general_jwt_error"
+        | "cannot_find_suitable_address_part"
+        | "slug_not_unique"
+        | "user_is_not_member_of_organization"
+        | "organization_has_no_other_owner"
+        | "user_has_no_project_access"
+        | "user_is_organization_owner"
+        | "cannot_set_your_own_permissions"
+        | "user_is_organization_member"
+        | "property_not_mutable"
+        | "import_language_not_from_project"
+        | "existing_language_not_selected"
+        | "conflict_is_not_resolved"
+        | "language_already_selected"
+        | "cannot_parse_file"
+        | "cannot_add_more_then_100_languages"
+        | "no_languages_provided"
+        | "language_with_base_language_tag_not_found"
+        | "language_not_from_project"
+        | "namespace_not_from_project"
+        | "cannot_delete_base_language"
+        | "key_not_from_project"
+        | "max_screenshots_exceeded"
+        | "translation_not_from_project"
+        | "can_edit_only_own_comment"
+        | "request_parse_error"
+        | "request_validation_error"
+        | "filter_by_value_state_not_valid"
+        | "filter_by_value_qa_check_type_not_valid"
+        | "filter_by_value_task_not_valid"
+        | "filter_pattern_not_valid"
+        | "filter_pattern_language_not_valid"
+        | "import_has_expired"
+        | "tag_not_from_project"
+        | "translation_text_too_long"
+        | "invalid_recaptcha_token"
+        | "cannot_leave_owning_project"
+        | "cannot_leave_project_with_organization_role"
+        | "dont_have_direct_permissions"
+        | "tag_too_log"
+        | "too_many_uploaded_images"
+        | "one_or_more_images_not_found"
+        | "screenshot_not_of_key"
+        | "service_not_found"
+        | "too_many_requests"
+        | "translation_not_found"
+        | "out_of_credits"
+        | "key_not_found"
+        | "organization_not_found"
+        | "cannot_find_base_language"
+        | "base_language_not_found"
+        | "no_exported_result"
+        | "cannot_set_your_own_role"
+        | "only_translate_review_or_view_permission_accepts_view_languages"
+        | "oauth2_token_url_not_set"
+        | "oauth2_user_url_not_set"
+        | "email_already_invited_or_member"
+        | "no_auto_translation_method"
+        | "cannot_translate_base_language"
+        | "pat_not_found"
+        | "invalid_pat"
+        | "pat_expired"
+        | "operation_unavailable_for_account_type"
+        | "validation_email_is_not_valid"
+        | "current_password_required"
+        | "cannot_create_organization"
+        | "wrong_current_password"
+        | "wrong_param_type"
+        | "user_missing_password"
+        | "expired_super_jwt_token"
+        | "cannot_delete_your_own_account"
+        | "cannot_sort_by_this_column"
+        | "namespace_not_found"
+        | "namespace_exists"
+        | "invalid_authentication_method"
+        | "unknown_sort_property"
+        | "only_review_permission_accepts_state_change_languages"
+        | "only_translate_or_review_permission_accepts_translate_languages"
+        | "cannot_set_language_permissions_for_admin_scope"
+        | "cannot_set_view_languages_without_translations_view_scope"
+        | "cannot_set_translate_languages_without_translations_edit_scope"
+        | "cannot_set_state_change_languages_without_translations_state_edit_scope"
+        | "language_not_permitted"
+        | "scopes_has_to_be_set"
+        | "set_exactly_one_of_scopes_or_type"
+        | "translation_exists"
+        | "import_keys_error"
+        | "provide_only_one_of_screenshots_and_screenshot_uploaded_image_ids"
+        | "multiple_projects_not_supported"
+        | "plan_translation_limit_exceeded"
+        | "feature_not_enabled"
+        | "license_key_not_found"
+        | "cannot_set_view_languages_without_for_level_based_permissions"
+        | "cannot_set_different_translate_and_state_change_languages_for_level_based_permissions"
+        | "cannot_disable_your_own_account"
+        | "user_account_disabled"
+        | "license_key_used_by_another_instance"
+        | "translation_spending_limit_exceeded"
+        | "credit_spending_limit_exceeded"
+        | "seats_spending_limit_exceeded"
+        | "this_instance_is_already_licensed"
+        | "big_meta_not_from_project"
+        | "mt_service_not_enabled"
+        | "project_not_selected"
+        | "organization_not_selected"
+        | "translation_failed"
+        | "batch_job_not_found"
+        | "no_translations_to_recheck"
+        | "key_exists_in_namespace"
+        | "tag_is_blank"
+        | "execution_failed_on_management_error"
+        | "translation_api_rate_limit"
+        | "cannot_finalize_activity"
+        | "formality_not_supported_by_service"
+        | "language_not_supported_by_service"
+        | "rate_limited"
+        | "pat_access_not_allowed"
+        | "pak_access_not_allowed"
+        | "oauth_access_not_allowed"
+        | "invalid_oauth_token"
+        | "oauth_token_expired"
+        | "oauth_unknown_client"
+        | "oauth_redirect_uri_not_registered"
+        | "oauth_unknown_state"
+        | "oauth_project_required"
+        | "oauth_project_scope_required"
+        | "cannot_modify_disabled_translation"
+        | "azure_config_required"
+        | "s3_config_required"
+        | "content_storage_config_required"
+        | "content_storage_test_failed"
+        | "content_storage_config_invalid"
+        | "invalid_connection_string"
+        | "cannot_create_azure_storage_client"
+        | "s3_access_key_required"
+        | "azure_connection_string_required"
+        | "s3_secret_key_required"
+        | "cannot_store_file_to_content_storage"
+        | "unexpected_error_while_publishing_to_content_storage"
+        | "webhook_responded_with_non_200_status"
+        | "unexpected_error_while_executing_webhook"
+        | "content_storage_is_in_use"
+        | "cannot_set_state_for_missing_translation"
+        | "no_project_id_provided"
+        | "key_id_not_provided"
+        | "free_self_hosted_seat_limit_exceeded"
+        | "advanced_params_not_supported"
+        | "plural_forms_not_found_for_language"
+        | "nested_plurals_not_supported"
+        | "message_is_not_plural"
+        | "content_outside_plural_forms"
+        | "invalid_plural_form"
+        | "multiple_plurals_not_supported"
+        | "custom_values_json_too_long"
+        | "unsupported_po_message_format"
+        | "plural_forms_data_loss"
+        | "current_user_does_not_own_image"
+        | "user_cannot_view_this_organization"
+        | "user_is_not_owner_of_organization"
+        | "user_is_not_owner_or_maintainer_of_organization"
+        | "pak_created_for_different_project"
+        | "custom_slug_is_only_applicable_for_custom_storage"
+        | "invalid_slug_format"
+        | "batch_job_cancellation_timeout"
+        | "import_failed"
+        | "cannot_add_more_then_1000_languages"
+        | "no_data_to_import"
+        | "multiple_namespaces_mapped_to_single_file"
+        | "multiple_mappings_for_same_file_language_name"
+        | "multiple_mappings_for_null_file_language_name"
+        | "too_many_mappings_for_file"
+        | "missing_placeholder_in_template"
+        | "tag_not_found"
+        | "cannot_parse_encrypted_slack_login_data"
+        | "slack_workspace_not_found"
+        | "cannot_fetch_user_details_from_slack"
+        | "slack_missing_scope"
+        | "slack_not_connected_to_your_account"
+        | "slack_invalid_command"
+        | "slack_not_subscribed_yet"
+        | "slack_connection_failed"
+        | "tolgee_account_already_connected"
+        | "slack_not_configured"
+        | "slack_workspace_already_connected"
+        | "slack_connection_error"
+        | "email_verification_code_not_valid"
+        | "task_not_found"
+        | "task_not_finished"
+        | "task_not_open"
+        | "this_feature_is_not_implemented_in_oss"
+        | "sso_token_exchange_failed"
+        | "sso_user_info_retrieval_failed"
+        | "sso_id_token_expired"
+        | "sso_user_cannot_create_organization"
+        | "sso_cant_verify_user"
+        | "sso_auth_missing_domain"
+        | "sso_domain_not_found_or_disabled"
+        | "authentication_method_disabled"
+        | "native_authentication_disabled"
+        | "invitation_organization_mismatch"
+        | "user_is_managed_by_organization"
+        | "user_is_not_managed_by_organization"
+        | "user_disabled_by_admin"
+        | "cannot_manage_platform_staff_account"
+        | "cannot_set_sso_provider_missing_fields"
+        | "namespaces_cannot_be_disabled_when_namespace_exists"
+        | "namespace_cannot_be_used_when_feature_is_disabled"
+        | "sso_domain_not_allowed"
+        | "sso_login_forced_for_this_account"
+        | "use_sso_for_authentication_instead"
+        | "organization_currency_already_set"
+        | "sorting_and_paging_is_not_supported_when_using_cursor"
+        | "plan_key_limit_exceeded"
+        | "keys_spending_limit_exceeded"
+        | "plan_seat_limit_exceeded"
+        | "plan_word_limit_exceeded"
+        | "words_spending_limit_exceeded"
+        | "instance_not_using_license_key"
+        | "invalid_path"
+        | "llm_provider_not_found"
+        | "llm_provider_error"
+        | "prompt_not_found"
+        | "llm_provider_not_returned_json"
+        | "llm_template_parsing_error"
+        | "llm_rate_limited"
+        | "llm_provider_timeout"
+        | "glossary_not_found"
+        | "glossary_term_not_found"
+        | "glossary_term_translation_not_found"
+        | "glossary_non_translatable_term_cannot_be_translated"
+        | "translation_memory_name_already_exists"
+        | "translation_memory_not_found"
+        | "translation_memory_project_assignment_not_found"
+        | "cannot_unassign_project_from_own_translation_memory"
+        | "cannot_modify_project_translation_memory"
+        | "translation_memory_already_assigned_to_project"
+        | "translation_memory_duplicate_project_assignment"
+        | "translation_memory_base_language_mismatch"
+        | "cannot_change_tm_base_language_while_assigned"
+        | "cannot_change_project_base_language_tm_conflict"
+        | "project_translation_memory_not_found"
+        | "translation_memory_entry_not_found"
+        | "translation_memory_entry_read_only"
+        | "translation_memory_entry_duplicate_target_language"
+        | "translation_memory_import_empty"
+        | "llm_content_filter"
+        | "llm_provider_empty_response"
+        | "llm_provider_max_tokens_exceeded"
+        | "label_not_found"
+        | "label_not_from_project"
+        | "label_already_exists"
+        | "filter_by_value_label_not_valid"
+        | "suggestion_not_found"
+        | "user_can_only_delete_his_suggestions"
+        | "cannot_modify_reviewed_translation"
+        | "cannot_modify_keys"
+        | "expect_no_conflict_failed"
+        | "suggestion_cant_be_plural"
+        | "suggestion_must_be_plural"
+        | "duplicate_suggestion"
+        | "unsupported_media_type"
+        | "impersonation_of_admin_by_supporter_not_allowed"
+        | "already_impersonating_user"
+        | "operation_not_permitted_in_read_only_mode"
+        | "file_processing_failed"
+        | "multiple_items_in_chunk_failed"
+        | "content_delivery_prune_failed"
+        | "branch_not_found"
+        | "cannot_delete_default_branch"
+        | "cannot_delete_branch_with_children"
+        | "branch_already_exists"
+        | "origin_branch_not_found"
+        | "branch_merge_not_found"
+        | "branch_merge_change_not_found"
+        | "branch_merge_revision_not_valid"
+        | "branch_merge_conflicts_not_resolved"
+        | "branch_merge_already_merged"
+        | "feature_not_enabled_for_project"
+        | "export_key_plural_suffix_collision"
+        | "translation_exceeds_char_limit"
+        | "url_not_valid"
+        | "qa_checks_not_enabled"
+        | "project_import_version_mismatch"
+        | "project_import_missing_project_json"
+        | "project_import_corrupt_archive"
+        | "server_busy"
+        | "cannot_delete_initial_user"
+        | "suggestions_disabled"
+        | "project_storage_invalid_field_name"
+        | "project_storage_value_too_large"
+        | "project_storage_too_many_fields"
+        | "ai_review_rule_not_found"
+        | "ai_review_prompt_must_be_review_type"
+        | "ai_review_rule_base_language"
+        | "ai_review_not_an_approval"
+        | "ai_review_nothing_to_review"
+        | "ai_review_disabled"
+        | "prompt_type_cannot_be_changed"
+        | "review_prompt_cannot_translate"
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used"
+        | "git_provider_not_configured"
+        | "git_connect_state_invalid"
+        | "git_repository_not_allowed"
+        | "git_file_path_invalid"
+        | "git_repository_file_invalid"
+        | "git_repository_file_conflict"
+        | "git_provider_access_lost"
+        | "git_branch_not_found"
+        | "git_provider_request_failed"
+        | "git_format_not_supported"
+        | "git_files_already_connected";
+      /** @description A detail of the failure, for example the path of the file or the provider's message */
+      lastErrorDetail?: string;
+      /**
+       * Format: int64
+       * @description Time of the last successful push
+       */
+      lastPushedAt?: number;
+      /**
+       * Format: int64
+       * @description When Tolgee pushes this branch by itself, or null when no push is planned
+       */
+      nextPushAt?: number;
+      /**
+       * Format: int32
+       * @description How many strings the pull request changes or adds, counted at the last push
+       */
+      pullRequestChanges: number;
+      /** Format: int64 */
+      pullRequestMergedAt?: number;
+      /** Format: int32 */
+      pullRequestNumber?: number;
+      /**
+       * @description What is known about the pull request. `PAUSED` means a person committed to its branch. Null when there is none, or when a push found nothing left to deliver
+       * @enum {string}
+       */
+      pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
+      pullRequestUrl?: string;
+      /** @description Name of the Tolgee branch, or null for the project's default branch */
+      tolgeeBranchName?: string;
+    };
+    GitBranchModel: {
+      name: string;
+    };
+    GitDTO: {
+      github: components["schemas"]["GitHubDTO"];
+    };
+    GitHubDTO: {
+      appSlug?: string;
+      enabled: boolean;
+    };
+    GitHubReturnRequest: {
+      code: string;
+      state: string;
+    };
+    GitInstallationRequestModel: {
+      /** @description True for 7 days after the request, or until repositories of a new GitHub account show up */
+      waiting: boolean;
+    };
+    GitPathCheckModel: {
+      /**
+       * @description Name of a found file, or of a file the first push creates
+       * @example en.json
+       */
+      exampleFileName?: string;
+      /**
+       * @description The format the found files seem to be in
+       * @enum {string}
+       */
+      format?:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /**
+       * Format: int32
+       * @description How many files a push writes are in the repository already
+       */
+      foundFiles: number;
+      /**
+       * Format: int32
+       * @description How many files the first push creates
+       */
+      newFiles: number;
+      /**
+       * @description Name of a file there that a push does not write
+       * @example en-US.json
+       */
+      otherFileName?: string;
+      /** @enum {string} */
+      status:
+        | "FOUND"
+        | "NEW"
+        | "OTHER_NAMES"
+        | "EMPTY"
+        | "NO_LANGUAGE"
+        | "AMBIGUOUS"
+        | "NEEDS_NAMESPACE"
+        | "WRONG_EXTENSION"
+        | "INVALID"
+        | "CANNOT_LIST";
+      structureDelimiter?: string;
+    };
+    GitPathSuggestionModel: {
+      folder: boolean;
+      /**
+       * Format: int32
+       * @description For a file: how many languages have a file of the same kind next to it
+       */
+      languageCount: number;
+      /** @example i18n/en.json */
+      path: string;
+    };
+    /** @description The files a push would change right now, compared with the open pull request when there is one, otherwise with the target branch */
+    GitPreviewFileModel: {
+      /** Format: int32 */
+      addedKeys: number;
+      /** @description The file after the push, null when the file is too large */
+      after?: string;
+      /** @description The file as it is now, null when it is not there yet or when the file is too large */
+      before?: string;
+      /** Format: int32 */
+      changedKeys: number;
+      path: string;
+      /** @description True when the content is left out because of its size */
+      tooLarge: boolean;
+    };
+    GitPushPreviewModel: {
+      /** @description The files a push would change right now, compared with the open pull request when there is one, otherwise with the target branch */
+      files: components["schemas"]["GitPreviewFileModel"][];
+    };
+    GitRepositoryConnectionModel: {
+      branches: components["schemas"]["GitBranchMappingModel"][];
+      commitMessage: string;
+      fileStructureTemplate?: string;
+      filterState: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      filterTagIn: string[];
+      filterTagNotIn: string[];
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /** Format: int64 */
+      id: number;
+      /** @description Tags of the languages that are pushed. All languages of the project when null. */
+      languages?: string[];
+      /**
+       * @description The translation files as a person would enter them: the file of the base language when it stands for the stored pattern, otherwise the pattern.
+       * @example i18n/en.json
+       */
+      path: string;
+      /** @enum {string} */
+      provider: "GITHUB";
+      /** @enum {string} */
+      pushKeys: "ALL" | "EXISTING";
+      /**
+       * @description When Tolgee pushes changes by itself
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
+      /** @example tolgee/tolgee-platform */
+      repositoryFullName: string;
+      /**
+       * Format: int64
+       * @description Id of the repository at the Git provider
+       */
+      repositoryId: number;
+      structureDelimiter?: string;
+    };
+    GitRepositoryConnectionRequest: {
+      /** @description Message of the commits, also used as the title of the pull request. */
+      commitMessage: string;
+      /** @description States of the translations to push. `TRANSLATED` and `REVIEWED` when null. */
+      filterState?: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      /** @description Push only keys with one of these tags. `*` matches any characters. */
+      filterTagIn?: string[];
+      /** @description Leave out keys with one of these tags. `*` matches any characters. */
+      filterTagNotIn?: string[];
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /** @description The Git branch translations are pushed to. */
+      gitBranch: string;
+      /** @description Tags of the languages to push. All languages of the project when null or empty. */
+      languages?: string[];
+      /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
+      path: string;
+      /**
+       * @description `EXISTING` pushes only keys that are in the base language file of the repository. Nothing is pushed while the repository has no such file.
+       * @enum {string}
+       */
+      pushKeys: "ALL" | "EXISTING";
+      /**
+       * @description When Tolgee pushes changes by itself.
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
+      /**
+       * Format: int64
+       * @description Id of the repository at the Git provider. It has to be in the organization's list of available repositories.
+       */
+      repositoryId: number;
+      structureDelimiter?: string;
+    };
+    GitRepositoryConnectionSettingsRequest: {
+      /** @description Message of the commits, also used as the title of the pull request. */
+      commitMessage: string;
+      /** @description States of the translations to push. `TRANSLATED` and `REVIEWED` when null. */
+      filterState?: ("UNTRANSLATED" | "TRANSLATED" | "REVIEWED" | "DISABLED")[];
+      /** @description Push only keys with one of these tags. `*` matches any characters. */
+      filterTagIn?: string[];
+      /** @description Leave out keys with one of these tags. `*` matches any characters. */
+      filterTagNotIn?: string[];
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /** @description Tags of the languages to push. All languages of the project when null or empty. */
+      languages?: string[];
+      /** @description Where the translation files are in the repository: the file of one language (`i18n/en.json`), a folder (`i18n/`), or a path with the placeholders of the export file structure template (`i18n/{namespace}/{languageTag}.json`). */
+      path: string;
+      /**
+       * @description `EXISTING` pushes only keys that are in the base language file of the repository. Nothing is pushed while the repository has no such file.
+       * @enum {string}
+       */
+      pushKeys: "ALL" | "EXISTING";
+      /**
+       * @description When Tolgee pushes changes by itself.
+       * @enum {string}
+       */
+      pushSchedule: "QUIET" | "HOURLY" | "DAILY" | "MANUAL";
+      structureDelimiter?: string;
+    };
+    GitTranslationFilesModel: {
+      /**
+       * @description The path to start with when no place was found
+       * @example i18n/en.json
+       */
+      defaultPath: string;
+      /** @description False when the files of the repository could not be listed, so nothing was looked for */
+      listed: boolean;
+      /** @description The places that hold translation files, best match first */
+      places: components["schemas"]["GitTranslationFilesPlaceModel"][];
+    };
+    /** @description The places that hold translation files, best match first */
+    GitTranslationFilesPlaceModel: {
+      /** @enum {string} */
+      format:
+        | "JSON"
+        | "JSON_TOLGEE"
+        | "XLIFF"
+        | "PO"
+        | "APPLE_STRINGS_STRINGSDICT"
+        | "APPLE_XLIFF"
+        | "ANDROID_XML"
+        | "COMPOSE_XML"
+        | "FLUTTER_ARB"
+        | "PROPERTIES"
+        | "YAML_RUBY"
+        | "YAML"
+        | "JSON_I18NEXT"
+        | "CSV"
+        | "RESX_ICU"
+        | "XLSX"
+        | "APPLE_XCSTRINGS"
+        | "ANDROID_SDK"
+        | "APPLE_SDK";
+      /**
+       * Format: int32
+       * @description How many files a push writes are in the repository already
+       */
+      foundFiles: number;
+      /** @description Tags of the project languages that have a file there */
+      languages: string[];
+      /**
+       * Format: int32
+       * @description How many files the first push creates
+       */
+      newFiles: number;
+      /**
+       * @description One file of the place that is in the repository
+       * @example i18n/en.json
+       */
+      path: string;
+      structureDelimiter?: string;
+    };
+    GitUrlModel: {
+      url: string;
+    };
     GlossaryHighlightsRequest: {
       /**
        * @description Language tag according to BCP 47 definition
@@ -4000,7 +4811,9 @@ export interface components {
         | "all.view"
         | "branch.management"
         | "branch.protected-modify"
-        | "organization-quotas.view";
+        | "organization-quotas.view"
+        | "git.manage"
+        | "git.push";
     };
     IdentifyRequest: {
       anonymousUserId: string;
@@ -5723,6 +6536,8 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "git.manage"
+        | "git.push"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5832,6 +6647,8 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "git.manage"
+        | "git.push"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5960,6 +6777,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "GIT_INTEGRATION"
       )[];
       /** Format: int64 */
       id: number;
@@ -6054,7 +6872,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -6166,7 +6984,11 @@ export interface components {
         | "BRANCH_PROTECTION_CHANGE"
         | "BRANCH_MERGE"
         | "QA_ISSUE_IGNORE"
-        | "QA_ISSUE_UNIGNORE";
+        | "QA_ISSUE_UNIGNORE"
+        | "GIT_REPOSITORY_CONNECT"
+        | "GIT_REPOSITORY_DISCONNECT"
+        | "GIT_REPOSITORY_EDIT"
+        | "GIT_PULL_REQUEST_MERGED";
     };
     ProjectAiPromptCustomizationModel: {
       /**
@@ -6518,6 +7340,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "GIT_INTEGRATION"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -6562,6 +7385,7 @@ export interface components {
       clientSentryDsn?: string;
       contentDeliveryConfigured: boolean;
       ga4Tag?: string;
+      git: components["schemas"]["GitDTO"];
       intercomAppId?: string;
       internalControllerEnabled: boolean;
       llm: components["schemas"]["PublicLlmConfigurationDTO"];
@@ -7138,6 +7962,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "GIT_INTEGRATION"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
@@ -7942,7 +8767,18 @@ export interface components {
         | "no_passkeys_registered"
         | "passkey_not_found"
         | "too_many_passkeys"
-        | "otp_code_already_used";
+        | "otp_code_already_used"
+        | "git_provider_not_configured"
+        | "git_connect_state_invalid"
+        | "git_repository_not_allowed"
+        | "git_file_path_invalid"
+        | "git_repository_file_invalid"
+        | "git_repository_file_conflict"
+        | "git_provider_access_lost"
+        | "git_branch_not_found"
+        | "git_provider_request_failed"
+        | "git_format_not_supported"
+        | "git_files_already_connected";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -8269,7 +9105,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -19690,6 +20526,856 @@ export interface operations {
       };
     };
   };
+  getGitHubAuthorizeUrl: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitUrlModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGitHubInstallUrl: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitUrlModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGitHubInstallationRequest: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitInstallationRequestModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Called after GitHub returns from a member's request. The organization then shows that it waits. */
+  storeGitHubInstallationRequest: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  listGitHubRepositories: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitAvailableRepositoryModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  listGitHubBranches: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitBranchModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Tells what a path means: a file of one language, a folder, or a path with placeholders. Counts the files that are in the repository and the files the first push creates. */
+  checkGitHubPath: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+        path: string;
+        format:
+          | "JSON"
+          | "JSON_TOLGEE"
+          | "XLIFF"
+          | "PO"
+          | "APPLE_STRINGS_STRINGSDICT"
+          | "APPLE_XLIFF"
+          | "ANDROID_XML"
+          | "COMPOSE_XML"
+          | "FLUTTER_ARB"
+          | "PROPERTIES"
+          | "YAML_RUBY"
+          | "YAML"
+          | "JSON_I18NEXT"
+          | "CSV"
+          | "RESX_ICU"
+          | "XLSX"
+          | "APPLE_XCSTRINGS"
+          | "ANDROID_SDK"
+          | "APPLE_SDK";
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathCheckModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  suggestGitHubPaths: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+        path: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPathSuggestionModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Looks through the files of the branch for places that hold one file per language. */
+  findGitHubTranslationFiles: {
+    parameters: {
+      path: {
+        repositoryId: number;
+        projectId: number;
+      };
+      query: {
+        branch: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitTranslationFilesModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Adds the repositories the user can push to on GitHub to the list of repositories available in the organization. */
+  handleGitHubReturn: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitHubReturnRequest"];
+      };
+    };
+  };
+  listGitRepositoryConnections: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelGitRepositoryConnectionModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  connectGitRepository: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitRepositoryConnectionModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitRepositoryConnectionRequest"];
+      };
+    };
+  };
+  /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
+  checkGitPullRequests: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
+  updateGitRepositoryConnection: {
+    parameters: {
+      path: {
+        connectionId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitRepositoryConnectionModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitRepositoryConnectionSettingsRequest"];
+      };
+    };
+  };
+  disconnectGitRepository: {
+    parameters: {
+      path: {
+        connectionId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+  previewGitPush: {
+    parameters: {
+      path: {
+        connectionId: number;
+        branchMappingId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitPushPreviewModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Opens a pull request with the changed strings, or updates the open one. A failure the user can act on is returned in `lastError`, not as an error response. An approved pull request, or one a person committed to, is left alone and returned in its state unless `confirmed` says the user agreed to update it: `APPROVED` to update an approved one, `REPLACE_COMMITS` to replace the commits of other people, which covers an approved one too. */
+  pushToGitBranch: {
+    parameters: {
+      path: {
+        connectionId: number;
+        branchMappingId: number;
+        projectId: number;
+      };
+      query: {
+        confirmed?: "APPROVED" | "REPLACE_COMMITS";
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["GitBranchMappingModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   getAssignedGlossaries: {
     parameters: {
       path: {
@@ -31018,6 +32704,8 @@ export interface operations {
               | "branch.management"
               | "branch.protected-modify"
               | "organization-quotas.view"
+              | "git.manage"
+              | "git.push"
             )[];
           };
         };

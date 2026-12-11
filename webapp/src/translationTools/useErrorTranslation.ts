@@ -666,6 +666,55 @@ export function useErrorTranslation() {
           'passkeys_not_available',
           'Passkeys are not available on this server.'
         );
+      case 'git_provider_not_configured':
+        return t(
+          'git_provider_not_configured',
+          'GitHub is not set up on this server'
+        );
+      case 'git_connect_state_invalid':
+        return t(
+          'git_connect_state_invalid',
+          'The sign-in on GitHub expired. Try again.'
+        );
+      case 'git_repository_not_allowed':
+        return t(
+          'git_repository_not_allowed',
+          'This repository is not available in your organization'
+        );
+      case 'git_file_path_invalid':
+        return t(
+          'git_file_path_invalid',
+          'This path to the translation files cannot be used'
+        );
+      case 'git_files_already_connected':
+        return t(
+          'git_files_already_connected',
+          'These translation files of the branch are already connected'
+        );
+      case 'git_format_not_supported':
+        return t(
+          'git_format_not_supported',
+          'This format is not supported yet'
+        );
+      case 'git_repository_file_invalid':
+        return t(
+          'git_repository_file_invalid',
+          'The file in the repository is not valid JSON'
+        );
+      case 'git_repository_file_conflict':
+        return t(
+          'git_repository_file_conflict',
+          'The file in the repository has a different structure'
+        );
+      case 'git_provider_access_lost':
+        return t('git_provider_access_lost', 'Access was revoked on GitHub');
+      case 'git_branch_not_found':
+        return t('git_branch_not_found', 'The Git branch does not exist');
+      case 'git_provider_request_failed':
+        return t(
+          'git_provider_request_failed',
+          'The request to the Git provider failed'
+        );
       default:
         return code;
     }

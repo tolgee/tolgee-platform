@@ -63,6 +63,7 @@ tolgee:
     fake-mt-providers: true
     verify-sso-account-available-bypass: true
     fake-llm-providers: true
+    fake-git-provider: true
     disable-url-ssrf-protection: true
   smtp:
     host: localhost
