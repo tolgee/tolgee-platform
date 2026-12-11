@@ -80,6 +80,10 @@ object OAuth2Constants {
 
   const val AUTHORIZATION_SERVER_METADATA_PATH = "/.well-known/oauth-authorization-server"
 
-  const val PROTECTED_RESOURCE_METADATA_PATH =
-    "/.well-known/oauth-protected-resource${McpConstants.DEVELOPER_ENDPOINT_PATH}"
+  const val PROTECTED_RESOURCE_METADATA_PREFIX = "/.well-known/oauth-protected-resource"
+
+  const val PROTECTED_RESOURCE_METADATA_PATH = PROTECTED_RESOURCE_METADATA_PREFIX + McpConstants.DEVELOPER_ENDPOINT_PATH
+
+  const val LINGUIST_PROTECTED_RESOURCE_METADATA_PATH =
+    PROTECTED_RESOURCE_METADATA_PREFIX + McpConstants.LINGUIST_ENDPOINT_PATH
 }

@@ -67,6 +67,15 @@ class TranslationSuggestionServiceEeImpl(
     return result as Map<Pair<Long, String>, List<TranslationSuggestionView>>
   }
 
+  @Transactional
+  override fun createSuggestion(
+    project: Project,
+    languageId: Long,
+    keyId: Long,
+    translation: String,
+  ): TranslationSuggestion =
+    createSuggestion(project, languageId, keyId, CreateTranslationSuggestionRequest(translation))
+
   fun createSuggestion(
     project: Project,
     languageId: Long,

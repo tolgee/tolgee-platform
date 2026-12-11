@@ -89,19 +89,9 @@ class SuggestionController(
     @PathVariable languageId: Long,
     @PathVariable keyId: Long,
   ): TranslationSuggestionModel {
-    val project = projectHolder.projectEntity
-    securityService.checkLanguageSuggestPermission(
-      project.id,
-      listOf(languageId),
+    return translationSuggestionModelAssembler.toModel(
+      suggestionsFacade.createSuggestion(languageId, keyId, dto.translation),
     )
-    val suggestion =
-      translationSuggestionService.createSuggestion(
-        project,
-        languageId,
-        keyId,
-        dto,
-      )
-    return translationSuggestionModelAssembler.toModel(suggestion)
   }
 
   @DeleteMapping("/{suggestionId:[0-9]+}")

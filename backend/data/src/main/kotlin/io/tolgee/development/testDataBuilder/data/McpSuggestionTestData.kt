@@ -11,6 +11,7 @@ class McpSuggestionTestData {
   val ownerPat: Pat
   val czechReviewerPat: Pat
   val suggestOnlyApiKey: ApiKey
+  val viewOnlyApiKey: ApiKey
 
   init {
     ownerPat = base.userAccountBuilder.addPat { description = "owner" }.self
@@ -20,6 +21,13 @@ class McpSuggestionTestData {
         .addApiKey {
           key = "suggest-only-api-key"
           scopesEnum = mutableSetOf(Scope.TRANSLATIONS_VIEW, Scope.TRANSLATIONS_SUGGEST)
+          userAccount = base.user
+        }.self
+    viewOnlyApiKey =
+      base.projectBuilder
+        .addApiKey {
+          key = "view-only-api-key"
+          scopesEnum = mutableSetOf(Scope.TRANSLATIONS_VIEW, Scope.KEYS_VIEW)
           userAccount = base.user
         }.self
     base.keys[1].addSuggestion {

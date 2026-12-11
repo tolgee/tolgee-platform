@@ -11,6 +11,7 @@ import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.key.KeyUsageContextItem
 import org.springframework.core.io.ClassPathResource
 
 class PromptTestData : BaseTestData() {
@@ -157,6 +158,11 @@ class PromptTestData : BaseTestData() {
           ClassPathResource("development/testScreenshot.png", this::class.java.getClassLoader())
         addScreenshot(screenshotResource) {}
         setDescription("Key 1 description.")
+        data.meta!!.self.usageContext =
+          listOf(
+            KeyUsageContextItem("CheckoutSummary", "Order total box on the last checkout step"),
+            KeyUsageContextItem("ReceiptEmail"),
+          )
         self.maxCharLimit = 42
       }
       keys[3].apply {

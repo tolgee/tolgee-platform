@@ -26,6 +26,14 @@ class OAuth2ResourcesTest {
   }
 
   @Test
+  fun `the linguist MCP endpoint URL is the linguist MCP resource`() {
+    resources
+      .audienceFor(ISSUER + McpConstants.LINGUIST_ENDPOINT_PATH)
+      .assert
+      .isEqualTo(OAuth2Audience.MCP_LINGUIST)
+  }
+
+  @Test
   fun `the advertised identifiers are the accepted ones`() {
     resources.audienceFor(resources.apiResource).assert.isEqualTo(OAuth2Audience.API)
     resources.audienceFor(resources.mcpResource).assert.isEqualTo(OAuth2Audience.MCP)

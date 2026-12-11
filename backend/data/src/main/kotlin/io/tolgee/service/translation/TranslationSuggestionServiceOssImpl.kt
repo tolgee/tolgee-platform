@@ -1,6 +1,7 @@
 package io.tolgee.service.translation
 
 import io.tolgee.dtos.request.suggestion.SuggestionFilters
+import io.tolgee.model.Project
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.views.TranslationSuggestionView
 import jakarta.persistence.EntityManager
@@ -28,6 +29,13 @@ open class TranslationSuggestionServiceOssImpl(
     keyId: Long,
     filters: SuggestionFilters,
   ): Page<TranslationSuggestion> = Page.empty()
+
+  override fun createSuggestion(
+    project: Project,
+    languageId: Long,
+    keyId: Long,
+    translation: String,
+  ): TranslationSuggestion? = null
 
   override fun acceptSuggestion(
     projectId: Long,

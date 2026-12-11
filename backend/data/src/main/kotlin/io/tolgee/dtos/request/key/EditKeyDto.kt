@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonSetter
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.constants.ValidationConstants
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.util.getSafeNamespace
+import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -28,6 +30,13 @@ data class EditKeyDto(
   @Schema(description = "Maximum character limit for translations of this key. Null means no limit.")
   @field:Min(1)
   val maxCharLimit: Int? = null,
+  @field:Valid
+  @field:Size(max = KeyUsageContextItem.MAX_ITEMS)
+  @Schema(
+    description =
+      KeyUsageContextItem.SCHEMA_DESCRIPTION + " If not provided, it won't be modified. An empty list clears it.",
+  )
+  val usageContext: List<KeyUsageContextItem>? = null,
 ) {
   @JsonSetter("namespace")
   fun setJsonNamespace(namespace: String?) {

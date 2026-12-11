@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component
 /**
  * The RFC 8707 resource identifiers this server accepts and the audience each selects.
  *
- * [mcpResource] must stay byte-identical to the `resource` the RFC 9728 protected-resource document advertises:
+ * [resourceOf] must stay byte-identical to the `resource` the RFC 9728 protected-resource document advertises:
  * a spec-following MCP client echoes that document's value here, and comparison is exact.
  */
 @Component
@@ -30,7 +30,9 @@ class OAuth2Resources(
 ) {
   val apiResource: String get() = oauth2IssuerResolver.issuerUrl
 
-  val mcpResource: String get() = oauth2IssuerResolver.issuerUrl + OAuth2Audience.MCP.pathPrefix
+  val mcpResource: String get() = resourceOf(OAuth2Audience.MCP)
+
+  fun resourceOf(audience: OAuth2Audience): String = oauth2IssuerResolver.issuerUrl + audience.pathPrefix.orEmpty()
 
   fun audienceFor(resource: String?): OAuth2Audience {
     if (resource == null) return OAuth2Audience.API
@@ -40,9 +42,9 @@ class OAuth2Resources(
       throw OAuth2Error(OAuth2Error.INVALID_TARGET, "resource must not carry a query or fragment")
     }
     val requested = normalize(resource)
-    if (requested == normalize(apiResource)) return OAuth2Audience.API
-    if (requested == normalize(mcpResource)) return OAuth2Audience.MCP
-    throw OAuth2Error(OAuth2Error.INVALID_TARGET, "unknown resource; expected $apiResource or $mcpResource")
+    OAuth2Audience.entries.firstOrNull { requested == normalize(resourceOf(it)) }?.let { return it }
+    val expected = OAuth2Audience.entries.joinToString(" or ") { resourceOf(it) }
+    throw OAuth2Error(OAuth2Error.INVALID_TARGET, "unknown resource; expected $expected")
   }
 
   private fun normalize(resource: String): String {

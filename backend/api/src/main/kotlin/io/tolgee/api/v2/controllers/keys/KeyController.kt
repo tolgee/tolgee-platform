@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
-import io.tolgee.component.KeyComplexEditHelper
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.queryResults.KeyView
@@ -168,7 +167,15 @@ class KeyController(
   ): KeyModel {
     val key = keyFacade.edit(id, dto)
     val view =
-      KeyView(key.id, key.name, key.namespace?.name, key.keyMeta?.description, key.keyMeta?.custom, key.branch?.name)
+      KeyView(
+        key.id,
+        key.name,
+        key.namespace?.name,
+        key.keyMeta?.description,
+        key.keyMeta?.custom,
+        key.branch?.name,
+        usageContext = key.keyMeta?.usageContext,
+      )
     return keyModelAssembler.toModel(view)
   }
 
@@ -198,9 +205,8 @@ class KeyController(
     @RequestBody @Valid
     dto: ComplexEditKeyDto,
   ): KeyWithDataModel {
-    keyFacade.checkNamespaceFeature(dto.namespace)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, dto.branch)
-    return KeyComplexEditHelper.edit(applicationContext, id, dto)
+    return keyFacade.complexEdit(id, dto)
   }
 
   @DeleteMapping(value = [""])
@@ -256,7 +262,10 @@ class KeyController(
     dto: ImportKeysResolvableDto,
     @RequestParam branch: String? = null,
   ): KeyImportResolvableResultModel {
-    projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    branchesModifiableByImport(dto, branch).forEach {
+      projectFeatureGuard.checkIfUsed(Feature.BRANCHING, it)
+      securityService.checkBranchModify(projectHolder.projectEntity, it)
+    }
     val uploadedImageToScreenshotMap =
       keyService.importKeysResolvable(dto.keys, projectHolder.projectEntity, branch)
     val screenshots =
@@ -270,6 +279,15 @@ class KeyController(
         .map { key -> keyModelAssembler.toModel(key) }
 
     return KeyImportResolvableResultModel(keys, screenshots)
+  }
+
+  private fun branchesModifiableByImport(
+    dto: ImportKeysResolvableDto,
+    branch: String?,
+  ): List<String?> {
+    if (branch != null) return listOf(branch)
+    val defaultBranch: String? = null
+    return (dto.keys.map { it.branch } + defaultBranch).distinct()
   }
 
   @GetMapping("/search")

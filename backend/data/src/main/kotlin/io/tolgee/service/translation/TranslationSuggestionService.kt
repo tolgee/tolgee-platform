@@ -1,6 +1,7 @@
 package io.tolgee.service.translation
 
 import io.tolgee.dtos.request.suggestion.SuggestionFilters
+import io.tolgee.model.Project
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.views.TranslationSuggestionView
 import org.springframework.data.domain.Page
@@ -20,6 +21,13 @@ interface TranslationSuggestionService {
     keyId: Long,
     filters: SuggestionFilters,
   ): Page<TranslationSuggestion>
+
+  fun createSuggestion(
+    project: Project,
+    languageId: Long,
+    keyId: Long,
+    translation: String,
+  ): TranslationSuggestion?
 
   fun acceptSuggestion(
     projectId: Long,

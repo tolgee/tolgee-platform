@@ -262,20 +262,12 @@ class McpServerIntegrationTest : AbstractMcpTest() {
 
     val client = createMcpClientWithPat(data.pat.token!!)
 
-    // MCP SDK throws McpError for server-side exceptions rather than returning isError
-    assertThat(
-      runCatching {
-        callTool(
-          client,
-          "create_keys",
-          mapOf(
-            "projectId" to data.projectId,
-            "keys" to listOf(mapOf("name" to "readonly.test")),
-          ),
-        )
-      }.exceptionOrNull(),
-    ).isNotNull()
-      .hasMessageContaining("read_only_mode")
+    assertToolFails(
+      client,
+      "create_keys",
+      mapOf("projectId" to data.projectId, "keys" to listOf(mapOf("name" to "readonly.test"))),
+      expectedError = "read_only_mode",
+    )
   }
 
   @Test

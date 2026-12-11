@@ -2,6 +2,7 @@ package io.tolgee.model.branching.snapshot
 
 import io.hypersistence.utils.hibernate.type.json.JsonBinaryType
 import io.tolgee.model.StandardAuditModel
+import io.tolgee.model.key.KeyUsageContextItem
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -21,6 +22,9 @@ class KeyMetaSnapshot(
   @Column(columnDefinition = "jsonb")
   @Type(JsonBinaryType::class)
   var tags: MutableSet<String> = mutableSetOf(),
+  @Column(columnDefinition = "jsonb")
+  @Type(JsonBinaryType::class)
+  var usageContext: List<KeyUsageContextItem>? = null,
 ) : StandardAuditModel() {
   @OneToOne(optional = false, fetch = FetchType.LAZY)
   @JoinColumn(name = "key_snapshot_id")

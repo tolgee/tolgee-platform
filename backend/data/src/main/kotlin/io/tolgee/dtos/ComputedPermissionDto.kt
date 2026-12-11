@@ -69,7 +69,7 @@ class ComputedPermissionDto(
     }
   }
 
-  val isAllPermitted = this.expandedScopes.toSet().containsAll(Scope.entries)
+  val isAllPermitted = this.expandedScopes.toSet().containsAll(Scope.projectAssignable)
 
   /**
    * Admin and Supporter users have some additional permissions on all projects compared to other users.

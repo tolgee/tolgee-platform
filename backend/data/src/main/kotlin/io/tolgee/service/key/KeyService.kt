@@ -38,6 +38,7 @@ import io.tolgee.service.translation.TranslationSuggestionService
 import io.tolgee.service.translation.applyMaxCharLimit
 import io.tolgee.service.translation.validateCharLimit
 import io.tolgee.util.Logging
+import io.tolgee.util.nullIfEmpty
 import io.tolgee.util.setSimilarityLimit
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationContext
@@ -195,6 +196,7 @@ class KeyService(
 
     keyMetaService.getOrCreateForKey(key).apply {
       description = dto.description
+      usageContext = dto.usageContext?.nullIfEmpty()
     }
 
     dto.tags?.takeIf { it.isNotEmpty() }?.let {
@@ -279,6 +281,7 @@ class KeyService(
     securityService.checkBranchModify(key)
     keyMetaService.getOrCreateForKey(key).apply {
       description = dto.description
+      dto.usageContext?.let { usageContext = it.nullIfEmpty() }
     }
     key.applyMaxCharLimit(dto.maxCharLimit)
     return edit(key, dto.name, dto.namespace, dto.branch)
@@ -412,14 +415,19 @@ class KeyService(
     keyRepository.saveAll(keys)
   }
 
+  fun findLastTrashed(
+    projectId: Long,
+    name: String,
+    namespace: String?,
+    branch: String?,
+  ): Key? = keyRepository.findSoftDeletedByName(projectId, name, namespace, branch).firstOrNull()
+
   @Transactional
   fun restoreKey(
     projectId: Long,
     keyId: Long,
   ): Key {
-    val key =
-      keyRepository.findSoftDeletedByIdsAndProjectId(listOf(keyId), projectId).firstOrNull()
-        ?: throw NotFoundException(Message.KEY_NOT_FOUND)
+    val key = getModifiableTrashedKey(projectId, keyId, Message.KEY_NOT_FOUND)
 
     // Check that no active key with the same name+namespace+branch exists
     val branch = key.branch?.name
@@ -498,20 +506,25 @@ class KeyService(
     return keyRepository.findSoftDeletedByIdsAndProjectId(ids, projectId)
   }
 
-  fun getSoftDeletedProjectIdsForKeyIds(keyIds: List<Long>): List<Long> {
-    return keyRepository.getSoftDeletedProjectIdsForKeyIds(keyIds)
-  }
-
   @Transactional
   fun hardDeleteSingleTrashedKey(
     projectId: Long,
     keyId: Long,
   ) {
-    val projectIds = getSoftDeletedProjectIdsForKeyIds(listOf(keyId))
-    if (projectIds.isEmpty() || projectIds.single() != projectId) {
-      throw NotFoundException(Message.KEY_NOT_FROM_PROJECT)
-    }
+    getModifiableTrashedKey(projectId, keyId, Message.KEY_NOT_FROM_PROJECT)
     hardDeleteMultiple(listOf(keyId))
+  }
+
+  private fun getModifiableTrashedKey(
+    projectId: Long,
+    keyId: Long,
+    notFoundMessage: Message,
+  ): Key {
+    val key =
+      findSoftDeletedByIdsAndProjectId(listOf(keyId), projectId).firstOrNull()
+        ?: throw NotFoundException(notFoundMessage)
+    securityService.checkBranchModify(key)
+    return key
   }
 
   fun findDistinctDeleters(
@@ -552,9 +565,7 @@ class KeyService(
     keys: List<ImportKeysItemDto>,
     project: Project,
     branch: String?,
-  ) {
-    KeysImporter(applicationContext, keys, project, branch).import()
-  }
+  ): List<Key> = KeysImporter(applicationContext, keys, project, branch).import()
 
   @Transactional
   fun searchKeys(
@@ -563,9 +574,10 @@ class KeyService(
     project: ProjectDto,
     branch: String?,
     pageable: Pageable,
+    tag: String? = null,
   ): Page<KeySearchResultView> {
     branchService.getActiveOrDefault(project.id, branch)
-    return searchKeys(search, languageTag, project.id, branch, trashed = false, pageable)
+    return searchKeys(search, languageTag, project.id, branch, trashed = false, tag = tag, pageable = pageable)
   }
 
   @Transactional
@@ -575,13 +587,14 @@ class KeyService(
     projectId: Long,
     branch: String?,
     trashed: Boolean = false,
+    tag: String? = null,
     pageable: Pageable,
   ): Page<KeySearchResultView> {
     entityManager.setSimilarityLimit(0.00001)
     // The native query handles ORDER BY internally (relevance-based), so strip
     // any sort from the pageable to avoid a duplicate ORDER BY clause.
     val unsortedPageable = PageRequest.of(pageable.pageNumber, pageable.pageSize)
-    return keyRepository.searchKeys(search, projectId, languageTag, branch, trashed, unsortedPageable)
+    return keyRepository.searchKeys(search, projectId, languageTag, branch, trashed, tag, unsortedPageable)
   }
 
   @Transactional
@@ -614,7 +627,9 @@ class KeyService(
     projectId: Long,
     branch: String?,
     pageable: Pageable,
-  ): Page<KeyView> = keyRepository.getAllByProjectId(projectId, branch, pageable)
+    tag: String? = null,
+    screenshotId: Long? = null,
+  ): Page<KeyView> = keyRepository.getAllByProjectId(projectId, branch, tag, screenshotId, pageable)
 
   fun getKeysWithTags(keys: Set<Key>): List<Key> = keyRepository.getWithTags(keys)
 

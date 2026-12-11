@@ -18,6 +18,7 @@ interface BranchService {
     projectId: Long,
     page: Pageable,
     search: String? = null,
+    literalSearch: Boolean = false,
   ): Page<Branch>
 
   fun getActiveBranch(

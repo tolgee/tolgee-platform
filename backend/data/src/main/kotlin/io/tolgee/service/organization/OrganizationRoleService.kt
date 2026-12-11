@@ -16,6 +16,7 @@ import io.tolgee.model.Organization
 import io.tolgee.model.OrganizationRole
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.model.isSupporterOrAdmin
 import io.tolgee.repository.OrganizationRepository
@@ -25,6 +26,8 @@ import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.service.security.UserPreferencesService
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
@@ -32,7 +35,6 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.EnumSet
 
 @Service
 @Suppress("SelfReferenceConstructorParameter")
@@ -51,7 +53,7 @@ class OrganizationRoleService(
   private val self: OrganizationRoleService,
   private val cacheManager: CacheManager,
   private val applicationEventPublisher: ApplicationEventPublisher,
-) {
+) : Logging {
   fun canUserViewStrict(
     userId: Long,
     organizationId: Long,
@@ -113,91 +115,37 @@ class OrganizationRoleService(
     }
   }
 
-  /**
-   * Verifies the user has a role equal or higher than a given role.
-   *
-   * @param userId The user to check.
-   * @param organizationId The organization to check role in.
-   * @param role The minimum role the user should have.
-   * @return Whether the user has at least the [role] role in the organization.
-   */
-  fun isUserOfRole(
+  fun checkOrganizationScopes(
+    organizationId: Long,
+    scopes: Collection<Scope>,
+    message: Message,
+  ) {
+    val user = authenticationFacade.authenticatedUser
+    if (getOrganizationScopes(user.id, organizationId).containsAll(scopes)) {
+      return
+    }
+    if (!user.isAdmin()) {
+      throw PermissionException(message)
+    }
+    logger.info(
+      "Use of admin privileges: user#{} failed local security checks for org#{} - bypassing {}",
+      user.id,
+      organizationId,
+      scopes,
+    )
+  }
+
+  fun getOrganizationScopes(
     userId: Long,
     organizationId: Long,
-    role: OrganizationRoleType,
-  ): Boolean {
-    // The use of a when here is an intentional code design choice.
-    // If a new role gets added, this will not compile and will need to be addressed.
-    return when (role) {
-      OrganizationRoleType.MEMBER ->
-        hasAnyOrganizationRole(userId, organizationId)
-
-      OrganizationRoleType.OWNER ->
-        isUserOwner(userId, organizationId)
-
-      OrganizationRoleType.MAINTAINER ->
-        isUserOwnerOrMaintainer(userId, organizationId)
-    }
-  }
-
-  fun checkUserIsOwnerOrServerAdmin(organizationId: Long) {
-    val user = authenticationFacade.authenticatedUser
-    if (this.isUserOwner(user.id, organizationId)) {
-      return
-    }
-
-    if (user.isAdmin()) {
-      return
-    }
-
-    throw PermissionException(Message.USER_IS_NOT_OWNER_OF_ORGANIZATION)
-  }
-
-  fun checkUserCanDeleteInvitation(organizationId: Long) {
-    checkUserIsOwnerOrServerAdmin(organizationId)
-  }
-
-  fun checkUserCanTransferProjectToOrganization(organizationId: Long) {
-    checkUserIsOwnerOrServerAdmin(organizationId)
-  }
-
-  fun checkUserIsOwnerOrMaintainerOrServerAdmin(organizationId: Long) {
-    val user = authenticationFacade.authenticatedUser
-    if (this.isUserOwnerOrMaintainer(user.id, organizationId)) {
-      return
-    }
-
-    if (user.isAdmin()) {
-      return
-    }
-
-    throw PermissionException(Message.USER_IS_NOT_OWNER_OR_MAINTAINER_OF_ORGANIZATION)
-  }
-
-  fun checkUserCanCreateProject(organizationId: Long) {
-    this.checkUserIsOwnerOrMaintainerOrServerAdmin(organizationId)
+  ): Set<Scope> {
+    return findType(userId, organizationId)?.availableScopes?.toSet() ?: emptySet()
   }
 
   fun hasAnyOrganizationRole(
     userId: Long,
     organizationId: Long,
   ): Boolean = findType(userId, organizationId) != null
-
-  fun isUserOwner(
-    userId: Long,
-    organizationId: Long,
-  ): Boolean {
-    val role = self.getDto(organizationId, userId)
-    return role.type == OrganizationRoleType.OWNER
-  }
-
-  fun isUserOwnerOrMaintainer(
-    userId: Long,
-    organizationId: Long,
-  ): Boolean {
-    val role = self.getDto(organizationId, userId)
-    return OWNER_OR_MAINTAINER_ROLES.contains(role.type)
-  }
 
   fun find(id: Long): OrganizationRole? {
     return organizationRoleRepository.findById(id).orElse(null)
@@ -426,7 +374,7 @@ class OrganizationRoleService(
     organizationId: Long,
     userId: Long,
   ): Boolean {
-    if (!isUserOwner(userId, organizationId)) return false
+    if (findType(userId, organizationId) != OrganizationRoleType.OWNER) return false
     return organizationRoleRepository.countEnabledOwnersExcludingUser(organizationId, userId) == 0L
   }
 
@@ -456,9 +404,5 @@ class OrganizationRoleService(
   @Transactional
   fun getOwners(organization: Organization): List<UserAccount> {
     return organizationRoleRepository.getOwners(organization)
-  }
-
-  companion object {
-    private val OWNER_OR_MAINTAINER_ROLES = EnumSet.of(OrganizationRoleType.OWNER, OrganizationRoleType.MAINTAINER)
   }
 }

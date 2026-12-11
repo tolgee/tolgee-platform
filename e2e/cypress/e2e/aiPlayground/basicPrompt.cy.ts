@@ -31,6 +31,10 @@ describe('basic prompt', () => {
     openBasicAiPrompt();
     testOption('KEY_NAME', '"Key 1"');
     testOption('KEY_DESCRIPTION', 'Key 1 description');
+    testOption(
+      'KEY_USAGE_CONTEXT',
+      'The key is used in these parts of the application'
+    );
     testOption('PROJECT_DESCRIPTION', 'Project used for testing llms');
     testOption('LANGUAGE_NOTES', 'Language used for testing llms');
     testOption(

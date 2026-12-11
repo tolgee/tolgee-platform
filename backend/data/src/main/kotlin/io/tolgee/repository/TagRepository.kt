@@ -26,13 +26,18 @@ interface TagRepository : JpaRepository<Tag, Long> {
   @Query(
     """
     from Tag t where t.project.id = :projectId
-    and (:search is null or lower(name) like lower(concat('%', cast(:search as text),'%')))
+    and (
+      :search is null
+      or (:literalSearch = false and lower(name) like lower(concat('%', cast(:search as text),'%')))
+      or (:literalSearch = true and locate(lower(cast(:search as text)), lower(name)) > 0)
+    )
   """,
   )
   fun findAllByProject(
     projectId: Long,
     search: String? = null,
     pageable: Pageable,
+    literalSearch: Boolean = false,
   ): Page<Tag>
 
   @Query(

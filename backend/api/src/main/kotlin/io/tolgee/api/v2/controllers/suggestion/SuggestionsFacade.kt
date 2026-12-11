@@ -2,8 +2,10 @@ package io.tolgee.api.v2.controllers.suggestion
 
 import io.tolgee.api.mcp.McpFacade
 import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
 import io.tolgee.dtos.request.suggestion.SuggestionFilters
 import io.tolgee.dtos.request.translation.GetTranslationsParams
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotImplementedInOss
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.views.KeyWithTranslationsView
@@ -61,6 +63,18 @@ class SuggestionsFacade(
     val projectId = projectHolder.project.id
     securityService.checkLanguageViewSuggestionsPermission(projectId, listOf(languageId))
     return translationSuggestionService.getSuggestionsPaged(pageable, projectId, languageId, keyId, filters)
+  }
+
+  fun createSuggestion(
+    languageId: Long,
+    keyId: Long,
+    translation: String,
+  ): TranslationSuggestion {
+    if (translation.isBlank()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("translation"))
+    val project = projectHolder.projectEntity
+    securityService.checkLanguageSuggestPermission(project.id, listOf(languageId))
+    return translationSuggestionService.createSuggestion(project, languageId, keyId, translation)
+      ?: throw NotImplementedInOss()
   }
 
   fun acceptSuggestion(

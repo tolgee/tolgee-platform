@@ -1,10 +1,13 @@
 package io.tolgee.api.v2.controllers
 
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.ApiKeysTestData
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
 import io.tolgee.dtos.request.apiKey.CreateApiKeyDto
 import io.tolgee.dtos.request.apiKey.V2EditApiKeyDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
@@ -19,6 +22,7 @@ import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
@@ -78,6 +82,19 @@ class ApiKeyControllerTest : AuthorizedControllerTest() {
       node("projectName").isEqualTo("test_project")
       node("scopes").isArray.isEqualTo("""[ "screenshots.upload", "translations.view" ]""")
     }
+  }
+
+  @Test
+  fun `a server admin cannot put an organization scope on a project API key`() {
+    userAccount = testData.adminsPat.userAccount
+    performAuthPost(
+      "/v2/api-keys",
+      mapOf(
+        "projectId" to testData.projectBuilder.self.id,
+        "scopes" to setOf(Scope.ORGANIZATION_MEMBERS_MANAGE.value),
+      ),
+    ).andIsBadRequest
+      .andHasErrorMessage(Message.ORGANIZATION_SCOPE_NOT_ASSIGNABLE_TO_PROJECT)
   }
 
   @Test
@@ -189,6 +206,13 @@ class ApiKeyControllerTest : AuthorizedControllerTest() {
       .andAssertThatJson {
         node("scopes").isEqualTo("""["translations.edit"]""")
       }
+  }
+
+  @Test
+  fun `doesn't put an organization scope on an existing key`() {
+    assertThrows<BadRequestException> {
+      apiKeyService.editApiKey(testData.frantasKey, V2EditApiKeyDto(setOf(Scope.ORGANIZATION_MEMBERS_MANAGE)))
+    }
   }
 
   @Test

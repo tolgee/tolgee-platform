@@ -10,10 +10,14 @@ class SchemaBuilder {
     name: String,
     description: String,
     required: Boolean = false,
+    enum: List<String>? = null,
   ) {
-    properties[name] = mapOf("type" to "string", "description" to description)
+    properties[name] = stringSchema(enum) + ("description" to description)
     if (required) requiredFields += name
   }
+
+  private fun stringSchema(enum: List<String>?): Map<String, Any?> =
+    mapOf("type" to "string", "enum" to enum).filterValues { it != null }
 
   fun number(
     name: String,
@@ -55,16 +59,26 @@ class SchemaBuilder {
     if (required) requiredFields += name
   }
 
+  fun objectField(
+    name: String,
+    description: String,
+    required: Boolean = false,
+  ) {
+    properties[name] = mapOf("type" to "object", "description" to description)
+    if (required) requiredFields += name
+  }
+
   fun stringArray(
     name: String,
     description: String,
     required: Boolean = false,
+    enum: List<String>? = null,
   ) {
     properties[name] =
       mapOf(
         "type" to "array",
         "description" to description,
-        "items" to mapOf("type" to "string"),
+        "items" to stringSchema(enum),
       )
     if (required) requiredFields += name
   }
@@ -89,20 +103,35 @@ class SchemaBuilder {
     required: Boolean = false,
     items: SchemaBuilder.() -> Unit,
   ) {
+    properties[name] = objectArraySchema(items) + ("description" to description)
+    if (required) requiredFields += name
+  }
+
+  private fun objectArraySchema(items: SchemaBuilder.() -> Unit): Map<String, Any?> {
     val nested = SchemaBuilder().apply(items)
     val itemSchema =
       buildMap<String, Any?> {
         put("type", "object")
         put("properties", nested.properties)
+        put("additionalProperties", false)
         if (nested.requiredFields.isNotEmpty()) {
           put("required", nested.requiredFields)
         }
       }
+    return mapOf("type" to "array", "items" to itemSchema)
+  }
+
+  fun arrayOfObjectArrays(
+    name: String,
+    description: String,
+    required: Boolean = false,
+    items: SchemaBuilder.() -> Unit,
+  ) {
     properties[name] =
       mapOf(
         "type" to "array",
         "description" to description,
-        "items" to itemSchema,
+        "items" to objectArraySchema(items),
       )
     if (required) requiredFields += name
   }
@@ -113,7 +142,7 @@ class SchemaBuilder {
       "object",
       properties as Map<String, Any?>,
       requiredFields,
-      null,
+      false,
       null,
       null,
     )

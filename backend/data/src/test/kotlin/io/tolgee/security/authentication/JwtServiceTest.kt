@@ -193,6 +193,23 @@ class JwtServiceTest {
   }
 
   @Test
+  fun `it rejects a validly-signed ticket with an unknown type as a clean AuthenticationException`() {
+    val now = currentDateProvider.date
+    val token =
+      Jwts
+        .builder()
+        .signWith(testSigningKey)
+        .setIssuedAt(now)
+        .setAudience(JwtService.JWT_TICKET_AUDIENCE)
+        .setSubject(TEST_USER_ID.toString())
+        .setExpiration(Date(now.time + 60_000))
+        .claim(JwtService.JWT_TICKET_TYPE_CLAIM, "NOT_A_REAL_TYPE")
+        .compact()
+
+    assertThrows<AuthenticationException> { jwtService.validateTicket(token, JwtService.TicketType.IMG_UPLOAD) }
+  }
+
+  @Test
   fun `it stores arbitrary data in tickets`() {
     val data = mapOf("owo" to "uwu", "meow" to "nya", "testing" to "yes yes")
 

@@ -48,12 +48,26 @@ class McpBranchToolsTest : AbstractMcpTest() {
   @Test
   fun `branch tools fail when branching feature is not enabled`() {
     enabledFeaturesProvider.forceEnabled = emptySet()
-    assertThat(
-      org.junit.jupiter.api
-        .assertThrows<io.modelcontextprotocol.spec.McpError> {
-          callTool(client, "list_branches", mapOf("projectId" to data.projectId))
-        }.message,
-    ).contains("feature_not_enabled")
+    assertToolFails(client, "list_branches", mapOf("projectId" to data.projectId), "feature_not_enabled")
+  }
+
+  @Test
+  fun `branches are created from and deleted by a branch name, and searched literally`() {
+    val created = callToolAndGetJson(client, "create_branch", mapOf("name" to "feat_x", "originBranch" to "main"))
+    assertThat(created["name"].asString()).isEqualTo("feat_x")
+    callToolAndGetJson(client, "create_branch", mapOf("name" to "feat-x", "originBranch" to "main"))
+
+    fun found(search: String) =
+      callToolAndGetJson(client, "list_branches", mapOf("search" to search))["items"].values().map {
+        it["name"].asString()
+      }
+    assertThat(found("feat_x")).containsExactly("feat_x")
+    assertThat(found("%")).isEmpty()
+
+    assertThat(callToolAndGetJson(client, "delete_branch", mapOf("branch" to "feat_x"))["deleted"].asBoolean())
+      .isTrue()
+    assertThat(found("feat")).containsExactly("feat-x")
+    assertToolFails(client, "create_branch", mapOf("name" to "no-origin"), "request_validation_error")
   }
 
   @Test

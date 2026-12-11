@@ -604,6 +604,12 @@ declare namespace DataCy {
         "key-edit-tab-context": true;
         "key-edit-tab-custom-properties": true;
         "key-edit-tab-general": true;
+        "key-edit-usage-context": true;
+        "key-edit-usage-context-add": true;
+        "key-edit-usage-context-component": true;
+        "key-edit-usage-context-description": true;
+        "key-edit-usage-context-item": true;
+        "key-edit-usage-context-remove": true;
         "key-name-msgctxt": true;
         "key-name-whitespace-trim": true;
         "key-name-whitespace-warning": true;
