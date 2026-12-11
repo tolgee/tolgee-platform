@@ -19,14 +19,24 @@ package io.tolgee.security.oauth2
 import io.tolgee.model.enums.Scope
 
 /**
- * The OAuth scope values this server issues — Tolgee's project-assignable permission scopes. Server-wide, not per
- * client: what a client may hold is decided by the user on the consent screen, not by its registration.
+ * The OAuth scope values this server issues: Tolgee's project-assignable permission scopes plus the organization
+ * scopes in [ORGANIZATION]. Server-wide, not per client: what a client may hold is decided by the user on the consent
+ * screen, not by its registration.
  */
 object OAuth2Scopes {
-  val SUPPORTED: List<String> = Scope.projectAssignable.map { it.value }
+  val ORGANIZATION: Set<Scope> =
+    setOf(
+      Scope.ORGANIZATION_GLOSSARIES_MANAGE,
+      Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE,
+      Scope.ORGANIZATION_PROJECTS_CREATE,
+    )
 
-  private val BY_VALUE = Scope.projectAssignable.associateBy { it.value }
-  private val BY_NAME = Scope.projectAssignable.associateBy { it.name }
+  private val ALL = Scope.projectAssignable + ORGANIZATION
+
+  val SUPPORTED: List<String> = ALL.map { it.value }
+
+  private val BY_VALUE = ALL.associateBy { it.value }
+  private val BY_NAME = ALL.associateBy { it.name }
 
   /** RFC 6749 §3.3: scope is a space-delimited, order-independent list. */
   fun splitScopeString(raw: String?): List<String> = raw.orEmpty().split(" ").filter { it.isNotBlank() }

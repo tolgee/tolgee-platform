@@ -111,11 +111,13 @@ class OAuth2FlowController(
         ?: oauth2ClientRegistry.findForExistingGrant(grant.clientId)
         ?: throw NotFoundException(Message.OAUTH_UNKNOWN_CLIENT)
     val scopes = grant.requestedScopeValues
+    val organizationScopes = scopes.filter { OAuth2Scopes.find(it) in OAuth2Scopes.ORGANIZATION }
     val requestedProjectId = grant.projectHint
     return ConsentInfoModel(
       appName = client.name,
       scopes = scopes,
-      requiredScopes = client.requiredScopes.map { it.value }.filter { it in scopes },
+      requiredScopes = client.requiredScopes.map { it.value }.filter { it in scopes && it !in organizationScopes },
+      organizationScopes = organizationScopes,
       project = requestedProjectId?.let { hintedProject(it) },
       requestedProjectId = requestedProjectId,
       verified = client.verified,

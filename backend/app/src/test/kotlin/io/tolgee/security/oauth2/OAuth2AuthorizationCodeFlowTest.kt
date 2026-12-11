@@ -311,6 +311,52 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
   }
 
   @Test
+  fun `consent-info lists a requested organization scope separately and never as required`() {
+    val jwt = jwt()
+    val pending =
+      driver.startPendingConsent(jwt, CLIENT_ID, REDIRECT, scope = "keys.view organization-glossaries.manage")
+    val info = consentInfo(jwt, pending.state)
+
+    info
+      .get("scopes")
+      .toString()
+      .assert
+      .isEqualTo("""["keys.view","organization-glossaries.manage"]""")
+    info
+      .get("organizationScopes")
+      .toString()
+      .assert
+      .isEqualTo("""["organization-glossaries.manage"]""")
+    info
+      .get("requiredScopes")
+      .toString()
+      .assert
+      .doesNotContain("organization")
+  }
+
+  @Test
+  fun `an organization scope left unchecked at consent is absent from the issued token`() {
+    val pending =
+      driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = "keys.view organization-glossaries.manage")
+    val accessToken = tokenFrom(pending, approvedScopes = listOf("keys.view")).get("access_token").asString()
+
+    stored(accessToken).issuedTokenScopeSet().assert.containsExactly(Scope.KEYS_VIEW)
+  }
+
+  @Test
+  fun `an organization scope approved at consent is stored on the grant`() {
+    val pending =
+      driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = "keys.view organization-glossaries.manage")
+    val approved = listOf("keys.view", "organization-glossaries.manage")
+    val accessToken = tokenFrom(pending, approvedScopes = approved).get("access_token").asString()
+
+    stored(accessToken)
+      .issuedTokenScopeSet()
+      .assert
+      .containsExactlyInAnyOrder(Scope.KEYS_VIEW, Scope.ORGANIZATION_GLOSSARIES_MANAGE)
+  }
+
+  @Test
   fun `consent-info leaves out a scope the server does not know`() {
     val jwt = jwt()
     val pending =
