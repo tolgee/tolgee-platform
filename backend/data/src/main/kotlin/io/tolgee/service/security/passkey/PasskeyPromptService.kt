@@ -22,6 +22,7 @@ class PasskeyPromptService(
     trigger: PasskeyPromptTrigger,
   ) {
     val preferences = userPreferencesService.findOrCreate(userId)
+    if (isSkipped(trigger, preferences)) return
     trigger.skippedAt.set(preferences, currentDateProvider.date)
     trigger.skipCount.set(preferences, trigger.skipCount.get(preferences) + 1)
     userPreferencesService.save(preferences)
@@ -31,17 +32,23 @@ class PasskeyPromptService(
     if (!PasskeyService.canManagePasskeys(user.accountType, user.hasPassword)) return emptySet()
     if (user.hasPasskeys) return emptySet()
     val createdAt = user.createdAt ?: return emptySet()
-    val now = currentDateProvider.date.toInstant()
-    if (createdAt.toInstant() + PROMPT_MIN_ACCOUNT_AGE > now) return emptySet()
+    if (createdAt.toInstant() + PROMPT_MIN_ACCOUNT_AGE > currentDateProvider.date.toInstant()) return emptySet()
     val preferences =
       userPreferencesRepository.findById(user.id).orElse(null) ?: return PasskeyPromptTrigger.entries.toSet()
-    return PasskeyPromptTrigger.entries
-      .filter { trigger ->
-        val skippedAt = trigger.skippedAt.get(preferences) ?: return@filter true
-        val skipIndex = (trigger.skipCount.get(preferences) - 1).coerceIn(PROMPT_SKIP_DURATIONS.indices)
-        skippedAt.toInstant() + PROMPT_SKIP_DURATIONS[skipIndex] <= now
-      }.toSet()
+    return PasskeyPromptTrigger.entries.filterNot { isSkipped(it, preferences) }.toSet()
   }
+
+  private fun isSkipped(
+    trigger: PasskeyPromptTrigger,
+    preferences: UserPreferences,
+  ): Boolean {
+    val skippedAt = trigger.skippedAt.get(preferences) ?: return false
+    val skippedUntil = skippedAt.toInstant() + skipDurationAfter(trigger.skipCount.get(preferences))
+    return skippedUntil > currentDateProvider.date.toInstant()
+  }
+
+  private fun skipDurationAfter(skipCount: Int): Duration =
+    PROMPT_SKIP_DURATIONS_BY_SKIP_COUNT[(skipCount - 1).coerceIn(PROMPT_SKIP_DURATIONS_BY_SKIP_COUNT.indices)]
 
   private val PasskeyPromptTrigger.skippedAt: KMutableProperty1<UserPreferences, Date?>
     get() =
@@ -59,6 +66,7 @@ class PasskeyPromptService(
 
   companion object {
     val PROMPT_MIN_ACCOUNT_AGE: Duration = Duration.ofDays(7)
-    val PROMPT_SKIP_DURATIONS: List<Duration> = listOf(Duration.ofDays(3), Duration.ofDays(14), Duration.ofDays(90))
+    val PROMPT_SKIP_DURATIONS_BY_SKIP_COUNT: List<Duration> =
+      listOf(Duration.ofDays(3), Duration.ofDays(14), Duration.ofDays(90))
   }
 }

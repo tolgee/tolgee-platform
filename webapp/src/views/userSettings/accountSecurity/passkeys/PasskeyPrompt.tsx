@@ -102,7 +102,10 @@ export const PasskeyPrompt = () => {
     <>
       <Dialog
         open={Boolean(prompt.trigger)}
-        onClose={(_, reason) => reason !== 'backdropClick' && handleSkip()}
+        onClose={(_, reason) => {
+          if (reason === 'backdropClick') return;
+          handleSkip();
+        }}
         fullWidth
         maxWidth="xs"
         aria-labelledby={TITLE_ID}

@@ -129,6 +129,36 @@ class PasskeyPromptTest : AbstractPasskeyTest() {
   }
 
   @Test
+  fun `skipping a prompt that is still skipped changes nothing`() {
+    skip("SIGN_IN")
+    setForcedDate(daysFromNow(1))
+    skip("SIGN_IN")
+
+    promptUserPreferences().let {
+      it?.passkeyPromptSignInSkippedAt.assert.isBefore(daysFromNow(1))
+      it?.passkeyPromptSignInSkipCount.assert.isEqualTo(1)
+    }
+    setForcedDate(daysFromNow(4))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
+  fun `a skip stored without a count is due again after 3 days`() {
+    executeInNewTransaction {
+      val preferences = userPreferencesService.findOrCreate(testData.promptUser.id)
+      preferences.passkeyPromptSignInSkippedAt = Date()
+      userPreferencesRepository.save(preferences)
+    }
+    assertPrompt(signIn = false, stepUp = true)
+
+    setForcedDate(daysFromNow(2))
+    assertPrompt(signIn = false, stepUp = true)
+
+    setForcedDate(daysFromNow(4))
+    assertPrompt(signIn = true, stepUp = true)
+  }
+
+  @Test
   fun `triggers are skipped independently`() {
     skip("SIGN_IN")
     setForcedDate(daysFromNow(2))
