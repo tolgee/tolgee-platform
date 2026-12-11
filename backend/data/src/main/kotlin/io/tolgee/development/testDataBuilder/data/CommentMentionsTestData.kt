@@ -66,6 +66,23 @@ class CommentMentionsTestData(
     return lena
   }
 
+  fun addGermanTranslator(): UserAccountBuilder {
+    val german =
+      projectBuilder
+        .addLanguage {
+          tag = "de"
+          name = "German"
+        }.self
+    val gerd = root.addUserAccount { username = "gerd@mentions.test" }
+    projectBuilder.addPermission {
+      user = gerd.self
+      type = ProjectPermissionType.TRANSLATE
+      translateLanguages = mutableSetOf(german)
+      viewLanguages = mutableSetOf(german)
+    }
+    return gerd
+  }
+
   fun addDisabledThreadParticipant(): UserAccountBuilder {
     val dora =
       root.addUserAccount {

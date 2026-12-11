@@ -51,6 +51,15 @@ export default function WorkSummaryEmail() {
                     />
                   </If.Then>
                 </If>
+                <If condition="${line.type == 'COMMENT_ADDED'}">
+                  <If.Then>
+                    <LocalizedText
+                      keyName="work-summary-comments"
+                      defaultValue="{line__number, plural, one {# new comment} other {# new comments}}"
+                      demoParams={{ line__number: 4 }}
+                    />
+                  </If.Then>
+                </If>
                 <If condition="${line.type == 'SUGGESTIONS'}">
                   <If.Then>
                     <LocalizedText

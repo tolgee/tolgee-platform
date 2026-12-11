@@ -155,7 +155,7 @@ class WorkRecipient(
           .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP, hasProjectEdit) }
           .toSet(),
       summaryGroups =
-        SettingsSnapshot.WORK_GROUPS
+        (SettingsSnapshot.WORK_GROUPS + NotificationTypeGroup.COMMENTS)
           .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL, hasProjectEdit) }
           .toSet(),
     )

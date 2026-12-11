@@ -57,8 +57,8 @@ export const useNotificationKinds = (): NotificationKind[] => {
       settingsKey: 'mentions',
       label: t('settings_notifications_mentions', 'Mentions'),
       description: t(
-        'settings_notifications_mentions_description',
-        'Someone mentioned you in a comment'
+        'settings_notifications_mentions_and_replies_description',
+        'Mentions and replies in your threads'
       ),
     },
     {
@@ -66,8 +66,8 @@ export const useNotificationKinds = (): NotificationKind[] => {
       settingsKey: 'comments',
       label: t('settings_notifications_comments', 'Comments'),
       description: t(
-        'settings_notifications_comments_description',
-        'Replies in threads you wrote or were mentioned in'
+        'settings_notifications_all_comments_description',
+        'All new comments in your languages'
       ),
     },
   ];

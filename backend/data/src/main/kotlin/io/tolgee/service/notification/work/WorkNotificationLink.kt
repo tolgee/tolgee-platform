@@ -58,6 +58,8 @@ object WorkNotificationLink {
       NotificationType.SUGGESTIONS ->
         listOf("filters" to jsonMapper.writeValueAsString(mapOf("filterHasSuggestions" to true)))
       NotificationType.NEW_KEYS -> newKeysParams
+      NotificationType.COMMENT_ADDED ->
+        listOf("filters" to jsonMapper.writeValueAsString(mapOf("filterHasComments" to true)))
       else -> throw IllegalArgumentException("$type is not a work notification type")
     }
 
