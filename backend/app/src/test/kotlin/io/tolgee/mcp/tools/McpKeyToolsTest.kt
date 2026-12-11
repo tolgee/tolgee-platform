@@ -363,7 +363,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys stores comments and code references on the key`() {
+  fun `create_keys stores comments on the key`() {
     callTool(
       client,
       "create_keys",
@@ -374,11 +374,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
             mapOf(
               "name" to "meta.key",
               "comments" to listOf("Shown in the hero", "Reviewed by design"),
-              "codeReferences" to
-                listOf(
-                  mapOf("path" to "src/Header.tsx", "line" to 42),
-                  mapOf("path" to "src/Footer.tsx"),
-                ),
             ),
           ),
       ),
@@ -391,9 +386,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
       assertThat(meta).isNotNull()
       assertThat(meta!!.comments.map { it.text })
         .containsExactlyInAnyOrder("Shown in the hero", "Reviewed by design")
-      val refs = meta.codeReferences.associate { it.path to it.line }
-      assertThat(refs).containsEntry("src/Header.tsx", 42L)
-      assertThat(refs).containsEntry("src/Footer.tsx", null)
     }
   }
 
@@ -446,7 +438,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys does not update comments or code references on an existing key`() {
+  fun `create_keys does not update comments on an existing key`() {
     callTool(
       client,
       "create_keys",
@@ -457,7 +449,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
             mapOf(
               "name" to "keep.meta",
               "comments" to listOf("first comment"),
-              "codeReferences" to listOf(mapOf("path" to "src/First.tsx", "line" to 1)),
             ),
           ),
       ),
@@ -473,7 +464,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
             mapOf(
               "name" to "keep.meta",
               "comments" to listOf("second comment"),
-              "codeReferences" to listOf(mapOf("path" to "src/Second.tsx", "line" to 2)),
             ),
           ),
       ),
@@ -482,7 +472,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
     executeInNewTransaction(transactionManager) {
       val key = keyService.find(data.projectId, "keep.meta", null)!!
       assertThat(key.keyMeta!!.comments.map { it.text }).containsExactly("first comment")
-      assertThat(key.keyMeta!!.codeReferences.map { it.path }).containsExactly("src/First.tsx")
     }
   }
 
@@ -529,23 +518,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys rejects an over-long code reference path and creates no keys`() {
-    val longPath = "src/" + "x".repeat(400)
-
-    assertToolFails(
-      client,
-      "create_keys",
-      mapOf(
-        "projectId" to data.projectId,
-        "keys" to listOf(mapOf("name" to "longpath.key", "codeReferences" to listOf(mapOf("path" to longPath)))),
-      ),
-      expectedError = "codeReferences",
-    )
-
-    assertThat(keyService.find(data.projectId, "longpath.key", null)).isNull()
-  }
-
-  @Test
   fun `create_keys rejects an over-long comment and creates no keys`() {
     assertToolFails(
       client,
@@ -561,7 +533,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys skips blank comments and code references`() {
+  fun `create_keys skips blank comments`() {
     callTool(
       client,
       "create_keys",
@@ -572,7 +544,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
             mapOf(
               "name" to "blank.meta.key",
               "comments" to listOf("  "),
-              "codeReferences" to listOf(mapOf("path" to "")),
             ),
           ),
       ),
@@ -581,7 +552,6 @@ class McpKeyToolsTest : AbstractMcpTest() {
     executeInNewTransaction(transactionManager) {
       val key = keyService.find(data.projectId, "blank.meta.key", null)!!
       assertThat(key.keyMeta?.comments ?: emptyList()).isEmpty()
-      assertThat(key.keyMeta?.codeReferences ?: emptyList()).isEmpty()
     }
   }
 
@@ -830,20 +800,17 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `get_key returns code references, comments, custom data, plural setting and character limit`() {
+  fun `get_key returns comments, custom data, plural setting and character limit`() {
     createKeys(
       mapOf(
         "name" to "full.key",
         "custom" to mapOf("owner" to "checkout"),
         "comments" to listOf("Shown in the cart"),
-        "codeReferences" to listOf(mapOf("path" to "src/Cart.tsx", "line" to 12)),
       ),
     )
 
     val json = callToolAndGetJson(client, "get_key", mapOf("keyName" to "full.key"))
 
-    assertThat(json["codeReferences"][0]["path"].asString()).isEqualTo("src/Cart.tsx")
-    assertThat(json["codeReferences"][0]["line"].asInt()).isEqualTo(12)
     assertThat(json["comments"][0].asString()).isEqualTo("Shown in the cart")
     assertThat(json["custom"]["owner"].asString()).isEqualTo("checkout")
     assertThat(json["isPlural"].asBoolean()).isFalse()

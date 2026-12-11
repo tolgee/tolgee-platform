@@ -164,7 +164,6 @@ export type InitialDataModel = components['schemas']['InitialDataModel'];
 export type JobInfo = components['schemas']['JobInfo'];
 export type JsonNode = components['schemas']['JsonNode'];
 export type JwtAuthenticationResponse = components['schemas']['JwtAuthenticationResponse'];
-export type KeyCodeReferenceRequest = components['schemas']['KeyCodeReferenceRequest'];
 export type KeyDefinitionDto = components['schemas']['KeyDefinitionDto'];
 export type KeyDisabledLanguageModel = components['schemas']['KeyDisabledLanguageModel'];
 export type KeyDisabledLanguagesModel = components['schemas']['KeyDisabledLanguagesModel'];

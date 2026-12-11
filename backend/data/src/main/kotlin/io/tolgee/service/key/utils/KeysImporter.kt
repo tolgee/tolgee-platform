@@ -8,7 +8,6 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.convertToPluralIfAnyIsPlural
 import io.tolgee.model.Project
 import io.tolgee.model.key.Key
-import io.tolgee.model.key.KeyCodeReference
 import io.tolgee.model.key.KeyComment
 import io.tolgee.model.key.KeyMeta
 import io.tolgee.model.key.Namespace
@@ -65,7 +64,6 @@ class KeysImporter(
     val keyMetasToSave = mutableListOf<KeyMeta>()
     val updatedTranslationIds = mutableListOf<Long>()
     val commentsToSave = mutableListOf<KeyComment>()
-    val codeReferencesToSave = mutableListOf<KeyCodeReference>()
 
     keys.forEach { keyDto ->
       val safeNamespace = getSafeNamespace(keyDto.namespace)
@@ -110,7 +108,6 @@ class KeysImporter(
         buildKeyMeta(key, keyDto)?.let { keyMeta ->
           keyMetasToSave.add(keyMeta)
           commentsToSave.addAll(keyMeta.comments)
-          codeReferencesToSave.addAll(keyMeta.codeReferences)
         }
       }
     }
@@ -118,7 +115,6 @@ class KeysImporter(
     tagService.tagKeys(toTag)
     keyMetaService.saveAll(keyMetasToSave)
     keyMetaService.saveAllComments(commentsToSave)
-    keyMetaService.saveAllCodeReferences(codeReferencesToSave)
     return created
   }
 
@@ -142,8 +138,7 @@ class KeysImporter(
       keyDto.description != null ||
         keyDto.custom != null ||
         !keyDto.usageContext.isNullOrEmpty() ||
-        !keyDto.comments.isNullOrEmpty() ||
-        !keyDto.codeReferences.isNullOrEmpty()
+        !keyDto.comments.isNullOrEmpty()
     if (!hasMeta) return null
 
     val keyMeta = key.keyMeta ?: KeyMeta(key = key)
@@ -160,12 +155,6 @@ class KeysImporter(
         throw BadRequestException(Message.KEY_COMMENT_TOO_LONG, listOf(KeyComment.TEXT_MAX_LENGTH))
       }
       keyMeta.addComment(author) { text = commentText }
-    }
-    keyDto.codeReferences?.filter { it.path.isNotBlank() }?.forEach { ref ->
-      keyMeta.addCodeReference(author) {
-        path = ref.path
-        line = ref.line
-      }
     }
     return keyMeta
   }

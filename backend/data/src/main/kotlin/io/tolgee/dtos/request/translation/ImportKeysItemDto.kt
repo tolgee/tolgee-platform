@@ -49,9 +49,6 @@ class ImportKeysItemDto(
     example = "[\"Shown in the homepage hero section\"]",
   )
   val comments: List<String>? = null,
-  @field:Valid
-  @Schema(description = "Code references: where the key is used in the source code")
-  val codeReferences: List<KeyCodeReferenceRequest>? = null,
   @Schema(
     description =
       "Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. " +

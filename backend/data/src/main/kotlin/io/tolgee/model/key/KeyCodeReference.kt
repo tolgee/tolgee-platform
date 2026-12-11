@@ -27,7 +27,7 @@ class KeyCodeReference(
 ) : StandardAuditModel(),
   WithKeyMetaReference {
   @field:NotBlank
-  @Column(length = PATH_MAX_LENGTH)
+  @Column(length = 300)
   var path: String = ""
 
   var line: Long? = null
@@ -36,9 +36,5 @@ class KeyCodeReference(
 
   override fun toString(): String {
     return "KeyCodeReference(path='$path', line=$line)"
-  }
-
-  companion object {
-    const val PATH_MAX_LENGTH = 300
   }
 }

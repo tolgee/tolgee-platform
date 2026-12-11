@@ -7,7 +7,6 @@ import io.tolgee.api.v2.controllers.keys.KeyTrashController
 import io.tolgee.dtos.request.key.ComplexEditKeyDto
 import io.tolgee.dtos.request.translation.ImportKeysDto
 import io.tolgee.dtos.request.translation.ImportKeysItemDto
-import io.tolgee.dtos.request.translation.KeyCodeReferenceRequest
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
@@ -137,11 +136,11 @@ class KeyMcpTools(
       "Create keys",
       McpToolEffect.ADDITIVE,
       "Create translation keys in a Tolgee project with optional translations, tags, metadata and screenshots. " +
-        "Provide as much context (description, usage context, code references, related keys, screenshots) " +
+        "Provide as much context (description, usage context, related keys, screenshots) " +
         "as you can in this call: " +
         "auto-translation (if configured) runs right after creation and won't be redone if you add context later. " +
         "Keys that already exist are skipped and listed in skippedExistingKeys: their translations, tags, " +
-        "description, usage context, custom metadata, comments and code references are not updated, " +
+        "description, usage context, custom metadata and comments are not updated, " +
         "but any screenshots passed for them are still attached. " +
         "Use update_key and set_translation to modify existing keys. " +
         "To attach screenshots, first obtain an uploadedImageId via get_image_upload_url (recommended) " +
@@ -160,10 +159,6 @@ class KeyMcpTools(
           )
           objectField("custom", "Optional: arbitrary structured metadata stored on the key")
           stringArray("comments", "Optional: comments to attach to the key")
-          objectArray("codeReferences", "Optional: where the key is used in source code") {
-            string("path", "File path (e.g. 'src/components/Header.tsx')", required = true)
-            number("line", "Optional: line number")
-          }
           screenshotsField(
             "Optional: screenshots to associate (get an uploadedImageId via get_image_upload_url first)",
           )
@@ -197,10 +192,6 @@ class KeyMcpTools(
               description = k.getString("description"),
               custom = k.getObjectMap("custom"),
               comments = k.getStringList("comments"),
-              codeReferences =
-                k.getList("codeReferences")?.map { ref ->
-                  KeyCodeReferenceRequest(path = ref.requireString("path"), line = ref.getLong("line"))
-                },
               screenshots = k.getList("screenshots")?.let(::parseScreenshotDtos),
               usageContext = k.getList("usageContext")?.let(::parseUsageContext),
             )
@@ -265,11 +256,6 @@ class KeyMcpTools(
                     ?.tags
                     ?.map { it.name }
                     ?.sorted()
-                    .orEmpty(),
-                "codeReferences" to
-                  key.keyMeta
-                    ?.codeReferences
-                    ?.map { mapOf("path" to it.path, "line" to it.line) }
                     .orEmpty(),
                 "comments" to
                   key.keyMeta
