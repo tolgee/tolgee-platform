@@ -96,6 +96,7 @@ data class ProjectResult(
 
 data class ListedProject(
   @JsonUnwrapped val project: ProjectResult,
+  @Schema(description = "ID of the organization that owns the project") val organizationOwnerId: Long,
   @Schema(description = "Name of the organization that owns the project") val organizationOwnerName: String,
   @Schema(description = "Slug of the organization that owns the project") val organizationOwnerSlug: String,
   @Schema(description = "Whether the project uses namespaces") val useNamespaces: Boolean,

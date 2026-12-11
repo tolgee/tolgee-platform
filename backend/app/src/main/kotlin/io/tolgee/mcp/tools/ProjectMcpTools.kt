@@ -48,6 +48,7 @@ class ProjectMcpTools(
         pagedResponse(projects) { p ->
           ListedProject(
             ProjectResult(p.id, p.name, p.slug, p.description),
+            organizationOwnerId = p.organizationOwner.id,
             organizationOwnerName = p.organizationOwner.name,
             organizationOwnerSlug = p.organizationOwner.slug,
             useNamespaces = p.useNamespaces,
