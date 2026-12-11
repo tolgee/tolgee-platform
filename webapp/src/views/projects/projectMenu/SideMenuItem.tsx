@@ -21,6 +21,8 @@ const StyledItem = styled('li')`
     cursor: pointer;
     justify-content: center;
     color: ${({ theme }) => theme.palette.emphasis[600]};
+    /* app emoji icons are text and would get the anchor underline */
+    text-decoration: none;
     outline: 0;
     transition: all 0.2s ease-in-out;
     &:focus,
@@ -44,6 +46,7 @@ type Props = {
   matchAsPrefix?: boolean | string;
   hidden?: boolean;
   'data-cy': string;
+  'data-cy-app-install'?: string | number;
   quickStart?: SideMenuItemQuickStart;
 };
 
@@ -98,6 +101,7 @@ export function SideMenuItem({
         >
           <Link
             data-cy={props['data-cy']}
+            data-cy-app-install={props['data-cy-app-install']}
             aria-label={text}
             to={linkTo as string}
             tabIndex={hidden ? -1 : undefined}

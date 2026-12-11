@@ -54,6 +54,8 @@ class AuthenticationFilter(
   @Lazy
   private val oauth2AccessTokenResolver: OAuth2AccessTokenResolver,
   @Lazy
+  private val appTokenAuthenticator: AppTokenAuthenticator,
+  @Lazy
   private val userAccountService: UserAccountService,
   @Lazy
   private val apiKeyService: ApiKeyService,
@@ -103,12 +105,11 @@ class AuthenticationFilter(
     if (authorization != null) {
       if (authorization.startsWith(OAuth2Constants.BEARER_PREFIX)) {
         val token = authorization.removePrefix(OAuth2Constants.BEARER_PREFIX)
-        val auth =
-          oauth2AccessTokenResolver.tryResolve(token, OAuth2Audience.forRequestPath(path))
-            ?: jwtService.validateToken(token)
-        checkIfSsoUserStillValid(auth.principal)
 
-        SecurityContextHolder.getContext().authentication = auth
+        val handledAppAuth = handleAppAuthentication(request, token)
+        if (handledAppAuth) return
+
+        handleJwtAuth(token, path)
         return
       }
 
@@ -136,6 +137,34 @@ class AuthenticationFilter(
 
     SecurityContextHolder.getContext().authentication =
       disabledAuthenticationResolver.resolve() ?: TolgeeAuthentication.guest()
+  }
+
+  private fun handleJwtAuth(
+    token: String,
+    path: String,
+  ) {
+    val auth =
+      oauth2AccessTokenResolver.tryResolve(token, OAuth2Audience.forRequestPath(path))
+        ?: jwtService.validateToken(token)
+    checkIfSsoUserStillValid(auth.principal)
+
+    SecurityContextHolder.getContext().authentication = auth
+  }
+
+  private fun handleAppAuthentication(
+    request: HttpServletRequest,
+    token: String,
+  ): Boolean {
+    val appAuth = appTokenAuthenticator.authenticate(request, token)
+    if (appAuth != null) {
+      if (!appAuth.isInstallContext && !appAuth.isAppLevel) {
+        checkIfSsoUserStillValid(appAuth.principal)
+      }
+      SecurityContextHolder.getContext().authentication = appAuth
+      return true
+    }
+
+    return false
   }
 
   private fun checkIfSsoUserStillValid(userDto: UserAccountDto) {
@@ -219,6 +248,8 @@ class AuthenticationFilter(
   }
 
   companion object {
+    const val ACTING_AS_USER_HEADER = "X-Tolgee-Act-As-User-Id"
+
     private val AUTHORIZATION_SERVER_PATHS =
       setOf(
         OAuth2Constants.AUTHORIZE_PATH,

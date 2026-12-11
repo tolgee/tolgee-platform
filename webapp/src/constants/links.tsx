@@ -66,6 +66,9 @@ export enum PARAMS {
   BRANCH = 'branch',
   MERGE_ID = 'mergeId',
   PLAN_MIGRATION_ID = 'migrationId',
+  APP_ID = 'appId',
+  APP_INSTALL_ID = 'appInstallId',
+  APP_MODULE_KEY = 'appModuleKey',
 }
 
 export class LINKS {
@@ -299,6 +302,16 @@ export class LINKS {
 
   static ORGANIZATION_APPS = Link.ofParent(LINKS.ORGANIZATION, 'apps');
 
+  static ORGANIZATION_APPS_OWNED = Link.ofParent(
+    LINKS.ORGANIZATION_APPS,
+    'owned'
+  );
+
+  static ORGANIZATION_APP = Link.ofParent(
+    LINKS.ORGANIZATION_APPS_OWNED,
+    p(PARAMS.APP_ID)
+  );
+
   static ORGANIZATION_APPS_SLACK_OAUTH_SUCCESS = Link.ofParent(
     LINKS.ORGANIZATION_APPS,
     'slack-oauth2-success'
@@ -393,6 +406,11 @@ export class LINKS {
 
   static PROJECT_INTEGRATE = Link.ofParent(LINKS.PROJECT, 'integrate');
 
+  static PROJECT_APP_PAGE = Link.ofParent(
+    LINKS.PROJECT,
+    'apps/' + p(PARAMS.APP_INSTALL_ID) + '/' + p(PARAMS.APP_MODULE_KEY)
+  );
+
   /**
    * Visible with edit permissions
    */
@@ -416,6 +434,7 @@ export class LINKS {
     LINKS.PROJECT_EDIT,
     'export-import'
   );
+  static PROJECT_EDIT_APPS = Link.ofParent(LINKS.PROJECT_EDIT, 'apps');
 
   static PROJECT_LANGUAGES = Link.ofParent(LINKS.PROJECT, 'languages');
 
@@ -554,4 +573,23 @@ export const getGlossaryTermSearchUrl = (
     [PARAMS.ORGANIZATION_SLUG]: organizationSlug,
     [PARAMS.GLOSSARY_ID]: glossaryId,
   })}?search=${encodedSearch}`;
+};
+
+export const getProjectAppPageUrl = (
+  projectId: number,
+  installId: number,
+  moduleKey: string
+) =>
+  LINKS.PROJECT_APP_PAGE.build({
+    [PARAMS.PROJECT_ID]: projectId,
+    [PARAMS.APP_INSTALL_ID]: installId,
+    [PARAMS.APP_MODULE_KEY]: encodeURIComponent(moduleKey),
+  });
+
+export const decodeProjectAppModuleKey = (param: string) => {
+  try {
+    return decodeURIComponent(param);
+  } catch {
+    return param;
+  }
 };

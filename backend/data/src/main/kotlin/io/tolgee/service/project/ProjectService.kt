@@ -34,6 +34,7 @@ import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
 import io.tolgee.service.GlossaryCleanupService
 import io.tolgee.service.SlackConfigCleanupService
+import io.tolgee.service.apps.AppEnablementService
 import io.tolgee.service.bigMeta.BigMetaService
 import io.tolgee.service.branching.BranchService
 import io.tolgee.service.dataImport.ImportService
@@ -90,6 +91,8 @@ class ProjectService(
   @Lazy
   private val branchService: BranchService,
   private val businessEventPublisher: BusinessEventPublisher,
+  @Lazy
+  private val appEnablementService: AppEnablementService,
 ) : Logging {
   @set:Autowired
   @set:Lazy
@@ -606,6 +609,7 @@ class ProjectService(
     }
     project.organizationOwner = organization
     save(project)
+    appEnablementService.removeAllForProject(projectId)
   }
 
   @Transactional(readOnly = true)

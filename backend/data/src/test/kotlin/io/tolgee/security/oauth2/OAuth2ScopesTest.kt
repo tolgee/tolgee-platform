@@ -51,6 +51,23 @@ class OAuth2ScopesTest {
       "branch.management",
       "branch.protected-modify",
       "organization-quotas.view",
+      "apps.manage",
+      "organization.delete",
+      "organization-ai.manage",
+      "organization-apps.manage",
+      "organization-billing.manage",
+      "organization-billing.view",
+      "organization-glossaries.manage",
+      "organization-glossary-terms.manage",
+      "organization-members.manage",
+      "organization-members.view",
+      "organization-projects.create",
+      "organization-settings.manage",
+      "organization-slack.manage",
+      "organization-translation-memory.manage",
+      "organization-translation-memory.view",
+      "organization-translation-memory-entries.manage",
+      "organization-usage.view",
     )
   }
 

@@ -5,8 +5,12 @@ services:
     ports:
       - "${TOLGEE_E2E_PORT:-8201}:8201"
       - "${TOLGEE_E2E_ACTUATOR_PORT:-8091}:8091"
+      # E2eAppManifestHost advertises localhost:<this port> to both the backend in the container
+      # and the browser on the host, so the host-side and container-side ports must match it.
+      - "${TOLGEE_E2E_APP_HOST_PORT:-8203}:${TOLGEE_E2E_APP_HOST_PORT:-8203}"
     environment:
       - SPRING_PROFILES_ACTIVE=docker,e2e
+      - tolgee.internal.e2e-app-host-port=${TOLGEE_E2E_APP_HOST_PORT:-8203}
       - tolgee.smtp.host=fakesmtp
       - tolgee.smtp.port=1025
       - tolgee.frontend-url=http://localhost:${TOLGEE_E2E_PORT:-8201}
