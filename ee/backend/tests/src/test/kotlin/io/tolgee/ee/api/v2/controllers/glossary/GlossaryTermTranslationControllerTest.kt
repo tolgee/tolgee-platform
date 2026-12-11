@@ -1,10 +1,12 @@
 package io.tolgee.ee.api.v2.controllers.glossary
 
 import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GlossaryTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermTranslationRequest
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.AuthorizedControllerTest
@@ -62,6 +64,34 @@ class GlossaryTermTranslationControllerTest : AuthorizedControllerTest() {
         node("languageTag").isEqualTo("de")
         node("text").isEqualTo("Neuer Begriff")
       }
+  }
+
+  @Test
+  fun `updates glossary term translation with a text over 50 characters`() {
+    val request =
+      UpdateGlossaryTermTranslationRequest().apply {
+        languageTag = "de"
+        text = "a".repeat(60)
+      }
+    performAuthPost(
+      "/v2/organizations/${testData.organization.id}/glossaries/${testData.glossary.id}/terms/${testData.term.id}/translations",
+      request,
+    ).andIsOk
+      .andAssertThatJson { node("text").isEqualTo("a".repeat(60)) }
+  }
+
+  @Test
+  fun `does not update glossary term translation in a non-existent organization`() {
+    val request =
+      UpdateGlossaryTermTranslationRequest().apply {
+        languageTag = "de"
+        text = "Neuer Begriff"
+      }
+    performAuthPost(
+      "/v2/organizations/999999999/glossaries/${testData.glossary.id}/terms/${testData.term.id}/translations",
+      request,
+    ).andIsBadRequest
+      .andHasErrorMessage(Message.ORGANIZATION_NOT_SELECTED)
   }
 
   @Test

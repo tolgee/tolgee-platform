@@ -44,6 +44,7 @@ interface GlossaryFacade : McpFacade {
     languageTags: Set<String>?,
   ): Page<GlossaryTerm>
 
+  /** MCP only: validates the text length, which the REST endpoint does not. */
   fun createTerm(
     glossaryId: Long,
     text: String,
@@ -70,6 +71,7 @@ interface GlossaryFacade : McpFacade {
     termIds: Set<Long>,
   )
 
+  /** MCP only: validates the text length, which the REST endpoint does not. */
   fun setTermTranslation(
     glossaryId: Long,
     termId: Long,

@@ -69,19 +69,10 @@ class GlossaryTermController(
     organizationId: Long,
     @PathVariable
     glossaryId: Long,
-    @RequestBody @Valid
+    @RequestBody
     dto: CreateGlossaryTermWithTranslationRequest,
   ): CreateUpdateGlossaryTermResponse {
-    val (term, translation) =
-      glossaryFacade.createTerm(
-        glossaryId,
-        dto.text,
-        dto.description,
-        dto.flagNonTranslatable,
-        dto.flagCaseSensitive,
-        dto.flagAbbreviation,
-        dto.flagForbiddenTerm,
-      )
+    val (term, translation) = glossaryTermService.createWithTranslation(organizationId, glossaryId, dto)
     return CreateUpdateGlossaryTermResponse(
       term = simpleGlossaryTermModelAssembler.toModel(term),
       translation = translation?.let { glossaryTermTranslationModelAssembler.toModel(translation) },
