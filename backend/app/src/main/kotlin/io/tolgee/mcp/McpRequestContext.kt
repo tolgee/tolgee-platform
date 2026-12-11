@@ -5,6 +5,7 @@ import io.tolgee.activity.ActivityHolder
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.PermissionException
+import io.tolgee.model.enums.Scope
 import io.tolgee.security.OrganizationHolder
 import io.tolgee.security.ProjectContextService
 import io.tolgee.security.ProjectNotSelectedException
@@ -20,6 +21,7 @@ import io.tolgee.security.authorization.OrganizationFeatureGuard
 import io.tolgee.security.ratelimit.RateLimitInterceptor
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.organization.OrganizationRoleService
+import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Component
 import java.time.Duration
 
@@ -34,6 +36,7 @@ class McpRequestContext(
   private val projectContextService: ProjectContextService,
   private val emailValidationInterceptor: EmailValidationInterceptor,
   private val ssoAuthenticationInterceptor: SsoAuthenticationInterceptor,
+  private val projectService: ProjectService,
 ) {
   fun <T> executeAs(
     spec: ToolEndpointSpec,
@@ -130,18 +133,32 @@ class McpRequestContext(
     }
   }
 
-  /** Mirrors [OrganizationAuthorizationInterceptor.preHandleInternal], reuses [OrganizationRoleService.getOrganizationScopes] */
+  /**
+   * Reuses [OrganizationRoleService.getOrganizationScopes]. Unlike [OrganizationAuthorizationInterceptor], which
+   * refuses every OAuth token, an OAuth token passes here when it holds the scopes and covers the organization.
+   */
   private fun checkOrgScopes(spec: ToolEndpointSpec) {
     val requiredScopes = spec.requiredOrgScopes?.toSet() ?: return
-    if (authenticationFacade.isOAuthTokenAuth) {
+    val orgId = organizationHolder.organizationOrNull?.id
+    if (authenticationFacade.isOAuthTokenAuth && !oauthTokenGrants(requiredScopes, orgId)) {
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     }
-    val orgId = organizationHolder.organizationOrNull?.id ?: return
+    if (orgId == null) return
     val userId = authenticationFacade.authenticatedUser.id
 
     if (!organizationRoleService.getOrganizationScopes(userId, orgId).containsAll(requiredScopes)) {
       throw PermissionException()
     }
+  }
+
+  private fun oauthTokenGrants(
+    requiredScopes: Set<Scope>,
+    orgId: Long?,
+  ): Boolean {
+    val credential = authenticationFacade.scopedCredential ?: return false
+    if (orgId == null || !credential.scopes.containsAll(requiredScopes)) return false
+    val projectIds = credential.projectIds ?: return true
+    return projectIds.any { projectService.findDto(it)?.organizationOwnerId == orgId }
   }
 
   /** Mirrors [FeatureAuthorizationInterceptor.preHandleInternal], reuses [OrganizationFeatureGuard] */

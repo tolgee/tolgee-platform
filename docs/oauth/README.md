@@ -214,6 +214,22 @@ sends no `project_id`, because there is no single answer. Inside the API the sam
 `OAuth2TokenCredentials.singleProjectId`, which feeds `AuthenticationFacade.implicitProjectId` so that a
 single-project token resolves the project-implicit endpoints exactly as a project API key does.
 
+### Organization scopes
+
+Besides the project scopes, a client may request three organization scopes (`OAuth2Scopes.ORGANIZATION`):
+`organization-glossaries.manage`, `organization-glossary-terms.manage` and `organization-projects.create`. Any other
+organization scope is unknown to OAuth and dropped like a misspelled one.
+
+- **Opt-in.** The consent screen lists them in their own group, unchecked, and they are never among a client's
+  required scopes. A grant issued before they existed holds none.
+- **Which organizations a token covers** follows from the project choice on the consent screen, there is no
+  organization picker: a grant for all projects covers every organization, a grant bound to projects covers only
+  the organizations owning those projects.
+- **A token never exceeds its user.** The organization scopes in effect are the token's scopes intersected with the
+  scopes the user's role in that organization gives. A server admin gets no bypass.
+- **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
+  (`OrganizationAuthorizationInterceptor`) keep refusing every OAuth token.
+
 ### Registered clients: how an app becomes "known"
 Before Tolgee will issue tokens to an app, it must know that app's `client_id` and its allowed
 `redirect_uris` (so a stolen code can't be sent to an attacker's URL). Round 1 does this by
@@ -537,9 +553,10 @@ the read, translate, review and comment tools, none that change keys. For each e
 - A personal access token or a project API key gets the full server.
 
 `McpToolRegistrar` decides this from each tool's `ToolEndpointSpec.isAvailableToOAuth`, the same rule
-`McpRequestContext` uses to refuse OAuth tokens. Today it leaves out only `create_project`: it is an organization
-action, and the consent screen can only grant project scopes. Hiding such a tool means a client is never offered a
-tool that cannot work for it. A client
+`McpRequestContext` uses to refuse OAuth tokens: the tool must allow OAuth tokens, and any organization scope it
+requires must be one of the three OAuth offers (see "Organization scopes"). Today it leaves out only
+`create_project`, which is PAT-only. Hiding such a tool means a client is never offered a tool that cannot work for
+it. A client
 with no credential gets the short list because it will most likely log in through OAuth. Clients that use a
 personal access token or an API key send it on every call, so they still get the full list. A call to a hidden
 tool fails with "Tool not found", and `McpRequestContext` would still refuse it if it ran.
@@ -781,8 +798,10 @@ These are known gaps, deferred to the client rounds that first exercise them:
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
   lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
-  shared condition would still have to be added in both places. The same is true of the org-scope refusal, which `OrganizationAuthorizationInterceptor`
-  and `McpRequestContext.checkOrgScopes` each state.
+  shared condition would still have to be added in both places. The org-scope rule differs between the two on
+  purpose: `OrganizationAuthorizationInterceptor` refuses every OAuth token, while
+  `McpRequestContext.checkOrgScopes` accepts one that holds the scope and covers the organization (see
+  "Organization scopes").
 
 - **Project API keys lose the author self-access bypass** (released behaviour, changed by
   `fix: stop a project API key inheriting the account's elevations`). Several endpoints let you act on something because you

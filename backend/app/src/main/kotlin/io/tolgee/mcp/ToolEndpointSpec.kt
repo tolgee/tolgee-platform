@@ -16,6 +16,7 @@ import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.security.authorization.UseDefaultPermissions
 import io.tolgee.security.authorization.scopesOrThrow
+import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimited
 import org.springframework.core.annotation.AnnotationUtils
 import org.springframework.core.annotation.MergedAnnotations
@@ -47,7 +48,9 @@ data class ToolEndpointSpec(
 ) {
   /** Must match the OAuth refusals in [McpRequestContext.checkTokenType] and [McpRequestContext.checkOrgScopes]. */
   val isAvailableToOAuth: Boolean
-    get() = allowsOAuthToken && requiredOrgScopes == null
+    get() =
+      allowsOAuthToken &&
+        (requiredOrgScopes == null || OAuth2Scopes.ORGANIZATION.containsAll(requiredOrgScopes.toList()))
 }
 
 fun buildSpec(
