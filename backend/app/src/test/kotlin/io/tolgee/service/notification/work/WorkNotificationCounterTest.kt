@@ -8,9 +8,11 @@ import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.events.OnNotificationsChangedForUser
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.SystemActor
+import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationType.NEW_KEYS
 import io.tolgee.model.notifications.NotificationType.TRANSLATIONS_TO_CHECK
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.ProjectNotificationRule

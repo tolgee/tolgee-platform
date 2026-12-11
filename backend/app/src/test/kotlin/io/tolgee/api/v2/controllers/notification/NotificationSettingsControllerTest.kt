@@ -1,8 +1,10 @@
 package io.tolgee.api.v2.controllers.notification
 
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.TaskTestData
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
@@ -59,14 +61,14 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
 
     performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
     customized(true)
-    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "DAILY")).andIsOk
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
     customized(false)
 
-    fun commentEmail(enabled: Boolean) =
-      NotificationSettingsRequest(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, enabled)
-    performAuthPut("/v2/notification-settings", commentEmail(false)).andIsOk
+    fun mentionEmail(enabled: Boolean) =
+      NotificationSettingsRequest(NotificationTypeGroup.MENTIONS, NotificationChannel.EMAIL, enabled)
+    performAuthPut("/v2/notification-settings", mentionEmail(false)).andIsOk
     customized(true)
-    performAuthPut("/v2/notification-settings", commentEmail(true)).andIsOk
+    performAuthPut("/v2/notification-settings", mentionEmail(true)).andIsOk
     customized(false)
 
     val projectPath = "/v2/notification-settings/projects/${testData.project.id}"
@@ -77,10 +79,10 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `reset turns every switch on, removes project settings and restores the summary frequency`() {
+  fun `reset restores the default switches and summary frequency and removes project settings`() {
     performAuthPut(
       "/v2/notification-settings",
-      NotificationSettingsRequest(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, false),
+      NotificationSettingsRequest(NotificationTypeGroup.MENTIONS, NotificationChannel.EMAIL, false),
     ).andIsOk
     performAuthPut("/v2/notification-settings/projects/${testData.project.id}", mapOf("muted" to true)).andIsOk
     performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
@@ -90,8 +92,9 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
 
     performAuthGet("/v2/notification-settings").andAssertThatJson {
       node("customized").isEqualTo(false)
-      node("summaryFrequency").isEqualTo("DAILY")
-      node("comments.email").isEqualTo(true)
+      node("summaryFrequency").isEqualTo("OFF")
+      node("mentions.email").isEqualTo(true)
+      node("newKeys.email").isEqualTo(false)
     }
     performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
       node("[0].muted").isEqualTo(false)
@@ -127,6 +130,25 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
     }
   }
 
+  @Test
+  fun `never switches the summary emails off, and they stay off after picking a frequency`() {
+    fun newKeysEmail(enabled: Boolean) =
+      NotificationSettingsRequest(NotificationTypeGroup.NEW_KEYS, NotificationChannel.EMAIL, enabled)
+    performAuthPut("/v2/notification-settings", newKeysEmail(true)).andIsBadRequest.andHasErrorMessage(
+      Message.SUMMARY_EMAIL_IS_OFF,
+    )
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "HOURLY")).andIsOk
+    performAuthPut("/v2/notification-settings", newKeysEmail(true)).andIsOk
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "DAILY")).andIsOk
+
+    performAuthGet("/v2/notification-settings").andAssertThatJson {
+      node("newKeys.email").isEqualTo(false)
+      node("mentions.email").isEqualTo(true)
+    }
+  }
+
   private fun nextSummaryAt(): Instant? =
     jdbcTemplate
       .queryForObject("select next_summary_at from user_account where id = ?", Timestamp::class.java, testData.user.id)
@@ -135,6 +157,12 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   @Test
   fun `gets default notification settings`() {
     performAuthGet("/v2/notification-settings").andAssertThatJson {
+      node("summaryFrequency").isEqualTo("OFF")
+      node("mentions.email").isEqualTo(true)
+      node("newKeys.inApp").isEqualTo(true)
+      node("newKeys.email").isEqualTo(false)
+      node("comments.inApp").isEqualTo(true)
+      node("comments.email").isEqualTo(false)
       node("accountSecurity") {
         node("inApp").isEqualTo(true)
         node("email").isEqualTo(true)
@@ -200,6 +228,26 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `a project email override for the summary needs a frequency, and never clears it`() {
+    val projectPath = "/v2/notification-settings/projects/${testData.project.id}"
+    val emailOn = mapOf("overrides" to mapOf("NEW_KEYS" to mapOf("EMAIL" to true)), "muted" to true)
+    performAuthPut(projectPath, emailOn).andIsBadRequest.andHasErrorMessage(Message.SUMMARY_EMAIL_IS_OFF)
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
+    performAuthPut(projectPath, emailOn).andIsOk
+    performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
+      node("[0].overrides.NEW_KEYS.EMAIL").isEqualTo(true)
+      node("[0].muted").isEqualTo(true)
+    }
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
+    performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
+      node("[0].overrides").isNull()
+      node("[0].muted").isEqualTo(true)
+    }
+  }
+
+  @Test
   fun `project settings are saved, read and reset`() {
     val projectPath = "/v2/notification-settings/projects/${testData.project.id}"
     performAuthPut(
@@ -208,7 +256,7 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
         mapOf(
           "muted" to false,
           "languageIds" to listOf(testData.englishLanguage.id),
-          "overrides" to mapOf("NEW_KEYS" to mapOf("EMAIL" to true)),
+          "overrides" to mapOf("NEW_KEYS" to mapOf("EMAIL" to false)),
         ),
     ).andIsOk
 
@@ -216,10 +264,9 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
       node("[0].projectId").isEqualTo(testData.project.id)
       node("[0].muted").isEqualTo(false)
       node("[0].languageIds").isArray.containsExactly(testData.englishLanguage.id)
-      node("[0].overrides.NEW_KEYS.EMAIL").isEqualTo(true)
+      node("[0].overrides.NEW_KEYS.EMAIL").isEqualTo(false)
       node("[0].availableLanguages[0].tag").isEqualTo("en")
-      node("[0].defaults.NEW_KEYS.EMAIL").isEqualTo(true)
-      node("[0].defaults.COMMENTS.EMAIL").isEqualTo(true)
+      node("[0].defaults").isAbsent()
     }
 
     performAuthDelete(projectPath).andIsOk

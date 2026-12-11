@@ -27,7 +27,46 @@ describe('Notification settings', () => {
     page.getToggleInput('NEW_KEYS', 'IN_APP').should('not.be.checked');
     page.visit();
     page.getToggleInput('NEW_KEYS', 'IN_APP').should('not.be.checked');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('not.be.checked');
+  });
+
+  it('never switches the work emails off and keeps them off', () => {
+    page.getToggleInput('NEW_KEYS', 'EMAIL').click();
     page.getToggleInput('NEW_KEYS', 'EMAIL').should('be.checked');
+
+    page.chooseSummaryFrequency('OFF');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('not.be.checked');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('be.disabled');
+    page.getToggleInput('MENTIONS', 'EMAIL').should('be.enabled');
+
+    page.chooseSummaryFrequency('HOURLY');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('be.enabled');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('not.be.checked');
+  });
+
+  it('turns on a summary email for one project, and never turns it off', () => {
+    const dialogToggle = () =>
+      cy
+        .gcy('notifications-project-dialog')
+        .findDcyAdvanced({
+          value: 'notifications-settings-toggle',
+          type: 'NEW_KEYS',
+          channel: 'EMAIL',
+        })
+        .find('input');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('not.be.checked');
+
+    page.openProjectDialog(projectId);
+    dialogToggle().should('be.enabled').should('not.be.checked').click();
+    cy.gcy('notifications-project-dialog-save').click();
+    cy.gcy('notifications-project-dialog').should('not.exist');
+    page.openProjectDialog(projectId);
+    dialogToggle().should('be.checked');
+    cy.get('body').type('{esc}');
+
+    page.chooseSummaryFrequency('OFF');
+    page.openProjectDialog(projectId);
+    dialogToggle().should('be.disabled').should('not.be.checked');
   });
 
   it('mutes a project', () => {
@@ -88,8 +127,8 @@ describe('Notification settings', () => {
     cy.gcy('notifications-project-dialog-inherited-banner').should('exist');
     cy.get('body').type('{esc}');
 
-    page.getToggleInput('COMMENTS', 'EMAIL').click();
-    page.getToggleInput('COMMENTS', 'EMAIL').should('not.be.checked');
+    page.getToggleInput('MENTIONS', 'EMAIL').click();
+    page.getToggleInput('MENTIONS', 'EMAIL').should('not.be.checked');
     page.getMuteSwitchInput(projectId).click();
     page.getMuteSwitchInput(projectId).should('be.checked');
     page.chooseSummaryFrequency('WEEKLY');
@@ -97,9 +136,10 @@ describe('Notification settings', () => {
     cy.gcy('notifications-settings-reset').click();
     cy.gcy('global-confirmation-confirm').click();
 
-    page.getSummaryFrequencyInput().should('have.value', 'DAILY');
+    page.getSummaryFrequencyInput().should('have.value', 'OFF');
 
-    page.getToggleInput('COMMENTS', 'EMAIL').should('be.checked');
+    page.getToggleInput('MENTIONS', 'EMAIL').should('be.checked');
+    page.getToggleInput('COMMENTS', 'EMAIL').should('be.disabled');
     page.getMuteSwitchInput(projectId).should('not.be.checked');
     cy.gcy('notifications-settings-reset').should('not.be.visible');
   });

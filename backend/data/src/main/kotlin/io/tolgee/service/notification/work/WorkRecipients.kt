@@ -66,7 +66,6 @@ class WorkRecipients(
       )
     return WorkRecipient(
       userId = userId,
-      hasProjectEdit = Scope.PROJECT_EDIT in permission.expandedScopes,
       hasSummary = row.summaryFrequency != SummaryFrequency.OFF.name,
       editLanguageIds =
         permittedLanguages(permission, Scope.TRANSLATIONS_EDIT, languageIds) {
@@ -136,7 +135,6 @@ class WorkRecipient(
   val userId: Long,
   val editLanguageIds: Set<Long>,
   val reviewLanguageIds: Set<Long>,
-  val hasProjectEdit: Boolean = false,
   val notificationLanguageIds: Set<Long> = editLanguageIds,
   val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
   val hasSummary: Boolean = false,
@@ -147,16 +145,15 @@ class WorkRecipient(
       userId = userId,
       editLanguageIds = editLanguageIds,
       reviewLanguageIds = reviewLanguageIds,
-      hasProjectEdit = hasProjectEdit,
       hasSummary = hasSummary,
       notificationLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
       inAppGroups =
         SettingsSnapshot.WORK_GROUPS
-          .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP, hasProjectEdit) }
+          .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP) }
           .toSet(),
       summaryGroups =
-        (SettingsSnapshot.WORK_GROUPS + NotificationTypeGroup.COMMENTS)
-          .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL, hasProjectEdit) }
+        SettingsSnapshot.SUMMARY_GROUPS
+          .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL) }
           .toSet(),
     )
 

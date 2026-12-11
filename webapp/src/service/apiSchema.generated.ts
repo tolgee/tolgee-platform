@@ -177,11 +177,11 @@ export interface paths {
     get: operations["getNotifications"];
   };
   "/v2/notification-settings": {
-    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
+    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. */
     get: operations["getNotificationsSettings"];
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
-    /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+    /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
     delete: operations["resetNotificationSettings"];
   };
   "/v2/notification-settings/projects": {
@@ -195,7 +195,7 @@ export interface paths {
     delete: operations["deleteProjectSettings"];
   };
   "/v2/notification-settings/summary": {
-    /** OFF turns the summary off and deletes what was counted for it */
+    /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
     put: operations["putSummaryFrequency"];
   };
   "/v2/notification/{id}": {
@@ -3820,7 +3820,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "invalid_time_zone";
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -5236,12 +5237,10 @@ export interface components {
     };
     NotificationProjectSettingsModel: {
       availableLanguages: components["schemas"]["NotificationLanguageModel"][];
-      /** @description What each switch is when the project and the global settings leave it alone */
-      defaults: { [key: string]: { [key: string]: boolean } };
       /** @description Chosen languages; null means all available languages */
       languageIds?: number[];
       muted: boolean;
-      /** @description Only the switches that differ from the defaults */
+      /** @description Only the switches that differ from the global settings */
       overrides?: { [key: string]: { [key: string]: boolean } };
       /** Format: int64 */
       projectId: number;
@@ -5265,7 +5264,12 @@ export interface components {
       newKeys: components["schemas"]["NotificationSettingGroupModel"];
       suggestions: components["schemas"]["NotificationSettingGroupModel"];
       /** @enum {string} */
-      summaryFrequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
+      summaryFrequency:
+        | "HOURLY"
+        | "THREE_TIMES_A_DAY"
+        | "DAILY"
+        | "WEEKLY"
+        | "OFF";
       tasks: components["schemas"]["NotificationSettingGroupModel"];
       translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
@@ -5299,7 +5303,7 @@ export interface components {
        * @example DAILY
        * @enum {string}
        */
-      frequency: "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
+      frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -8202,7 +8206,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "invalid_time_zone";
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -11581,7 +11586,7 @@ export interface operations {
       };
     };
   };
-  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. True only means it is not switched off: the real value is per project, see `defaults` of /v2/notification-settings/projects. */
+  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. */
   getNotificationsSettings: {
     responses: {
       /** OK */
@@ -11668,7 +11673,7 @@ export interface operations {
       };
     };
   };
-  /** Turns every switch back on, removes all project settings and sets the summary frequency to its default */
+  /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
   resetNotificationSettings: {
     responses: {
       /** OK */
@@ -11843,7 +11848,7 @@ export interface operations {
       };
     };
   };
-  /** OFF turns the summary off and deletes what was counted for it */
+  /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
   putSummaryFrequency: {
     responses: {
       /** OK */

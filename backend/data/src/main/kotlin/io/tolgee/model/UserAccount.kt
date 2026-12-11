@@ -168,7 +168,7 @@ data class UserAccount(
 
   @Enumerated(EnumType.STRING)
   @Column(name = "summary_frequency", nullable = false, length = 32)
-  @ColumnDefault("'DAILY'")
+  @ColumnDefault("'OFF'")
   var summaryFrequency: SummaryFrequency = SummaryFrequency.DEFAULT
 
   @OneToMany(mappedBy = "userAccount", fetch = FetchType.LAZY, orphanRemoval = true)

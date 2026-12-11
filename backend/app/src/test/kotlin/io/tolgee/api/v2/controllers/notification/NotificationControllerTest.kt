@@ -252,15 +252,12 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `project settings of a translator default work email off and list only their languages`() {
+  fun `project settings of a translator list only their languages`() {
     val testData = WorkNotificationsTestData()
     save(testData.root)
     loginAsUser(testData.jana.self.username)
 
     performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
-      node("[0].defaults.NEW_KEYS.EMAIL").isEqualTo(false)
-      node("[0].defaults.NEW_KEYS.IN_APP").isEqualTo(true)
-      node("[0].defaults.COMMENTS.EMAIL").isEqualTo(true)
       node("[0].availableLanguages").isArray.hasSize(1)
       node("[0].availableLanguages[0].tag").isEqualTo("de")
     }

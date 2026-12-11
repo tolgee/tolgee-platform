@@ -6954,7 +6954,7 @@
     </changeSet>
     <changeSet author="bdshadow" id="user-account-summary-frequency">
         <addColumn tableName="user_account">
-            <column name="summary_frequency" type="VARCHAR(32)" defaultValue="DAILY">
+            <column name="summary_frequency" type="VARCHAR(32)" defaultValue="OFF">
                 <constraints nullable="false"/>
             </column>
         </addColumn>

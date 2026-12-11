@@ -22,18 +22,19 @@ export const selectedLanguages = (project: ProjectSettings) =>
       )
     : project.availableLanguages;
 
-export const defaultValue = (
-  kind: NotificationKind,
-  channel: Channel,
-  project: ProjectSettings
-) => project.defaults[kind.group]?.[channel] ?? true;
+export const isSummaryEmail = (kind: NotificationKind, channel: Channel) =>
+  channel === 'EMAIL' && kind.emailedInSummary;
 
 export const effectiveValue = (
   kind: NotificationKind,
   channel: Channel,
   settings: Settings,
-  project: ProjectSettings,
   overrides: Overrides
-) =>
-  channelValue(settings[kind.settingsKey], channel) &&
-  (overrides[kind.group]?.[channel] ?? defaultValue(kind, channel, project));
+) => {
+  const global = channelValue(settings[kind.settingsKey], channel);
+  const override = overrides[kind.group]?.[channel];
+  if (isSummaryEmail(kind, channel)) {
+    return override ?? global;
+  }
+  return global && (override ?? true);
+};

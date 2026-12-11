@@ -96,7 +96,7 @@ class CommentNotifier(
     userId: Long,
     projectId: Long,
   ) = NotificationChannel.entries.any {
-    notificationSettingsService.isEnabled(userId, projectId, NotificationTypeGroup.MENTIONS, it, hasProjectEdit = false)
+    notificationSettingsService.isEnabled(userId, projectId, NotificationTypeGroup.MENTIONS, it)
   }
 
   private fun canSee(

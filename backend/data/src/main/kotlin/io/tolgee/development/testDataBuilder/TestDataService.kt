@@ -648,6 +648,7 @@ class TestDataService(
     saveUserPats(userAccountBuilders.flatMap { it.data.pats })
     saveUserSlackConnections(userAccountBuilders.flatMap { it.data.slackUserConnections })
     saveUserOAuth2Grants(userAccountBuilders.flatMap { it.data.oauth2Grants })
+    userAccountBuilders.flatMap { it.data.notificationSettings }.forEach { entityManager.persist(it.self) }
   }
 
   private fun saveUserOAuth2Grants(data: List<OAuth2GrantBuilder>) {
