@@ -1,3 +1,10 @@
+## [3.257.1](https://github.com/tolgee/tolgee-platform/compare/v3.257.0...v3.257.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* add key descriptions and glossary checks to the key upload guide ([#4133](https://github.com/tolgee/tolgee-platform/issues/4133)) ([9b18eb3](https://github.com/tolgee/tolgee-platform/commit/9b18eb36059764bc6fcb21630b18e2f879c90d45))
+
 # [3.257.0](https://github.com/tolgee/tolgee-platform/compare/v3.256.5...v3.257.0) (2026-12-11)
 
 
