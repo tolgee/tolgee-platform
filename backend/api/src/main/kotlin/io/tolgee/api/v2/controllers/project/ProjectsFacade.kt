@@ -44,7 +44,6 @@ class ProjectsFacade(
     val scopes: Set<Scope>,
   )
 
-  /** The project of the request, with what the server offers in it and what the caller's credential may do. */
   fun getDetail(): ProjectDetail {
     val project = projectHolder.project
     return ProjectDetail(

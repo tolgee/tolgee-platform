@@ -35,10 +35,6 @@ class TranslationFacade(
   private val authenticationFacade: AuthenticationFacade,
   private val validator: Validator,
 ) : McpFacade {
-  /**
-   * Returns the key's translation in each requested (or every) language the caller may view, null where the key is
-   * not translated yet.
-   */
   fun getKeyTranslations(
     key: Key,
     languages: Set<String>?,
@@ -133,8 +129,7 @@ class TranslationFacade(
   }
 
   private fun getLanguage(languageTag: String): Language =
-    languageService.findEntitiesByTags(setOf(languageTag), projectHolder.project.id).firstOrNull()
-      ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    languageService.getEntitiesByTags(setOf(languageTag), projectHolder.project.id).first()
 
   private fun getTranslation(
     key: Key,

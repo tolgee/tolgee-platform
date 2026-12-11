@@ -19,6 +19,7 @@ import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.node
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
@@ -170,6 +171,35 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       .andAssertThatJson {
         node("description").isEqualTo("desc")
       }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `usage context is kept when omitted and cleared by an empty list`() {
+    saveTestDataAndPrepare()
+    val path = "keys/${testData.firstKey.id}"
+    val usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box"))
+
+    performProjectAuthPut(path, EditKeyDto(name = "name", usageContext = usageContext)).andIsOk.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+    }
+    performProjectAuthPut(path, EditKeyDto(name = "name")).andIsOk.andAssertThatJson {
+      node("usageContext[0].description").isEqualTo("Order total box")
+    }
+    performProjectAuthPut(path, EditKeyDto(name = "name", usageContext = listOf())).andIsOk.andAssertThatJson {
+      node("usageContext").isNull()
+    }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `refuses usage context with a blank component`() {
+    saveTestDataAndPrepare()
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}",
+      EditKeyDto(name = "name", usageContext = listOf(KeyUsageContextItem(" ", ""))),
+    ).andIsBadRequest
   }
 
   @ProjectJWTAuthTestMethod
@@ -504,6 +534,7 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     keyService.find(testData.project.id, "de_key", null).assert.isNull()
     performProjectAuthPost("keys/import", importOneKey("en_key", mapOf("translations" to mapOf("en" to "Hello"))))
       .andIsOk
+    testDataService.cleanTestData(testData.root)
   }
 
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
@@ -516,7 +547,7 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     keyService.find(testData.project.id, "new_key", null).assert.isNull()
   }
 
-  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT])
   @Test
   fun `import keys checks permissions on screenshots`() {
     saveTestDataAndPrepare()

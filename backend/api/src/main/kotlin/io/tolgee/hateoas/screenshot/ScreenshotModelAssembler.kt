@@ -67,8 +67,7 @@ class ScreenshotModelAssembler(
       .add(Link.of(thumbnailUrl, "thumbnail"))
   }
 
-  /** A URL the stored file can be fetched from without credentials; signed when image retrieval is secured. */
-  fun signedFileUrl(filename: String): String = getFileUrl(getFilenameWithSignature(filename))
+  fun fetchableFileUrl(filename: String): String = getFileUrl(getFilenameWithSignature(filename))
 
   private fun getFileUrl(filename: String): String {
     var fileUrl = "${tolgeeProperties.fileStorageUrl}/${FileStoragePath.SCREENSHOTS}/$filename"

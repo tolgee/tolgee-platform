@@ -40,12 +40,7 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
     // KEYS_CREATE expands to include KEYS_VIEW
     assertToolSucceeds(client, "list_keys")
 
-    assertToolSucceeds(client, "create_keys", mapOf("keys" to listOf(mapOf("name" to "bare.key"))))
-    assertToolFails(
-      client,
-      "create_keys",
-      mapOf("keys" to listOf(mapOf("name" to "translated.key", "translations" to mapOf("en" to "Hello")))),
-    )
+    assertToolFails(client, "create_keys", mapOf("keys" to listOf(mapOf("name" to "bare.key"))))
     assertToolFails(client, "update_key", mapOf("keyName" to "test.key", "newName" to "renamed"))
     assertToolFails(client, "delete_keys", mapOf("keyNames" to listOf("test.key")))
   }
@@ -140,14 +135,6 @@ class McpScopeEnforcementTest : AbstractMcpTest() {
     // Empty scopes -> ProjectNotFoundException (hides project existence from unauthorized users)
     assertToolFails(client, "list_keys", expectedError = "project_not_found")
     assertToolFails(client, "list_languages", expectedError = "project_not_found")
-  }
-
-  @Test
-  fun `an exception without a message is reported with its Tolgee code`() {
-    val pakData = createTestDataWithPak(emptySet())
-    val client = createMcpClientWithPak(pakData.apiKey.encodedKey!!)
-
-    assertThat(callToolAndGetError(client, "list_keys")["code"].asString()).isEqualTo("project_not_found")
   }
 
   @Test

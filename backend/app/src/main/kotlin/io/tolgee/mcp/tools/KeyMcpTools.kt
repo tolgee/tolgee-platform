@@ -198,7 +198,7 @@ class KeyMcpTools(
               name = k.requireString("name"),
               namespace = k.getString("namespace") ?: defaultNamespace,
               translations = k.getStringMap("translations") ?: emptyMap(),
-              tags = k.getStringList("tags")?.let(::validTags),
+              tags = k.getStringList("tags")?.let(::trimmedTagsOrThrow),
               description = k.getString("description"),
               custom = k.getObjectMap("custom"),
               screenshots = k.getList("screenshots")?.let(::parseScreenshotDtos),
@@ -304,12 +304,7 @@ class KeyMcpTools(
         val args = request.arguments
         val (keyId, dto) =
           executeInNewTransaction(transactionManager) {
-            val key =
-              keyFacade.get(
-                name = args.requireString("keyName"),
-                namespace = args.getString("namespace"),
-                branch = args.getString("branch"),
-              )
+            val key = keyFacade.get(args)
             key.id to
               ComplexEditKeyDto(
                 name = args.getString("newName") ?: key.name,
@@ -318,7 +313,7 @@ class KeyMcpTools(
                 usageContext = args.getList("usageContext")?.let(::parseUsageContext),
                 custom = args.getObjectMap("custom"),
                 isPlural = args.getBoolean("isPlural"),
-                pluralArgName = args.getString("pluralArgName"),
+                pluralArgName = args.getString("pluralArgName").takeIf { args.getBoolean("isPlural") == true },
                 warnOnDataLoss = true,
                 maxCharLimit = args.getInt("maxCharLimit"),
                 branch = key.branch?.name,
@@ -432,7 +427,7 @@ class KeyMcpTools(
   }
 }
 
-private fun validTags(tags: List<String>): List<String> {
+private fun trimmedTagsOrThrow(tags: List<String>): List<String> {
   val trimmed = tags.map { it.trim() }.filter { it.isNotEmpty() }
   if (trimmed.any { it.length > ValidationConstants.MAX_TAG_LENGTH }) throw BadRequestException(Message.TAG_TOO_LOG)
   return trimmed

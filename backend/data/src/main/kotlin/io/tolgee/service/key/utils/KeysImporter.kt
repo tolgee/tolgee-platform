@@ -38,9 +38,7 @@ class KeysImporter(
 
   fun import(): List<Key> {
     val languageTags = keys.flatMap { it.translations.keys }.toSet()
-    if (languageTags.isNotEmpty()) {
-      securityService.checkLanguageTranslatePermissionByTag(project.id, languageTags)
-    }
+    securityService.checkLanguageTranslatePermissionByTag(project.id, languageTags)
     val branchEntity = branchService.getActiveOrDefault(project.id, branch)
 
     val existing =
@@ -96,7 +94,7 @@ class KeysImporter(
         if (!keyDto.tags.isNullOrEmpty()) {
           toTag[key] = keyDto.tags
         }
-        buildKeyMeta(key, keyDto)?.let { keyMetasToSave.add(it) }
+        updatedKeyMeta(key, keyDto)?.let { keyMetasToSave.add(it) }
       }
     }
 
@@ -105,7 +103,7 @@ class KeysImporter(
     return created
   }
 
-  private fun buildKeyMeta(
+  private fun updatedKeyMeta(
     key: Key,
     keyDto: ImportKeysItemDto,
   ): KeyMeta? {

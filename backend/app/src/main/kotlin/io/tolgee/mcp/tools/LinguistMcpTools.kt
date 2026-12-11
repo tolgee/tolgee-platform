@@ -58,7 +58,7 @@ class LinguistMcpTools(
       spec = setStateSpec,
     ) { request ->
       mcpRequestContext.executeAs(setStateSpec, request.arguments.getProjectId()) {
-        withKey(request.arguments) { key, languageTag ->
+        inTransactionWithKey(request.arguments) { key, languageTag ->
           val state = AssignableTranslationState.valueOf(request.arguments.requireString("state"))
           translationResult(translationFacade.setState(key, languageTag, state))
         }
@@ -77,7 +77,7 @@ class LinguistMcpTools(
       spec = setOutdatedSpec,
     ) { request ->
       mcpRequestContext.executeAs(setOutdatedSpec, request.arguments.getProjectId()) {
-        withKey(request.arguments) { key, languageTag ->
+        inTransactionWithKey(request.arguments) { key, languageTag ->
           val outdated = request.arguments.requireBoolean("outdated")
           translationResult(translationFacade.setOutdated(key, languageTag, outdated))
         }
@@ -96,7 +96,7 @@ class LinguistMcpTools(
       spec = addCommentSpec,
     ) { request ->
       mcpRequestContext.executeAs(addCommentSpec, request.arguments.getProjectId()) {
-        withKey(request.arguments) { key, languageTag ->
+        inTransactionWithKey(request.arguments) { key, languageTag ->
           commentResult(translationFacade.addComment(key, languageTag, request.arguments.requireString("text")))
         }
       }
@@ -113,7 +113,7 @@ class LinguistMcpTools(
       spec = listCommentsSpec,
     ) { request ->
       mcpRequestContext.executeAs(listCommentsSpec, request.arguments.getProjectId()) {
-        withKey(request.arguments) { key, languageTag ->
+        inTransactionWithKey(request.arguments) { key, languageTag ->
           val page = PageRequest.of(request.arguments.getInt("page") ?: 0, 100)
           val comments = translationFacade.getComments(key, languageTag, page)
           textResult(objectMapper.writeValueAsString(pagedResponse(comments, ::commentMap)))
@@ -134,7 +134,7 @@ class LinguistMcpTools(
       spec = setCommentStateSpec,
     ) { request ->
       mcpRequestContext.executeAs(setCommentStateSpec, request.arguments.getProjectId()) {
-        withKey(request.arguments) { key, languageTag ->
+        inTransactionWithKey(request.arguments) { key, languageTag ->
           commentResult(
             translationFacade.setCommentResolved(
               key,
@@ -158,7 +158,7 @@ class LinguistMcpTools(
       string("branch", "Optional: branch name")
     }
 
-  private fun withKey(
+  private fun inTransactionWithKey(
     arguments: Map<String, Any?>,
     block: (Key, String) -> CallToolResult,
   ): CallToolResult =

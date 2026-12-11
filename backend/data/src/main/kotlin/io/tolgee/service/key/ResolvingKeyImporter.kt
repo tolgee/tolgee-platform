@@ -235,7 +235,7 @@ class ResolvingKeyImporter(
           createdScreenshots[screenshot.uploadedImageId]
             ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
 
-        screenshotService.describe(screenshotResult.screenshot, screenshot.description)
+        screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
 
         val referenceKey = key.id to screenshotResult.screenshot.id
         val existing = mergedReferences[referenceKey]

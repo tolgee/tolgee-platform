@@ -43,7 +43,7 @@ class BigMetaMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = storeBigMetaSpec,
-      legacyArguments = ::asGroups,
+      legacyArguments = ::legacyFlatListAsGroup,
     ) { request ->
       mcpRequestContext.executeAs(storeBigMetaSpec, request.arguments.getProjectId()) {
         val branch = request.arguments.getString("branch")
@@ -62,8 +62,7 @@ class BigMetaMcpTools(
     }
   }
 
-  /** Older versions took one flat group of keys. */
-  private fun asGroups(arguments: Map<String, Any?>): Map<String, Any?> {
+  private fun legacyFlatListAsGroup(arguments: Map<String, Any?>): Map<String, Any?> {
     val items = arguments["relatedKeysInOrder"] as? List<*> ?: return arguments
     if (items.isEmpty() || items.any { it is List<*> }) return arguments
     return arguments + ("relatedKeysInOrder" to listOf(items))

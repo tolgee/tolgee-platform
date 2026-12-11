@@ -12,7 +12,6 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
-/** What every tool promises an agent: one error shape, strict arguments, literal search, honest hints. */
 class McpToolContractTest : AbstractMcpTest() {
   lateinit var data: McpPakTestData
   lateinit var client: McpSyncClient
@@ -60,7 +59,7 @@ class McpToolContractTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `an unknown argument is refused by name, also inside a list item`() {
+  fun `an unknown argument is refused by name, also inside a list item, and nothing is created`() {
     val topLevel = callToolAndGetError(client, "get_key", mapOf("keyName" to "a", "namepsace" to "ns"))
     assertThat(topLevel["code"].asString()).isEqualTo("request_validation_error")
     assertThat(topLevel["params"][0].asString()).contains("namepsace")
@@ -192,28 +191,24 @@ class McpToolContractTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `percent and underscore are literal in the screenshot search, and namespaces are paged`() {
+  fun `namespaces are paged`() {
     enableNamespaces(data.projectId)
-    val imageId = uploadImage(client)
-    assertToolSucceeds(
-      client,
-      "create_keys",
-      mapOf(
-        "keys" to
-          listOf(
-            mapOf("name" to "a", "namespace" to "pay"),
-            mapOf(
-              "name" to "b",
-              "namespace" to "p_y",
-              "screenshots" to listOf(mapOf("uploadedImageId" to imageId, "description" to "50% off")),
-            ),
-          ),
-      ),
-    )
+    createKeys(mapOf("name" to "a", "namespace" to "pay"), mapOf("name" to "b", "namespace" to "p_y"))
 
     val namespaces = callToolAndGetJson(client, "list_namespaces")
+
     assertThat(namespaces["items"].values().map { it["name"].asString() }).containsExactlyInAnyOrder("p_y", "pay")
     assertThat(namespaces["totalItems"].asInt()).isEqualTo(2)
+  }
+
+  @Test
+  fun `percent and underscore are literal in the screenshot search`() {
+    createKeys(
+      mapOf(
+        "name" to "a",
+        "screenshots" to listOf(mapOf("uploadedImageId" to uploadImage(client), "description" to "50% off")),
+      ),
+    )
 
     fun screenshots(search: String) =
       callToolAndGetJson(client, "list_screenshots", mapOf("search" to search))["totalItems"].asInt()
@@ -222,19 +217,8 @@ class McpToolContractTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `a screenshot comes with URLs that serve the image, and list_keys finds its keys`() {
-    val imageId = uploadImage(client)
-    assertToolSucceeds(
-      client,
-      "create_keys",
-      mapOf(
-        "keys" to
-          listOf(
-            mapOf("name" to "with", "screenshots" to listOf(mapOf("uploadedImageId" to imageId))),
-            mapOf("name" to "without"),
-          ),
-      ),
-    )
+  fun `a screenshot comes with URLs that serve the image`() {
+    createKeyWithScreenshotAndKeyWithout()
 
     val screenshot = callToolAndGetJson(client, "list_screenshots")["items"][0]
     listOf("url", "thumbnailUrl").forEach {
@@ -250,9 +234,26 @@ class McpToolContractTest : AbstractMcpTest() {
     }
     assertThat(callToolAndGetJson(client, "get_key_screenshots", mapOf("keyName" to "with"))["screenshots"][0]["url"])
       .isNotNull
+  }
+
+  @Test
+  fun `list_keys finds the keys of a screenshot`() {
+    createKeyWithScreenshotAndKeyWithout()
+    val screenshot = callToolAndGetJson(client, "list_screenshots")["items"][0]
 
     val keys = callToolAndGetJson(client, "list_keys", mapOf("screenshotId" to screenshot["screenshotId"].asLong()))
     assertThat(keys["items"].values().map { it["keyName"].asString() }).containsExactly("with")
+  }
+
+  private fun createKeyWithScreenshotAndKeyWithout() {
+    createKeys(
+      mapOf("name" to "with", "screenshots" to listOf(mapOf("uploadedImageId" to uploadImage(client)))),
+      mapOf("name" to "without"),
+    )
+  }
+
+  private fun createKeys(vararg keys: Map<String, Any?>) {
+    assertToolSucceeds(client, "create_keys", mapOf("keys" to keys.toList()))
   }
 
   @Test

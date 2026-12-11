@@ -39,7 +39,8 @@ class McpImageUploadUrlService(
     )
   }
 
-  private fun backendUrl(): String = backendUrlProvider.stableUrl ?: frontendUrlProvider.requestDerivedUrl
+  private fun backendUrl(): String =
+    (backendUrlProvider.stableUrl ?: frontendUrlProvider.requestDerivedUrl).trimEnd('/')
 
   fun consumeUploadSlot(userAccountId: Long) {
     if (!rateLimitService.shouldRateLimit(false)) return

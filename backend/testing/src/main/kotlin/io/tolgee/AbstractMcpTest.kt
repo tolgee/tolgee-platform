@@ -4,6 +4,7 @@ import io.modelcontextprotocol.client.McpClient
 import io.modelcontextprotocol.client.McpSyncClient
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport
 import io.modelcontextprotocol.spec.McpSchema
+import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.mcp.McpConstants
 import io.tolgee.model.ApiKey
@@ -41,6 +42,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   private val clients = mutableListOf<McpSyncClient>()
 
   protected var mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
+  private val savedTestData = mutableListOf<TestDataBuilder>()
 
   fun createMcpClientWithPat(pat: String): McpSyncClient = createMcpClientWithHeader("tgpat_$pat")
 
@@ -106,6 +108,12 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
   }
 
   @AfterEach
+  fun cleanSavedTestData() {
+    savedTestData.forEach { testDataService.cleanTestData(it) }
+    savedTestData.clear()
+  }
+
+  @AfterEach
   fun clearForcedDateAfterTest() {
     clearForcedDate()
   }
@@ -124,6 +132,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       isDefault = true
     }
     testDataService.saveTestData(base.root)
+    savedTestData += base.root
     return McpPatTestData(
       testData = base,
       pat = pat!!,
@@ -159,6 +168,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
       isDefault = true
     }
     testDataService.saveTestData(base.root)
+    savedTestData += base.root
     return McpPakTestData(
       testData = base,
       apiKey = apiKey!!,
@@ -195,7 +205,6 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     assertThat(result.isError).isFalse()
   }
 
-  /** A failed tool call answers with an error result whose text is `{"code": ..., "params": [...]}`. */
   fun callToolAndGetError(
     client: McpSyncClient,
     name: String,

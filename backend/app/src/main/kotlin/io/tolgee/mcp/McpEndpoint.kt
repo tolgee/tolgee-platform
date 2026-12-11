@@ -7,10 +7,7 @@ enum class McpEndpoint(
   LINGUIST(McpConstants.LINGUIST_ENDPOINT_PATH),
   ;
 
-  fun offers(tool: String): Boolean {
-    if (this == DEVELOPER) return true
-    return tool in LINGUIST_TOOLS
-  }
+  fun offers(tool: String): Boolean = this == DEVELOPER || tool in LINGUIST_TOOLS
 
   companion object {
     val LINGUIST_TOOLS =

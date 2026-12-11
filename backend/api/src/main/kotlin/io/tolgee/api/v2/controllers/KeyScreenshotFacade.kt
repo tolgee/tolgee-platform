@@ -36,7 +36,7 @@ class KeyScreenshotFacade(
   private val validator: Validator,
   private val screenshotModelAssembler: ScreenshotModelAssembler,
 ) : McpFacade {
-  fun getFileUrl(filename: String): String = screenshotModelAssembler.signedFileUrl(filename)
+  fun getFileUrl(filename: String): String = screenshotModelAssembler.fetchableFileUrl(filename)
 
   fun upload(
     keyId: Long,
@@ -60,9 +60,7 @@ class KeyScreenshotFacade(
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
     val keysWithScreenshots =
       items.map { item ->
-        val key =
-          keyService.find(projectHolder.project.id, item.keyName, getSafeNamespace(item.namespace), branch)
-            ?: throw NotFoundException(Message.KEY_NOT_FOUND, item.keyName)
+        val key = findKey(item.keyName, item.namespace, branch)
         securityService.checkBranchModify(key)
         key to item.screenshots
       }
@@ -102,6 +100,8 @@ class KeyScreenshotFacade(
     val projectId = projectHolder.project.id
     val keyId = keyName?.let { findKey(it, namespace, branch).id }
     val page = screenshotService.findPagedInBranch(projectId, branch, keyId, search?.ifBlank { null }, pageable)
+    // shortcut: loads every key of the listed screenshots, upgrade to a limited query if projects with thousands
+    // of keys per page of screenshots show up
     val keysByScreenshotId =
       screenshotService
         .getReferencesInBranch(page.content.map { it.id }, projectId, branch)

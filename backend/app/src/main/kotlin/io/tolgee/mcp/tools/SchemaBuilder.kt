@@ -17,7 +17,7 @@ class SchemaBuilder {
   }
 
   private fun stringSchema(enum: List<String>?): Map<String, Any?> =
-    mapOf("type" to "string") + if (enum == null) emptyMap() else mapOf("enum" to enum)
+    mapOf("type" to "string", "enum" to enum).filterValues { it != null }
 
   fun number(
     name: String,

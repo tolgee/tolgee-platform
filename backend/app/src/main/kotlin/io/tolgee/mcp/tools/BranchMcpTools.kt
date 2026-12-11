@@ -27,8 +27,9 @@ class BranchMcpTools(
     private val createBranchModelClass =
       Class.forName("io.tolgee.ee.api.v2.hateoas.model.branching.CreateBranchModel")
     private const val NEEDS_BRANCHING =
-      "Fails with feature_not_enabled when the server does not offer branching: " +
-        "get_project lists BRANCHING in enabledFeatures when it does."
+      "Fails with feature_not_enabled when the server does not offer branching (get_project lists BRANCHING in " +
+        "enabledFeatures when it does), and with feature_not_enabled_for_project when the project does not use " +
+        "branching (get_project: useBranching)."
   }
 
   private val listBranchesSpec =

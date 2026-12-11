@@ -32,13 +32,17 @@ class McpConfig {
     versionProvider: VersionProvider,
     toolsProviders: List<McpToolsProvider>,
     authenticationFacade: AuthenticationFacade,
+    objectMapper: ObjectMapper,
   ): RouterFunction<ServerResponse> {
     val transports =
       McpEndpoint.entries.map { endpoint ->
         val fullTransport = createTransport(endpoint)
         val oauthTransport = createTransport(endpoint)
-        servers.add(createServer(fullTransport, versionProvider, toolsProviders, endpoint, oauthOnly = false))
-        servers.add(createServer(oauthTransport, versionProvider, toolsProviders, endpoint, oauthOnly = true))
+        val createRegistrar = { server: McpStatelessSyncServer, oauthOnly: Boolean ->
+          McpToolRegistrar(server, oauthOnly, endpoint, objectMapper)
+        }
+        servers.add(createServer(fullTransport, versionProvider, toolsProviders, oauthOnly = false, createRegistrar))
+        servers.add(createServer(oauthTransport, versionProvider, toolsProviders, oauthOnly = true, createRegistrar))
         fullTransport to oauthTransport
       }
 
@@ -75,8 +79,8 @@ class McpConfig {
     transport: WebMvcStatelessServerTransport,
     versionProvider: VersionProvider,
     toolsProviders: List<McpToolsProvider>,
-    endpoint: McpEndpoint,
     oauthOnly: Boolean,
+    createRegistrar: (McpStatelessSyncServer, Boolean) -> McpToolRegistrar,
   ): McpStatelessSyncServer {
     val server =
       McpServer
@@ -91,7 +95,7 @@ class McpConfig {
         .validateToolInputs(false)
         .build()
 
-    val registrar = McpToolRegistrar(server, oauthOnly, endpoint)
+    val registrar = createRegistrar(server, oauthOnly)
     toolsProviders.forEach { it.register(registrar) }
 
     return server

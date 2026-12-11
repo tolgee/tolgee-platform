@@ -32,7 +32,6 @@ class LanguagesFacade(
 
   fun getByTag(tag: String): LanguageDto = findByTag(tag) ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND, tag)
 
-  /** @throws NotFoundException naming every tag that is not a language of the project */
   fun getByTags(tags: List<String>): List<LanguageDto> {
     val languages = tags.associateWith { findByTag(it) }
     val notFound = languages.filterValues { it == null }.keys

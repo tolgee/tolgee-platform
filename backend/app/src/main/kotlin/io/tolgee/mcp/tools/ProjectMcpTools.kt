@@ -147,9 +147,9 @@ class ProjectMcpTools(
               "translatedWords" to stat.translatedWords,
               "reviewedWords" to stat.reviewedWords,
               "untranslatedWords" to stat.untranslatedWords,
-              "translatedWordsPercentage" to round(stat.translatedPercentage),
-              "reviewedWordsPercentage" to round(stat.reviewedPercentage),
-              "untranslatedWordsPercentage" to round(stat.untranslatedPercentage),
+              "translatedWordsPercentage" to roundToTwoDecimals(stat.translatedPercentage),
+              "reviewedWordsPercentage" to roundToTwoDecimals(stat.reviewedPercentage),
+              "untranslatedWordsPercentage" to roundToTwoDecimals(stat.untranslatedPercentage),
             )
           }
         textResult(objectMapper.writeValueAsString(result))
@@ -195,7 +195,10 @@ class ProjectMcpTools(
   private fun percentage(
     part: Long,
     total: Long,
-  ): Double = if (total == 0L) 0.0 else round(part * 100.0 / total)
+  ): Double {
+    if (total == 0L) return 0.0
+    return roundToTwoDecimals(part * 100.0 / total)
+  }
 
-  private fun round(value: Double): Double = Math.round(value * 100) / 100.0
+  private fun roundToTwoDecimals(value: Double): Double = Math.round(value * 100) / 100.0
 }

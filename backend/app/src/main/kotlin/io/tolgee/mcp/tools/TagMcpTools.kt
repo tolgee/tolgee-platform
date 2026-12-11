@@ -85,7 +85,7 @@ class TagMcpTools(
             objectMapper.writeValueAsString(
               mapOf(
                 "tagged" to true,
-                "keyCount" to keyNames.size,
+                "keyCount" to keys.size,
                 "tags" to tags,
               ),
             ),

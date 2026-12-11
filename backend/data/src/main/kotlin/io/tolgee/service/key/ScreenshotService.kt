@@ -171,7 +171,7 @@ class ScreenshotService(
         val info = ScreenshotInfoDto(screenshotInfo.text, screenshotInfo.positions)
 
         val (screenshot, originalDimension, targetDimension) = saveScreenshot(image)
-        describe(screenshot, screenshotInfo.description)
+        setDescription(screenshot, screenshotInfo.description)
 
         addReference(key, screenshot, info, originalDimension, targetDimension)
 
@@ -227,7 +227,7 @@ class ScreenshotService(
     return screenshot
   }
 
-  fun describe(
+  fun setDescription(
     screenshot: Screenshot,
     description: String?,
   ) {
@@ -279,7 +279,7 @@ class ScreenshotService(
         val saved = createdScreenshots.getValue(dtos.first().uploadedImageId)
         val mergedPositions = dtos.flatMap { it.positions ?: emptyList() }.ifEmpty { null }
         val info = ScreenshotInfoDto(dtos.firstNotNullOfOrNull { it.text }, mergedPositions)
-        describe(saved.screenshot, dtos.firstNotNullOfOrNull { it.description })
+        setDescription(saved.screenshot, dtos.firstNotNullOfOrNull { it.description })
         addReference(key, saved.screenshot, info, saved.originalDimension, saved.targetDimension)
       }
   }

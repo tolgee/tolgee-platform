@@ -16,18 +16,6 @@ class McpLinguistToolsTest : AbstractMcpTest() {
 
   private val args = mapOf("keyName" to "greeting", "languageTag" to "en")
 
-  private companion object {
-    val EE_TOOLS =
-      setOf(
-        "create_suggestion",
-        "list_keys_with_suggestions",
-        "list_suggestions",
-        "accept_suggestion",
-        "decline_suggestion",
-        "list_branches",
-      )
-  }
-
   @BeforeEach
   fun setup() {
     mcpEndpointPath = McpConstants.LINGUIST_ENDPOINT_PATH
@@ -39,7 +27,7 @@ class McpLinguistToolsTest : AbstractMcpTest() {
   fun `linguist endpoint offers translation tools and no key-structure tools`() {
     val names = toolNames(client)
 
-    assertThat(names).containsAll(McpEndpoint.LINGUIST_TOOLS - EE_TOOLS)
+    assertThat(names).containsExactlyInAnyOrderElementsOf(McpEndpoint.LINGUIST_TOOLS)
     assertThat(names).doesNotContain(
       "create_keys",
       "update_key",
@@ -71,7 +59,7 @@ class McpLinguistToolsTest : AbstractMcpTest() {
     mcpEndpointPath = McpConstants.DEVELOPER_ENDPOINT_PATH
     val developer = createMcpClientWithPak(data.apiKey.encodedKey!!)
 
-    assertThat(toolNames(developer)).containsAll(McpEndpoint.LINGUIST_TOOLS - EE_TOOLS)
+    assertThat(toolNames(developer)).containsAll(McpEndpoint.LINGUIST_TOOLS)
     assertThat(toolNames(developer)).contains("create_keys")
   }
 

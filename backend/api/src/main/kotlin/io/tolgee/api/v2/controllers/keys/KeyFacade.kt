@@ -171,8 +171,7 @@ class KeyFacade(
     languageTags: List<String>,
   ): List<String> {
     val projectId = projectHolder.project.id
-    val languages = languageService.findEntitiesByTags(languageTags, projectId)
-    if (languages.size != languageTags.toSet().size) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    val languages = languageService.getEntitiesByTags(languageTags, projectId)
     return keyService.setDisabledLanguages(projectId, keyId, languages.map { it.id }).map { it.tag }
   }
 
@@ -184,7 +183,6 @@ class KeyFacade(
     keyService.softDeleteMultiple(ids)
   }
 
-  /** @throws NotFoundException naming every key that does not exist */
   fun getByNames(
     keyNames: List<String>,
     namespace: String?,
