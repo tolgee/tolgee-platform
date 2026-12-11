@@ -5,10 +5,13 @@ import { TranslationsContextProvider } from './context/TranslationsContext';
 import { KeySingle } from './KeySingle/KeySingle';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
 import { QUERY } from 'tg.constants/links';
+import { useAiReviewFeatureEnabled, useQaChecksEnabled } from 'tg.ee';
 
 export const SingleKeyView = () => {
   const project = useProject();
   const branchName = useBranchFromUrlPath();
+  const qaChecksEnabled = useQaChecksEnabled();
+  const aiReviewFeatureEnabled = useAiReviewFeatureEnabled();
   const keyId = Number(useUrlSearch().id as string);
   const keyName = useUrlSearch().key as string;
   const keyNamespace = useUrlSearch().ns as string;
@@ -28,6 +31,8 @@ export const SingleKeyView = () => {
       keyNamespace={keyNamespace}
       pageSize={1}
       aiPlayground={Boolean(aiPlayground)}
+      qaChecksEnabled={qaChecksEnabled}
+      aiReviewFeatureEnabled={aiReviewFeatureEnabled}
     >
       <KeySingle keyName={keyName} keyId={keyId} />
     </TranslationsContextProvider>

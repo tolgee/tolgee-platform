@@ -13,15 +13,17 @@ import {
   mergeServerJobs,
 } from 'tg.views/projects/translations/BatchOperations/OperationsSummary/utils';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
-import { DashboardPage } from 'tg.component/layout/DashboardPage';
 import { useIsGuest } from 'tg.globalContext/helpers';
 
 type Props = {
   id: number;
+  // Passed in because this module must not import anything that reaches `tg.ee`: on that import
+  // cycle a hot update re-creates the context and every consumer under the mounted provider crashes.
+  loadingFallback: JSX.Element;
 };
 
 export const [ProjectContext, useProjectActions, useProjectContext] =
-  createProvider(({ id }: Props) => {
+  createProvider(({ id, loadingFallback }: Props) => {
     const [knownJobs, setKnownJobs] = useState<number[]>([]);
     const client = useGlobalContext((c) => c.wsClient.client);
     const connected = useGlobalContext((c) => c.wsClient.clientConnected);
@@ -93,7 +95,7 @@ export const [ProjectContext, useProjectActions, useProjectContext] =
     useGlobalLoading(isLoading);
 
     if (isLoading) {
-      return <DashboardPage />;
+      return loadingFallback;
     }
 
     if (project.error || settings.error) {

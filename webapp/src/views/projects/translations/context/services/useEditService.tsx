@@ -7,7 +7,6 @@ import {
 } from '@tginternal/editor';
 
 import { useProject } from 'tg.hooks/useProject';
-import { useQaChecksEnabled } from 'tg.ee';
 import { messageService } from 'tg.service/MessageService';
 
 import {
@@ -18,7 +17,7 @@ import {
   usePutTranslation,
 } from 'tg.service/TranslationHooks';
 import { components } from 'tg.service/apiSchema.generated';
-import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/SuggestionsFirst';
+import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/utils';
 
 import type { useTranslationsService } from './useTranslationsService';
 import type { useRefsService } from './useRefsService';
@@ -45,6 +44,7 @@ type Props = {
   taskService: ReturnType<typeof useTaskService>;
   branchName?: string;
   allLanguages: LanguageModel[];
+  qaChecksEnabled: boolean;
 };
 
 export type CorrectTranslationParams = {
@@ -89,6 +89,7 @@ export const useEditService = ({
   taskService,
   branchName,
   allLanguages,
+  qaChecksEnabled,
 }: Props) => {
   const {
     position,
@@ -100,7 +101,6 @@ export const useEditService = ({
   } = positionService;
 
   const project = useProject();
-  const qaChecksEnabled = useQaChecksEnabled();
 
   const putKey = usePutKey();
   const putTranslation = usePutTranslation();

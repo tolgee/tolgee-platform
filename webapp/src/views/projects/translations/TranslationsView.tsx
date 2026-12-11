@@ -6,10 +6,13 @@ import { usePrefilter } from './prefilters/usePrefilter';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
 import { QUERY } from 'tg.constants/links';
 import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
+import { useAiReviewFeatureEnabled, useQaChecksEnabled } from 'tg.ee';
 
 export const TranslationsView = () => {
   const project = useProject();
   const branchName = useBranchFromUrlPath();
+  const qaChecksEnabled = useQaChecksEnabled();
+  const aiReviewFeatureEnabled = useAiReviewFeatureEnabled();
 
   const prefilter = usePrefilter();
   const [aiPlayground] = useUrlSearchState(QUERY.TRANSLATIONS_AI_PLAYGROUND, {
@@ -24,6 +27,8 @@ export const TranslationsView = () => {
       updateLocalStorageLanguages
       prefilter={prefilter}
       aiPlayground={Boolean(aiPlayground)}
+      qaChecksEnabled={qaChecksEnabled}
+      aiReviewFeatureEnabled={aiReviewFeatureEnabled}
     >
       <HeaderNsContext>
         <Translations />
