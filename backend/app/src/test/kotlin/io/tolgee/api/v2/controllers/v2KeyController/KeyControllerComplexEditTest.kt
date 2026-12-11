@@ -14,6 +14,7 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsForbiddenFor
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.generateImage
@@ -88,16 +89,14 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `complex edit validates change state permissions`() {
-    val keyName = "super_key"
-
     performProjectAuthPut(
       "keys/${testData.keyWithReferences.id}/complex-update",
       ComplexEditKeyDto(
-        name = keyName,
+        name = testData.keyWithReferences.name,
         translations = mapOf("en" to "EN", "de" to "DE"),
         states = mapOf("en" to AssignableTranslationState.REVIEWED),
       ),
-    ).andIsForbidden
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_STATE_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -554,7 +553,9 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `checks for KEY_EDIT permissions when updating isPlural`() {
-    performIsPluralModification().andIsForbidden
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, isPlural = true),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -581,13 +582,9 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `checks permissions on custom values change`() {
-    performProjectAuthPut(
-      "keys/${testData.firstKey.id}/complex-update",
-      ComplexEditKeyDto(
-        name = testData.firstKey.name,
-        custom = mapOf("custom" to "value"),
-      ),
-    ).andIsForbidden
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, custom = mapOf("custom" to "value")),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -738,13 +735,12 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `checks permissions on usage context change`() {
-    performProjectAuthPut(
-      "keys/${testData.firstKey.id}/complex-update",
+    performFirstKeyEdit(
       ComplexEditKeyDto(
         name = testData.firstKey.name,
         usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box")),
       ),
-    ).andIsForbidden
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
@@ -791,8 +787,28 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   fun `checks permissions on adding a screenshot`() {
     val image = imageUploadService.store(screenshotFile, userAccount!!, null)
     performFirstKeyEdit(
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        screenshotsToAdd = listOf(KeyScreenshotDto(uploadedImageId = image.id)),
+      ),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_DELETE])
+  @Test
+  fun `checks permissions on adding a screenshot by its deprecated uploaded image id`() {
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    performFirstKeyEdit(
       ComplexEditKeyDto(name = testData.firstKey.name, screenshotUploadedImageIds = listOf(image.id)),
     ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
+  @Test
+  fun `checks permissions on translations`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, translations = mapOf("en" to "changed")),
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_UPLOAD])
@@ -824,11 +840,4 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
 
   private fun performFirstKeyEdit(dto: ComplexEditKeyDto): ResultActions =
     performProjectAuthPut("keys/${testData.firstKey.id}/complex-update", dto)
-
-  private fun ResultActions.andIsForbiddenFor(scope: Scope) {
-    andIsForbidden.andAssertThatJson {
-      node("code").isEqualTo("operation_not_permitted")
-      node("params").isArray.containsExactly(scope.value)
-    }
-  }
 }

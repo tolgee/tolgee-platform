@@ -1,15 +1,18 @@
 package io.tolgee.api.v2.controllers.v2KeyController
 
 import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.KeysTestData
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
 import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.dtos.request.key.EditKeyDto
 import io.tolgee.fixtures.andAssertError
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsForbiddenFor
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.generateImage
@@ -24,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.test.web.servlet.ResultActions
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 import java.math.BigDecimal
@@ -517,9 +519,20 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
     performProjectAuthPost("keys/import", importOneKey("de_key", mapOf("translations" to mapOf("de" to "Hallo"))))
       .andIsForbidden
-      .andAssertThatJson { node("code").isEqualTo("language_not_permitted") }
+      .andHasErrorMessage(Message.LANGUAGE_NOT_PERMITTED)
+    keyService.find(testData.project.id, "de_key", null).assert.isNull()
     performProjectAuthPost("keys/import", importOneKey("en_key", mapOf("translations" to mapOf("en" to "Hello"))))
       .andIsOk
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
+  @Test
+  fun `import keys checks permissions on translations`() {
+    saveTestDataAndPrepare()
+
+    performProjectAuthPost("keys/import", importOneKey("new_key", mapOf("translations" to mapOf("en" to "Hello"))))
+      .andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
+    keyService.find(testData.project.id, "new_key", null).assert.isNull()
   }
 
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_CREATE])
@@ -554,13 +567,6 @@ class KeyControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     name: String,
     fields: Map<String, Any>,
   ) = mapOf("keys" to listOf(mapOf("name" to name) + fields))
-
-  private fun ResultActions.andIsForbiddenFor(scope: Scope) {
-    andIsForbidden.andAssertThatJson {
-      node("code").isEqualTo("operation_not_permitted")
-      node("params").isArray.containsExactly(scope.value)
-    }
-  }
 
   private fun saveTestDataAndPrepare() {
     testDataService.saveTestData(testData.root)
