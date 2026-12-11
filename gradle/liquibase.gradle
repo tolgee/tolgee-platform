@@ -45,7 +45,6 @@ ext {
                             // Work notification tables and columns are written with native SQL only, so they have no entity.
                             "table:notification_pending_revision,"+
                             "table:notification_pending_item,"+
-                            "table:notification_review_day,"+
                             "table:notification_item,"+
                             "table:notification_summary_counter,"+
                             "column:last_web_activity_at,"+

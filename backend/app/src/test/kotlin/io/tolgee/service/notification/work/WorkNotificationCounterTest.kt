@@ -71,10 +71,6 @@ class WorkNotificationCounterTest : AbstractSpringTest() {
     setForcedDate()
     workEvents.clear()
     (applicationContext as ConfigurableApplicationContext).addApplicationListener(workEventListener)
-    jdbcTemplate.update(
-      "insert into notification_review_day (project_id, day, count) values (?, current_date, 10)",
-      testData.project.id,
-    )
   }
 
   @AfterEach
