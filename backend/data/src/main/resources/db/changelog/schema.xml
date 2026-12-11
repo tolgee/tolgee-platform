@@ -6960,4 +6960,7 @@
     <changeSet author="danielkrizan (generated)" id="1796940311207-5">
         <addForeignKeyConstraint baseColumnNames="access_token_id" baseTableName="git_repository_connection" constraintName="FK_git_repository_connection_access_token" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="git_access_token" validate="true"/>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1797010150000-1">
+        <dropColumn columnName="awaits_first_commit" tableName="git_branch_mapping"/>
+    </changeSet>
 </databaseChangeLog>
