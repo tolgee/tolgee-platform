@@ -28,6 +28,65 @@ const StyledPullRequestLink = styled(Link)`
   color: ${({ theme }) => theme.palette.text.primary};
 `;
 
+const StyledDot = styled('span')`
+  margin: ${({ theme }) => theme.spacing(0, 0.75)};
+`;
+
+const StyledAutoMerge = styled('span')`
+  &[data-cy-blocker='CHECKS_FAILED'] {
+    color: ${({ theme }) => theme.palette.warning.main};
+  }
+`;
+
+/** What an auto-merge pull request waits for, or why it was not merged at the last look. */
+const AutoMergeNote = ({
+  branch,
+  separated = true,
+}: {
+  branch: BranchModel;
+  /** A text stands before the note in the same line. */
+  separated?: boolean;
+}) => {
+  const provider = useGitProvider();
+  const { t } = useTranslate();
+  const texts: Record<NonNullable<BranchModel['mergeBlocker']>, string> = {
+    CHECKS_RUNNING: t(
+      'git_auto_merge_waiting',
+      'merges by itself when checks pass'
+    ),
+    CHECKS_FAILED: t(
+      'git_auto_merge_checks_failed',
+      'checks failed, not merged'
+    ),
+    NEEDS_APPROVAL: t('git_auto_merge_needs_approval', 'waits for an approval'),
+    CONFLICT: t(
+      'git_auto_merge_conflict',
+      'not merged: conflict with {branch}',
+      { branch: branch.gitBranch }
+    ),
+    BEHIND: t('git_auto_merge_behind', 'not merged: behind {branch}', {
+      branch: branch.gitBranch,
+    }),
+    OTHER: t(
+      'git_auto_merge_blocked',
+      'not merged: blocked on {provider, select, GITLAB {GitLab} other {GitHub}}',
+      { provider }
+    ),
+  };
+  if (branch.pushMethod !== 'PULL_REQUEST_AUTO_MERGE') return null;
+  return (
+    <>
+      {separated && <StyledDot aria-hidden>·</StyledDot>}
+      <StyledAutoMerge
+        data-cy="git-auto-merge-note"
+        data-cy-blocker={branch.mergeBlocker ?? 'CHECKS_RUNNING'}
+      >
+        {texts[branch.mergeBlocker ?? 'CHECKS_RUNNING']}
+      </StyledAutoMerge>
+    </>
+  );
+};
+
 const PullRequestLink = ({ branch }: { branch: BranchModel }) => {
   const provider = useGitProvider();
   return (
@@ -112,6 +171,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
             defaultValue="changes waiting"
           />
         )}
+        <AutoMergeNote branch={branch} />
       </StyledNote>
     );
   }
@@ -129,6 +189,19 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     );
   }
 
+  const isAutoMerge = branch.pushMethod === 'PULL_REQUEST_AUTO_MERGE';
+  if (status === 'never' && branch.nextPushAt && isAutoMerge) {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_auto_merge_first_push_soon"
+          defaultValue="Auto-merge {provider, select, GITLAB {MR} other {PR}} opens within a minute."
+          params={{ provider }}
+        />
+      </StyledNote>
+    );
+  }
+
   if (status === 'never' && branch.nextPushAt) {
     return (
       <StyledNote>
@@ -136,6 +209,18 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
           keyName="git_status_first_push_soon"
           defaultValue="{provider, select, GITLAB {MR} other {PR}} opens within a minute."
           params={{ provider }}
+        />
+      </StyledNote>
+    );
+  }
+
+  if (status === 'waiting' && nextPush && isAutoMerge) {
+    return (
+      <StyledNote>
+        <T
+          keyName="git_status_auto_merge_opens_at"
+          defaultValue="Auto-merge {provider, select, GITLAB {MR} other {PR}} opens {time}."
+          params={{ provider, time: nextPush }}
         />
       </StyledNote>
     );
@@ -162,6 +247,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
           defaultValue="updated {time}"
           params={{ time: timeDistance(branch.lastPushedAt!) }}
         />
+        <AutoMergeNote branch={branch} />
       </StyledNote>
     );
   }
@@ -176,6 +262,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
             defaultValue="changes waiting"
           />
         )}
+        <AutoMergeNote branch={branch} separated={branch.hasPendingChanges} />
       </StyledNote>
     );
   }

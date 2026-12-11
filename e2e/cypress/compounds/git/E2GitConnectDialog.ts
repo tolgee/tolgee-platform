@@ -4,6 +4,8 @@ import { waitForGlobalLoading } from '../../common/loading';
 type PathStatus = 'FOUND' | 'NEW' | 'NO_LANGUAGE';
 import { E2GitLabTokenStep } from './E2GitLabTokenStep';
 
+type GitPushMethod = 'PULL_REQUEST' | 'PULL_REQUEST_AUTO_MERGE' | 'COMMIT';
+
 export class E2GitConnectDialog {
   shouldOfferSchedules(count: number) {
     gcy('git-connect-schedule-select').click();
@@ -143,13 +145,13 @@ export class E2GitConnectDialog {
     return this;
   }
 
-  pickPushMethod(method: 'PULL_REQUEST' | 'COMMIT') {
+  pickPushMethod(method: GitPushMethod) {
     gcy('git-push-method-select').click();
     gcyAdvanced({ value: 'git-push-method-item', method }).click();
     return this;
   }
 
-  shouldHavePushMethod(method: 'PULL_REQUEST' | 'COMMIT') {
+  shouldHavePushMethod(method: GitPushMethod) {
     gcyAdvanced({ value: 'git-push-method-select', method }).should('exist');
     return this;
   }

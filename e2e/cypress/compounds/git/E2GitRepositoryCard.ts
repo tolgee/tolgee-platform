@@ -139,6 +139,14 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  /** For a test that leaves the page right after the push. */
+  pushAndWait() {
+    cy.intercept('POST', '**/branches/*/push*').as('gitPush');
+    this.clickPush();
+    cy.wait('@gitPush');
+    return this;
+  }
+
   /**
    * Answers the push in the browser. The fake provider of the E2E backend does not know the pull
    * requests of the test data, so a real push of an approved or paused branch would fail.

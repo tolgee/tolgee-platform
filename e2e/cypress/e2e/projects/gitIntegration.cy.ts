@@ -256,6 +256,22 @@ describe('Git integration', () => {
     card.shouldHaveStatus('up-to-date').shouldLinkCommit();
   });
 
+  it('opens a pull request that merges by itself', () => {
+    stubGitBranches(['main']);
+    view.visit(projectId);
+    view
+      .openConnectAnotherDialog()
+      .selectRepository('tolgee/web')
+      .pickPushMethod('PULL_REQUEST_AUTO_MERGE')
+      .connect();
+    view.repositoryCard('tolgee/web').pushAndWait();
+    // Opening the tab asks about the open pull requests, and that look merges this one.
+    view.visit(projectId);
+    const card = view.repositoryCard('tolgee/web');
+    card.shouldHaveStatus('up-to-date');
+    card.openEdit().shouldHavePushMethod('PULL_REQUEST_AUTO_MERGE');
+  });
+
   it('warns about commits to a protected branch', () => {
     stubGitBranches(['main'], ['main']);
     view.visit(projectId);

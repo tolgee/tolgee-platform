@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.constants.Message
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitProvider
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -352,6 +353,46 @@ class GitLabProviderTest {
 
     assertThat(provider.findOpenPullRequest(repo, "tolgee/1/main", "main"))
       .isEqualTo(GitPullRequest(7, "https://gitlab.example.com/tolgee/app/-/merge_requests/7"))
+  }
+
+  @Test
+  fun `a merge request tells what keeps it from being merged, the pipeline first`() {
+    val answers =
+      listOf(
+        """{"detailed_merge_status":"mergeable","head_pipeline":null}""",
+        """{"detailed_merge_status":"mergeable","head_pipeline":{"status":"running"}}""",
+        """{"detailed_merge_status":"mergeable","head_pipeline":{"status":"failed"}}""",
+        """{"detailed_merge_status":"not_approved","head_pipeline":{"status":"success"}}""",
+        """{"detailed_merge_status":"conflict"}""",
+        """{"detailed_merge_status":"need_rebase"}""",
+        """{"detailed_merge_status":"discussions_not_resolved"}""",
+        """{"merge_status":"can_be_merged"}""",
+      )
+    answers.forEach { expect(HttpMethod.GET, "/merge_requests/7").andRespond(json(it)) }
+
+    val blockers = answers.map { provider.findMergeBlocker(repo, 7) }
+
+    assertThat(blockers).containsExactly(
+      null,
+      GitMergeBlocker.CHECKS_RUNNING,
+      GitMergeBlocker.CHECKS_FAILED,
+      GitMergeBlocker.NEEDS_APPROVAL,
+      GitMergeBlocker.CONFLICT,
+      GitMergeBlocker.BEHIND,
+      GitMergeBlocker.OTHER,
+      null,
+    )
+  }
+
+  @Test
+  fun `merges a merge request only at the expected commit`() {
+    expect(HttpMethod.PUT, "/merge_requests/7/merge")
+      .andExpect(content().json("""{"sha":"head1"}""", true))
+      .andRespond(json("""{"state":"merged"}"""))
+
+    provider.mergePullRequest(repo, 7, "head1")
+
+    server.verify()
   }
 
   @Test

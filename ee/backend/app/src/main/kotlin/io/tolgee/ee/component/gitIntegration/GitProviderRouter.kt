@@ -50,6 +50,17 @@ class GitProviderRouter(
     expectedTip: String?,
   ) = of(repo).pushCommit(repo, branch, parentSha, files, message, expectedTip)
 
+  override fun findMergeBlocker(
+    repo: GitRepositoryRef,
+    number: Int,
+  ) = of(repo).findMergeBlocker(repo, number)
+
+  override fun mergePullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    headSha: String,
+  ) = of(repo).mergePullRequest(repo, number, headSha)
+
   override fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,

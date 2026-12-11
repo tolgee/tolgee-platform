@@ -4420,6 +4420,17 @@ export interface components {
        */
       lastPushedAt?: number;
       /**
+       * @description Why an open pull request of an auto-merge branch was not merged at the last look. Null when nothing blocks it or nothing is known yet
+       * @enum {string}
+       */
+      mergeBlocker?:
+        | "CHECKS_RUNNING"
+        | "CHECKS_FAILED"
+        | "NEEDS_APPROVAL"
+        | "CONFLICT"
+        | "BEHIND"
+        | "OTHER";
+      /**
        * Format: int64
        * @description When Tolgee pushes this branch by itself, or null when no push is planned
        */
@@ -4440,7 +4451,7 @@ export interface components {
       pullRequestState?: "OPEN" | "APPROVED" | "PAUSED" | "CLOSED" | "MERGED";
       pullRequestUrl?: string;
       /** @enum {string} */
-      pushMethod: "PULL_REQUEST" | "COMMIT";
+      pushMethod: "PULL_REQUEST" | "PULL_REQUEST_AUTO_MERGE" | "COMMIT";
       /**
        * Format: int64
        * @description Id of the Tolgee branch, or null for the project's default branch
@@ -4456,7 +4467,7 @@ export interface components {
        * @description How the branch is pushed. Without it the method stays as it is, or is a pull request for a new branch. A branch that is switched to commits gives up its open pull request and waits for a first push by hand.
        * @enum {string}
        */
-      pushMethod?: "PULL_REQUEST" | "COMMIT";
+      pushMethod?: "PULL_REQUEST" | "PULL_REQUEST_AUTO_MERGE" | "COMMIT";
       /**
        * Format: int64
        * @description Id of the Tolgee branch to push. The default branch comes with the repository.
@@ -4470,7 +4481,7 @@ export interface components {
        * @description How the branch is pushed. Without it the method stays as it is, or is a pull request for a new branch. A branch that is switched to commits gives up its open pull request and waits for a first push by hand.
        * @enum {string}
        */
-      pushMethod?: "PULL_REQUEST" | "COMMIT";
+      pushMethod?: "PULL_REQUEST" | "PULL_REQUEST_AUTO_MERGE" | "COMMIT";
     };
     GitBranchModel: {
       isProtected: boolean;
@@ -4699,7 +4710,7 @@ export interface components {
        * @description How the branch is pushed. With `COMMIT` the first push waits for a person.
        * @enum {string}
        */
-      pushMethod: "PULL_REQUEST" | "COMMIT";
+      pushMethod: "PULL_REQUEST" | "PULL_REQUEST_AUTO_MERGE" | "COMMIT";
       /**
        * @description When Tolgee pushes changes by itself.
        * @enum {string}

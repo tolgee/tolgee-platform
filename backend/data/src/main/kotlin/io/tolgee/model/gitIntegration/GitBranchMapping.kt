@@ -37,6 +37,10 @@ class GitBranchMapping(
   @ColumnDefault("'PULL_REQUEST'")
   var pushMethod: GitPushMethod = GitPushMethod.PULL_REQUEST
 
+  /** Why an auto-merge pull request was not merged at the last look. Null also when nothing is known yet. */
+  @Enumerated(EnumType.STRING)
+  var mergeBlocker: GitMergeBlocker? = null
+
   var lastPushedAt: Date? = null
 
   var pullRequestNumber: Int? = null
@@ -95,9 +99,12 @@ class GitBranchMapping(
     this.nextCheckAt = nextCheckAt
   }
 
-  /** A branch that is committed to from now on has no pull request. */
+  /** A branch that is committed to from now on has no pull request. Between the two kinds of pull request it stays. */
   fun switchTo(method: GitPushMethod) {
+    val keepsPullRequest = pushMethod.opensPullRequest && method.opensPullRequest
     pushMethod = method
+    mergeBlocker = null
+    if (keepsPullRequest) return
     pullRequestNumber = null
     pullRequestUrl = null
     pullRequestState = null

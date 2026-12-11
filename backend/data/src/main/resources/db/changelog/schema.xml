@@ -6963,4 +6963,9 @@
     <changeSet author="danielkrizan (generated)" id="1797010150000-1">
         <dropColumn columnName="awaits_first_commit" tableName="git_branch_mapping"/>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1797030400000-1">
+        <addColumn tableName="git_branch_mapping">
+            <column name="merge_blocker" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
