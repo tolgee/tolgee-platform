@@ -289,6 +289,16 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
       .asString()
       .assert
       .isEqualTo(testData.project.name)
+    hinted
+      .get("organizationId")
+      .asLong()
+      .assert
+      .isEqualTo(testData.project.organizationOwner.id)
+    hinted
+      .get("organizationName")
+      .asString()
+      .assert
+      .isEqualTo(testData.project.organizationOwner.name)
   }
 
   @Test
@@ -471,6 +481,20 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
     val accessToken = refreshed.get("access_token").asString()
     stored(accessToken).organizationId.assert.isEqualTo(otherOrganizationId)
     apiRequest(accessToken).andIsForbidden
+  }
+
+  @Test
+  fun `a grant bound to a selected project drops project creation from what was approved`() {
+    val scopes = listOf("translations.view", "organization-projects.create")
+    val scope = scopes.joinToString(" ")
+
+    val single = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = scope)
+    val singleToken = tokenFrom(single, scopes, projectId = testData.project.id).get("access_token").asString()
+    stored(singleToken).issuedTokenScopeValues.assert.containsExactly("translations.view")
+
+    val all = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = scope)
+    val allToken = tokenFrom(all, scopes, projectId = null).get("access_token").asString()
+    stored(allToken).issuedTokenScopeValues.assert.containsExactlyInAnyOrderElementsOf(scopes)
   }
 
   @Test

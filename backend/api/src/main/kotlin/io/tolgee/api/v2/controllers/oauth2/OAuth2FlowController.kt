@@ -27,6 +27,7 @@ import io.tolgee.security.oauth2.OAuth2Redirects
 import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.organization.OrganizationRoleService
+import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.nullIfBlank
@@ -55,6 +56,7 @@ class OAuth2FlowController(
   private val oauth2AuthorizationService: OAuth2AuthorizationService,
   private val projectService: ProjectService,
   private val organizationRoleService: OrganizationRoleService,
+  private val organizationService: OrganizationService,
   private val securityService: SecurityService,
   private val oauth2IssuerResolver: OAuth2IssuerResolver,
 ) : IController {
@@ -163,8 +165,17 @@ class OAuth2FlowController(
     return OAuth2RedirectModel(target)
   }
 
-  private fun hintedProject(projectId: Long): OAuth2ProjectModel? =
-    accessibleProject(projectId)?.let { OAuth2ProjectModel(id = it.id, name = it.name) }
+  private fun hintedProject(projectId: Long): OAuth2ProjectModel? {
+    val project = accessibleProject(projectId) ?: return null
+    val organizationId = project.organizationOwnerId
+    return OAuth2ProjectModel(
+      id = project.id,
+      name = project.name,
+      organizationId = organizationId,
+      organizationName = organizationService.get(organizationId).name,
+      organizationRole = organizationRoleService.findType(authenticationFacade.authenticatedUser.id, organizationId),
+    )
+  }
 
   private fun resolveDecision(
     request: OAuth2ConsentRequest,
