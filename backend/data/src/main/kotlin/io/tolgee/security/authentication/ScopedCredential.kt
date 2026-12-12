@@ -36,4 +36,9 @@ interface ScopedCredential {
   val projectMismatchMessage: Message
 
   fun coversProject(project: ProjectDto): Boolean
+
+  fun coversOrganization(
+    organizationId: Long,
+    projectOrganizationId: (projectId: Long) -> Long?,
+  ): Boolean
 }

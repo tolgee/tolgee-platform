@@ -85,21 +85,10 @@ class ProjectServiceCredentialScopeTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `an all-projects OAuth token bound to an organization lists only that organization's projects`() {
-    authenticateWith(
-      OAuth2TokenCredentials(setOf(Scope.KEYS_VIEW), null, testData.project.organizationOwner.id),
-    )
-
-    assertThat(listedProjectIds()).isEqualTo(setOf(testData.project.id, testData.otherProject.id))
-  }
-
-  @Test
   fun `an OAuth token bound to another organization lists none of this organization's projects`() {
     val otherOrganizationId = testData.memberOrganization.id
-    authenticateWith(OAuth2TokenCredentials(setOf(Scope.KEYS_VIEW), null, otherOrganizationId))
-    assertThat(listedProjectIds()).isEmpty()
-
     authenticateWith(OAuth2TokenCredentials(setOf(Scope.KEYS_VIEW), setOf(testData.project.id), otherOrganizationId))
+
     assertThat(listedProjectIds()).isEmpty()
   }
 

@@ -10,7 +10,7 @@ import java.util.Date
 /**
  * Shared by the token-flow suites. Beside the default user's project it holds two projects that user is not a member
  * of: [otherProject], which they cannot reach at all, and [publicProject], which they reach only through the
- * community floor, and [hiddenOrganization], which they cannot see — so a token can be shown to be narrowed by the user's own access rather than by its scopes alone.
+ * community floor — so a token can be shown to be narrowed by the user's own access rather than by its scopes alone.
  */
 class OAuth2FlowTestData : BaseTestData() {
   val otherUserBuilder = root.addUserAccount { username = "oauth_other_user" }

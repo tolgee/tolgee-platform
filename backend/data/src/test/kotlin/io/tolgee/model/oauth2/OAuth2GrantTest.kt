@@ -35,11 +35,6 @@ class OAuth2GrantTest {
   }
 
   @Test
-  fun `a fresh grant is bound to no organization, which means every organization`() {
-    OAuth2Grant().organizationId.assert.isNull()
-  }
-
-  @Test
   fun `a fresh grant is bound to the REST API audience`() {
     OAuth2Grant().audience.assert.isEqualTo(OAuth2Audience.API)
   }

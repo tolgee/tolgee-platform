@@ -84,11 +84,7 @@ class ProjectsFacade(
     return projectService.getView(project.id)
   }
 
-  /**
-   * A token bound to selected projects or to another organization is refused: the new project would be outside what
-   * its user consented to.
-   * The user's own role must hold the scope: a token gets no server admin bypass.
-   */
+  /** The user's own role must hold the scope: a token gets no server admin bypass. */
   private fun checkOAuthTokenMayCreateProjects(organizationId: Long) {
     if (!authenticationFacade.isOAuthTokenAuth) return
     val credential = authenticationFacade.scopedCredential
@@ -96,7 +92,7 @@ class ProjectsFacade(
       credential != null &&
         credential.projectIds == null &&
         Scope.ORGANIZATION_PROJECTS_CREATE in credential.scopes &&
-        (credential.organizationId == null || credential.organizationId == organizationId)
+        credential.coversOrganization(organizationId) { null }
     if (!allowed) throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     val userScopes =
       organizationRoleService.getOrganizationScopes(
