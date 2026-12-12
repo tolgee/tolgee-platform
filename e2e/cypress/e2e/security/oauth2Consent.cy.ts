@@ -382,6 +382,21 @@ const ORGANIZATION_SCOPES = [
   'organization-glossary-terms.manage',
   'organization-projects.create',
 ];
+// What the published Chrome plugin requests (chrome-plugin src/constants.ts OAUTH_SCOPES).
+const BROWSER_EXTENSION_SCOPES = [
+  'keys.view',
+  'translations.view',
+  'translations.edit',
+  'translations.state-edit',
+  'translations.suggest',
+  'translation-suggestions.own-access',
+  'translation-suggestions.manage',
+  'keys.create',
+  'keys.edit',
+  'screenshots.view',
+  'screenshots.upload',
+  'screenshots.delete',
+];
 const MEMBER_ORGANIZATION_NAME = 'OAuth2 Consent Member Organization';
 const SINGLE_ORGANIZATION_USERNAME = 'oauth2ConsentSingleOrganizationUser';
 
@@ -590,6 +605,38 @@ describe('OAuth2 consent with organization permissions', () => {
       expect(body.projectScope).to.eq('SINGLE_PROJECT');
       expect(body.projectId).to.eq(projectId);
     });
+  });
+
+  it('approves the browser extension sign-in for its hinted project without asking for an organization', () => {
+    const projectId = projectIdByName['OAuth2 Consent Member Project'];
+    open(BROWSER_EXTENSION_SCOPES.join(' '), `&project=${projectId}`);
+
+    cy.gcy('oauth2-consent-organization').should('not.exist');
+    cy.gcy('oauth2-consent-organization-permissions').should('not.exist');
+    cy.gcy('oauth2-consent-project-one').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body).not.to.have.property('organizationId');
+      expect(body.projectScope).to.eq('SINGLE_PROJECT');
+      expect(body.projectId).to.eq(projectId);
+      expect(body.scopes).to.include.members([
+        'keys.view',
+        'translations.view',
+      ]);
+    });
+    cy.url({ timeout: NAVIGATION_TIMEOUT })
+      .should('include', 'code=')
+      .and('include', 'state=e2e-state');
+  });
+
+  it('warns and preselects nothing when the browser extension hints a project the user cannot reach', () => {
+    open(BROWSER_EXTENSION_SCOPES.join(' '), '&project=9999999');
+
+    cy.gcy('oauth2-consent-project-inaccessible').should('be.visible');
+    cy.gcy('oauth2-consent-organization').should('not.exist');
+    cy.gcy('oauth2-consent-project-one').find('input').should('not.be.checked');
+    cy.gcy('oauth2-consent-project-all').find('input').should('not.be.checked');
+    cy.gcy('oauth2-consent-allow').should('be.disabled');
   });
 
   it('keeps the screen and the request as before when no organization permission is requested', () => {

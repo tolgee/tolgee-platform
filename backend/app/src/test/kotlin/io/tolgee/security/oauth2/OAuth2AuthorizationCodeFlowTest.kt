@@ -544,7 +544,76 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
     grant.codeHash.assert.isNull()
   }
 
+  @Test
+  fun `the browser extension's sign-in for a hinted project yields a token for it with every requested scope`() {
+    val jwt = jwt()
+    val projectId = testData.project.id
+    val pending =
+      driver.startPendingConsent(
+        jwt,
+        CLIENT_ID,
+        REDIRECT,
+        scope = BROWSER_EXTENSION_SCOPES.joinToString(" "),
+        hintProjectId = projectId,
+      )
+
+    val info = consentInfo(jwt, pending.state)
+    info
+      .get("organizationScopes")
+      .toString()
+      .assert
+      .isEqualTo("[]")
+    info
+      .get("requiredScopes")
+      .toString()
+      .assert
+      .isEqualTo("""["keys.view","translations.view"]""")
+    info
+      .get("project")
+      .get("id")
+      .asLong()
+      .assert
+      .isEqualTo(projectId)
+
+    val tokens = tokenFrom(pending, approvedScopes = BROWSER_EXTENSION_SCOPES, projectId = projectId)
+    val refreshed = json(driver.refresh(tokens.get("refresh_token").asString(), CLIENT_ID))
+
+    listOf(tokens, refreshed).forEach { response ->
+      response
+        .get("scope")
+        .asString()
+        .split(" ")
+        .assert
+        .containsExactlyInAnyOrderElementsOf(BROWSER_EXTENSION_SCOPES)
+      response
+        .get("project_id")
+        .asLong()
+        .assert
+        .isEqualTo(projectId)
+    }
+    stored(refreshed.get("access_token").asString())
+      .organizationId.assert
+      .isNull()
+  }
+
   companion object {
     private const val INACCESSIBLE_ORGANIZATION_ID = 9_999_999L
+
+    // What the published Chrome plugin requests (chrome-plugin src/constants.ts OAUTH_SCOPES).
+    private val BROWSER_EXTENSION_SCOPES =
+      listOf(
+        "keys.view",
+        "translations.view",
+        "translations.edit",
+        "translations.state-edit",
+        "translations.suggest",
+        "translation-suggestions.own-access",
+        "translation-suggestions.manage",
+        "keys.create",
+        "keys.edit",
+        "screenshots.view",
+        "screenshots.upload",
+        "screenshots.delete",
+      )
   }
 }
