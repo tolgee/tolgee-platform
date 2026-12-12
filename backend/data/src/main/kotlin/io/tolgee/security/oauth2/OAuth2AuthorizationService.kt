@@ -24,7 +24,6 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isTokenInvalidated
 import io.tolgee.exceptions.NotFoundException
-import io.tolgee.model.enums.Scope
 import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
@@ -182,10 +181,10 @@ class OAuth2AuthorizationService(
       val error = OAuth2Error(OAuth2Error.INVALID_SCOPE, "approved scope was not requested")
       return ResolvedConsent.Refused(error, redirectUri, clientState)
     }
-    val projectCreationUnusable = projectIds != null
+    val organizationScopesUnusable = projectIds != null
     val granted =
       requested.filter {
-        it in approvedScopes && !(projectCreationUnusable && it == Scope.ORGANIZATION_PROJECTS_CREATE.value)
+        it in approvedScopes && !(organizationScopesUnusable && OAuth2Scopes.find(it) in OAuth2Scopes.ORGANIZATION)
       }
     if (granted.isEmpty()) {
       repository.delete(grant)

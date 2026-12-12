@@ -148,16 +148,13 @@ describe('offeredOrganizationScopes', () => {
     );
   });
 
-  it('drops project creation when a single project is chosen', () => {
+  it('offers nothing when a single project is chosen', () => {
     expect(
-      offered(organizationWithRole('MAINTAINER'), {
+      offered(organizationWithRole('OWNER'), {
         kind: 'one',
         project: { id: 7 },
       })
-    ).toEqual([
-      'organization-glossaries.manage',
-      'organization-glossary-terms.manage',
-    ]);
+    ).toEqual([]);
   });
 
   it('offers nothing in an organization where the role holds none of the scopes', () => {

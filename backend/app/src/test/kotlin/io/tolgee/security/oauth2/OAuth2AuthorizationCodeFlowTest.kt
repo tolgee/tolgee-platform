@@ -365,7 +365,7 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
     val pending =
       driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = "keys.view organization-glossaries.manage")
     val approved = listOf("keys.view", "organization-glossaries.manage")
-    val accessToken = tokenFrom(pending, approvedScopes = approved).get("access_token").asString()
+    val accessToken = tokenFrom(pending, approvedScopes = approved, projectId = null).get("access_token").asString()
 
     stored(accessToken)
       .issuedTokenScopeSet()
@@ -489,8 +489,14 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
   }
 
   @Test
-  fun `a grant bound to a selected project drops project creation from what was approved`() {
-    val scopes = listOf("translations.view", "organization-projects.create")
+  fun `a grant bound to a selected project drops all organization scopes from what was approved`() {
+    val scopes =
+      listOf(
+        "translations.view",
+        "organization-glossaries.manage",
+        "organization-glossary-terms.manage",
+        "organization-projects.create",
+      )
     val scope = scopes.joinToString(" ")
 
     val single = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = scope)

@@ -11,12 +11,10 @@ export const consentOrganizationNotes = ({
   organizationChoice,
   projectChoice,
   roleHoldsNoRequestedOrganizationScope,
-  requestsProjectCreation,
 }: {
   organizationChoice?: OrganizationChoice;
   projectChoice: ProjectChoice;
   roleHoldsNoRequestedOrganizationScope: boolean;
-  requestsProjectCreation: boolean;
 }): React.ReactNode[] => {
   const chosenOrganization = chosenOrganizationOf(organizationChoice);
   return [
@@ -32,16 +30,17 @@ export const consentOrganizationNotes = ({
         />
       </span>
     ),
-    projectChoice.kind === 'one' &&
-      !roleHoldsNoRequestedOrganizationScope &&
-      requestsProjectCreation && (
-        <span key="create-off" data-cy="oauth2-consent-create-projects-off">
-          <T
-            keyName="oauth2_consent_create_projects_off"
-            defaultValue="Create projects is off: it needs access to all projects of the organization."
-          />
-        </span>
-      ),
+    projectChoice.kind === 'one' && !roleHoldsNoRequestedOrganizationScope && (
+      <span
+        key="organization-scopes-off"
+        data-cy="oauth2-consent-organization-scopes-off"
+      >
+        <T
+          keyName="oauth2_consent_organization_scopes_off"
+          defaultValue="Organization permissions are off: they need access to all projects of the organization."
+        />
+      </span>
+    ),
   ].filter(Boolean);
 };
 

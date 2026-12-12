@@ -226,9 +226,9 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
   organization scopes are pre-selected and shown as chips with a Modify tree, like the project scopes; they are never
   among a client's required scopes. Only the ones the user's role in the chosen organization holds are offered
   (`ConsentInfoModel.organizationScopesByRole`); in an organization where the role holds none, the organization
-  stays selectable for project access and no organization scope is sent. "All organizations" allows only all
-  projects, and a single project drops `organization-projects.create`; a consent left with no scope after that is
-  refused with `invalid_scope`. A client requesting no organization scope gets the screen and the request it got
+  stays selectable for project access and no organization scope is sent. Organization scopes need all projects of
+  one organization or of all organizations ("All organizations" allows only all projects): a grant for a single
+  project gets no organization scope, and a consent left with no scope after that is refused with `invalid_scope`. A client requesting no organization scope gets the screen and the request it got
   before. A grant issued before they existed holds none.
 - **The grant stores the chosen organization** (`OAuth2Grant.organizationId`, from `organizationId` on
   `POST /v2/oauth2/consent`; a refresh keeps it). Consent is refused when the user cannot see that organization
@@ -238,8 +238,9 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
   project set and, if it names an organization, the project belongs to that organization
   (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
   checks or lists projects, including "all projects", over REST and MCP alike. Organization tools work only in the
-  stored organization; with none stored, a grant for all projects covers every organization and a grant bound to
-  projects covers only the organizations owning those projects (`ScopedCredential.coversOrganization`).
+  stored organization; with none stored, a grant for all projects covers every organization
+  (`ScopedCredential.coversOrganization`). A grant bound to projects gets no organization scope at consent, so it
+  reaches no organization tool.
   User-level listings such as `/v2/user-tasks` and `/v2/notification` are filtered by neither the project set nor
   the organization binding: a bound token still lists its user's tasks and notifications from every project and
   organization (see "Account-level endpoints" below).

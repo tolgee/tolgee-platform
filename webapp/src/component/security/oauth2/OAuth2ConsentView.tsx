@@ -14,7 +14,6 @@ import {
   consentRequest,
 } from 'tg.component/security/oauth2/oauth2ConsentSubmit';
 import {
-  PROJECT_CREATION_SCOPE,
   chosenOrganizationOf,
   isChoiceComplete,
 } from 'tg.component/security/oauth2/consentProjectChoice';
@@ -183,9 +182,6 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     organizationChoice,
     projectChoice,
     roleHoldsNoRequestedOrganizationScope,
-    requestsProjectCreation: info.organizationScopes.includes(
-      PROJECT_CREATION_SCOPE
-    ),
   });
 
   const unverified = info.verified === false;

@@ -82,13 +82,13 @@ export const offeredOrganizationScopes = (params: {
   project: ProjectChoice;
 }): string[] => {
   const { requested, scopesByRole, organization, project } = params;
+  if (project.kind === 'one') {
+    return [];
+  }
+  if (organization.kind === 'all') {
+    return requested;
+  }
   const held =
-    organization.kind === 'all'
-      ? requested
-      : scopesByRole[organization.organization.currentUserRole ?? ''] ?? [];
-  return requested.filter(
-    (scope) =>
-      held.includes(scope) &&
-      !(project.kind === 'one' && scope === PROJECT_CREATION_SCOPE)
-  );
+    scopesByRole[organization.organization.currentUserRole ?? ''] ?? [];
+  return requested.filter((scope) => held.includes(scope));
 };

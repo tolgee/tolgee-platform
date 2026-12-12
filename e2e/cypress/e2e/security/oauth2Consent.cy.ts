@@ -474,7 +474,7 @@ describe('OAuth2 consent with organization permissions', () => {
     });
   });
 
-  it('lists only the chosen organization projects and drops project creation for a single project', () => {
+  it('lists only the chosen organization projects and offers no organization permission for a single project', () => {
     open();
     chooseSingleOrganization();
     cy.gcy('oauth2-consent-organization-select').should(
@@ -497,22 +497,20 @@ describe('OAuth2 consent with organization permissions', () => {
       'project-name': 'OAuth2 Consent Project',
     }).click();
 
-    gcyAdvanced({
-      value: 'oauth2-consent-organization-scope',
-      scope: 'organization-projects.create',
-    }).should('not.exist');
-    cy.gcy('oauth2-consent-create-projects-off').should('be.visible');
+    cy.gcy('oauth2-consent-organization-scope').should('not.exist');
+    cy.gcy('oauth2-consent-organization-permissions-modify').should(
+      'not.exist'
+    );
+    cy.gcy('oauth2-consent-organization-scopes-off').should('be.visible');
 
     approve().then((body) => {
       expect(body.organizationId).to.eq(
         organizationIdByName[ownOrganizationName]
       );
       expect(body.projectScope).to.eq('SINGLE_PROJECT');
-      expect(body.scopes).to.include.members([
-        'organization-glossaries.manage',
-        'organization-glossary-terms.manage',
-      ]);
-      expect(body.scopes).not.to.include('organization-projects.create');
+      ORGANIZATION_SCOPES.forEach((scope) =>
+        expect(body.scopes).not.to.include(scope)
+      );
     });
   });
 
@@ -628,6 +626,9 @@ describe('OAuth2 consent with organization permissions', () => {
       );
       expect(body.projectScope).to.eq('SINGLE_PROJECT');
       expect(body.projectId).to.eq(projectId);
+      ORGANIZATION_SCOPES.forEach((scope) =>
+        expect(body.scopes).not.to.include(scope)
+      );
     });
   });
 
