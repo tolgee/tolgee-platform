@@ -189,6 +189,7 @@ abstract class AbstractMcpTest : AbstractSpringTest() {
     )
   }
 
+  /** Also fails the test when a call errors without a Tolgee code: the SDK answers so when a result breaks its schema. */
   fun callTool(
     client: McpSyncClient,
     name: String,

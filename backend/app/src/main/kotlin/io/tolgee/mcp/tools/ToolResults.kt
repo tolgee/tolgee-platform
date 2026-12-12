@@ -192,7 +192,9 @@ data class BatchJobProgress(
   @Schema(description = "Type of the job") val type: BatchJobType,
   @Schema(description = "Number of items processed so far") val progress: Int,
   @Schema(description = "Number of items the job processes") val totalItems: Int,
-  @Schema(description = "Error code when the job failed, null otherwise") val errorMessage: String?,
+  @Schema(
+    description = "Error code of a failed job, null when the job did not fail or failed without a known code",
+  ) val errorMessage: String?,
 )
 
 data class StoredKeyRelations(

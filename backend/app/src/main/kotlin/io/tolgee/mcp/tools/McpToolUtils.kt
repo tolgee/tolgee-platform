@@ -117,6 +117,8 @@ class McpToolRegistrar(
     )
   }
 
+  // The SDK checks structuredContent against the output schema after the handler, so a mismatch reports an error
+  // for a write that already happened. ToolOutputSchema refuses result classes that could cause one.
   private fun toResult(result: Any): CallToolResult {
     val text = objectMapper.writeValueAsString(result)
     return CallToolResult

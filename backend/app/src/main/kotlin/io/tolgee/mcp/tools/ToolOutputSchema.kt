@@ -3,6 +3,7 @@ package io.tolgee.mcp.tools
 import com.fasterxml.jackson.annotation.JsonUnwrapped
 import io.swagger.v3.oas.annotations.media.Schema
 import kotlin.reflect.KClass
+import kotlin.reflect.KProperty1
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
 import kotlin.reflect.full.createType
@@ -12,6 +13,7 @@ import kotlin.reflect.full.isSubclassOf
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.full.withNullability
+import kotlin.reflect.jvm.javaField
 
 fun outputSchema(type: KType): Map<String, Any?> {
   val properties = properties(type)
@@ -30,6 +32,18 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
   require(resultClass.memberProperties.size == constructor.parameters.size) {
     "$resultClass has a property outside its constructor, which would be returned without being in the schema"
   }
+  val unwrapped =
+    constructor.parameters
+      .filter { it.hasAnnotation<JsonUnwrapped>() }
+      .map { it.name }
+      .toSet()
+  requireNoJacksonAnnotations(
+    resultClass,
+    resultClass.annotations +
+      resultClass.memberProperties.flatMap { property ->
+        property.allAnnotations().filterNot { it.isPlainUnwrapped() && property.name in unwrapped }
+      },
+  )
   val typeArguments = resultClass.typeParameters.zip(type.arguments.map { it.type }).toMap()
   val properties =
     constructor.parameters.flatMap { parameter ->
@@ -51,6 +65,20 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
   val names = properties.map { it.first }
   require(names.size == names.toSet().size) { "$resultClass has two fields of the same name: $names" }
   return properties.toMap()
+}
+
+private fun KProperty1<*, *>.allAnnotations() = annotations + getter.annotations + javaField?.annotations.orEmpty()
+
+private fun requireNoJacksonAnnotations(
+  owner: KClass<*>,
+  annotations: List<Annotation>,
+) {
+  val jackson =
+    annotations.filter {
+      it.annotationClass.java.packageName
+        .startsWith("com.fasterxml.jackson")
+    }
+  require(jackson.isEmpty()) { "$owner has $jackson, which may change its JSON without changing its schema" }
 }
 
 private fun Annotation.isPlainUnwrapped() = this is JsonUnwrapped && prefix.isEmpty() && suffix.isEmpty()
@@ -85,6 +113,12 @@ private fun nonNullSchema(type: KType): Map<String, Any?> {
   if (valueClass.isSubclassOf(Number::class)) return mapOf("type" to "number")
   if (valueClass.java.isEnum) {
     val values = valueClass.java.enumConstants.map { it as Enum<*> }
+    requireNoJacksonAnnotations(
+      valueClass,
+      valueClass.annotations +
+        valueClass.java.declaredFields.flatMap { it.annotations.toList() } +
+        valueClass.java.declaredMethods.flatMap { it.annotations.toList() },
+    )
     require(values.all { it.name == it.toString() }) { "$valueClass is not written to JSON by its constant names" }
     return mapOf("type" to "string", "enum" to values.map { it.name })
   }

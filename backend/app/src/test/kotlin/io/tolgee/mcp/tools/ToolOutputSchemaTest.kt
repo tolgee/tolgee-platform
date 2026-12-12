@@ -1,7 +1,10 @@
 package io.tolgee.mcp.tools
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonUnwrapped
+import com.fasterxml.jackson.annotation.JsonValue
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.model.enums.AssignableTranslationState
 import org.assertj.core.api.Assertions.assertThat
@@ -88,6 +91,9 @@ class ToolOutputSchemaTest {
       typeOf<WithNullableUnwrapped>() to "cannot be nullable",
       typeOf<WithTheSameFieldTwice>() to "two fields of the same name",
       typeOf<WithEnumOfOtherText>() to "not written to JSON by its constant names",
+      typeOf<WithIgnoredGetter>() to "may change its JSON",
+      typeOf<WithClassInclusionRule>() to "may change its JSON",
+      typeOf<WithEnumOfJsonValue>() to "may change its JSON",
     ).forEach { (type, message) ->
       assertThatThrownBy { outputSchema(type) }.describedAs(type.toString()).hasMessageContaining(message)
     }
@@ -119,6 +125,27 @@ class ToolOutputSchemaTest {
   data class WithTheSameFieldTwice(
     @JsonUnwrapped val key: KeyRef,
     @Schema(description = "Again") val keyName: String,
+  )
+
+  data class WithIgnoredGetter(
+    @get:JsonIgnore @Schema(description = "Ignored") val field: String,
+  )
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  data class WithClassInclusionRule(
+    @Schema(description = "Maybe") val field: String?,
+  )
+
+  enum class JsonValueText {
+    A,
+    ;
+
+    @JsonValue
+    fun json() = "a"
+  }
+
+  data class WithEnumOfJsonValue(
+    @Schema(description = "Value") val value: JsonValueText,
   )
 
   enum class OtherText {

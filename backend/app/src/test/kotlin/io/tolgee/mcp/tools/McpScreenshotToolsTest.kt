@@ -87,7 +87,7 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `create_keys with screenshots and positions stores position data`() {
+  fun `positions given to create_keys come back from get_key_screenshots`() {
     val uploadJson =
       callToolAndGetJson(
         client,
