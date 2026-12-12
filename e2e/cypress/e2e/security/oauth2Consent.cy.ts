@@ -377,6 +377,305 @@ describe('OAuth2 consent', () => {
   });
 });
 
+const ORGANIZATION_SCOPES = [
+  'organization-glossaries.manage',
+  'organization-glossary-terms.manage',
+  'organization-projects.create',
+];
+// What the published Chrome plugin requests (chrome-plugin src/constants.ts OAUTH_SCOPES).
+const BROWSER_EXTENSION_SCOPES = [
+  'keys.view',
+  'translations.view',
+  'translations.edit',
+  'translations.state-edit',
+  'translations.suggest',
+  'translation-suggestions.own-access',
+  'translation-suggestions.manage',
+  'keys.create',
+  'keys.edit',
+  'screenshots.view',
+  'screenshots.upload',
+  'screenshots.delete',
+];
+const MEMBER_ORGANIZATION_NAME = 'OAuth2 Consent Member Organization';
+const SINGLE_ORGANIZATION_USERNAME = 'oauth2ConsentSingleOrganizationUser';
+
+describe('OAuth2 consent with organization permissions', () => {
+  let organizationIdByName: Record<string, number>;
+  let projectIdByName: Record<string, number>;
+  let ownOrganizationName: string;
+
+  const open = (
+    scope = `keys.view translations.view ${ORGANIZATION_SCOPES.join(' ')}`,
+    query = ''
+  ) => {
+    cy.intercept('POST', '/v2/oauth2/consent').as('consent');
+    cy.visit(authorizeUrl(scope) + query);
+    cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
+      'be.visible'
+    );
+  };
+
+  const chooseSingleOrganization = () =>
+    gcyAdvanced({
+      value: 'oauth2-consent-organization-choice',
+      choice: 'one',
+    }).click();
+
+  const approve = () => {
+    cy.gcy('oauth2-consent-allow').click();
+    return cy.wait('@consent').then(({ request, response }) => {
+      expect(response?.statusCode).to.eq(200);
+      return request.body;
+    });
+  };
+
+  beforeEach(() => {
+    oauth2ConsentTestData.clean({ failOnStatusCode: false });
+    oauth2ConsentTestData
+      .generateStandard()
+      .then((r) => r.body)
+      .then(({ users, organizations, projects }) => {
+        organizationIdByName = Object.fromEntries(
+          organizations.map((o) => [o.name, o.id])
+        );
+        projectIdByName = Object.fromEntries(
+          projects.map((p) => [p.name, p.id])
+        );
+        ownOrganizationName = users[0].username;
+        login(users[0].username);
+        cy.visit(HOST);
+        waitForGlobalLoading();
+      });
+  });
+
+  afterEach(() => {
+    oauth2ConsentTestData.clean({ failOnStatusCode: false });
+  });
+
+  it('defaults to all projects in all organizations with every organization permission', () => {
+    open();
+
+    gcyAdvanced({ value: 'oauth2-consent-organization-choice', choice: 'all' })
+      .find('input')
+      .should('be.checked');
+    cy.gcy('oauth2-consent-organization-select').should('not.exist');
+    ORGANIZATION_SCOPES.forEach((scope) =>
+      gcyAdvanced({ value: 'oauth2-consent-organization-scope', scope }).should(
+        'be.visible'
+      )
+    );
+    cy.gcy('oauth2-consent-project-all').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body).not.to.have.property('organizationId');
+      expect(body.projectScope).to.eq('ALL_PROJECTS');
+      expect(body.scopes).to.include.members(ORGANIZATION_SCOPES);
+    });
+  });
+
+  it('lists only the chosen organization projects and drops project creation for a single project', () => {
+    open();
+    chooseSingleOrganization();
+    cy.gcy('oauth2-consent-organization-select').should(
+      'contain',
+      ownOrganizationName
+    );
+
+    cy.gcy('oauth2-consent-project-one').click();
+    cy.gcy('project-select').click();
+    gcyAdvanced({
+      value: 'project-search-select-item',
+      'project-name': 'OAuth2 Consent Second Project',
+    }).should('be.visible');
+    gcyAdvanced({
+      value: 'project-search-select-item',
+      'project-name': 'OAuth2 Consent Member Project',
+    }).should('not.exist');
+    gcyAdvanced({
+      value: 'project-search-select-item',
+      'project-name': 'OAuth2 Consent Project',
+    }).click();
+
+    gcyAdvanced({
+      value: 'oauth2-consent-organization-scope',
+      scope: 'organization-projects.create',
+    }).should('not.exist');
+    cy.gcy('oauth2-consent-create-projects-off').should('be.visible');
+
+    approve().then((body) => {
+      expect(body.organizationId).to.eq(
+        organizationIdByName[ownOrganizationName]
+      );
+      expect(body.projectScope).to.eq('SINGLE_PROJECT');
+      expect(body.scopes).to.include.members([
+        'organization-glossaries.manage',
+        'organization-glossary-terms.manage',
+      ]);
+      expect(body.scopes).not.to.include('organization-projects.create');
+    });
+  });
+
+  it('allows only all projects for all organizations and names no organization', () => {
+    open();
+
+    cy.gcy('oauth2-consent-project-one').find('input').should('be.disabled');
+    cy.gcy('oauth2-consent-project-all').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body).not.to.have.property('organizationId');
+      expect(body.projectScope).to.eq('ALL_PROJECTS');
+      expect(body.scopes).to.include.members(ORGANIZATION_SCOPES);
+    });
+  });
+
+  it('lets the user untick an organization permission', () => {
+    open();
+
+    cy.gcy('oauth2-consent-organization-permissions-modify').click();
+    scopeCheckbox('organization-projects.create').click();
+    scopeCheckbox('organization-projects.create')
+      .find('input')
+      .should('not.be.checked');
+
+    approve().then((body) => {
+      expect(body.scopes).to.include('organization-glossaries.manage');
+      expect(body.scopes).not.to.include('organization-projects.create');
+    });
+  });
+
+  it('deselects every organization permission like the project permissions do', () => {
+    open();
+
+    cy.gcy('oauth2-consent-organization-permissions-modify').click();
+    cy.gcy('oauth2-consent-organization-permissions-modify').should(
+      'not.exist'
+    );
+    cy.gcy('oauth2-consent-organization-permissions-deselect-all').click();
+    ORGANIZATION_SCOPES.forEach((scope) =>
+      scopeCheckbox(scope as Parameters<typeof scopeCheckbox>[0])
+        .find('input')
+        .should('not.be.checked')
+    );
+
+    approve().then((body) => {
+      ORGANIZATION_SCOPES.forEach((scope) =>
+        expect(body.scopes).not.to.include(scope)
+      );
+    });
+  });
+
+  it('explains why a plain member gets no organization permissions and sends none', () => {
+    open();
+    chooseSingleOrganization();
+
+    cy.gcy('oauth2-consent-organization-select').click();
+    gcyAdvanced({
+      value: 'switch-popover-item',
+      name: MEMBER_ORGANIZATION_NAME,
+    }).click();
+
+    cy.gcy('oauth2-consent-organization-permissions-unavailable').should(
+      'be.visible'
+    );
+    cy.gcy('oauth2-consent-organization-permissions-modify').should(
+      'not.exist'
+    );
+
+    approve().then((body) => {
+      expect(body.organizationId).to.eq(
+        organizationIdByName[MEMBER_ORGANIZATION_NAME]
+      );
+      expect(body.projectScope).to.eq('ALL_PROJECTS');
+      ORGANIZATION_SCOPES.forEach((scope) =>
+        expect(body.scopes).not.to.include(scope)
+      );
+    });
+  });
+
+  it('names the only organization instead of offering a choice', () => {
+    login(SINGLE_ORGANIZATION_USERNAME);
+    cy.visit(HOST);
+    waitForGlobalLoading();
+    open();
+
+    cy.gcy('oauth2-consent-organization-name').should(
+      'contain',
+      SINGLE_ORGANIZATION_USERNAME
+    );
+    cy.gcy('oauth2-consent-organization-choice').should('not.exist');
+
+    approve().then((body) => {
+      expect(body.organizationId).to.eq(
+        organizationIdByName[SINGLE_ORGANIZATION_USERNAME]
+      );
+    });
+  });
+
+  it('starts on the hinted project in the organization that owns it', () => {
+    const projectId = projectIdByName['OAuth2 Consent Member Project'];
+    open(undefined, `&project=${projectId}`);
+
+    cy.gcy('oauth2-consent-organization-select').should(
+      'contain',
+      MEMBER_ORGANIZATION_NAME
+    );
+    cy.gcy('oauth2-consent-project-one').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body.organizationId).to.eq(
+        organizationIdByName[MEMBER_ORGANIZATION_NAME]
+      );
+      expect(body.projectScope).to.eq('SINGLE_PROJECT');
+      expect(body.projectId).to.eq(projectId);
+    });
+  });
+
+  it('approves the browser extension sign-in for its hinted project without asking for an organization', () => {
+    const projectId = projectIdByName['OAuth2 Consent Member Project'];
+    open(BROWSER_EXTENSION_SCOPES.join(' '), `&project=${projectId}`);
+
+    cy.gcy('oauth2-consent-organization').should('not.exist');
+    cy.gcy('oauth2-consent-organization-permissions').should('not.exist');
+    cy.gcy('oauth2-consent-project-one').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body).not.to.have.property('organizationId');
+      expect(body.projectScope).to.eq('SINGLE_PROJECT');
+      expect(body.projectId).to.eq(projectId);
+      expect(body.scopes).to.include.members([
+        'keys.view',
+        'translations.view',
+      ]);
+    });
+    cy.url({ timeout: NAVIGATION_TIMEOUT })
+      .should('include', 'code=')
+      .and('include', 'state=e2e-state');
+  });
+
+  it('warns and preselects nothing when the browser extension hints a project the user cannot reach', () => {
+    open(BROWSER_EXTENSION_SCOPES.join(' '), '&project=9999999');
+
+    cy.gcy('oauth2-consent-project-inaccessible').should('be.visible');
+    cy.gcy('oauth2-consent-organization').should('not.exist');
+    cy.gcy('oauth2-consent-project-one').find('input').should('not.be.checked');
+    cy.gcy('oauth2-consent-project-all').find('input').should('not.be.checked');
+    cy.gcy('oauth2-consent-allow').should('be.disabled');
+  });
+
+  it('keeps the screen and the request as before when no organization permission is requested', () => {
+    open('keys.view translations.view');
+
+    cy.gcy('oauth2-consent-organization').should('not.exist');
+    cy.gcy('oauth2-consent-organization-permissions').should('not.exist');
+    cy.gcy('oauth2-consent-project-all').click();
+
+    approve().then((body) => {
+      expect(body).not.to.have.property('organizationId');
+    });
+  });
+});
+
 describe('OAuth2 consent from a signed-out session', () => {
   const GITHUB_USERNAME = 'oauth2-consent-github@doe.com';
   let username: string;

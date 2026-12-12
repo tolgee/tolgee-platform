@@ -73,7 +73,7 @@ class OAuth2AccessTokenResolver(
     }
 
     return TolgeeAuthentication(
-      credentials = OAuth2TokenCredentials(grant.issuedTokenScopeSet(), grant.boundProjectIds()),
+      credentials = OAuth2TokenCredentials(grant.issuedTokenScopeSet(), grant.boundProjectIds(), grant.organizationId),
       deviceId = null,
       userAccount = user,
       actingAsUserAccount = null,

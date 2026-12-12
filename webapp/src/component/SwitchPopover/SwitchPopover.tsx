@@ -177,6 +177,7 @@ export function SwitchPopover<T extends { id: number; name: string }>({
                 {...props}
                 selected={option.id === selectedId}
                 data-cy="switch-popover-item"
+                data-cy-name={option.name}
               >
                 {renderItem(option)}
               </MenuItem>

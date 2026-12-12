@@ -6732,4 +6732,9 @@
             <column name="description" type="VARCHAR(500)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="oauth2-grant-organization-id">
+        <addColumn tableName="oauth2_grant">
+            <column name="organization_id" type="BIGINT"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

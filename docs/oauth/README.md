@@ -214,6 +214,63 @@ sends no `project_id`, because there is no single answer. Inside the API the sam
 `OAuth2TokenCredentials.singleProjectId`, which feeds `AuthenticationFacade.implicitProjectId` so that a
 single-project token resolves the project-implicit endpoints exactly as a project API key does.
 
+### Organization scopes
+
+Besides the project scopes, a client may request three organization scopes (`OAuth2Scopes.ORGANIZATION`):
+`organization-glossaries.manage`, `organization-glossary-terms.manage` and `organization-projects.create`. Any other
+organization scope is unknown to OAuth and dropped like a misspelled one.
+
+- **Chosen with the organization.** When a client requests any of them, the consent screen first asks for an
+  organization: all organizations (the default) or a single one (the default when the client hints a project: that
+  project's organization; shown as plain text, and always chosen, when the user has only one). The requested organization scopes are pre-selected and shown as chips with a
+  Modify tree, like the project scopes; they are never among a client's required scopes. Only the ones the user's
+  role in the chosen organization holds are offered (`ConsentInfoModel.organizationScopesByRole`); in an
+  organization where the role holds none, the organization stays selectable for project access and no organization
+  scope is sent. "All organizations" allows only all projects, and a single project drops
+  `organization-projects.create`. A client requesting no organization scope gets the screen and the request it got
+  before. A grant issued before they existed holds none.
+- **The grant stores the chosen organization** (`OAuth2Grant.organizationId`, from `organizationId` on
+  `POST /v2/oauth2/consent`; a refresh keeps it). Consent is refused when the user cannot see that organization
+  (`user_cannot_view_this_organization`) or the chosen project is not in it (`oauth_project_not_in_organization`).
+  None stored means all organizations, which is also how every grant from before this choice existed behaves.
+- **Which projects and organizations a token covers.** A credential covers a project when the project is in its
+  project set and, if it names an organization, the project belongs to that organization
+  (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
+  checks or lists projects, including "all projects", over REST and MCP alike. Organization tools work only in the
+  stored organization; with none stored, a grant for all projects covers every organization and a grant bound to
+  projects covers only the organizations owning those projects (`ScopedCredential.coversOrganization`).
+  User-level listings such as `/v2/user-tasks` and `/v2/notification` are filtered by neither the project set nor
+  the organization binding: a bound token still lists its user's tasks and notifications from every project and
+  organization (see "Account-level endpoints" below).
+- **A token never exceeds its user.** The organization scopes in effect are the token's scopes intersected with the
+  scopes the user's role in that organization gives. A server admin gets no bypass.
+- **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
+  (`OrganizationAuthorizationInterceptor`) keep refusing every OAuth token.
+
+Which MCP tool needs which organization scope:
+
+| Tools | Organization scope the token must hold |
+| --- | --- |
+| `create_glossary`, `update_glossary`, `delete_glossary`, `list_glossary_activity`, `list_glossary_activity_modified_entities` | `organization-glossaries.manage` |
+| `create_glossary_term`, `update_glossary_term`, `delete_glossary_terms`, `set_glossary_term_translation` | `organization-glossary-terms.manage` |
+| `list_glossaries`, `get_glossary`, `list_glossary_terms` | `organization-glossaries.manage` or `organization-glossary-terms.manage` |
+| `create_project` | `organization-projects.create`, on a grant for all projects of the target organization or of all organizations |
+
+- **Reading glossaries needs a glossary scope on the token.** The REST twins of the read tools require no scope,
+  only that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one
+  project read every glossary of the organization. So on an organization route that requires no scope,
+  `McpRequestContext.checkOrgScopes` refuses an OAuth token unless it holds one of the scopes the tool's spec
+  declares (`ToolEndpointSpec.oauthAnyOfOrgScopes`, for the read tools the two glossary scopes), on top of
+  covering the organization. A token holding only `organization-projects.create` is refused. This is asked of the
+  token alone: the user's role need not hold the scope, since a plain member reads glossaries over REST, so here
+  the "token scopes intersected with the user's scopes" rule does not apply. A tool that declares none is refused
+  to every OAuth token and not offered to OAuth clients.
+- **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
+  would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
+  `oauth_access_not_allowed`, and so it does when the grant stores an organization other than the target one. The
+  created project is then inside the grant, usable with its project scopes. The user's own role must also hold `organization-projects.create` in the target
+  organization (owner or maintainer): the server admin bypass that REST and a PAT get does not apply to a token.
+
 ### Registered clients: how an app becomes "known"
 Before Tolgee will issue tokens to an app, it must know that app's `client_id` and its allowed
 `redirect_uris` (so a stolen code can't be sent to an attacker's URL). Round 1 does this by
@@ -537,9 +594,10 @@ the read, translate, review and comment tools, none that change keys. For each e
 - A personal access token or a project API key gets the full server.
 
 `McpToolRegistrar` decides this from each tool's `ToolEndpointSpec.isAvailableToOAuth`, the same rule
-`McpRequestContext` uses to refuse OAuth tokens. Today it leaves out only `create_project`: it is an organization
-action, and the consent screen can only grant project scopes. Hiding such a tool means a client is never offered a
-tool that cannot work for it. A client
+`McpRequestContext` uses to refuse OAuth tokens: the tool must allow OAuth tokens, and any organization scope it
+requires must be one of the three OAuth offers (see "Organization scopes"). Today it leaves out no tool: the
+organization tools (glossaries, glossary activity, `create_project`) are PAT-only in REST and opt in for MCP.
+Hiding a tool means a client is never offered a tool that cannot work for it. A client
 with no credential gets the short list because it will most likely log in through OAuth. Clients that use a
 personal access token or an API key send it on every call, so they still get the full list. A call to a hidden
 tool fails with "Tool not found", and `McpRequestContext` would still refuse it if it ran.
@@ -667,7 +725,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   lets it ask: `getAll` is `ONLY_PAT` and `getAllWithStatistics` carries no `@AllowApiAccess` at all. MCP is the
   exception: the `list_projects` tool opts in through `ToolEndpointSpec.allowsOAuthToken`. The narrowing itself lives
   in `ProjectService.findPermittedInOrganizationPaged`, which limits the user's permitted projects to
-  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key). So a REST route
+  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key), and, when the
+  credential names an organization, to that organization's projects. So a REST route
   that later admits these credentials is narrowed without extra code. Note what does *not* do
   that work: `@IsGlobalRoute` short-circuits `AbstractAuthorizationInterceptor.preHandle` before either
   authorization interceptor runs, and `AuthenticationInterceptor.isOAuthAllowed` inspects only
@@ -780,9 +839,12 @@ These are known gaps, deferred to the client rounds that first exercise them:
 - **The "may an OAuth token reach this endpoint" rule still has two implementations.**
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
-  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
-  shared condition would still have to be added in both places. The same is true of the org-scope refusal, which `OrganizationAuthorizationInterceptor`
-  and `McpRequestContext.checkOrgScopes` each state.
+  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`, `create_project`
+  and the glossary tools), and a second
+  shared condition would still have to be added in both places. The org-scope rule differs between the two on
+  purpose: `OrganizationAuthorizationInterceptor` refuses every OAuth token, while
+  `McpRequestContext.checkOrgScopes` accepts one that holds the scope and covers the organization (see
+  "Organization scopes").
 
 - **Project API keys lose the author self-access bypass** (released behaviour, changed by
   `fix: stop a project API key inheriting the account's elevations`). Several endpoints let you act on something because you

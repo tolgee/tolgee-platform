@@ -743,6 +743,7 @@ declare namespace DataCy {
         "oauth2-consent": true;
         "oauth2-consent-allow": true;
         "oauth2-consent-app-name": true;
+        "oauth2-consent-create-projects-off": true;
         "oauth2-consent-deny": true;
         "oauth2-consent-deselect-all": true;
         "oauth2-consent-destination": true;
@@ -750,6 +751,15 @@ declare namespace DataCy {
         "oauth2-consent-error": true;
         "oauth2-consent-local-app": true;
         "oauth2-consent-modify": true;
+        "oauth2-consent-organization": true;
+        "oauth2-consent-organization-choice": true;
+        "oauth2-consent-organization-name": true;
+        "oauth2-consent-organization-permissions": true;
+        "oauth2-consent-organization-permissions-deselect-all": true;
+        "oauth2-consent-organization-permissions-modify": true;
+        "oauth2-consent-organization-permissions-unavailable": true;
+        "oauth2-consent-organization-scope": true;
+        "oauth2-consent-organization-select": true;
         "oauth2-consent-origin": true;
         "oauth2-consent-project": true;
         "oauth2-consent-project-all": true;

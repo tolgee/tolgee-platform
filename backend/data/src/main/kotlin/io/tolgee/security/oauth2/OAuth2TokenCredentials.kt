@@ -17,12 +17,14 @@
 package io.tolgee.security.oauth2
 
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.ScopedCredential
 
 data class OAuth2TokenCredentials(
   override val scopes: Set<Scope>,
   override val projectIds: Set<Long>?,
+  override val organizationId: Long? = null,
 ) : ScopedCredential {
   override val singleProjectId: Long?
     get() = projectIds?.singleOrNull()
@@ -30,7 +32,17 @@ data class OAuth2TokenCredentials(
   override val projectMismatchMessage: Message
     get() = Message.USER_HAS_NO_PROJECT_ACCESS
 
-  override fun coversProject(projectId: Long): Boolean {
-    return projectIds == null || projectId in projectIds
+  override fun coversProject(project: ProjectDto): Boolean {
+    return (projectIds == null || project.id in projectIds) &&
+      (organizationId == null || project.organizationOwnerId == organizationId)
+  }
+
+  override fun coversOrganization(
+    organizationId: Long,
+    projectOrganizationId: (projectId: Long) -> Long?,
+  ): Boolean {
+    this.organizationId?.let { return it == organizationId }
+    val projectIds = projectIds ?: return true
+    return projectIds.any { projectOrganizationId(it) == organizationId }
   }
 }

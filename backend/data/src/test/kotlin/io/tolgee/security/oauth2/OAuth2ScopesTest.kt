@@ -52,6 +52,9 @@ class OAuth2ScopesTest {
       "branch.management",
       "branch.protected-modify",
       "organization-quotas.view",
+      "organization-glossaries.manage",
+      "organization-glossary-terms.manage",
+      "organization-projects.create",
     )
   }
 
@@ -61,6 +64,15 @@ class OAuth2ScopesTest {
     OAuth2Scopes.isSupported("translations.edit").assert.isTrue()
     OAuth2Scopes.isSupported("not.a.scope").assert.isFalse()
     OAuth2Scopes.isSupported("TRANSLATIONS_VIEW").assert.isFalse()
-    OAuth2Scopes.isSupported(Scope.ORGANIZATION_GLOSSARIES_MANAGE.value).assert.isFalse()
+  }
+
+  @Test
+  fun `only three organization scopes are supported`() {
+    OAuth2Scopes.isSupported("organization-glossaries.manage").assert.isTrue()
+    OAuth2Scopes.isSupported("organization-glossary-terms.manage").assert.isTrue()
+    OAuth2Scopes.isSupported("organization-projects.create").assert.isTrue()
+    OAuth2Scopes.isSupported("organization-billing.manage").assert.isFalse()
+    OAuth2Scopes.findByName("ORGANIZATION_GLOSSARIES_MANAGE").assert.isEqualTo(Scope.ORGANIZATION_GLOSSARIES_MANAGE)
+    OAuth2Scopes.findByName("ORGANIZATION_BILLING_MANAGE").assert.isNull()
   }
 }

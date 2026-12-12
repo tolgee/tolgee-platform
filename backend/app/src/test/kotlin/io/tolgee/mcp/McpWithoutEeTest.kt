@@ -61,6 +61,22 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "list_suggestions",
       "accept_suggestion",
       "decline_suggestion",
+      "get_project_description",
+      "set_project_description",
+      "list_language_descriptions",
+      "set_language_description",
+      "list_glossaries",
+      "get_glossary",
+      "create_glossary",
+      "update_glossary",
+      "delete_glossary",
+      "list_glossary_terms",
+      "create_glossary_term",
+      "update_glossary_term",
+      "delete_glossary_terms",
+      "set_glossary_term_translation",
+      "list_glossary_activity",
+      "list_glossary_activity_modified_entities",
     )
 
   @BeforeEach

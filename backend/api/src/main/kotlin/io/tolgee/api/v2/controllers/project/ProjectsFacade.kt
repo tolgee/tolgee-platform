@@ -9,6 +9,7 @@ import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.dtos.request.project.ProjectFilters
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.views.ProjectWithLanguagesView
@@ -70,6 +71,7 @@ class ProjectsFacade(
 
   fun createProject(dto: CreateProjectRequest): ProjectWithLanguagesView {
     validator.checkValid(dto)
+    checkOAuthTokenMayCreateProjects(dto.organizationId)
     organizationRoleService.checkOrganizationScopes(
       dto.organizationId,
       listOf(Scope.ORGANIZATION_PROJECTS_CREATE),
@@ -80,5 +82,25 @@ class ProjectsFacade(
       permissionService.grantFullAccessToProject(authenticationFacade.authenticatedUserEntity, project)
     }
     return projectService.getView(project.id)
+  }
+
+  /** The user's own role must hold the scope: a token gets no server admin bypass. */
+  private fun checkOAuthTokenMayCreateProjects(organizationId: Long) {
+    if (!authenticationFacade.isOAuthTokenAuth) return
+    val credential = authenticationFacade.scopedCredential
+    val allowed =
+      credential != null &&
+        credential.projectIds == null &&
+        Scope.ORGANIZATION_PROJECTS_CREATE in credential.scopes &&
+        credential.coversOrganization(organizationId) { null }
+    if (!allowed) throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
+    val userScopes =
+      organizationRoleService.getOrganizationScopes(
+        authenticationFacade.authenticatedUser.id,
+        organizationId,
+      )
+    if (Scope.ORGANIZATION_PROJECTS_CREATE !in userScopes) {
+      throw PermissionException(Message.USER_IS_NOT_OWNER_OR_MAINTAINER_OF_ORGANIZATION)
+    }
   }
 }

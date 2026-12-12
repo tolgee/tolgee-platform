@@ -14,6 +14,7 @@ import io.tolgee.hateoas.oauth2.ConsentInfoModel
 import io.tolgee.hateoas.oauth2.OAuth2AuthorizeResultModel
 import io.tolgee.hateoas.oauth2.OAuth2ProjectModel
 import io.tolgee.hateoas.oauth2.OAuth2RedirectModel
+import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.RequiresSuperAuthentication
@@ -25,6 +26,8 @@ import io.tolgee.security.oauth2.OAuth2IssuerResolver
 import io.tolgee.security.oauth2.OAuth2Redirects
 import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimited
+import io.tolgee.service.organization.OrganizationRoleService
+import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.nullIfBlank
@@ -52,6 +55,8 @@ class OAuth2FlowController(
   private val oauth2ClientRegistry: OAuth2ClientRegistry,
   private val oauth2AuthorizationService: OAuth2AuthorizationService,
   private val projectService: ProjectService,
+  private val organizationRoleService: OrganizationRoleService,
+  private val organizationService: OrganizationService,
   private val securityService: SecurityService,
   private val oauth2IssuerResolver: OAuth2IssuerResolver,
 ) : IController {
@@ -111,11 +116,17 @@ class OAuth2FlowController(
         ?: oauth2ClientRegistry.findForExistingGrant(grant.clientId)
         ?: throw NotFoundException(Message.OAUTH_UNKNOWN_CLIENT)
     val scopes = grant.requestedScopeValues
+    val organizationScopes = scopes.filter { OAuth2Scopes.find(it) in OAuth2Scopes.ORGANIZATION }
     val requestedProjectId = grant.projectHint
     return ConsentInfoModel(
       appName = client.name,
       scopes = scopes,
-      requiredScopes = client.requiredScopes.map { it.value }.filter { it in scopes },
+      requiredScopes = client.requiredScopes.map { it.value }.filter { it in scopes && it !in organizationScopes },
+      organizationScopes = organizationScopes,
+      organizationScopesByRole =
+        OrganizationRoleType.entries.associateWith { role ->
+          organizationScopes.filter { OAuth2Scopes.find(it) in role.availableScopes }
+        },
       project = requestedProjectId?.let { hintedProject(it) },
       requestedProjectId = requestedProjectId,
       verified = client.verified,
@@ -154,8 +165,17 @@ class OAuth2FlowController(
     return OAuth2RedirectModel(target)
   }
 
-  private fun hintedProject(projectId: Long): OAuth2ProjectModel? =
-    accessibleProject(projectId)?.let { OAuth2ProjectModel(id = it.id, name = it.name) }
+  private fun hintedProject(projectId: Long): OAuth2ProjectModel? {
+    val project = accessibleProject(projectId) ?: return null
+    val organizationId = project.organizationOwnerId
+    return OAuth2ProjectModel(
+      id = project.id,
+      name = project.name,
+      organizationId = organizationId,
+      organizationName = organizationService.get(organizationId).name,
+      organizationRole = organizationRoleService.findType(authenticationFacade.authenticatedUser.id, organizationId),
+    )
+  }
 
   private fun resolveDecision(
     request: OAuth2ConsentRequest,
@@ -164,7 +184,37 @@ class OAuth2FlowController(
   ): OAuth2AuthorizationService.ResolvedConsent {
     if (approved.isEmpty()) return oauth2AuthorizationService.denyConsent(request.state, userId)
     val projectIds = requireAccessibleSelection(requireProjectSelection(request))
-    return oauth2AuthorizationService.approveConsent(request.state, userId, approved, projectIds)
+    request.organizationId?.let { requireOrganizationSelection(it, projectIds, userId) }
+    return oauth2AuthorizationService.approveConsent(
+      request.state,
+      userId,
+      approved,
+      projectIds,
+      request.organizationId ?: owningOrganizationOfOrganizationScopes(approved, projectIds),
+    )
+  }
+
+  private fun owningOrganizationOfOrganizationScopes(
+    approved: List<String>,
+    projectIds: List<Long>?,
+  ): Long? {
+    if (projectIds == null || approved.none { scope -> OAuth2Scopes.ORGANIZATION.any { it.value == scope } }) {
+      return null
+    }
+    return projectService.findDto(projectIds.single())?.organizationOwnerId
+  }
+
+  private fun requireOrganizationSelection(
+    organizationId: Long,
+    projectIds: List<Long>?,
+    userId: Long,
+  ) {
+    if (!organizationRoleService.canUserViewStrictOrPublic(userId, organizationId)) {
+      throw PermissionException(Message.USER_CANNOT_VIEW_THIS_ORGANIZATION)
+    }
+    if (projectIds.orEmpty().any { projectService.findDto(it)?.organizationOwnerId != organizationId }) {
+      throw BadRequestException(Message.OAUTH_PROJECT_NOT_IN_ORGANIZATION)
+    }
   }
 
   private fun requireProjectSelection(request: OAuth2ConsentRequest): Long? {

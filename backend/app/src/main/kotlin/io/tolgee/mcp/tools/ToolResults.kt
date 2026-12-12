@@ -96,6 +96,7 @@ data class ProjectResult(
 
 data class ListedProject(
   @JsonUnwrapped val project: ProjectResult,
+  @Schema(description = "ID of the organization that owns the project") val organizationOwnerId: Long,
   @Schema(description = "Name of the organization that owns the project") val organizationOwnerName: String,
   @Schema(description = "Slug of the organization that owns the project") val organizationOwnerSlug: String,
   @Schema(description = "Whether the project uses namespaces") val useNamespaces: Boolean,
@@ -316,4 +317,88 @@ data class CommentResult(
   @Schema(description = "The comment text") val text: String,
   @Schema(description = "Whether the comment is resolved") val resolved: Boolean,
   @Schema(description = "State of the comment") val state: TranslationCommentState,
+)
+
+data class ProjectDescription(
+  @Schema(description = "The project description, null when not set") val description: String?,
+)
+
+data class LanguageDescription(
+  @Schema(description = "Tag of the language") val languageTag: String,
+  @Schema(description = "Name of the language") val languageName: String,
+  @Schema(description = "The language description, null when not set") val description: String?,
+)
+
+data class LanguageDescriptions(
+  @Schema(description = "One entry per language except the base language") val items: List<LanguageDescription>,
+)
+
+data class SetLanguageDescription(
+  @Schema(description = "Tag of the language") val languageTag: String,
+  @Schema(description = "The language description, null when cleared") val description: String?,
+)
+
+data class GlossaryResult(
+  @Schema(description = "ID of the glossary") val id: Long,
+  @Schema(description = "Name of the glossary") val name: String,
+  @Schema(description = "Tag of the language the terms are written in") val baseLanguageTag: String,
+)
+
+data class GlossaryProject(
+  @Schema(description = "ID of the project") val id: Long,
+  @Schema(description = "Name of the project") val name: String,
+)
+
+data class GlossaryDetail(
+  @JsonUnwrapped val glossary: GlossaryResult,
+  @Schema(description = "The projects that use the glossary") val assignedProjects: List<GlossaryProject>,
+)
+
+data class DeletedGlossaryData(
+  @Schema(description = "Always true") val deleted: Boolean,
+)
+
+data class GlossaryTermResult(
+  @Schema(description = "ID of the term") val id: Long,
+  @Schema(description = "Explanation or definition of the term") val description: String,
+  @Schema(description = "The term stays the same in every language") val flagNonTranslatable: Boolean,
+  @Schema(description = "Matching the term distinguishes uppercase and lowercase") val flagCaseSensitive: Boolean,
+  @Schema(description = "The term is a shortened form of a word or phrase") val flagAbbreviation: Boolean,
+  @Schema(description = "The term must not be used in translations") val flagForbiddenTerm: Boolean,
+)
+
+data class GlossaryTermWithText(
+  @JsonUnwrapped val term: GlossaryTermResult,
+  @Schema(description = "The term in the glossary's base language, null when it has none") val text: String?,
+)
+
+data class GlossaryTermTranslationResult(
+  @Schema(description = "Tag of the language") val languageTag: String,
+  @Schema(description = "The translation, null when it was deleted") val text: String?,
+)
+
+data class ListedGlossaryTerm(
+  @JsonUnwrapped val term: GlossaryTermResult,
+  @Schema(description = "The translations of the term, including the base language")
+  val translations: List<GlossaryTermTranslationResult>,
+)
+
+data class GlossaryActivity(
+  @Schema(description = "ID of the revision, for list_glossary_activity_modified_entities") val revisionId: Long,
+  @Schema(description = "When the change was made, in milliseconds since the Unix epoch") val timestamp: Long,
+  @Schema(description = "Type of the change, one of the values the type argument accepts") val type: String,
+  @Schema(description = "ID of the user who made the change") val authorId: Long?,
+  @Schema(description = "Username of the user who made the change") val authorUsername: String?,
+  @Schema(description = "Number of modified entities per entity class") val counts: Map<String, Long>?,
+)
+
+data class GlossaryModifiedEntity(
+  @Schema(description = "Class of the entity: Glossary, GlossaryTerm or GlossaryTermTranslation")
+  val entityClass: String,
+  @Schema(description = "ID of the entity") val entityId: Long,
+  @Schema(description = "Whether the entity still exists, null when not known") val exists: Boolean?,
+  @Schema(description = "Old and new value of every changed property, by property name")
+  val modifications: Map<String, Any?>,
+  @Schema(description = "Properties that describe the entity") val description: Map<String, Any?>?,
+  @Schema(description = "The entities this entity belongs to, by relation name") val relations: Map<String, Any?>?,
 )

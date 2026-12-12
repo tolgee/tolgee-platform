@@ -4,7 +4,9 @@ import io.tolgee.activity.ActivityHandlerInterceptor
 import io.tolgee.activity.ActivityHolder
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.AuthenticationException
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
+import io.tolgee.model.enums.Scope
 import io.tolgee.security.OrganizationHolder
 import io.tolgee.security.ProjectContextService
 import io.tolgee.security.ProjectNotSelectedException
@@ -20,6 +22,8 @@ import io.tolgee.security.authorization.OrganizationFeatureGuard
 import io.tolgee.security.ratelimit.RateLimitInterceptor
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.organization.OrganizationRoleService
+import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Component
 import java.time.Duration
 
@@ -34,11 +38,54 @@ class McpRequestContext(
   private val projectContextService: ProjectContextService,
   private val emailValidationInterceptor: EmailValidationInterceptor,
   private val ssoAuthenticationInterceptor: SsoAuthenticationInterceptor,
+  private val projectService: ProjectService,
+  private val organizationService: OrganizationService,
 ) {
   fun <T> executeAs(
     spec: ToolEndpointSpec,
     projectId: Long? = null,
     block: () -> T,
+  ): T {
+    check(!spec.isOrganizationRoute) {
+      "MCP tool ${spec.mcpOperation} mirrors an organization route: call executeInOrganization"
+    }
+    return execute(spec, block) {
+      // 3–4. Reuses [ProjectContextService.setup], mirrors [ProjectAuthorizationInterceptor.preHandleInternal]
+      if (!spec.isGlobalRoute) {
+        val resolvedProjectId = projectId ?: resolveImplicitProjectId()
+        projectContextService.setup(
+          resolvedProjectId,
+          spec.requiredScopes,
+          spec.useDefaultPermissions,
+          spec.isWriteOperation,
+        )
+      }
+    }
+  }
+
+  /** Mirrors the view floor of [OrganizationAuthorizationInterceptor]; scopes are checked by [checkOrgScopes]. */
+  fun <T> executeInOrganization(
+    spec: ToolEndpointSpec,
+    organizationId: Long,
+    block: () -> T,
+  ): T {
+    check(spec.isOrganizationRoute || spec.requiredOrgScopes != null) {
+      "MCP tool ${spec.mcpOperation} mirrors no organization route and requires no organization scopes"
+    }
+    return execute(spec, block) {
+      val userId = authenticationFacade.authenticatedUser.id
+      val organization = organizationService.findDto(organizationId)
+      if (organization == null || !organizationRoleService.canUserViewStrictOrPublic(userId, organizationId)) {
+        throw NotFoundException(Message.ORGANIZATION_NOT_FOUND)
+      }
+      organizationHolder.organization = organization
+    }
+  }
+
+  private fun <T> execute(
+    spec: ToolEndpointSpec,
+    block: () -> T,
+    setupContext: () -> Unit,
   ): T {
     // The /mcp/** path is not authenticated at the security filter chain (see WebSecurityConfig), so that list of tools is publicly available and can be health-checked by tools like glama.ai
     // so unauthenticated tool calls reach this point and must be rejected here.
@@ -51,16 +98,7 @@ class McpRequestContext(
     applyRateLimit(spec)
     // 2. AuthenticationInterceptor (token type check)
     checkTokenType(spec)
-    // 3–4. Reuses [ProjectContextService.setup], mirrors [ProjectAuthorizationInterceptor.preHandleInternal]
-    if (!spec.isGlobalRoute) {
-      val resolvedProjectId = projectId ?: resolveImplicitProjectId()
-      projectContextService.setup(
-        resolvedProjectId,
-        spec.requiredScopes,
-        spec.useDefaultPermissions,
-        spec.isWriteOperation,
-      )
-    }
+    setupContext()
     checkOrgScopes(spec)
     // 5. ReadOnlyModeInterceptor
     checkReadOnlyMode(spec)
@@ -130,18 +168,38 @@ class McpRequestContext(
     }
   }
 
-  /** Mirrors [OrganizationAuthorizationInterceptor.preHandleInternal], reuses [OrganizationRoleService.getOrganizationScopes] */
+  /**
+   * Reuses [OrganizationRoleService.getOrganizationScopes]. Unlike [OrganizationAuthorizationInterceptor], which
+   * refuses every OAuth token, an OAuth token passes here when it holds the scopes and covers the organization.
+   * On an organization route that requires no scopes, it must hold at least one organization scope instead.
+   */
   private fun checkOrgScopes(spec: ToolEndpointSpec) {
-    val requiredScopes = spec.requiredOrgScopes?.toSet() ?: return
-    if (authenticationFacade.isOAuthTokenAuth) {
+    val orgId = organizationHolder.organizationOrNull?.id
+    check(orgId != null || !spec.isOrganizationRoute) {
+      "MCP tool ${spec.mcpOperation} mirrors an organization route but no organization was resolved"
+    }
+    if (spec.requiredOrgScopes == null && !spec.isOrganizationRoute) return
+    val requiredScopes = spec.requiredOrgScopes.orEmpty().toSet()
+    if (authenticationFacade.isOAuthTokenAuth && !oauthTokenGrants(spec, requiredScopes, orgId)) {
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     }
-    val orgId = organizationHolder.organizationOrNull?.id ?: return
+    if (orgId == null || requiredScopes.isEmpty()) return
     val userId = authenticationFacade.authenticatedUser.id
 
     if (!organizationRoleService.getOrganizationScopes(userId, orgId).containsAll(requiredScopes)) {
       throw PermissionException()
     }
+  }
+
+  private fun oauthTokenGrants(
+    spec: ToolEndpointSpec,
+    requiredScopes: Set<Scope>,
+    orgId: Long?,
+  ): Boolean {
+    val credential = authenticationFacade.scopedCredential ?: return false
+    if (orgId == null || !credential.scopes.containsAll(requiredScopes)) return false
+    if (requiredScopes.isEmpty() && credential.scopes.none { it in spec.oauthAnyOfOrgScopes }) return false
+    return credential.coversOrganization(orgId) { projectService.findDto(it)?.organizationOwnerId }
   }
 
   /** Mirrors [FeatureAuthorizationInterceptor.preHandleInternal], reuses [OrganizationFeatureGuard] */

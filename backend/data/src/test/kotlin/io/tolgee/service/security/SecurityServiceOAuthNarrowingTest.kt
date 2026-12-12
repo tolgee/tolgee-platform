@@ -1,14 +1,18 @@
 package io.tolgee.service.security
 
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.oauth2.OAuth2TokenCredentials
+import io.tolgee.service.project.ProjectService
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -33,11 +37,32 @@ class SecurityServiceOAuthNarrowingTest {
       on { authenticatedUserOrGuest } doReturn user
     }
   private val permissionService = mock<PermissionService>()
+  private val projectService = mock<ProjectService>()
 
   private fun service(): SecurityService =
     SecurityService(authenticationFacade, mock(), mock(), mock(), mock()).apply {
       permissionService = this@SecurityServiceOAuthNarrowingTest.permissionService
+      projectService = this@SecurityServiceOAuthNarrowingTest.projectService
     }
+
+  @BeforeEach
+  fun projectsBelongToTheirOrganizations() {
+    projectIn(1L, ORGANIZATION)
+    projectIn(2L, ORGANIZATION)
+    projectIn(3L, OTHER_ORGANIZATION)
+  }
+
+  private fun projectIn(
+    projectId: Long,
+    organizationId: Long,
+  ) {
+    val project =
+      mock<ProjectDto> {
+        on { id } doReturn projectId
+        on { organizationOwnerId } doReturn organizationId
+      }
+    whenever(projectService.findDto(projectId)).thenReturn(project)
+  }
 
   private fun authenticatedWithOAuth(credentials: OAuth2TokenCredentials) {
     stubCredentials(credentials)
@@ -115,5 +140,68 @@ class SecurityServiceOAuthNarrowingTest {
     authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), setOf(2L)))
 
     assertThatCode { service().checkProjectPermission(2L, Scope.KEYS_EDIT, user) }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `an all-projects token bound to an organization is denied any access to another organization's project`() {
+    userHasAccessTo(3L)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.TRANSLATIONS_VIEW), null, ORGANIZATION))
+
+    assertThatThrownBy { service().checkAnyProjectPermission(3L) }.isInstanceOf(PermissionException::class.java)
+  }
+
+  @Test
+  fun `an all-projects token bound to an organization is denied a scope on another organization's project`() {
+    userHasScopeOn(3L, Scope.KEYS_EDIT)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), null, ORGANIZATION))
+
+    assertThatThrownBy { service().checkProjectPermission(3L, Scope.KEYS_EDIT, user) }
+      .isInstanceOf(PermissionException::class.java)
+      .hasFieldOrPropertyWithValue("code", Message.USER_HAS_NO_PROJECT_ACCESS.code)
+  }
+
+  @Test
+  fun `a token naming a project outside its organization does not reach it`() {
+    userHasScopeOn(3L, Scope.KEYS_EDIT)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), setOf(3L), ORGANIZATION))
+
+    assertThatThrownBy { service().checkProjectPermission(3L, Scope.KEYS_EDIT, user) }
+      .isInstanceOf(PermissionException::class.java)
+  }
+
+  @Test
+  fun `a token bound to an organization holds no scopes on another organization's project`() {
+    userHasScopeOn(3L, Scope.KEYS_EDIT)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), null, ORGANIZATION))
+
+    assertThat(service().getCurrentPermittedScopes(3L)).isEmpty()
+  }
+
+  @Test
+  fun `a token bound to an organization reaches that organization's project`() {
+    userHasScopeOn(2L, Scope.KEYS_EDIT)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), null, ORGANIZATION))
+
+    assertThatCode { service().checkAnyProjectPermission(2L) }.doesNotThrowAnyException()
+    assertThatCode { service().checkProjectPermission(2L, Scope.KEYS_EDIT, user) }.doesNotThrowAnyException()
+    assertThat(service().getCurrentPermittedScopes(2L)).contains(Scope.KEYS_EDIT)
+  }
+
+  @Test
+  fun `an all-projects token bound to no organization reaches projects of every organization`() {
+    userHasScopeOn(2L, Scope.KEYS_EDIT)
+    userHasScopeOn(3L, Scope.KEYS_EDIT)
+    authenticatedWithOAuth(OAuth2TokenCredentials(setOf(Scope.KEYS_EDIT), null))
+
+    listOf(2L, 3L).forEach { projectId ->
+      assertThatCode { service().checkAnyProjectPermission(projectId) }.doesNotThrowAnyException()
+      assertThatCode { service().checkProjectPermission(projectId, Scope.KEYS_EDIT, user) }.doesNotThrowAnyException()
+      assertThat(service().getCurrentPermittedScopes(projectId)).contains(Scope.KEYS_EDIT)
+    }
+  }
+
+  companion object {
+    private const val ORGANIZATION = 10L
+    private const val OTHER_ORGANIZATION = 20L
   }
 }

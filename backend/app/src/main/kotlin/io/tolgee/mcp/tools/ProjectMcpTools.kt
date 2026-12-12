@@ -23,7 +23,8 @@ class ProjectMcpTools(
 ) : McpToolsProvider {
   private val listProjectsSpec =
     buildSpec(ProjectsController::getAll, "list_projects").copy(allowsOAuthToken = true)
-  private val createProjectSpec = buildSpec(ProjectsController::createProject, "create_project")
+  private val createProjectSpec =
+    buildSpec(ProjectsController::createProject, "create_project").copy(allowsOAuthToken = true)
   private val getProjectSpec = buildSpec(ProjectsController::get, "get_project")
   private val getLanguageStatsSpec =
     buildSpec(ProjectStatsController::getProjectStats, "get_project_language_statistics")
@@ -48,6 +49,7 @@ class ProjectMcpTools(
         pagedResponse(projects) { p ->
           ListedProject(
             ProjectResult(p.id, p.name, p.slug, p.description),
+            organizationOwnerId = p.organizationOwner.id,
             organizationOwnerName = p.organizationOwner.name,
             organizationOwnerSlug = p.organizationOwner.slug,
             useNamespaces = p.useNamespaces,
@@ -62,7 +64,8 @@ class ProjectMcpTools(
       "Create project",
       McpToolEffect.WRITE,
       "Create a new Tolgee project with its initial languages in an organization the user may create projects in. " +
-        "Needs a personal access token: a project API key or an OAuth token for one project cannot create projects.",
+        "A project API key or an OAuth token for one project cannot create projects. An OAuth token can do this " +
+        "only when it was authorized for all projects and holds the organization-projects.create scope.",
       toolSchema {
         string("name", "Project name", required = true)
         number("organizationId", "ID of the organization to create the project in", required = true)

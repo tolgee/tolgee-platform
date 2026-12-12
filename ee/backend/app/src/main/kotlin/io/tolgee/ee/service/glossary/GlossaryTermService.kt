@@ -50,6 +50,8 @@ class GlossaryTermService(
     return glossaryTermRepository.findByGlossary(glossary)
   }
 
+  fun hasTerms(glossary: Glossary): Boolean = glossaryTermRepository.existsByGlossary(glossary)
+
   fun findAllPaged(
     organizationId: Long,
     glossaryId: Long,
