@@ -62,7 +62,6 @@ class OAuth2CimdFlowTest : AbstractOAuth2FlowTest() {
     otherDocumentBroken = false
     documentRequests.set(0)
     oauth2Properties.cimdMaxClientsPerUser = OAuth2ServerProperties().cimdMaxClientsPerUser
-    oauth2Properties.verifiedClientIds = OAuth2ServerProperties().verifiedClientIds
     currentDateProvider.forcedDate = null
   }
 
@@ -121,20 +120,6 @@ class OAuth2CimdFlowTest : AbstractOAuth2FlowTest() {
       .asString()
       .assert
       .isEqualTo("http://127.0.0.1:$port")
-  }
-
-  @Test
-  fun `the consent screen is told a client the operator vouches for is verified`() {
-    val port = serveDocument { p -> validDocument(clientIdAt(p), p) }
-    val clientId = clientIdAt(port)
-    oauth2Properties.verifiedClientIds = listOf(clientId)
-    val pending = driver.startPendingConsent(jwt(), clientId, redirectAt(port))
-
-    consentInfo(jwt(), pending.state)
-      .get("verified")
-      .asBoolean()
-      .assert
-      .isTrue()
   }
 
   @Test

@@ -20,6 +20,7 @@ class OAuth2ClientRegistryTest {
     OAuth2Client.redirectsToLocalApp("http://127.0.0.1:53211/callback").assert.isTrue()
     OAuth2Client.redirectsToLocalApp("http://localhost:53211/callback").assert.isTrue()
     OAuth2Client.redirectsToLocalApp("http://[::1]:53211/callback").assert.isTrue()
+    OAuth2Client.redirectsToLocalApp("http://LOCALHOST:53211/callback").assert.isTrue()
   }
 
   @Test
@@ -35,6 +36,7 @@ class OAuth2ClientRegistryTest {
     OAuth2Client.redirectHost("https://127.0.0.1.evil.example/callback").assert.isEqualTo("127.0.0.1.evil.example")
     OAuth2Client.redirectHost("http://127.0.0.1:53211/callback").assert.isNull()
     OAuth2Client.redirectHost("http://localhost/callback").assert.isNull()
+    OAuth2Client.redirectHost("http://LOCALHOST/callback").assert.isNull()
     OAuth2Client.redirectHost("not a uri").assert.isNull()
   }
 

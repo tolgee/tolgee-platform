@@ -1,6 +1,7 @@
 package io.tolgee.security.oauth2
 
 import io.tolgee.configuration.tolgee.OAuth2ServerProperties
+import io.tolgee.security.oauth2.cimd.CimdClientCache
 import io.tolgee.security.oauth2.cimd.CimdDocument
 import io.tolgee.security.oauth2.cimd.CimdDocumentFetcher
 import io.tolgee.testing.assert
@@ -14,10 +15,7 @@ import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import tools.jackson.databind.JsonNode
 
-/**
- * What the consent screen is told about a client that redirects to a website. The document fetch is the only thing
- * stubbed: a test cannot serve a document from a non-loopback https host, and everything after the fetch is real.
- */
+/** Only the document fetch is stubbed: a test cannot serve a document from a non-loopback https host. */
 @TestPropertySource(
   properties = [
     "tolgee.oauth2.browser-extension-redirect-uris=${OAuth2Constants.OFFICIAL_CHROME_EXTENSION_REDIRECT_URI}",
@@ -27,6 +25,9 @@ class OAuth2WebClientConsentTest : AbstractOAuth2FlowTest() {
   @MockitoBean
   @Autowired
   private lateinit var documentFetcher: CimdDocumentFetcher
+
+  @Autowired
+  private lateinit var cimdClientCache: CimdClientCache
 
   @AfterEach
   fun resetVerifiedClients() {
@@ -85,6 +86,27 @@ class OAuth2WebClientConsentTest : AbstractOAuth2FlowTest() {
   }
 
   @Test
+  fun `the screen is still told which site gets the code once the app's document can no longer be read`() {
+    val clientId = "https://vanished-agent.example/oauth/client.json"
+    val pending = startPendingConsentFor(clientId)
+    whenever(documentFetcher.fetch(eq(clientId), any())).thenReturn(CimdDocument.Unavailable)
+    cimdClientCache.invalidate(clientId)
+
+    val info = consentInfo(jwt(), pending.state)
+
+    info
+      .get("verified")
+      .asBoolean()
+      .assert
+      .isFalse()
+    info
+      .get("redirectHost")
+      .asString()
+      .assert
+      .isEqualTo("vanished-agent.example")
+  }
+
+  @Test
   fun `the extension's browser-assigned redirect host is not sent to the consent screen`() {
     val pending =
       driver.startPendingConsent(jwt(), CLIENT_ID, OAuth2Constants.OFFICIAL_CHROME_EXTENSION_REDIRECT_URI)
@@ -106,7 +128,9 @@ class OAuth2WebClientConsentTest : AbstractOAuth2FlowTest() {
       .isTrue()
   }
 
-  private fun consentInfoFor(clientId: String): JsonNode {
+  private fun consentInfoFor(clientId: String): JsonNode = consentInfo(jwt(), startPendingConsentFor(clientId).state)
+
+  private fun startPendingConsentFor(clientId: String): OAuth2FlowDriver.PendingConsent {
     val redirect = clientId.substringBefore("/oauth/") + "/callback"
     whenever(documentFetcher.fetch(eq(clientId), any())).thenReturn(
       CimdDocument.Body(
@@ -114,7 +138,6 @@ class OAuth2WebClientConsentTest : AbstractOAuth2FlowTest() {
           """"redirect_uris":["$redirect"]}""",
       ),
     )
-    val pending = driver.startPendingConsent(jwt(), clientId, redirect)
-    return consentInfo(jwt(), pending.state)
+    return driver.startPendingConsent(jwt(), clientId, redirect)
   }
 }

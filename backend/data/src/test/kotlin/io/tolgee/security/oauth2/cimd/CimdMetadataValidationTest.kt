@@ -32,24 +32,15 @@ class CimdMetadataValidationTest {
     result.clientOrigin.assert.isEqualTo("https://app.example.com")
   }
 
-  @ParameterizedTest
-  @ValueSource(
-    strings = [
-      OAuth2Constants.CLAUDE_CODE_CLIENT_ID,
-      OAuth2Constants.CLAUDE_CLIENT_ID,
-      OAuth2Constants.VS_CODE_CLIENT_ID,
-      OAuth2Constants.VS_CODE_INSIDERS_CLIENT_ID,
-      OAuth2Constants.CODEX_CLIENT_ID,
-      OAuth2Constants.ZED_CLIENT_ID,
-      OAuth2Constants.KILO_CLIENT_ID,
-    ],
-  )
-  fun `the common AI agents are verified by default`(agentClientId: String) {
-    val result = fetcher.buildClient(agentClientId, loopbackDocument(agentClientId))
-
-    result!!
-      .client.verified.assert
-      .isTrue()
+  @Test
+  fun `the common AI agents are verified by default`() {
+    OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS.assert.hasSize(7)
+    OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS.forEach { agentClientId ->
+      fetcher
+        .buildClient(agentClientId, loopbackDocument(agentClientId))!!
+        .client.verified.assert
+        .isTrue()
+    }
   }
 
   @ParameterizedTest

@@ -38,13 +38,11 @@ object OAuth2Constants {
   // https://code.visualstudio.com/api/extension-guides/ai/mcp
   const val VS_CODE_CLIENT_ID = "https://vscode.dev/oauth/client-metadata.json"
 
-  // The document itself, the Insiders twin of the one above
   const val VS_CODE_INSIDERS_CLIENT_ID = "https://insiders.vscode.dev/oauth/client-metadata.json"
 
   // https://github.com/openai/codex/blob/main/codex-rs/rmcp-client/src/oauth_client_registration.rs
   const val CODEX_CLIENT_ID = "https://chatgpt.com/oauth/codex/client.json"
 
-  // The document itself, served by zed.dev
   const val ZED_CLIENT_ID = "https://zed.dev/oauth/client-metadata.json"
 
   // https://github.com/Kilo-Org/kilocode/blob/main/packages/opencode/src/kilocode/mcp/client-metadata.ts

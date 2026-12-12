@@ -20,8 +20,7 @@ import {
 } from 'tg.component/security/oauth2/consentProjectChoice';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
-import { ConsentDestinationNotice } from 'tg.component/security/oauth2/ConsentDestinationNotice';
-import { ConsentClientIdentity } from 'tg.component/security/oauth2/ConsentClientIdentity';
+import { ConsentAppNotice } from 'tg.component/security/oauth2/ConsentAppNotice';
 
 const StyledButtons = styled(Box)`
   display: flex;
@@ -142,13 +141,6 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   }
 
   const unverified = info.verified === false;
-  const destination = (
-    <ConsentDestinationNotice
-      unverified={unverified}
-      redirectsToLocalApp={info.redirectsToLocalApp}
-      redirectHost={info.redirectHost}
-    />
-  );
 
   return (
     <DashboardPage hideQuickStart>
@@ -184,20 +176,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
         }
         primaryContent={
           <Box data-cy="oauth2-consent">
-            {unverified ? (
-              <Box data-cy="oauth2-consent-unverified" sx={{ mb: 2 }}>
-                {destination}
-                <ConsentClientIdentity
-                  clientOrigin={info.clientOrigin}
-                  appName={info.appName}
-                />
-              </Box>
-            ) : (
-              <Box sx={{ mb: 2 }}>
-                {destination}
-                <ConsentClientIdentity clientOrigin={info.clientOrigin} />
-              </Box>
-            )}
+            <ConsentAppNotice info={info} unverified={unverified} />
             {isRequestedProjectInaccessible(info) && (
               <Alert
                 severity="warning"

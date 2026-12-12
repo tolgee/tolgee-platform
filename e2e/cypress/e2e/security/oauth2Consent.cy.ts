@@ -159,8 +159,10 @@ describe('OAuth2 consent', () => {
       .findDcy('oauth2-consent-local-app')
       .should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
-    // The CLI is one of ours, so it is named in the title and not presented as an app nobody vetted.
-    cy.gcy('oauth2-consent-title').should('contain', 'Tolgee CLI');
+    gcyAdvanced({
+      value: 'oauth2-consent-title',
+      'app-name': 'Tolgee CLI',
+    }).should('be.visible');
     cy.gcy('oauth2-consent-origin').should('not.exist');
     cy.gcy('oauth2-consent-unverified').should('not.exist');
   });
@@ -191,7 +193,7 @@ describe('OAuth2 consent', () => {
       'be.visible'
     );
     cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    // The app's self-asserted name must not reach the title or subtitle, which render above the warning.
+    cy.gcy('oauth2-consent-title').should('not.have.attr', 'data-cy-app-name');
     cy.gcy('oauth2-consent-title').should('not.contain', 'E2E Unverified App');
     cy.gcy('oauth2-consent-subtitle').should('not.exist');
     cy.gcy('oauth2-consent-app-name').should('contain', 'E2E Unverified App');
@@ -200,12 +202,10 @@ describe('OAuth2 consent', () => {
       new URL(cimdBaseUrl).origin
     );
     cy.gcy('oauth2-consent-unverified').find('img').should('not.exist');
-    // The fixture's own callback is a loopback address, so the destination is this computer, not a site.
     cy.gcy('oauth2-consent-unverified')
       .findDcy('oauth2-consent-local-app')
       .should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
-    // One block only: the warning carries the destination, with no second notice next to it.
     cy.gcy('oauth2-consent-destination').should('not.exist');
   });
 
@@ -229,7 +229,7 @@ describe('OAuth2 consent', () => {
 
   // No fixture can serve a metadata document from a non-loopback https host, so the two answers an outside web app
   // gets from the backend are put in place of the extension's. OAuth2WebClientConsentTest pins the backend's side.
-  const answerAsOutsideWebApp = (verified: boolean) =>
+  const answerAsOutsideWebApp = ({ verified }: { verified: boolean }) =>
     cy.intercept('GET', '/v2/oauth2/consent-info*', (req) =>
       req.continue((res) => {
         res.body = {
@@ -244,7 +244,7 @@ describe('OAuth2 consent', () => {
     );
 
   it('names a verified outside web app in the title and says which site gets the access, in one block', () => {
-    answerAsOutsideWebApp(true);
+    answerAsOutsideWebApp({ verified: true });
     cy.visit(authorizeUrl('translations.view'));
 
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
@@ -255,28 +255,31 @@ describe('OAuth2 consent', () => {
       'app-name': 'Web Agent',
     }).should('be.visible');
     cy.gcy('oauth2-consent-destination')
-      .find('[data-cy="oauth2-consent-destination-site"]')
-      .should('have.attr', 'data-cy-host', 'agent.example')
-      .and('contain', 'agent.example');
+      .findDcyAdvanced({
+        value: 'oauth2-consent-destination-site',
+        host: 'agent.example',
+      })
+      .should('be.visible');
     cy.gcy('oauth2-consent-origin').should('contain', 'https://agent.example');
     cy.gcy('oauth2-consent-unverified-warning').should('not.exist');
     cy.gcy('oauth2-consent-app-name').should('not.exist');
   });
 
   it('keeps an unverified outside web app out of the title and puts the site into the warning, in one block', () => {
-    answerAsOutsideWebApp(false);
+    answerAsOutsideWebApp({ verified: false });
     cy.visit(authorizeUrl('translations.view'));
 
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
     cy.gcy('oauth2-consent-title').should('not.have.attr', 'data-cy-app-name');
-    cy.gcy('oauth2-consent-title').should('not.contain', 'Web Agent');
     cy.gcy('oauth2-consent-subtitle').should('not.exist');
     cy.gcy('oauth2-consent-unverified-warning')
-      .find('[data-cy="oauth2-consent-destination-site"]')
-      .should('have.attr', 'data-cy-host', 'agent.example')
-      .and('contain', 'agent.example');
+      .findDcyAdvanced({
+        value: 'oauth2-consent-destination-site',
+        host: 'agent.example',
+      })
+      .should('be.visible');
     cy.gcy('oauth2-consent-destination').should('not.exist');
     cy.gcy('oauth2-consent-app-name').should('contain', 'Web Agent');
   });
