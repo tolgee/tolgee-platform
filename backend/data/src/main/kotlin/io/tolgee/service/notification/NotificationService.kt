@@ -85,14 +85,30 @@ class NotificationService(
     saveIfInAppEnabled(notification)
   }
 
+  /** [settings] holds the settings of every notified person in the comment's project. */
   @Transactional
-  fun notifyAboutComment(notifications: List<Notification>) {
+  fun notifyAboutComment(
+    notifications: List<Notification>,
+    settings: SettingsSnapshot,
+  ) {
+    fun isOn(
+      notification: Notification,
+      channel: NotificationChannel,
+    ) = settings.isEnabled(notification.user.id, notification.type.group, channel)
+
+    val inApp = notifications.filter { isOn(it, NotificationChannel.IN_APP) }
+    notificationRepository.saveAll(inApp)
+    inApp.forEach { applicationEventPublisher.publishEvent(OnNotificationsChangedForUser(it.user.id, it)) }
+    countForSummary(
+      notifications.filter {
+        it.type == NotificationType.COMMENT_ADDED &&
+          isOn(it, NotificationChannel.EMAIL)
+      },
+    )
     val emailTargets =
       notifications
-        .filter { it.type.group == NotificationTypeGroup.MENTIONS && isEnabled(it, NotificationChannel.EMAIL) }
+        .filter { it.type.group == NotificationTypeGroup.MENTIONS && isOn(it, NotificationChannel.EMAIL) }
         .map { NotificationEmailTarget(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
-    notifications.forEach { saveIfInAppEnabled(it) }
-    countForSummary(notifications.filter { it.type == NotificationType.COMMENT_ADDED })
     if (emailTargets.isEmpty()) return
     batchJobService.startJob(
       request = NotificationEmailRequest(emailTargets),
@@ -104,7 +120,7 @@ class NotificationService(
   private fun countForSummary(comments: List<Notification>) {
     val counted =
       comments.filter {
-        it.user.summaryFrequency != SummaryFrequency.OFF && isEnabled(it, NotificationChannel.EMAIL)
+        it.user.summaryFrequency != SummaryFrequency.OFF
       }
     if (counted.isEmpty()) return
     summaryScheduleService.forgetSlotsPassedWithNothingWaiting(counted.map { it.user.id }, currentDateProvider.date)

@@ -75,6 +75,10 @@ class WorkRecipients(
         permittedLanguages(permission, Scope.TRANSLATIONS_STATE_EDIT, languageIds) {
           permission.checkStateChangePermitted(it)
         },
+      viewLanguageIds =
+        permittedLanguages(permission, Scope.TRANSLATIONS_VIEW, languageIds) {
+          permission.checkViewPermitted(it)
+        },
     )
   }
 
@@ -135,6 +139,7 @@ class WorkRecipient(
   val userId: Long,
   val editLanguageIds: Set<Long>,
   val reviewLanguageIds: Set<Long>,
+  val viewLanguageIds: Set<Long> = editLanguageIds + reviewLanguageIds,
   val notificationLanguageIds: Set<Long> = editLanguageIds,
   val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
   val hasSummary: Boolean = false,
@@ -145,6 +150,7 @@ class WorkRecipient(
       userId = userId,
       editLanguageIds = editLanguageIds,
       reviewLanguageIds = reviewLanguageIds,
+      viewLanguageIds = viewLanguageIds,
       hasSummary = hasSummary,
       notificationLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
       inAppGroups =
@@ -156,6 +162,8 @@ class WorkRecipient(
           .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL) }
           .toSet(),
     )
+
+  fun canView(languageId: Long) = languageId in viewLanguageIds
 
   fun canEdit(languageId: Long) = languageId in editLanguageIds
 
