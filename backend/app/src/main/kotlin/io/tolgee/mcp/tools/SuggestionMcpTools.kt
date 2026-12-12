@@ -90,9 +90,7 @@ class SuggestionMcpTools(
       spec = listKeysSpec,
       output =
         pagedOutputSchema("The keys of this page") {
-          number("keyId", "ID of the key")
-          string("keyName", "Name of the key")
-          string("keyNamespace", "Namespace of the key, null when it has none", nullable = true)
+          keyIdentity()
         },
     ) { request ->
       mcpRequestContext.executeAs(listKeysSpec, request.arguments.getProjectId()) {
@@ -109,7 +107,7 @@ class SuggestionMcpTools(
             mapOf(
               "keyId" to key.keyId,
               "keyName" to key.keyName,
-              "keyNamespace" to key.keyNamespace,
+              "namespace" to key.keyNamespace,
             )
           }
         textResult(objectMapper.writeValueAsString(result))

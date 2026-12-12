@@ -117,7 +117,7 @@ class McpProjectToolsTest : AbstractMcpTest() {
         client,
         "get_project_language_statistics",
         mapOf("projectId" to data.projectId),
-      )
+      )["items"]
     assertThat(json.isArray).isTrue()
     assertThat(json.size()).isGreaterThan(0)
     assertThat(json[0].has("languageTag")).isTrue()
@@ -131,7 +131,7 @@ class McpProjectToolsTest : AbstractMcpTest() {
     val pakData = createTestDataWithPak()
     val pakClient = createMcpClientWithPak(pakData.apiKey.encodedKey!!)
 
-    val json = callToolAndGetJson(pakClient, "get_project_language_statistics")
+    val json = callToolAndGetJson(pakClient, "get_project_language_statistics")["items"]
     assertThat(json.isArray).isTrue()
     assertThat(json.size()).isGreaterThan(0)
     assertThat(json[0].has("languageTag")).isTrue()
@@ -153,7 +153,7 @@ class McpProjectToolsTest : AbstractMcpTest() {
         createMcpClientWithPat(pat!!.token!!),
         "get_project_language_statistics",
         mapOf("projectId" to projectId),
-      )
+      )["items"]
 
     val tags = (0 until json.size()).map { json[it]["languageTag"].asString() }
     assertThat(tags).containsExactlyInAnyOrder("en", "de")

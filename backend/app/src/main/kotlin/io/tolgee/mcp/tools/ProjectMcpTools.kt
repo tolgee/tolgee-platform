@@ -141,6 +141,25 @@ class ProjectMcpTools(
         projectId()
       },
       spec = getLanguageStatsSpec,
+      output =
+        outputSchema {
+          objectArray("items", "One entry per language of the project") {
+            string("languageTag", "Tag of the language", nullable = true)
+            string("languageName", "Name of the language", nullable = true)
+            number("translatedKeys", "Keys translated and not yet reviewed")
+            number("reviewedKeys", "Keys with a reviewed translation")
+            number("untranslatedKeys", "Keys without a translation")
+            number("translatedKeysPercentage", "Share of translatedKeys in all keys, in percent")
+            number("reviewedKeysPercentage", "Share of reviewedKeys in all keys, in percent")
+            number("untranslatedKeysPercentage", "Share of untranslatedKeys in all keys, in percent")
+            number("translatedWords", "Base language words of the translated keys")
+            number("reviewedWords", "Base language words of the reviewed keys")
+            number("untranslatedWords", "Base language words of the untranslated keys")
+            number("translatedWordsPercentage", "Share of translatedWords in all words, in percent")
+            number("reviewedWordsPercentage", "Share of reviewedWords in all words, in percent")
+            number("untranslatedWordsPercentage", "Share of untranslatedWords in all words, in percent")
+          }
+        },
     ) { request ->
       mcpRequestContext.executeAs(getLanguageStatsSpec, request.arguments.getProjectId()) {
         val result =
@@ -163,7 +182,7 @@ class ProjectMcpTools(
               "untranslatedWordsPercentage" to roundToTwoDecimals(stat.untranslatedPercentage),
             )
           }
-        textResult(objectMapper.writeValueAsString(result))
+        textResult(objectMapper.writeValueAsString(mapOf("items" to result)))
       }
     }
 

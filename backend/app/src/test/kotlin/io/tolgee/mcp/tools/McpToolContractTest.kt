@@ -305,7 +305,7 @@ class McpToolContractTest : AbstractMcpTest() {
     listOf(McpConstants.DEVELOPER_ENDPOINT_PATH, McpConstants.LINGUIST_ENDPOINT_PATH).forEach { endpoint ->
       val tools = createMcpClientWithPak(data.apiKey.encodedKey!!, endpoint).listTools().tools()
 
-      tools.filter { it.name() != "get_project_language_statistics" }.forEach {
+      tools.forEach {
         assertThat(it.outputSchema()?.get("type")).describedAs("$endpoint ${it.name()}").isEqualTo("object")
       }
     }
@@ -361,7 +361,7 @@ class McpToolContractTest : AbstractMcpTest() {
       ),
     )
 
-    val english = callToolAndGetJson(client, "get_project_language_statistics")[0]
+    val english = callToolAndGetJson(client, "get_project_language_statistics")["items"][0]
 
     assertThat(english["translatedKeys"].asInt()).isEqualTo(1)
     assertThat(english["untranslatedKeys"].asInt()).isEqualTo(2)
