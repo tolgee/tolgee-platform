@@ -15,7 +15,7 @@ type ConsentInfo = components['schemas']['ConsentInfoModel'];
 export const useConsentChoices = (
   info: ConsentInfo | undefined,
   ready: boolean,
-  defaultOrganization: ConsentOrganization | undefined
+  onlyOrganization: ConsentOrganization | undefined
 ) => {
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [selectedOrganizationScopes, setSelectedOrganizationScopes] = useState<
@@ -34,7 +34,7 @@ export const useConsentChoices = (
     }
     setSelectedScopes(projectScopes);
     setSelectedOrganizationScopes(info.organizationScopes);
-    const initial = initialProjectChoice(info, defaultOrganization);
+    const initial = initialProjectChoice(info, onlyOrganization);
     setProjectChoice(initial.project);
     setOrganizationChoice(initial.organization);
   }, [info, ready]);

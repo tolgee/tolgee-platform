@@ -100,6 +100,8 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const firstOrganization =
     organizationsLoadable.data?._embedded?.organizations?.[0];
   const defaultOrganization = preferredOrganization ?? firstOrganization;
+  const hasOneOrganization =
+    organizationsLoadable.data?.page?.totalElements === 1;
   const organizationsReady =
     !requestsOrganizationScopes || Boolean(organizationsLoadable.data);
 
@@ -116,7 +118,11 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     grantableOrganizationScopes,
     roleHoldsNoRequestedOrganizationScope,
     approvedScopes,
-  } = useConsentChoices(info, organizationsReady, defaultOrganization);
+  } = useConsentChoices(
+    info,
+    organizationsReady,
+    hasOneOrganization ? firstOrganization : undefined
+  );
 
   const submitDecision = (scopes: string[]) => {
     setSubmitting(true);
@@ -173,9 +179,6 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   }
 
   const chosenOrganization = chosenOrganizationOf(organizationChoice);
-  const hasOneOrganization =
-    organizationsLoadable.data?.page?.totalElements === 1;
-
   const organizationNotes = consentOrganizationNotes({
     organizationChoice,
     projectChoice,

@@ -40,7 +40,7 @@ export const initialProjectChoice = (
     requestedProjectId?: number | null;
     organizationScopes: string[];
   },
-  defaultOrganization?: ConsentOrganization
+  onlyOrganization?: ConsentOrganization
 ): { project: ProjectChoice; organization?: OrganizationChoice } => {
   const hint = info.project;
   const project: ProjectChoice = hint
@@ -64,8 +64,8 @@ export const initialProjectChoice = (
   }
   return {
     project: info.requestedProjectId == null ? { kind: 'all' } : NO_CHOICE,
-    organization: defaultOrganization
-      ? { kind: 'one', organization: defaultOrganization }
+    organization: onlyOrganization
+      ? { kind: 'one', organization: onlyOrganization }
       : { kind: 'all' },
   };
 };

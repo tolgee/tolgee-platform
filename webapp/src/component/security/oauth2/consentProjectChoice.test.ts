@@ -56,7 +56,7 @@ describe('initialProjectChoice', () => {
     organizationName: 'Hinted',
     organizationRole: 'MAINTAINER' as const,
   };
-  const preferred = { id: 1, name: 'Acme', currentUserRole: 'OWNER' as const };
+  const only = { id: 1, name: 'Acme', currentUserRole: 'OWNER' as const };
   const organizationScopes = ['organization-glossaries.manage'];
 
   it('preselects a resolved project hint', () => {
@@ -83,7 +83,7 @@ describe('initialProjectChoice', () => {
 
   it('starts on the hinted project in its own organization when organization scopes are requested', () => {
     expect(
-      initialProjectChoice({ project: hint, organizationScopes }, preferred)
+      initialProjectChoice({ project: hint, organizationScopes }, only)
     ).toEqual({
       project: { kind: 'one', project },
       organization: {
@@ -93,26 +93,27 @@ describe('initialProjectChoice', () => {
     });
   });
 
-  it('starts on all projects of the default organization when organization scopes are requested without a hint', () => {
-    expect(initialProjectChoice({ organizationScopes }, preferred)).toEqual({
+  it('starts on all projects of the only organization of a user who has one', () => {
+    expect(initialProjectChoice({ organizationScopes }, only)).toEqual({
       project: { kind: 'all' },
-      organization: { kind: 'one', organization: preferred },
+      organization: { kind: 'one', organization: only },
     });
   });
 
-  it('starts on no project choice in the default organization when organization scopes are requested and the hint did not resolve', () => {
+  it('starts on no project choice in all organizations when organization scopes are requested and the hint did not resolve', () => {
     expect(
-      initialProjectChoice(
-        { project: null, requestedProjectId: 7, organizationScopes },
-        preferred
-      )
+      initialProjectChoice({
+        project: null,
+        requestedProjectId: 7,
+        organizationScopes,
+      })
     ).toEqual({
       project: NO_CHOICE,
-      organization: { kind: 'one', organization: preferred },
+      organization: { kind: 'all' },
     });
   });
 
-  it('starts on all organizations when there is no default organization', () => {
+  it('starts on all projects in all organizations when organization scopes are requested without a hint', () => {
     expect(initialProjectChoice({ organizationScopes })).toEqual({
       project: { kind: 'all' },
       organization: { kind: 'all' },
