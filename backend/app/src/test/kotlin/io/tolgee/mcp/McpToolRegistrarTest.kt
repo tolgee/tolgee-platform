@@ -3,11 +3,11 @@ package io.tolgee.mcp
 import io.modelcontextprotocol.server.McpServer
 import io.modelcontextprotocol.server.McpStatelessSyncServer
 import io.modelcontextprotocol.spec.McpSchema
+import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.exceptions.OutOfCreditsException.Reason
 import io.tolgee.mcp.tools.McpToolEffect
 import io.tolgee.mcp.tools.McpToolRegistrar
-import io.tolgee.mcp.tools.textResult
 import io.tolgee.mcp.tools.toolSchema
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.AuthTokenType
@@ -97,7 +97,7 @@ class McpToolRegistrarTest {
     name: String,
     spec: ToolEndpointSpec,
   ) {
-    addTool(name, name, McpToolEffect.READ_ONLY, name, toolSchema {}, spec) { textResult("ok") }
+    addTool(name, name, McpToolEffect.READ_ONLY, name, toolSchema {}, spec) { Done(true) }
   }
 
   private fun spec(
@@ -109,5 +109,9 @@ class McpToolRegistrarTest {
     allowedTokenType = allowedTokenType,
     isWriteOperation = false,
     requiredOrgScopes = requiredOrgScopes,
+  )
+
+  data class Done(
+    @Schema(description = "Always true") val done: Boolean,
   )
 }

@@ -9,13 +9,11 @@ import io.tolgee.mcp.buildSpec
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class BigMetaMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val bigMetaFacade: BigMetaFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val storeBigMetaSpec = buildSpec(BigMetaController::store, "store_big_meta")
@@ -43,11 +41,6 @@ class BigMetaMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = storeBigMetaSpec,
-      output =
-        outputSchema {
-          boolean("stored", "Always true")
-          number("keyCount", "Number of keys in the stored groups")
-        },
       legacyArguments = ::legacyFlatListAsGroup,
     ) { request ->
       mcpRequestContext.executeAs(storeBigMetaSpec, request.arguments.getProjectId()) {
@@ -59,9 +52,7 @@ class BigMetaMcpTools(
             .map { parseRelatedKeysInOrder(it, branch) }
         executeInNewTransaction(transactionManager) {
           groups.forEach { bigMetaFacade.store(BigMetaDto().apply { relatedKeysInOrder = it }) }
-          textResult(
-            objectMapper.writeValueAsString(mapOf("stored" to true, "keyCount" to groups.sumOf { it.size })),
-          )
+          StoredKeyRelations(stored = true, keyCount = groups.sumOf { it.size })
         }
       }
     }

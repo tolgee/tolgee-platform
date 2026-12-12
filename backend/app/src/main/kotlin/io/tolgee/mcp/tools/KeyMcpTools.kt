@@ -21,7 +21,6 @@ import io.tolgee.util.getSafeNamespace
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class KeyMcpTools(
@@ -29,7 +28,6 @@ class KeyMcpTools(
   private val keyFacade: KeyFacade,
   private val tagsFacade: TagsFacade,
   private val languagesFacade: LanguagesFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val listKeysSpec = buildSpec(KeyController::getAll, "list_keys")
@@ -76,11 +74,6 @@ class KeyMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listKeysSpec,
-      output =
-        pagedOutputSchema("The keys of this page") {
-          keyIdentity()
-          stringArray("tags", "Tags of the key")
-        },
     ) { request ->
       mcpRequestContext.executeAs(listKeysSpec, request.arguments.getProjectId()) {
         val pageNum = request.arguments.getInt("page") ?: 0
@@ -92,16 +85,9 @@ class KeyMcpTools(
             screenshotId = request.arguments.getLong("filterScreenshotId"),
           )
         val tagsByKeyId = tagsFacade.getTagNamesByKeyId(page.content.map { it.id })
-        val result =
-          pagedResponse(page) { key ->
-            mapOf(
-              "keyId" to key.id,
-              "keyName" to key.name,
-              "namespace" to key.namespace,
-              "tags" to tagsByKeyId[key.id].orEmpty(),
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(page) { key ->
+          ListedKey(KeyIdentity(key.id, key.name, key.namespace), tagsByKeyId[key.id].orEmpty())
+        }
       }
     }
 
@@ -125,17 +111,6 @@ class KeyMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = searchKeysSpec,
-      output =
-        pagedOutputSchema("The matching keys of this page, best matches first") {
-          keyIdentity()
-          string("baseTranslation", "Text in the base language, null when not translated", nullable = true)
-          string(
-            "translation",
-            "Text in the language given in languageTag, null without languageTag or when not translated",
-            nullable = true,
-          )
-          stringArray("tags", "Tags of the key")
-        },
     ) { request ->
       mcpRequestContext.executeAs(searchKeysSpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
@@ -150,18 +125,14 @@ class KeyMcpTools(
               tag = request.arguments.getString("filterTag"),
             )
           val tagsByKeyId = tagsFacade.getTagNamesByKeyId(results.content.map { it.id })
-          val result =
-            pagedResponse(results) { r ->
-              mapOf(
-                "keyId" to r.id,
-                "keyName" to r.name,
-                "namespace" to r.namespace,
-                "baseTranslation" to r.baseTranslation,
-                "translation" to r.translation,
-                "tags" to tagsByKeyId[r.id].orEmpty(),
-              )
-            }
-          textResult(objectMapper.writeValueAsString(result))
+          pagedResponse(results) { r ->
+            FoundKey(
+              KeyIdentity(r.id, r.name, r.namespace),
+              r.baseTranslation,
+              r.translation,
+              tagsByKeyId[r.id].orEmpty(),
+            )
+          }
         }
       }
     }
@@ -212,15 +183,6 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = createKeysSpec,
-      output =
-        outputSchema {
-          boolean("created", "Whether any key was created")
-          number("keyCount", "Number of keys created")
-          objectArray("createdKeys", "The keys created") { keyNameAndNamespace() }
-          objectArray("skippedExistingKeys", "Keys that already existed and were left as they are") {
-            keyNameAndNamespace()
-          }
-        },
     ) { request ->
       mcpRequestContext.executeAs(createKeysSpec, request.arguments.getProjectId()) {
         val branch = request.arguments.getString("branch")
@@ -248,16 +210,14 @@ class KeyMcpTools(
         val created =
           keyFacade
             .importKeys(ImportKeysDto(keys, relatedKeysInOrder), branch, checkNamespaceFeature = true)
-            .map { keyRef(it.name, it.namespace?.name) }
-        val result =
-          mapOf(
-            "created" to created.isNotEmpty(),
-            "keyCount" to created.size,
-            "createdKeys" to created,
-            "skippedExistingKeys" to
-              keys.map { keyRef(it.name, getSafeNamespace(it.namespace)) }.distinct() - created.toSet(),
-          )
-        textResult(objectMapper.writeValueAsString(result))
+            .map { KeyRef(it.name, it.namespace?.name) }
+        CreatedKeys(
+          created = created.isNotEmpty(),
+          keyCount = created.size,
+          createdKeys = created,
+          skippedExistingKeys =
+            keys.map { KeyRef(it.name, getSafeNamespace(it.namespace)) }.distinct() - created.toSet(),
+        )
       }
     }
 
@@ -275,51 +235,25 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = getKeySpec,
-      output =
-        outputSchema {
-          keyIdentity()
-          string("description", "Description / developer context of the key", nullable = true)
-          objectArray(
-            "usageContext",
-            "Where the key is used: the UI components showing it and what the text is for in each",
-            nullable = true,
-          ) {
-            string("component", "Name of the UI component (or other place in the app) that shows the text")
-            string("description", "What the text is for in that component")
-          }
-          stringArray("tags", "Tags of the key, sorted")
-          objectField("custom", "Custom metadata stored on the key, a free-form JSON object", nullable = true)
-          boolean("isPlural", "Whether the key is a plural")
-          string("pluralArgName", "Name of the plural argument", nullable = true)
-          number(
-            "maxCharLimit",
-            "Maximum number of characters of a translation, null when not limited",
-            nullable = true,
-          )
-        },
     ) { request ->
       mcpRequestContext.executeAs(getKeySpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
           val key = keyFacade.get(request.arguments)
-          val result =
-            mapOf(
-              "keyId" to key.id,
-              "keyName" to key.name,
-              "namespace" to key.namespace?.name,
-              "description" to key.keyMeta?.description,
-              "usageContext" to key.keyMeta?.usageContext,
-              "tags" to
-                key.keyMeta
-                  ?.tags
-                  ?.map { it.name }
-                  ?.sorted()
-                  .orEmpty(),
-              "custom" to key.keyMeta?.custom,
-              "isPlural" to key.isPlural,
-              "pluralArgName" to key.pluralArgName,
-              "maxCharLimit" to key.maxCharLimit,
-            )
-          textResult(objectMapper.writeValueAsString(result))
+          KeyDetail(
+            key = KeyIdentity(key.id, key.name, key.namespace?.name),
+            description = key.keyMeta?.description,
+            usageContext = key.keyMeta?.usageContext?.map { UsageContextEntry(it.component, it.description) },
+            tags =
+              key.keyMeta
+                ?.tags
+                ?.map { it.name }
+                ?.sorted()
+                .orEmpty(),
+            custom = key.keyMeta?.custom,
+            isPlural = key.isPlural,
+            pluralArgName = key.pluralArgName,
+            maxCharLimit = key.maxCharLimit,
+          )
         }
       }
     }
@@ -354,7 +288,6 @@ class KeyMcpTools(
         number("maxCharLimit", "Optional: maximum number of characters of a translation; 0 removes the limit")
       },
       spec = editKeySpec,
-      output = outputSchema { keyIdentity() },
       legacyArguments = { it.renamed("keyNamespace" to "namespace", "keyBranch" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(editKeySpec, request.arguments.getProjectId()) {
@@ -377,13 +310,7 @@ class KeyMcpTools(
               )
           }
         val updated = keyFacade.complexEdit(keyId, dto)
-        val result =
-          mapOf(
-            "keyId" to updated.id,
-            "keyName" to updated.name,
-            "namespace" to updated.namespace,
-          )
-        textResult(objectMapper.writeValueAsString(result))
+        KeyIdentity(updated.id, updated.name, updated.namespace)
       }
     }
 
@@ -402,15 +329,12 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = setDisabledLanguagesSpec,
-      output =
-        outputSchema {
-          stringArray("disabledLanguages", "Tags of the languages the key is now disabled in")
-        },
     ) { request ->
       mcpRequestContext.executeAs(setDisabledLanguagesSpec, request.arguments.getProjectId()) {
         val key = keyFacade.get(request.arguments)
-        val disabled = keyFacade.setDisabledLanguages(key.id, request.arguments.requireStringList("languageTags"))
-        textResult(objectMapper.writeValueAsString(mapOf("disabledLanguages" to disabled)))
+        DisabledLanguages(
+          keyFacade.setDisabledLanguages(key.id, request.arguments.requireStringList("languageTags")),
+        )
       }
     }
 
@@ -427,11 +351,6 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = restoreKeySpec,
-      output =
-        outputSchema {
-          boolean("restored", "Always true")
-          number("keyId", "ID of the restored key")
-        },
     ) { request ->
       mcpRequestContext.executeAs(restoreKeySpec, request.arguments.getProjectId()) {
         val key =
@@ -440,7 +359,7 @@ class KeyMcpTools(
             request.arguments.getString("namespace"),
             request.arguments.getString("branch"),
           )
-        textResult(objectMapper.writeValueAsString(mapOf("restored" to true, "keyId" to key.id)))
+        RestoredKey(restored = true, keyId = key.id)
       }
     }
 
@@ -458,11 +377,6 @@ class KeyMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = deleteKeysSpec,
-      output =
-        outputSchema {
-          boolean("deleted", "Always true")
-          number("keyCount", "Number of keys moved to the trash")
-        },
     ) { request ->
       mcpRequestContext.executeAs(deleteKeysSpec, request.arguments.getProjectId()) {
         val keyNames = request.arguments.requireStringList("keyNames")
@@ -472,7 +386,7 @@ class KeyMcpTools(
         executeInNewTransaction(transactionManager) {
           val keys = keyFacade.getByNames(keyNames, namespace, branch)
           keyFacade.delete(keys.map { it.id }.toSet())
-          textResult(objectMapper.writeValueAsString(mapOf("deleted" to true, "keyCount" to keys.size)))
+          DeletedKeys(deleted = true, keyCount = keys.size)
         }
       }
     }
@@ -485,11 +399,6 @@ class KeyMcpTools(
     if (!args.containsKey("newNamespace")) return key.namespace?.name
     return getSafeNamespace(args.getString("newNamespace"))
   }
-
-  private fun keyRef(
-    name: String,
-    namespace: String?,
-  ) = mapOf("keyName" to name, "namespace" to namespace)
 
   companion object {
     private const val CUSTOM_DESCRIPTION =

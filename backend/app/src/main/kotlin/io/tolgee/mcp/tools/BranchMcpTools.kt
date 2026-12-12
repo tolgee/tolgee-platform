@@ -11,14 +11,12 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 @ConditionalOnClass(name = ["io.tolgee.ee.service.branching.BranchServiceImpl"])
 class BranchMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val branchesFacade: BranchesFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   companion object {
@@ -51,7 +49,6 @@ class BranchMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listBranchesSpec,
-      output = pagedOutputSchema("The branches of this page") { branchFields() },
     ) { request ->
       mcpRequestContext.executeAs(listBranchesSpec, request.arguments.getProjectId()) {
         val search = request.arguments.getString("search")
@@ -62,16 +59,7 @@ class BranchMcpTools(
             search = search,
             literalSearch = true,
           )
-        val result =
-          pagedResponse(page) { branch ->
-            mapOf(
-              "id" to branch.id,
-              "name" to branch.name,
-              "isDefault" to branch.isDefault,
-              "isProtected" to branch.isProtected,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(page) { BranchResult(it.id, it.name, it.isDefault, it.isProtected) }
       }
     }
 
@@ -87,7 +75,6 @@ class BranchMcpTools(
         number("originBranchId", "ID of the branch to fork from (from list_branches), instead of originBranch")
       },
       spec = createBranchSpec,
-      output = outputSchema { branchFields() },
     ) { request ->
       mcpRequestContext.executeAs(createBranchSpec, request.arguments.getProjectId()) {
         val name = request.arguments.requireString("name")
@@ -95,14 +82,7 @@ class BranchMcpTools(
           request.arguments.getLong("originBranchId")
             ?: branchesFacade.getActiveBranch(request.arguments.requireString("originBranch")).id
         val branch = branchesFacade.createBranch(name, originBranchId)
-        val result =
-          mapOf(
-            "id" to branch.id,
-            "name" to branch.name,
-            "isDefault" to branch.isDefault,
-            "isProtected" to branch.isProtected,
-          )
-        textResult(objectMapper.writeValueAsString(result))
+        BranchResult(branch.id, branch.name, branch.isDefault, branch.isProtected)
       }
     }
 
@@ -117,7 +97,6 @@ class BranchMcpTools(
         string("branch", "Name of the branch to delete", required = true)
       },
       spec = deleteBranchSpec,
-      output = outputSchema { boolean("deleted", "Always true") },
       legacyArguments = { it.renamed("branchName" to "branch") },
     ) { request ->
       mcpRequestContext.executeAs(deleteBranchSpec, request.arguments.getProjectId()) {
@@ -125,7 +104,7 @@ class BranchMcpTools(
         executeInNewTransaction(transactionManager) {
           val branch = branchesFacade.getActiveBranch(branchName)
           branchesFacade.deleteBranch(branch.id)
-          textResult(objectMapper.writeValueAsString(mapOf("deleted" to true)))
+          DeletedBranch(deleted = true)
         }
       }
     }

@@ -1,6 +1,5 @@
 package io.tolgee.mcp.tools
 
-import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.tolgee.api.v2.controllers.LanguagesFacade
 import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.api.v2.controllers.suggestion.SuggestionsFacade
@@ -22,7 +21,6 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 @ConditionalOnClass(name = ["io.tolgee.ee.service.TranslationSuggestionServiceEeImpl"])
@@ -31,7 +29,6 @@ class SuggestionMcpTools(
   private val suggestionsFacade: SuggestionsFacade,
   private val keyFacade: KeyFacade,
   private val languagesFacade: LanguagesFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   companion object {
@@ -88,10 +85,6 @@ class SuggestionMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listKeysSpec,
-      output =
-        pagedOutputSchema("The keys of this page") {
-          keyIdentity()
-        },
     ) { request ->
       mcpRequestContext.executeAs(listKeysSpec, request.arguments.getProjectId()) {
         val tag = request.arguments.requireString("languageTag")
@@ -102,15 +95,7 @@ class SuggestionMcpTools(
             request.arguments.getString("branch"),
             PageRequest.of(pageNum, PAGE_SIZE, Sort.by("keyId")),
           ) ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND, tag)
-        val result =
-          pagedResponse(page) { key ->
-            mapOf(
-              "keyId" to key.keyId,
-              "keyName" to key.keyName,
-              "namespace" to key.keyNamespace,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(page) { KeyIdentity(it.keyId, it.keyName, it.keyNamespace) }
       }
     }
 
@@ -133,7 +118,6 @@ class SuggestionMcpTools(
         number("page", "Optional: page number (0-based, default 0)")
       },
       spec = listSpec,
-      output = pagedOutputSchema("The suggestions of this page") { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(listSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -151,7 +135,7 @@ class SuggestionMcpTools(
               filters,
               PageRequest.of(pageNum, PAGE_SIZE, Sort.by("id")),
             )
-          textResult(objectMapper.writeValueAsString(pagedResponse(page) { suggestionResult(it) }))
+          pagedResponse(page, ::suggestionResult)
         }
       }
     }
@@ -172,7 +156,6 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = createSpec,
-      output = outputSchema { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(createSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -183,7 +166,7 @@ class SuggestionMcpTools(
                 key.id,
                 request.arguments.requireString("translation"),
               )
-            textResult(objectMapper.writeValueAsString(suggestionResult(suggestion)))
+            suggestionResult(suggestion)
           }
         }
       }
@@ -209,11 +192,6 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = acceptSpec,
-      output =
-        outputSchema {
-          objectField("accepted", "The accepted suggestion") { suggestionFields() }
-          numberArray("declined", "IDs of the other suggestions declined by declineOther")
-        },
     ) { request ->
       mcpRequestContext.executeAs(acceptSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -225,11 +203,7 @@ class SuggestionMcpTools(
                 request.arguments.requireLong("suggestionId"),
                 request.arguments.getBoolean("declineOther") ?: false,
               )
-            textResult(
-              objectMapper.writeValueAsString(
-                mapOf("accepted" to suggestionResult(suggestion), "declined" to declined),
-              ),
-            )
+            AcceptedSuggestion(suggestionResult(suggestion), declined)
           }
         }
       }
@@ -250,7 +224,6 @@ class SuggestionMcpTools(
         string("branch", "Optional: branch name")
       },
       spec = declineSpec,
-      output = outputSchema { suggestionFields() },
     ) { request ->
       mcpRequestContext.executeAs(declineSpec, request.arguments.getProjectId()) {
         withKeyAndLanguage(request.arguments) { key, language ->
@@ -261,28 +234,28 @@ class SuggestionMcpTools(
                 key.id,
                 request.arguments.requireLong("suggestionId"),
               )
-            textResult(objectMapper.writeValueAsString(suggestionResult(suggestion)))
+            suggestionResult(suggestion)
           }
         }
       }
     }
   }
 
-  private fun withKeyAndLanguage(
+  private fun <T> withKeyAndLanguage(
     arguments: Map<String, Any?>,
-    block: (Key, LanguageDto) -> CallToolResult,
-  ): CallToolResult {
+    block: (Key, LanguageDto) -> T,
+  ): T {
     val key = keyFacade.get(arguments)
     return block(key, languagesFacade.getByTag(arguments.requireString("languageTag")))
   }
 
   private fun suggestionResult(suggestion: TranslationSuggestion) =
-    mapOf(
-      "id" to suggestion.id,
-      "translation" to suggestion.translation,
-      "state" to suggestion.state.name,
-      "isPlural" to suggestion.isPlural,
-      "author" to suggestion.author?.let { mapOf("id" to it.id, "name" to it.name) },
-      "createdAt" to suggestion.createdAt,
+    SuggestionResult(
+      id = suggestion.id,
+      translation = suggestion.translation,
+      state = suggestion.state,
+      isPlural = suggestion.isPlural,
+      author = suggestion.author?.let { SuggestionAuthor(it.id, it.name) },
+      createdAt = suggestion.createdAt?.time,
     )
 }

@@ -2,9 +2,7 @@ package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.spec.McpSchema.JsonSchema
 
-class SchemaBuilder(
-  private val everyFieldRequired: Boolean = false,
-) {
+class SchemaBuilder {
   val properties = mutableMapOf<String, Map<String, Any?>>()
   val requiredFields = mutableListOf<String>()
 
@@ -13,39 +11,20 @@ class SchemaBuilder(
     description: String,
     required: Boolean = false,
     enum: List<String>? = null,
-    nullable: Boolean = false,
   ) {
-    properties[name] =
-      stringSchema(allowedValues(enum, nullable)) + type("string", nullable) + ("description" to description)
+    properties[name] = stringSchema(enum) + ("description" to description)
     if (required) requiredFields += name
   }
 
-  private fun allowedValues(
-    enum: List<String>?,
-    nullable: Boolean,
-  ): List<String?>? {
-    if (enum == null || !nullable) return enum
-    return enum + null
-  }
-
-  private fun type(
-    jsonType: String,
-    nullable: Boolean,
-  ): Pair<String, Any> {
-    if (nullable) return "type" to listOf(jsonType, "null")
-    return "type" to jsonType
-  }
-
-  private fun stringSchema(enum: List<String?>?): Map<String, Any?> =
+  private fun stringSchema(enum: List<String>?): Map<String, Any?> =
     mapOf("type" to "string", "enum" to enum).filterValues { it != null }
 
   fun number(
     name: String,
     description: String,
     required: Boolean = false,
-    nullable: Boolean = false,
   ) {
-    properties[name] = mapOf(type("number", nullable), "description" to description)
+    properties[name] = mapOf("type" to "number", "description" to description)
     if (required) requiredFields += name
   }
 
@@ -84,11 +63,8 @@ class SchemaBuilder(
     name: String,
     description: String,
     required: Boolean = false,
-    nullable: Boolean = false,
-    fields: (SchemaBuilder.() -> Unit)? = null,
   ) {
-    val schema = fields?.let { SchemaBuilder(everyFieldRequired).apply(it).objectSchema() }.orEmpty()
-    properties[name] = schema + type("object", nullable) + ("description" to description)
+    properties[name] = mapOf("type" to "object", "description" to description)
     if (required) requiredFields += name
   }
 
@@ -125,30 +101,24 @@ class SchemaBuilder(
     name: String,
     description: String,
     required: Boolean = false,
-    nullable: Boolean = false,
     items: SchemaBuilder.() -> Unit,
   ) {
-    properties[name] = objectArraySchema(items) + type("array", nullable) + ("description" to description)
+    properties[name] = objectArraySchema(items) + ("description" to description)
     if (required) requiredFields += name
   }
 
-  private fun objectArraySchema(items: SchemaBuilder.() -> Unit): Map<String, Any?> =
-    mapOf("type" to "array", "items" to SchemaBuilder(everyFieldRequired).apply(items).objectSchema())
-
-  fun objectSchema(): Map<String, Any?> =
-    buildMap {
-      put("type", "object")
-      put("properties", properties)
-      put("additionalProperties", false)
-      val required = requiredFieldNames()
-      if (required.isNotEmpty()) {
-        put("required", required)
+  private fun objectArraySchema(items: SchemaBuilder.() -> Unit): Map<String, Any?> {
+    val nested = SchemaBuilder().apply(items)
+    val itemSchema =
+      buildMap<String, Any?> {
+        put("type", "object")
+        put("properties", nested.properties)
+        put("additionalProperties", false)
+        if (nested.requiredFields.isNotEmpty()) {
+          put("required", nested.requiredFields)
+        }
       }
-    }
-
-  private fun requiredFieldNames(): List<String> {
-    if (everyFieldRequired) return properties.keys.toList()
-    return requiredFields
+    return mapOf("type" to "array", "items" to itemSchema)
   }
 
   fun arrayOfObjectArrays(
@@ -179,22 +149,3 @@ class SchemaBuilder(
 }
 
 fun toolSchema(block: SchemaBuilder.() -> Unit): JsonSchema = SchemaBuilder().apply(block).build()
-
-/**
- * A tool's result: every field is always present, a field that may have no value is nullable.
- * The MCP SDK checks each result against it after the tool has run and answers with an error when they differ,
- * so a field added to a result has to be added here too.
- */
-fun outputSchema(block: SchemaBuilder.() -> Unit): Map<String, Any?> =
-  SchemaBuilder(everyFieldRequired = true).apply(block).objectSchema()
-
-fun pagedOutputSchema(
-  itemsDescription: String,
-  item: SchemaBuilder.() -> Unit,
-): Map<String, Any?> =
-  outputSchema {
-    objectArray("items", itemsDescription, items = item)
-    number("page", "Number of this page, 0-based")
-    number("totalPages", "Number of pages")
-    number("totalItems", "Number of items on all pages")
-  }
