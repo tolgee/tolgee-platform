@@ -33,6 +33,16 @@ class OAuth2ConsentConformanceTest : AbstractOAuth2ConformanceTest() {
   }
 
   @Test
+  fun `the consent screen names no destination site for the clients Tolgee ships`() {
+    listOf(CLIENT_ID to REDIRECT, OTHER_CLIENT_ID to OTHER_REDIRECT).forEach { (clientId, redirect) ->
+      consentInfo(driver.startPendingConsent(jwt(), clientId, redirect).state)
+        .get("redirectHost")
+        .isNull.assert
+        .isTrue()
+    }
+  }
+
+  @Test
   fun `denying consent redirects to the client with access_denied and leaves nothing to approve later`() {
     val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT)
     val redirect = driver.consentRedirect(pending, approvedScopes = emptyList())

@@ -10,5 +10,6 @@ data class ConsentInfoModel(
   val verified: Boolean,
   // The code goes to a port on the user's machine, which no client_id can prove the ownership of.
   val redirectsToLocalApp: Boolean,
+  val redirectHost: String?,
   val clientOrigin: String?,
 )

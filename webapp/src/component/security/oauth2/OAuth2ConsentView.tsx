@@ -20,8 +20,7 @@ import {
 } from 'tg.component/security/oauth2/consentProjectChoice';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
-import { ConsentLocalAppNotice } from 'tg.component/security/oauth2/ConsentLocalAppNotice';
-import { ConsentUnverifiedClient } from 'tg.component/security/oauth2/ConsentUnverifiedClient';
+import { ConsentAppNotice } from 'tg.component/security/oauth2/ConsentAppNotice';
 
 const StyledButtons = styled(Box)`
   display: flex;
@@ -147,31 +146,37 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     <DashboardPage hideQuickStart>
       <CompactView
         windowTitle={t('oauth2_consent_title', 'Authorize application')}
-        title={t('oauth2_consent_heading', 'Allow access')}
-        // An unverified client's name is attacker-chosen, and CompactView renders the subtitle above primaryContent:
-        // putting it here would place it before the warning ConsentUnverifiedClient exists to show first.
+        // An unverified client's name is attacker-chosen, and CompactView renders the title and subtitle above
+        // primaryContent: naming it here would place it before the warning.
+        title={
+          <span
+            data-cy="oauth2-consent-title"
+            data-cy-app-name={unverified ? undefined : info.appName}
+          >
+            {unverified ? (
+              <T keyName="oauth2_consent_heading" defaultValue="Allow access" />
+            ) : (
+              <T
+                keyName="oauth2_consent_heading_app"
+                defaultValue="{appName} wants access"
+                params={{ appName: info.appName }}
+              />
+            )}
+          </span>
+        }
         subtitle={
           unverified ? undefined : (
             <span data-cy="oauth2-consent-subtitle">
               <T
-                keyName="oauth2_consent_subtitle"
-                defaultValue="{appName} wants to access a project. Review what it will be able to do."
-                params={{ appName: info.appName }}
+                keyName="oauth2_consent_review_subtitle"
+                defaultValue="Review what it will be able to do."
               />
             </span>
           )
         }
         primaryContent={
           <Box data-cy="oauth2-consent">
-            {unverified && (
-              <ConsentUnverifiedClient
-                appName={info.appName}
-                clientOrigin={info.clientOrigin}
-              />
-            )}
-            {!unverified && info.redirectsToLocalApp && (
-              <ConsentLocalAppNotice />
-            )}
+            <ConsentAppNotice info={info} unverified={unverified} />
             {isRequestedProjectInaccessible(info) && (
               <Alert
                 severity="warning"

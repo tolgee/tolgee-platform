@@ -20,6 +20,7 @@ class OAuth2ClientRegistryTest {
     OAuth2Client.redirectsToLocalApp("http://127.0.0.1:53211/callback").assert.isTrue()
     OAuth2Client.redirectsToLocalApp("http://localhost:53211/callback").assert.isTrue()
     OAuth2Client.redirectsToLocalApp("http://[::1]:53211/callback").assert.isTrue()
+    OAuth2Client.redirectsToLocalApp("http://LOCALHOST:53211/callback").assert.isTrue()
   }
 
   @Test
@@ -27,6 +28,16 @@ class OAuth2ClientRegistryTest {
     OAuth2Client.redirectsToLocalApp("https://app.example/callback").assert.isFalse()
     OAuth2Client.redirectsToLocalApp("https://127.0.0.1.evil.example/callback").assert.isFalse()
     OAuth2Client.redirectsToLocalApp("not a uri").assert.isFalse()
+  }
+
+  @Test
+  fun `the consent screen names the site a redirect leaves for, and no site for a local one`() {
+    OAuth2Client.redirectHost("https://Claude.AI/api/mcp/auth_callback").assert.isEqualTo("claude.ai")
+    OAuth2Client.redirectHost("https://127.0.0.1.evil.example/callback").assert.isEqualTo("127.0.0.1.evil.example")
+    OAuth2Client.redirectHost("http://127.0.0.1:53211/callback").assert.isNull()
+    OAuth2Client.redirectHost("http://localhost/callback").assert.isNull()
+    OAuth2Client.redirectHost("http://LOCALHOST/callback").assert.isNull()
+    OAuth2Client.redirectHost("not a uri").assert.isNull()
   }
 
   @Test

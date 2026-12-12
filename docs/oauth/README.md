@@ -241,6 +241,24 @@ document describing it. `OAuth2ClientRegistry.find` falls through to this path f
 per pod. Such a client is **unverified**: the consent screen shows its self-asserted name, the `client_id`
 origin, and a warning, so the user can tell it from a client Tolgee vouches for.
 
+The one exception is a client whose exact `client_id` URL is one of the built-in common AI agents
+(`OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS`: Claude Code, Claude, VS Code, Codex, Zed and Kilo) or is listed in
+`tolgee.oauth2.verified-client-ids`, which adds to the built-in agents and cannot remove them. `CimdMetadataFetcher`
+marks it verified, so the consent screen treats it like a pre-registered client: no warning. The match is on
+the whole URL, never the host, because a host can serve documents of other apps. Everything else stays the
+same: the document is fetched from that URL and validated like any other, and a client this server has not
+read yet (`findForExistingGrant`'s bare form) is never verified.
+
+Verified says which app this is, not who started the request: a local program can present a verified loopback
+client's id, and anyone can send a link to a real app's sign-in. So every consent screen, verified or not, asks
+the user to continue only if they started the sign-in themselves, and names where the code goes: "an
+application running on this computer" for a loopback redirect, the redirect host for a metadata-document client
+going to a site. That host is read from the request's own redirect URI, so it is still shown when the document
+can no longer be read. It all sits in a single block: the warning itself for an unverified client, an info
+notice otherwise. A verified client is named in the title ("Claude Code wants access"); an unverified client's
+self-chosen name never is, and stays below the warning. The clients Tolgee ships get no redirect host, since
+the operator configured their redirects: the extension's is an opaque browser-assigned host.
+
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted
 client chose — so it is https-only, follows no redirects, is size- and deadline-capped, and is **DNS-pinned**:
 `UrlSecurity.resolveAndValidateUrl` resolves and vets the host once and the connection is pinned to exactly

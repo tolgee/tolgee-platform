@@ -80,6 +80,18 @@ class OAuth2ServerProperties {
 
   @DocProperty(
     description =
+      "Exact `client_id` URLs of Client ID Metadata Document clients this instance vouches for. The consent " +
+        "screen shows such a client like a pre-registered one, without the warning that Tolgee has not verified " +
+        "the app. The whole URL has to match, character for character: a host alone is not enough, because the " +
+        "same host may serve documents of other apps. The document is still fetched from that URL and validated " +
+        "like any other. Common AI agents are always verified: Claude Code, Claude, Visual Studio Code (stable and " +
+        "Insiders), Codex, Zed and Kilo. List further clients here; they are added to the built-in ones.",
+    defaultValue = "",
+  )
+  var verifiedClientIds: List<String> = listOf()
+
+  @DocProperty(
+    description =
       "How long, in minutes, a recorded client withdrawal stays reversible. Taking the metadata document down " +
         "ends every grant of that client; if the document answers again within this window the mark is lifted, " +
         "which covers a mis-deploy. After it, the retirement is permanent for those grants, so a publisher who " +

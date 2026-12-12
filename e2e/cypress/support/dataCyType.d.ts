@@ -745,6 +745,8 @@ declare namespace DataCy {
         "oauth2-consent-app-name": true;
         "oauth2-consent-deny": true;
         "oauth2-consent-deselect-all": true;
+        "oauth2-consent-destination": true;
+        "oauth2-consent-destination-site": true;
         "oauth2-consent-error": true;
         "oauth2-consent-local-app": true;
         "oauth2-consent-modify": true;
@@ -756,6 +758,7 @@ declare namespace DataCy {
         "oauth2-consent-scope": true;
         "oauth2-consent-scopes": true;
         "oauth2-consent-subtitle": true;
+        "oauth2-consent-title": true;
         "oauth2-consent-unverified": true;
         "oauth2-consent-unverified-warning": true;
         "order-translation-confirmation": true;
