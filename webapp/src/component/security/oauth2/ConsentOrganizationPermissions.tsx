@@ -38,6 +38,15 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
 
   const groups: { label?: string; scopes: HierarchyType[] }[] = [
     {
+      label: t('oauth2_consent_organization_group_projects', 'Projects'),
+      scopes: [
+        {
+          value: PROJECT_CREATION_SCOPE,
+          label: t('oauth2_consent_organization_scope_create', 'Create'),
+        },
+      ],
+    },
+    {
       label: t('oauth2_consent_organization_group_glossaries', 'Glossaries'),
       scopes: [
         {
@@ -50,15 +59,6 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
             'oauth2_consent_organization_scope_manage_terms',
             'Manage terms'
           ),
-        },
-      ],
-    },
-    {
-      label: t('oauth2_consent_organization_group_projects', 'Projects'),
-      scopes: [
-        {
-          value: PROJECT_CREATION_SCOPE,
-          label: t('oauth2_consent_organization_scope_create', 'Create'),
         },
       ],
     },
