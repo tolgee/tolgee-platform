@@ -105,8 +105,6 @@ const keys = await page.evaluate(() => window.__tolgee.getVisibleKeys());
 await page.screenshot({ path: 'screenshot.png', scale: 'css' });
 ```
 
-A key shown several times on the screenshot (e.g. a repeated button) has several entries: keep all the positions.
-
 ### 3. Add Glossary Terms
 
 Skip this step when step 1 found no new terms.
@@ -241,28 +239,22 @@ it for someone who cannot read the code.
 - Do not repeat the key description. The description says what the text is, usage context says where it lives.
 - At most 10 entries. For a key reused across many places, list the most important ones.
 
-### 6. Check the Machine Translations
+### 6. Check the Screenshots for Duplicates
 
-Creating the keys starts auto-translation when the project has it on. Check one new key with
-`get_translations`:
-
-- The other languages have text: done.
-- They are still empty after a few seconds: call `machine_translate` with the new `keyNames` and every language
-  except the base one (`list_languages`) as `targetLanguageTags`. It returns a `jobId`. Poll
-  `get_batch_job_status` about every 10 seconds until the status is `SUCCESS`. `PENDING` and `RUNNING` mean the
-  job is still going. `FAILED` and `CANCELLED` come with an error message.
-
-Do not call `machine_translate` for keys that are already translated: it overwrites the translations.
+Call `get_key_screenshots` for each new key and compare the screenshots by their description, size and
+positions. A key ends up with duplicates when the same screen was attached more than once, e.g. after a repeated
+run or because `create_keys` attaches screenshots also to keys it skipped. Keep one screenshot per screen and
+state, and detach the rest from the key with `remove_key_screenshots`.
 
 ### Changing the UI of existing keys
 
 When a change makes a screenshot or usage context outdated (a redesign, a text moved to another component):
 
 - Usage context: `update_key` with the full new `usageContext` list. It replaces the old list.
-- Screenshot: find the old one with `list_screenshots` or `get_key_screenshots` by its description, remove it
-  with `delete_screenshots`, upload the new image (step 4) and attach it with `add_key_screenshots`. When
-  `keyCount` is higher than the number of keys listed, get all the keys with `list_keys` and
-  `filterScreenshotId` first, so no key loses its screenshot.
+- Screenshot: find the old one with `list_screenshots` or `get_key_screenshots` by its description. Upload the
+  new image (step 4) and attach it with `add_key_screenshots` to every key of the old one, then delete the old
+  one with `delete_screenshots`. When `keyCount` is higher than the number of keys listed, get all the keys with
+  `list_keys` and `filterScreenshotId`, so no key loses its screenshot.
 
 ## Branch Tagging Convention
 
