@@ -254,6 +254,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
               />
             )}
             <ConsentProjectPicker
+              key={chosenOrganization?.id ?? 'all'}
               value={projectChoice}
               onChange={setProjectChoice}
               organizationId={chosenOrganization?.id}
