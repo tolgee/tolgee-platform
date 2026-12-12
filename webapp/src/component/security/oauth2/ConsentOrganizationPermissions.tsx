@@ -81,14 +81,13 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
     })),
     { scopes: ungrouped },
   ];
-  const [glossaries, projects, other] = offeredGroups;
-
-  const structure: HierarchyType[] = [
-    ...(glossaries.scopes.length
-      ? [{ label: glossaries.label, children: glossaries.scopes }]
-      : []),
-    ...[...projects.scopes, ...other.scopes].map(({ value }) => ({ value })),
-  ];
+  const structure: HierarchyType[] = offeredGroups.flatMap(
+    (group): HierarchyType[] => {
+      if (!group.label) return group.scopes.map(({ value }) => ({ value }));
+      if (!group.scopes.length) return [];
+      return [{ label: group.label, children: group.scopes }];
+    }
+  );
 
   return (
     <Box data-cy="oauth2-consent-organization-permissions">
@@ -99,18 +98,26 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
             defaultValue="Organization permissions"
           />
         </StyledSectionTitle>
-        {offeredScopes.length > 0 && (
-          <Link
-            component="button"
-            type="button"
-            data-cy="oauth2-consent-organization-permissions-modify"
-            onClick={() => setEditing(!editing)}
-          >
-            {editing
-              ? t('oauth2_consent_modify_done', 'Done')
-              : t('oauth2_consent_modify', 'Modify')}
-          </Link>
-        )}
+        {offeredScopes.length > 0 &&
+          (editing ? (
+            <Link
+              component="button"
+              type="button"
+              data-cy="oauth2-consent-organization-permissions-deselect-all"
+              onClick={() => onSelectedScopesChange([])}
+            >
+              {t('oauth2_consent_deselect_all', 'Deselect all')}
+            </Link>
+          ) : (
+            <Link
+              component="button"
+              type="button"
+              data-cy="oauth2-consent-organization-permissions-modify"
+              onClick={() => setEditing(true)}
+            >
+              {t('oauth2_consent_modify', 'Modify')}
+            </Link>
+          ))}
       </StyledPermissionsHeader>
 
       {!editing &&

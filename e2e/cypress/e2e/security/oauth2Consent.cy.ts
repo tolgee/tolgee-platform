@@ -544,6 +544,27 @@ describe('OAuth2 consent with organization permissions', () => {
     });
   });
 
+  it('deselects every organization permission like the project permissions do', () => {
+    open();
+
+    cy.gcy('oauth2-consent-organization-permissions-modify').click();
+    cy.gcy('oauth2-consent-organization-permissions-modify').should(
+      'not.exist'
+    );
+    cy.gcy('oauth2-consent-organization-permissions-deselect-all').click();
+    ORGANIZATION_SCOPES.forEach((scope) =>
+      scopeCheckbox(scope as Parameters<typeof scopeCheckbox>[0])
+        .find('input')
+        .should('not.be.checked')
+    );
+
+    approve().then((body) => {
+      ORGANIZATION_SCOPES.forEach((scope) =>
+        expect(body.scopes).not.to.include(scope)
+      );
+    });
+  });
+
   it('explains why a plain member gets no organization permissions and sends none', () => {
     open();
     chooseSingleOrganization();
