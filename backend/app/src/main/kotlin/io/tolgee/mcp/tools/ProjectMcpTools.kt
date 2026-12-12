@@ -111,7 +111,7 @@ class ProjectMcpTools(
         "(translatedKeys, reviewedKeys, untranslatedKeys and the matching ...KeysPercentage) and in words of the " +
         "base language text (...Words and ...WordsPercentage), so a key with a long text weighs more in the " +
         "word numbers. Translated means translated and not yet reviewed; the three states add up to all keys. " +
-        "Percentages are rounded to two decimals.",
+        "Percentages are rounded to two decimals. Returns them in items, one entry per language.",
       toolSchema {
         projectId()
       },
