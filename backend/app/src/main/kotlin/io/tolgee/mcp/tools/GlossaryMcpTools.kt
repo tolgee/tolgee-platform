@@ -26,33 +26,6 @@ class GlossaryMcpTools(
   private val glossaryActivityFacade: GlossaryActivityFacade,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
-  companion object {
-    private const val CONTROLLERS = "io.tolgee.ee.api.v2.controllers.glossary"
-    private const val DTOS = "io.tolgee.ee.data.glossary"
-    private const val MAX_DELETED_TERMS = 100
-    private val long = Long::class.javaPrimitiveType!!
-    private val glossaryController = Class.forName("$CONTROLLERS.GlossaryController")
-    private val termController = Class.forName("$CONTROLLERS.GlossaryTermController")
-    private val translationController = Class.forName("$CONTROLLERS.GlossaryTermTranslationController")
-    private val activityController = Class.forName("$CONTROLLERS.GlossaryActivityController")
-
-    private fun spec(
-      controller: Class<*>,
-      method: String,
-      tool: String,
-      vararg paramTypes: Class<*>,
-    ) = buildSpec(controller, method, tool, *paramTypes).copy(allowsOAuthToken = true)
-
-    private fun readSpec(
-      controller: Class<*>,
-      method: String,
-      tool: String,
-      vararg paramTypes: Class<*>,
-    ) = spec(controller, method, tool, *paramTypes).copy(
-      oauthAnyOfOrgScopes = setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE, Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE),
-    )
-  }
-
   private val listGlossariesSpec =
     readSpec(glossaryController, "getAll", "list_glossaries", long, Pageable::class.java, String::class.java)
   private val getGlossarySpec = readSpec(glossaryController, "get", "get_glossary", long, long)
@@ -480,5 +453,32 @@ class GlossaryMcpTools(
     boolean("flagCaseSensitive", "Matching the term distinguishes uppercase and lowercase")
     boolean("flagAbbreviation", "The term is a shortened form of a word or phrase")
     boolean("flagForbiddenTerm", "The term must not be used in translations")
+  }
+
+  companion object {
+    private const val CONTROLLERS = "io.tolgee.ee.api.v2.controllers.glossary"
+    private const val DTOS = "io.tolgee.ee.data.glossary"
+    private const val MAX_DELETED_TERMS = 100
+    private val long = Long::class.javaPrimitiveType!!
+    private val glossaryController = Class.forName("$CONTROLLERS.GlossaryController")
+    private val termController = Class.forName("$CONTROLLERS.GlossaryTermController")
+    private val translationController = Class.forName("$CONTROLLERS.GlossaryTermTranslationController")
+    private val activityController = Class.forName("$CONTROLLERS.GlossaryActivityController")
+
+    private fun readSpec(
+      controller: Class<*>,
+      method: String,
+      tool: String,
+      vararg paramTypes: Class<*>,
+    ) = spec(controller, method, tool, *paramTypes).copy(
+      oauthAnyOfOrgScopes = setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE, Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE),
+    )
+
+    private fun spec(
+      controller: Class<*>,
+      method: String,
+      tool: String,
+      vararg paramTypes: Class<*>,
+    ) = buildSpec(controller, method, tool, *paramTypes).copy(allowsOAuthToken = true)
   }
 }
