@@ -104,7 +104,7 @@ class SummaryEmailSender(
     recipient: WorkRecipient,
   ): List<String> {
     val tags = languageService.getProjectLanguages(projectId).associate { it.id to it.tag }
-    return recipient.notificationLanguageIds.mapNotNull { tags[it] }
+    return recipient.workLanguageIds.mapNotNull { tags[it] }
   }
 
   private fun loadCounters(userId: Long): List<Counter> =

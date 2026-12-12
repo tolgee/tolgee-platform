@@ -26,7 +26,7 @@ class NotificationProjectSettingsService(
         availableLanguages =
           languageService
             .getProjectLanguages(projectId)
-            .filter { recipient?.canEdit(it.id) == true }
+            .filter { recipient?.canWorkIn(it.id) == true }
             .sortedWith(compareBy({ !it.base }, { it.tag })),
         stored = stored[projectId],
       )
@@ -37,7 +37,7 @@ class NotificationProjectSettingsService(
 class ProjectNotificationSettings(
   val projectId: Long,
   val projectName: String,
-  /** The languages the person can edit, the base language first. */
+  /** The languages the person can edit or review, the base language first. */
   val availableLanguages: List<LanguageDto>,
   val stored: NotificationProjectSetting?,
 )

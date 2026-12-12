@@ -317,6 +317,19 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `project settings of a reviewer list their review-only languages`() {
+    val testData = WorkNotificationsTestData()
+    val rita = testData.addReviewOnlyMember()
+    save(testData.root)
+    loginAsUser(rita.self.username)
+
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableLanguages").isArray.hasSize(1)
+      node("[0].availableLanguages[0].tag").isEqualTo("de")
+    }
+  }
+
+  @Test
   fun `work notification link opens the person's languages`() {
     val testData = WorkNotificationsTestData()
     testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())

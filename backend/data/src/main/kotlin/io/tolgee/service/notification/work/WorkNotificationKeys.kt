@@ -24,47 +24,10 @@ class WorkNotificationKeys(
           userId,
         ).singleOrNull() ?: return emptyList()
     val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
-    return loadItems(notificationId)
-      .filter { recipient.includes(it.audience, it.languageId) }
-      .map { it.keyId }
-      .distinct()
-  }
-
-  fun getSummaryKeyIds(
-    userId: Long,
-    projectId: Long,
-    from: Date,
-    to: Date,
-  ): List<Long> {
-    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
     return jdbcTemplate
-      .query(
+      .queryForList(
         """
-        select i.item_id, i.audience, i.language_id from notification_item i
-        where i.project_id = ? and i.type = 'NEW_KEYS' and i.last_added_at >= ? and i.last_added_at <= ?
-          and i.skipped_summary_user_id is distinct from ?
-        order by i.last_added_at desc
-        """,
-        { rs, _ ->
-          Item(
-            keyId = rs.getLong("item_id"),
-            audience = NotificationAudience.valueOf(rs.getString("audience")),
-            languageId = rs.getLong("language_id"),
-          )
-        },
-        projectId,
-        Timestamp(from.time),
-        Timestamp(to.time),
-        userId,
-      ).filter { recipient.includes(it.audience, it.languageId) }
-      .map { it.keyId }
-      .distinct()
-  }
-
-  private fun loadItems(notificationId: Long): List<Item> =
-    jdbcTemplate.query(
-      """
-      select k.key_id, i.audience, k.language_id
+      select distinct k.key_id
       from notification n
       join notification_item i on i.project_id = n.project_id and i.type = n.type
         and i.last_added_at >= n.started_at
@@ -79,22 +42,50 @@ class WorkNotificationKeys(
           case i.type when 'NEW_KEYS' then i.language_id else coalesce(t.language_id, s.language_id) end
             as language_id
       ) k
-      where n.id = ? and k.key_id is not null and k.language_id is not null
-      order by i.last_added_at desc
+      where n.id = ? and k.key_id is not null and ${includedSql("i.audience", "k.language_id")}
       """,
-      { rs, _ ->
-        Item(
-          keyId = rs.getLong("key_id"),
-          audience = NotificationAudience.valueOf(rs.getString("audience")),
-          languageId = rs.getLong("language_id"),
-        )
-      },
-      notificationId,
-    )
+        Long::class.java,
+        notificationId,
+        *includedArgs(recipient),
+      ).filterNotNull()
+  }
 
-  private class Item(
-    val keyId: Long,
-    val audience: NotificationAudience,
-    val languageId: Long,
-  )
+  fun getSummaryKeyIds(
+    userId: Long,
+    projectId: Long,
+    from: Date,
+    to: Date,
+  ): List<Long> {
+    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
+    return jdbcTemplate
+      .queryForList(
+        """
+      select distinct i.item_id from notification_item i
+      where i.project_id = ? and i.type = 'NEW_KEYS' and i.last_added_at >= ? and i.last_added_at <= ?
+        and i.skipped_summary_user_id is distinct from ?
+        and ${includedSql("i.audience", "i.language_id")}
+      """,
+        Long::class.java,
+        projectId,
+        Timestamp(from.time),
+        Timestamp(to.time),
+        userId,
+        *includedArgs(recipient),
+      ).filterNotNull()
+  }
+
+  /** [WorkRecipient.includes] applied in SQL; the language lists come from the recipient, see [includedArgs]. */
+  private fun includedSql(
+    audience: String,
+    languageId: String,
+  ) = NotificationAudience.entries.joinToString(
+    separator = " or ",
+    prefix = "(($languageId = $KEY_LEVEL_LANGUAGE_ID and ?) or ",
+    postfix = ")",
+  ) { "($audience = '${it.name}' and $languageId = any(?::bigint[]))" }
+
+  private fun includedArgs(recipient: WorkRecipient): Array<Any> {
+    val languageLists: List<Any> = NotificationAudience.entries.map { recipient.languageIdsOf(it).toTypedArray() }
+    return (listOf<Any>(recipient.chosenEditLanguageIds.isNotEmpty()) + languageLists).toTypedArray()
+  }
 }

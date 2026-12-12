@@ -40,7 +40,7 @@ class CommentNotifier(
       participants = participants.toSet(),
       readers =
         members.values
-          .filter { languageId in it.notificationLanguageIds }
+          .filter { languageId in it.workLanguageIds }
           .map { it.userId }
           .toSet(),
     )

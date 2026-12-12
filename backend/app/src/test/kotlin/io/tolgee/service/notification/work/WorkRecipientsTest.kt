@@ -6,7 +6,10 @@ import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.service.notification.NotificationSettingsService
+import io.tolgee.service.notification.ProjectNotificationRule
 import io.tolgee.testing.assert
+import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -20,6 +23,9 @@ class WorkRecipientsTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var userAccountRepository: UserAccountRepository
+
+  @Autowired
+  lateinit var notificationSettingsService: NotificationSettingsService
 
   @BeforeEach
   fun setup() {
@@ -70,11 +76,30 @@ class WorkRecipientsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `review-only language gets no not-reviewed items`() {
+  fun `review-only language gets not-reviewed items and no edit work`() {
     val rita = testData.addReviewOnlyMember()
-    val recipients = load()
+    val recipient = load().single { it.userId == rita.self.id }
 
-    recipients
+    recipient.includes(reviewItem()).assert.isTrue()
+    listOf(newKey(), editItem(testData.german.self.id), acceptItem())
+      .forEach { recipient.includes(it).assert.isFalse() }
+    recipient.workLanguageIds.assert.containsExactly(testData.german.self.id)
+  }
+
+  @Test
+  fun `the project language choice narrows review-only languages`() {
+    val rita = testData.addReviewOnlyMember()
+    testDataService.saveTestData(testData.root)
+    executeInNewTransaction {
+      notificationSettingsService.saveProjectSetting(
+        rita.self,
+        testData.project,
+        ProjectNotificationRule(languageIds = listOf(testData.french.self.id)),
+      )
+    }
+
+    workRecipients
+      .load(testData.project.id)
       .single { it.userId == rita.self.id }
       .includes(reviewItem())
       .assert
@@ -111,7 +136,7 @@ class WorkRecipientsTest : AbstractSpringTest() {
     val jana = recipients.single { it.userId == testData.jana.self.id }
 
     marek.includes(editItem(testData.french.self.id)).assert.isTrue()
-    marek.notificationLanguageIds.assert.containsExactlyInAnyOrder(
+    marek.chosenEditLanguageIds.assert.containsExactlyInAnyOrder(
       testData.englishLanguage.id,
       testData.german.self.id,
       testData.french.self.id,
