@@ -3,8 +3,6 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.model.enums.OrganizationRoleType
 
 /**
- * For driving the OAuth2 consent screen in the browser.
- *
  * The OAuth client itself is not test data — it comes from `tolgee.oauth2.*` configuration.
  */
 class OAuth2ConsentE2eData : BaseTestData(USERNAME, "OAuth2 Consent Project") {

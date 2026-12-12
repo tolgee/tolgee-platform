@@ -222,12 +222,13 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
 
 - **Chosen with the organization.** When a client requests any of them, the consent screen first asks for an
   organization: all organizations (the default) or a single one (the default when the client hints a project: that
-  project's organization; shown as plain text, and always chosen, when the user has only one). The requested organization scopes are pre-selected and shown as chips with a
-  Modify tree, like the project scopes; they are never among a client's required scopes. Only the ones the user's
-  role in the chosen organization holds are offered (`ConsentInfoModel.organizationScopesByRole`); in an
-  organization where the role holds none, the organization stays selectable for project access and no organization
-  scope is sent. "All organizations" allows only all projects, and a single project drops
-  `organization-projects.create`. A client requesting no organization scope gets the screen and the request it got
+  project's organization; shown as plain text, and always chosen, when the user has only one). The requested
+  organization scopes are pre-selected and shown as chips with a Modify tree, like the project scopes; they are never
+  among a client's required scopes. Only the ones the user's role in the chosen organization holds are offered
+  (`ConsentInfoModel.organizationScopesByRole`); in an organization where the role holds none, the organization
+  stays selectable for project access and no organization scope is sent. "All organizations" allows only all
+  projects, and a single project drops `organization-projects.create`; a consent left with no scope after that is
+  refused with `invalid_scope`. A client requesting no organization scope gets the screen and the request it got
   before. A grant issued before they existed holds none.
 - **The grant stores the chosen organization** (`OAuth2Grant.organizationId`, from `organizationId` on
   `POST /v2/oauth2/consent`; a refresh keeps it). Consent is refused when the user cannot see that organization

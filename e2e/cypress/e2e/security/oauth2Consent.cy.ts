@@ -569,7 +569,10 @@ describe('OAuth2 consent with organization permissions', () => {
     open();
     chooseSingleOrganization();
 
-    cy.gcy('oauth2-consent-organization-select').click();
+    cy.gcy('oauth2-consent-organization-select')
+      .find('[tabindex="0"]')
+      .focus()
+      .type('{enter}');
     gcyAdvanced({
       value: 'switch-popover-item',
       name: MEMBER_ORGANIZATION_NAME,
