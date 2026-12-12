@@ -14,14 +14,14 @@ import {
   consentRequest,
 } from 'tg.component/security/oauth2/oauth2ConsentSubmit';
 import {
-  NO_CHOICE,
-  OrganizationChoice,
   PROJECT_CREATION_SCOPE,
-  ProjectChoice,
-  initialProjectChoice,
   isChoiceComplete,
-  offeredOrganizationScopes,
 } from 'tg.component/security/oauth2/consentProjectChoice';
+import { useConsentChoices } from 'tg.component/security/oauth2/useConsentChoices';
+import {
+  consentOrganizationNotes,
+  consentProjectPickerLabels,
+} from 'tg.component/security/oauth2/consentChoiceTexts';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
 import { ConsentOrganizationPicker } from 'tg.component/security/oauth2/ConsentOrganizationPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
@@ -38,13 +38,6 @@ const StyledButtons = styled(Box)`
 const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const { t } = useTranslate();
   const [state, setState] = useState<string>();
-  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
-  const [selectedOrganizationScopes, setSelectedOrganizationScopes] = useState<
-    string[]
-  >([]);
-  const [projectChoice, setProjectChoice] = useState<ProjectChoice>(NO_CHOICE);
-  const [organizationChoice, setOrganizationChoice] =
-    useState<OrganizationChoice>();
   const { preferredOrganization } = usePreferredOrganization();
   const openedRef = useRef(false);
   const [failed, setFailed] = useState(false);
@@ -95,8 +88,6 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   });
   const info = consentLoadable.data;
   const requestsOrganizationScopes = Boolean(info?.organizationScopes.length);
-  const projectScopes =
-    info?.scopes.filter((s) => !info.organizationScopes.includes(s)) ?? [];
 
   const organizationsLoadable = useApiQuery({
     url: '/v2/organizations',
@@ -111,44 +102,20 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const organizationsReady =
     !requestsOrganizationScopes || Boolean(organizationsLoadable.data);
 
-  useEffect(() => {
-    if (!info || !organizationsReady) {
-      return;
-    }
-    setSelectedScopes(projectScopes);
-    setSelectedOrganizationScopes(info.organizationScopes);
-    const initial = initialProjectChoice(info, defaultOrganization);
-    setProjectChoice(initial.project);
-    setOrganizationChoice(initial.organization);
-  }, [info, organizationsReady]);
-
-  const changeOrganization = (choice: OrganizationChoice) => {
-    setOrganizationChoice(choice);
-    if (choice.kind === 'all') {
-      setProjectChoice({ kind: 'all' });
-    } else if (projectChoice.kind === 'one') {
-      setProjectChoice({ kind: 'one', project: null });
-    }
-  };
-
-  const offeredFor = (project: ProjectChoice) =>
-    info && organizationChoice
-      ? offeredOrganizationScopes({
-          requested: info.organizationScopes,
-          scopesByRole: info.organizationScopesByRole,
-          organization: organizationChoice,
-          project,
-        })
-      : [];
-  const grantableOrganizationScopes = offeredFor(projectChoice);
-  const roleHoldsNoRequestedOrganizationScope =
-    offeredFor({ kind: 'all' }).length === 0;
-  const approvedScopes = [
-    ...selectedScopes,
-    ...selectedOrganizationScopes.filter((s) =>
-      grantableOrganizationScopes.includes(s)
-    ),
-  ];
+  const {
+    projectScopes,
+    selectedScopes,
+    setSelectedScopes,
+    selectedOrganizationScopes,
+    setSelectedOrganizationScopes,
+    projectChoice,
+    setProjectChoice,
+    organizationChoice,
+    changeOrganization,
+    grantableOrganizationScopes,
+    roleHoldsNoRequestedOrganizationScope,
+    approvedScopes,
+  } = useConsentChoices(info, organizationsReady, defaultOrganization);
 
   const submitDecision = (scopes: string[]) => {
     setSubmitting(true);
@@ -211,33 +178,15 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const hasOneOrganization =
     organizationsLoadable.data?.page?.totalElements === 1;
 
-  const organizationNotes = [
-    chosenOrganization && roleHoldsNoRequestedOrganizationScope && (
-      <span data-cy="oauth2-consent-organization-permissions-unavailable">
-        <T
-          keyName="oauth2_consent_organization_scopes_unavailable"
-          defaultValue="Not available in {organization}: managing glossaries and creating projects needs the maintainer or owner role."
-          params={{ organization: chosenOrganization.name }}
-        />
-      </span>
+  const organizationNotes = consentOrganizationNotes({
+    chosenOrganization,
+    organizationChoice,
+    projectChoice,
+    roleHoldsNoRequestedOrganizationScope,
+    requestsProjectCreation: info.organizationScopes.includes(
+      PROJECT_CREATION_SCOPE
     ),
-    projectChoice.kind === 'one' &&
-      !roleHoldsNoRequestedOrganizationScope &&
-      info.organizationScopes.includes(PROJECT_CREATION_SCOPE) && (
-        <span data-cy="oauth2-consent-create-projects-off">
-          <T
-            keyName="oauth2_consent_create_projects_off"
-            defaultValue="Create projects is off: it needs access to all projects of the organization."
-          />
-        </span>
-      ),
-    organizationChoice?.kind === 'all' && (
-      <T
-        keyName="oauth2_consent_organization_scopes_hint"
-        defaultValue="Applies in every organization where your role allows it."
-      />
-    ),
-  ].filter(Boolean);
+  });
 
   const unverified = info.verified === false;
 
@@ -308,32 +257,10 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
               value={projectChoice}
               onChange={setProjectChoice}
               organizationId={chosenOrganization?.id}
-              title={
-                organizationChoice && (
-                  <T
-                    keyName="oauth2_consent_projects_title"
-                    defaultValue="Projects"
-                  />
-                )
-              }
-              allProjectsLabel={
-                chosenOrganization &&
-                !hasOneOrganization && (
-                  <T
-                    keyName="oauth2_consent_all_projects_in_organization_option"
-                    defaultValue="All projects in {organization}"
-                    params={{ organization: chosenOrganization.name }}
-                  />
-                )
-              }
-              singleProjectDisabledReason={
-                organizationChoice?.kind === 'all' && (
-                  <T
-                    keyName="oauth2_consent_single_project_needs_organization"
-                    defaultValue="Pick a single organization first"
-                  />
-                )
-              }
+              {...consentProjectPickerLabels(
+                organizationChoice,
+                hasOneOrganization
+              )}
             />
             <ConsentPermissions
               title={
