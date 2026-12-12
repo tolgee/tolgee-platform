@@ -1,7 +1,6 @@
 package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
-import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.tolgee.api.v2.controllers.glossary.GlossaryActivityFacade
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Message
@@ -20,7 +19,6 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 @ConditionalOnClass(name = ["io.tolgee.ee.api.v2.controllers.glossary.GlossaryController"])
@@ -28,7 +26,6 @@ class GlossaryMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val glossaryFacade: GlossaryFacade,
   private val glossaryActivityFacade: GlossaryActivityFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   companion object {
@@ -152,7 +149,7 @@ class GlossaryMcpTools(
       handler =
         inOrganization(listGlossariesSpec) { args ->
           val page = glossaryFacade.getPaged(pageOf(args), args.getString("search"))
-          pagedResponse(page) { it.toMap() }
+          pagedResponse(page) { it.toResult() }
         },
     )
 
@@ -169,11 +166,10 @@ class GlossaryMcpTools(
       handler =
         inOrganization(getGlossarySpec) { args ->
           val glossaryId = args.requireLong("glossaryId")
-          glossaryFacade.get(glossaryId).toMap() +
-            mapOf(
-              "assignedProjects" to
-                glossaryFacade.getAssignedProjects(glossaryId).map { mapOf("id" to it.id, "name" to it.name) },
-            )
+          GlossaryDetail(
+            glossaryFacade.get(glossaryId).toResult(),
+            glossaryFacade.getAssignedProjects(glossaryId).map { GlossaryProject(it.id, it.name) },
+          )
         },
     )
 
@@ -196,7 +192,7 @@ class GlossaryMcpTools(
               args.requireString("name"),
               args.requireString("baseLanguageTag"),
               args.getLongList("assignedProjectIds").orEmpty().toSet(),
-            ).toMap()
+            ).toResult()
         },
     )
 
@@ -224,7 +220,7 @@ class GlossaryMcpTools(
               args.getString("name") ?: current.name,
               args.getString("baseLanguageTag") ?: current.baseLanguageTag,
               args.getLongList("assignedProjectIds")?.toSet(),
-            ).toMap()
+            ).toResult()
         },
     )
 
@@ -242,7 +238,7 @@ class GlossaryMcpTools(
       handler =
         inOrganization(deleteGlossarySpec) { args ->
           glossaryFacade.deleteEmpty(args.requireLong("glossaryId"))
-          mapOf("deleted" to true)
+          DeletedGlossaryData(deleted = true)
         },
     )
 
@@ -268,10 +264,10 @@ class GlossaryMcpTools(
               null,
             )
           pagedResponse(page) { term ->
-            term.toMap() +
-              mapOf(
-                "translations" to term.translations.map { mapOf("languageTag" to it.languageTag, "text" to it.text) },
-              )
+            ListedGlossaryTerm(
+              term.toResult(),
+              term.translations.map { GlossaryTermTranslationResult(it.languageTag, it.text) },
+            )
           }
         },
     )
@@ -301,7 +297,7 @@ class GlossaryMcpTools(
               args.getBoolean("flagAbbreviation") ?: false,
               args.getBoolean("flagForbiddenTerm") ?: false,
             )
-          term.toMap() + mapOf("text" to translation?.text)
+          GlossaryTermWithText(term.toResult(), translation?.text)
         },
     )
 
@@ -333,7 +329,7 @@ class GlossaryMcpTools(
               args.getBoolean("flagAbbreviation"),
               args.getBoolean("flagForbiddenTerm"),
             )
-          term.toMap() + mapOf("text" to translation?.text)
+          GlossaryTermWithText(term.toResult(), translation?.text)
         },
     )
 
@@ -355,7 +351,7 @@ class GlossaryMcpTools(
             throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("termIds"))
           }
           glossaryFacade.deleteTerms(args.requireLong("glossaryId"), termIds)
-          mapOf("deleted" to true)
+          DeletedGlossaryData(deleted = true)
         },
     )
 
@@ -382,7 +378,7 @@ class GlossaryMcpTools(
               languageTag,
               args.requireString("text"),
             )
-          mapOf("languageTag" to languageTag, "text" to translation?.text)
+          GlossaryTermTranslationResult(languageTag, translation?.text)
         },
     )
 
@@ -415,14 +411,7 @@ class GlossaryMcpTools(
               args.getLong("glossaryId"),
             )
           pagedResponse(page) {
-            mapOf(
-              "revisionId" to it.revisionId,
-              "timestamp" to it.timestamp,
-              "type" to it.type,
-              "authorId" to it.authorId,
-              "authorUsername" to it.authorUsername,
-              "counts" to it.counts,
-            )
+            GlossaryActivity(it.revisionId, it.timestamp, it.type.name, it.authorId, it.authorUsername, it.counts)
           }
         },
     )
@@ -455,45 +444,36 @@ class GlossaryMcpTools(
               args.getStringList("entityClasses"),
             )
           pagedResponse(page) {
-            mapOf(
-              "entityClass" to it.entityClass,
-              "entityId" to it.entityId,
-              "exists" to it.exists,
-              "modifications" to it.modifications,
-              "description" to it.description,
-              "relations" to it.describingRelations,
+            GlossaryModifiedEntity(
+              it.entityClass,
+              it.entityId,
+              it.exists,
+              it.modifications,
+              it.description,
+              it.describingRelations,
             )
           }
         },
     )
   }
 
-  private fun inOrganization(
+  private fun <T> inOrganization(
     spec: ToolEndpointSpec,
-    block: (Map<String, Any?>) -> Any?,
-  ): (CallToolRequest) -> CallToolResult =
+    block: (Map<String, Any?>) -> T,
+  ): (CallToolRequest) -> T =
     { request ->
       val args = request.arguments
       mcpRequestContext.executeInOrganization(spec, args.requireLong("organizationId")) {
-        executeInNewTransaction(transactionManager) {
-          textResult(objectMapper.writeValueAsString(block(args)))
-        }
+        executeInNewTransaction(transactionManager) { block(args) }
       }
     }
 
   private fun pageOf(args: Map<String, Any?>) = PageRequest.of(args.getInt("page") ?: 0, 100, Sort.by("id"))
 
-  private fun Glossary.toMap() = mapOf("id" to id, "name" to name, "baseLanguageTag" to baseLanguageTag)
+  private fun Glossary.toResult() = GlossaryResult(id, name, baseLanguageTag)
 
-  private fun GlossaryTerm.toMap() =
-    mapOf(
-      "id" to id,
-      "description" to description,
-      "flagNonTranslatable" to flagNonTranslatable,
-      "flagCaseSensitive" to flagCaseSensitive,
-      "flagAbbreviation" to flagAbbreviation,
-      "flagForbiddenTerm" to flagForbiddenTerm,
-    )
+  private fun GlossaryTerm.toResult() =
+    GlossaryTermResult(id, description, flagNonTranslatable, flagCaseSensitive, flagAbbreviation, flagForbiddenTerm)
 
   private fun SchemaBuilder.glossaryId() = number("glossaryId", "ID of the glossary", required = true)
 

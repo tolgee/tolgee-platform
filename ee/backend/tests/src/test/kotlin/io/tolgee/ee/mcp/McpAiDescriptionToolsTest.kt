@@ -72,9 +72,9 @@ class McpAiDescriptionToolsTest : AbstractMcpTest() {
 
   @Test
   fun `list_language_descriptions returns the languages except the base one`() {
-    val json = callToolAndGetJson(client, "list_language_descriptions", projectArgument())
+    val items = callToolAndGetJson(client, "list_language_descriptions", projectArgument())["items"]
 
-    val byTag = (0 until json.size()).associate { json[it]["languageTag"].asString() to json[it]["description"] }
+    val byTag = (0 until items.size()).associate { items[it]["languageTag"].asString() to items[it]["description"] }
     assertThat(byTag.keys).isEqualTo(setOf("cs", "fr"))
     assertThat(byTag["cs"]!!.asString()).isEqualTo("Czech description")
   }

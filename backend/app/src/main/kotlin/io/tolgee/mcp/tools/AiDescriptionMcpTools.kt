@@ -9,7 +9,6 @@ import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 
 @Component
 @ConditionalOnClass(name = ["io.tolgee.ee.api.v2.controllers.AiPromptCustomizationController"])
@@ -17,7 +16,6 @@ class AiDescriptionMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val aiPromptCustomizationFacade: AiPromptCustomizationFacade,
   private val languagesFacade: LanguagesFacade,
-  private val objectMapper: ObjectMapper,
 ) : McpToolsProvider {
   companion object {
     private val controllerClass =
@@ -55,8 +53,7 @@ class AiDescriptionMcpTools(
       spec = getProjectSpec,
     ) { request ->
       mcpRequestContext.executeAs(getProjectSpec, request.arguments.getProjectId()) {
-        val result = mapOf("description" to aiPromptCustomizationFacade.getProjectDescription())
-        textResult(objectMapper.writeValueAsString(result))
+        ProjectDescription(aiPromptCustomizationFacade.getProjectDescription())
       }
     }
 
@@ -77,8 +74,7 @@ class AiDescriptionMcpTools(
     ) { request ->
       mcpRequestContext.executeAs(setProjectSpec, request.arguments.getProjectId()) {
         val description = request.arguments.getString("description")?.ifEmpty { null }
-        val result = mapOf("description" to aiPromptCustomizationFacade.setProjectDescription(description))
-        textResult(objectMapper.writeValueAsString(result))
+        ProjectDescription(aiPromptCustomizationFacade.setProjectDescription(description))
       }
     }
 
@@ -87,18 +83,18 @@ class AiDescriptionMcpTools(
       "List language descriptions",
       McpToolEffect.READ_ONLY,
       "List the descriptions the AI translator uses to fine tune its results for each language of a Tolgee project. " +
-        "Returns all languages except the base language, without paging.",
+        "Returns them in items, one entry per language except the base language, without paging.",
       toolSchema {
         projectId()
       },
       spec = listLanguagesSpec,
     ) { request ->
       mcpRequestContext.executeAs(listLanguagesSpec, request.arguments.getProjectId()) {
-        val result =
+        LanguageDescriptions(
           aiPromptCustomizationFacade.getLanguageDescriptions().map {
-            mapOf("languageTag" to it.tag, "languageName" to it.name, "description" to it.aiTranslatorPromptDescription)
-          }
-        textResult(objectMapper.writeValueAsString(result))
+            LanguageDescription(it.tag, it.name, it.aiTranslatorPromptDescription)
+          },
+        )
       }
     }
 
@@ -124,8 +120,7 @@ class AiDescriptionMcpTools(
             ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
         val description = request.arguments.getString("description")?.ifEmpty { null }
         val updated = aiPromptCustomizationFacade.setLanguageDescription(language.id, description)
-        val result = mapOf("languageTag" to updated.tag, "description" to updated.aiTranslatorPromptDescription)
-        textResult(objectMapper.writeValueAsString(result))
+        SetLanguageDescription(updated.tag, updated.aiTranslatorPromptDescription)
       }
     }
   }
