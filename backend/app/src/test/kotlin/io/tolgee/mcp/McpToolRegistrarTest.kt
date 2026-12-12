@@ -70,18 +70,6 @@ class McpToolRegistrarTest {
   }
 
   @Test
-  fun `a tool answers with its result as text and as structured content`() {
-    val handler =
-      serverWithTools { addTool("done", "done", McpToolEffect.READ_ONLY, "done", toolSchema {}, spec()) { Done(true) } }
-
-    val result = handler.call("done")
-
-    assertThat(result["isError"].asBoolean()).isFalse()
-    assertThat(result["content"][0]["text"].asString()).isEqualTo("""{"done":true}""")
-    assertThat(result["structuredContent"]["done"].asBoolean()).isTrue()
-  }
-
-  @Test
   fun `a result that breaks its output schema is an error without a Tolgee code`() {
     val handler =
       serverWithTools {

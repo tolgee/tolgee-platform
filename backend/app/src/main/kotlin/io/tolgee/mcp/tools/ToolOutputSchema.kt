@@ -3,6 +3,7 @@ package io.tolgee.mcp.tools
 import com.fasterxml.jackson.annotation.JsonUnwrapped
 import io.swagger.v3.oas.annotations.media.Schema
 import kotlin.reflect.KClass
+import kotlin.reflect.KFunction
 import kotlin.reflect.KProperty1
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
@@ -25,8 +26,9 @@ fun outputSchema(type: KType): Map<String, Any?> {
   )
 }
 
-private fun properties(type: KType): Map<String, Map<String, Any?>> {
-  val resultClass = type.classifier as KClass<*>
+// The SDK checks each result against its schema only after the tool has run, so a result class these checks let
+// through with a JSON that differs from its schema turns a successful write into an error the agent may retry.
+private fun requireJsonFollowsConstructor(resultClass: KClass<*>): KFunction<*> {
   val constructor = resultClass.primaryConstructor
   require(resultClass.isData && constructor != null) { "$resultClass has to be a data class to be a tool result" }
   require(resultClass.memberProperties.size == constructor.parameters.size) {
@@ -41,9 +43,16 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
     resultClass,
     resultClass.annotations +
       resultClass.memberProperties.flatMap { property ->
+        // Kotlin copies a parameter's @JsonUnwrapped to its property; properties() checks it on the parameter
         property.allAnnotations().filterNot { it.isPlainUnwrapped() && property.name in unwrapped }
       },
   )
+  return constructor
+}
+
+private fun properties(type: KType): Map<String, Map<String, Any?>> {
+  val resultClass = type.classifier as KClass<*>
+  val constructor = requireJsonFollowsConstructor(resultClass)
   val typeArguments = resultClass.typeParameters.zip(type.arguments.map { it.type }).toMap()
   val properties =
     constructor.parameters.flatMap { parameter ->
@@ -68,6 +77,18 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
 }
 
 private fun KProperty1<*, *>.allAnnotations() = annotations + getter.annotations + javaField?.annotations.orEmpty()
+
+private fun constantNames(enumClass: KClass<*>): List<String> {
+  requireNoJacksonAnnotations(
+    enumClass,
+    enumClass.annotations +
+      enumClass.java.declaredFields.flatMap { it.annotations.toList() } +
+      enumClass.java.declaredMethods.flatMap { it.annotations.toList() },
+  )
+  val values = enumClass.java.enumConstants.map { it as Enum<*> }
+  require(values.all { it.name == it.toString() }) { "$enumClass is not written to JSON by its constant names" }
+  return values.map { it.name }
+}
 
 private fun requireNoJacksonAnnotations(
   owner: KClass<*>,
@@ -111,17 +132,7 @@ private fun nonNullSchema(type: KType): Map<String, Any?> {
   if (valueClass == Boolean::class) return mapOf("type" to "boolean")
   if (valueClass in INTEGER_CLASSES) return mapOf("type" to "integer")
   if (valueClass.isSubclassOf(Number::class)) return mapOf("type" to "number")
-  if (valueClass.java.isEnum) {
-    val values = valueClass.java.enumConstants.map { it as Enum<*> }
-    requireNoJacksonAnnotations(
-      valueClass,
-      valueClass.annotations +
-        valueClass.java.declaredFields.flatMap { it.annotations.toList() } +
-        valueClass.java.declaredMethods.flatMap { it.annotations.toList() },
-    )
-    require(values.all { it.name == it.toString() }) { "$valueClass is not written to JSON by its constant names" }
-    return mapOf("type" to "string", "enum" to values.map { it.name })
-  }
+  if (valueClass.java.isEnum) return mapOf("type" to "string", "enum" to constantNames(valueClass))
   if (valueClass.isSubclassOf(Collection::class)) {
     return mapOf("type" to "array", "items" to valueSchema(type.arguments.single().type!!))
   }
