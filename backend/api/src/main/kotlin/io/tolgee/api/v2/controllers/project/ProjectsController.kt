@@ -35,6 +35,7 @@ import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.authorization.IsGlobalRoute
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.security.authorization.UseDefaultPermissions
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
@@ -86,6 +87,7 @@ class ProjectsController(
   @RequestActivity(ActivityType.CREATE_PROJECT)
   @IsGlobalRoute
   @AllowApiAccess(tokenType = AuthTokenType.ONLY_PAT)
+  @RateLimited(limit = 10, refillDurationInMs = 60_000)
   @OpenApiOrderExtension(1)
   fun createProject(
     @RequestBody @Valid
