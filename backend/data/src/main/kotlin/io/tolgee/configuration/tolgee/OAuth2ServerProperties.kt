@@ -84,19 +84,11 @@ class OAuth2ServerProperties {
         "screen shows such a client like a pre-registered one, without the warning that Tolgee has not verified " +
         "the app. The whole URL has to match, character for character: a host alone is not enough, because the " +
         "same host may serve documents of other apps. The document is still fetched from that URL and validated " +
-        "like any other. The default lists common AI agents: Claude Code, Claude, Visual Studio Code (stable and " +
-        "Insiders), Codex, Zed and Kilo. Set the property to replace the list, or to an empty value to vouch for no " +
-        "client.",
-    defaultValue =
-      OAuth2Constants.CLAUDE_CODE_CLIENT_ID + ", " +
-        OAuth2Constants.CLAUDE_CLIENT_ID + ", " +
-        OAuth2Constants.VS_CODE_CLIENT_ID + ", " +
-        OAuth2Constants.VS_CODE_INSIDERS_CLIENT_ID + ", " +
-        OAuth2Constants.CODEX_CLIENT_ID + ", " +
-        OAuth2Constants.ZED_CLIENT_ID + ", " +
-        OAuth2Constants.KILO_CLIENT_ID,
+        "like any other. Common AI agents are always verified: Claude Code, Claude, Visual Studio Code (stable and " +
+        "Insiders), Codex, Zed and Kilo. List further clients here; they are added to the built-in ones.",
+    defaultValue = "",
   )
-  var verifiedClientIds: List<String> = OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS
+  var verifiedClientIds: List<String> = listOf()
 
   @DocProperty(
     description =

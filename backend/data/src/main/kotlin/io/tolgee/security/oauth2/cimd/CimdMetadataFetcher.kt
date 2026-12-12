@@ -18,6 +18,7 @@ package io.tolgee.security.oauth2.cimd
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.security.oauth2.OAuth2Client
+import io.tolgee.security.oauth2.OAuth2Constants
 import io.tolgee.security.oauth2.UrlOrigins
 import io.tolgee.security.oauth2.lowercaseHost
 import io.tolgee.security.oauth2.lowercaseScheme
@@ -85,7 +86,9 @@ class CimdMetadataFetcher(
         name = name,
         redirectUris = redirectUris,
         requiredScopes = emptyList(),
-        verified = clientIdUrl in tolgeeProperties.oauth2.verifiedClientIds,
+        verified =
+          clientIdUrl in OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS ||
+            clientIdUrl in tolgeeProperties.oauth2.verifiedClientIds,
         hasMetadataDocument = true,
         metadataHash = consentedTermsHash(clientIdUrl, redirectUris, grantTypes),
       )

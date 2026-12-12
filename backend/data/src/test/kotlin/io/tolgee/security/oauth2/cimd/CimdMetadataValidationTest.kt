@@ -69,7 +69,7 @@ class CimdMetadataValidationTest {
   }
 
   @Test
-  fun `an operator can verify another client and drop the default`() {
+  fun `an operator can verify another client and the common AI agents stay verified`() {
     val properties = TolgeeProperties().apply { oauth2.verifiedClientIds = listOf(clientId) }
     val custom = CimdMetadataFetcher(mock(), properties)
 
@@ -80,7 +80,7 @@ class CimdMetadataValidationTest {
     custom
       .buildClient(OAuth2Constants.CLAUDE_CODE_CLIENT_ID, loopbackDocument(OAuth2Constants.CLAUDE_CODE_CLIENT_ID))!!
       .client.verified.assert
-      .isFalse()
+      .isTrue()
   }
 
   private fun loopbackDocument(id: String) =
