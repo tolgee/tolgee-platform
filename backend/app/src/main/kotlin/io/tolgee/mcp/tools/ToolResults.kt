@@ -114,7 +114,7 @@ data class ProjectSetup(
   @Schema(description = "The languages of the project") val languages: List<ProjectLanguage>,
   @Schema(description = "Whether the project uses namespaces") val useNamespaces: Boolean,
   @Schema(description = "Whether the project uses branching") val useBranching: Boolean,
-  @Schema(description = "Whether translation suggestions are on") val suggestionsMode: SuggestionsMode,
+  @Schema(description = "Whether translation suggestions are ENABLED or DISABLED") val suggestionsMode: SuggestionsMode,
   @Schema(description = "Which translations are protected from direct changes")
   val translationProtection: TranslationProtection,
   @Schema(description = "Optional features the server offers for the project (e.g. BRANCHING)")

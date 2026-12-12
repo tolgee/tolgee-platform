@@ -26,30 +26,6 @@ fun outputSchema(type: KType): Map<String, Any?> {
   )
 }
 
-// The SDK checks each result against its schema only after the tool has run, so a result class these checks let
-// through with a JSON that differs from its schema turns a successful write into an error the agent may retry.
-private fun requireJsonFollowsConstructor(resultClass: KClass<*>): KFunction<*> {
-  val constructor = resultClass.primaryConstructor
-  require(resultClass.isData && constructor != null) { "$resultClass has to be a data class to be a tool result" }
-  require(resultClass.memberProperties.size == constructor.parameters.size) {
-    "$resultClass has a property outside its constructor, which would be returned without being in the schema"
-  }
-  val unwrapped =
-    constructor.parameters
-      .filter { it.hasAnnotation<JsonUnwrapped>() }
-      .map { it.name }
-      .toSet()
-  requireNoJacksonAnnotations(
-    resultClass,
-    resultClass.annotations +
-      resultClass.memberProperties.flatMap { property ->
-        // Kotlin copies a parameter's @JsonUnwrapped to its property; properties() checks it on the parameter
-        property.allAnnotations().filterNot { it.isPlainUnwrapped() && property.name in unwrapped }
-      },
-  )
-  return constructor
-}
-
 private fun properties(type: KType): Map<String, Map<String, Any?>> {
   val resultClass = type.classifier as KClass<*>
   val constructor = requireJsonFollowsConstructor(resultClass)
@@ -76,19 +52,31 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
   return properties.toMap()
 }
 
-private fun KProperty1<*, *>.allAnnotations() = annotations + getter.annotations + javaField?.annotations.orEmpty()
-
-private fun constantNames(enumClass: KClass<*>): List<String> {
+// The SDK checks each result against its schema only after the tool has run, so a result class these checks let
+// through with a JSON that differs from its schema turns a successful write into an error the agent may retry.
+private fun requireJsonFollowsConstructor(resultClass: KClass<*>): KFunction<*> {
+  val constructor = resultClass.primaryConstructor
+  require(resultClass.isData && constructor != null) { "$resultClass has to be a data class to be a tool result" }
+  require(resultClass.memberProperties.size == constructor.parameters.size) {
+    "$resultClass has a property outside its constructor, which would be returned without being in the schema"
+  }
+  val unwrapped =
+    constructor.parameters
+      .filter { it.hasAnnotation<JsonUnwrapped>() }
+      .map { it.name }
+      .toSet()
   requireNoJacksonAnnotations(
-    enumClass,
-    enumClass.annotations +
-      enumClass.java.declaredFields.flatMap { it.annotations.toList() } +
-      enumClass.java.declaredMethods.flatMap { it.annotations.toList() },
+    resultClass,
+    resultClass.annotations +
+      resultClass.memberProperties.flatMap { property ->
+        // Kotlin copies a parameter's @JsonUnwrapped to its property; properties() checks it on the parameter
+        property.allAnnotations().filterNot { it.isPlainUnwrapped() && property.name in unwrapped }
+      },
   )
-  val values = enumClass.java.enumConstants.map { it as Enum<*> }
-  require(values.all { it.name == it.toString() }) { "$enumClass is not written to JSON by its constant names" }
-  return values.map { it.name }
+  return constructor
 }
+
+private fun KProperty1<*, *>.allAnnotations() = annotations + getter.annotations + javaField?.annotations.orEmpty()
 
 private fun requireNoJacksonAnnotations(
   owner: KClass<*>,
@@ -138,4 +126,16 @@ private fun nonNullSchema(type: KType): Map<String, Any?> {
   }
   if (valueClass.isSubclassOf(Map::class)) return mapOf("type" to "object")
   return outputSchema(type)
+}
+
+private fun constantNames(enumClass: KClass<*>): List<String> {
+  requireNoJacksonAnnotations(
+    enumClass,
+    enumClass.annotations +
+      enumClass.java.declaredFields.flatMap { it.annotations.toList() } +
+      enumClass.java.declaredMethods.flatMap { it.annotations.toList() },
+  )
+  val values = enumClass.java.enumConstants.map { it as Enum<*> }
+  require(values.all { it.name == it.toString() }) { "$enumClass is not written to JSON by its constant names" }
+  return values.map { it.name }
 }
