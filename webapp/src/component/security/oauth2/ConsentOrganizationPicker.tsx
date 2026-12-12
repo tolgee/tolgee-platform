@@ -99,6 +99,9 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
                 variant="outlined"
                 value={organization.name}
                 data-cy="oauth2-consent-organization-select"
+                inputProps={{
+                  'data-cy': 'oauth2-consent-organization-select-input',
+                }}
                 minHeight={false}
                 label={t('oauth2_consent_organization_title', 'Organization')}
                 InputProps={{

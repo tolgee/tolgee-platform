@@ -760,6 +760,7 @@ declare namespace DataCy {
         "oauth2-consent-organization-permissions-unavailable": true;
         "oauth2-consent-organization-scope": true;
         "oauth2-consent-organization-select": true;
+        "oauth2-consent-organization-select-input": true;
         "oauth2-consent-origin": true;
         "oauth2-consent-project": true;
         "oauth2-consent-project-all": true;
