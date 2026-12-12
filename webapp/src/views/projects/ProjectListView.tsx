@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { T, useTranslate } from '@tolgee/react';
 
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import { BaseView } from 'tg.component/layout/BaseView';
 import { BaseViewAddButton } from 'tg.component/layout/BaseViewAddButton';
@@ -97,22 +98,30 @@ export const ProjectListView = () => {
           variant={limitedView ? 'public' : 'default'}
           onPageChange={setPage}
           emptyPlaceholder={
-            <EmptyListMessage
-              loading={listPermitted.isFetching}
-              hint={
-                addAllowed ? (
-                  <Button
-                    component={Link}
-                    to={LINKS.PROJECT_ADD.build()}
-                    color="primary"
-                  >
-                    <T keyName="projects_empty_action" />
-                  </Button>
-                ) : undefined
-              }
-            >
-              <T keyName="projects_empty" />
-            </EmptyListMessage>
+            <>
+              {!addAllowed && !search && !listPermitted.isFetching && (
+                <EmptyListPermissionBanner
+                  organizationId={preferredOrganization?.id}
+                  managedBy="organization"
+                />
+              )}
+              <EmptyListMessage
+                loading={listPermitted.isFetching}
+                hint={
+                  addAllowed ? (
+                    <Button
+                      component={Link}
+                      to={LINKS.PROJECT_ADD.build()}
+                      color="primary"
+                    >
+                      <T keyName="projects_empty_action" />
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <T keyName="projects_empty" />
+              </EmptyListMessage>
+            </>
           }
         />
       </BaseView>

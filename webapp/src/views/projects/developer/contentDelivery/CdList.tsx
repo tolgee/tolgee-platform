@@ -8,6 +8,7 @@ import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasL
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -45,9 +46,8 @@ export const CdList = () => {
 
   const listEmpty = listSize === 0;
 
-  const canAdd =
-    (isFeatureEnabled || listEmpty) &&
-    satisfiesPermission('content-delivery.manage');
+  const canManage = satisfiesPermission('content-delivery.manage');
+  const canAdd = (isFeatureEnabled || listEmpty) && canManage;
 
   if (!contentDeliveryConfigured) {
     return <CdNotConfiguredAlert />;
@@ -117,9 +117,24 @@ export const CdList = () => {
           renderItem={(item) => <CdItem data={item} />}
           onPageChange={(val) => setPage(val)}
           emptyPlaceholder={
-            <Box display="flex" justifyContent="center">
-              <T keyName="global_empty_list_message" />
-            </Box>
+            canManage ? (
+              <Box display="flex" justifyContent="center">
+                <T keyName="global_empty_list_message" />
+              </Box>
+            ) : (
+              <>
+                <EmptyListPermissionBanner
+                  organizationId={project.organizationOwner?.id}
+                  managedBy="project"
+                />
+                <Box display="flex" justifyContent="center">
+                  <T
+                    keyName="content_delivery_empty_message"
+                    defaultValue="No content delivery yet."
+                  />
+                </Box>
+              </>
+            )
           }
         />
 

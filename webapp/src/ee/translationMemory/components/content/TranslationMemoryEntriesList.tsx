@@ -17,6 +17,7 @@ import { useSelectionService } from 'tg.service/useSelectionService';
 import { useIsOrganizationOwnerOrMaintainer } from 'tg.globalContext/helpers';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
 import { ScrollArrows } from 'tg.component/entriesList/ScrollArrows';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import {
   Container as ListContainer,
@@ -191,6 +192,12 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
   // The wizard is the empty-state UI for users who can populate the TM. Once any project
   // is assigned, hide the "Sync from projects" card — the user has been there.
   const showEmptyWizard = isEmpty && canManage && !search && !targetLanguageTag;
+  const showPermissionBanner =
+    !canManage &&
+    !isProjectTm &&
+    !targetLanguageTag &&
+    entries.isSuccess &&
+    !entries.isFetching;
 
   return (
     <Box>
@@ -339,12 +346,20 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
                   />
                 </EmptyListMessage>
               ) : (
-                <StyledEmpty>
-                  {t(
-                    'translation_memory_entries_empty',
-                    'No entries in this translation memory yet.'
+                <>
+                  {showPermissionBanner && (
+                    <EmptyListPermissionBanner
+                      organizationId={organizationId}
+                      managedBy="organization"
+                    />
                   )}
-                </StyledEmpty>
+                  <StyledEmpty>
+                    {t(
+                      'translation_memory_entries_empty',
+                      'No entries in this translation memory yet.'
+                    )}
+                  </StyledEmpty>
+                </>
               )
             ) : (
               <ReactList
