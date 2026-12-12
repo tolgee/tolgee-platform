@@ -140,7 +140,8 @@ class WorkRecipient(
   val editLanguageIds: Set<Long>,
   val reviewLanguageIds: Set<Long>,
   val viewLanguageIds: Set<Long> = editLanguageIds + reviewLanguageIds,
-  val notificationLanguageIds: Set<Long> = editLanguageIds,
+  val chosenEditLanguageIds: Set<Long> = editLanguageIds,
+  val chosenReviewLanguageIds: Set<Long> = reviewLanguageIds,
   val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
   val hasSummary: Boolean = false,
   val summaryGroups: Set<NotificationTypeGroup> = emptySet(),
@@ -152,7 +153,8 @@ class WorkRecipient(
       reviewLanguageIds = reviewLanguageIds,
       viewLanguageIds = viewLanguageIds,
       hasSummary = hasSummary,
-      notificationLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
+      chosenEditLanguageIds = settings.notificationLanguageIds(userId, editLanguageIds),
+      chosenReviewLanguageIds = settings.notificationLanguageIds(userId, reviewLanguageIds),
       inAppGroups =
         SettingsSnapshot.WORK_GROUPS
           .filter { settings.isEnabled(userId, it, NotificationChannel.IN_APP) }
@@ -163,13 +165,19 @@ class WorkRecipient(
           .toSet(),
     )
 
+  /** The languages the person gets any work or comments for, after the project's language choice. */
+  val workLanguageIds: Set<Long> get() = chosenEditLanguageIds + chosenReviewLanguageIds
+
   fun canView(languageId: Long) = languageId in viewLanguageIds
 
-  fun canEdit(languageId: Long) = languageId in editLanguageIds
+  fun canWorkIn(languageId: Long) = languageId in editLanguageIds || languageId in reviewLanguageIds
 
-  fun canReview(languageId: Long) = languageId in reviewLanguageIds
-
-  fun canAccept(languageId: Long) = canEdit(languageId) && canReview(languageId)
+  fun languageIdsOf(audience: NotificationAudience): Set<Long> =
+    when (audience) {
+      NotificationAudience.EDIT -> chosenEditLanguageIds
+      NotificationAudience.REVIEW -> chosenReviewLanguageIds
+      NotificationAudience.ACCEPT -> chosenEditLanguageIds.intersect(chosenReviewLanguageIds)
+    }
 
   fun includes(item: ClassifiedItem): Boolean = includes(item.audience, item.languageId)
 
@@ -177,12 +185,7 @@ class WorkRecipient(
     audience: NotificationAudience,
     languageId: Long,
   ): Boolean {
-    if (languageId == KEY_LEVEL_LANGUAGE_ID) return notificationLanguageIds.isNotEmpty()
-    if (languageId !in notificationLanguageIds) return false
-    return when (audience) {
-      NotificationAudience.EDIT -> canEdit(languageId)
-      NotificationAudience.REVIEW -> canReview(languageId)
-      NotificationAudience.ACCEPT -> canAccept(languageId)
-    }
+    if (languageId == KEY_LEVEL_LANGUAGE_ID) return chosenEditLanguageIds.isNotEmpty()
+    return languageId in languageIdsOf(audience)
   }
 }

@@ -32,7 +32,7 @@ class WorkNotificationEnhancer(
               type = source.type,
               projectId = projectId,
               notificationId = source.id,
-              languageTags = recipients[source.user.id]?.notificationLanguageIds?.mapNotNull { tags[it] }.orEmpty(),
+              languageTags = recipients[source.user.id]?.workLanguageIds?.mapNotNull { tags[it] }.orEmpty(),
               reasons = source.reasonCounts?.keys.orEmpty(),
             )
         }

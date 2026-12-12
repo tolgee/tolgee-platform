@@ -18,6 +18,7 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
   private lateinit var testData: WorkNotificationsTestData
   private lateinit var toCheck: Notification
   private lateinit var newKeys: Notification
+  private lateinit var janaToCheck: Notification
   private val started = Date(1_800_000_000_000)
 
   @Autowired
@@ -28,6 +29,7 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
     testData = WorkNotificationsTestData()
     toCheck = addEvaNotification(NotificationType.TRANSLATIONS_TO_CHECK)
     newKeys = addEvaNotification(NotificationType.NEW_KEYS)
+    janaToCheck = testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, started)
     testDataService.saveTestData(testData.root)
     projectSupplier = { testData.project }
 
@@ -131,6 +133,29 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
 
     performProjectAuthGet("translations?${summaryWindow()}&size=10").andAssertThatJson {
       node("page.totalElements").isEqualTo(10_000)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `notification filter leaves out an item for an audience the person is not in`() {
+    addItem("TRANSLATIONS_TO_CHECK", testData.cartPayDe.self.id, "REVIEW", Timestamp(started.time + 60_000), null)
+    userAccount = testData.jana.self
+
+    performProjectAuthGet("translations?filterNotification=${janaToCheck.id}").andAssertThatJson {
+      node("_embedded.keys").isArray.hasSize(2)
+      node("_embedded.keys[0].keyName").isNotEqualTo("cart.pay")
+      node("_embedded.keys[1].keyName").isNotEqualTo("cart.pay")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `summary filter shows no keys to a person without edit languages`() {
+    userAccount = testData.viewer.self
+
+    performProjectAuthGet("translations?${summaryWindow()}").andAssertThatJson {
+      node("_embedded").isAbsent()
     }
   }
 
