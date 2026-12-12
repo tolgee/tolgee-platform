@@ -220,11 +220,25 @@ Besides the project scopes, a client may request three organization scopes (`OAu
 `organization-glossaries.manage`, `organization-glossary-terms.manage` and `organization-projects.create`. Any other
 organization scope is unknown to OAuth and dropped like a misspelled one.
 
-- **Opt-in.** The consent screen lists them in their own group, unchecked, and they are never among a client's
-  required scopes. A grant issued before they existed holds none.
-- **Which organizations a token covers** follows from the project choice on the consent screen, there is no
-  organization picker: a grant for all projects covers every organization, a grant bound to projects covers only
-  the organizations owning those projects.
+- **Chosen with the organization.** When a client requests any of them, the consent screen first asks for an
+  organization: a single one (the user's preferred organization by default, shown as plain text when the user has
+  only one) or all organizations. The requested organization scopes are pre-selected and shown as chips with a
+  Modify tree, like the project scopes; they are never among a client's required scopes. Only the ones the user's
+  role in the chosen organization holds are offered (`ConsentInfoModel.organizationScopesByRole`); in an
+  organization where the role holds none, the organization stays selectable for project access and no organization
+  scope is sent. "All organizations" allows only all projects, and a single project drops
+  `organization-projects.create`. A client requesting no organization scope gets the screen and the request it got
+  before. A grant issued before they existed holds none.
+- **The grant stores the chosen organization** (`OAuth2Grant.organizationId`, from `organizationId` on
+  `POST /v2/oauth2/consent`; a refresh keeps it). Consent is refused when the user cannot see that organization
+  (`user_cannot_view_this_organization`) or the chosen project is not in it (`oauth_project_not_in_organization`).
+  None stored means all organizations, which is also how every grant from before this choice existed behaves.
+- **Which projects and organizations a token covers.** A credential covers a project when the project is in its
+  project set and, if it names an organization, the project belongs to that organization
+  (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
+  checks or lists projects, including "all projects", over REST and MCP alike. Organization tools work only in the
+  stored organization; with none stored, a grant for all projects covers every organization and a grant bound to
+  projects covers only the organizations owning those projects.
 - **A token never exceeds its user.** The organization scopes in effect are the token's scopes intersected with the
   scopes the user's role in that organization gives. A server admin gets no bypass.
 - **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
@@ -237,7 +251,7 @@ Which MCP tool needs which organization scope:
 | `create_glossary`, `update_glossary`, `delete_glossary`, `list_glossary_activity`, `list_glossary_activity_modified_entities` | `organization-glossaries.manage` |
 | `create_glossary_term`, `update_glossary_term`, `delete_glossary_terms`, `set_glossary_term_translation` | `organization-glossary-terms.manage` |
 | `list_glossaries`, `get_glossary`, `list_glossary_terms` | `organization-glossaries.manage` or `organization-glossary-terms.manage` |
-| `create_project` | `organization-projects.create`, on a grant for all projects |
+| `create_project` | `organization-projects.create`, on a grant for all projects of the target organization or of all organizations |
 
 - **Reading glossaries needs a glossary scope on the token.** The REST twins of the read tools require no scope,
   only that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one
@@ -250,7 +264,8 @@ Which MCP tool needs which organization scope:
   to every OAuth token and not offered to OAuth clients.
 - **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
   would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
-  `oauth_access_not_allowed`. The user's own role must also hold `organization-projects.create` in the target
+  `oauth_access_not_allowed`, and so it does when the grant stores an organization other than the target one. The
+  created project is then inside the grant, usable with its project scopes. The user's own role must also hold `organization-projects.create` in the target
   organization (owner or maintainer): the server admin bypass that REST and a PAT get does not apply to a token.
 
 ### Registered clients: how an app becomes "known"
