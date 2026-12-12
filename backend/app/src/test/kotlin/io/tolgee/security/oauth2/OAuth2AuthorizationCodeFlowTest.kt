@@ -1,5 +1,7 @@
 package io.tolgee.security.oauth2
 
+import io.tolgee.constants.Message
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.repository.oauth2.OAuth2SupersededRefreshTokenRepository
@@ -406,5 +408,114 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
       .andReturn()
       .response.status.assert
       .isEqualTo(403)
+  }
+
+  @Test
+  fun `an organization chosen on the consent screen is bound to the grant`() {
+    val grant = stored(accessTokenFor(projectId = null, organizationId = ownOrganizationId))
+
+    grant.organizationId.assert.isEqualTo(ownOrganizationId)
+    grant.boundProjectIds().assert.isNull()
+  }
+
+  @Test
+  fun `a project chosen inside the chosen organization binds both`() {
+    val grant = stored(accessTokenFor(projectId = testData.project.id, organizationId = ownOrganizationId))
+
+    grant.organizationId.assert.isEqualTo(ownOrganizationId)
+    grant.boundProjectIds().assert.containsExactly(testData.project.id)
+  }
+
+  @Test
+  fun `a consent naming no organization binds the grant to none`() {
+    stored(accessToken(projectId = null)).organizationId.assert.isNull()
+    stored(accessToken(projectId = testData.project.id)).organizationId.assert.isNull()
+  }
+
+  @Test
+  fun `consent refuses an organization the user cannot see and binds nothing`() {
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT)
+
+    listOf(testData.hiddenOrganization.id, INACCESSIBLE_ORGANIZATION_ID).forEach { organizationId ->
+      val response = driver.submitConsent(pending, organizationId = organizationId).andReturn().response
+      response.status.assert.isEqualTo(403)
+      response.contentAsString.assert.contains(Message.USER_CANNOT_VIEW_THIS_ORGANIZATION.code)
+    }
+    assertNothingBound()
+  }
+
+  @Test
+  fun `consent refuses a project outside the chosen organization and binds nothing`() {
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT)
+
+    val response =
+      driver
+        .submitConsent(pending, projectId = publicProjectId, organizationId = ownOrganizationId)
+        .andReturn()
+        .response
+
+    response.status.assert.isEqualTo(400)
+    response.contentAsString.assert.contains(Message.OAUTH_PROJECT_NOT_IN_ORGANIZATION.code)
+    assertNothingBound()
+  }
+
+  @Test
+  fun `a refresh keeps the organization the consent bound`() {
+    val otherOrganizationId = testData.publicProject.organizationOwner.id
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT)
+    val first = tokenFrom(pending, projectId = null, organizationId = otherOrganizationId)
+    apiRequest(first.get("access_token").asString()).andIsForbidden
+
+    val refreshed = json(driver.refresh(first.get("refresh_token").asString(), CLIENT_ID))
+
+    val accessToken = refreshed.get("access_token").asString()
+    stored(accessToken).organizationId.assert.isEqualTo(otherOrganizationId)
+    apiRequest(accessToken).andIsForbidden
+  }
+
+  @Test
+  fun `consent-info says which requested organization scopes each organization role holds`() {
+    val jwt = jwt()
+    val scope = "keys.view organization-glossaries.manage organization-projects.create"
+    val info = consentInfo(jwt, driver.startPendingConsent(jwt, CLIENT_ID, REDIRECT, scope = scope).state)
+
+    val byRole = info.get("organizationScopesByRole")
+    val both = """["organization-glossaries.manage","organization-projects.create"]"""
+    byRole
+      .get("MEMBER")
+      .toString()
+      .assert
+      .isEqualTo("[]")
+    byRole
+      .get("MAINTAINER")
+      .toString()
+      .assert
+      .isEqualTo(both)
+    byRole
+      .get("OWNER")
+      .toString()
+      .assert
+      .isEqualTo(both)
+  }
+
+  private val ownOrganizationId get() = testData.project.organizationOwner.id
+
+  private fun accessTokenFor(
+    projectId: Long?,
+    organizationId: Long,
+  ): String {
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT)
+    return tokenFrom(pending, projectId = projectId, organizationId = organizationId).get("access_token").asString()
+  }
+
+  private fun assertNothingBound() {
+    val grant = repository.findAll().single { it.userAccount.id == testData.user.id }
+    grant.projectSelection.assert.isNull()
+    grant.organizationId.assert.isNull()
+    grant.codeHash.assert.isNull()
+  }
+
+  companion object {
+    private const val INACCESSIBLE_ORGANIZATION_ID = 9_999_999L
   }
 }

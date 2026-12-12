@@ -2784,6 +2784,7 @@ export interface components {
       appName: string;
       clientOrigin?: string;
       organizationScopes: string[];
+      organizationScopesByRole: { [key: string]: string[] };
       project?: components["schemas"]["OAuth2ProjectModel"];
       redirectHost?: string;
       redirectsToLocalApp: boolean;
@@ -3612,6 +3613,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"
@@ -5229,6 +5231,11 @@ export interface components {
       redirectUrl?: string;
     };
     OAuth2ConsentRequest: {
+      /**
+       * Format: int64
+       * @description The only organization the token reaches. Null binds it to every organization of the user.
+       */
+      organizationId?: number;
       /**
        * Format: int64
        * @description Required when projectScope is SINGLE_PROJECT
@@ -7910,6 +7917,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"

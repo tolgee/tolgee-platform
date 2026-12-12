@@ -14,6 +14,7 @@ import io.tolgee.hateoas.oauth2.ConsentInfoModel
 import io.tolgee.hateoas.oauth2.OAuth2AuthorizeResultModel
 import io.tolgee.hateoas.oauth2.OAuth2ProjectModel
 import io.tolgee.hateoas.oauth2.OAuth2RedirectModel
+import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.RequiresSuperAuthentication
@@ -25,6 +26,7 @@ import io.tolgee.security.oauth2.OAuth2IssuerResolver
 import io.tolgee.security.oauth2.OAuth2Redirects
 import io.tolgee.security.oauth2.OAuth2Scopes
 import io.tolgee.security.ratelimit.RateLimited
+import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.nullIfBlank
@@ -52,6 +54,7 @@ class OAuth2FlowController(
   private val oauth2ClientRegistry: OAuth2ClientRegistry,
   private val oauth2AuthorizationService: OAuth2AuthorizationService,
   private val projectService: ProjectService,
+  private val organizationRoleService: OrganizationRoleService,
   private val securityService: SecurityService,
   private val oauth2IssuerResolver: OAuth2IssuerResolver,
 ) : IController {
@@ -118,6 +121,10 @@ class OAuth2FlowController(
       scopes = scopes,
       requiredScopes = client.requiredScopes.map { it.value }.filter { it in scopes && it !in organizationScopes },
       organizationScopes = organizationScopes,
+      organizationScopesByRole =
+        OrganizationRoleType.entries.associateWith { role ->
+          organizationScopes.filter { OAuth2Scopes.find(it) in role.availableScopes }
+        },
       project = requestedProjectId?.let { hintedProject(it) },
       requestedProjectId = requestedProjectId,
       verified = client.verified,
@@ -166,7 +173,27 @@ class OAuth2FlowController(
   ): OAuth2AuthorizationService.ResolvedConsent {
     if (approved.isEmpty()) return oauth2AuthorizationService.denyConsent(request.state, userId)
     val projectIds = requireAccessibleSelection(requireProjectSelection(request))
-    return oauth2AuthorizationService.approveConsent(request.state, userId, approved, projectIds, null)
+    request.organizationId?.let { requireOrganizationSelection(it, projectIds, userId) }
+    return oauth2AuthorizationService.approveConsent(
+      request.state,
+      userId,
+      approved,
+      projectIds,
+      request.organizationId,
+    )
+  }
+
+  private fun requireOrganizationSelection(
+    organizationId: Long,
+    projectIds: List<Long>?,
+    userId: Long,
+  ) {
+    if (!organizationRoleService.canUserViewStrictOrPublic(userId, organizationId)) {
+      throw PermissionException(Message.USER_CANNOT_VIEW_THIS_ORGANIZATION)
+    }
+    if (projectIds.orEmpty().any { projectService.findDto(it)?.organizationOwnerId != organizationId }) {
+      throw BadRequestException(Message.OAUTH_PROJECT_NOT_IN_ORGANIZATION)
+    }
   }
 
   private fun requireProjectSelection(request: OAuth2ConsentRequest): Long? {

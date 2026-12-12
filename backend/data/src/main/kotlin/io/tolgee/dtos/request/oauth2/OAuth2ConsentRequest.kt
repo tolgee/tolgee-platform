@@ -18,6 +18,8 @@ data class OAuth2ConsentRequest(
   val projectScope: ProjectScope? = null,
   @Schema(description = "Required when projectScope is SINGLE_PROJECT")
   val projectId: Long? = null,
+  @Schema(description = "The only organization the token reaches. Null binds it to every organization of the user.")
+  val organizationId: Long? = null,
 ) {
   enum class ProjectScope {
     SINGLE_PROJECT,
