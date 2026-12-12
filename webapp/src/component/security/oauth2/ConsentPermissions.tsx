@@ -20,18 +20,18 @@ import {
 } from 'tg.component/security/oauth2/consentScopeGroups';
 import { clampApprovedScopes } from 'tg.component/security/oauth2/consentScopeSelection';
 
-const StyledPermissionsHeader = styled(Box)`
+export const StyledPermissionsHeader = styled(Box)`
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   margin-top: ${({ theme }) => theme.spacing(2)};
 `;
 
-const StyledSectionTitle = styled('div')`
+export const StyledSectionTitle = styled('div')`
   font-weight: 600;
 `;
 
-const StyledGroup = styled('div')`
+export const StyledGroup = styled('div')`
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -39,12 +39,13 @@ const StyledGroup = styled('div')`
   margin-top: ${({ theme }) => theme.spacing(1)};
 `;
 
-const StyledGroupLabel = styled('div')`
+export const StyledGroupLabel = styled('div')`
   color: ${({ theme }) => theme.palette.text.secondary};
   margin-right: ${({ theme }) => theme.spacing(0.5)};
 `;
 
 type Props = {
+  title?: React.ReactNode;
   requestedScopes: string[];
   requiredScopes: string[];
   selectedScopes: string[];
@@ -52,6 +53,7 @@ type Props = {
 };
 
 export const ConsentPermissions: React.FC<Props> = ({
+  title,
   requestedScopes,
   requiredScopes,
   selectedScopes,
@@ -90,10 +92,12 @@ export const ConsentPermissions: React.FC<Props> = ({
     <>
       <StyledPermissionsHeader>
         <StyledSectionTitle>
-          <T
-            keyName="oauth2_consent_permissions_title"
-            defaultValue="Permissions"
-          />
+          {title ?? (
+            <T
+              keyName="oauth2_consent_permissions_title"
+              defaultValue="Permissions"
+            />
+          )}
         </StyledSectionTitle>
         {editing ? (
           <Link

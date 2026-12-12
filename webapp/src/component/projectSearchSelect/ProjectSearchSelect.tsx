@@ -20,6 +20,7 @@ type Props = {
   sx?: SxProps;
   className?: string;
   single?: boolean;
+  organizationId?: number;
 };
 
 export const ProjectSearchSelect: React.FC<React.PropsWithChildren<Props>> = ({
@@ -29,6 +30,7 @@ export const ProjectSearchSelect: React.FC<React.PropsWithChildren<Props>> = ({
   sx,
   className,
   single,
+  organizationId,
 }) => {
   const anchorEl = useRef<HTMLAnchorElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -98,6 +100,7 @@ export const ProjectSearchSelect: React.FC<React.PropsWithChildren<Props>> = ({
           onClose={handleClose}
           selected={value}
           single={single}
+          organizationId={organizationId}
           onSelect={handleSelectOrganization}
           anchorEl={anchorEl.current!}
         />

@@ -63,6 +63,7 @@ type Props = {
   selected: Project[];
   ownedOnly?: boolean;
   single?: boolean;
+  organizationId?: number;
   anchorOrigin?: PopoverOrigin;
   transformOrigin?: PopoverOrigin;
 };
@@ -78,6 +79,7 @@ export const ProjectSearchSelectPopover: React.FC<
   selected,
   ownedOnly,
   single,
+  organizationId,
   anchorOrigin,
   transformOrigin,
 }) => {
@@ -100,11 +102,12 @@ export const ProjectSearchSelectPopover: React.FC<
     sort: ['name'],
   };
 
-  const usersLoadable = useApiInfiniteQuery({
+  const allProjectsLoadable = useApiInfiniteQuery({
     url: '/v2/projects',
     method: 'get',
     query,
     options: {
+      enabled: organizationId === undefined,
       keepPreviousData: true,
       getNextPageParam: (lastPage) => {
         if (
@@ -123,6 +126,43 @@ export const ProjectSearchSelectPopover: React.FC<
       },
     },
   });
+
+  const organizationQuery = {
+    search: search || undefined,
+    size: 20,
+    sort: ['name'],
+  };
+  const organizationProjectsLoadable = useApiInfiniteQuery({
+    url: '/v2/organizations/{id}/projects',
+    method: 'get',
+    path: { id: organizationId! },
+    query: organizationQuery,
+    options: {
+      enabled: organizationId !== undefined,
+      keepPreviousData: true,
+      getNextPageParam: (lastPage) => {
+        if (
+          lastPage.page &&
+          lastPage.page.number! < lastPage.page.totalPages! - 1
+        ) {
+          return {
+            path: { id: organizationId! },
+            query: {
+              ...organizationQuery,
+              page: lastPage.page!.number! + 1,
+            },
+          };
+        } else {
+          return null;
+        }
+      },
+    },
+  });
+
+  const usersLoadable =
+    organizationId === undefined
+      ? allProjectsLoadable
+      : organizationProjectsLoadable;
 
   const items: Project[] = usersLoadable.data?.pages
     .flatMap((page) => page._embedded?.projects)

@@ -1,9 +1,11 @@
 import {
   NO_CHOICE,
+  OrganizationChoice,
   ProjectChoice,
   chosenProjectId,
   initialProjectChoice,
   isChoiceComplete,
+  offeredOrganizationScopes,
 } from './consentProjectChoice';
 
 const project = { id: 7, name: 'Demo' };
@@ -61,5 +63,72 @@ describe('initialProjectChoice', () => {
 
   it('starts on no choice when the client named no project', () => {
     expect(initialProjectChoice({})).toEqual(NO_CHOICE);
+  });
+});
+
+describe('offeredOrganizationScopes', () => {
+  const requested = [
+    'organization-glossaries.manage',
+    'organization-glossary-terms.manage',
+    'organization-projects.create',
+  ];
+  const scopesByRole = { MEMBER: [], MAINTAINER: requested, OWNER: requested };
+  const organizationWithRole = (
+    currentUserRole?: 'MEMBER' | 'MAINTAINER' | 'OWNER'
+  ): OrganizationChoice => ({
+    kind: 'one',
+    organization: { id: 1, name: 'Acme', currentUserRole },
+  });
+  const offered = (organization: OrganizationChoice, project: ProjectChoice) =>
+    offeredOrganizationScopes({
+      requested,
+      scopesByRole,
+      organization,
+      project,
+    });
+
+  it('offers every requested scope the role holds when all projects are chosen', () => {
+    expect(offered(organizationWithRole('OWNER'), { kind: 'all' })).toEqual(
+      requested
+    );
+  });
+
+  it('drops project creation when a single project is chosen', () => {
+    expect(
+      offered(organizationWithRole('MAINTAINER'), {
+        kind: 'one',
+        project: { id: 7 },
+      })
+    ).toEqual([
+      'organization-glossaries.manage',
+      'organization-glossary-terms.manage',
+    ]);
+  });
+
+  it('offers nothing in an organization where the role holds none of the scopes', () => {
+    expect(offered(organizationWithRole('MEMBER'), { kind: 'all' })).toEqual(
+      []
+    );
+  });
+
+  it('offers nothing in an organization where the user has no role', () => {
+    expect(offered(organizationWithRole(undefined), { kind: 'all' })).toEqual(
+      []
+    );
+  });
+
+  it('offers every requested scope for all organizations', () => {
+    expect(offered({ kind: 'all' }, { kind: 'all' })).toEqual(requested);
+  });
+
+  it('never offers a scope the app did not request', () => {
+    expect(
+      offeredOrganizationScopes({
+        requested: ['organization-glossaries.manage'],
+        scopesByRole,
+        organization: organizationWithRole('OWNER'),
+        project: { kind: 'all' },
+      })
+    ).toEqual(['organization-glossaries.manage']);
   });
 });
