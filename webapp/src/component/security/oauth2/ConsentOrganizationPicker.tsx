@@ -103,6 +103,11 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
                 label={t('oauth2_consent_organization_title', 'Organization')}
                 InputProps={{
                   onClick: () => setOpen(true),
+                  onKeyDown: (e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    setOpen(true);
+                  },
                   ref: anchorEl,
                   fullWidth: true,
                   sx: { cursor: 'pointer' },
