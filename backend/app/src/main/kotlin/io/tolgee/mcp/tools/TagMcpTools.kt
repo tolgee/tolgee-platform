@@ -11,14 +11,12 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class TagMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val tagsFacade: TagsFacade,
   private val keyFacade: KeyFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val listTagsSpec = buildSpec(TagsController::getAll, "list_tags")
@@ -47,14 +45,7 @@ class TagMcpTools(
             pageable = PageRequest.of(pageNum, 1000, Sort.by("name")),
             literalSearch = true,
           )
-        val result =
-          pagedResponse(tags) { tag ->
-            mapOf(
-              "id" to tag.id,
-              "name" to tag.name,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(tags) { TagResult(it.id, it.name) }
       }
     }
 
@@ -81,15 +72,7 @@ class TagMcpTools(
         executeInNewTransaction(transactionManager) {
           val keys = keyFacade.getByNames(keyNames, namespace, branch)
           tagsFacade.tagKeysById(keys.associate { key -> key.id to tags })
-          textResult(
-            objectMapper.writeValueAsString(
-              mapOf(
-                "tagged" to true,
-                "keyCount" to keys.size,
-                "tags" to tags,
-              ),
-            ),
-          )
+          TaggedKeys(tagged = true, keyCount = keys.size, tags = tags)
         }
       }
     }
@@ -118,15 +101,7 @@ class TagMcpTools(
         executeInNewTransaction(transactionManager) {
           val keys = keyFacade.getByNames(keyNames, namespace, branch)
           tagsFacade.untagKeysById(keys.associate { key -> key.id to tags })
-          textResult(
-            objectMapper.writeValueAsString(
-              mapOf(
-                "untagged" to true,
-                "keyCount" to keys.size,
-                "tags" to tags,
-              ),
-            ),
-          )
+          UntaggedKeys(untagged = true, keyCount = keys.size, tags = tags)
         }
       }
     }

@@ -12,7 +12,6 @@ import io.tolgee.model.enums.TranslationState
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class TranslationMcpTools(
@@ -20,7 +19,6 @@ class TranslationMcpTools(
   private val keyFacade: KeyFacade,
   private val translationFacade: TranslationFacade,
   private val createOrUpdateTranslationsFacade: CreateOrUpdateTranslationsFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val getTranslationsSpec = buildSpec(TranslationsController::getAllTranslations, "get_translations")
@@ -53,22 +51,15 @@ class TranslationMcpTools(
             key,
             request.arguments.getStringList("languages")?.toSet(),
           )
-        val result =
-          mapOf(
-            "keyId" to key.id,
-            "keyName" to key.name,
-            "namespace" to key.namespace?.name,
-            "translations" to
-              translations.map { (languageTag, translation) ->
-                mapOf(
-                  "languageTag" to languageTag,
-                  "text" to translation?.text,
-                  "state" to (translation?.state ?: TranslationState.UNTRANSLATED).name,
-                  "outdated" to (translation?.outdated ?: false),
-                )
-              },
-          )
-        textResult(objectMapper.writeValueAsString(result))
+        KeyTranslations(
+          KeyIdentity(key.id, key.name, key.namespace?.name),
+          translations.map { (languageTag, translation) ->
+            TranslationWithOutdated(
+              TranslationResult(languageTag, translation?.text, translation?.state ?: TranslationState.UNTRANSLATED),
+              outdated = translation?.outdated ?: false,
+            )
+          },
+        )
       }
     }
 
@@ -103,17 +94,10 @@ class TranslationMcpTools(
         executeInNewTransaction(transactionManager) {
           val key = keyFacade.get(dto.key, dto.namespace, dto.branch)
           val response = createOrUpdateTranslationsFacade.setTranslations(dto, key)
-          val result =
-            mapOf(
-              "keyId" to response.keyId,
-              "keyName" to response.keyName,
-              "namespace" to key.namespace?.name,
-              "translations" to
-                response.translations.map { (tag, t) ->
-                  mapOf("languageTag" to tag, "text" to t.text, "state" to t.state.name)
-                },
-            )
-          textResult(objectMapper.writeValueAsString(result))
+          SetTranslations(
+            KeyIdentity(response.keyId, response.keyName, key.namespace?.name),
+            response.translations.map { (tag, t) -> TranslationResult(tag, t.text, t.state) },
+          )
         }
       }
     }

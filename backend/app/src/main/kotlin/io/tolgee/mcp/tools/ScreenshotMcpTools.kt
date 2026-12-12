@@ -15,7 +15,6 @@ import org.springframework.core.io.ByteArrayResource
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 import java.util.Base64
 
 @Component
@@ -23,11 +22,10 @@ class ScreenshotMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val imageUploadFacade: ImageUploadFacade,
   private val keyScreenshotFacade: KeyScreenshotFacade,
-  private val objectMapper: ObjectMapper,
 ) : McpToolsProvider {
   companion object {
     private const val MAX_BASE64_LENGTH = 15_000_000
-    private const val MAX_LISTED_KEYS = 20
+    const val MAX_LISTED_KEYS = 20
     private const val URLS_DESCRIPTION =
       "Each screenshot has a url of the full image and a thumbnailUrl of a small preview, both fetchable " +
         "with a plain GET without credentials; when the server secures image access the URLs are signed " +
@@ -71,14 +69,7 @@ class ScreenshotMcpTools(
     ) { _ ->
       mcpRequestContext.executeAs(getImageUploadUrlSpec) {
         val issued = imageUploadFacade.issueUploadUrl()
-        textResult(
-          objectMapper.writeValueAsString(
-            mapOf(
-              "uploadUrl" to issued.uploadUrl,
-              "expiresInSeconds" to issued.expiresInSeconds,
-            ),
-          ),
-        )
+        ImageUploadUrl(issued.uploadUrl, issued.expiresInSeconds)
       }
     }
 
@@ -106,7 +97,7 @@ class ScreenshotMcpTools(
           }
 
         val imageEntity = imageUploadFacade.store(ByteArrayResource(imageBytes))
-        textResult(objectMapper.writeValueAsString(mapOf("uploadedImageId" to imageEntity.id)))
+        UploadedImageResult(imageEntity.id)
       }
     }
 
@@ -140,7 +131,7 @@ class ScreenshotMcpTools(
             )
           }
         keyScreenshotFacade.addUploadedImages(items, request.arguments.getString("branch"))
-        textResult(objectMapper.writeValueAsString(mapOf("success" to true, "keyCount" to items.size)))
+        AddedKeyScreenshots(success = true, keyCount = items.size)
       }
     }
 
@@ -168,9 +159,14 @@ class ScreenshotMcpTools(
             request.arguments.getString("namespace"),
             request.arguments.getString("branch"),
           )
-        val result =
-          references.map { screenshotMap(it.screenshot) + ("positions" to it.positions) }
-        textResult(objectMapper.writeValueAsString(mapOf("screenshots" to result)))
+        KeyScreenshots(
+          references.map { reference ->
+            KeyScreenshot(
+              screenshotResult(reference.screenshot),
+              reference.positions?.map { ScreenshotPosition(it.x, it.y, it.width, it.height) },
+            )
+          },
+        )
       }
     }
 
@@ -198,7 +194,7 @@ class ScreenshotMcpTools(
           request.arguments.getString("branch"),
           ids,
         )
-        textResult(objectMapper.writeValueAsString(mapOf("removed" to true, "screenshotCount" to ids.size)))
+        RemovedKeyScreenshots(removed = true, screenshotCount = ids.size)
       }
     }
 
@@ -235,16 +231,13 @@ class ScreenshotMcpTools(
             search = request.arguments.getString("search"),
             pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, 100, Sort.by("id")),
           )
-        val result =
-          pagedResponse(page) { (screenshot, keys) ->
-            screenshotMap(screenshot) +
-              mapOf(
-                "keyCount" to keys.size,
-                "keys" to
-                  keys.take(MAX_LISTED_KEYS).map { mapOf("keyName" to it.name, "namespace" to it.namespace?.name) },
-              )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(page) { (screenshot, keys) ->
+          ListedScreenshot(
+            screenshotResult(screenshot),
+            keyCount = keys.size,
+            keys = keys.take(MAX_LISTED_KEYS).map { KeyRef(it.name, it.namespace?.name) },
+          )
+        }
       }
     }
 
@@ -269,22 +262,18 @@ class ScreenshotMcpTools(
             .orEmpty()
             .toSet()
         val keyCount = keyScreenshotFacade.delete(ids, request.arguments.getString("branch"))
-        textResult(
-          objectMapper.writeValueAsString(
-            mapOf("deleted" to true, "screenshotCount" to ids.size, "keyCount" to keyCount),
-          ),
-        )
+        DeletedScreenshots(deleted = true, screenshotCount = ids.size, keyCount = keyCount)
       }
     }
   }
 
-  private fun screenshotMap(screenshot: Screenshot): Map<String, Any?> =
-    mapOf(
-      "screenshotId" to screenshot.id,
-      "description" to screenshot.description,
-      "width" to screenshot.width,
-      "height" to screenshot.height,
-      "url" to keyScreenshotFacade.getFileUrl(screenshot.filename),
-      "thumbnailUrl" to keyScreenshotFacade.getFileUrl(screenshot.thumbnailFilename),
+  private fun screenshotResult(screenshot: Screenshot) =
+    ScreenshotResult(
+      screenshotId = screenshot.id,
+      description = screenshot.description,
+      width = screenshot.width,
+      height = screenshot.height,
+      url = keyScreenshotFacade.getFileUrl(screenshot.filename),
+      thumbnailUrl = keyScreenshotFacade.getFileUrl(screenshot.thumbnailFilename),
     )
 }

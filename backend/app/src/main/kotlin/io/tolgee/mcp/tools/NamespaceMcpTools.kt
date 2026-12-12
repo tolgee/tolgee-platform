@@ -8,13 +8,11 @@ import io.tolgee.mcp.buildSpec
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class NamespaceMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val namespacesFacade: NamespacesFacade,
-  private val objectMapper: ObjectMapper,
 ) : McpToolsProvider {
   private val listNamespacesSpec = buildSpec(NamespaceController::getAllNamespaces, "list_namespaces")
 
@@ -38,8 +36,7 @@ class NamespaceMcpTools(
             PageRequest.of(request.arguments.getInt("page") ?: 0, 1000, Sort.by("name")),
             null,
           )
-        val result = pagedResponse(namespaces) { ns -> mapOf("id" to ns.id, "name" to ns.name) }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(namespaces) { ns -> NamespaceResult(ns.id, ns.name) }
       }
     }
   }

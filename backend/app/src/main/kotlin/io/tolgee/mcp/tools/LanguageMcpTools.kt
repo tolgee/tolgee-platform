@@ -9,13 +9,11 @@ import io.tolgee.mcp.buildSpec
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class LanguageMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val languagesFacade: LanguagesFacade,
-  private val objectMapper: ObjectMapper,
 ) : McpToolsProvider {
   private val listLanguagesSpec = buildSpec(V2LanguagesController::getAll, "list_languages")
   private val createLanguageSpec = buildSpec(V2LanguagesController::createLanguage, "create_language")
@@ -39,18 +37,12 @@ class LanguageMcpTools(
             PageRequest.of(pageNum, 1000, Sort.by("tag")),
             null,
           )
-        val result =
-          pagedResponse(languages) { lang ->
-            mapOf(
-              "id" to lang.id,
-              "name" to lang.name,
-              "tag" to lang.tag,
-              "originalName" to lang.originalName,
-              "flagEmoji" to lang.flagEmoji,
-              "base" to lang.base,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(languages) { lang ->
+          ListedLanguage(
+            LanguageResult(lang.id, lang.name, lang.tag, lang.originalName, lang.flagEmoji),
+            base = lang.base,
+          )
+        }
       }
     }
 
@@ -78,15 +70,7 @@ class LanguageMcpTools(
             flagEmoji = request.arguments.getString("flagEmoji"),
           )
         val language = languagesFacade.createLanguage(dto)
-        val result =
-          mapOf(
-            "id" to language.id,
-            "name" to language.name,
-            "tag" to language.tag,
-            "originalName" to language.originalName,
-            "flagEmoji" to language.flagEmoji,
-          )
-        textResult(objectMapper.writeValueAsString(result))
+        LanguageResult(language.id, language.name, language.tag, language.originalName, language.flagEmoji)
       }
     }
   }

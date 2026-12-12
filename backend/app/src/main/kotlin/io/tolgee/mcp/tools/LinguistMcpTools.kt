@@ -1,6 +1,5 @@
 package io.tolgee.mcp.tools
 
-import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.tolgee.api.v2.controllers.keys.KeyFacade
 import io.tolgee.api.v2.controllers.translation.TranslationCommentController
 import io.tolgee.api.v2.controllers.translation.TranslationFacade
@@ -18,14 +17,12 @@ import io.tolgee.util.executeInNewTransaction
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class LinguistMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val keyFacade: KeyFacade,
   private val translationFacade: TranslationFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val setStateSpec = buildSpec(TranslationsController::setTranslationState, "set_translation_state")
@@ -116,7 +113,7 @@ class LinguistMcpTools(
         inTransactionWithKey(request.arguments) { key, languageTag ->
           val page = PageRequest.of(request.arguments.getInt("page") ?: 0, 100)
           val comments = translationFacade.getComments(key, languageTag, page)
-          textResult(objectMapper.writeValueAsString(pagedResponse(comments, ::commentMap)))
+          pagedResponse(comments, ::commentResult)
         }
       }
     }
@@ -158,34 +155,20 @@ class LinguistMcpTools(
       string("branch", "Optional: branch name")
     }
 
-  private fun inTransactionWithKey(
+  private fun <T> inTransactionWithKey(
     arguments: Map<String, Any?>,
-    block: (Key, String) -> CallToolResult,
-  ): CallToolResult =
+    block: (Key, String) -> T,
+  ): T =
     executeInNewTransaction(transactionManager) {
       block(keyFacade.get(arguments), arguments.requireString("languageTag"))
     }
 
-  private fun translationResult(translation: Translation): CallToolResult =
-    textResult(
-      objectMapper.writeValueAsString(
-        mapOf(
-          "languageTag" to translation.language.tag,
-          "text" to translation.text,
-          "state" to translation.state.name,
-          "outdated" to translation.outdated,
-        ),
-      ),
+  private fun translationResult(translation: Translation) =
+    TranslationWithOutdated(
+      TranslationResult(translation.language.tag, translation.text, translation.state),
+      translation.outdated,
     )
 
-  private fun commentMap(comment: TranslationComment) =
-    mapOf(
-      "id" to comment.id,
-      "text" to comment.text,
-      "resolved" to (comment.state == TranslationCommentState.RESOLVED),
-      "state" to comment.state.name,
-    )
-
-  private fun commentResult(comment: TranslationComment): CallToolResult =
-    textResult(objectMapper.writeValueAsString(commentMap(comment)))
+  private fun commentResult(comment: TranslationComment) =
+    CommentResult(comment.id, comment.text, comment.state == TranslationCommentState.RESOLVED, comment.state)
 }

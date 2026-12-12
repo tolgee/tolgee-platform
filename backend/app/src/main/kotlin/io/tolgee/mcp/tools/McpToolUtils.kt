@@ -19,16 +19,8 @@ import io.tolgee.mcp.ToolEndpointSpec
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import jakarta.validation.ConstraintViolationException
-import org.springframework.data.domain.Page
 import tools.jackson.databind.ObjectMapper
-
-fun textResult(text: String): CallToolResult {
-  return CallToolResult
-    .builder()
-    .content(listOf(TextContent(text)))
-    .isError(false)
-    .build()
-}
+import kotlin.reflect.typeOf
 
 /**
  * Only [DESTRUCTIVE] removes data for good; a change that history, the trash or the opposite call can undo is a write.
@@ -54,7 +46,7 @@ class McpToolRegistrar(
   private val endpoint: McpEndpoint,
   private val objectMapper: ObjectMapper,
 ) : Logging {
-  fun addTool(
+  inline fun <reified T : Any> addTool(
     name: String,
     title: String,
     effect: McpToolEffect,
@@ -62,8 +54,33 @@ class McpToolRegistrar(
     schema: JsonSchema,
     spec: ToolEndpointSpec,
     openWorld: Boolean = false,
-    legacyArguments: (Map<String, Any?>) -> Map<String, Any?> = { it },
-    handler: (McpSchema.CallToolRequest) -> CallToolResult,
+    noinline legacyArguments: (Map<String, Any?>) -> Map<String, Any?> = { it },
+    noinline handler: (McpSchema.CallToolRequest) -> T,
+  ) = addTool(
+    name,
+    title,
+    effect,
+    description,
+    schema,
+    spec,
+    outputSchema(typeOf<T>()),
+    openWorld,
+    legacyArguments,
+    handler,
+  )
+
+  @PublishedApi
+  internal fun addTool(
+    name: String,
+    title: String,
+    effect: McpToolEffect,
+    description: String,
+    schema: JsonSchema,
+    spec: ToolEndpointSpec,
+    output: Map<String, Any?>,
+    openWorld: Boolean,
+    legacyArguments: (Map<String, Any?>) -> Map<String, Any?>,
+    handler: (McpSchema.CallToolRequest) -> Any,
   ) {
     if (!endpoint.offers(name)) return
     if (oauthOnly && !spec.isAvailableToOAuth) return
@@ -75,6 +92,7 @@ class McpToolRegistrar(
         .title(title)
         .description(description)
         .inputSchema(schema)
+        .outputSchema(output)
         .annotations(
           McpSchema.ToolAnnotations
             .builder()
@@ -91,12 +109,22 @@ class McpToolRegistrar(
         try {
           val arguments = legacyArguments(request.arguments.orEmpty())
           validateArguments(tool, arguments)
-          handler(McpSchema.CallToolRequest(request.name, arguments, request.meta))
+          toResult(handler(McpSchema.CallToolRequest(request.name, arguments, request.meta)))
         } catch (e: Exception) {
           toErrorResult(e)
         }
       },
     )
+  }
+
+  private fun toResult(result: Any): CallToolResult {
+    val text = objectMapper.writeValueAsString(result)
+    return CallToolResult
+      .builder()
+      .content(listOf(TextContent(text)))
+      .isError(false)
+      .structuredContent(objectMapper.readValue(text, Map::class.java))
+      .build()
   }
 
   internal fun toErrorResult(e: Exception): CallToolResult {
@@ -140,17 +168,6 @@ private fun validateArguments(
   val response = McpJsonDefaults.getSchemaValidator().validate(tool.inputSchema(), arguments)
   if (!response.valid()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(response.errorMessage()))
 }
-
-fun <T : Any> pagedResponse(
-  page: Page<T>,
-  mapper: (T) -> Any?,
-): Map<String, Any?> =
-  mapOf(
-    "items" to page.content.map(mapper),
-    "page" to page.number,
-    "totalPages" to page.totalPages,
-    "totalItems" to page.totalElements,
-  )
 
 fun Map<String, Any?>.getProjectId(): Long? = getLong("projectId")
 

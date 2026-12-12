@@ -7,6 +7,7 @@ import io.tolgee.mcp.McpConstants
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -300,6 +301,45 @@ class McpToolContractTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `every tool declares the object it returns`() {
+    listOf(McpConstants.DEVELOPER_ENDPOINT_PATH, McpConstants.LINGUIST_ENDPOINT_PATH).forEach { endpoint ->
+      val tools = createMcpClientWithPak(data.apiKey.encodedKey!!, endpoint).listTools().tools()
+
+      tools.forEach {
+        assertThat(it.outputSchema()?.get("type")).describedAs("$endpoint ${it.name()}").isEqualTo("object")
+      }
+    }
+  }
+
+  @Test
+  fun `a successful call returns its result as structured content and as the same JSON text`() {
+    val result = callTool(client, "list_keys")
+
+    val text = (result.content().first() as McpSchema.TextContent).text()
+    assertThat(text).isEqualTo("""{"items":[],"page":0,"totalPages":0,"totalItems":0}""")
+    assertThat(objectMapper.valueToTree<JsonNode>(result.structuredContent())).isEqualTo(objectMapper.readTree(text))
+  }
+
+  @Test
+  fun `structured content keeps null fields and nested objects`() {
+    val usageContext = listOf(mapOf("component" to "Checkout", "description" to "Pay button"))
+    assertToolSucceeds(
+      client,
+      "create_keys",
+      mapOf("keys" to listOf(mapOf("name" to "a", "usageContext" to usageContext))),
+    )
+
+    val structured =
+      objectMapper.valueToTree<JsonNode>(
+        callTool(client, "get_key", mapOf("keyName" to "a")).structuredContent(),
+      )
+
+    assertThat(structured.has("namespace")).isTrue()
+    assertThat(structured["namespace"].isNull).isTrue()
+    assertThat(structured["usageContext"][0]["component"].asString()).isEqualTo("Checkout")
+  }
+
+  @Test
   fun `no tool description contains an em dash`() {
     client.listTools().tools().forEach {
       assertThat(objectMapper.writeValueAsString(it)).describedAs(it.name()).doesNotContain("—")
@@ -321,7 +361,7 @@ class McpToolContractTest : AbstractMcpTest() {
       ),
     )
 
-    val english = callToolAndGetJson(client, "get_project_language_statistics")[0]
+    val english = callToolAndGetJson(client, "get_project_language_statistics")["items"][0]
 
     assertThat(english["translatedKeys"].asInt()).isEqualTo(1)
     assertThat(english["untranslatedKeys"].asInt()).isEqualTo(2)

@@ -10,14 +10,12 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.util.ClassUtils
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.ObjectMapper
 
 @SpringBootTest
 class McpToolDependenciesTest : AbstractSpringTest() {
   private val allowedInfrastructure =
     setOf<Class<*>>(
       McpRequestContext::class.java,
-      ObjectMapper::class.java,
       PlatformTransactionManager::class.java,
     )
 

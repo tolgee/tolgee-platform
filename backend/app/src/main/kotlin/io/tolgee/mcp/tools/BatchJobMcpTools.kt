@@ -12,7 +12,6 @@ import io.tolgee.mcp.buildSpec
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class BatchJobMcpTools(
@@ -20,7 +19,6 @@ class BatchJobMcpTools(
   private val batchJobsFacade: BatchJobsFacade,
   private val keyFacade: KeyFacade,
   private val languagesFacade: LanguagesFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val getBatchJobSpec = buildSpec(BatchJobManagementController::get, "get_batch_job_status")
@@ -42,16 +40,14 @@ class BatchJobMcpTools(
         val jobId = request.arguments.requireLong("jobId")
         executeInNewTransaction(transactionManager) {
           val view = batchJobsFacade.getView(jobId)
-          val result =
-            mapOf(
-              "jobId" to view.batchJob.id,
-              "status" to view.batchJob.status.name,
-              "type" to view.batchJob.type.name,
-              "progress" to view.progress,
-              "totalItems" to view.batchJob.totalItems,
-              "errorMessage" to view.errorMessage?.code,
-            )
-          textResult(objectMapper.writeValueAsString(result))
+          BatchJobProgress(
+            jobId = view.batchJob.id,
+            status = view.batchJob.status,
+            type = view.batchJob.type,
+            progress = view.progress,
+            totalItems = view.batchJob.totalItems,
+            errorMessage = view.errorMessage?.code,
+          )
         }
       }
     }
@@ -86,14 +82,7 @@ class BatchJobMcpTools(
 
           val batchJob = batchJobsFacade.startMachineTranslation(data)
 
-          val result =
-            mapOf(
-              "jobId" to batchJob.id,
-              "status" to batchJob.status.name,
-              "type" to batchJob.type.name,
-              "totalItems" to batchJob.totalItems,
-            )
-          textResult(objectMapper.writeValueAsString(result))
+          StartedBatchJob(batchJob.id, batchJob.status, batchJob.type, batchJob.totalItems)
         }
       }
     }

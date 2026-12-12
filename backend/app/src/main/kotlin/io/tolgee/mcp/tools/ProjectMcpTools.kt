@@ -13,14 +13,12 @@ import io.tolgee.util.executeInNewTransaction
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class ProjectMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val projectsFacade: ProjectsFacade,
   private val projectStatsFacade: ProjectStatsFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val listProjectsSpec =
@@ -47,20 +45,15 @@ class ProjectMcpTools(
         val search = request.arguments?.getString("search")
         val pageNum = request.arguments?.getInt("page") ?: 0
         val projects = projectsFacade.findPermitted(PageRequest.of(pageNum, 100), search, literalSearch = true)
-        val result =
-          pagedResponse(projects) { p ->
-            mapOf(
-              "id" to p.id,
-              "name" to p.name,
-              "slug" to p.slug,
-              "description" to p.description,
-              "organizationOwnerName" to p.organizationOwner.name,
-              "organizationOwnerSlug" to p.organizationOwner.slug,
-              "useNamespaces" to p.useNamespaces,
-              "useBranching" to p.useBranching,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(projects) { p ->
+          ListedProject(
+            ProjectResult(p.id, p.name, p.slug, p.description),
+            organizationOwnerName = p.organizationOwner.name,
+            organizationOwnerSlug = p.organizationOwner.slug,
+            useNamespaces = p.useNamespaces,
+            useBranching = p.useBranching,
+          )
+        }
       }
     }
 
@@ -105,14 +98,7 @@ class ProjectMcpTools(
 
         executeInNewTransaction(transactionManager) {
           val project = projectsFacade.createProject(dto)
-          val result =
-            mapOf(
-              "id" to project.id,
-              "name" to project.name,
-              "slug" to project.slug,
-              "description" to project.description,
-            )
-          textResult(objectMapper.writeValueAsString(result))
+          ProjectResult(project.id, project.name, project.slug, project.description)
         }
       }
     }
@@ -125,34 +111,34 @@ class ProjectMcpTools(
         "(translatedKeys, reviewedKeys, untranslatedKeys and the matching ...KeysPercentage) and in words of the " +
         "base language text (...Words and ...WordsPercentage), so a key with a long text weighs more in the " +
         "word numbers. Translated means translated and not yet reviewed; the three states add up to all keys. " +
-        "Percentages are rounded to two decimals.",
+        "Percentages are rounded to two decimals. Returns them in items, one entry per language.",
       toolSchema {
         projectId()
       },
       spec = getLanguageStatsSpec,
     ) { request ->
       mcpRequestContext.executeAs(getLanguageStatsSpec, request.arguments.getProjectId()) {
-        val result =
+        ProjectLanguageStatistics(
           projectStatsFacade.getLanguageStats().map { (lang, stat) ->
             val keys = stat.translatedKeys + stat.reviewedKeys + stat.untranslatedKeys
-            mapOf(
-              "languageTag" to lang?.tag,
-              "languageName" to lang?.name,
-              "translatedKeys" to stat.translatedKeys,
-              "reviewedKeys" to stat.reviewedKeys,
-              "untranslatedKeys" to stat.untranslatedKeys,
-              "translatedKeysPercentage" to percentage(stat.translatedKeys, keys),
-              "reviewedKeysPercentage" to percentage(stat.reviewedKeys, keys),
-              "untranslatedKeysPercentage" to percentage(stat.untranslatedKeys, keys),
-              "translatedWords" to stat.translatedWords,
-              "reviewedWords" to stat.reviewedWords,
-              "untranslatedWords" to stat.untranslatedWords,
-              "translatedWordsPercentage" to roundToTwoDecimals(stat.translatedPercentage),
-              "reviewedWordsPercentage" to roundToTwoDecimals(stat.reviewedPercentage),
-              "untranslatedWordsPercentage" to roundToTwoDecimals(stat.untranslatedPercentage),
+            LanguageStatistics(
+              languageTag = lang?.tag,
+              languageName = lang?.name,
+              translatedKeys = stat.translatedKeys,
+              reviewedKeys = stat.reviewedKeys,
+              untranslatedKeys = stat.untranslatedKeys,
+              translatedKeysPercentage = percentage(stat.translatedKeys, keys),
+              reviewedKeysPercentage = percentage(stat.reviewedKeys, keys),
+              untranslatedKeysPercentage = percentage(stat.untranslatedKeys, keys),
+              translatedWords = stat.translatedWords,
+              reviewedWords = stat.reviewedWords,
+              untranslatedWords = stat.untranslatedWords,
+              translatedWordsPercentage = roundToTwoDecimals(stat.translatedPercentage),
+              reviewedWordsPercentage = roundToTwoDecimals(stat.reviewedPercentage),
+              untranslatedWordsPercentage = roundToTwoDecimals(stat.untranslatedPercentage),
             )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+          },
+        )
       }
     }
 
@@ -172,22 +158,17 @@ class ProjectMcpTools(
       mcpRequestContext.executeAs(getProjectSpec, request.arguments?.getProjectId()) {
         val detail = projectsFacade.getDetail()
         val project = detail.project
-        val result =
-          mapOf(
-            "id" to project.id,
-            "name" to project.name,
-            "slug" to project.slug,
-            "description" to project.description,
-            "baseLanguageTag" to detail.languages.find { it.base }?.tag,
-            "languages" to detail.languages.map { mapOf("tag" to it.tag, "name" to it.name, "base" to it.base) },
-            "useNamespaces" to project.useNamespaces,
-            "useBranching" to project.useBranching,
-            "suggestionsMode" to project.suggestionsMode.name,
-            "translationProtection" to project.translationProtection.name,
-            "enabledFeatures" to detail.enabledFeatures.map { it.name },
-            "scopes" to detail.scopes.map { it.value }.sorted(),
-          )
-        textResult(objectMapper.writeValueAsString(result))
+        ProjectSetup(
+          ProjectResult(project.id, project.name, project.slug, project.description),
+          baseLanguageTag = detail.languages.find { it.base }?.tag,
+          languages = detail.languages.map { ProjectLanguage(it.tag, it.name, it.base) },
+          useNamespaces = project.useNamespaces,
+          useBranching = project.useBranching,
+          suggestionsMode = project.suggestionsMode,
+          translationProtection = project.translationProtection,
+          enabledFeatures = detail.enabledFeatures.map { it.name },
+          scopes = detail.scopes.map { it.value }.sorted(),
+        )
       }
     }
   }
