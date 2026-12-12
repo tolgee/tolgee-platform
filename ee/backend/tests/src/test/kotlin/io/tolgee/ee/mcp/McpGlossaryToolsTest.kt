@@ -213,7 +213,7 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
     assertToolFails(
       owner,
       "delete_glossary_terms",
-      glossary("termIds" to (1L..100L) + testData.term.id),
+      glossary("termIds" to (0L..100L).map { testData.term.id + it }),
       expectedError = "request_validation_error",
     )
 
