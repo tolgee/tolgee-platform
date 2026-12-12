@@ -5,6 +5,7 @@ import { PrivateRoute } from 'tg.component/common/PrivateRoute';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { ProjectContext } from 'tg.hooks/ProjectContext';
 import { HideObserver } from 'tg.component/layout/TopBar/HideObserver';
+import { DashboardPage } from 'tg.component/layout/DashboardPage';
 import { ActivityDetailRedirect } from 'tg.component/security/ActivityDetailRedirect';
 import { LanguageSettingsView } from 'tg.views/projects/languages/LanguageSettingsView';
 
@@ -36,7 +37,7 @@ export const ProjectRouter = () => {
   );
 
   return (
-    <ProjectContext id={Number(projectId)}>
+    <ProjectContext id={Number(projectId)} loadingFallback={<DashboardPage />}>
       {matchedTranslations?.isExact && <HideObserver />}
       <Switch>
         <Route exact path={LINKS.PROJECT_TRANSLATIONS_SINGLE.template}>

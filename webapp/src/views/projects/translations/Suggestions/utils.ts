@@ -1,5 +1,8 @@
 import { components } from 'tg.service/apiSchema.generated';
 
+// Mirror of TranslationSuggestionServiceEeImpl.MAX_DISPLAYED_SUGGESTIONS (backend caps the embed); keep in sync.
+export const MAX_DISPLAYED_SUGGESTIONS = 3;
+
 type TranslationViewModel = components['schemas']['TranslationViewModel'];
 
 type AcceptedSuggestionUpdate = Pick<TranslationViewModel, 'text'> &

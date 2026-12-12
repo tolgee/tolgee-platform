@@ -8,17 +8,16 @@ import {
   QaIssuesUpdatedData,
 } from 'tg.websocket-client/WebsocketClient';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
-import { useAiReviewFeatureEnabled, useQaChecksEnabled } from 'tg.ee';
 import { useDebouncedCallback } from 'use-debounce';
 
 export const useWebsocketService = (
-  translationService: ReturnType<typeof useTranslationsService>
+  translationService: ReturnType<typeof useTranslationsService>,
+  qaChecksEnabled: boolean,
+  aiReviewFeatureEnabled: boolean
 ) => {
   const [eventBlockers, setEventBlockers] = useState(0);
   const project = useProject();
   const client = useGlobalContext((c) => c.wsClient.client);
-  const qaChecksEnabled = useQaChecksEnabled();
-  const aiReviewFeatureEnabled = useAiReviewFeatureEnabled();
 
   function updateTranslations(event: TranslationsModifiedData) {
     const translationUpdates = event.data?.translations?.map((translation) => ({
