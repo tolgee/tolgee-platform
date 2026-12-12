@@ -299,6 +299,11 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
       .asString()
       .assert
       .isEqualTo(testData.project.organizationOwner.name)
+    hinted
+      .get("organizationRole")
+      .asString()
+      .assert
+      .isEqualTo("OWNER")
   }
 
   @Test

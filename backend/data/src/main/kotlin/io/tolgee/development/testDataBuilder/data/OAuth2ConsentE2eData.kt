@@ -3,8 +3,7 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.model.enums.OrganizationRoleType
 
 /**
- * A user with two projects in their own organization and a plain membership in a second organization, plus a user
- * who has only their own organization, for driving the OAuth2 consent screen in the browser.
+ * For driving the OAuth2 consent screen in the browser.
  *
  * The OAuth client itself is not test data — it comes from `tolgee.oauth2.*` configuration.
  */

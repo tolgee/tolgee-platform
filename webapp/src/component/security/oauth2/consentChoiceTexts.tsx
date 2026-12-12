@@ -2,25 +2,24 @@ import React from 'react';
 import { T } from '@tolgee/react';
 
 import {
-  ConsentOrganization,
   OrganizationChoice,
   ProjectChoice,
+  chosenOrganizationOf,
 } from 'tg.component/security/oauth2/consentProjectChoice';
 
 export const consentOrganizationNotes = ({
-  chosenOrganization,
   organizationChoice,
   projectChoice,
   roleHoldsNoRequestedOrganizationScope,
   requestsProjectCreation,
 }: {
-  chosenOrganization?: ConsentOrganization;
   organizationChoice?: OrganizationChoice;
   projectChoice: ProjectChoice;
   roleHoldsNoRequestedOrganizationScope: boolean;
   requestsProjectCreation: boolean;
-}): React.ReactNode[] =>
-  [
+}): React.ReactNode[] => {
+  const chosenOrganization = chosenOrganizationOf(organizationChoice);
+  return [
     chosenOrganization && roleHoldsNoRequestedOrganizationScope && (
       <span
         key="unavailable"
@@ -51,15 +50,13 @@ export const consentOrganizationNotes = ({
       />
     ),
   ].filter(Boolean);
+};
 
 export const consentProjectPickerLabels = (
   organizationChoice: OrganizationChoice | undefined,
   hasOneOrganization: boolean
 ) => {
-  const chosenOrganization =
-    organizationChoice?.kind === 'one'
-      ? organizationChoice.organization
-      : undefined;
+  const chosenOrganization = chosenOrganizationOf(organizationChoice);
   return {
     title: organizationChoice && (
       <T keyName="oauth2_consent_projects_title" defaultValue="Projects" />

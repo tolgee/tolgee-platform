@@ -221,8 +221,8 @@ Besides the project scopes, a client may request three organization scopes (`OAu
 organization scope is unknown to OAuth and dropped like a misspelled one.
 
 - **Chosen with the organization.** When a client requests any of them, the consent screen first asks for an
-  organization: a single one (the user's preferred organization by default, shown as plain text when the user has
-  only one) or all organizations. The requested organization scopes are pre-selected and shown as chips with a
+  organization: a single one (the organization of the client's hinted project, otherwise the user's preferred
+  organization; shown as plain text when the user has only one) or all organizations. The requested organization scopes are pre-selected and shown as chips with a
   Modify tree, like the project scopes; they are never among a client's required scopes. Only the ones the user's
   role in the chosen organization holds are offered (`ConsentInfoModel.organizationScopesByRole`); in an
   organization where the role holds none, the organization stays selectable for project access and no organization

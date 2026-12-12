@@ -34,13 +34,12 @@ type HintedProject = {
   organizationRole?: ConsentOrganization['currentUserRole'];
 };
 
-/**
- * What the screen starts on. A resolved `project` hint is pre-selected, in the organization that owns it, so the
- * extension's own flow completes without touching the picker. Without a hint, a request for organization scopes starts
- * on all projects of the default organization; any other request has to be chosen.
- */
 export const initialProjectChoice = (
-  info: { project?: HintedProject | null; organizationScopes: string[] },
+  info: {
+    project?: HintedProject | null;
+    requestedProjectId?: number | null;
+    organizationScopes: string[];
+  },
   defaultOrganization?: ConsentOrganization
 ): { project: ProjectChoice; organization?: OrganizationChoice } => {
   const hint = info.project;
@@ -64,12 +63,15 @@ export const initialProjectChoice = (
     };
   }
   return {
-    project: { kind: 'all' },
+    project: info.requestedProjectId == null ? { kind: 'all' } : NO_CHOICE,
     organization: defaultOrganization
       ? { kind: 'one', organization: defaultOrganization }
       : { kind: 'all' },
   };
 };
+
+export const chosenOrganizationOf = (choice?: OrganizationChoice) =>
+  choice?.kind === 'one' ? choice.organization : undefined;
 
 export const PROJECT_CREATION_SCOPE = 'organization-projects.create';
 

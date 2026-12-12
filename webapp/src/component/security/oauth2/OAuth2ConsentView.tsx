@@ -15,6 +15,7 @@ import {
 } from 'tg.component/security/oauth2/oauth2ConsentSubmit';
 import {
   PROJECT_CREATION_SCOPE,
+  chosenOrganizationOf,
   isChoiceComplete,
 } from 'tg.component/security/oauth2/consentProjectChoice';
 import { useConsentChoices } from 'tg.component/security/oauth2/useConsentChoices';
@@ -171,15 +172,11 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     return <FullPageLoading />;
   }
 
-  const chosenOrganization =
-    organizationChoice?.kind === 'one'
-      ? organizationChoice.organization
-      : undefined;
+  const chosenOrganization = chosenOrganizationOf(organizationChoice);
   const hasOneOrganization =
     organizationsLoadable.data?.page?.totalElements === 1;
 
   const organizationNotes = consentOrganizationNotes({
-    chosenOrganization,
     organizationChoice,
     projectChoice,
     roleHoldsNoRequestedOrganizationScope,

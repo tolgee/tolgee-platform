@@ -187,6 +187,11 @@ class OAuth2AuthorizationService(
       requested.filter {
         it in approvedScopes && !(projectCreationUnusable && it == Scope.ORGANIZATION_PROJECTS_CREATE.value)
       }
+    if (granted.isEmpty()) {
+      repository.delete(grant)
+      val error = OAuth2Error(OAuth2Error.INVALID_SCOPE, "no approved scope can be granted for the chosen projects")
+      return ResolvedConsent.Refused(error, redirectUri, clientState)
+    }
     return ResolvedConsent.Granted(
       bindConsentAndMintCode(grant, granted, projectIds, organizationId),
       redirectUri,

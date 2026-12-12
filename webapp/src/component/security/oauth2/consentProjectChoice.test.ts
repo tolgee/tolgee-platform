@@ -100,6 +100,18 @@ describe('initialProjectChoice', () => {
     });
   });
 
+  it('starts on no project choice in the default organization when organization scopes are requested and the hint did not resolve', () => {
+    expect(
+      initialProjectChoice(
+        { project: null, requestedProjectId: 7, organizationScopes },
+        preferred
+      )
+    ).toEqual({
+      project: NO_CHOICE,
+      organization: { kind: 'one', organization: preferred },
+    });
+  });
+
   it('starts on all organizations when there is no default organization', () => {
     expect(initialProjectChoice({ organizationScopes })).toEqual({
       project: { kind: 'all' },
