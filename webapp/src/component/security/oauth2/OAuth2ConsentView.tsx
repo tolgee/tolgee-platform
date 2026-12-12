@@ -16,6 +16,7 @@ import {
 import {
   NO_CHOICE,
   OrganizationChoice,
+  PROJECT_CREATION_SCOPE,
   ProjectChoice,
   initialProjectChoice,
   isChoiceComplete,
@@ -42,7 +43,6 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     string[]
   >([]);
   const [projectChoice, setProjectChoice] = useState<ProjectChoice>(NO_CHOICE);
-  // Stays undefined when the app requests no organization scopes: the grant then names no organization, as before.
   const [organizationChoice, setOrganizationChoice] =
     useState<OrganizationChoice>();
   const { preferredOrganization } = usePreferredOrganization();
@@ -95,6 +95,8 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   });
   const info = consentLoadable.data;
   const requestsOrganizationScopes = Boolean(info?.organizationScopes.length);
+  const projectScopes =
+    info?.scopes.filter((s) => !info.organizationScopes.includes(s)) ?? [];
 
   const organizationsLoadable = useApiQuery({
     url: '/v2/organizations',
@@ -103,25 +105,22 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     options: { enabled: requestsOrganizationScopes },
   });
 
+  const firstOrganization =
+    organizationsLoadable.data?._embedded?.organizations?.[0];
+  const defaultOrganization = preferredOrganization ?? firstOrganization;
+  const organizationsReady =
+    !requestsOrganizationScopes || Boolean(organizationsLoadable.data);
+
   useEffect(() => {
-    if (!info) {
+    if (!info || !organizationsReady) {
       return;
     }
-    setSelectedScopes(
-      info.scopes.filter((s) => !info.organizationScopes.includes(s))
-    );
+    setSelectedScopes(projectScopes);
     setSelectedOrganizationScopes(info.organizationScopes);
-    if (!info.organizationScopes.length) {
-      setProjectChoice(initialProjectChoice(info));
-      return;
-    }
-    setOrganizationChoice(
-      preferredOrganization
-        ? { kind: 'one', organization: preferredOrganization }
-        : { kind: 'all' }
-    );
-    setProjectChoice({ kind: 'all' });
-  }, [info]);
+    const initial = initialProjectChoice(info, defaultOrganization);
+    setProjectChoice(initial.project);
+    setOrganizationChoice(initial.organization);
+  }, [info, organizationsReady]);
 
   const changeOrganization = (choice: OrganizationChoice) => {
     setOrganizationChoice(choice);
@@ -141,20 +140,24 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
           project,
         })
       : [];
-  const organizationScopes = offeredFor(projectChoice);
+  const grantableOrganizationScopes = offeredFor(projectChoice);
+  const roleHoldsNoRequestedOrganizationScope =
+    offeredFor({ kind: 'all' }).length === 0;
   const approvedScopes = [
     ...selectedScopes,
-    ...selectedOrganizationScopes.filter((s) => organizationScopes.includes(s)),
+    ...selectedOrganizationScopes.filter((s) =>
+      grantableOrganizationScopes.includes(s)
+    ),
   ];
 
-  const submitDecision = (approvedScopes: string[]) => {
+  const submitDecision = (scopes: string[]) => {
     setSubmitting(true);
     consent.mutate(
       {
         content: {
           'application/json': consentRequest({
             state: state!,
-            approvedScopes,
+            approvedScopes: scopes,
             projectChoice,
             organizationChoice,
           }),
@@ -173,7 +176,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const deny = () => submitDecision([]);
   const allow = () => submitDecision(approvedScopes);
 
-  if (failed || consentLoadable.isError) {
+  if (failed || consentLoadable.isError || organizationsLoadable.isError) {
     return (
       <DashboardPage hideQuickStart>
         <CompactView
@@ -207,6 +210,34 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
       : undefined;
   const hasOneOrganization =
     organizationsLoadable.data?.page?.totalElements === 1;
+
+  const organizationNotes = [
+    chosenOrganization && roleHoldsNoRequestedOrganizationScope && (
+      <span data-cy="oauth2-consent-organization-permissions-unavailable">
+        <T
+          keyName="oauth2_consent_organization_scopes_unavailable"
+          defaultValue="Not available in {organization}: managing glossaries and creating projects needs the maintainer or owner role."
+          params={{ organization: chosenOrganization.name }}
+        />
+      </span>
+    ),
+    projectChoice.kind === 'one' &&
+      !roleHoldsNoRequestedOrganizationScope &&
+      info.organizationScopes.includes(PROJECT_CREATION_SCOPE) && (
+        <span data-cy="oauth2-consent-create-projects-off">
+          <T
+            keyName="oauth2_consent_create_projects_off"
+            defaultValue="Create projects is off: it needs access to all projects of the organization."
+          />
+        </span>
+      ),
+    organizationChoice?.kind === 'all' && (
+      <T
+        keyName="oauth2_consent_organization_scopes_hint"
+        defaultValue="Applies in every organization where your role allows it."
+      />
+    ),
+  ].filter(Boolean);
 
   const unverified = info.verified === false;
 
@@ -257,32 +288,52 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 />
               </Alert>
             )}
-            {organizationChoice && preferredOrganization && (
+            {organizationChoice && (
               <ConsentOrganizationPicker
                 value={organizationChoice}
                 onChange={changeOrganization}
-                defaultOrganization={preferredOrganization}
+                defaultOrganization={defaultOrganization}
                 hasOneOrganization={hasOneOrganization}
               />
             )}
             {organizationChoice && (
               <ConsentOrganizationPermissions
-                requestedScopes={info.organizationScopes}
-                offeredScopes={organizationScopes}
-                unavailable={offeredFor({ kind: 'all' }).length === 0}
+                offeredScopes={grantableOrganizationScopes}
                 selectedScopes={selectedOrganizationScopes}
                 onSelectedScopesChange={setSelectedOrganizationScopes}
-                organizationName={chosenOrganization?.name}
-                singleProject={projectChoice.kind === 'one'}
+                notes={organizationNotes}
               />
             )}
             <ConsentProjectPicker
               value={projectChoice}
               onChange={setProjectChoice}
-              organization={
-                organizationChoice ? chosenOrganization ?? null : undefined
+              organizationId={chosenOrganization?.id}
+              title={
+                organizationChoice && (
+                  <T
+                    keyName="oauth2_consent_projects_title"
+                    defaultValue="Projects"
+                  />
+                )
               }
-              namesOrganization={!hasOneOrganization}
+              allProjectsLabel={
+                chosenOrganization &&
+                !hasOneOrganization && (
+                  <T
+                    keyName="oauth2_consent_all_projects_in_organization_option"
+                    defaultValue="All projects in {organization}"
+                    params={{ organization: chosenOrganization.name }}
+                  />
+                )
+              }
+              singleProjectDisabledReason={
+                organizationChoice?.kind === 'all' && (
+                  <T
+                    keyName="oauth2_consent_single_project_needs_organization"
+                    defaultValue="Pick a single organization first"
+                  />
+                )
+              }
             />
             <ConsentPermissions
               title={
@@ -293,9 +344,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                   />
                 )
               }
-              requestedScopes={info.scopes.filter(
-                (s) => !info.organizationScopes.includes(s)
-              )}
+              requestedScopes={projectScopes}
               requiredScopes={info.requiredScopes}
               selectedScopes={selectedScopes}
               onSelectedScopesChange={setSelectedScopes}

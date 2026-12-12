@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { T, useTranslate } from '@tolgee/react';
 import { Box, Chip, Link, Typography } from '@mui/material';
 
 import { Hierarchy } from 'tg.component/PermissionsSettings/Hierarchy';
+import { useScopeTranslations } from 'tg.component/PermissionsSettings/useScopeTranslations';
 import {
   HierarchyItem,
   HierarchyType,
@@ -14,34 +15,28 @@ import {
   StyledPermissionsHeader,
   StyledSectionTitle,
 } from 'tg.component/security/oauth2/ConsentPermissions';
+import { PROJECT_CREATION_SCOPE } from 'tg.component/security/oauth2/consentProjectChoice';
 
 const NO_DEPENDENCIES: HierarchyItem = { scope: 'admin', requires: [] };
 
 type Props = {
-  requestedScopes: string[];
   offeredScopes: string[];
-  /** The user's role in the chosen organization holds none of the requested scopes. */
-  unavailable: boolean;
   selectedScopes: string[];
   onSelectedScopesChange: (scopes: string[]) => void;
-  /** Absent when the grant covers all organizations. */
-  organizationName?: string;
-  singleProject: boolean;
+  notes: ReactNode[];
 };
 
 export const ConsentOrganizationPermissions: React.FC<Props> = ({
-  requestedScopes,
   offeredScopes,
-  unavailable,
   selectedScopes,
   onSelectedScopesChange,
-  organizationName,
-  singleProject,
+  notes,
 }) => {
   const { t } = useTranslate();
+  const { getScopeTranslation } = useScopeTranslations();
   const [editing, setEditing] = React.useState(false);
 
-  const groups: { label: string; scopes: HierarchyType[] }[] = [
+  const groups: { label?: string; scopes: HierarchyType[] }[] = [
     {
       label: t('oauth2_consent_organization_group_glossaries', 'Glossaries'),
       scopes: [
@@ -62,30 +57,38 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
       label: t('oauth2_consent_projects_title', 'Projects'),
       scopes: [
         {
-          value: 'organization-projects.create',
+          value: PROJECT_CREATION_SCOPE,
           label: t('oauth2_consent_organization_scope_create', 'Create'),
         },
       ],
     },
   ];
+  const grouped = groups.flatMap((group) =>
+    group.scopes.map((scope) => scope.value)
+  );
+  const ungrouped: HierarchyType[] = offeredScopes
+    .filter((scope) => !grouped.includes(scope as PermissionModelScope))
+    .map((scope) => ({
+      value: scope as PermissionModelScope,
+      label: getScopeTranslation(scope as PermissionModelScope),
+    }));
   const offered = (scope: HierarchyType) =>
     offeredScopes.includes(scope.value as string);
-  const [glossaries, projects] = groups.map((group) => ({
-    ...group,
-    scopes: group.scopes.filter(offered),
-  }));
+  const offeredGroups = [
+    ...groups.map((group) => ({
+      ...group,
+      scopes: group.scopes.filter(offered),
+    })),
+    { scopes: ungrouped },
+  ];
+  const [glossaries, projects, other] = offeredGroups;
 
   const structure: HierarchyType[] = [
     ...(glossaries.scopes.length
       ? [{ label: glossaries.label, children: glossaries.scopes }]
       : []),
-    ...projects.scopes.map(({ value }) => ({ value })),
+    ...[...projects.scopes, ...other.scopes].map(({ value }) => ({ value })),
   ];
-
-  const createProjectsOff =
-    singleProject &&
-    !unavailable &&
-    requestedScopes.includes('organization-projects.create');
 
   return (
     <Box data-cy="oauth2-consent-organization-permissions">
@@ -111,20 +114,22 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
       </StyledPermissionsHeader>
 
       {!editing &&
-        [glossaries, projects].map((group) => {
+        offeredGroups.map((group, i) => {
           const granted = group.scopes.filter((scope) =>
             selectedScopes.includes(scope.value as string)
           );
           return (
             granted.length > 0 && (
-              <StyledGroup key={group.label}>
-                <StyledGroupLabel>
-                  <T
-                    keyName="oauth2_consent_scope_group_label"
-                    defaultValue="{group}:"
-                    params={{ group: group.label }}
-                  />
-                </StyledGroupLabel>
+              <StyledGroup key={i}>
+                {group.label && (
+                  <StyledGroupLabel>
+                    <T
+                      keyName="oauth2_consent_scope_group_label"
+                      defaultValue="{group}:"
+                      params={{ group: group.label }}
+                    />
+                  </StyledGroupLabel>
+                )}
                 {granted.map((scope) => (
                   <Chip
                     key={scope.value}
@@ -153,41 +158,16 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
         </Box>
       )}
 
-      {unavailable && (
+      {notes.map((note, i) => (
         <Typography
+          key={i}
           variant="body2"
           color="text.secondary"
           sx={{ mt: 1 }}
-          data-cy="oauth2-consent-organization-permissions-unavailable"
         >
-          <T
-            keyName="oauth2_consent_organization_scopes_unavailable"
-            defaultValue="Not available: you are a member of {organization}. Managing glossaries and creating projects needs the maintainer or owner role."
-            params={{ organization: organizationName }}
-          />
+          {note}
         </Typography>
-      )}
-      {createProjectsOff && (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ mt: 1 }}
-          data-cy="oauth2-consent-create-projects-off"
-        >
-          <T
-            keyName="oauth2_consent_create_projects_off"
-            defaultValue="Create projects is off: it needs access to all projects of the organization."
-          />
-        </Typography>
-      )}
-      {organizationName === undefined && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          <T
-            keyName="oauth2_consent_organization_scopes_hint"
-            defaultValue="Applies in every organization where your role allows it."
-          />
-        </Typography>
-      )}
+      ))}
     </Box>
   );
 };

@@ -102,6 +102,13 @@ export const ProjectSearchSelectPopover: React.FC<
     sort: ['name'],
   };
 
+  const nextPage = (lastPage: {
+    page?: { number?: number; totalPages?: number };
+  }) =>
+    lastPage.page && lastPage.page.number! < lastPage.page.totalPages! - 1
+      ? lastPage.page.number! + 1
+      : undefined;
+
   const allProjectsLoadable = useApiInfiniteQuery({
     url: '/v2/projects',
     method: 'get',
@@ -110,61 +117,35 @@ export const ProjectSearchSelectPopover: React.FC<
       enabled: organizationId === undefined,
       keepPreviousData: true,
       getNextPageParam: (lastPage) => {
-        if (
-          lastPage.page &&
-          lastPage.page.number! < lastPage.page.totalPages! - 1
-        ) {
-          return {
-            query: {
-              ...query,
-              page: lastPage.page!.number! + 1,
-            },
-          };
-        } else {
-          return null;
-        }
+        const page = nextPage(lastPage);
+        return page === undefined ? null : { query: { ...query, page } };
       },
     },
   });
 
-  const organizationQuery = {
-    search: search || undefined,
-    size: 20,
-    sort: ['name'],
-  };
   const organizationProjectsLoadable = useApiInfiniteQuery({
     url: '/v2/organizations/{id}/projects',
     method: 'get',
     path: { id: organizationId! },
-    query: organizationQuery,
+    query,
     options: {
       enabled: organizationId !== undefined,
       keepPreviousData: true,
       getNextPageParam: (lastPage) => {
-        if (
-          lastPage.page &&
-          lastPage.page.number! < lastPage.page.totalPages! - 1
-        ) {
-          return {
-            path: { id: organizationId! },
-            query: {
-              ...organizationQuery,
-              page: lastPage.page!.number! + 1,
-            },
-          };
-        } else {
-          return null;
-        }
+        const page = nextPage(lastPage);
+        return page === undefined
+          ? null
+          : { path: { id: organizationId! }, query: { ...query, page } };
       },
     },
   });
 
-  const usersLoadable =
+  const projectsLoadable =
     organizationId === undefined
       ? allProjectsLoadable
       : organizationProjectsLoadable;
 
-  const items: Project[] = usersLoadable.data?.pages
+  const items: Project[] = projectsLoadable.data?.pages
     .flatMap((page) => page._embedded?.projects)
     .filter(Boolean) as Project[];
 
@@ -173,12 +154,13 @@ export const ProjectSearchSelectPopover: React.FC<
   );
 
   useEffect(() => {
-    if (usersLoadable.data && displaySearch === undefined) {
+    if (projectsLoadable.data && displaySearch === undefined) {
       setDisplaySearch(
-        usersLoadable.data.pages[0].page!.totalElements! > USERS_SEARCH_TRESHOLD
+        projectsLoadable.data.pages[0].page!.totalElements! >
+          USERS_SEARCH_TRESHOLD
       );
     }
-  }, [usersLoadable.data]);
+  }, [projectsLoadable.data]);
 
   if (!selected) {
     return null;
@@ -211,7 +193,7 @@ export const ProjectSearchSelectPopover: React.FC<
             open
             multiple={!single}
             filterOptions={(x) => x}
-            loading={usersLoadable.isFetching}
+            loading={projectsLoadable.isFetching}
             options={items || []}
             value={single ? selection[0] ?? null : selection}
             inputValue={inputValue}
@@ -249,12 +231,12 @@ export const ProjectSearchSelectPopover: React.FC<
                     )}
                     <ProjectSearchSelectItem data={option} />
                   </MenuItem>
-                  {usersLoadable.hasNextPage &&
+                  {projectsLoadable.hasNextPage &&
                     option.id === items![items!.length - 1].id && (
                       <Box display="flex" justifyContent="center" mt={0.5}>
                         <Button
                           size="small"
-                          onClick={() => usersLoadable.fetchNextPage()}
+                          onClick={() => projectsLoadable.fetchNextPage()}
                         >
                           {t('global_load_more')}
                         </Button>
@@ -285,7 +267,7 @@ export const ProjectSearchSelectPopover: React.FC<
                   autoFocus
                   placeholder={t('global_search_user')}
                   endAdornment={
-                    usersLoadable.isFetching ? (
+                    projectsLoadable.isFetching ? (
                       <StyledProgressContainer>
                         <SpinnerProgress size={18} data-cy="global-loading" />
                       </StyledProgressContainer>

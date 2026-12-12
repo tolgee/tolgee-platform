@@ -13,10 +13,10 @@ import { FakeInput } from 'tg.component/FakeInput';
 import { TextField } from 'tg.component/common/TextField';
 import { OrganizationPopover } from 'tg.component/organizationSwitch/OrganizationPopover';
 import { StyledSectionTitle } from 'tg.component/security/oauth2/ConsentPermissions';
-import { OrganizationChoice } from 'tg.component/security/oauth2/consentProjectChoice';
-import { components } from 'tg.service/apiSchema.generated';
-
-type OrganizationModel = components['schemas']['OrganizationModel'];
+import {
+  ConsentOrganization,
+  OrganizationChoice,
+} from 'tg.component/security/oauth2/consentProjectChoice';
 
 const StyledSelect = styled(Box)`
   display: grid;
@@ -31,7 +31,7 @@ const StyledName = styled('div')`
 type Props = {
   value: OrganizationChoice;
   onChange: (value: OrganizationChoice) => void;
-  defaultOrganization: OrganizationModel;
+  defaultOrganization?: ConsentOrganization;
   hasOneOrganization: boolean;
 };
 
@@ -44,9 +44,11 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
   const { t } = useTranslate();
   const anchorEl = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [organization, setOrganization] = useState(defaultOrganization);
+  const [organization, setOrganization] = useState(
+    value.kind === 'one' ? value.organization : defaultOrganization
+  );
 
-  const select = (selected: OrganizationModel) => {
+  const select = (selected: ConsentOrganization) => {
     setOpen(false);
     setOrganization(selected);
     onChange({ kind: 'one', organization: selected });
@@ -62,21 +64,22 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
       </StyledSectionTitle>
       {hasOneOrganization ? (
         <StyledName data-cy="oauth2-consent-organization-name">
-          {organization.name}
+          {organization?.name}
         </StyledName>
       ) : (
         <RadioGroup
           value={value.kind}
           onChange={(e) =>
             onChange(
-              e.target.value === 'all'
-                ? { kind: 'all' }
-                : { kind: 'one', organization }
+              e.target.value === 'one' && organization
+                ? { kind: 'one', organization }
+                : { kind: 'all' }
             )
           }
         >
           <FormControlLabel
             value="one"
+            disabled={!organization}
             control={
               <Radio
                 data-cy="oauth2-consent-organization-choice"
@@ -90,7 +93,7 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
               />
             }
           />
-          {value.kind === 'one' && (
+          {value.kind === 'one' && organization && (
             <StyledSelect>
               <TextField
                 variant="outlined"

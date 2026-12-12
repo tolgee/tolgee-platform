@@ -5254,6 +5254,11 @@ export interface components {
       /** Format: int64 */
       id: number;
       name: string;
+      /** Format: int64 */
+      organizationId: number;
+      organizationName: string;
+      /** @enum {string} */
+      organizationRole?: "MEMBER" | "OWNER" | "MAINTAINER";
     };
     OAuth2RedirectModel: {
       redirectUrl: string;

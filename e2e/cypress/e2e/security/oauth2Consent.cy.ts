@@ -387,18 +387,15 @@ const SINGLE_ORGANIZATION_USERNAME = 'oauth2ConsentSingleOrganizationUser';
 
 describe('OAuth2 consent with organization permissions', () => {
   let organizationIdByName: Record<string, number>;
+  let projectIdByName: Record<string, number>;
   let ownOrganizationName: string;
 
-  const organizationScope = (scope: string) =>
-    gcyAdvanced({ value: 'oauth2-consent-organization-scope', scope });
-  const organizationChoice = (choice: 'one' | 'all') =>
-    gcyAdvanced({ value: 'oauth2-consent-organization-choice', choice });
-
   const open = (
-    scope = `keys.view translations.view ${ORGANIZATION_SCOPES.join(' ')}`
+    scope = `keys.view translations.view ${ORGANIZATION_SCOPES.join(' ')}`,
+    query = ''
   ) => {
     cy.intercept('POST', '/v2/oauth2/consent').as('consent');
-    cy.visit(authorizeUrl(scope));
+    cy.visit(authorizeUrl(scope) + query);
     cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
       'be.visible'
     );
@@ -417,9 +414,12 @@ describe('OAuth2 consent with organization permissions', () => {
     oauth2ConsentTestData
       .generateStandard()
       .then((r) => r.body)
-      .then(({ users, organizations }) => {
+      .then(({ users, organizations, projects }) => {
         organizationIdByName = Object.fromEntries(
           organizations.map((o) => [o.name, o.id])
+        );
+        projectIdByName = Object.fromEntries(
+          projects.map((p) => [p.name, p.id])
         );
         ownOrganizationName = users[0].username;
         login(users[0].username);
@@ -435,13 +435,17 @@ describe('OAuth2 consent with organization permissions', () => {
   it('defaults to the preferred organization with all its projects and every organization permission', () => {
     open();
 
-    organizationChoice('one').find('input').should('be.checked');
+    gcyAdvanced({ value: 'oauth2-consent-organization-choice', choice: 'one' })
+      .find('input')
+      .should('be.checked');
     cy.gcy('oauth2-consent-organization-select').should(
       'contain',
       ownOrganizationName
     );
     ORGANIZATION_SCOPES.forEach((scope) =>
-      organizationScope(scope).should('be.visible')
+      gcyAdvanced({ value: 'oauth2-consent-organization-scope', scope }).should(
+        'be.visible'
+      )
     );
     cy.gcy('oauth2-consent-project-all').find('input').should('be.checked');
 
@@ -472,7 +476,10 @@ describe('OAuth2 consent with organization permissions', () => {
       'project-name': 'OAuth2 Consent Project',
     }).click();
 
-    organizationScope('organization-projects.create').should('not.exist');
+    gcyAdvanced({
+      value: 'oauth2-consent-organization-scope',
+      scope: 'organization-projects.create',
+    }).should('not.exist');
     cy.gcy('oauth2-consent-create-projects-off').should('be.visible');
 
     approve().then((body) => {
@@ -491,7 +498,10 @@ describe('OAuth2 consent with organization permissions', () => {
   it('allows only all projects for all organizations and names no organization', () => {
     open();
 
-    organizationChoice('all').click();
+    gcyAdvanced({
+      value: 'oauth2-consent-organization-choice',
+      choice: 'all',
+    }).click();
     cy.gcy('oauth2-consent-project-one').find('input').should('be.disabled');
     cy.gcy('oauth2-consent-project-all').find('input').should('be.checked');
 
@@ -521,7 +531,10 @@ describe('OAuth2 consent with organization permissions', () => {
     open();
 
     cy.gcy('oauth2-consent-organization-select').click();
-    cy.gcy('switch-popover-item').contains(MEMBER_ORGANIZATION_NAME).click();
+    gcyAdvanced({
+      value: 'switch-popover-item',
+      name: MEMBER_ORGANIZATION_NAME,
+    }).click();
 
     cy.gcy('oauth2-consent-organization-permissions-unavailable').should(
       'be.visible'
@@ -557,6 +570,25 @@ describe('OAuth2 consent with organization permissions', () => {
       expect(body.organizationId).to.eq(
         organizationIdByName[SINGLE_ORGANIZATION_USERNAME]
       );
+    });
+  });
+
+  it('starts on the hinted project in the organization that owns it', () => {
+    const projectId = projectIdByName['OAuth2 Consent Member Project'];
+    open(undefined, `&project=${projectId}`);
+
+    cy.gcy('oauth2-consent-organization-select').should(
+      'contain',
+      MEMBER_ORGANIZATION_NAME
+    );
+    cy.gcy('oauth2-consent-project-one').find('input').should('be.checked');
+
+    approve().then((body) => {
+      expect(body.organizationId).to.eq(
+        organizationIdByName[MEMBER_ORGANIZATION_NAME]
+      );
+      expect(body.projectScope).to.eq('SINGLE_PROJECT');
+      expect(body.projectId).to.eq(projectId);
     });
   });
 

@@ -26,23 +26,53 @@ export const isChoiceComplete = (choice: ProjectChoice): boolean => {
 export const chosenProjectId = (choice: ProjectChoice): number | undefined =>
   choice.kind === 'one' && choice.project ? choice.project.id : undefined;
 
+type HintedProject = {
+  id: number;
+  name: string;
+  organizationId: number;
+  organizationName: string;
+  organizationRole?: ConsentOrganization['currentUserRole'];
+};
+
 /**
- * What the picker starts on. A resolved `project` hint is pre-selected so the extension's own flow completes without
- * touching the picker; anything else has to be chosen, because no other value is one the user approved.
+ * What the screen starts on. A resolved `project` hint is pre-selected, in the organization that owns it, so the
+ * extension's own flow completes without touching the picker. Without a hint, a request for organization scopes starts
+ * on all projects of the default organization; any other request has to be chosen.
  */
-export const initialProjectChoice = (info: {
-  project?: { id: number; name: string } | null;
-}): ProjectChoice =>
-  info.project
-    ? { kind: 'one', project: { id: info.project.id, name: info.project.name } }
+export const initialProjectChoice = (
+  info: { project?: HintedProject | null; organizationScopes: string[] },
+  defaultOrganization?: ConsentOrganization
+): { project: ProjectChoice; organization?: OrganizationChoice } => {
+  const hint = info.project;
+  const project: ProjectChoice = hint
+    ? { kind: 'one', project: { id: hint.id, name: hint.name } }
     : NO_CHOICE;
+  if (!info.organizationScopes.length) {
+    return { project };
+  }
+  if (hint) {
+    return {
+      project,
+      organization: {
+        kind: 'one',
+        organization: {
+          id: hint.organizationId,
+          name: hint.organizationName,
+          currentUserRole: hint.organizationRole,
+        },
+      },
+    };
+  }
+  return {
+    project: { kind: 'all' },
+    organization: defaultOrganization
+      ? { kind: 'one', organization: defaultOrganization }
+      : { kind: 'all' },
+  };
+};
 
-const PROJECT_CREATION_SCOPE = 'organization-projects.create';
+export const PROJECT_CREATION_SCOPE = 'organization-projects.create';
 
-/**
- * The requested organization scopes the current choice can grant: the ones the user's role in the chosen
- * organization holds, without project creation when the grant is narrowed to a single project.
- */
 export const offeredOrganizationScopes = (params: {
   requested: string[];
   scopesByRole: Record<string, string[]>;

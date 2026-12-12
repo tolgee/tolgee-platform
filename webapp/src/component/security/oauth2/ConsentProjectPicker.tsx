@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { T, useTranslate } from '@tolgee/react';
 import {
   Box,
@@ -12,7 +12,7 @@ import {
 import { StyledSectionTitle } from 'tg.component/security/oauth2/ConsentPermissions';
 import { ProjectSearchSelect } from 'tg.component/projectSearchSelect/ProjectSearchSelect';
 import { Project } from 'tg.component/projectSearchSelect/types';
-import { ProjectChoice } from './consentProjectChoice';
+import { ProjectChoice } from 'tg.component/security/oauth2/consentProjectChoice';
 
 const StyledSelect = styled(ProjectSearchSelect)`
   margin-left: ${({ theme }) => theme.spacing(4)};
@@ -21,17 +21,19 @@ const StyledSelect = styled(ProjectSearchSelect)`
 type Props = {
   value: ProjectChoice;
   onChange: (value: ProjectChoice) => void;
-  /** Present when the screen offers an organization choice. Null stands for all organizations. */
-  organization?: { id: number; name: string } | null;
-  /** Names the organization in the "all projects" option. */
-  namesOrganization?: boolean;
+  organizationId?: number;
+  title?: ReactNode;
+  allProjectsLabel?: ReactNode;
+  singleProjectDisabledReason?: ReactNode;
 };
 
 export const ConsentProjectPicker: React.FC<Props> = ({
   value,
   onChange,
-  organization,
-  namesOrganization,
+  organizationId,
+  title,
+  allProjectsLabel,
+  singleProjectDisabledReason,
 }) => {
   const { t } = useTranslate();
 
@@ -40,11 +42,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
 
   return (
     <Box data-cy="oauth2-consent-project">
-      {organization !== undefined && (
-        <StyledSectionTitle sx={{ mt: 2 }}>
-          <T keyName="oauth2_consent_projects_title" defaultValue="Projects" />
-        </StyledSectionTitle>
-      )}
+      {title && <StyledSectionTitle sx={{ mt: 2 }}>{title}</StyledSectionTitle>}
       <RadioGroup
         value={value.kind === 'unset' ? '' : value.kind}
         onChange={(e) =>
@@ -57,7 +55,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
       >
         <FormControlLabel
           value="one"
-          disabled={organization === null}
+          disabled={Boolean(singleProjectDisabledReason)}
           control={<Radio data-cy="oauth2-consent-project-one" />}
           label={
             <>
@@ -65,12 +63,9 @@ export const ConsentProjectPicker: React.FC<Props> = ({
                 keyName="oauth2_consent_single_project_option"
                 defaultValue="A single project"
               />
-              {organization === null && (
+              {singleProjectDisabledReason && (
                 <Typography variant="body2" component="div">
-                  <T
-                    keyName="oauth2_consent_single_project_needs_organization"
-                    defaultValue="Pick a single organization first"
-                  />
+                  {singleProjectDisabledReason}
                 </Typography>
               )}
             </>
@@ -79,7 +74,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
         {value.kind === 'one' && (
           <StyledSelect
             single
-            organizationId={organization?.id}
+            organizationId={organizationId}
             label={t('oauth2_consent_project_label', 'Project')}
             value={value.project ? [value.project] : []}
             onChange={handleProjectChange}
@@ -89,13 +84,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
           value="all"
           control={<Radio data-cy="oauth2-consent-project-all" />}
           label={
-            organization && namesOrganization ? (
-              <T
-                keyName="oauth2_consent_all_projects_in_organization_option"
-                defaultValue="All projects in {organization}"
-                params={{ organization: organization.name }}
-              />
-            ) : (
+            allProjectsLabel || (
               <T
                 keyName="oauth2_consent_all_projects_option"
                 defaultValue="All projects"

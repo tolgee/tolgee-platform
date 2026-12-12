@@ -238,7 +238,10 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
   (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
   checks or lists projects, including "all projects", over REST and MCP alike. Organization tools work only in the
   stored organization; with none stored, a grant for all projects covers every organization and a grant bound to
-  projects covers only the organizations owning those projects.
+  projects covers only the organizations owning those projects (`ScopedCredential.coversOrganization`).
+  User-level listings such as `/v2/user-tasks` and `/v2/notification` are filtered by neither the project set nor
+  the organization binding: a bound token still lists its user's tasks and notifications from every project and
+  organization (see "Account-level endpoints" below).
 - **A token never exceeds its user.** The organization scopes in effect are the token's scopes intersected with the
   scopes the user's role in that organization gives. A server admin gets no bypass.
 - **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
@@ -722,7 +725,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   lets it ask: `getAll` is `ONLY_PAT` and `getAllWithStatistics` carries no `@AllowApiAccess` at all. MCP is the
   exception: the `list_projects` tool opts in through `ToolEndpointSpec.allowsOAuthToken`. The narrowing itself lives
   in `ProjectService.findPermittedInOrganizationPaged`, which limits the user's permitted projects to
-  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key). So a REST route
+  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key), and, when the
+  credential names an organization, to that organization's projects. So a REST route
   that later admits these credentials is narrowed without extra code. Note what does *not* do
   that work: `@IsGlobalRoute` short-circuits `AbstractAuthorizationInterceptor.preHandle` before either
   authorization interceptor runs, and `AuthenticationInterceptor.isOAuthAllowed` inspects only
