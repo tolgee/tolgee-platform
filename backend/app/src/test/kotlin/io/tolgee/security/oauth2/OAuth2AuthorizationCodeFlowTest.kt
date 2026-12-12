@@ -503,6 +503,16 @@ class OAuth2AuthorizationCodeFlowTest : AbstractOAuth2FlowTest() {
   }
 
   @Test
+  fun `organization scopes for a selected project bind the grant to that project's organization`() {
+    val scopes = listOf("translations.view", "organization-glossaries.manage")
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = scopes.joinToString(" "))
+
+    val token = tokenFrom(pending, scopes, projectId = testData.project.id).get("access_token").asString()
+
+    stored(token).organizationId.assert.isEqualTo(ownOrganizationId)
+  }
+
+  @Test
   fun `consent-info says which requested organization scopes each organization role holds`() {
     val jwt = jwt()
     val scope = "keys.view organization-glossaries.manage organization-projects.create"

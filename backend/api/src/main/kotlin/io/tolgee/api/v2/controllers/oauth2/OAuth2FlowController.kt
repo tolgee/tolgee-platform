@@ -190,8 +190,18 @@ class OAuth2FlowController(
       userId,
       approved,
       projectIds,
-      request.organizationId,
+      request.organizationId ?: owningOrganizationOfOrganizationScopes(approved, projectIds),
     )
+  }
+
+  private fun owningOrganizationOfOrganizationScopes(
+    approved: List<String>,
+    projectIds: List<Long>?,
+  ): Long? {
+    if (projectIds == null || approved.none { scope -> OAuth2Scopes.ORGANIZATION.any { it.value == scope } }) {
+      return null
+    }
+    return projectService.findDto(projectIds.single())?.organizationOwnerId
   }
 
   private fun requireOrganizationSelection(
