@@ -266,6 +266,18 @@ class McpOAuthAccessTest : AbstractMcpTest() {
     assertThat(names).doesNotContain("create_keys")
   }
 
+  @Test
+  fun `the token that created a project can go on to set it up`() {
+    val token = tokenFor(listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value, Scope.LANGUAGES_EDIT.value), null)
+    val client = createMcpClientWithBearer(token)
+    val projectId = callToolAndGetJson(client, "create_project", newProjectIn(ownOrganizationId))["id"].asLong()
+
+    callToolAndGetJson(client, "create_language", mapOf("projectId" to projectId, "name" to "German", "tag" to "de"))
+
+    assertThat(languageService.findAll(projectId).map { it.tag }).contains("de")
+    projectService.deleteProject(projectId)
+  }
+
   private val ownOrganizationId get() = testData.project.organizationOwner.id
 
   private fun newProjectIn(organizationId: Long) =
