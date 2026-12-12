@@ -199,6 +199,7 @@ class McpRequestContext(
     val credential = authenticationFacade.scopedCredential ?: return false
     if (orgId == null || !credential.scopes.containsAll(requiredScopes)) return false
     if (requiredScopes.isEmpty() && credential.scopes.none { it in spec.oauthAnyOfOrgScopes }) return false
+    credential.organizationId?.let { return it == orgId }
     val projectIds = credential.projectIds ?: return true
     return projectIds.any { projectService.findDto(it)?.organizationOwnerId == orgId }
   }

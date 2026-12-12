@@ -89,6 +89,38 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
+  fun `an OAuth token bound to this organization passes`() {
+    organizationInHolder()
+    userScopes(OrganizationRoleType.OWNER)
+    oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = null, organizationId = ORGANIZATION_ID)
+
+    sut.executeAs(glossarySpec) {}
+  }
+
+  @Test
+  fun `an all-projects OAuth token bound to another organization is refused`() {
+    organizationInHolder()
+    userScopes(OrganizationRoleType.OWNER)
+    oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = null, organizationId = ORGANIZATION_ID + 1)
+
+    assertOAuthRefused(glossarySpec)
+  }
+
+  @Test
+  fun `an OAuth token bound to another organization is refused even when it names a project of this one`() {
+    organizationInHolder()
+    userScopes(OrganizationRoleType.OWNER)
+    oauthToken(
+      setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE),
+      projectIds = setOf(PROJECT_ID),
+      organizationId = ORGANIZATION_ID + 1,
+    )
+    projectOwnedBy(ORGANIZATION_ID)
+
+    assertOAuthRefused(glossarySpec)
+  }
+
+  @Test
   fun `an OAuth token holding a scope its user lacks is refused`() {
     organizationInHolder()
     userScopes(OrganizationRoleType.MEMBER)
@@ -152,9 +184,12 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   private fun oauthToken(
     scopes: Set<Scope>,
     projectIds: Set<Long>?,
+    organizationId: Long? = null,
   ) {
     whenever(authenticationFacade.isOAuthTokenAuth).thenReturn(true)
-    whenever(authenticationFacade.scopedCredential).thenReturn(OAuth2TokenCredentials(scopes, projectIds))
+    whenever(
+      authenticationFacade.scopedCredential,
+    ).thenReturn(OAuth2TokenCredentials(scopes, projectIds, organizationId))
   }
 
   private fun projectOwnedBy(organizationId: Long) {

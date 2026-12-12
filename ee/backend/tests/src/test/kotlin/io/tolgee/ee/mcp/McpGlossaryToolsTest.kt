@@ -383,6 +383,37 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
     assertToolSucceeds(client, "update_glossary", glossary("name" to "Renamed"))
   }
 
+  @Test
+  fun `an all-projects OAuth token bound to another organization is refused`() {
+    val client =
+      oauthClient(
+        Scope.ORGANIZATION_GLOSSARIES_MANAGE,
+        Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE,
+        organizationId = foreignProject.organizationOwner.id,
+      )
+
+    assertToolFails(client, "list_glossaries", org(), expectedError = "oauth_access_not_allowed")
+    assertToolFails(
+      client,
+      "update_glossary",
+      glossary("name" to "Renamed"),
+      expectedError = "oauth_access_not_allowed",
+    )
+    assertToolFails(
+      client,
+      "create_glossary_term",
+      glossary("text" to "x"),
+      expectedError = "oauth_access_not_allowed",
+    )
+  }
+
+  @Test
+  fun `an OAuth token bound to the organization manages its glossaries`() {
+    val client = oauthClient(Scope.ORGANIZATION_GLOSSARIES_MANAGE, organizationId = testData.organization.id)
+
+    assertToolSucceeds(client, "update_glossary", glossary("name" to "Renamed"))
+  }
+
   private val foreignProject
     get() =
       testData.root.data.projects
@@ -399,6 +430,7 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
     vararg scopes: Scope,
     projectId: Long? = null,
     user: UserAccount = testData.userOwner,
+    organizationId: Long? = null,
   ): McpSyncClient =
     createMcpClientWithBearer(
       oauth2Tokens.issue(
@@ -406,6 +438,7 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
         scopes = scopes.map { it.value },
         projectIds = projectId?.let { listOf(it) },
         audience = OAuth2Audience.MCP,
+        organizationId = organizationId,
       ),
     )
 
