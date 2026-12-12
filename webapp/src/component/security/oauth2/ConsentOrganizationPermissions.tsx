@@ -83,7 +83,9 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
   ];
   const structure: HierarchyType[] = offeredGroups.flatMap(
     (group): HierarchyType[] => {
-      if (!group.label) return group.scopes.map(({ value }) => ({ value }));
+      if (!group.label || group.scopes.length === 1) {
+        return group.scopes.map(({ value }) => ({ value }));
+      }
       if (!group.scopes.length) return [];
       return [{ label: group.label, children: group.scopes }];
     }
