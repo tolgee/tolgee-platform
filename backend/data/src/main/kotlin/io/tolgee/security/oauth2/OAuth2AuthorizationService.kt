@@ -169,6 +169,7 @@ class OAuth2AuthorizationService(
     userId: Long,
     approvedScopes: List<String>,
     projectIds: Collection<Long>?,
+    organizationId: Long?,
   ): ResolvedConsent {
     val grant = lockOwnPendingGrant(consentState, userId)
     val redirectUri = grant.redirectUri
@@ -181,7 +182,11 @@ class OAuth2AuthorizationService(
       return ResolvedConsent.Refused(error, redirectUri, clientState)
     }
     val granted = requested.filter { it in approvedScopes }
-    return ResolvedConsent.Granted(bindConsentAndMintCode(grant, granted, projectIds), redirectUri, clientState)
+    return ResolvedConsent.Granted(
+      bindConsentAndMintCode(grant, granted, projectIds, organizationId),
+      redirectUri,
+      clientState,
+    )
   }
 
   @Transactional
@@ -415,11 +420,13 @@ class OAuth2AuthorizationService(
     grant: OAuth2Grant,
     granted: List<String>,
     projectIds: Collection<Long>?,
+    organizationId: Long?,
   ): String {
     val code = keyGenerator.generate()
     grant.maxGrantedScopeValues = granted
     grant.issuedTokenScopeValues = granted
     grant.bindProjects(projectIds)
+    grant.organizationId = organizationId
     grant.consentState = null
     grant.consentExpiresAt = null
     grant.codeHash = keyGenerator.hash(code)

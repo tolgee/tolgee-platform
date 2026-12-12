@@ -38,10 +38,13 @@ data class ApiKeyDto(
   override val singleProjectId: Long
     get() = projectId
 
+  override val organizationId: Long?
+    get() = null
+
   override val projectMismatchMessage: Message
     get() = Message.PAK_CREATED_FOR_DIFFERENT_PROJECT
 
-  override fun coversProject(projectId: Long): Boolean = this.projectId == projectId
+  override fun coversProject(project: ProjectDto): Boolean = projectId == project.id
 
   companion object {
     fun fromEntity(apiKey: ApiKey): ApiKeyDto {

@@ -96,9 +96,14 @@ class SecurityService(
     credential: ScopedCredential,
     projectId: Long,
   ) {
-    if (credential.coversProject(projectId)) return
+    if (credentialCoversProject(credential, projectId)) return
     throw PermissionException(credential.projectMismatchMessage)
   }
+
+  private fun credentialCoversProject(
+    credential: ScopedCredential,
+    projectId: Long,
+  ): Boolean = projectService.findDto(projectId)?.let { credential.coversProject(it) } ?: false
 
   fun currentPermittedScopesContain(scope: Scope): Boolean {
     return currentPermittedScopesContain(listOf(scope))
@@ -133,7 +138,7 @@ class SecurityService(
         ).toSet()
 
     val credential = authenticationFacade.scopedCredential ?: return scopes
-    if (!credential.coversProject(projectId)) return emptySet()
+    if (!credentialCoversProject(credential, projectId)) return emptySet()
     return scopes.intersect(Scope.expand(credential.scopes).toSet())
   }
 

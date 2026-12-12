@@ -166,7 +166,7 @@ class OAuth2FlowController(
   ): OAuth2AuthorizationService.ResolvedConsent {
     if (approved.isEmpty()) return oauth2AuthorizationService.denyConsent(request.state, userId)
     val projectIds = requireAccessibleSelection(requireProjectSelection(request))
-    return oauth2AuthorizationService.approveConsent(request.state, userId, approved, projectIds)
+    return oauth2AuthorizationService.approveConsent(request.state, userId, approved, projectIds, null)
   }
 
   private fun requireProjectSelection(request: OAuth2ConsentRequest): Long? {

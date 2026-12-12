@@ -86,6 +86,9 @@ class OAuth2Grant : StandardAuditModel() {
   @Column(length = 2000)
   var projectSelection: String? = null
 
+  /** The organization the consent screen bound the token to. Null means every organization. */
+  var organizationId: Long? = null
+
   var consentState: String? = null
 
   @Temporal(TemporalType.TIMESTAMP)

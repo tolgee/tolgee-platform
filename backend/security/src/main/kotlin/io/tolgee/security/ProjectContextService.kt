@@ -131,7 +131,7 @@ class ProjectContextService(
     userId: Long,
   ) {
     val credential = authenticationFacade.scopedCredential ?: return
-    if (credential.coversProject(project.id)) return
+    if (credential.coversProject(project)) return
 
     // The user's own access answers first: telling a credential "wrong project" for a project its user cannot see
     // would turn any scoped credential into an instance-wide project-existence oracle.

@@ -17,6 +17,7 @@
 package io.tolgee.security.authentication
 
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.model.enums.Scope
 
 /** A credential that narrows its user down to its own scopes. */
@@ -29,7 +30,10 @@ interface ScopedCredential {
   /** Null when the credential is not narrowed to exactly one project — all of them, none, or several. */
   val singleProjectId: Long?
 
+  /** The only organization this credential can reach. Null means every organization the user can reach. */
+  val organizationId: Long?
+
   val projectMismatchMessage: Message
 
-  fun coversProject(projectId: Long): Boolean
+  fun coversProject(project: ProjectDto): Boolean
 }
