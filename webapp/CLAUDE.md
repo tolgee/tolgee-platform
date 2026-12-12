@@ -105,6 +105,19 @@ const keys = await page.evaluate(() => window.__tolgee.getVisibleKeys());
 await page.screenshot({ path: 'screenshot.png', scale: 'css' });
 ```
 
+Every new key must lie fully inside the screenshot: `x >= 0`, `y >= 0`, `x + width <= 1280` and
+`y + height <= 720`. A key that is outside it, cut off at an edge, or missing from `getVisibleKeys()` (e.g.
+below the fold or in a scrolled list) gets a wrong or no highlight. Scroll it into view, call `getVisibleKeys()`
+again (positions change with scrolling) and take the screenshot after that:
+
+```js
+await page.evaluate((y) => window.scrollBy(0, y - 100), key.position.y);
+```
+
+Keys in a scrollable container scroll with that container (`element.scrollIntoView({ block: 'center' })`), not
+with the window. When the new keys do not fit into one viewport, take one screenshot per scroll position, each
+with the positions read at that position.
+
 ### 3. Add Glossary Terms
 
 Skip this step when step 1 found no new terms.
