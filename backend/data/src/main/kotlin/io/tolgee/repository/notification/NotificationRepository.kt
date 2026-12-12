@@ -21,9 +21,11 @@ interface NotificationRepository : JpaRepository<Notification, Long> {
      LEFT JOIN FETCH n.user AS u
      LEFT JOIN FETCH n.originatingUser
      LEFT JOIN FETCH n.linkedTask
+     LEFT JOIN n.project p
      WHERE u.id = :userId
         AND u.deletedAt is null
         AND u.disabledAt is null
+        AND (p.id is null OR p.deletedAt is null)
         AND (
                 :#{#filters.filterSeen} is null
                 OR :#{#filters.filterSeen} = n.seen

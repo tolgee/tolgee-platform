@@ -3,6 +3,7 @@ package io.tolgee.service.notification.work
 import io.sentry.Sentry
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.service.project.ProjectService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
@@ -20,6 +21,7 @@ class NotificationWorkRunner(
   private val dueItems: NotificationDueItems,
   private val currentDateProvider: CurrentDateProvider,
   private val workNotificationWriter: WorkNotificationWriter,
+  private val projectService: ProjectService,
 ) : Logging {
   private val notificationsProperties get() = tolgeeProperties.notifications
   private val batchProperties get() = tolgeeProperties.batch
@@ -27,6 +29,10 @@ class NotificationWorkRunner(
   @Transactional
   fun run(projectId: Long) {
     if (!tryLockProject(projectId)) return
+    if (projectService.findDto(projectId) == null) {
+      notificationPendingRepository.deleteAllByProjectId(projectId)
+      return
+    }
     val budget = NotificationWorkBudget(System.nanoTime(), budgetLimitMs())
     if (!expandPendingRevisionsWithinBudget(projectId, budget)) return
     val run = WorkRun(projectId, currentDateProvider.date)

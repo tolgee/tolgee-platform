@@ -34,7 +34,7 @@ class WorkRecipients(
     userId: Long? = null,
     settings: SettingsSnapshot? = null,
   ): List<WorkRecipient> {
-    val project = projectService.getDto(projectId)
+    val project = projectService.findDto(projectId) ?: return emptyList()
     val basePermission =
       permissionService.find(organizationId = project.organizationOwnerId)
         ?: throw IllegalStateException("Organization has no base permission")

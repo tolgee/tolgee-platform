@@ -1,5 +1,6 @@
 package io.tolgee.api.v2.controllers.notification
 
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
 import io.tolgee.development.testDataBuilder.data.NotificationsTestData
@@ -7,6 +8,7 @@ import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.dtos.request.notification.NotificationsMarkSeenRequest
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
@@ -256,6 +258,32 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     } while (cursor != null)
 
     assertThat(ids).containsExactlyElementsOf(expected)
+  }
+
+  @Test
+  fun `a notification of a soft-deleted project is not in the list`() {
+    val testData = WorkNotificationsTestData()
+    testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
+    save(testData.root)
+    executeInNewTransaction { projectService.softDeleteAllInOrganization(testData.project.organizationOwner.id) }
+    loginAsUser(testData.jana.self.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded").isAbsent()
+    }
+  }
+
+  @Test
+  fun `a notification of a soft-deleted project is not found`() {
+    val testData = WorkNotificationsTestData()
+    val notification = testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
+    save(testData.root)
+    executeInNewTransaction { projectService.softDeleteAllInOrganization(testData.project.organizationOwner.id) }
+    loginAsUser(testData.jana.self.username)
+
+    performAuthGet("/v2/notification/${notification.id}")
+      .andIsNotFound
+      .andHasErrorMessage(Message.RESOURCE_NOT_FOUND)
   }
 
   @Test

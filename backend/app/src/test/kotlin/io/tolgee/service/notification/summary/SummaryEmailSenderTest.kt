@@ -103,6 +103,17 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a soft-deleted project sends no summary and loses its counters`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    executeInNewTransaction { projectService.softDeleteAllInOrganization(testData.project.organizationOwner.id) }
+
+    send(testData.anna.id)
+
+    emailTestUtil.verifyTimesEmailSent(0)
+    numbersOf(testData.anna.id).assert.isEmpty()
+  }
+
+  @Test
   fun `an empty summary is not sent`() {
     counter(testData.anna.id, "NEW_KEYS", 0)
 
