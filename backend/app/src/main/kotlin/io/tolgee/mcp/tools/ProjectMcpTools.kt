@@ -8,6 +8,7 @@ import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
+import io.tolgee.mcp.RateLimitSpec
 import io.tolgee.mcp.buildSpec
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.data.domain.PageRequest
@@ -24,7 +25,10 @@ class ProjectMcpTools(
   private val listProjectsSpec =
     buildSpec(ProjectsController::getAll, "list_projects").copy(allowsOAuthToken = true)
   private val createProjectSpec =
-    buildSpec(ProjectsController::createProject, "create_project").copy(allowsOAuthToken = true)
+    buildSpec(ProjectsController::createProject, "create_project").copy(
+      allowsOAuthToken = true,
+      rateLimitPolicy = RateLimitSpec(limit = 10, refillDurationInMs = 60_000),
+    )
   private val getProjectSpec = buildSpec(ProjectsController::get, "get_project")
   private val getLanguageStatsSpec =
     buildSpec(ProjectStatsController::getProjectStats, "get_project_language_statistics")
