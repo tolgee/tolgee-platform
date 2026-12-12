@@ -1,3 +1,10 @@
+# [3.258.0](https://github.com/tolgee/tolgee-platform/compare/v3.257.1...v3.258.0) (2026-12-11)
+
+
+### Features
+
+* MCP keys with context, tag tools and a linguist endpoint ([#4159](https://github.com/tolgee/tolgee-platform/issues/4159)) ([dd8d711](https://github.com/tolgee/tolgee-platform/commit/dd8d71119765842974fc7ed34589bb3593f160e7)), closes [#4154](https://github.com/tolgee/tolgee-platform/issues/4154) [#3574](https://github.com/tolgee/tolgee-platform/issues/3574) [#4180](https://github.com/tolgee/tolgee-platform/issues/4180)
+
 ## [3.257.1](https://github.com/tolgee/tolgee-platform/compare/v3.257.0...v3.257.1) (2026-12-11)
 
 
