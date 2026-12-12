@@ -25,6 +25,7 @@ class ScreenshotMcpTools(
 ) : McpToolsProvider {
   companion object {
     private const val MAX_BASE64_LENGTH = 15_000_000
+    const val MAX_LISTED_KEYS = 20
     private const val URLS_DESCRIPTION =
       "Each screenshot has a url of the full image and a thumbnailUrl of a small preview, both fetchable " +
         "with a plain GET without credentials; when the server secures image access the URLs are signed " +
@@ -202,7 +203,7 @@ class ScreenshotMcpTools(
       "List screenshots",
       McpToolEffect.READ_ONLY,
       "List the screenshots of a Tolgee project with their descriptions and the keys they are attached to. " +
-        "Returns up to 100 screenshots per page; each lists its first $MAX_LISTED_SCREENSHOT_KEYS keys and the full keyCount. " +
+        "Returns up to 100 screenshots per page; each lists its first $MAX_LISTED_KEYS keys and the full keyCount. " +
         "When keyCount is higher, get all the keys with list_keys and its filterScreenshotId before you replace " +
         "the screenshot, or the keys not listed lose it. $URLS_DESCRIPTION " +
         "To replace an outdated screen: find it here by its description, remove it with delete_screenshots, " +
@@ -234,7 +235,7 @@ class ScreenshotMcpTools(
           ListedScreenshot(
             screenshotResult(screenshot),
             keyCount = keys.size,
-            keys = keys.take(MAX_LISTED_SCREENSHOT_KEYS).map { KeyRef(it.name, it.namespace?.name) },
+            keys = keys.take(MAX_LISTED_KEYS).map { KeyRef(it.name, it.namespace?.name) },
           )
         }
       }

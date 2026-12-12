@@ -11,8 +11,6 @@ import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.TranslationSuggestionState
 import org.springframework.data.domain.Page
 
-const val MAX_LISTED_SCREENSHOT_KEYS = 20
-
 data class Paged<T>(
   @Schema(description = "The items of this page") val items: List<T>,
   @Schema(description = "Number of this page, 0-based") val page: Int,
@@ -256,7 +254,7 @@ data class KeyScreenshots(
 data class ListedScreenshot(
   @JsonUnwrapped val screenshot: ScreenshotResult,
   @Schema(description = "Number of keys the screenshot is attached to") val keyCount: Int,
-  @Schema(description = "The first $MAX_LISTED_SCREENSHOT_KEYS keys the screenshot is attached to")
+  @Schema(description = "The first ${ScreenshotMcpTools.MAX_LISTED_KEYS} keys the screenshot is attached to")
   val keys: List<KeyRef>,
 )
 

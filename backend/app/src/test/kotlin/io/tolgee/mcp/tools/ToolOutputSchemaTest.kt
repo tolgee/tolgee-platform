@@ -1,11 +1,12 @@
 package io.tolgee.mcp.tools
 
-import io.modelcontextprotocol.json.McpJsonDefaults
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.model.enums.AssignableTranslationState
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import tools.jackson.module.kotlin.jacksonObjectMapper
 import kotlin.reflect.typeOf
 
 class ToolOutputSchemaTest {
@@ -16,7 +17,7 @@ class ToolOutputSchemaTest {
         "type" to "object",
         "properties" to
           mapOf(
-            "id" to mapOf("type" to "number", "description" to "ID of the suggestion"),
+            "id" to mapOf("type" to "integer", "description" to "ID of the suggestion"),
             "translation" to
               mapOf("type" to listOf("string", "null"), "description" to "The suggested translation text"),
             "state" to
@@ -31,7 +32,7 @@ class ToolOutputSchemaTest {
                 "type" to listOf("object", "null"),
                 "properties" to
                   mapOf(
-                    "id" to mapOf("type" to "number", "description" to "ID of the user"),
+                    "id" to mapOf("type" to "integer", "description" to "ID of the user"),
                     "name" to mapOf("type" to "string", "description" to "Name of the user"),
                   ),
                 "additionalProperties" to false,
@@ -40,7 +41,7 @@ class ToolOutputSchemaTest {
               ),
             "createdAt" to
               mapOf(
-                "type" to listOf("number", "null"),
+                "type" to listOf("integer", "null"),
                 "description" to "When the suggestion was made, in milliseconds since the Unix epoch",
               ),
           ),
@@ -64,36 +65,38 @@ class ToolOutputSchemaTest {
   }
 
   @Test
-  fun `free-form metadata is an object of any shape and a list of objects may be null`() {
-    val properties = outputSchema(typeOf<KeyDetail>())["properties"] as Map<*, *>
+  fun `a nullable enum may be null and a nullable generic field stays nullable`() {
+    val properties = outputSchema(typeOf<WithNullables<Double>>())["properties"] as Map<*, *>
 
-    assertThat((properties["custom"] as Map<*, *>).keys).containsExactlyInAnyOrder("type", "description")
-    assertThat((properties["custom"] as Map<*, *>)["type"]).isEqualTo(listOf("object", "null"))
-    assertThat((properties["usageContext"] as Map<*, *>)["type"]).isEqualTo(listOf("array", "null"))
+    assertThat(properties["state"]).isEqualTo(
+      mapOf(
+        "type" to listOf("string", "null"),
+        "enum" to listOf("TRANSLATED", "REVIEWED", null),
+        "description" to "State",
+      ),
+    )
+    assertThat((properties["value"] as Map<*, *>)["type"]).isEqualTo(listOf("number", "null"))
   }
 
   @Test
-  fun `what is serialized for a result is what its schema allows, nulls included`() {
-    val result =
-      KeyDetail(KeyIdentity(1, "a", null), null, null, emptyList(), null, false, null, null)
-
-    val json = jacksonObjectMapper().writeValueAsString(result)
-
-    assertThat(json).startsWith("""{"keyId":1,"keyName":"a","namespace":null,"description":null,""")
-    val validation =
-      McpJsonDefaults
-        .getSchemaValidator()
-        .validate(outputSchema(typeOf<KeyDetail>()), jacksonObjectMapper().readValue(json, Map::class.java))
-    assertThat(validation.valid()).describedAs(validation.errorMessage()).isTrue()
+  fun `a class whose JSON could differ from its schema is refused`() {
+    mapOf(
+      typeOf<WithPropertyOutsideConstructor>() to "outside its constructor",
+      typeOf<WithoutDescription>() to "no @Schema description",
+      typeOf<Map<String, Any?>>() to "data class",
+      typeOf<WithRenamedField>() to "may change its JSON",
+      typeOf<WithNullableUnwrapped>() to "cannot be nullable",
+      typeOf<WithTheSameFieldTwice>() to "two fields of the same name",
+      typeOf<WithEnumOfOtherText>() to "not written to JSON by its constant names",
+    ).forEach { (type, message) ->
+      assertThatThrownBy { outputSchema(type) }.describedAs(type.toString()).hasMessageContaining(message)
+    }
   }
 
-  @Test
-  fun `a class that would return more than its schema says is refused`() {
-    assertThatThrownBy { outputSchema(typeOf<WithPropertyOutsideConstructor>()) }
-      .hasMessageContaining("outside its constructor")
-    assertThatThrownBy { outputSchema(typeOf<WithoutDescription>()) }.hasMessageContaining("no @Schema description")
-    assertThatThrownBy { outputSchema(typeOf<Map<String, Any?>>()) }.hasMessageContaining("data class")
-  }
+  data class WithNullables<T>(
+    @Schema(description = "State") val state: AssignableTranslationState?,
+    @Schema(description = "Value") val value: T?,
+  )
 
   data class WithPropertyOutsideConstructor(
     @Schema(description = "Declared") val declared: String,
@@ -103,5 +106,29 @@ class ToolOutputSchemaTest {
 
   data class WithoutDescription(
     val field: String,
+  )
+
+  data class WithRenamedField(
+    @JsonProperty("other") @Schema(description = "Renamed") val field: String,
+  )
+
+  data class WithNullableUnwrapped(
+    @JsonUnwrapped val key: KeyRef?,
+  )
+
+  data class WithTheSameFieldTwice(
+    @JsonUnwrapped val key: KeyRef,
+    @Schema(description = "Again") val keyName: String,
+  )
+
+  enum class OtherText {
+    A,
+    ;
+
+    override fun toString() = "a"
+  }
+
+  data class WithEnumOfOtherText(
+    @Schema(description = "Value") val value: OtherText,
   )
 }

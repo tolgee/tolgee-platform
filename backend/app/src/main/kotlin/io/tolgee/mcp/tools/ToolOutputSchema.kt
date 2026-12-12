@@ -11,12 +11,8 @@ import kotlin.reflect.full.hasAnnotation
 import kotlin.reflect.full.isSubclassOf
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.full.withNullability
 
-/**
- * The JSON Schema of a tool's result, read from the data class the tool returns, so the schema and the JSON cannot
- * differ: every constructor property is a required field, a nullable one may be null, and no other field is allowed.
- * Fails on a class it cannot describe exactly, which happens when the server starts.
- */
 fun outputSchema(type: KType): Map<String, Any?> {
   val properties = properties(type)
   return mapOf(
@@ -35,26 +31,43 @@ private fun properties(type: KType): Map<String, Map<String, Any?>> {
     "$resultClass has a property outside its constructor, which would be returned without being in the schema"
   }
   val typeArguments = resultClass.typeParameters.zip(type.arguments.map { it.type }).toMap()
-  return constructor.parameters
-    .flatMap { parameter ->
+  val properties =
+    constructor.parameters.flatMap { parameter ->
+      val name = "$resultClass.${parameter.name}"
+      require(parameter.annotations.all { it is Schema || it.isPlainUnwrapped() }) {
+        "$name has an annotation that may change its JSON without changing its schema"
+      }
       val parameterType = parameter.type.withArguments(typeArguments)
-      if (parameter.hasAnnotation<JsonUnwrapped>()) return@flatMap properties(parameterType).toList()
+      if (parameter.hasAnnotation<JsonUnwrapped>()) {
+        require(!parameterType.isMarkedNullable) { "$name is unwrapped, so it cannot be nullable" }
+        return@flatMap properties(parameterType).toList()
+      }
       val description =
         requireNotNull(parameter.findAnnotation<Schema>()?.description?.ifEmpty { null }) {
-          "$resultClass.${parameter.name} has no @Schema description"
+          "$name has no @Schema description"
         }
       listOf(parameter.name!! to valueSchema(parameterType) + ("description" to description))
-    }.toMap()
+    }
+  val names = properties.map { it.first }
+  require(names.size == names.toSet().size) { "$resultClass has two fields of the same name: $names" }
+  return properties.toMap()
 }
+
+private fun Annotation.isPlainUnwrapped() = this is JsonUnwrapped && prefix.isEmpty() && suffix.isEmpty()
 
 private fun KType.withArguments(typeArguments: Map<KTypeParameter, KType?>): KType {
   val classifier = classifier
-  if (classifier is KTypeParameter) return requireNotNull(typeArguments[classifier]) { "$classifier is not known" }
+  if (classifier is KTypeParameter) {
+    val argument = requireNotNull(typeArguments[classifier]) { "$classifier is not known" }
+    return argument.withNullability(argument.isMarkedNullable || isMarkedNullable)
+  }
   return (classifier as KClass<*>).createType(
     arguments.map { it.copy(type = it.type?.withArguments(typeArguments)) },
     isMarkedNullable,
   )
 }
+
+private val INTEGER_CLASSES = setOf(Int::class, Long::class)
 
 private fun valueSchema(type: KType): Map<String, Any?> {
   val schema = nonNullSchema(type)
@@ -68,9 +81,12 @@ private fun nonNullSchema(type: KType): Map<String, Any?> {
   val valueClass = type.classifier as KClass<*>
   if (valueClass == String::class) return mapOf("type" to "string")
   if (valueClass == Boolean::class) return mapOf("type" to "boolean")
+  if (valueClass in INTEGER_CLASSES) return mapOf("type" to "integer")
   if (valueClass.isSubclassOf(Number::class)) return mapOf("type" to "number")
   if (valueClass.java.isEnum) {
-    return mapOf("type" to "string", "enum" to valueClass.java.enumConstants.map { (it as Enum<*>).name })
+    val values = valueClass.java.enumConstants.map { it as Enum<*> }
+    require(values.all { it.name == it.toString() }) { "$valueClass is not written to JSON by its constant names" }
+    return mapOf("type" to "string", "enum" to values.map { it.name })
   }
   if (valueClass.isSubclassOf(Collection::class)) {
     return mapOf("type" to "array", "items" to valueSchema(type.arguments.single().type!!))
