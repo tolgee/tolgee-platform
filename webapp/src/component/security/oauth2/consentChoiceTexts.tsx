@@ -42,13 +42,6 @@ export const consentOrganizationNotes = ({
           />
         </span>
       ),
-    organizationChoice?.kind === 'all' && (
-      <T
-        key="hint"
-        keyName="oauth2_consent_organization_scopes_hint"
-        defaultValue="Applies in every organization where your role allows it."
-      />
-    ),
   ].filter(Boolean);
 };
 
