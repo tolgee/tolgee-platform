@@ -259,6 +259,19 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `a notification of a soft-deleted project is not in the list`() {
+    val testData = WorkNotificationsTestData()
+    testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
+    save(testData.root)
+    executeInNewTransaction { projectService.softDeleteAllInOrganization(testData.project.organizationOwner.id) }
+    loginAsUser(testData.jana.self.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded").isAbsent()
+    }
+  }
+
+  @Test
   fun `gets one notification and not another user's`() {
     val testData = NotificationsTestData()
     val own = testData.generateNotificationWithTask(101)

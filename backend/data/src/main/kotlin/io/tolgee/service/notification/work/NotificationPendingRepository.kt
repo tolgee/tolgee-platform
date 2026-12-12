@@ -29,6 +29,11 @@ class NotificationPendingRepository(
     )
   }
 
+  fun deleteAllByProjectId(projectId: Long) {
+    jdbcTemplate.update("delete from notification_pending_revision where project_id = ?", projectId)
+    jdbcTemplate.update("delete from notification_pending_item where project_id = ?", projectId)
+  }
+
   fun deletePendingRevision(revisionId: Long) {
     jdbcTemplate.update("delete from notification_pending_revision where revision_id = ?", revisionId)
   }

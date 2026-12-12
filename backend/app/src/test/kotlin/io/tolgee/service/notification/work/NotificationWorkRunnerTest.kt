@@ -80,6 +80,18 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a run of a soft-deleted project drops its pending rows`() {
+    change("v1")
+    executeInNewTransaction { projectService.softDeleteAllInOrganization(testData.project.organizationOwner.id) }
+
+    executeInNewTransaction { runner.run(testData.project.id) }
+
+    pendingRevisionIds().assert.isEmpty()
+    pendingItemCount().assert.isEqualTo(0)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a pending revision that throws is dropped and the next one is processed`() {
     change("v1")
     change("v2")
