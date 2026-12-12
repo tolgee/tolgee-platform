@@ -3,8 +3,6 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.tolgee.api.v2.controllers.glossary.GlossaryActivityFacade
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
-import io.tolgee.constants.Message
-import io.tolgee.exceptions.BadRequestException
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.ToolEndpointSpec
@@ -348,7 +346,7 @@ class GlossaryMcpTools(
         inOrganization(deleteTermsSpec) { args ->
           val termIds = args.getLongList("termIds")?.toSet().orEmpty()
           if (termIds.isEmpty() || termIds.size > MAX_DELETED_TERMS) {
-            throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("termIds"))
+            invalidArgument("termIds", "between 1 and $MAX_DELETED_TERMS IDs")
           }
           glossaryFacade.deleteTerms(args.requireLong("glossaryId"), termIds)
           DeletedGlossaryData(deleted = true)
@@ -402,7 +400,7 @@ class GlossaryMcpTools(
           val type =
             args.getString("type")?.let { name ->
               GlossaryActivityFacade.TYPES.find { it.name == name }
-                ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("type"))
+                ?: invalidArgument("type", "unknown type")
             }
           val page =
             glossaryActivityFacade.getActivity(
