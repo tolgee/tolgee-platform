@@ -54,7 +54,7 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
       ],
     },
     {
-      label: t('oauth2_consent_projects_title', 'Projects'),
+      label: t('oauth2_consent_organization_group_projects', 'Projects'),
       scopes: [
         {
           value: PROJECT_CREATION_SCOPE,
