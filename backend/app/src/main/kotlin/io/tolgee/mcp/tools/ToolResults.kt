@@ -354,7 +354,11 @@ data class GlossaryDetail(
   @Schema(description = "The projects that use the glossary") val assignedProjects: List<GlossaryProject>,
 )
 
-data class DeletedGlossaryData(
+data class DeletedGlossary(
+  @Schema(description = "Always true") val deleted: Boolean,
+)
+
+data class DeletedGlossaryTerms(
   @Schema(description = "Always true") val deleted: Boolean,
 )
 

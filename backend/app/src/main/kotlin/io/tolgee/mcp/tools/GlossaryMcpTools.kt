@@ -209,7 +209,7 @@ class GlossaryMcpTools(
       handler =
         inOrganization(deleteGlossarySpec) { args ->
           glossaryFacade.deleteEmpty(args.requireLong("glossaryId"))
-          DeletedGlossaryData(deleted = true)
+          DeletedGlossary(deleted = true)
         },
     )
 
@@ -322,7 +322,7 @@ class GlossaryMcpTools(
             invalidArgument("termIds", "between 1 and $MAX_DELETED_TERMS IDs")
           }
           glossaryFacade.deleteTerms(args.requireLong("glossaryId"), termIds)
-          DeletedGlossaryData(deleted = true)
+          DeletedGlossaryTerms(deleted = true)
         },
     )
 

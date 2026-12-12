@@ -214,7 +214,7 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
       owner,
       "delete_glossary_terms",
       glossary("termIds" to (0L..100L).map { testData.term.id + it }),
-      expectedError = "request_validation_error",
+      expectedError = "between 1 and 100 IDs",
     )
 
     assertThat(glossaryTermRepository.findById(testData.term.id)).isPresent
