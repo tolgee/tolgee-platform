@@ -290,6 +290,8 @@ class McpToolContractTest : AbstractMcpTest() {
         "remove_key_screenshots",
         "delete_screenshots",
         "delete_branch",
+        "delete_glossary",
+        "delete_glossary_terms",
       )
     tools.filter { it.annotations().readOnlyHint() }.forEach {
       assertThat(it.annotations().idempotentHint()).describedAs(it.name()).isTrue()

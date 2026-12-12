@@ -180,7 +180,7 @@ class GlossaryMcpTools(
     registrar.addTool(
       "create_glossary",
       "Create glossary",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Create a glossary in a Tolgee organization.",
       toolSchema {
         organizationId()
@@ -203,7 +203,7 @@ class GlossaryMcpTools(
     registrar.addTool(
       "update_glossary",
       "Update glossary",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Update a glossary of a Tolgee organization. Arguments left out keep their current value. " +
         "Changing the base language moves the terms' base translations to the new language.",
       toolSchema {
@@ -279,7 +279,7 @@ class GlossaryMcpTools(
     registrar.addTool(
       "create_glossary_term",
       "Create glossary term",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.WRITE,
       "Create a term in a glossary. The text is the term in the glossary's base language.",
       toolSchema {
         organizationId()
@@ -308,7 +308,7 @@ class GlossaryMcpTools(
     registrar.addTool(
       "update_glossary_term",
       "Update glossary term",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Update a term of a glossary. Arguments left out keep their current value. " +
         "Marking a term as non-translatable deletes its translations in all languages except the base language.",
       toolSchema {
@@ -362,7 +362,7 @@ class GlossaryMcpTools(
     registrar.addTool(
       "set_glossary_term_translation",
       "Set glossary term translation",
-      McpToolEffect.DESTRUCTIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Set the translation of a glossary term in one language. An empty text deletes the translation.",
       toolSchema {
         organizationId()
@@ -440,7 +440,8 @@ class GlossaryMcpTools(
         number("revisionId", "ID of the revision, as list_glossary_activity returns it", required = true)
         stringArray(
           "entityClasses",
-          "Optional: only entities of these classes: Glossary, GlossaryTerm, GlossaryTermTranslation",
+          "Optional: only entities of these classes",
+          enum = listOf("Glossary", "GlossaryTerm", "GlossaryTermTranslation"),
         )
         number("page", "Optional: page number (0-based, default 0)")
       },

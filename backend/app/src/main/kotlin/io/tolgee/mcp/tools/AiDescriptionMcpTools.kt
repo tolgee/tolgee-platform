@@ -63,7 +63,7 @@ class AiDescriptionMcpTools(
     registrar.addTool(
       "set_project_description",
       "Set project description",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Set the project description the AI translator uses to understand the context of a Tolgee project. " +
         "Replaces the current description.",
       toolSchema {
@@ -105,7 +105,7 @@ class AiDescriptionMcpTools(
     registrar.addTool(
       "set_language_description",
       "Set language description",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Set the description the AI translator uses to fine tune its results for one language of a Tolgee project. " +
         "Replaces the current description.",
       toolSchema {
