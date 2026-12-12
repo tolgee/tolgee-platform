@@ -159,7 +159,9 @@ describe('OAuth2 consent', () => {
       .findDcy('oauth2-consent-local-app')
       .should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
-    // The CLI is one of ours, so it is not presented as an app nobody vetted.
+    // The CLI is one of ours, so it is named in the title and not presented as an app nobody vetted.
+    cy.gcy('oauth2-consent-title').should('contain', 'Tolgee CLI');
+    cy.gcy('oauth2-consent-origin').should('not.exist');
     cy.gcy('oauth2-consent-unverified').should('not.exist');
   });
 
@@ -188,7 +190,8 @@ describe('OAuth2 consent', () => {
       'be.visible'
     );
     cy.gcy('oauth2-consent-unverified-warning').should('be.visible');
-    // The app's self-asserted name must not reach the subtitle, which renders above the warning.
+    // The app's self-asserted name must not reach the title or subtitle, which render above the warning.
+    cy.gcy('oauth2-consent-title').should('not.contain', 'E2E Unverified App');
     cy.gcy('oauth2-consent-subtitle').should('not.exist');
     cy.gcy('oauth2-consent-app-name').should('contain', 'E2E Unverified App');
     cy.gcy('oauth2-consent-origin').should(

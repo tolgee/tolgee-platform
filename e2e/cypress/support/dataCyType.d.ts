@@ -758,6 +758,7 @@ declare namespace DataCy {
         "oauth2-consent-scope": true;
         "oauth2-consent-scopes": true;
         "oauth2-consent-subtitle": true;
+        "oauth2-consent-title": true;
         "oauth2-consent-unverified": true;
         "oauth2-consent-unverified-warning": true;
         "order-translation-confirmation": true;

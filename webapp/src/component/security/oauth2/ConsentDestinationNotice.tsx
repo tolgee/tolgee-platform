@@ -64,7 +64,7 @@ export const ConsentDestinationNotice: React.FC<Props> = ({
       {text}
     </Alert>
   ) : (
-    <Alert severity="info" data-cy="oauth2-consent-destination" sx={{ mb: 2 }}>
+    <Alert severity="info" data-cy="oauth2-consent-destination">
       {text}
     </Alert>
   );
