@@ -62,6 +62,10 @@ class CimdMetadataValidationTest {
       "https://evil.example.com/oauth/claude-code-client-metadata",
       "http://claude.ai/oauth/claude-code-client-metadata",
       "https://CLAUDE.AI/oauth/claude-code-client-metadata",
+      "https://www.claude.ai/oauth/claude-code-client-metadata",
+      "https://claude.ai/OAuth/claude-code-client-metadata",
+      "https://claude.ai/oauth/claude-code-client-metadata/extra",
+      "https://claude.ai:443/oauth/claude-code-client-metadata",
     ],
   )
   fun `a look-alike of a verified client id stays unverified`(lookAlike: String) {

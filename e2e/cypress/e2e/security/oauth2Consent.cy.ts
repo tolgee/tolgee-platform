@@ -174,6 +174,7 @@ describe('OAuth2 consent', () => {
     cy.gcy('oauth2-consent-destination').should('be.visible');
     cy.gcy('oauth2-consent-destination-site').should('not.exist');
     cy.gcy('oauth2-consent-local-app').should('not.exist');
+    cy.gcy('oauth2-consent-origin').should('not.exist');
     cy.gcy('oauth2-consent-unverified').should('not.exist');
   });
 
@@ -224,6 +225,60 @@ describe('OAuth2 consent', () => {
       .findDcy('oauth2-consent-local-app')
       .should('be.visible');
     cy.gcy('oauth2-consent-destination').should('not.exist');
+  });
+
+  // No fixture can serve a metadata document from a non-loopback https host, so the two answers an outside web app
+  // gets from the backend are put in place of the extension's. OAuth2WebClientConsentTest pins the backend's side.
+  const answerAsOutsideWebApp = (verified: boolean) =>
+    cy.intercept('GET', '/v2/oauth2/consent-info*', (req) =>
+      req.continue((res) => {
+        res.body = {
+          ...res.body,
+          appName: 'Web Agent',
+          verified,
+          redirectsToLocalApp: false,
+          redirectHost: 'agent.example',
+          clientOrigin: 'https://agent.example',
+        };
+      })
+    );
+
+  it('names a verified outside web app in the title and says which site gets the access, in one block', () => {
+    answerAsOutsideWebApp(true);
+    cy.visit(authorizeUrl('translations.view'));
+
+    cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
+      'be.visible'
+    );
+    gcyAdvanced({
+      value: 'oauth2-consent-title',
+      'app-name': 'Web Agent',
+    }).should('be.visible');
+    cy.gcy('oauth2-consent-destination')
+      .find('[data-cy="oauth2-consent-destination-site"]')
+      .should('have.attr', 'data-cy-host', 'agent.example')
+      .and('contain', 'agent.example');
+    cy.gcy('oauth2-consent-origin').should('contain', 'https://agent.example');
+    cy.gcy('oauth2-consent-unverified-warning').should('not.exist');
+    cy.gcy('oauth2-consent-app-name').should('not.exist');
+  });
+
+  it('keeps an unverified outside web app out of the title and puts the site into the warning, in one block', () => {
+    answerAsOutsideWebApp(false);
+    cy.visit(authorizeUrl('translations.view'));
+
+    cy.gcy('oauth2-consent', { timeout: NAVIGATION_TIMEOUT }).should(
+      'be.visible'
+    );
+    cy.gcy('oauth2-consent-title').should('not.have.attr', 'data-cy-app-name');
+    cy.gcy('oauth2-consent-title').should('not.contain', 'Web Agent');
+    cy.gcy('oauth2-consent-subtitle').should('not.exist');
+    cy.gcy('oauth2-consent-unverified-warning')
+      .find('[data-cy="oauth2-consent-destination-site"]')
+      .should('have.attr', 'data-cy-host', 'agent.example')
+      .and('contain', 'agent.example');
+    cy.gcy('oauth2-consent-destination').should('not.exist');
+    cy.gcy('oauth2-consent-app-name').should('contain', 'Web Agent');
   });
 
   it('forwards the resource indicator into the authorize call', () => {

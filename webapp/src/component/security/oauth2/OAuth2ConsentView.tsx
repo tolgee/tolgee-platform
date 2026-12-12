@@ -157,7 +157,10 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
         // An unverified client's name is attacker-chosen, and CompactView renders the title and subtitle above
         // primaryContent: naming it here would place it before the warning.
         title={
-          <span data-cy="oauth2-consent-title">
+          <span
+            data-cy="oauth2-consent-title"
+            data-cy-app-name={unverified ? undefined : info.appName}
+          >
             {unverified ? (
               <T keyName="oauth2_consent_heading" defaultValue="Allow access" />
             ) : (

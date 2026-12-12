@@ -32,7 +32,7 @@ export const ConsentDestinationNotice: React.FC<Props> = ({
       )}
     </span>
   ) : redirectHost ? (
-    <span data-cy="oauth2-consent-destination-site">
+    <span data-cy="oauth2-consent-destination-site" data-cy-host={redirectHost}>
       {unverified ? (
         <T
           keyName="oauth2_consent_unverified_site"
