@@ -3,8 +3,10 @@ package io.tolgee.ee.api.v2.controllers.glossary
 import io.tolgee.api.mcp.checkValid
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Message
+import io.tolgee.dtos.glossary.GlossaryTermHighlight
 import io.tolgee.ee.data.glossary.CreateGlossaryRequest
 import io.tolgee.ee.data.glossary.CreateGlossaryTermWithTranslationRequest
+import io.tolgee.ee.data.glossary.GlossaryHighlightsRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermTranslationRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermWithTranslationRequest
@@ -17,6 +19,7 @@ import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.glossary.GlossaryTerm
 import io.tolgee.model.glossary.GlossaryTermTranslation
 import io.tolgee.security.OrganizationHolder
+import io.tolgee.security.ProjectHolder
 import jakarta.validation.Validator
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -28,6 +31,7 @@ class GlossaryFacadeImpl(
   private val glossaryTermService: GlossaryTermService,
   private val glossaryTermTranslationService: GlossaryTermTranslationService,
   private val organizationHolder: OrganizationHolder,
+  private val projectHolder: ProjectHolder,
   private val validator: Validator,
 ) : GlossaryFacade {
   private val organizationId get() = organizationHolder.organization.id
@@ -154,5 +158,18 @@ class GlossaryFacadeImpl(
     validator.checkValid(dto)
     val term = glossaryTermService.get(organizationId, glossaryId, termId)
     return glossaryTermTranslationService.updateOrCreate(term, dto)
+  }
+
+  override fun getAssignedToProject(): List<Glossary> {
+    val project = projectHolder.project
+    return glossaryService.findAssignedToProject(project.organizationOwnerId, project.id)
+  }
+
+  override fun getHighlights(
+    text: String,
+    languageTag: String,
+  ): Set<GlossaryTermHighlight> {
+    validator.checkValid(GlossaryHighlightsRequest(languageTag, text))
+    return glossaryTermService.getHighlights(organizationId, projectHolder.project.id, text, languageTag)
   }
 }

@@ -1,6 +1,7 @@
 package io.tolgee.api.v2.controllers.glossary
 
 import io.tolgee.api.mcp.McpFacade
+import io.tolgee.dtos.glossary.GlossaryTermHighlight
 import io.tolgee.model.Project
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.glossary.GlossaryTerm
@@ -8,7 +9,7 @@ import io.tolgee.model.glossary.GlossaryTermTranslation
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 
-/** Works on the organization in OrganizationHolder. */
+/** Works on the organization in OrganizationHolder and, for the project methods, the project in ProjectHolder. */
 interface GlossaryFacade : McpFacade {
   fun getPaged(
     pageable: Pageable,
@@ -78,4 +79,11 @@ interface GlossaryFacade : McpFacade {
     languageTag: String,
     text: String,
   ): GlossaryTermTranslation?
+
+  fun getAssignedToProject(): List<Glossary>
+
+  fun getHighlights(
+    text: String,
+    languageTag: String,
+  ): Set<GlossaryTermHighlight>
 }

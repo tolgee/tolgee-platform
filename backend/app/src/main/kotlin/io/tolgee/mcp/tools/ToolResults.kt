@@ -387,6 +387,21 @@ data class ListedGlossaryTerm(
   val translations: List<GlossaryTermTranslationResult>,
 )
 
+data class ProjectGlossaries(
+  @Schema(description = "The glossaries assigned to the project") val items: List<GlossaryResult>,
+)
+
+data class GlossaryHighlight(
+  @Schema(description = "Index of the first character of the occurrence in the text") val start: Int,
+  @Schema(description = "Index just after the last character of the occurrence in the text") val end: Int,
+  @Schema(description = "ID of the glossary the term belongs to") val glossaryId: Long,
+  @Schema(description = "The term found in the text, with its translations") val term: ListedGlossaryTerm,
+)
+
+data class GlossaryHighlights(
+  @Schema(description = "One entry per occurrence of a glossary term in the text") val items: List<GlossaryHighlight>,
+)
+
 data class GlossaryActivity(
   @Schema(description = "ID of the revision, for list_glossary_activity_modified_entities") val revisionId: Long,
   @Schema(description = "When the change was made, in milliseconds since the Unix epoch") val timestamp: Long,

@@ -54,6 +54,8 @@ enum class McpEndpoint(
         "set_glossary_term_translation",
         "list_glossary_activity",
         "list_glossary_activity_modified_entities",
+        "list_project_glossaries",
+        "get_glossary_highlights",
       )
   }
 }

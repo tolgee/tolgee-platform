@@ -105,7 +105,72 @@ class GlossaryMcpTools(
       List::class.java,
     )
 
+  private val listProjectGlossariesSpec =
+    buildSpec(projectController, "getAssignedGlossaries", "list_project_glossaries")
+  private val getHighlightsSpec =
+    buildSpec(
+      highlightsController,
+      "getHighlights",
+      "get_glossary_highlights",
+      Class.forName("$DTOS.GlossaryHighlightsRequest"),
+    )
+
   override fun register(registrar: McpToolRegistrar) {
+    registrar.addTool(
+      "list_project_glossaries",
+      "List project glossaries",
+      McpToolEffect.READ_ONLY,
+      "List the glossaries assigned to a Tolgee project.",
+      toolSchema {
+        projectId()
+      },
+      spec = listProjectGlossariesSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(listProjectGlossariesSpec, request.arguments.getProjectId()) {
+        executeInNewTransaction(transactionManager) {
+          ProjectGlossaries(glossaryFacade.getAssignedToProject().map { it.toResult() })
+        }
+      }
+    }
+
+    registrar.addTool(
+      "get_glossary_highlights",
+      "Get glossary highlights",
+      McpToolEffect.READ_ONLY,
+      "Find the terms of the project's glossaries that occur in a text. Returns each occurrence with its " +
+        "position in the text and the term with its translations.",
+      toolSchema {
+        projectId()
+        string("text", "The text to search for glossary terms", required = true)
+        string("languageTag", "Tag of the language the text is written in (e.g. 'en')", required = true)
+      },
+      spec = getHighlightsSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(getHighlightsSpec, request.arguments.getProjectId()) {
+        executeInNewTransaction(transactionManager) {
+          val highlights =
+            glossaryFacade.getHighlights(
+              request.arguments.requireString("text"),
+              request.arguments.requireString("languageTag"),
+            )
+          GlossaryHighlights(
+            highlights.map { highlight ->
+              val term = highlight.value.term
+              GlossaryHighlight(
+                highlight.position.start,
+                highlight.position.end,
+                term.glossary.id,
+                ListedGlossaryTerm(
+                  term.toResult(),
+                  term.translations.map { GlossaryTermTranslationResult(it.languageTag, it.text) },
+                ),
+              )
+            },
+          )
+        }
+      }
+    }
+
     registrar.addTool(
       "list_glossaries",
       "List glossaries",
@@ -464,6 +529,8 @@ class GlossaryMcpTools(
     private val termController = Class.forName("$CONTROLLERS.GlossaryTermController")
     private val translationController = Class.forName("$CONTROLLERS.GlossaryTermTranslationController")
     private val activityController = Class.forName("$CONTROLLERS.GlossaryActivityController")
+    private val projectController = Class.forName("$CONTROLLERS.GlossaryProjectController")
+    private val highlightsController = Class.forName("$CONTROLLERS.GlossaryTermHighlightsController")
 
     private fun readSpec(
       controller: Class<*>,

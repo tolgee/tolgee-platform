@@ -2,15 +2,13 @@ package io.tolgee.ee.api.v2.controllers.glossary
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermHighlightModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.glossary.GlossaryTermHighlightModel
 import io.tolgee.ee.data.glossary.GlossaryHighlightsRequest
-import io.tolgee.ee.service.glossary.GlossaryTermService
 import io.tolgee.model.enums.Scope
 import io.tolgee.openApiDocs.OpenApiUnstableOperationExtension
-import io.tolgee.security.OrganizationHolder
-import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresFeatures
@@ -27,10 +25,8 @@ import org.springframework.web.bind.annotation.RestController
 @OpenApiUnstableOperationExtension
 @Tag(name = "Glossary term highlights")
 class GlossaryTermHighlightsController(
-  private val projectHolder: ProjectHolder,
-  private val glossaryTermService: GlossaryTermService,
+  private val glossaryFacade: GlossaryFacade,
   private val modelAssembler: GlossaryTermHighlightModelAssembler,
-  private val organizationHolder: OrganizationHolder,
 ) {
   @PostMapping
   @Operation(summary = "Returns glossary term highlights for specified text")
@@ -42,13 +38,7 @@ class GlossaryTermHighlightsController(
     @RequestBody @Valid
     dto: GlossaryHighlightsRequest,
   ): CollectionModel<GlossaryTermHighlightModel> {
-    val highlights =
-      glossaryTermService.getHighlights(
-        organizationHolder.organization.id,
-        projectHolder.project.id,
-        dto.text,
-        dto.languageTag,
-      )
+    val highlights = glossaryFacade.getHighlights(dto.text, dto.languageTag)
     return modelAssembler.toCollectionModel(highlights)
   }
 }

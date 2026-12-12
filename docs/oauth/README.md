@@ -258,6 +258,9 @@ Which MCP tool needs which organization scope:
 | `list_glossaries`, `get_glossary`, `list_glossary_terms` | `organization-glossaries.manage` or `organization-glossary-terms.manage` |
 | `create_project` | `organization-projects.create`, on a grant for all projects of the target organization or of all organizations |
 
+- **The project glossary tools need no organization scope.** `list_project_glossaries` and
+  `get_glossary_highlights` are project tools: like their REST twins they need `translations.view` on the project,
+  so a grant for a single project can use them.
 - **Reading glossaries needs a glossary scope on the token.** The REST twins of the read tools require no scope,
   only that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one
   project read every glossary of the organization. So on an organization route that requires no scope,

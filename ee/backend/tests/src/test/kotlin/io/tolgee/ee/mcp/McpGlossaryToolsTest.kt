@@ -414,6 +414,64 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
     assertToolSucceeds(client, "update_glossary", glossary("name" to "Renamed"))
   }
 
+  @Test
+  fun `list_project_glossaries returns only the glossaries assigned to the project`() {
+    val json = callToolAndGetJson(owner, "list_project_glossaries", mapOf("projectId" to testData.project.id))
+    val unassigned =
+      callToolAndGetJson(
+        owner,
+        "list_project_glossaries",
+        mapOf("projectId" to testData.anotherProject.id),
+      )
+
+    assertThat(items(json).map { it["name"].asString() }).containsExactlyInAnyOrder("Test Glossary", "Empty Glossary")
+    assertThat(items(unassigned)).isEmpty()
+  }
+
+  @Test
+  fun `get_glossary_highlights finds a term in a text`() {
+    val json = callToolAndGetJson(owner, "get_glossary_highlights", highlights())
+
+    val highlight = items(json).single()
+    assertThat(highlight["start"].asInt()).isEqualTo(10)
+    assertThat(highlight["end"].asInt()).isEqualTo(14)
+    assertThat(highlight["glossaryId"].asLong()).isEqualTo(testData.glossary.id)
+    assertThat(highlight["term"]["id"].asLong()).isEqualTo(testData.term.id)
+    assertThat(highlight["term"]["translations"][0]["text"].asString()).isEqualTo("Term")
+  }
+
+  @Test
+  fun `an OAuth token for a single project reads its glossaries and no other project's`() {
+    val client = oauthClient(Scope.TRANSLATIONS_VIEW, projectId = testData.project.id)
+    val other = oauthClient(Scope.TRANSLATIONS_VIEW, projectId = testData.anotherProject.id)
+
+    assertToolSucceeds(client, "list_project_glossaries", mapOf("projectId" to testData.project.id))
+    assertToolSucceeds(client, "get_glossary_highlights", highlights())
+    assertToolFails(
+      other,
+      "list_project_glossaries",
+      mapOf("projectId" to testData.project.id),
+      expectedError = "user_has_no_project_access",
+    )
+    assertToolFails(other, "get_glossary_highlights", highlights(), expectedError = "user_has_no_project_access")
+  }
+
+  @Test
+  fun `the project glossary tools need the glossary feature`() {
+    enabledFeaturesProvider.forceEnabled = emptySet()
+
+    assertToolFails(
+      owner,
+      "list_project_glossaries",
+      mapOf("projectId" to testData.project.id),
+      expectedError = "feature_not_enabled",
+    )
+    assertToolFails(owner, "get_glossary_highlights", highlights(), expectedError = "feature_not_enabled")
+  }
+
+  private fun highlights() =
+    mapOf("projectId" to testData.project.id, "text" to "This is a Term to find", "languageTag" to "en")
+
   private val foreignProject
     get() =
       testData.root.data.projects
