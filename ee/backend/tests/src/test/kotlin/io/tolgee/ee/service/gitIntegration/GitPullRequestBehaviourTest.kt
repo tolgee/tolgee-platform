@@ -860,6 +860,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   fun `an auto-merge pull request is merged at the check, like one a person merged`() {
     saveTestData { setAutoMerge() }
     push()
+    letChecksStart()
 
     check()
 
@@ -875,10 +876,22 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an auto-merge pull request is not merged right after a push, before its checks can have started`() {
+    saveTestData { setAutoMerge() }
+    push()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.CHECKS_RUNNING)
+  }
+
+  @Test
   fun `an auto-merge pull request that cannot be merged yet says why and is merged later`() {
     saveTestData { setAutoMerge() }
     val first = push()
     provider.mergeBlockers[first.pullRequestNumber!!] = GitMergeBlocker.CHECKS_FAILED
+    letChecksStart()
 
     check()
 
@@ -896,6 +909,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     saveTestData { setAutoMerge() }
     val first = push()
     provider.seedBranch(repository, headBranch, mapOf("i18n/en.json" to "by a person"))
+    letChecksStart()
 
     check()
 
@@ -907,9 +921,78 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
 
     push(GitPushConfirmation.REPLACE_COMMITS)
     provider.approve(first.pullRequestNumber!!)
+    letChecksStart()
     check()
 
     mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+  }
+
+  @Test
+  fun `a merge the provider refuses shows as blocked, and what the look found is kept`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.approve(first.pullRequestNumber!!)
+    provider.refusesMerges = true
+    letChecksStart()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
+    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.OTHER)
+  }
+
+  @Test
+  fun `an auto-merge pull request whose branch was updated from its target is merged`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.updateBranch(repository, first.pullRequestNumber!!)
+    letChecksStart()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+  }
+
+  @Test
+  fun `a merge commit that brings a change of its own is never merged by Tolgee`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("src/app.ts" to "by a person"))
+    letChecksStart()
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
+    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.OTHER_CHANGES)
+
+    provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("i18n/en.json" to "{\"hello\":\"Tampered\"}"))
+    check()
+
+    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.OTHER_CHANGES)
+    provider.pullRequests
+      .single()
+      .merged.assert
+      .isFalse()
+  }
+
+  @Test
+  fun `a merge while translation files changed on the target is followed by a push`() {
+    saveTestData {
+      setAutoMerge()
+      setSchedule(GitPushSchedule.QUIET)
+    }
+    push()
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "{\"hello\":\"By a developer\"}"))
+    letChecksStart()
+
+    check()
+
+    val mapping = mapping()
+    mapping.pullRequestState.assert.isEqualTo(GitPullRequestState.MERGED)
+    mapping.pendingSince.assert.isNotNull()
+    mapping.nextPushAt.assert.isNotNull()
   }
 
   @Test
@@ -941,6 +1024,11 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   private fun check() = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
+
+  /** An auto-merge pull request is not merged in the first minutes after a push. */
+  private fun letChecksStart() {
+    setForcedDate(Date(currentDateProvider.date.time + Duration.ofMinutes(3).toMillis()))
+  }
 
   private fun mergeEntries(): List<ActivityRevision> {
     return executeInNewTransaction(platformTransactionManager) {
