@@ -1,6 +1,6 @@
 import { Box, styled } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 
 const StyledContainer = styled('div')`
   grid-column: 1 / span 3;
@@ -32,7 +32,7 @@ type Props = {
 export const ActivityDateSeparator: React.FC<
   React.PropsWithChildren<Props>
 > = ({ date }) => {
-  const lang = useCurrentLanguage();
+  const formatDate = useDateFormatter();
   const isToday = new Date().toLocaleDateString() === date.toLocaleDateString();
   const { t } = useTranslate();
 
@@ -41,7 +41,7 @@ export const ActivityDateSeparator: React.FC<
       <StyledLine maxWidth={10} />
       <StyledDate>
         {isToday && `${t('activity_date_today')} `}
-        {date.toLocaleDateString(lang)}
+        {formatDate(date)}
       </StyledDate>
       <StyledLine />
     </StyledContainer>

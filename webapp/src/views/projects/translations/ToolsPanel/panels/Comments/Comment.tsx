@@ -8,7 +8,7 @@ import { components } from 'tg.service/apiSchema.generated';
 import { confirmation } from 'tg.hooks/confirmation';
 import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { UserName } from 'tg.component/common/UserName';
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { SmallActionButton } from '../../common/SmallActionButton';
 
 type TranslationCommentModel = components['schemas']['TranslationCommentModel'];
@@ -106,7 +106,7 @@ export const Comment: React.FC<React.PropsWithChildren<Props>> = ({
 }) => {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const theme = useTheme();
-  const lang = useCurrentLanguage();
+  const formatDate = useDateFormatter();
   const date = new Date(data.createdAt);
   const { t } = useTranslate();
 
@@ -159,7 +159,7 @@ export const Comment: React.FC<React.PropsWithChildren<Props>> = ({
         {data.text}
       </StyledTextPre>
       <StyledTime>
-        {date.toLocaleTimeString(lang, {
+        {formatDate(date, {
           hour: 'numeric',
           minute: 'numeric',
         })}

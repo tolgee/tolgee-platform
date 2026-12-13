@@ -1,6 +1,7 @@
-import { T, useTolgee, useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useBatchOperationTypeTranslate } from 'tg.translationTools/useBatchOperationTypeTranslation';
 
 import { PrefilterContainer } from './ContainerPrefilter';
@@ -14,7 +15,7 @@ type Props = {
 };
 
 export const PrefilterFailedJob = ({ jobId }: Props) => {
-  const tolgee = useTolgee(['language']);
+  const formatDate = useDateFormatter();
   const project = useProject();
   const { t } = useTranslate();
   const translateType = useBatchOperationTypeTranslate();
@@ -36,11 +37,7 @@ export const PrefilterFailedJob = ({ jobId }: Props) => {
       title={<T keyName="failed_job_filter_indicator_label" />}
       content={
         <Box display="flex" gap={1} fontSize={14} fontWeight="700">
-          <Box>
-            {Intl.DateTimeFormat(tolgee.getLanguage(), {
-              timeStyle: 'short',
-            }).format(data.updatedAt)}
-          </Box>
+          <Box>{formatDate(data.updatedAt, { timeStyle: 'short' })}</Box>
 
           <Box>{translateType(data.type)}</Box>
 

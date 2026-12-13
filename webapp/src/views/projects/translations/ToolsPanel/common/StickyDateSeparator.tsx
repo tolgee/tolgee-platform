@@ -1,6 +1,6 @@
 import { styled } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 
 const StyledStickyContainer = styled('div')`
   display: flex;
@@ -29,7 +29,7 @@ type Props = {
 export const StickyDateSeparator: React.FC<React.PropsWithChildren<Props>> = ({
   date,
 }) => {
-  const lang = useCurrentLanguage();
+  const formatDate = useDateFormatter();
   const isToday = new Date().toLocaleDateString() === date.toLocaleDateString();
   const { t } = useTranslate();
 
@@ -37,7 +37,7 @@ export const StickyDateSeparator: React.FC<React.PropsWithChildren<Props>> = ({
     <StyledStickyContainer>
       <StyledDate>
         {isToday && `${t('activity_date_today')} `}
-        {date.toLocaleDateString(lang)}
+        {formatDate(date)}
       </StyledDate>
     </StyledStickyContainer>
   );

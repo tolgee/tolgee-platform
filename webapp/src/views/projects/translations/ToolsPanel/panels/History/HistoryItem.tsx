@@ -11,7 +11,7 @@ import { ActivityDetailDialog } from 'tg.component/activity/ActivityDetail/Activ
 import { mapHistoryToActivity } from './mapHistoryToActivity';
 import { SmallActionButton } from '../../common/SmallActionButton';
 import { getNoDiffChange } from 'tg.component/activity/types/getNoDiffChange';
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { LimitedHeightText } from 'tg.component/LimitedHeightText';
 import { ActorAvatar, ActorName } from 'tg.component/activity/SystemActor';
 
@@ -95,7 +95,7 @@ export const HistoryItem: React.FC<React.PropsWithChildren<Props>> = ({
   showDifferences,
   languageTag,
 }) => {
-  const lang = useCurrentLanguage();
+  const formatDate = useDateFormatter();
   const [detailOpen, setDetailOpen] = useState(false);
 
   const date = new Date(entry.timestamp);
@@ -151,7 +151,7 @@ export const HistoryItem: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </StyledChanges>
       <StyledTime>
-        {date.toLocaleTimeString(lang, {
+        {formatDate(date, {
           hour: 'numeric',
           minute: 'numeric',
         })}
