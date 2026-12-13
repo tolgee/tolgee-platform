@@ -610,7 +610,7 @@ const ChosenRepositoryFields = ({
       <Box display="grid" alignContent="start">
         {defaultTolgeeBranch ? (
           <>
-            <StyledInputLabel>{branchLabel}</StyledInputLabel>
+            <StyledInputLabel sx={{ mb: 0.5 }}>{branchLabel}</StyledInputLabel>
             <Box display="flex" alignItems="center" gap={1.5}>
               <GitTolgeeBranchChip name={defaultTolgeeBranch} size="default" />
               <GitBranchArrow />
