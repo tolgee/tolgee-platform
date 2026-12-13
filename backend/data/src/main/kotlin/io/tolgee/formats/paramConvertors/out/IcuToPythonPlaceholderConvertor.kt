@@ -8,6 +8,7 @@ class IcuToPythonPlaceholderConvertor : FromIcuPlaceholderConvertor {
   private val baseToCLikePlaceholderConvertor =
     BaseToCLikePlaceholderConvertor(
       defaultSpecifier = "s",
+      simpleNamedArgumentSpecifier = "s",
     ) {
       getArgNameString(it)
     }

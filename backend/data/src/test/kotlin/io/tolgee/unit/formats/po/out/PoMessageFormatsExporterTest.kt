@@ -60,6 +60,20 @@ class PoMessageFormatsExporterTest {
   }
 
   @Test
+  fun pythonNamedArguments() {
+    val exporter =
+      getExporter(ExportMessageFormat.PYTHON_PERCENT, "Hi {name}, 100% done, {count, number}")
+    getExported(exporter).assertFile("cs.po", poFile("Hi %(name)s, 100%% done, %(count)d"))
+  }
+
+  @Test
+  fun rubyNamedArguments() {
+    val exporter =
+      getExporter(ExportMessageFormat.RUBY_SPRINTF, "Hi {name}, 100% done, {count, number}")
+    getExported(exporter).assertFile("cs.po", poFile("Hi %{name}, 100%% done, %<count>d"))
+  }
+
+  @Test
   fun pythonBrace() {
     val exporter = getExporter(ExportMessageFormat.PYTHON_BRACE)
     val data = getExported(exporter)
@@ -105,13 +119,32 @@ class PoMessageFormatsExporterTest {
     )
   }
 
-  private fun getExporter(importFormat: ExportMessageFormat): PoFileExporter {
+  private fun poFile(msgstr: String) =
+    """
+    |msgid ""
+    |msgstr ""
+    |"Language: cs\n"
+    |"MIME-Version: 1.0\n"
+    |"Content-Type: text/plain; charset=UTF-8\n"
+    |"Content-Transfer-Encoding: 8bit\n"
+    |"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2)\n"
+    |"X-Generator: Tolgee\n"
+    |
+    |msgid "key3"
+    |msgstr "$msgstr"
+    |
+    """.trimMargin()
+
+  private fun getExporter(
+    importFormat: ExportMessageFormat,
+    text: String = "{2, number} {1} {0}",
+  ): PoFileExporter {
     val built =
       buildExportTranslationList {
         add(
           languageTag = "cs",
           keyName = "key3",
-          text = "{2, number} {1} {0}",
+          text = text,
         )
       }
 
