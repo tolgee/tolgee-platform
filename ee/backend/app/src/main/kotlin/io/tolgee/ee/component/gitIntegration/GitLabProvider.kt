@@ -300,6 +300,16 @@ class GitLabProvider(
     }
   }
 
+  override fun commentOnPullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    body: String,
+  ) {
+    call {
+      http.json(HttpMethod.POST, projectUri(repo, "/merge_requests/$number/notes"), token(repo), mapOf("body" to body))
+    }
+  }
+
   override fun getPullRequestStatus(
     repo: GitRepositoryRef,
     number: Int,
