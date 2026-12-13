@@ -149,10 +149,7 @@ export const DailyActivityChart: React.FC<React.PropsWithChildren<Props>> = ({
             strokeWidth={2}
             type="monotone"
             dataKey="activityCount"
-            name={t(
-              'project_dashboard_chart_daily_activity_count_tooltip',
-              'Daily Activity'
-            )}
+            name={t('project_dashboard_chart_daily_activity_count_tooltip')}
           />
         </LineChart>
       </ResponsiveContainer>

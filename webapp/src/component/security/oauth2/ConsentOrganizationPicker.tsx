@@ -57,10 +57,7 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
   return (
     <Box data-cy="oauth2-consent-organization">
       <StyledSectionTitle>
-        <T
-          keyName="oauth2_consent_organization_title"
-          defaultValue="Organization"
-        />
+        <T keyName="oauth2_consent_organization_title" />
       </StyledSectionTitle>
       {hasOneOrganization ? (
         <StyledName data-cy="oauth2-consent-organization-name">
@@ -86,12 +83,7 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
                 data-cy-choice="one"
               />
             }
-            label={
-              <T
-                keyName="oauth2_consent_single_organization_option"
-                defaultValue="A single organization"
-              />
-            }
+            label={<T keyName="oauth2_consent_single_organization_option" />}
           />
           {value.kind === 'one' && organization && (
             <StyledSelect>
@@ -103,7 +95,7 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
                   'data-cy': 'oauth2-consent-organization-select-input',
                 }}
                 minHeight={false}
-                label={t('oauth2_consent_organization_title', 'Organization')}
+                label={t('oauth2_consent_organization_title')}
                 InputProps={{
                   onClick: () => setOpen(true),
                   onKeyDown: (e) => {
@@ -137,12 +129,7 @@ export const ConsentOrganizationPicker: React.FC<Props> = ({
                 data-cy-choice="all"
               />
             }
-            label={
-              <T
-                keyName="oauth2_consent_all_organizations_option"
-                defaultValue="All organizations"
-              />
-            }
+            label={<T keyName="oauth2_consent_all_organizations_option" />}
           />
         </RadioGroup>
       )}

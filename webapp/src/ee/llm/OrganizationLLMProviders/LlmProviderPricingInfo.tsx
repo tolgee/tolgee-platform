@@ -33,7 +33,7 @@ export const LlmProviderPricingInfo = ({
   return (
     <>
       <StyledAction data-cy="llm-provider-pricing-info">
-        <Tooltip title={t('llm_provider_pricing_info_tooltip', 'Pricing info')}>
+        <Tooltip title={t('llm_provider_pricing_info_tooltip')}>
           <IconButton
             size="small"
             color="inherit"

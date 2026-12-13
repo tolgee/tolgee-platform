@@ -44,7 +44,6 @@ export const CommunityOssFreePlanNote = () => {
       <Typography variant="body2">
         <T
           keyName="community_settings_oss_free_plan"
-          defaultValue="Noncommercial open-source project? Get Optimise plan for free. <link>Send us</link> your project link."
           params={{
             link: (
               <Link

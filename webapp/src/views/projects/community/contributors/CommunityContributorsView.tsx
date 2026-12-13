@@ -11,10 +11,7 @@ export const CommunityContributorsView = () => {
   return (
     <DashboardPage>
       <BaseView
-        windowTitle={t(
-          'community_contributions_title',
-          'Project contributions'
-        )}
+        windowTitle={t('community_contributions_title')}
         maxWidth="wide"
       >
         <ProjectLanguagesProvider>

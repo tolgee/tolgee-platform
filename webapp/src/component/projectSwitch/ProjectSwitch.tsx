@@ -110,7 +110,7 @@ export const ProjectSwitch: React.FC<Props> = ({ project }) => {
           }}
           onClick={() => setIsOpen(true)}
           data-cy="project-switch"
-          aria-label={t('projects_switch_label', 'Switch project')}
+          aria-label={t('projects_switch_label')}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           size="small"
@@ -131,8 +131,8 @@ export const ProjectSwitch: React.FC<Props> = ({ project }) => {
         fetchNextPage={() => projectsLoadable.fetchNextPage()}
         totalElements={totalElements}
         renderItem={(item) => <ProjectSearchSelectItem data={item} />}
-        searchPlaceholder={t('projects_search_placeholder', 'Search projects')}
-        headingText={t('projects_title', 'Projects')}
+        searchPlaceholder={t('projects_search_placeholder')}
+        headingText={t('projects_title')}
         onSearchChange={handleSearchChange}
       />
     </>

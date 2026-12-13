@@ -66,26 +66,18 @@ export const ProjectSettingsAdvanced = () => {
     const value = !project.public;
     confirmation({
       title: value ? (
-        <T
-          keyName="community_settings_open_dialog_title"
-          defaultValue="Open to community translation?"
-        />
+        <T keyName="community_settings_open_dialog_title" />
       ) : (
-        <T
-          keyName="community_settings_close_dialog_title"
-          defaultValue="Close community translation?"
-        />
+        <T keyName="community_settings_close_dialog_title" />
       ),
       message: value ? (
         <T
           keyName="community_settings_open_confirmation"
-          defaultValue="Anyone will be able to find and browse “{name}” in the community translations list; signed-in users can suggest translations. They won’t become members and can’t edit existing translations."
           params={{ name: project.name }}
         />
       ) : (
         <T
           keyName="community_settings_close_confirmation"
-          defaultValue="“{name}” will disappear from the community translations list and community members will lose access to it."
           params={{ name: project.name }}
         />
       ),
@@ -149,23 +141,14 @@ export const ProjectSettingsAdvanced = () => {
   return (
     <Box display="grid" mb={8}>
       <Typography variant="h5" mt={4} mb="20px">
-        {t('community_settings_section_title', 'Community translation')}
+        {t('community_settings_section_title')}
       </Typography>
 
       <SwitchWithDescription
         data-cy="project-settings-public-switch"
-        title={t(
-          'community_settings_switch_label',
-          'Open this project to community translation'
-        )}
-        description={t(
-          'community_settings_switch_hint',
-          'Anyone can find and browse this project in the community translations list; signed-in users can suggest translations. Only the organization owner can change this.'
-        )}
-        disabledTooltip={t(
-          'community_settings_switch_owner_only',
-          'Only the organization owner can change this.'
-        )}
+        title={t('community_settings_switch_label')}
+        description={t('community_settings_switch_hint')}
+        disabledTooltip={t('community_settings_switch_owner_only')}
         checked={project.public}
         onSwitch={handlePublicSwitch}
         disabled={publishingLoadable.isLoading || !canChangePublic}

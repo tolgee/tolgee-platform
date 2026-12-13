@@ -116,17 +116,11 @@ export const AiReviewRuleDialog = ({
   function handleSaved(data: AiReviewRuleModel) {
     messaging.success(
       data.never ? (
-        <T
-          keyName="ai_review_rule_never_saved"
-          defaultValue="Selected translations are excluded from AI review"
-        />
+        <T keyName="ai_review_rule_never_saved" />
       ) : rule ? (
-        <T keyName="ai_review_rule_update_success" defaultValue="Rule saved" />
+        <T keyName="ai_review_rule_update_success" />
       ) : (
-        <T
-          keyName="ai_review_rule_create_success"
-          defaultValue="Rule created"
-        />
+        <T keyName="ai_review_rule_create_success" />
       )
     );
     onClose();
@@ -185,19 +179,10 @@ export const AiReviewRuleDialog = ({
               >
                 <span>
                   {rule
-                    ? t(
-                        'ai_review_rule_dialog_edit_title',
-                        'Edit AI review rule'
-                      )
+                    ? t('ai_review_rule_dialog_edit_title')
                     : duplicateOf
-                    ? t(
-                        'ai_review_rule_dialog_duplicate_title',
-                        'Duplicate AI review rule'
-                      )
-                    : t(
-                        'ai_review_rule_dialog_create_title',
-                        'Create AI review rule'
-                      )}
+                    ? t('ai_review_rule_dialog_duplicate_title')
+                    : t('ai_review_rule_dialog_create_title')}
                 </span>
                 <RuleNeverCheckbox />
               </DialogTitle>
@@ -206,7 +191,7 @@ export const AiReviewRuleDialog = ({
                   name="name"
                   size="small"
                   minHeight={false}
-                  label={t('ai_review_rule_form_rule_name_label', 'Rule name')}
+                  label={t('ai_review_rule_form_rule_name_label')}
                   data-cy="ai-review-rule-form-name"
                 />
                 <RuleAppliesTo />
@@ -238,7 +223,7 @@ export const AiReviewRuleDialog = ({
               </StyledDialogContent>
               <DialogActions>
                 <Button onClick={onClose} data-cy="ai-review-rule-form-cancel">
-                  {t('ai_review_rule_form_cancel', 'Cancel')}
+                  {t('ai_review_rule_form_cancel')}
                 </Button>
                 <LoadingButton
                   loading={isSubmitting}
@@ -248,7 +233,7 @@ export const AiReviewRuleDialog = ({
                   onClick={() => handleSubmit()}
                   data-cy="ai-review-rule-form-save"
                 >
-                  {t('ai_review_rule_form_save', 'Save')}
+                  {t('ai_review_rule_form_save')}
                 </LoadingButton>
               </DialogActions>
             </>

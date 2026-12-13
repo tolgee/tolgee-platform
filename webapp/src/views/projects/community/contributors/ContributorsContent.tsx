@@ -141,11 +141,8 @@ export const ContributorsContent = () => {
     onChange: setLanguageTags,
     context: 'translations',
     enableEmpty: true,
-    placeholder: t(
-      'batch_operations_select_languages_placeholder',
-      'Select languages...'
-    ),
-    allSelectedLabel: t('community_languages_all', 'All languages'),
+    placeholder: t('batch_operations_select_languages_placeholder'),
+    allSelectedLabel: t('community_languages_all'),
   };
 
   return (
@@ -185,7 +182,7 @@ export const ContributorsContent = () => {
         </Box>
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
           <Typography variant="h4" component="h1" mr={1}>
-            {t('community_contributions_title', 'Project contributions')}
+            {t('community_contributions_title')}
           </Typography>
           <Box
             display="flex"
@@ -209,21 +206,21 @@ export const ContributorsContent = () => {
                 data-cy="community-contributors-period-item"
                 data-cy-period="month"
               >
-                {t('community_period_month', 'Last 30 days')}
+                {t('community_period_month')}
               </MenuItem>
               <MenuItem
                 value="quarter"
                 data-cy="community-contributors-period-item"
                 data-cy-period="quarter"
               >
-                {t('community_period_quarter', 'Last 3 months')}
+                {t('community_period_quarter')}
               </MenuItem>
               <MenuItem
                 value="year"
                 data-cy="community-contributors-period-item"
                 data-cy-period="year"
               >
-                {t('community_period_year', 'Last 12 months')}
+                {t('community_period_year')}
               </MenuItem>
               <Divider />
               {years.map((year) => (
@@ -254,7 +251,7 @@ export const ContributorsContent = () => {
           gap={1}
         >
           <StyledSectionTitle data-cy="community-activity-title">
-            {t('community_activity_title', 'Activity')}
+            {t('community_activity_title')}
           </StyledSectionTitle>
           <MuiLink
             component={Link}
@@ -271,7 +268,7 @@ export const ContributorsContent = () => {
             sx={{ '&:hover': { color: 'primary.main' } }}
             data-cy="community-chart-suggestions-link"
           >
-            {t('community_show_all_suggestions', 'Show all suggestions')}
+            {t('community_show_all_suggestions')}
             <ArrowUpRight width={16} height={16} />
           </MuiLink>
         </Box>
@@ -288,10 +285,7 @@ export const ContributorsContent = () => {
         ) : (
           <EmptyListMessage loading={activity.isLoading}>
             {noLanguagesSelected && (
-              <T
-                keyName="set_at_least_one_language_error"
-                defaultValue="Select at least one language."
-              />
+              <T keyName="set_at_least_one_language_error" />
             )}
           </EmptyListMessage>
         )}
@@ -354,19 +348,10 @@ export const ContributorsContent = () => {
         <ContributorsEmptyState
           message={
             noLanguagesSelected
-              ? t(
-                  'set_at_least_one_language_error',
-                  'Select at least one language.'
-                )
+              ? t('set_at_least_one_language_error')
               : search
-              ? t(
-                  'community_contributors_search_empty',
-                  'No contributors found'
-                )
-              : t(
-                  'community_contributors_empty',
-                  'No contributions in this period'
-                )
+              ? t('community_contributors_search_empty')
+              : t('community_contributors_empty')
           }
         />
       )}

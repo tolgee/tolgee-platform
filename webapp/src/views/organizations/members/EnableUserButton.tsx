@@ -14,20 +14,14 @@ export const EnableUserButton = (props: {
       dataCy="organization-members-enable-user-button"
       url="/v2/organizations/{organizationId}/users/{userId}/enable"
       icon={<PlayCircle />}
-      tooltip={t('organization_users_enable_user', 'Re-enable')}
+      tooltip={t('organization_users_enable_user')}
       confirmMessage={
         <T
           keyName="really_enable_user_confirmation"
-          defaultValue="Do you really want to re-enable user {userName}? They will regain access to the organization."
           params={{ userName: props.userName }}
         />
       }
-      successMessage={
-        <T
-          keyName="organization_user_enabled_message"
-          defaultValue="User re-enabled"
-        />
-      }
+      successMessage={<T keyName="organization_user_enabled_message" />}
     />
   );
 };

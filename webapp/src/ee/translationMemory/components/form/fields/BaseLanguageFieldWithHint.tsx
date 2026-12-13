@@ -27,19 +27,13 @@ export const BaseLanguageFieldWithHint = ({ disabled }: Props) => {
         <LabelHint
           title={
             hasAssignedProjects ? (
-              <T
-                keyName="translation_memory_settings_base_language_locked_hint"
-                defaultValue="Base language is locked while projects are assigned. Remove all projects first to change it."
-              />
+              <T keyName="translation_memory_settings_base_language_locked_hint" />
             ) : (
-              <T
-                keyName="translation_memory_settings_base_language_hint"
-                defaultValue="Must be the same across all projects using this TM."
-              />
+              <T keyName="translation_memory_settings_base_language_hint" />
             )
           }
         >
-          {t('field_base_language', 'Base language')}
+          {t('field_base_language')}
         </LabelHint>
       }
     />

@@ -37,8 +37,8 @@ export const AiReviewCellButton = ({
         onClick={() => setOpen(true)}
         tooltip={
           aiReview.queued
-            ? t('translation_cell_ai_review_queued', 'AI review in progress')
-            : t('translation_cell_ai_review', 'AI review')
+            ? t('translation_cell_ai_review_queued')
+            : t('translation_cell_ai_review')
         }
         data-cy="translations-cell-ai-review-button"
       >

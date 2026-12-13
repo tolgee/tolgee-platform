@@ -19,13 +19,10 @@ export const DefaultPenaltyField = ({ disabled }: Props) => {
       label={
         <LabelHint
           title={
-            <T
-              keyName="translation_memory_settings_default_penalty_hint"
-              defaultValue="Lowers match score by this many points. Applied to every project using this TM unless overridden below."
-            />
+            <T keyName="translation_memory_settings_default_penalty_hint" />
           }
         >
-          {t('translation_memory_settings_default_penalty', 'Default penalty')}
+          {t('translation_memory_settings_default_penalty')}
         </LabelHint>
       }
       size="small"

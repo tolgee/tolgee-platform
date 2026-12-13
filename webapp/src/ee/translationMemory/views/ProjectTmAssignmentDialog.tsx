@@ -62,23 +62,17 @@ export const ProjectTmAssignmentDialog: React.VFC<Props> = ({
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>
-        <T
-          keyName="translation_memory_settings_title"
-          defaultValue="TM settings"
-        />
+        <T keyName="translation_memory_settings_title" />
       </DialogTitle>
       <DialogContent>
         <Box display="flex" alignItems="center" justifyContent="space-between">
           <Typography variant="body2">
-            {t('project_tm_assignment_read', 'Read access')}
+            {t('project_tm_assignment_read')}
           </Typography>
           <Switch checked={readAccess} onChange={(_, v) => setReadAccess(v)} />
         </Box>
         <Typography variant="caption" color="text.secondary" mb={2}>
-          <T
-            keyName="project_tm_assignment_read_hint"
-            defaultValue="TM suggestions are drawn from this memory when enabled."
-          />
+          <T keyName="project_tm_assignment_read_hint" />
         </Typography>
 
         <Box
@@ -88,7 +82,7 @@ export const ProjectTmAssignmentDialog: React.VFC<Props> = ({
           mt={2}
         >
           <Typography variant="body2">
-            {t('project_tm_assignment_write', 'Write access')}
+            {t('project_tm_assignment_write')}
           </Typography>
           <Switch
             checked={writeAccess}
@@ -96,10 +90,7 @@ export const ProjectTmAssignmentDialog: React.VFC<Props> = ({
           />
         </Box>
         <Typography variant="caption" color="text.secondary">
-          <T
-            keyName="project_tm_assignment_write_hint"
-            defaultValue="New translations in this project are written to this memory when enabled."
-          />
+          <T keyName="project_tm_assignment_write_hint" />
         </Typography>
       </DialogContent>
       <DialogCancelSaveActions

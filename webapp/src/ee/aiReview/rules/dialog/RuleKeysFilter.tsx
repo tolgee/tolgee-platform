@@ -92,23 +92,17 @@ export const RuleKeysFilter = () => {
 
   function summary() {
     if (numberOfFilters === 0) {
-      return t('ai_review_rule_form_filter_all_keys', 'All keys');
+      return t('ai_review_rule_form_filter_all_keys');
     }
     if (numberOfFilters === 1) {
       return getNamespaceFiltersName(filters) || getTagFiltersName(filters);
     }
-    return t(
-      'ai_review_rule_form_filter_count',
-      '{count, plural, one {# filter} other {# filters}}',
-      { count: numberOfFilters }
-    );
+    return t('ai_review_rule_form_filter_count', { count: numberOfFilters });
   }
 
   return (
     <Box display="grid" gap={0.5} data-cy="ai-review-rule-form-keys-filter">
-      <FieldLabel>
-        {t('ai_review_rule_form_filter_keys_label', 'Filter keys')}
-      </FieldLabel>
+      <FieldLabel>{t('ai_review_rule_form_filter_keys_label')}</FieldLabel>
       <TextField
         variant="outlined"
         data-cy="ai-review-rule-form-keys-filter-select"

@@ -238,7 +238,7 @@ export const useAddBatchOperations = () => {
       items: [
         {
           id: 'ai_review',
-          label: t('batch_operations_ai_review', 'AI review'),
+          label: t('batch_operations_ai_review'),
           enabled: canBatchMachine,
           hidden: !aiReviewFeature || !project.useAiReview,
           component: OperationAiReview,
@@ -286,7 +286,7 @@ export const useAddBatchOperations = () => {
       items: [
         {
           id: 'qa_recheck',
-          label: t('batch_operations_rerun_qa_checks', 'Rerun QA checks'),
+          label: t('batch_operations_rerun_qa_checks'),
           divider: true,
           enabled: canEditTranslations,
           hidden: !qaChecksEnabled,

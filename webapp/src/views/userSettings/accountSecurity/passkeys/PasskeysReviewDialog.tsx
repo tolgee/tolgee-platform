@@ -64,17 +64,11 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
   return (
     <Dialog open fullWidth maxWidth="sm" data-cy="passkeys-review-dialog">
       <DialogTitle>
-        <T
-          keyName="passkeys-review-title"
-          defaultValue="Review your passkeys"
-        />
+        <T keyName="passkeys-review-title" />
       </DialogTitle>
       <DialogContent>
         <Typography variant="body2">
-          <T
-            keyName="passkeys-review-message"
-            defaultValue="Your password was changed. These passkeys can still sign in to your account. Remove any you don't recognize."
-          />
+          <T keyName="passkeys-review-message" />
         </Typography>
         {passkeysLoadable.isLoading ? (
           <BoxLoading />
@@ -93,10 +87,7 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
         ) : (
           <Box mt={2} data-cy="passkeys-review-empty">
             <Typography variant="body2" fontWeight={500}>
-              <T
-                keyName="passkeys-review-empty"
-                defaultValue="You have no passkeys left."
-              />
+              <T keyName="passkeys-review-empty" />
             </Typography>
           </Box>
         )}
@@ -110,7 +101,7 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
             onClick={() => passkeysLoadable.refetch()}
             data-cy="passkeys-review-retry"
           >
-            <T keyName="global_retry_button" defaultValue="Retry" />
+            <T keyName="global_retry_button" />
           </LoadingButton>
         ) : (
           <LoadingButton
@@ -122,10 +113,7 @@ const ReviewDialog = ({ onConfirmed }: { onConfirmed: () => void }) => {
             data-cy="passkeys-review-confirm"
           >
             {passkeys.length > 0 || passkeysLoadable.isLoading ? (
-              <T
-                keyName="passkeys-review-confirm"
-                defaultValue="These are mine"
-              />
+              <T keyName="passkeys-review-confirm" />
             ) : (
               <T keyName="global_close_button" />
             )}

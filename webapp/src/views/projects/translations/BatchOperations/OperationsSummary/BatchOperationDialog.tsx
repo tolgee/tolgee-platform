@@ -118,7 +118,6 @@ export const BatchOperationDialog = ({
           <Box>
             <T
               keyName="batch_operation_progress_plural"
-              defaultValue="{totalItems, plural, one {{progress, number}/# item} other {{progress, number}/# items}}"
               params={{
                 totalItems: data.totalItems,
                 progress: data.progress,
@@ -175,10 +174,7 @@ export const BatchOperationDialog = ({
             }}
             data-cy="batch-operation-dialog-view-trash"
           >
-            <T
-              keyName="batch_operations_dialog_view_trash"
-              defaultValue="View Trash"
-            />
+            <T keyName="batch_operations_dialog_view_trash" />
           </Button>
         ) : (
           <div />

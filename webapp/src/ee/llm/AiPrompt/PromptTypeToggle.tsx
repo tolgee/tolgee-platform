@@ -31,14 +31,14 @@ export const PromptTypeToggle = ({ value, locked, onChange }: Props) => {
         disabled={locked}
         data-cy="ai-prompt-type-translate"
       >
-        {t('ai_prompt_type_translate', 'Translate')}
+        {t('ai_prompt_type_translate')}
       </ToggleButton>
       <ToggleButton
         value="REVIEW"
         disabled={locked}
         data-cy="ai-prompt-type-review"
       >
-        {t('ai_prompt_type_review', 'Review')}
+        {t('ai_prompt_type_review')}
       </ToggleButton>
     </ToggleButtonGroup>
   );

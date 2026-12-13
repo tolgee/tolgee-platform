@@ -14,20 +14,14 @@ export const DisableUserButton = (props: {
       dataCy="organization-members-disable-user-button"
       url="/v2/organizations/{organizationId}/users/{userId}/disable"
       icon={<PauseCircle />}
-      tooltip={t('organization_users_disable_user', 'Disable')}
+      tooltip={t('organization_users_disable_user')}
       confirmMessage={
         <T
           keyName="really_disable_user_confirmation"
-          defaultValue="Do you really want to disable user {userName}? They will lose access to the organization until you re-enable them."
           params={{ userName: props.userName }}
         />
       }
-      successMessage={
-        <T
-          keyName="organization_user_disabled_message"
-          defaultValue="User disabled"
-        />
-      }
+      successMessage={<T keyName="organization_user_disabled_message" />}
     />
   );
 };

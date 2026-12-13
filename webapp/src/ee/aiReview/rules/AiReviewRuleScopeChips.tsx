@@ -54,11 +54,9 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
   const formatList = useListFormatter();
 
   const tagLabel = (tag: string) =>
-    tag === '' ? t('ai_review_chip_without_tags', 'Without tags') : tag;
+    tag === '' ? t('ai_review_chip_without_tags') : tag;
   const namespaceLabel = (namespace: string) =>
-    namespace === ''
-      ? t('ai_review_chip_default_namespace', 'Default namespace')
-      : namespace;
+    namespace === '' ? t('ai_review_chip_default_namespace') : namespace;
   const ruleLanguages = rule.languageIds
     .map((id) => languages.find((l) => l.id === id))
     .filter(Boolean) as typeof languages;
@@ -78,13 +76,13 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
       key: `tag-${tag}`,
       scope: tag,
       kind: 'include',
-      label: t('ai_review_scope_tag', 'Tag: {value}', { value: tagLabel(tag) }),
+      label: t('ai_review_scope_tag', { value: tagLabel(tag) }),
     })),
     ...rule.tagNotIn.map((tag) => ({
       key: `tag-not-${tag}`,
       scope: tag,
       kind: 'exclude',
-      label: t('ai_review_scope_tag_except', 'Except tag: {value}', {
+      label: t('ai_review_scope_tag_except', {
         value: tagLabel(tag),
       }),
     })),
@@ -92,7 +90,7 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
       key: `ns-${namespace}`,
       scope: namespace,
       kind: 'include',
-      label: t('ai_review_scope_namespace', 'Namespace: {value}', {
+      label: t('ai_review_scope_namespace', {
         value: namespaceLabel(namespace),
       }),
     })),
@@ -100,32 +98,28 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
       key: `ns-not-${namespace}`,
       scope: namespace,
       kind: 'exclude',
-      label: t(
-        'ai_review_scope_namespace_except',
-        'Except namespace: {value}',
-        {
-          value: namespaceLabel(namespace),
-        }
-      ),
+      label: t('ai_review_scope_namespace_except', {
+        value: namespaceLabel(namespace),
+      }),
     })),
     ...rule.branchIn.map((branch) => ({
       key: `branch-${branch}`,
       scope: branch,
       kind: 'include',
-      label: t('ai_review_scope_branch', 'Branch: {value}', { value: branch }),
+      label: t('ai_review_scope_branch', { value: branch }),
     })),
     ...rule.branchNotIn.map((branch) => ({
       key: `branch-not-${branch}`,
       scope: branch,
       kind: 'exclude',
-      label: t('ai_review_scope_branch_except', 'Except branch: {value}', {
+      label: t('ai_review_scope_branch_except', {
         value: branch,
       }),
     })),
   ];
 
   const promptLabel = promptName
-    ? t('ai_review_scope_prompt', 'Prompt: {name}', { name: promptName })
+    ? t('ai_review_scope_prompt', { name: promptName })
     : undefined;
 
   // Collapse to "N filters" when there are too many, or when they would not fit on one line.
@@ -189,7 +183,7 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
           data-cy="ai-review-scope-chip"
           data-cy-scope="languages"
         >
-          {t('ai_review_chip_all_languages', 'All languages')}
+          {t('ai_review_chip_all_languages')}
         </span>
       ) : (
         <Box
@@ -213,7 +207,7 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
               disableInteractive
             >
               <span data-cy="ai-review-rule-languages-more">
-                {t('ai_review_rule_languages_more', '+{count}', {
+                {t('ai_review_rule_languages_more', {
                   count: hiddenLanguages.length,
                 })}
               </span>
@@ -224,7 +218,7 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
       {scopeParts.length === 0 && (
         <span data-cy="ai-review-scope-chip" data-cy-scope="keys">
           <span aria-hidden="true">· </span>
-          {t('ai_review_scope_all_keys', 'All keys')}
+          {t('ai_review_scope_all_keys')}
         </span>
       )}
       {compact ? (
@@ -251,11 +245,7 @@ export const AiReviewRuleScopeChips = ({ rule, promptName }: Props) => {
             data-cy="ai-review-rule-filters-count"
           >
             <span aria-hidden="true">· </span>
-            {t(
-              'ai_review_scope_filters_count',
-              '{count, plural, one {# filter} other {# filters}}',
-              { count: scopeParts.length }
-            )}
+            {t('ai_review_scope_filters_count', { count: scopeParts.length })}
           </span>
         </Tooltip>
       ) : (

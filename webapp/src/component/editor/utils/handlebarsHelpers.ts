@@ -11,10 +11,7 @@ export type HandlebarsHelper = {
 export const getHandlebarsHelpers = (t: TFunction): HandlebarsHelper[] => [
   {
     name: 'escapeJson',
-    detail: t('ai_prompt_helper_escape_json_detail', 'Escape for JSON'),
-    description: t(
-      'ai_prompt_helper_escape_json_description',
-      'Escapes the value (quotes, newlines, backslashes), so it can be safely embedded inside a JSON string or a double-quoted YAML scalar.'
-    ),
+    detail: t('ai_prompt_helper_escape_json_detail'),
+    description: t('ai_prompt_helper_escape_json_description'),
   },
 ];

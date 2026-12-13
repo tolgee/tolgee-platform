@@ -39,7 +39,7 @@ export const CommunityInContextDialog = ({ value, saving, onSave }: Props) => {
       data-cy="community-in-context-dialog"
     >
       <DialogTitle sx={{ pb: 1 }}>
-        {t('community_settings_in_context', 'In-context translation')}
+        {t('community_settings_in_context')}
       </DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={2}>
@@ -53,7 +53,7 @@ export const CommunityInContextDialog = ({ value, saving, onSave }: Props) => {
           disabled={!canClose}
           data-cy="community-in-context-close"
         >
-          {t('global_close_button', 'Close')}
+          {t('global_close_button')}
         </Button>
       </DialogActions>
     </Dialog>

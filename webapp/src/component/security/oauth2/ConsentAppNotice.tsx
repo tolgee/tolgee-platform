@@ -44,10 +44,7 @@ const UnverifiedWarningText: React.FC<{ info: ConsentInfo }> = ({ info }) => {
   if (info.redirectsToLocalApp) {
     return (
       <span data-cy="oauth2-consent-local-app">
-        <T
-          keyName="oauth2_consent_unverified_local"
-          defaultValue="Tolgee hasn't verified this app. The access will be handed to an application running on this computer. Continue only if you started this sign-in yourself, from an app you trust."
-        />
+        <T keyName="oauth2_consent_unverified_local" />
       </span>
     );
   }
@@ -59,28 +56,19 @@ const UnverifiedWarningText: React.FC<{ info: ConsentInfo }> = ({ info }) => {
       >
         <T
           keyName="oauth2_consent_unverified_site"
-          defaultValue="Tolgee hasn't verified this app. The access will be sent to {host}. Continue only if you started this sign-in yourself, from an app you trust."
           params={{ host: info.redirectHost }}
         />
       </span>
     );
   }
-  return (
-    <T
-      keyName="oauth2_consent_unverified_warning"
-      defaultValue="Tolgee hasn't verified this app. Only continue if you opened this request from an app you trust."
-    />
-  );
+  return <T keyName="oauth2_consent_unverified_warning" />;
 };
 
 const VerifiedNoticeText: React.FC<{ info: ConsentInfo }> = ({ info }) => {
   if (info.redirectsToLocalApp) {
     return (
       <span data-cy="oauth2-consent-local-app">
-        <T
-          keyName="oauth2_consent_notice_local"
-          defaultValue="The access will be handed to an application running on this computer. Continue only if you started this sign-in yourself."
-        />
+        <T keyName="oauth2_consent_notice_local" />
       </span>
     );
   }
@@ -92,16 +80,10 @@ const VerifiedNoticeText: React.FC<{ info: ConsentInfo }> = ({ info }) => {
       >
         <T
           keyName="oauth2_consent_notice_site"
-          defaultValue="The access will be sent to {host}. Continue only if you started this sign-in yourself."
           params={{ host: info.redirectHost }}
         />
       </span>
     );
   }
-  return (
-    <T
-      keyName="oauth2_consent_started_yourself_notice"
-      defaultValue="Continue only if you started this sign-in yourself."
-    />
-  );
+  return <T keyName="oauth2_consent_started_yourself_notice" />;
 };

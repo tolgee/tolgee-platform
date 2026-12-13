@@ -62,7 +62,7 @@ export const ConfirmIdentityPasskeyPane = ({
         onClick={() => start()}
         data-cy="sensitive-dialog-passkey-button"
       >
-        <T keyName="passkey-use-button" defaultValue="Use passkey" />
+        <T keyName="passkey-use-button" />
       </PasskeyButton>
       <Box
         display="flex"

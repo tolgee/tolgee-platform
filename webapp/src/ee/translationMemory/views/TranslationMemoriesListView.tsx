@@ -97,27 +97,15 @@ export const TranslationMemoriesListView = () => {
   return (
     <StyledWrapper>
       <BaseOrganizationSettingsView
-        windowTitle={t(
-          'organization_translation_memories_title',
-          'Translation memories'
-        )}
-        title={t(
-          'organization_translation_memories_title',
-          'Translation memories'
-        )}
+        windowTitle={t('organization_translation_memories_title')}
+        title={t('organization_translation_memories_title')}
         link={LINKS.ORGANIZATION_TRANSLATION_MEMORIES}
         onSearch={featureEnabled && showToolbar ? handleSearch : undefined}
-        searchPlaceholder={t(
-          'translation_memories_search_placeholder',
-          'Search...'
-        )}
+        searchPlaceholder={t('translation_memories_search_placeholder')}
         initialSearch={search}
         navigation={[
           [
-            t(
-              'organization_translation_memories_title',
-              'Translation memories'
-            ),
+            t('organization_translation_memories_title'),
             LINKS.ORGANIZATION_TRANSLATION_MEMORIES.build({
               [PARAMS.ORGANIZATION_SLUG]: organization!.slug,
             }),
@@ -128,7 +116,7 @@ export const TranslationMemoriesListView = () => {
         maxWidth={1000}
         allCentered
         onAdd={canCreate && !isEmpty ? onCreate : undefined}
-        addLabel={t('translation_memories_add_button', 'Translation memory')}
+        addLabel={t('translation_memories_add_button')}
       >
         {canCreate && createDialogOpen && (
           <TranslationMemoryCreateDialog
@@ -167,16 +155,13 @@ export const TranslationMemoriesListView = () => {
                       }}
                     >
                       <ToggleButton value="ALL">
-                        {t('translation_memories_filter_all', 'All')}
+                        {t('translation_memories_filter_all')}
                       </ToggleButton>
                       <ToggleButton value="SHARED">
-                        {t('translation_memories_filter_shared', 'Shared')}
+                        {t('translation_memories_filter_shared')}
                       </ToggleButton>
                       <ToggleButton value="PROJECT">
-                        {t(
-                          'translation_memories_filter_project',
-                          'Project only'
-                        )}
+                        {t('translation_memories_filter_project')}
                       </ToggleButton>
                     </ToggleButtonGroup>
                   </Box>
@@ -194,10 +179,7 @@ export const TranslationMemoriesListView = () => {
                   )}
                   emptyPlaceholder={
                     <Box py={4} textAlign="center" color="text.secondary">
-                      {t(
-                        'translation_memories_no_results',
-                        'No translation memories found.'
-                      )}
+                      {t('translation_memories_no_results')}
                     </Box>
                   }
                 />
@@ -207,10 +189,7 @@ export const TranslationMemoriesListView = () => {
         ) : (
           <Box>
             <DisabledFeatureBanner
-              customMessage={t(
-                'translation_memories_feature_description',
-                'Upgrade your plan to use the Translation memory management.'
-              )}
+              customMessage={t('translation_memories_feature_description')}
             />
           </Box>
         )}

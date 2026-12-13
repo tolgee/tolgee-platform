@@ -22,10 +22,7 @@ export function useErrorTranslation() {
       case 'invalid_otp_code':
         return t('invalid_otp_code');
       case 'otp_code_already_used':
-        return t(
-          'otp_code_already_used',
-          'This code was already used. Wait for your authenticator app to show a new one.'
-        );
+        return t('otp_code_already_used');
       case 'invitation_code_does_not_exist_or_expired':
         return t('invitation_code_does_not_exist_or_expired');
       case 'invitation_email_mismatch':
@@ -53,10 +50,7 @@ export function useErrorTranslation() {
       case 'username_already_exists':
         return t('username_already_exists');
       case 'email_domain_not_allowed':
-        return t(
-          'email_domain_not_allowed',
-          'This email address cannot be used to register. Please use a different one.'
-        );
+        return t('email_domain_not_allowed');
       case 'user_already_has_permissions':
         return t('user_already_has_permissions');
       case 'user_already_has_role':
@@ -214,10 +208,7 @@ export function useErrorTranslation() {
       case 'llm_provider_empty_response':
         return t('llm_provider_empty_response');
       case 'llm_provider_max_tokens_exceeded':
-        return t(
-          'llm_provider_max_tokens_exceeded',
-          'LLM response was cut off by the output token limit'
-        );
+        return t('llm_provider_max_tokens_exceeded');
       case 'label_already_exists':
         return t('label_already_exists', { value: params?.[0] || '' });
       case 'cannot_modify_reviewed_translation':
@@ -229,10 +220,7 @@ export function useErrorTranslation() {
       case 'duplicate_suggestion':
         return t('duplicate_suggestion');
       case 'suggestions_disabled':
-        return t(
-          'suggestions_disabled',
-          'Suggestions are disabled for this project'
-        );
+        return t('suggestions_disabled');
       case 'operation_not_permitted_in_read_only_mode':
         return t('operation_not_permitted_in_read_only_mode');
       case 'cannot_delete_branch_with_children':
@@ -431,10 +419,7 @@ export function useErrorTranslation() {
 
       // Rate limiting
       case 'server_busy':
-        return t(
-          'server_busy',
-          'The server is busy right now. Please try again in a moment.'
-        );
+        return t('server_busy');
       case 'too_many_requests':
         return t('too_many_requests');
       case 'rate_limited':
@@ -474,20 +459,11 @@ export function useErrorTranslation() {
       case 'plan_key_limit_exceeded':
         return t('plan_key_limit_exceeded');
       case 'plan_word_limit_exceeded':
-        return t(
-          'plan_word_limit_exceeded',
-          'Plan word limit exceeded. Upgrade your plan or enable auto-upgrade.'
-        );
+        return t('plan_word_limit_exceeded');
       case 'words_spending_limit_exceeded':
-        return t(
-          'words_spending_limit_exceeded',
-          'Word spending limit exceeded.'
-        );
+        return t('words_spending_limit_exceeded');
       case 'organization_currency_already_set':
-        return t(
-          'organization_currency_already_set',
-          'This organization already has a billing currency and it cannot be changed.'
-        );
+        return t('organization_currency_already_set');
       case 'keys_spending_limit_exceeded':
         return t('keys_spending_limit_exceeded');
 
@@ -543,15 +519,9 @@ export function useErrorTranslation() {
 
       // Scoped search
       case 'filter_pattern_not_valid':
-        return t(
-          'filter_pattern_not_valid',
-          'Search filter pattern is not valid'
-        );
+        return t('filter_pattern_not_valid');
       case 'filter_pattern_language_not_valid':
-        return t(
-          'filter_pattern_language_not_valid',
-          'Search language is not among the returned languages'
-        );
+        return t('filter_pattern_language_not_valid');
 
       // Suggestions
       case 'suggestion_not_found':
@@ -598,74 +568,35 @@ export function useErrorTranslation() {
         });
 
       case 'ai_review_rule_not_found':
-        return t('ai_review_rule_not_found', 'AI review rule not found');
+        return t('ai_review_rule_not_found');
       case 'ai_review_prompt_must_be_review_type':
-        return t(
-          'ai_review_prompt_must_be_review_type',
-          'The prompt must be a review prompt'
-        );
+        return t('ai_review_prompt_must_be_review_type');
       case 'ai_review_rule_base_language':
-        return t(
-          'ai_review_rule_base_language',
-          'A rule cannot apply to the base language'
-        );
+        return t('ai_review_rule_base_language');
       case 'ai_review_not_an_approval':
-        return t(
-          'ai_review_not_an_approval',
-          'This translation is no longer approved by AI. Reload and try again.'
-        );
+        return t('ai_review_not_an_approval');
       case 'ai_review_nothing_to_review':
-        return t('ai_review_nothing_to_review', 'There is nothing to review');
+        return t('ai_review_nothing_to_review');
       case 'ai_review_disabled':
-        return t(
-          'ai_review_disabled',
-          'AI review is turned off for this project'
-        );
+        return t('ai_review_disabled');
       case 'prompt_type_cannot_be_changed':
-        return t(
-          'prompt_type_cannot_be_changed',
-          'The prompt type cannot be changed'
-        );
+        return t('prompt_type_cannot_be_changed');
       case 'review_prompt_cannot_translate':
-        return t(
-          'review_prompt_cannot_translate',
-          'A review prompt cannot be used to translate'
-        );
+        return t('review_prompt_cannot_translate');
       case 'invalid_passkey':
-        return t(
-          'invalid_passkey',
-          'This passkey could not be verified. Try again or use another method.'
-        );
+        return t('invalid_passkey');
       case 'passkey_challenge_expired':
-        return t(
-          'passkey_challenge_expired',
-          'The passkey request expired. Try again.'
-        );
+        return t('passkey_challenge_expired');
       case 'passkey_already_registered':
-        return t(
-          'passkey_already_registered',
-          'This passkey is already registered.'
-        );
+        return t('passkey_already_registered');
       case 'no_passkeys_registered':
-        return t(
-          'no_passkeys_registered',
-          'There are no passkeys registered for this account.'
-        );
+        return t('no_passkeys_registered');
       case 'passkey_not_found':
-        return t(
-          'passkey_not_found',
-          'This passkey is not registered. It may have been removed.'
-        );
+        return t('passkey_not_found');
       case 'too_many_passkeys':
-        return t(
-          'too_many_passkeys',
-          'You have reached the maximum number of passkeys. Remove one to add another.'
-        );
+        return t('too_many_passkeys');
       case 'passkeys_not_available':
-        return t(
-          'passkeys_not_available',
-          'Passkeys are not available on this server.'
-        );
+        return t('passkeys_not_available');
       default:
         return code;
     }

@@ -21,21 +21,18 @@ export const useExpirationDateOptions = () => {
           <T
             params={{ days: days }}
             keyName="expiration_date_days_option_plural"
-            defaultValue="{days, plural, one {# day} other {# days}}"
           />
         ),
       };
     });
     options.push({
       value: 'never',
-      label: (
-        <T keyName="expiration-never-option" defaultValue="Never expires" />
-      ),
+      label: <T keyName="expiration-never-option" />,
       time: null,
     });
     options.push({
       value: 'custom',
-      label: <T keyName="expiration-custom-option" defaultValue="Custom" />,
+      label: <T keyName="expiration-custom-option" />,
       time: null,
     });
     return options;

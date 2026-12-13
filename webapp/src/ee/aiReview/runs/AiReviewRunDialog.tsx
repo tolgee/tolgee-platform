@@ -54,40 +54,26 @@ export const AiReviewRunDialog = ({
     review: {
       failedOnly: false,
       showsScoreOnlyRunLine: true,
-      title: () =>
-        t('ai_review_run_title_review', 'Review existing translations'),
+      title: () => t('ai_review_run_title_review'),
       countLine: (count: number) =>
-        t(
-          'ai_review_run_to_review_count',
-          '{count, plural, one {# translation will be reviewed} other {# translations will be reviewed}}',
-          { count }
-        ),
-      startLabel: () => t('ai_review_run_start_review', 'Review now'),
+        t('ai_review_run_to_review_count', { count }),
+      startLabel: () => t('ai_review_run_start_review'),
     },
     score: {
       failedOnly: false,
       showsScoreOnlyRunLine: false,
-      title: () =>
-        t('ai_review_run_title_score', 'Score existing translations'),
+      title: () => t('ai_review_run_title_score'),
       countLine: (count: number) =>
-        t(
-          'ai_review_run_to_score_count',
-          '{count, plural, one {# translation will be scored} other {# translations will be scored}}',
-          { count }
-        ),
-      startLabel: () => t('ai_review_run_start_score', 'Score now'),
+        t('ai_review_run_to_score_count', { count }),
+      startLabel: () => t('ai_review_run_start_score'),
     },
     retry: {
       failedOnly: true,
       showsScoreOnlyRunLine: true,
-      title: () => t('ai_review_run_title_retry', 'Retry failed reviews'),
+      title: () => t('ai_review_run_title_retry'),
       countLine: (count: number) =>
-        t(
-          'ai_review_run_to_review_count',
-          '{count, plural, one {# translation will be reviewed} other {# translations will be reviewed}}',
-          { count }
-        ),
-      startLabel: () => t('ai_review_run_start_retry', 'Retry'),
+        t('ai_review_run_to_review_count', { count }),
+      startLabel: () => t('ai_review_run_start_retry'),
     },
   } as const;
   const config = variantConfig[variant];
@@ -150,10 +136,7 @@ export const AiReviewRunDialog = ({
                 data-cy="ai-review-run-re-review"
               />
             }
-            label={t(
-              'ai_review_run_include_reviewed',
-              'Include already AI reviewed'
-            )}
+            label={t('ai_review_run_include_reviewed')}
           />
         )}
         {preview.isLoading || !data ? (
@@ -172,26 +155,22 @@ export const AiReviewRunDialog = ({
                 color="textSecondary"
                 data-cy="ai-review-run-includes-overridden"
               >
-                {t(
-                  'ai_review_run_includes_overridden',
-                  '{count, plural, one {Includes # translation overridden by a human.} other {Includes # translations overridden by a human.}}',
-                  { count: overriddenToReReview }
-                )}
+                {t('ai_review_run_includes_overridden', {
+                  count: overriddenToReReview,
+                })}
               </Typography>
             )}
             {config.showsScoreOnlyRunLine && scoreOnlyRunCount > 0 && (
               <Typography data-cy="ai-review-run-score-only-count">
-                {t(
-                  'ai_review_run_score_only_count',
-                  '{count, plural, one {# of them will only be scored} other {# of them will only be scored}}',
-                  { count: scoreOnlyRunCount }
-                )}
+                {t('ai_review_run_score_only_count', {
+                  count: scoreOnlyRunCount,
+                })}
               </Typography>
             )}
             {skipped.length > 0 && (
               <Box display="grid">
                 <Typography variant="caption" color="textSecondary">
-                  {t('ai_review_run_skipped_heading', 'Skipped')}
+                  {t('ai_review_run_skipped_heading')}
                 </Typography>
                 {skipped.map(([reason, count]) => (
                   <Typography
@@ -208,11 +187,7 @@ export const AiReviewRunDialog = ({
             )}
             {toReview > WARNING_LIMIT && (
               <Alert severity="warning" data-cy="ai-review-run-warning">
-                {t(
-                  'ai_review_run_warning_large',
-                  'You are about to review more than {limit, number} translations.',
-                  { limit: WARNING_LIMIT }
-                )}
+                {t('ai_review_run_warning_large', { limit: WARNING_LIMIT })}
               </Alert>
             )}
           </>
@@ -220,7 +195,7 @@ export const AiReviewRunDialog = ({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} data-cy="ai-review-run-cancel">
-          {t('ai_review_run_cancel', 'Cancel')}
+          {t('ai_review_run_cancel')}
         </Button>
         <LoadingButton
           variant="contained"

@@ -172,7 +172,7 @@ export const CommunityPageSettings = (props: {
           data-cy="project-settings-community-page-toggle"
         >
           <Typography fontSize={16}>
-            {t('community_settings_page_title', 'Community project page')}
+            {t('community_settings_page_title')}
           </Typography>
           {open ? (
             <ChevronUp width={20} height={20} />
@@ -188,7 +188,7 @@ export const CommunityPageSettings = (props: {
           variant="body2"
           data-cy="project-settings-community-page-view"
         >
-          {t('community_settings_view_page', 'View page')}
+          {t('community_settings_view_page')}
         </LinkExternal>
       </Box>
       <Collapse in={open}>
@@ -228,7 +228,7 @@ export const CommunityPageSettings = (props: {
                 size="small"
                 disabled={!props.canEdit}
                 onClick={() => openEditor(row.key)}
-                aria-label={t('community_settings_edit', 'Edit')}
+                aria-label={t('community_settings_edit')}
                 data-cy="project-settings-community-page-edit"
                 data-cy-item={row.key}
               >

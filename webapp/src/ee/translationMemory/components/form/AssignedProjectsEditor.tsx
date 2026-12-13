@@ -160,7 +160,7 @@ export const AssignedProjectsEditor = ({
           mb: 0.5,
         }}
       >
-        {t('translation_memory_settings_shared_with', 'Shared with')}
+        {t('translation_memory_settings_shared_with')}
       </Typography>
       <TmAssignedProjectsTable
         rows={values.assignedProjects}
@@ -193,20 +193,14 @@ export const AssignedProjectsEditor = ({
           renderInput={(params) => (
             <MuiTextField
               {...params}
-              placeholder={t(
-                'tm_settings_add_project_placeholder',
-                'Add project...'
-              )}
+              placeholder={t('tm_settings_add_project_placeholder')}
               data-cy="tm-add-project-autocomplete"
             />
           )}
           noOptionsText={
             baseLanguageTag
-              ? t(
-                  'tm_settings_no_projects_for_base_language',
-                  'No projects with this base language'
-                )
-              : t('tm_settings_no_projects_available', 'No available projects')
+              ? t('tm_settings_no_projects_for_base_language')
+              : t('tm_settings_no_projects_available')
           }
           blurOnSelect
           clearOnBlur
@@ -217,10 +211,7 @@ export const AssignedProjectsEditor = ({
             sx={{ mt: 1 }}
             data-cy="tm-no-write-access-notice"
           >
-            <T
-              keyName="translation_memory_no_write_access_notice"
-              defaultValue="No project writes to this TM. Add or import entries after creation."
-            />
+            <T keyName="translation_memory_no_write_access_notice" />
           </Alert>
         )}
       </Box>

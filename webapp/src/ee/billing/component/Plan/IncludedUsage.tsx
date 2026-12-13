@@ -115,7 +115,6 @@ export const IncludedUsage = ({
           label={
             <T
               keyName="billing_plan_onboarding_boost"
-              defaultValue="+{credits, number} MT credits for your first {months, plural, one {month} other {# months}}"
               params={{
                 credits: onboardingBoostCredits!,
                 months: onboardingBoostMonths!,

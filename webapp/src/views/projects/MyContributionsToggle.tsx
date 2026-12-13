@@ -24,7 +24,7 @@ export const MyContributionsToggle: React.FC<Props> = ({
           onChange={(e) => onChange(e.target.checked)}
         />
       }
-      label={t('community_my_contributions_toggle', 'My contributions only')}
+      label={t('community_my_contributions_toggle')}
     />
   );
 };

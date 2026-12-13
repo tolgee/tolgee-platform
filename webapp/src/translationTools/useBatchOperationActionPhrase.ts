@@ -36,7 +36,7 @@ export function useBatchOperationActionPhrase() {
         return t('batch_operation_action_deleting_keys_permanently');
       case 'AI_REVIEW':
       case 'AI_PLAYGROUND_REVIEW':
-        return t('batch_operation_action_reviewing', 'Reviewing');
+        return t('batch_operation_action_reviewing');
       default:
         return t('batch_operation_action_processing');
     }

@@ -15,7 +15,7 @@ export const AiReviewPlaygroundResult = ({
   return (
     <Box display="grid" gap={1.5}>
       <AiReviewScoreTitle
-        title={t('ai_review_popover_title_score', 'AI review score')}
+        title={t('ai_review_popover_title_score')}
         score={score}
         scoreProps={{
           'data-cy': 'ai-playground-preview-score',
@@ -30,7 +30,7 @@ export const AiReviewPlaygroundResult = ({
           sx={{ fontSize: 13, lineHeight: '18px', mt: -1 }}
           data-cy="ai-playground-preview-no-issues"
         >
-          {t('ai_playground_preview_no_issues', 'No issues found')}
+          {t('ai_playground_preview_no_issues')}
         </Typography>
       )}
     </Box>

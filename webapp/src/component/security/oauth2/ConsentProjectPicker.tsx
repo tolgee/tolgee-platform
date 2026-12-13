@@ -59,10 +59,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
           control={<Radio data-cy="oauth2-consent-project-one" />}
           label={
             <>
-              <T
-                keyName="oauth2_consent_single_project_option"
-                defaultValue="A single project"
-              />
+              <T keyName="oauth2_consent_single_project_option" />
               {singleProjectDisabledReason && (
                 <Typography variant="body2" component="div">
                   {singleProjectDisabledReason}
@@ -75,7 +72,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
           <StyledSelect
             single
             organizationId={organizationId}
-            label={t('oauth2_consent_project_label', 'Project')}
+            label={t('oauth2_consent_project_label')}
             value={value.project ? [value.project] : []}
             onChange={handleProjectChange}
           />
@@ -85,10 +82,7 @@ export const ConsentProjectPicker: React.FC<Props> = ({
           control={<Radio data-cy="oauth2-consent-project-all" />}
           label={
             allProjectsLabel || (
-              <T
-                keyName="oauth2_consent_all_projects_option"
-                defaultValue="All projects"
-              />
+              <T keyName="oauth2_consent_all_projects_option" />
             )
           }
         />

@@ -159,9 +159,7 @@ export const CommunitySetupStepper = ({
       maxWidth="sm"
       data-cy="community-setup-dialog"
     >
-      <DialogTitle>
-        {t('community_setup_title', 'Set up your community page')}
-      </DialogTitle>
+      <DialogTitle>{t('community_setup_title')}</DialogTitle>
       <DialogContent>
         <Stepper nonLinear orientation="vertical" activeStep={active}>
           {steps.map((step, index) => (
@@ -177,7 +175,7 @@ export const CommunitySetupStepper = ({
                   optional={
                     skipped.includes(index) ? (
                       <Typography variant="caption" color="text.secondary">
-                        {t('community_setup_skipped', 'Skipped')}
+                        {t('community_setup_skipped')}
                       </Typography>
                     ) : undefined
                   }
@@ -203,7 +201,7 @@ export const CommunitySetupStepper = ({
           disabled={!canLeave}
           data-cy="community-setup-later"
         >
-          {t('community_setup_finish_later', 'Finish later')}
+          {t('community_setup_finish_later')}
         </Button>
         <Box flexGrow={1} />
         <Button
@@ -212,7 +210,7 @@ export const CommunitySetupStepper = ({
           disabled={!canLeave}
           data-cy="community-setup-skip"
         >
-          {t('community_setup_skip', 'Skip')}
+          {t('community_setup_skip')}
         </Button>
         <Button
           color="primary"
@@ -222,8 +220,8 @@ export const CommunitySetupStepper = ({
           data-cy="community-setup-next"
         >
           {active === LAST_STEP
-            ? t('community_setup_done', 'Done')
-            : t('community_setup_next', 'Next')}
+            ? t('community_setup_done')
+            : t('community_setup_next')}
         </Button>
       </DialogActions>
     </Dialog>

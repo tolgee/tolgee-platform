@@ -20,7 +20,7 @@ export const RuleNeverCheckbox = () => {
           data-cy="ai-review-rule-form-never"
         />
       }
-      label={t('ai_review_rule_form_never_use_label', 'Never use AI review')}
+      label={t('ai_review_rule_form_never_use_label')}
       slotProps={{ typography: { variant: 'body2' } }}
     />
   );
@@ -36,10 +36,7 @@ export const RuleNeverInfo = () => {
 
   return (
     <Alert severity="info" data-cy="ai-review-rule-form-never-info">
-      {t(
-        'ai_review_rule_form_never_use_info',
-        'AI will never score or review these keys and languages, even if another rule matches them.'
-      )}
+      {t('ai_review_rule_form_never_use_info')}
     </Alert>
   );
 };

@@ -61,9 +61,7 @@ export const RuleLanguagesField = () => {
       minWidth={0}
       data-cy="ai-review-rule-form-languages"
     >
-      <FieldLabel>
-        {t('ai_review_rule_form_languages_label', 'Languages')}
-      </FieldLabel>
+      <FieldLabel>{t('ai_review_rule_form_languages_label')}</FieldLabel>
       <Select
         multiple
         size="small"
@@ -76,9 +74,9 @@ export const RuleLanguagesField = () => {
             color={values.noLanguages ? 'text.secondary' : 'text.primary'}
           >
             {values.noLanguages
-              ? t('ai_review_rule_form_languages_none', 'Select languages')
+              ? t('ai_review_rule_form_languages_none')
               : isAll
-              ? t('ai_review_rule_form_languages_all', 'All languages')
+              ? t('ai_review_rule_form_languages_all')
               : selectedTags.join(', ')}
           </Typography>
         )}
@@ -94,9 +92,7 @@ export const RuleLanguagesField = () => {
             checked={isAll}
             indeterminate={!isAll && selectedTags.length > 0}
           />
-          <ListItemText
-            primary={t('ai_review_rule_form_languages_all', 'All languages')}
-          />
+          <ListItemText primary={t('ai_review_rule_form_languages_all')} />
         </MenuItem>
         <Divider />
         {languageItems}

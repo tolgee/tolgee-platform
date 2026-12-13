@@ -31,15 +31,9 @@ export function usePastDueBanner() {
       content={
         <span data-cy="past-due-banner">
           {isOwner ? (
-            <T
-              keyName="past_due_banner"
-              defaultValue="The payment for your subscription failed."
-            />
+            <T keyName="past_due_banner" />
           ) : (
-            <T
-              keyName="past_due_banner_member"
-              defaultValue="The payment for your organization's subscription failed. Contact an organization owner."
-            />
+            <T keyName="past_due_banner_member" />
           )}
         </span>
       }
@@ -63,10 +57,7 @@ export function usePastDueBanner() {
             })}
             data-cy="past-due-banner-update-payment-link"
           >
-            <T
-              keyName="billing_past_due_update_payment"
-              defaultValue="Update payment method"
-            />
+            <T keyName="billing_past_due_update_payment" />
           </MuiLink>
         )
       }

@@ -44,8 +44,8 @@ vi.mock('tg.service/MessageService', () => ({
 vi.mock('@tolgee/react', () => ({
   T: () => null,
   useTranslate: () => ({
-    t: (_key: string, defaultValue: string, options?: { noWrap?: boolean }) =>
-      options?.noWrap ? defaultValue : `${defaultValue}\u200c`,
+    t: (key: string, options?: { noWrap?: boolean }) =>
+      options?.noWrap ? key : `${key}\u200c`,
   }),
 }));
 
@@ -147,7 +147,7 @@ describe('usePasskeyRegistration', () => {
         'application/json': {
           challengeId: 'challenge-1',
           credential: CREDENTIAL,
-          name: '{browser} on {os}',
+          name: 'passkey-default-name',
         },
       },
     });

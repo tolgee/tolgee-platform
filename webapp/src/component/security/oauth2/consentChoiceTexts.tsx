@@ -25,7 +25,6 @@ export const consentOrganizationNotes = ({
       >
         <T
           keyName="oauth2_consent_organization_scopes_unavailable"
-          defaultValue="Not available in {organization}: managing glossaries and creating projects needs the maintainer or owner role."
           params={{ organization: chosenOrganization.name }}
         />
       </span>
@@ -35,10 +34,7 @@ export const consentOrganizationNotes = ({
         key="organization-scopes-off"
         data-cy="oauth2-consent-organization-scopes-off"
       >
-        <T
-          keyName="oauth2_consent_organization_scopes_off"
-          defaultValue="Organization permissions are off: they need access to all projects of the organization."
-        />
+        <T keyName="oauth2_consent_organization_scopes_off" />
       </span>
     ),
   ].filter(Boolean);
@@ -50,21 +46,15 @@ export const consentProjectPickerLabels = (
 ) => {
   const chosenOrganization = chosenOrganizationOf(organizationChoice);
   return {
-    title: organizationChoice && (
-      <T keyName="oauth2_consent_projects_title" defaultValue="Projects" />
-    ),
+    title: organizationChoice && <T keyName="oauth2_consent_projects_title" />,
     allProjectsLabel: chosenOrganization && !hasOneOrganization && (
       <T
         keyName="oauth2_consent_all_projects_in_organization_option"
-        defaultValue="All projects in {organization}"
         params={{ organization: chosenOrganization.name }}
       />
     ),
     singleProjectDisabledReason: organizationChoice?.kind === 'all' && (
-      <T
-        keyName="oauth2_consent_single_project_needs_organization"
-        defaultValue="Pick a single organization first"
-      />
+      <T keyName="oauth2_consent_single_project_needs_organization" />
     ),
   };
 };

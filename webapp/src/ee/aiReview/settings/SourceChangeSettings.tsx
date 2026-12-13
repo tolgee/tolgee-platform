@@ -83,14 +83,8 @@ export const SourceChangeSettings = () => {
     ? [
         {
           field: 'aiApproved',
-          label: t(
-            'source_change_ai_approved_label',
-            'Machine translations approved by AI'
-          ),
-          hint: t(
-            'source_change_ai_approved_hint',
-            'No human has touched them, so they behave like other machine translations.'
-          ),
+          label: t('source_change_ai_approved_label'),
+          hint: t('source_change_ai_approved_hint'),
           locked: settings.aiApprovedLocked,
         },
       ]
@@ -100,26 +94,14 @@ export const SourceChangeSettings = () => {
     ...aiApprovedRow,
     {
       field: 'humanEdited',
-      label: t(
-        'source_change_human_edited_label',
-        'Translations edited by a human'
-      ),
-      hint: t(
-        'source_change_human_edited_hint',
-        'Written or changed by a person, not reviewed yet.'
-      ),
+      label: t('source_change_human_edited_label'),
+      hint: t('source_change_human_edited_hint'),
       locked: false,
     },
     {
       field: 'humanReviewed',
-      label: t(
-        'source_change_human_reviewed_label',
-        'Translations reviewed by a human'
-      ),
-      hint: t(
-        'source_change_human_reviewed_hint',
-        'Marked as reviewed by a person.'
-      ),
+      label: t('source_change_human_reviewed_label'),
+      hint: t('source_change_human_reviewed_hint'),
       locked: settings.humanReviewedLocked,
     },
   ];
@@ -131,14 +113,9 @@ export const SourceChangeSettings = () => {
       marginTop={4}
       data-cy="ai-review-source-change-settings"
     >
-      <Typography variant="h6">
-        {t('source_change_settings_title', 'When the source text changes')}
-      </Typography>
+      <Typography variant="h6">{t('source_change_settings_title')}</Typography>
       <Typography color="textSecondary">
-        {t(
-          'source_change_settings_description',
-          'Choose what happens to existing translations when someone edits the source text. Translating again uses machine translation from the auto translation settings of the language.'
-        )}
+        {t('source_change_settings_description')}
       </Typography>
       <StyledRows>
         {rows.map((row) => (
@@ -170,17 +147,14 @@ export const SourceChangeSettings = () => {
                   data-cy="source-change-select-item"
                   data-cy-action="RETRANSLATE"
                 >
-                  {t('source_change_action_retranslate', 'Translate again')}
+                  {t('source_change_action_retranslate')}
                 </MenuItem>
                 <MenuItem
                   value="MARK_OUTDATED"
                   data-cy="source-change-select-item"
                   data-cy-action="MARK_OUTDATED"
                 >
-                  {t(
-                    'source_change_action_mark_outdated',
-                    'Keep, mark as outdated'
-                  )}
+                  {t('source_change_action_mark_outdated')}
                 </MenuItem>
               </Select>
               {row.locked && (
@@ -189,10 +163,7 @@ export const SourceChangeSettings = () => {
                   data-cy="source-change-locked-hint"
                   data-cy-field={row.field}
                 >
-                  {t(
-                    'source_change_locked_hint',
-                    'Cannot be changed because the project uses Translation protection.'
-                  )}
+                  {t('source_change_locked_hint')}
                 </StyledLockedHint>
               )}
             </Box>

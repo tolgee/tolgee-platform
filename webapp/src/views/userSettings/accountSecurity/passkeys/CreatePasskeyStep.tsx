@@ -15,10 +15,7 @@ export const CreatePasskeyStep = ({ registration }: Props) => {
     <>
       {!failure && (
         <Alert severity="success" data-cy="passkey-add-confirmed">
-          <T
-            keyName="passkey-add-create-message"
-            defaultValue="Confirmed. Create your passkey now."
-          />
+          <T keyName="passkey-add-create-message" />
         </Alert>
       )}
       <Box display="flex" justifyContent="flex-end" gap={1}>
@@ -35,10 +32,7 @@ export const CreatePasskeyStep = ({ registration }: Props) => {
           onClick={registration.createPasskey}
           data-cy="passkey-add-create-button"
         >
-          <T
-            keyName="passkey-add-create-button"
-            defaultValue="Create passkey"
-          />
+          <T keyName="passkey-add-create-button" />
         </PasskeyButton>
       </Box>
     </>

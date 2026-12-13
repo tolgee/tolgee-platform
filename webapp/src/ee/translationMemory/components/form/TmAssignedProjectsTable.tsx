@@ -111,19 +111,14 @@ export const TmAssignedProjectsTable: React.VFC<Props> = ({
   return (
     <StyledProjectTable>
       <StyledProjectHeader>
-        <div>{t('translation_memory_settings_col_project', 'Project')}</div>
+        <div>{t('translation_memory_settings_col_project')}</div>
         <div style={{ textAlign: 'center' }}>
-          {t('translation_memory_settings_col_penalty', 'Penalty')}
+          {t('translation_memory_settings_col_penalty')}
         </div>
         <div style={{ textAlign: 'center' }}>
           <StyledHeaderLabel>
-            {t('translation_memory_settings_col_read', 'Read')}
-            <Tooltip
-              title={t(
-                'translation_memory_settings_col_read_tooltip',
-                'Project receives suggestions from this TM.'
-              )}
-            >
+            {t('translation_memory_settings_col_read')}
+            <Tooltip title={t('translation_memory_settings_col_read_tooltip')}>
               <span style={{ display: 'inline-flex' }}>
                 <StyledHeaderInfoIcon />
               </span>
@@ -132,13 +127,8 @@ export const TmAssignedProjectsTable: React.VFC<Props> = ({
         </div>
         <div style={{ textAlign: 'center' }}>
           <StyledHeaderLabel>
-            {t('translation_memory_settings_col_write', 'Write')}
-            <Tooltip
-              title={t(
-                'translation_memory_settings_col_write_tooltip',
-                'Project saves translations to this TM.'
-              )}
-            >
+            {t('translation_memory_settings_col_write')}
+            <Tooltip title={t('translation_memory_settings_col_write_tooltip')}>
               <span style={{ display: 'inline-flex' }}>
                 <StyledHeaderInfoIcon />
               </span>
@@ -185,7 +175,7 @@ export const TmAssignedProjectsTable: React.VFC<Props> = ({
         <StyledMarkedRow key={row.projectId}>
           <StyledMarkedName variant="body2">{row.projectName}</StyledMarkedName>
           <Box sx={{ ml: 'auto' }}>
-            <Tooltip title={t('tm_settings_undo_remove', 'Undo')}>
+            <Tooltip title={t('tm_settings_undo_remove')}>
               <IconButton
                 size="small"
                 onClick={() => onUndoRemove(row.projectId)}

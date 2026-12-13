@@ -117,16 +117,10 @@ export const PasskeyPrompt = () => {
             <StyledKeyIcon aria-hidden />
           </StyledIcon>
           <Typography variant="h4" component="h2" id={TITLE_ID}>
-            <T
-              keyName="passkey-prompt-title"
-              defaultValue="Sign in faster next time"
-            />
+            <T keyName="passkey-prompt-title" />
           </Typography>
           <Typography color="text.secondary">
-            <T
-              keyName="passkey-prompt-message"
-              defaultValue="Add a passkey to sign in faster next time. You won't need to enter your password or 2FA code every time."
-            />
+            <T keyName="passkey-prompt-message" />
           </Typography>
           <Box display="flex" flexDirection="column" gap={1} mt={1}>
             <Button
@@ -137,7 +131,7 @@ export const PasskeyPrompt = () => {
               onClick={handleAdd}
               data-cy="passkey-prompt-add"
             >
-              <T keyName="passkey-add-button" defaultValue="Add passkey" />
+              <T keyName="passkey-add-button" />
             </Button>
             <Button
               size="large"
@@ -145,7 +139,7 @@ export const PasskeyPrompt = () => {
               onClick={handleSkip}
               data-cy="passkey-prompt-not-now"
             >
-              <T keyName="passkey-prompt-not-now" defaultValue="Not now" />
+              <T keyName="passkey-prompt-not-now" />
             </Button>
           </Box>
         </StyledContent>

@@ -64,18 +64,18 @@ export const ScoreFilterRow = ({
     mode: 'ALL' | AiReviewScoreFilterMode;
     label: string;
   }[] = [
-    { mode: 'ALL', label: t('ai_review_filter_score_all', 'All scores') },
+    { mode: 'ALL', label: t('ai_review_filter_score_all') },
     {
       mode: 'HIGHER_THAN',
-      label: t('ai_review_filter_score_higher_than', 'Higher than'),
+      label: t('ai_review_filter_score_higher_than'),
     },
     {
       mode: 'LOWER_THAN',
-      label: t('ai_review_filter_score_lower_than', 'Lower than'),
+      label: t('ai_review_filter_score_lower_than'),
     },
     {
       mode: 'EQUAL_TO',
-      label: t('ai_review_filter_score_equal_to', 'Equal to'),
+      label: t('ai_review_filter_score_equal_to'),
     },
   ];
 
@@ -126,10 +126,7 @@ export const ScoreFilterRow = ({
           setFilters(setAiReviewScoreMode(value, mode));
         }}
         inputProps={{
-          'aria-label': t(
-            'ai_review_filter_score_mode_label',
-            'Score comparison'
-          ),
+          'aria-label': t('ai_review_filter_score_mode_label'),
         }}
         SelectDisplayProps={
           {
@@ -162,10 +159,7 @@ export const ScoreFilterRow = ({
         }
         inputProps={{
           'data-cy': 'ai-review-filter-score-input',
-          'aria-label': t(
-            'ai_review_filter_score_threshold_label',
-            'Score threshold'
-          ),
+          'aria-label': t('ai_review_filter_score_threshold_label'),
           min: 0,
           max: 100,
         }}

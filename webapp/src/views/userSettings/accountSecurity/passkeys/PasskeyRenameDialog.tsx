@@ -32,7 +32,7 @@ export const PasskeyRenameDialog = ({ passkey, onClose }: Props) => {
       data-cy="passkey-rename-dialog"
     >
       <DialogTitle>
-        <T keyName="passkey-rename-title" defaultValue="Rename passkey" />
+        <T keyName="passkey-rename-title" />
       </DialogTitle>
       <DialogContent>
         <StandardForm
@@ -53,7 +53,7 @@ export const PasskeyRenameDialog = ({ passkey, onClose }: Props) => {
           <TextField
             name="name"
             autoFocus
-            label={t('passkey-rename-name-label', 'Name')}
+            label={t('passkey-rename-name-label')}
             inputProps={{
               'data-cy': 'passkey-rename-input',
               maxLength: 100,
