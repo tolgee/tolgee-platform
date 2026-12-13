@@ -22,12 +22,7 @@ type Props = {
 export const GitScheduleLabel = ({ schedule }: Props) => {
   switch (schedule) {
     case 'QUIET':
-      return (
-        <T
-          keyName="git_schedule_quiet"
-          defaultValue="15 minutes after the last change"
-        />
-      );
+      return <T keyName="git_schedule_quiet" defaultValue="Continuously" />;
     case 'HOURLY':
       return (
         <T keyName="git_schedule_hourly" defaultValue="At most once an hour" />
@@ -38,6 +33,39 @@ export const GitScheduleLabel = ({ schedule }: Props) => {
       );
     case 'MANUAL':
       return <T keyName="git_schedule_manual" defaultValue="Only manually" />;
+  }
+};
+
+export const GitScheduleHint = ({ schedule }: Props) => {
+  switch (schedule) {
+    case 'QUIET':
+      return (
+        <T
+          keyName="git_schedule_quiet_hint"
+          defaultValue="Soon after translations change."
+        />
+      );
+    case 'HOURLY':
+      return (
+        <T
+          keyName="git_schedule_hourly_hint"
+          defaultValue="All changes of an hour in one push."
+        />
+      );
+    case 'DAILY':
+      return (
+        <T
+          keyName="git_schedule_daily_hint"
+          defaultValue="All changes of a day in one push."
+        />
+      );
+    case 'MANUAL':
+      return (
+        <T
+          keyName="git_schedule_manual_hint"
+          defaultValue="Only when someone clicks Push now."
+        />
+      );
   }
 };
 
