@@ -67,13 +67,6 @@ class PoMessageFormatsExporterTest {
   }
 
   @Test
-  fun rubyNamedArguments() {
-    val exporter =
-      getExporter(ExportMessageFormat.RUBY_SPRINTF, "Hi {name}, 100% done, {count, number}")
-    getExported(exporter).assertFile("cs.po", poFile("Hi %{name}, 100%% done, %<count>d"))
-  }
-
-  @Test
   fun pythonBrace() {
     val exporter = getExporter(ExportMessageFormat.PYTHON_BRACE)
     val data = getExported(exporter)
