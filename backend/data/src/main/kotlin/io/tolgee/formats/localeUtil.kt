@@ -6,9 +6,10 @@ import io.tolgee.component.machineTranslation.LanguageTagConvertor
 import io.tolgee.formats.pluralData.PluralData
 import io.tolgee.formats.pluralData.PluralLanguage
 
+/** Language tags are free text and often use an underscore (`zh_CN`), which ICU does not parse. */
 fun getULocaleFromTag(tag: String): ULocale {
   val suitableTag =
-    LanguageTagConvertor.findSuitableTag(tag) { newTag ->
+    LanguageTagConvertor.findSuitableTag(tag.replace('_', '-')) { newTag ->
       LanguageTag.parse(newTag, null).extlangs.size == 0
     }
   return ULocale.forLanguageTag(suitableTag ?: "en")

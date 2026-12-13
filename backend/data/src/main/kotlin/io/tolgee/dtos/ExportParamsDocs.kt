@@ -75,4 +75,16 @@ e.g. Key <b>hello</b> will be exported as &lt;b&gt;hello&lt;/b&gt;"""
   const val FILTER_BRANCH_DESCRIPTION = """Filter translations with branch. 
 
 By default, default branch is exported."""
+
+  const val LANGUAGE_MAPPINGS_DESCRIPTION = """Maps project language tags to tags used in the exported files.
+
+Keys are language tags stored in the project, values are tags written to the exported files 
+(file names, paths and file content). Languages without mapping are exported with their project tag. 
+Language tags stored in the project are not changed.
+
+e.g. `{"en": "en_US"}` exports English translations as `en_US`. 
+
+In GET requests, provide it as `languageMappings[en]=en_US`."""
+
+  const val LANGUAGE_MAPPINGS_EXAMPLE = """{"en": "en_US", "cs": "cs_CZ"}"""
 }

@@ -30,12 +30,15 @@ class ExportService(
   fun export(
     projectId: Long,
     exportParams: IExportParams,
+    languageMappings: Map<String, String>? = null,
   ): Map<String, InputStream> {
     traceLogExportInfo(exportParams, projectId)
     validateBranch(projectId, exportParams)
     return traceLogMeasureTime("Export project $projectId data") {
+      val languageTagMapper = ExportLanguageTagMapper(languageMappings)
       val data = getDataForExport(projectId, exportParams)
       val baseLanguage = getProjectBaseLanguage(projectId)
+      languageTagMapper.validate(data.map { it.languageTag } + exportParams.languages.orEmpty())
       val project = projectService.get(projectId)
       val baseTranslationsProvider =
         getBaseTranslationsProvider(
@@ -46,10 +49,10 @@ class ExportService(
 
       fileExporterFactory
         .create(
-          data = data,
-          exportParams = exportParams,
-          baseTranslationsProvider = baseTranslationsProvider,
-          baseLanguage,
+          data = languageTagMapper.map(data),
+          exportParams = languageTagMapper.map(exportParams),
+          baseTranslationsProvider = { languageTagMapper.map(baseTranslationsProvider()) },
+          languageTagMapper.map(baseLanguage),
           projectIcuPlaceholdersSupport = project.icuPlaceholders,
         ).produceFiles()
         .also {

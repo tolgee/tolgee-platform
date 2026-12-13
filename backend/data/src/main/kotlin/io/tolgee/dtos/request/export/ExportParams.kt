@@ -1,6 +1,7 @@
 package io.tolgee.dtos.request.export
 
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.ExportParamsDocs
 import io.tolgee.dtos.ExportParamsDocs.FILTER_KEY_ID_DESCRIPTION
 import io.tolgee.dtos.ExportParamsDocs.FILTER_KEY_ID_NOT_DESCRIPTION
@@ -94,6 +95,14 @@ data class ExportParams(
     description = ExportParamsDocs.FILTER_BRANCH_DESCRIPTION,
   )
   override var filterBranch: String? = null,
+  @field:Parameter(
+    description = ExportParamsDocs.LANGUAGE_MAPPINGS_DESCRIPTION,
+  )
+  @field:Schema(
+    description = ExportParamsDocs.LANGUAGE_MAPPINGS_DESCRIPTION,
+    example = ExportParamsDocs.LANGUAGE_MAPPINGS_EXAMPLE,
+  )
+  var languageMappings: Map<String, String>? = null,
 ) : IExportParams {
   companion object {
     val DEFAULT_FILTER_STATE = listOf(TranslationState.TRANSLATED, TranslationState.REVIEWED)
