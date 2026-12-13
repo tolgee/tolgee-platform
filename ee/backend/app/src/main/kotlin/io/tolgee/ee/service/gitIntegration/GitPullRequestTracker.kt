@@ -15,11 +15,11 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitMergeBlocker
-import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.util.I18n
 import io.tolgee.util.Logging
 import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.logger
@@ -37,6 +37,7 @@ class GitPullRequestTracker(
   private val currentDateProvider: CurrentDateProvider,
   private val activityService: ActivityService,
   private val frontendUrlProvider: FrontendUrlProvider,
+  private val i18n: I18n,
 ) : Logging {
   /**
    * The caller holds the branch's push lock. A failure is not stored on the branch: a push finds
@@ -265,16 +266,13 @@ class GitPullRequestTracker(
   }
 
   private fun pauseComment(paused: PausedPullRequest): String {
-    val isGitLab = paused.repo.provider == GitProvider.GITLAB
-    val request = "merge request".takeIf { isGitLab } ?: "pull request"
+    val gitTabText = i18n.translate("git-integration.pause-comment.git-tab")
     val gitTab =
       frontendUrlProvider.stableUrl
         ?.trimEnd('/')
-        ?.let { "[the Git tab of the project in Tolgee]($it/projects/${paused.projectId}/developer/git)" }
-        ?: "the Git tab of the project in Tolgee"
-    return "Updates of this $request are paused, because someone else committed to its branch.\n\n" +
-      "To continue, open $gitTab and click **Resume updates**. " +
-      "That replaces the other commits on this branch with the current translations."
+        ?.let { "[$gitTabText]($it/projects/${paused.projectId}/developer/git)" }
+        ?: gitTabText
+    return i18n.translate("git-integration.pause-comment.${paused.repo.provider}", gitTab)
   }
 
   /** Never moves a push that is planned already: that would push a busy target branch's update out forever. */
