@@ -43,6 +43,7 @@ import {
 import {
   GIT_SCHEDULES,
   GitPushSchedule,
+  GitScheduleHint,
   GitScheduleLabel,
 } from 'tg.ee.module/developer/git/gitSchedule';
 import {
@@ -653,8 +654,20 @@ const ChosenRepositoryFields = ({
 
       <Select
         name="pushSchedule"
-        label={t('git_connect_schedule', 'Push changes')}
+        label={
+          <LabelHint
+            title={t(
+              'git_connect_schedule_hint',
+              'A push waits until translations have not changed for 15 minutes, one hour at the latest.'
+            )}
+          >
+            {t('git_connect_schedule', 'Push changes')}
+          </LabelHint>
+        }
         minHeight={false}
+        renderValue={(schedule) => <GitScheduleLabel schedule={schedule} />}
+        // As wide as the field, like every other select: the texts wrap inside it.
+        MenuProps={{ PaperProps: { sx: { width: 'min-content' } } }}
         data-cy="git-connect-schedule-select"
       >
         {GIT_SCHEDULES.map((schedule) => (
@@ -664,7 +677,12 @@ const ChosenRepositoryFields = ({
             data-cy="git-connect-schedule-item"
             data-cy-schedule={schedule}
           >
-            <GitScheduleLabel schedule={schedule} />
+            <Box display="grid" whiteSpace="normal">
+              <GitScheduleLabel schedule={schedule} />
+              <Typography variant="body2" color="text.secondary">
+                <GitScheduleHint schedule={schedule} />
+              </Typography>
+            </Box>
           </MenuItem>
         ))}
       </Select>
