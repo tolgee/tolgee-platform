@@ -15,11 +15,13 @@ import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitMergeBlocker
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.testing.assert
+import io.tolgee.util.I18n
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -406,8 +408,21 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
         .single()
         .comments
         .single()
+    comment.assert.startsWith("Updates of this pull request are paused")
     comment.assert.contains("Resume updates")
     comment.assert.contains("https://dummy-url.com/projects/${testData.project.id}/developer/git")
+  }
+
+  @Test
+  fun `every provider has its text of the pause comment`() {
+    GitProvider.entries.forEach { provider ->
+      val key = "git-integration.pause-comment.$provider"
+      I18n()
+        .translate(key, "the Git tab")
+        .assert
+        .isNotEqualTo(key)
+        .contains("the Git tab")
+    }
   }
 
   @Test
