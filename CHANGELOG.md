@@ -1,3 +1,10 @@
+# [3.260.0](https://github.com/tolgee/tolgee-platform/compare/v3.259.0...v3.260.0) (2026-12-13)
+
+
+### Features
+
+* MCP tools for glossaries, descriptions and project creation with OAuth organization scopes ([#4187](https://github.com/tolgee/tolgee-platform/issues/4187)) ([5715b91](https://github.com/tolgee/tolgee-platform/commit/5715b910cacca721392ac33e2e8c8a5ca4237ede)), closes [#4144](https://github.com/tolgee/tolgee-platform/issues/4144)
+
 # [3.259.0](https://github.com/tolgee/tolgee-platform/compare/v3.258.0...v3.259.0) (2026-12-12)
 
 
