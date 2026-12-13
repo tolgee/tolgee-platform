@@ -5,6 +5,7 @@ import io.tolgee.activity.ActivityService
 import io.tolgee.activity.SystemActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.component.CurrentDateProvider
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision
@@ -14,6 +15,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitMergeBlocker
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
@@ -34,6 +36,7 @@ class GitPullRequestTracker(
   private val schedulingService: GitPushSchedulingService,
   private val currentDateProvider: CurrentDateProvider,
   private val activityService: ActivityService,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
   /**
    * The caller holds the branch's push lock. A failure is not stored on the branch: a push finds
@@ -225,22 +228,53 @@ class GitPullRequestTracker(
     when (decision) {
       is GitPullRequestDecision.Ended -> storeEndedAndRemoveMergedBranch(branchMappingId, decision)
       GitPullRequestDecision.HeadBranchGone -> storeNextCheck(branchMappingId)
-      is GitPullRequestDecision.Open -> storeOpen(branchMappingId, decision)
+      is GitPullRequestDecision.Open -> storeOpen(branchMappingId, decision)?.let { announcePause(it) }
     }
   }
 
+  /** Returns the pull request when it became paused with this call. */
   private fun storeOpen(
     branchMappingId: Long,
     decision: GitPullRequestDecision.Open,
-  ) {
-    executeInNewTransaction(transactionManager) {
-      val mapping = findLockedOpen(branchMappingId) ?: return@executeInNewTransaction
+  ): PausedPullRequest? {
+    return executeInNewTransaction(transactionManager) {
+      val mapping = findLockedOpen(branchMappingId) ?: return@executeInNewTransaction null
       val previous = mapping.pullRequestState
-      mapping.storeOpenPullRequest(decision.state, decision.pushedCommitSha, decision.checkedTargetSha, nextCheckAt())
+      val becamePaused =
+        mapping.storeOpenPullRequest(decision.state, decision.pushedCommitSha, decision.checkedTargetSha, nextCheckAt())
       mapping.mergeBlocker = decision.mergeBlocker
       if (hasSomethingToPlan(mapping, previous, decision)) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
+      pausedOf(mapping).takeIf { becamePaused }
     }
+  }
+
+  fun pausedOf(mapping: GitBranchMapping): PausedPullRequest? {
+    val number = mapping.pullRequestNumber ?: return null
+    val connection = mapping.connection
+    return PausedPullRequest(GitPushService.repoOf(connection), number, connection.project.id)
+  }
+
+  /** Asks the provider, so the caller must not have a transaction open. */
+  fun announcePause(paused: PausedPullRequest) {
+    try {
+      gitProvider.commentOnPullRequest(paused.repo, paused.number, pauseComment(paused))
+    } catch (e: GitProviderException) {
+      logger.warn("Could not comment on the paused pull request ${paused.number} of project ${paused.projectId}", e)
+    }
+  }
+
+  private fun pauseComment(paused: PausedPullRequest): String {
+    val isGitLab = paused.repo.provider == GitProvider.GITLAB
+    val request = "merge request".takeIf { isGitLab } ?: "pull request"
+    val gitTab =
+      tolgeeProperties.frontEndUrl
+        ?.trimEnd('/')
+        ?.let { "[the Git tab of the project in Tolgee]($it/projects/${paused.projectId}/developer/git)" }
+        ?: "the Git tab of the project in Tolgee"
+    return "Updates of this $request are paused, because someone else committed to its branch.\n\n" +
+      "To continue, open $gitTab and click **Resume updates**. " +
+      "That replaces the other commits on this branch with the current translations."
   }
 
   /** Never moves a push that is planned already: that would push a busy target branch's update out forever. */
@@ -310,6 +344,12 @@ class GitPullRequestTracker(
     val repo: GitRepositoryRef,
     val headBranch: String,
     val activity: SystemActivity,
+  )
+
+  class PausedPullRequest(
+    val repo: GitRepositoryRef,
+    val number: Int,
+    val projectId: Long,
   )
 
   private class Check(

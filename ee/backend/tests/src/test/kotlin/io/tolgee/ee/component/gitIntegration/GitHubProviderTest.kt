@@ -152,6 +152,17 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `comments on a pull request`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/repos/tolgee/app/issues/7/comments")
+      .andExpect(content().json("""{"body":"Updates are paused"}"""))
+      .andRespond(json("""{"id":1}"""))
+
+    provider.commentOnPullRequest(repo, 7, "Updates are paused")
+    server.verify()
+  }
+
+  @Test
   fun `finds the tip of a branch and returns null when it is missing`() {
     expectInstallationToken()
     expect(HttpMethod.GET, "/repos/tolgee/app/branches/tolgee/1/main")

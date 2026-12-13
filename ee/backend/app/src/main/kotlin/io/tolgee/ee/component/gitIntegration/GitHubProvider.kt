@@ -281,6 +281,15 @@ class GitHubProvider(
     }
   }
 
+  override fun commentOnPullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    body: String,
+  ) {
+    // A pull request is an issue for GitHub, and its conversation is the comments of that issue.
+    call { http.json(HttpMethod.POST, repoUri(repo, "/issues/$number/comments"), token(repo), mapOf("body" to body)) }
+  }
+
   override fun getPullRequestStatus(
     repo: GitRepositoryRef,
     number: Int,

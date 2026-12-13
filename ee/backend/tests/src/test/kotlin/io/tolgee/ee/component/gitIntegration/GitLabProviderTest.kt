@@ -338,6 +338,16 @@ class GitLabProviderTest {
   }
 
   @Test
+  fun `comments on a merge request`() {
+    expect(HttpMethod.POST, "/merge_requests/7/notes")
+      .andExpect(content().json("""{"body":"Updates are paused"}""", true))
+      .andRespond(json("""{"id":1}"""))
+
+    provider.commentOnPullRequest(repo, 7, "Updates are paused")
+    server.verify()
+  }
+
+  @Test
   fun `a merge request from a fork with a branch of the same name is not Tolgee's`() {
     expect(HttpMethod.GET, "/merge_requests?state=opened&source_branch=tolgee%2F1%2Fmain&target_branch=main")
       .andRespond(

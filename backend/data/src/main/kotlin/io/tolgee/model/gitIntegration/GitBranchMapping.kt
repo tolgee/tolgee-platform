@@ -86,17 +86,20 @@ class GitBranchMapping(
   /** When the checker pushes this branch by itself. Null means no automatic push is planned. */
   var nextPushAt: Date? = null
 
+  /** Returns true when the pull request became paused with this call. */
   fun storeOpenPullRequest(
     state: GitPullRequestState,
     pushedCommitSha: String?,
     checkedTargetSha: String?,
     nextCheckAt: Date,
-  ) {
+  ): Boolean {
+    val becamePaused = state == GitPullRequestState.PAUSED && pullRequestState != GitPullRequestState.PAUSED
     pullRequestState = state
     pullRequestMergedAt = null
     this.pushedCommitSha = pushedCommitSha
     this.checkedTargetSha = checkedTargetSha
     this.nextCheckAt = nextCheckAt
+    return becamePaused
   }
 
   /** A branch that is committed to from now on has no pull request. Between the two kinds of pull request it stays. */

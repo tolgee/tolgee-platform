@@ -153,6 +153,13 @@ interface GitProviderInterface {
     headSha: String,
   )
 
+  /** Adds a comment to the conversation of the pull request. */
+  fun commentOnPullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    body: String,
+  )
+
   fun closePullRequest(
     repo: GitRepositoryRef,
     number: Int,
