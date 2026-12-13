@@ -448,7 +448,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     saveTestData()
     push()
     provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
-    provider.failComment = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "no")
+    provider.failComment = IllegalStateException("not an answer of the provider")
 
     check()
 
