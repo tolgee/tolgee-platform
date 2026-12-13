@@ -13,6 +13,7 @@ import io.tolgee.ee.component.gitIntegration.GitPullRequestRules
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
@@ -81,10 +82,62 @@ class GitPullRequestTracker(
     if (!check.autoMerge || decision !is GitPullRequestDecision.Open) return decision
     val headSha = decision.pushedCommitSha
     if (decision.state == GitPullRequestState.PAUSED || headSha == null) return decision
-    val blocker = gitProvider.findMergeBlocker(check.repo, check.number)
+    val blocker =
+      try {
+        mergeBlockerOf(check, headSha)
+      } catch (e: GitProviderException) {
+        // What the look found about the pull request is kept, and the next look asks again.
+        return decision
+      }
     if (blocker != null) return decision.copy(mergeBlocker = blocker)
-    gitProvider.mergePullRequest(check.repo, check.number, headSha)
-    return decide(check.repo, check.number, check.headBranch, check.gitBranch, check.facts)
+    try {
+      gitProvider.mergePullRequest(check.repo, check.number, headSha)
+    } catch (e: GitProviderException) {
+      // The provider called it mergeable and refuses all the same, for example for a token that may not merge.
+      return decision.copy(mergeBlocker = GitMergeBlocker.OTHER)
+    }
+    val after = decide(check.repo, check.number, check.headBranch, check.gitBranch, check.facts)
+    if (after is GitPullRequestDecision.Merged) return after.copy(rebuildWaits = decision.targetChanged)
+    return after
+  }
+
+  private fun mergeBlockerOf(
+    check: Check,
+    headSha: String,
+  ): GitMergeBlocker? {
+    if (isJustPushed(check)) return GitMergeBlocker.CHECKS_RUNNING
+    if (!holdsOnlyWhatWasPushed(check, headSha)) return GitMergeBlocker.OTHER_CHANGES
+    return gitProvider.findMergeBlocker(check.repo, check.number)
+  }
+
+  /**
+   * Right after a push the provider has not started the checks yet and calls the pull request
+   * mergeable. Checks that are not required would then never be waited for.
+   */
+  private fun isJustPushed(check: Check): Boolean {
+    val pushedAt = check.lastPushedAt ?: return false
+    return currentDateProvider.date.time - pushedAt.time < MERGE_GRACE.toMillis()
+  }
+
+  /**
+   * The tip can be a merge commit that "Update branch" put on the commit Tolgee pushed. Its
+   * parents say nothing about its content, and a person can make such a commit by hand. So it
+   * may differ from the target it merged only in the files of Tolgee's commit, as they are there.
+   */
+  private fun holdsOnlyWhatWasPushed(
+    check: Check,
+    headSha: String,
+  ): Boolean {
+    val pushed = check.facts.pushedCommitSha ?: return false
+    if (headSha == pushed) return true
+    val repo = check.repo
+    val parents = gitProvider.getCommit(repo, headSha).parentShas
+    if (parents.size != 2 || parents[0] != pushed) return false
+    val builtOn = gitProvider.getCommit(repo, pushed).parentShas.singleOrNull() ?: return false
+    val pushedPaths = gitProvider.compare(repo, builtOn, pushed).changedPaths ?: return false
+    val broughtPaths = gitProvider.compare(repo, parents[1], headSha).changedPaths ?: return false
+    if (!pushedPaths.containsAll(broughtPaths)) return false
+    return broughtPaths.all { gitProvider.getFile(repo, it, headSha) == gitProvider.getFile(repo, it, pushed) }
   }
 
   /**
@@ -120,7 +173,7 @@ class GitPullRequestTracker(
   ): StoredEnd {
     mapping.pullRequestState = GitPullRequestState.MERGED
     mapping.pullRequestMergedAt = decision.mergedAt
-    if (mapping.pendingSince != null) schedulingService.planWaiting(mapping)
+    if (decision.rebuildWaits || mapping.pendingSince != null) schedulingService.planWaiting(mapping)
     return StoredEnd(leftClosed = false, merged = mergedOf(mapping))
   }
 
@@ -153,6 +206,7 @@ class GitPullRequestTracker(
         headBranch = GitPushService.pushBranchName(mapping),
         gitBranch = mapping.gitBranch,
         autoMerge = mapping.pushMethod == GitPushMethod.PULL_REQUEST_AUTO_MERGE,
+        lastPushedAt = mapping.lastPushedAt,
         facts =
           GitPullRequestFacts(
             pushedCommitSha = mapping.pushedCommitSha,
@@ -264,10 +318,12 @@ class GitPullRequestTracker(
     val headBranch: String,
     val gitBranch: String,
     val autoMerge: Boolean,
+    val lastPushedAt: Date?,
     val facts: GitPullRequestFacts,
   )
 
   companion object {
     private val CHECK_INTERVAL: Duration = Duration.ofMinutes(5)
+    private val MERGE_GRACE: Duration = Duration.ofMinutes(2)
   }
 }

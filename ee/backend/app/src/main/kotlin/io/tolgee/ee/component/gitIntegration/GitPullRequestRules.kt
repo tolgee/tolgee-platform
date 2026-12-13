@@ -19,6 +19,8 @@ sealed class GitPullRequestDecision {
 
   data class Merged(
     val mergedAt: Date?,
+    /** Translation files changed on the target before the merge, so a push has to follow it. */
+    val rebuildWaits: Boolean = false,
   ) : Ended()
 
   data class Closed(

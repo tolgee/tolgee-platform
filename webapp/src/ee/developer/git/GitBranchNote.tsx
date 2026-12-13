@@ -67,6 +67,10 @@ const AutoMergeNote = ({
     BEHIND: t('git_auto_merge_behind', 'not merged: behind {branch}', {
       branch: branch.gitBranch,
     }),
+    OTHER_CHANGES: t(
+      'git_auto_merge_other_changes',
+      'not merged: the branch holds other changes'
+    ),
     OTHER: t(
       'git_auto_merge_blocked',
       'not merged: blocked on {provider, select, GITLAB {GitLab} other {GitHub}}',

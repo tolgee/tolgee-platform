@@ -257,18 +257,12 @@ describe('Git integration', () => {
   });
 
   it('opens a pull request that merges by itself', () => {
-    stubGitBranches(['main']);
     view.visit(projectId);
-    view
-      .openConnectAnotherDialog()
-      .selectRepository('tolgee/web')
-      .pickPushMethod('PULL_REQUEST_AUTO_MERGE')
-      .connect();
-    view.repositoryCard('tolgee/web').pushAndWait();
-    // Opening the tab asks about the open pull requests, and that look merges this one.
-    view.visit(projectId);
-    const card = view.repositoryCard('tolgee/web');
-    card.shouldHaveStatus('up-to-date');
+    const card = view.repositoryCard('tolgee/app');
+    card.openEdit().pickPushMethod('PULL_REQUEST_AUTO_MERGE').connect();
+    card.clickPush();
+    // It is not merged in the first minutes after a push, so that its checks can start.
+    card.shouldHaveStatus('pull-request').shouldWaitForAutoMerge();
     card.openEdit().shouldHavePushMethod('PULL_REQUEST_AUTO_MERGE');
   });
 

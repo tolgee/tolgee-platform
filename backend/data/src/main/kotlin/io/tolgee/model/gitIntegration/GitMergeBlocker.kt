@@ -9,5 +9,8 @@ enum class GitMergeBlocker {
 
   /** The target branch moved and the repository wants the pull request to be up to date with it. */
   BEHIND,
+
+  /** The branch of the pull request holds something Tolgee did not push. */
+  OTHER_CHANGES,
   OTHER,
 }
