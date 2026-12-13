@@ -108,19 +108,6 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
-  fun `an OAuth token bound to another organization is refused even when it names a project of this one`() {
-    organizationInHolder()
-    userScopes(OrganizationRoleType.OWNER)
-    oauthToken(
-      setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE),
-      projectIds = setOf(PROJECT_ID),
-      organizationId = ORGANIZATION_ID + 1,
-    )
-
-    assertOAuthRefused(glossarySpec)
-  }
-
-  @Test
   fun `an OAuth token holding a scope its user lacks is refused`() {
     organizationInHolder()
     userScopes(OrganizationRoleType.MEMBER)

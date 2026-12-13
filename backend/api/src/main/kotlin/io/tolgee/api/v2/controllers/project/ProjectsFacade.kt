@@ -90,7 +90,6 @@ class ProjectsFacade(
     val credential = authenticationFacade.scopedCredential
     val allowed =
       credential != null &&
-        credential.projectIds == null &&
         Scope.ORGANIZATION_PROJECTS_CREATE in credential.scopes &&
         credential.coversOrganization(organizationId)
     if (!allowed) throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
