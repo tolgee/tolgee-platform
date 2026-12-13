@@ -24,6 +24,7 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.web.client.RestTemplate
 import org.springframework.web.util.UriComponentsBuilder
 import java.net.URLDecoder
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 
@@ -540,14 +541,26 @@ class GitHubProviderTest {
   @Test
   fun `a pull request GitHub calls clean can be merged, and a conflict or a moved target say so`() {
     expectInstallationToken()
-    listOf("clean", "dirty", "behind", "unknown").forEach { state ->
+    listOf("clean", "dirty", "behind").forEach { state ->
       expect(HttpMethod.GET, "/repos/tolgee/app/pulls/8").andRespond(json("""{"mergeable_state":"$state"}"""))
     }
 
     assertThat(provider.findMergeBlocker(repo, 8)).isNull()
     assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CONFLICT)
     assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.BEHIND)
+  }
+
+  @Test
+  fun `a state GitHub has not worked out yet is asked for once more`() {
+    expectInstallationToken()
+    provider.mergeableStateWait = Duration.ZERO
+    listOf("unknown", "clean", "unknown", "unknown").forEach { state ->
+      expect(HttpMethod.GET, "/repos/tolgee/app/pulls/8").andRespond(json("""{"mergeable_state":"$state"}"""))
+    }
+
+    assertThat(provider.findMergeBlocker(repo, 8)).isNull()
     assertThat(provider.findMergeBlocker(repo, 8)).isEqualTo(GitMergeBlocker.CHECKS_RUNNING)
+    server.verify()
   }
 
   @Test

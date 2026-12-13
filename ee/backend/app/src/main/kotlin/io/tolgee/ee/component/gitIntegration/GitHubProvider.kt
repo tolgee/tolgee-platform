@@ -11,6 +11,7 @@ import org.springframework.web.util.UriUtils
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.nio.charset.CharacterCodingException
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 
@@ -27,6 +28,9 @@ class GitHubProvider(
   private val appAuth: GitHubAppAuth,
   private val tolgeeProperties: TolgeeProperties,
 ) : GitProviderInterface {
+  /** How long GitHub gets to work out whether a pull request can be merged, before it is asked again. */
+  var mergeableStateWait: Duration = Duration.ofSeconds(2)
+
   fun listBranches(repo: GitRepositoryRef): List<GitBranchInfo> {
     return pages { page -> get(repo, repoUri(repo, "/branches", pageQuery(page))) }.map {
       GitBranchInfo(it.get("name").asString(), it.get("protected")?.asBoolean() ?: false)
@@ -204,16 +208,29 @@ class GitHubProvider(
     repo: GitRepositoryRef,
     number: Int,
   ): GitMergeBlocker? {
-    val pullRequest = call { http.json(HttpMethod.GET, repoUri(repo, "/pulls/$number"), token(repo)) }
-    return when (pullRequest.get("mergeable_state")?.asString()) {
+    return when (mergeableState(repo, number)) {
       "clean", "has_hooks" -> null
       "dirty" -> GitMergeBlocker.CONFLICT
       "behind" -> GitMergeBlocker.BEHIND
       "unstable", "blocked" -> reasonOf(repo, number)
-      // GitHub works the state out after it is asked, so "unknown" is an answer that comes later.
       "unknown", null -> GitMergeBlocker.CHECKS_RUNNING
       else -> GitMergeBlocker.OTHER
     }
+  }
+
+  /**
+   * GitHub works the state out only after it is asked, and forgets it whenever the target moves.
+   * So the first answer on a busy repository is "unknown" every time, and it is asked once more.
+   */
+  private fun mergeableState(
+    repo: GitRepositoryRef,
+    number: Int,
+  ): String? {
+    val uri = repoUri(repo, "/pulls/$number")
+    val first = call { http.json(HttpMethod.GET, uri, token(repo)) }.get("mergeable_state")?.asString()
+    if (first != null && first != "unknown") return first
+    Thread.sleep(mergeableStateWait.toMillis())
+    return call { http.json(HttpMethod.GET, uri, token(repo)) }.get("mergeable_state")?.asString()
   }
 
   private fun reasonOf(
