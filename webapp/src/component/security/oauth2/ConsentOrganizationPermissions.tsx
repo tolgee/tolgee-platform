@@ -15,7 +15,6 @@ import {
   StyledPermissionsHeader,
   StyledSectionTitle,
 } from 'tg.component/security/oauth2/ConsentPermissions';
-import { PROJECT_CREATION_SCOPE } from 'tg.component/security/oauth2/consentProjectChoice';
 
 const NO_DEPENDENCIES: HierarchyItem = { scope: 'admin', requires: [] };
 
@@ -41,7 +40,7 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
       label: t('oauth2_consent_organization_group_projects', 'Projects'),
       scopes: [
         {
-          value: PROJECT_CREATION_SCOPE,
+          value: 'organization-projects.create',
           label: t('oauth2_consent_organization_scope_create', 'Create'),
         },
       ],

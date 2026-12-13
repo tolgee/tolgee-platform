@@ -170,6 +170,7 @@ class GlossaryFacadeImpl(
     languageTag: String,
   ): Set<GlossaryTermHighlight> {
     validator.checkValid(GlossaryHighlightsRequest(languageTag, text))
-    return glossaryTermService.getHighlights(organizationId, projectHolder.project.id, text, languageTag)
+    val project = projectHolder.project
+    return glossaryTermService.getHighlights(project.organizationOwnerId, project.id, text, languageTag)
   }
 }

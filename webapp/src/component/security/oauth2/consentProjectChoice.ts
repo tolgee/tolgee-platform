@@ -73,8 +73,6 @@ export const initialProjectChoice = (
 export const chosenOrganizationOf = (choice?: OrganizationChoice) =>
   choice?.kind === 'one' ? choice.organization : undefined;
 
-export const PROJECT_CREATION_SCOPE = 'organization-projects.create';
-
 export const offeredOrganizationScopes = (params: {
   requested: string[];
   scopesByRole: Record<string, string[]>;

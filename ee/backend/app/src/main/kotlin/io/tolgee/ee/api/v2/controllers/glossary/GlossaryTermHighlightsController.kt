@@ -15,12 +15,14 @@ import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
+import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
+@CrossOrigin(origins = ["*"])
 @RequestMapping("/v2/projects/{projectId:[0-9]+}/glossary-highlights")
 @OpenApiUnstableOperationExtension
 @Tag(name = "Glossary term highlights")

@@ -3,6 +3,7 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest
 import io.tolgee.api.v2.controllers.glossary.GlossaryActivityFacade
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
+import io.tolgee.dtos.glossary.GlossaryTermHighlight
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.ToolEndpointSpec
@@ -153,20 +154,7 @@ class GlossaryMcpTools(
               request.arguments.requireString("text"),
               request.arguments.requireString("languageTag"),
             )
-          GlossaryHighlights(
-            highlights.map { highlight ->
-              val term = highlight.value.term
-              GlossaryHighlight(
-                highlight.position.start,
-                highlight.position.end,
-                term.glossary.id,
-                ListedGlossaryTerm(
-                  term.toResult(),
-                  term.translations.map { GlossaryTermTranslationResult(it.languageTag, it.text) },
-                ),
-              )
-            },
-          )
+          GlossaryHighlights(highlights.map { it.toResult() })
         }
       }
     }
@@ -299,12 +287,7 @@ class GlossaryMcpTools(
               args.getString("search"),
               null,
             )
-          pagedResponse(page) { term ->
-            ListedGlossaryTerm(
-              term.toResult(),
-              term.translations.map { GlossaryTermTranslationResult(it.languageTag, it.text) },
-            )
-          }
+          pagedResponse(page) { it.toListedResult() }
         },
     )
 
@@ -510,6 +493,12 @@ class GlossaryMcpTools(
 
   private fun GlossaryTerm.toResult() =
     GlossaryTermResult(id, description, flagNonTranslatable, flagCaseSensitive, flagAbbreviation, flagForbiddenTerm)
+
+  private fun GlossaryTerm.toListedResult() =
+    ListedGlossaryTerm(toResult(), translations.map { GlossaryTermTranslationResult(it.languageTag, it.text) })
+
+  private fun GlossaryTermHighlight.toResult() =
+    GlossaryHighlight(position.start, position.end, value.term.glossary.id, value.term.toListedResult())
 
   private fun SchemaBuilder.glossaryId() = number("glossaryId", "ID of the glossary", required = true)
 

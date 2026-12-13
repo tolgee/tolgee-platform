@@ -359,12 +359,12 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `an OAuth token bound to a project of another organization is refused`() {
+  fun `a project-bound OAuth token holding glossary scopes reaches no glossary of its project's organization`() {
     val client =
       oauthClient(
         Scope.ORGANIZATION_GLOSSARIES_MANAGE,
         Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE,
-        projectId = foreignProject.id,
+        projectId = testData.project.id,
       )
 
     assertToolFails(client, "list_glossaries", org(), expectedError = "oauth_access_not_allowed")
@@ -374,13 +374,6 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
       glossary("name" to "Renamed"),
       expectedError = "oauth_access_not_allowed",
     )
-  }
-
-  @Test
-  fun `an OAuth token bound to a project of the organization manages its glossaries`() {
-    val client = oauthClient(Scope.ORGANIZATION_GLOSSARIES_MANAGE, projectId = testData.project.id)
-
-    assertToolSucceeds(client, "update_glossary", glossary("name" to "Renamed"))
   }
 
   @Test
@@ -430,14 +423,26 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
 
   @Test
   fun `get_glossary_highlights finds a term in a text`() {
-    val json = callToolAndGetJson(owner, "get_glossary_highlights", highlights())
+    val text = "This is a Term to find"
+    val json = callToolAndGetJson(owner, "get_glossary_highlights", highlightArguments(text))
 
     val highlight = items(json).single()
-    assertThat(highlight["start"].asInt()).isEqualTo(10)
-    assertThat(highlight["end"].asInt()).isEqualTo(14)
+    val start = text.indexOf("Term")
+    assertThat(highlight["start"].asInt()).isEqualTo(start)
+    assertThat(highlight["end"].asInt()).isEqualTo(start + "Term".length)
     assertThat(highlight["glossaryId"].asLong()).isEqualTo(testData.glossary.id)
     assertThat(highlight["term"]["id"].asLong()).isEqualTo(testData.term.id)
     assertThat(highlight["term"]["translations"][0]["text"].asString()).isEqualTo("Term")
+  }
+
+  @Test
+  fun `get_glossary_highlights refuses a blank language tag`() {
+    assertToolFails(
+      owner,
+      "get_glossary_highlights",
+      highlightArguments() + ("languageTag" to " "),
+      expectedError = "languageTag",
+    )
   }
 
   @Test
@@ -446,14 +451,19 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
     val other = oauthClient(Scope.TRANSLATIONS_VIEW, projectId = testData.anotherProject.id)
 
     assertToolSucceeds(client, "list_project_glossaries", mapOf("projectId" to testData.project.id))
-    assertToolSucceeds(client, "get_glossary_highlights", highlights())
+    assertToolSucceeds(client, "get_glossary_highlights", highlightArguments())
     assertToolFails(
       other,
       "list_project_glossaries",
       mapOf("projectId" to testData.project.id),
       expectedError = "user_has_no_project_access",
     )
-    assertToolFails(other, "get_glossary_highlights", highlights(), expectedError = "user_has_no_project_access")
+    assertToolFails(
+      other,
+      "get_glossary_highlights",
+      highlightArguments(),
+      expectedError = "user_has_no_project_access",
+    )
   }
 
   @Test
@@ -466,11 +476,11 @@ class McpGlossaryToolsTest : AbstractMcpTest() {
       mapOf("projectId" to testData.project.id),
       expectedError = "feature_not_enabled",
     )
-    assertToolFails(owner, "get_glossary_highlights", highlights(), expectedError = "feature_not_enabled")
+    assertToolFails(owner, "get_glossary_highlights", highlightArguments(), expectedError = "feature_not_enabled")
   }
 
-  private fun highlights() =
-    mapOf("projectId" to testData.project.id, "text" to "This is a Term to find", "languageTag" to "en")
+  private fun highlightArguments(text: String = "This is a Term to find") =
+    mapOf("projectId" to testData.project.id, "text" to text, "languageTag" to "en")
 
   private val foreignProject
     get() =
