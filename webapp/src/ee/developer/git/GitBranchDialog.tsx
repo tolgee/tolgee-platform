@@ -153,7 +153,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
           : t('git_branch_add_title', 'Add branch')}
       </DialogTitle>
       <DialogContent>
-        <StyledInputLabel>
+        <StyledInputLabel sx={{ mb: 0.5 }}>
           <LabelHint
             title={t(
               'git_branch_hint',
