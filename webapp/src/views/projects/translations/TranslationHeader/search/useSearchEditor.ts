@@ -63,14 +63,14 @@ export function useSearchEditor({
     if (item.kind === 'language') {
       const hint = QUALIFIER_HINTS.language;
       // @tolgee-ignore
-      return t(hint.keyName, hint.defaultValue, {
+      return t(hint.keyName, {
         tag: item.insert.slice(0, -1),
       });
     }
     const qualifier = item.insert.slice(0, -1) as keyof typeof QUALIFIER_HINTS;
     const hint = QUALIFIER_HINTS[qualifier];
     // @tolgee-ignore
-    return hint && t(hint.keyName, hint.defaultValue);
+    return hint && t(hint.keyName);
   }, []);
 
   useEffect(() => {

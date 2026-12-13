@@ -36,11 +36,11 @@ const StyledSyntax = styled('td')`
 `;
 
 const hintNode = (
-  hint: { keyName: TranslationKey; defaultValue: string },
+  hint: { keyName: TranslationKey },
   params?: Record<string, string>
 ) => (
   // @tolgee-ignore
-  <T keyName={hint.keyName} defaultValue={hint.defaultValue} params={params} />
+  <T keyName={hint.keyName} params={params} />
 );
 
 const buildExamples = (languageExampleTag: string) => [
