@@ -20,6 +20,7 @@ open class OrganizationHolder(
       return _organization ?: throw OrganizationNotSelectedException()
     }
 
-  val organizationOrNull: OrganizationDto?
+  // open: the bean is a scoped proxy, and a final getter would read the proxy's own empty field
+  open val organizationOrNull: OrganizationDto?
     get() = _organization
 }

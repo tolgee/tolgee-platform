@@ -36,6 +36,14 @@ class SchemaBuilder {
     )
   }
 
+  fun organizationId() {
+    number(
+      "organizationId",
+      "ID of the organization, as list_projects returns it in organizationOwnerId",
+      required = true,
+    )
+  }
+
   fun boolean(
     name: String,
     description: String,

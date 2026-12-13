@@ -1,4 +1,4 @@
-package io.tolgee.ee.data.glossary
+package io.tolgee.dtos.glossary
 
 import io.tolgee.model.glossary.GlossaryTermTranslation
 

@@ -31,6 +31,7 @@ class OAuth2TestTokens(
     issuedAt: Instant = Instant.now(),
     expiresAt: Instant = issuedAt.plus(Duration.ofMinutes(30)),
     audience: OAuth2Audience = OAuth2Audience.API,
+    organizationId: Long? = null,
   ): String {
     val token = keyGenerator.generate()
     val grant =
@@ -38,6 +39,7 @@ class OAuth2TestTokens(
         maxGrantedScopeValues = scopes
         issuedTokenScopeValues = scopes
         bindProjects(projectIds)
+        this.organizationId = organizationId
         this.audience = audience
         accessTokenHash = keyGenerator.hash(token)
         accessTokenIssuedAt = Date.from(issuedAt)

@@ -78,49 +78,68 @@ class McpOAuthAccessTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `an OAuth client is not offered create_project`() {
-    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
-
-    val toolNames = listedToolNames(createMcpClientWithBearer(token))
-
-    assertThat(toolNames).contains("list_projects")
-    assertThat(toolNames).doesNotContain("create_project")
-  }
-
-  @Test
-  fun `create_project is the only tool an OAuth client is not offered`() {
+  fun `an OAuth client is offered every tool a personal access token client is`() {
     val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
     val patData = createTestDataWithPat()
     try {
       val patToolNames = listedToolNames(createMcpClientWithPat(patData.pat.token!!)).toSet()
       val oauthToolNames = listedToolNames(createMcpClientWithBearer(token)).toSet()
 
-      assertThat(patToolNames - oauthToolNames).isEqualTo(setOf("create_project"))
+      assertThat(oauthToolNames).contains("create_project")
+      assertThat(patToolNames - oauthToolNames).isEmpty()
     } finally {
       testDataService.cleanTestData(patData.testData.root)
     }
   }
 
   @Test
-  fun `create_project cannot be called with an OAuth token`() {
-    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
+  fun `create_project creates a project for an all-projects token holding the organization scope`() {
+    val token = tokenFor(listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value), null)
 
-    val client = createMcpClientWithBearer(token)
-    val arguments =
-      mapOf(
-        "name" to "OAuth project",
-        "organizationId" to testData.project.organizationOwner.id,
-        "languages" to listOf(mapOf("name" to "English", "tag" to "en")),
-      )
+    val result = callToolAndGetJson(createMcpClientWithBearer(token), "create_project", newProjectIn(ownOrganizationId))
 
-    val failure = runCatching { callTool(client, "create_project", arguments) }.exceptionOrNull()
-
-    assertThat(failure.toString()).contains("create_project")
+    val created = projectService.get(result["id"].asLong())
+    assertThat(created.name).isEqualTo("OAuth project")
+    assertThat(created.organizationOwner.id).isEqualTo(ownOrganizationId)
+    projectService.deleteProject(created.id)
   }
 
   @Test
-  fun `a client that has not logged in is not offered create_project`() {
-    assertThat(listedToolNames(createMcpClientWithoutAuth())).doesNotContain("create_project")
+  fun `create_project is refused for a token bound to one project`() {
+    val token = tokenFor(listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value), testData.project.id)
+
+    assertCreateProjectRefused(token, ownOrganizationId, "oauth_access_not_allowed")
+  }
+
+  @Test
+  fun `create_project is refused for a token without the organization scope`() {
+    val token = tokenFor(Scope.projectAssignable.map { it.value }, null)
+
+    assertCreateProjectRefused(token, ownOrganizationId, "oauth_access_not_allowed")
+  }
+
+  @Test
+  fun `create_project is refused in an organization where the user is only a member`() {
+    val token = tokenFor(listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value), null)
+
+    assertCreateProjectRefused(
+      token,
+      testData.memberOrganization.id,
+      "user_is_not_owner_or_maintainer_of_organization",
+    )
+  }
+
+  @Test
+  fun `create_project is refused for a server admin who is no member of the organization`() {
+    val token =
+      oauth2Tokens.issue(
+        subject = testData.admin.id,
+        scopes = listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value),
+        projectIds = null,
+        audience = OAuth2Audience.MCP,
+      )
+
+    assertCreateProjectRefused(token, ownOrganizationId, "user_is_not_owner_or_maintainer_of_organization")
   }
 
   @Test
@@ -247,6 +266,94 @@ class McpOAuthAccessTest : AbstractMcpTest() {
     assertThat(names).doesNotContain("create_keys")
   }
 
+  @Test
+  fun `the token that created a project can go on to set it up`() {
+    val token = tokenFor(listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value, Scope.LANGUAGES_EDIT.value), null)
+    val client = createMcpClientWithBearer(token)
+    val projectId = callToolAndGetJson(client, "create_project", newProjectIn(ownOrganizationId))["id"].asLong()
+
+    callToolAndGetJson(client, "create_language", mapOf("projectId" to projectId, "name" to "German", "tag" to "de"))
+
+    assertThat(languageService.findAll(projectId).map { it.tag }).contains("de")
+    projectService.deleteProject(projectId)
+  }
+
+  @Test
+  fun `a token bound to an organization creates a project there and can go on to set it up`() {
+    val token =
+      tokenFor(
+        listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value, Scope.LANGUAGES_EDIT.value),
+        null,
+        organizationId = ownOrganizationId,
+      )
+    val client = createMcpClientWithBearer(token)
+    val projectId = callToolAndGetJson(client, "create_project", newProjectIn(ownOrganizationId))["id"].asLong()
+
+    callToolAndGetJson(client, "create_language", mapOf("projectId" to projectId, "name" to "German", "tag" to "de"))
+
+    assertThat(languageService.findAll(projectId).map { it.tag }).contains("de")
+    projectService.deleteProject(projectId)
+  }
+
+  @Test
+  fun `create_project is refused in an organization other than the one the token is bound to`() {
+    val token =
+      tokenFor(
+        listOf(Scope.ORGANIZATION_PROJECTS_CREATE.value),
+        null,
+        organizationId = testData.memberOrganization.id,
+      )
+
+    assertCreateProjectRefused(token, ownOrganizationId, "oauth_access_not_allowed")
+  }
+
+  @Test
+  fun `an all-projects token bound to another organization neither reads, writes nor lists the project`() {
+    val token =
+      tokenFor(
+        listOf(Scope.KEYS_VIEW.value, Scope.TRANSLATIONS_VIEW.value, Scope.LANGUAGES_EDIT.value),
+        null,
+        organizationId = testData.memberOrganization.id,
+      )
+    val client = createMcpClientWithBearer(token)
+
+    assertToolFails(client, "list_keys", projectArgument(), expectedError = "user_has_no_project_access")
+    assertToolFails(
+      client,
+      "create_language",
+      mapOf("projectId" to testData.project.id, "name" to "German", "tag" to "de"),
+      expectedError = "user_has_no_project_access",
+    )
+    assertThat(listedProjectIds(callToolAndGetJson(client, "list_projects"))).isEmpty()
+  }
+
+  @Test
+  fun `list_projects returns the projects of the organization a token is bound to`() {
+    val token = tokenFor(listOf(Scope.KEYS_VIEW.value), null, organizationId = ownOrganizationId)
+
+    val result = callToolAndGetJson(createMcpClientWithBearer(token), "list_projects")
+
+    assertThat(listedProjectIds(result)).containsExactlyInAnyOrder(testData.project.id, testData.otherProject.id)
+  }
+
+  private val ownOrganizationId get() = testData.project.organizationOwner.id
+
+  private fun newProjectIn(organizationId: Long) =
+    mapOf(
+      "name" to "OAuth project",
+      "organizationId" to organizationId,
+      "languages" to listOf(mapOf("name" to "English", "tag" to "en")),
+    )
+
+  private fun assertCreateProjectRefused(
+    token: String,
+    organizationId: Long,
+    expectedError: String,
+  ) {
+    assertToolFails(createMcpClientWithBearer(token), "create_project", newProjectIn(organizationId), expectedError)
+    assertThat(projectService.findAllInOrganization(organizationId).map { it.name }).doesNotContain("OAuth project")
+  }
+
   private fun listedProjectIds(result: JsonNode): List<Long> {
     val items = result["items"]
     return (0 until items.size()).map { items[it]["id"].asLong() }
@@ -277,11 +384,13 @@ class McpOAuthAccessTest : AbstractMcpTest() {
   private fun tokenFor(
     scopes: List<String>,
     projectId: Long?,
+    organizationId: Long? = null,
   ): String =
     oauth2Tokens.issue(
       subject = testData.user.id,
       scopes = scopes,
       projectIds = projectId?.let { listOf(it) },
       audience = OAuth2Audience.MCP,
+      organizationId = organizationId,
     )
 }

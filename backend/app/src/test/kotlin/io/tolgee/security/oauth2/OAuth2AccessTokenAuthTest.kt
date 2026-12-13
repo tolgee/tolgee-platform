@@ -148,6 +148,32 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `an all-projects token bound to another organization neither reads nor writes the project`() {
+    val token =
+      mintForOrganization(
+        scopes = listOf("translations.view", "translations.edit", "keys.edit"),
+        organizationId = testData.strangerBuilder.defaultOrganizationBuilder.self.id,
+      )
+
+    performGet(translationsUrl(), bearerHeaders(token)).andIsForbidden
+    setTranslation("en", token).andIsForbidden
+    performGet("/v2/api-keys/current-permissions?projectId=${testData.project.id}", bearerHeaders(token))
+      .andIsNotFound
+  }
+
+  @Test
+  fun `an all-projects token bound to the project's organization reads and writes the project`() {
+    val token =
+      mintForOrganization(
+        scopes = listOf("translations.view", "translations.edit", "keys.edit"),
+        organizationId = testData.project.organizationOwner.id,
+      )
+
+    performGet(translationsUrl(), bearerHeaders(token)).andIsOk
+    setTranslation("en", token).andIsOk
+  }
+
+  @Test
   fun `narrows scopes below the user's live permissions`() {
     val token = mintForAllProjects(scopes = listOf("members.view"))
     performGet(translationsUrl(), bearerHeaders(token)).andIsForbidden
@@ -421,6 +447,17 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
     scopes: List<String>,
     subject: Long = testData.user.id,
   ): String = mint(scopes = scopes, projects = null, subject = subject)
+
+  private fun mintForOrganization(
+    scopes: List<String>,
+    organizationId: Long,
+  ): String =
+    oauth2Tokens.issue(
+      subject = testData.user.id,
+      scopes = scopes,
+      projectIds = null,
+      organizationId = organizationId,
+    )
 
   private fun mint(
     scopes: List<String>,

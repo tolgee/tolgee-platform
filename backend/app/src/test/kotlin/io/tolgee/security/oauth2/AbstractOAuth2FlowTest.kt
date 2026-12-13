@@ -102,8 +102,9 @@ abstract class AbstractOAuth2FlowTest : AbstractControllerTest() {
     pending: OAuth2FlowDriver.PendingConsent,
     approvedScopes: List<String> = listOf("translations.view"),
     projectId: Long? = testData.project.id,
+    organizationId: Long? = null,
   ): JsonNode {
-    val code = driver.code(pending, approvedScopes, projectId)
+    val code = driver.code(pending, approvedScopes, projectId, organizationId)
     return json(driver.exchangeCode(code, pending.clientId, pending.redirect, pending.verifier))
   }
 

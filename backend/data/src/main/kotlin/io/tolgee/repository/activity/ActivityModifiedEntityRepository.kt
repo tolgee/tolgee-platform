@@ -50,7 +50,7 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """
       select ame from ActivityModifiedEntity ame
         left join Branch b on ame.branchId = b.id
-        where ame.activityRevision.projectId = :projectId 
+        where (:projectId is null or ame.activityRevision.projectId = :projectId)
         and ame.activityRevision.id in :revisionIds
         and cast(empty_json(ame.modifications) as boolean) = false 
         and (:filterEntityClass is null or ame.entityClass in :filterEntityClass)
@@ -59,7 +59,7 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """,
   )
   fun getModifiedEntities(
-    projectId: Long,
+    projectId: Long?,
     revisionIds: List<Long>,
     filterEntityClass: List<String>?,
     pageable: Pageable,

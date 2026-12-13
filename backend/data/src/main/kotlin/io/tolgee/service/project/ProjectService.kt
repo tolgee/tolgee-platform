@@ -501,6 +501,7 @@ class ProjectService(
       userAccountId = authenticationFacade.authenticatedUser.id,
       filters = credentialFilters,
       literalSearch = literalSearch,
+      credentialOrganizationId = authenticationFacade.scopedCredential?.organizationId,
     )
   }
 
@@ -524,6 +525,7 @@ class ProjectService(
     userAccountId: Long,
     filters: ProjectFilters? = ProjectFilters(),
     literalSearch: Boolean = false,
+    credentialOrganizationId: Long? = null,
   ): Page<ProjectWithLanguagesView> {
     val withoutPermittedLanguages =
       projectRepository.findAllPermitted(
@@ -533,6 +535,7 @@ class ProjectService(
         organizationId,
         filters ?: ProjectFilters(),
         literalSearch,
+        credentialOrganizationId,
       )
     return addPermittedLanguagesToProjects(withoutPermittedLanguages, userAccountId)
   }

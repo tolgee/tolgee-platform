@@ -72,6 +72,19 @@ class OAuth2ConsentConformanceTest : AbstractOAuth2ConformanceTest() {
   }
 
   @Test
+  fun `consent approving only organization scopes for a single project grants nothing and is refused`() {
+    val scopes = listOf("organization-glossaries.manage", "organization-projects.create")
+    val pending = driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = scopes.joinToString(" "))
+    driver
+      .consentRedirect(
+        pending,
+        approvedScopes = scopes,
+        projectId = testData.project.id,
+      ).assert
+      .contains("error=invalid_scope")
+  }
+
+  @Test
   fun `consent cannot approve a scope the server dropped as unknown`() {
     val pending =
       driver.startPendingConsent(jwt(), CLIENT_ID, REDIRECT, scope = "translations.view not.a.tolgee.scope")

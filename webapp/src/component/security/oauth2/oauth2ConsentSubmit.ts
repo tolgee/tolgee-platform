@@ -1,4 +1,8 @@
-import { ProjectChoice, chosenProjectId } from './consentProjectChoice';
+import {
+  OrganizationChoice,
+  ProjectChoice,
+  chosenProjectId,
+} from 'tg.component/security/oauth2/consentProjectChoice';
 
 // The client's authorize query travels on this route's own URL; the backend re-reads every parameter from it.
 export const authorizeRequestFromSearch = (search: string) => {
@@ -21,11 +25,16 @@ export const consentRequest = (params: {
   state: string;
   approvedScopes: string[];
   projectChoice: ProjectChoice;
+  organizationChoice?: OrganizationChoice;
 }) => ({
   state: params.state,
   scopes: params.approvedScopes,
   projectScope: projectScopeOf(params.projectChoice),
   projectId: chosenProjectId(params.projectChoice),
+  organizationId:
+    params.organizationChoice?.kind === 'one'
+      ? params.organizationChoice.organization.id
+      : undefined,
 });
 
 const projectScopeOf = (

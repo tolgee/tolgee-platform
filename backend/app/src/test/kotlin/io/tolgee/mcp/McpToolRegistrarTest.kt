@@ -37,14 +37,14 @@ class McpToolRegistrarTest {
   fun `the full server gets every tool`() {
     val names = registeredToolNames(oauthOnly = false)
 
-    assertThat(names).isEqualTo(setOf("any_token", "pat_only", "pat_only_opted_in", "org_scope"))
+    assertThat(names).isEqualTo(setOf("any_token", "pat_only", "pat_only_opted_in", "org_scope", "oauth_org_scope"))
   }
 
   @Test
   fun `the OAuth server gets only tools an OAuth token can run`() {
     val names = registeredToolNames(oauthOnly = true)
 
-    assertThat(names).isEqualTo(setOf("any_token", "pat_only_opted_in"))
+    assertThat(names).isEqualTo(setOf("any_token", "pat_only_opted_in", "oauth_org_scope"))
   }
 
   @Test
@@ -140,6 +140,7 @@ class McpToolRegistrarTest {
     registrar.addTestTool("pat_only", spec(AuthTokenType.ONLY_PAT))
     registrar.addTestTool("pat_only_opted_in", spec(AuthTokenType.ONLY_PAT).copy(allowsOAuthToken = true))
     registrar.addTestTool("org_scope", spec(AuthTokenType.ANY, arrayOf(Scope.ORGANIZATION_MEMBERS_MANAGE)))
+    registrar.addTestTool("oauth_org_scope", spec(AuthTokenType.ANY, arrayOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE)))
 
     return servers
       .last()

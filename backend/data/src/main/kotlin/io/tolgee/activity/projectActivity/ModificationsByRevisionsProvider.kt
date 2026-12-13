@@ -13,7 +13,7 @@ import org.springframework.data.domain.Pageable
 
 class ModificationsByRevisionsProvider(
   private val applicationContext: ApplicationContext,
-  private val projectId: Long,
+  private val projectId: Long?,
   private val revisionIds: List<Long>,
   private val pageable: Pageable,
   private val filterEntityClass: List<String>?,

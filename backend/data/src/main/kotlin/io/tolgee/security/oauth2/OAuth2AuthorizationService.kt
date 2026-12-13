@@ -169,6 +169,7 @@ class OAuth2AuthorizationService(
     userId: Long,
     approvedScopes: List<String>,
     projectIds: Collection<Long>?,
+    organizationId: Long?,
   ): ResolvedConsent {
     val grant = lockOwnPendingGrant(consentState, userId)
     val redirectUri = grant.redirectUri
@@ -180,8 +181,21 @@ class OAuth2AuthorizationService(
       val error = OAuth2Error(OAuth2Error.INVALID_SCOPE, "approved scope was not requested")
       return ResolvedConsent.Refused(error, redirectUri, clientState)
     }
-    val granted = requested.filter { it in approvedScopes }
-    return ResolvedConsent.Granted(bindConsentAndMintCode(grant, granted, projectIds), redirectUri, clientState)
+    val organizationScopesUnusable = projectIds != null
+    val granted =
+      requested.filter {
+        it in approvedScopes && !(organizationScopesUnusable && OAuth2Scopes.find(it) in OAuth2Scopes.ORGANIZATION)
+      }
+    if (granted.isEmpty()) {
+      repository.delete(grant)
+      val error = OAuth2Error(OAuth2Error.INVALID_SCOPE, "no approved scope can be granted for the chosen projects")
+      return ResolvedConsent.Refused(error, redirectUri, clientState)
+    }
+    return ResolvedConsent.Granted(
+      bindConsentAndMintCode(grant, granted, projectIds, organizationId),
+      redirectUri,
+      clientState,
+    )
   }
 
   @Transactional
@@ -415,11 +429,13 @@ class OAuth2AuthorizationService(
     grant: OAuth2Grant,
     granted: List<String>,
     projectIds: Collection<Long>?,
+    organizationId: Long?,
   ): String {
     val code = keyGenerator.generate()
     grant.maxGrantedScopeValues = granted
     grant.issuedTokenScopeValues = granted
     grant.bindProjects(projectIds)
+    grant.organizationId = organizationId
     grant.consentState = null
     grant.consentExpiresAt = null
     grant.codeHash = keyGenerator.hash(code)

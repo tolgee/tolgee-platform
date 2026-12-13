@@ -1,8 +1,8 @@
 package io.tolgee.ee.api.v2.hateoas.assemblers.glossary
 
+import io.tolgee.dtos.glossary.Position
 import io.tolgee.ee.api.v2.controllers.glossary.GlossaryTermHighlightsController
 import io.tolgee.ee.api.v2.hateoas.model.glossary.PositionModel
-import io.tolgee.ee.data.glossary.Position
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport
 import org.springframework.stereotype.Component
 
