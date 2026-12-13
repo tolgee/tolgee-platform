@@ -5,7 +5,7 @@ import io.tolgee.activity.ActivityService
 import io.tolgee.activity.SystemActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.component.CurrentDateProvider
-import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.component.FrontendUrlProvider
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitPullRequestDecision
@@ -36,7 +36,7 @@ class GitPullRequestTracker(
   private val schedulingService: GitPushSchedulingService,
   private val currentDateProvider: CurrentDateProvider,
   private val activityService: ActivityService,
-  private val tolgeeProperties: TolgeeProperties,
+  private val frontendUrlProvider: FrontendUrlProvider,
 ) : Logging {
   /**
    * The caller holds the branch's push lock. A failure is not stored on the branch: a push finds
@@ -259,7 +259,7 @@ class GitPullRequestTracker(
   fun announcePause(paused: PausedPullRequest) {
     try {
       gitProvider.commentOnPullRequest(paused.repo, paused.number, pauseComment(paused))
-    } catch (e: GitProviderException) {
+    } catch (e: Exception) {
       logger.warn("Could not comment on the paused pull request ${paused.number} of project ${paused.projectId}", e)
     }
   }
@@ -268,7 +268,7 @@ class GitPullRequestTracker(
     val isGitLab = paused.repo.provider == GitProvider.GITLAB
     val request = "merge request".takeIf { isGitLab } ?: "pull request"
     val gitTab =
-      tolgeeProperties.frontEndUrl
+      frontendUrlProvider.stableUrl
         ?.trimEnd('/')
         ?.let { "[the Git tab of the project in Tolgee]($it/projects/${paused.projectId}/developer/git)" }
         ?: "the Git tab of the project in Tolgee"
