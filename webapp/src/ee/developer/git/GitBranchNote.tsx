@@ -275,7 +275,11 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     return (
       <StyledNote>
         <PullRequestLink branch={branch} />
-        <T keyName="git_status_paused_note" defaultValue="Someone committed." />
+        <T
+          keyName="git_status_paused_note"
+          defaultValue="Someone committed to this {provider, select, GITLAB {MR} other {PR}}."
+          params={{ provider }}
+        />
       </StyledNote>
     );
   }
