@@ -23,7 +23,6 @@ import io.tolgee.security.ratelimit.RateLimitInterceptor
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
-import io.tolgee.service.project.ProjectService
 import org.springframework.stereotype.Component
 import java.time.Duration
 
@@ -38,7 +37,6 @@ class McpRequestContext(
   private val projectContextService: ProjectContextService,
   private val emailValidationInterceptor: EmailValidationInterceptor,
   private val ssoAuthenticationInterceptor: SsoAuthenticationInterceptor,
-  private val projectService: ProjectService,
   private val organizationService: OrganizationService,
 ) {
   fun <T> executeAs(
@@ -199,7 +197,7 @@ class McpRequestContext(
     val credential = authenticationFacade.scopedCredential ?: return false
     if (orgId == null || !credential.scopes.containsAll(requiredScopes)) return false
     if (requiredScopes.isEmpty() && credential.scopes.none { it in spec.oauthAnyOfOrgScopes }) return false
-    return credential.coversOrganization(orgId) { projectService.findDto(it)?.organizationOwnerId }
+    return credential.coversOrganization(orgId)
   }
 
   /** Mirrors [FeatureAuthorizationInterceptor.preHandleInternal], reuses [OrganizationFeatureGuard] */

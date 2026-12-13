@@ -2,7 +2,6 @@ package io.tolgee.mcp.tools.spec
 
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.OrganizationDto
-import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.mcp.ToolEndpointSpec
@@ -69,23 +68,12 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
-  fun `an OAuth token bound to a project of another organization is refused`() {
+  fun `a project-bound OAuth token does not cover the organization of its project`() {
     organizationInHolder()
     userScopes(OrganizationRoleType.OWNER)
     oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = setOf(PROJECT_ID))
-    projectOwnedBy(ORGANIZATION_ID + 1)
 
     assertOAuthRefused(glossarySpec)
-  }
-
-  @Test
-  fun `an OAuth token bound to a project of this organization passes`() {
-    organizationInHolder()
-    userScopes(OrganizationRoleType.OWNER)
-    oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = setOf(PROJECT_ID))
-    projectOwnedBy(ORGANIZATION_ID)
-
-    sut.executeAs(glossarySpec) {}
   }
 
   @Test
@@ -115,7 +103,6 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
       projectIds = setOf(PROJECT_ID),
       organizationId = ORGANIZATION_ID + 1,
     )
-    projectOwnedBy(ORGANIZATION_ID)
 
     assertOAuthRefused(glossarySpec)
   }
@@ -190,12 +177,6 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
     whenever(
       authenticationFacade.scopedCredential,
     ).thenReturn(OAuth2TokenCredentials(scopes, projectIds, organizationId))
-  }
-
-  private fun projectOwnedBy(organizationId: Long) {
-    val projectDto = mock<ProjectDto>()
-    whenever(projectDto.organizationOwnerId).thenReturn(organizationId)
-    whenever(projectService.findDto(PROJECT_ID)).thenReturn(projectDto)
   }
 
   private fun assertOAuthRefused(spec: ToolEndpointSpec) {

@@ -37,8 +37,5 @@ interface ScopedCredential {
 
   fun coversProject(project: ProjectDto): Boolean
 
-  fun coversOrganization(
-    organizationId: Long,
-    projectOrganizationId: (projectId: Long) -> Long?,
-  ): Boolean
+  fun coversOrganization(organizationId: Long): Boolean
 }

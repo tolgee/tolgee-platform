@@ -239,8 +239,8 @@ organization scope is unknown to OAuth and dropped like a misspelled one.
   (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
   checks or lists projects, including "all projects", over REST and MCP alike. Organization tools work only in the
   stored organization; with none stored, a grant for all projects covers every organization
-  (`ScopedCredential.coversOrganization`). A grant bound to projects gets no organization scope at consent, so it
-  reaches no organization tool.
+  (`ScopedCredential.coversOrganization`), and a grant bound to projects covers none. Consent gives such a grant no
+  organization scope either.
   User-level listings such as `/v2/user-tasks` and `/v2/notification` are filtered by neither the project set nor
   the organization binding: a bound token still lists its user's tasks and notifications from every project and
   organization (see "Account-level endpoints" below).

@@ -37,12 +37,8 @@ data class OAuth2TokenCredentials(
       (organizationId == null || project.organizationOwnerId == organizationId)
   }
 
-  override fun coversOrganization(
-    organizationId: Long,
-    projectOrganizationId: (projectId: Long) -> Long?,
-  ): Boolean {
+  override fun coversOrganization(organizationId: Long): Boolean {
     this.organizationId?.let { return it == organizationId }
-    val projectIds = projectIds ?: return true
-    return projectIds.any { projectOrganizationId(it) == organizationId }
+    return projectIds == null
   }
 }

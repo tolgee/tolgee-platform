@@ -3,7 +3,6 @@ package io.tolgee.mcp.tools.spec
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.OrganizationDto
-import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
@@ -94,12 +93,9 @@ class OrganizationRouteTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
-  fun `an OAuth token bound to a project of another organization is refused on a route requiring no scopes`() {
+  fun `a project-bound OAuth token is refused on a route requiring no scopes`() {
     visibleOrganization(OrganizationRoleType.MEMBER)
     oauthToken(setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE), projectIds = setOf(PROJECT_ID))
-    val projectDto = mock<ProjectDto>()
-    whenever(projectDto.organizationOwnerId).thenReturn(ORGANIZATION_ID + 1)
-    whenever(projectService.findDto(PROJECT_ID)).thenReturn(projectDto)
 
     assertOAuthRefused(readSpec)
   }

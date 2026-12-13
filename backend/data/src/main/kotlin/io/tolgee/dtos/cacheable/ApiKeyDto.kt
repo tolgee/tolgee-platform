@@ -46,10 +46,7 @@ data class ApiKeyDto(
 
   override fun coversProject(project: ProjectDto): Boolean = projectId == project.id
 
-  override fun coversOrganization(
-    organizationId: Long,
-    projectOrganizationId: (projectId: Long) -> Long?,
-  ): Boolean = false
+  override fun coversOrganization(organizationId: Long): Boolean = false
 
   companion object {
     fun fromEntity(apiKey: ApiKey): ApiKeyDto {
