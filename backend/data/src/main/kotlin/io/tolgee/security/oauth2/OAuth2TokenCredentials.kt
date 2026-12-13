@@ -37,8 +37,6 @@ data class OAuth2TokenCredentials(
       (organizationId == null || project.organizationOwnerId == organizationId)
   }
 
-  override fun coversOrganization(organizationId: Long): Boolean {
-    this.organizationId?.let { return it == organizationId }
-    return projectIds == null
-  }
+  override fun coversOrganization(organizationId: Long): Boolean =
+    projectIds == null && (this.organizationId == null || this.organizationId == organizationId)
 }

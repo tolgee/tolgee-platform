@@ -30,7 +30,10 @@ interface ScopedCredential {
   /** Null when the credential is not narrowed to exactly one project — all of them, none, or several. */
   val singleProjectId: Long?
 
-  /** The only organization this credential can reach. Null means every organization the user can reach. */
+  /**
+   * Narrows the projects this credential reaches to one organization; null narrows nothing. Which organizations the
+   * credential reaches itself is decided by [coversOrganization].
+   */
   val organizationId: Long?
 
   val projectMismatchMessage: Message

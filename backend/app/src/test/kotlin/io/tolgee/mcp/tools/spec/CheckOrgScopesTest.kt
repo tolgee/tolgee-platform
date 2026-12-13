@@ -77,6 +77,19 @@ class CheckOrgScopesTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
+  fun `a project-bound OAuth token does not cover the organization stored on its grant`() {
+    organizationInHolder()
+    userScopes(OrganizationRoleType.OWNER)
+    oauthToken(
+      setOf(Scope.ORGANIZATION_GLOSSARIES_MANAGE),
+      projectIds = setOf(PROJECT_ID),
+      organizationId = ORGANIZATION_ID,
+    )
+
+    assertOAuthRefused(glossarySpec)
+  }
+
+  @Test
   fun `an OAuth token bound to this organization passes`() {
     organizationInHolder()
     userScopes(OrganizationRoleType.OWNER)
