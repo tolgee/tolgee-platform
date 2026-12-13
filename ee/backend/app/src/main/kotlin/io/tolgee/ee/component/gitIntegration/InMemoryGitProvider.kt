@@ -43,6 +43,9 @@ class InMemoryGitProvider(
   /** What keeps a pull request from being merged, by its number. One that is not here can be merged. */
   val mergeBlockers = mutableMapOf<Int, GitMergeBlocker>()
 
+  /** The provider calls a pull request mergeable and refuses the merge all the same. */
+  var refusesMerges = false
+
   /** Commits made through [commitFiles], which is what Tolgee uses; seeding does not count. */
   val pushedCommits = mutableListOf<Commit>()
   var failNextCall: Throwable? = null
@@ -76,6 +79,7 @@ class InMemoryGitProvider(
     commits.clear()
     pullRequests.clear()
     mergeBlockers.clear()
+    refusesMerges = false
     pushedCommits.clear()
     branches.clear()
     protectedBranches.clear()
@@ -174,18 +178,22 @@ class InMemoryGitProvider(
     return commit
   }
 
-  /** What "Update branch" does: a merge commit of the pull request's branch and its target. */
+  /**
+   * What "Update branch" does: a merge commit of the pull request's branch and its target. With
+   * [extraFiles] it is a merge commit a person made by hand, with changes of their own in it.
+   */
   @Synchronized
   fun updateBranch(
     repository: String,
     number: Int,
+    extraFiles: Map<String, String> = emptyMap(),
   ): Commit {
     val pullRequest = pullRequest(number)
     val head = tip(repository, pullRequest.head)!!
     val target = tip(repository, pullRequest.base)!!
     val before = head.parent?.let { commits.getValue(it).files }.orEmpty()
     val ownChanges = head.files.filter { (path, content) -> before[path] != content }
-    val commit = newCommit(head.sha, target.files + ownChanges, "Merge branch", target.sha)
+    val commit = newCommit(head.sha, target.files + ownChanges + extraFiles, "Merge branch", target.sha)
     branches[key(repository, pullRequest.head)] = commit.sha
     return commit
   }
@@ -351,7 +359,7 @@ class InMemoryGitProvider(
   ) {
     failIfAsked(repo)
     val head = branches[key(repo.fullName, pullRequest(number).head)]
-    if (mergeBlockers[number] != null || head != headSha) {
+    if (refusesMerges || mergeBlockers[number] != null || head != headSha) {
       throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "Not mergeable")
     }
     merge(repo.fullName, number)
