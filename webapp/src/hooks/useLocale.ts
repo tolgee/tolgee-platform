@@ -66,18 +66,18 @@ export const dateLocale = (uiLanguage: string | undefined) => {
         return tag;
       }
     } catch {
-      // not a valid language tag, try the next one
+      continue;
     }
   }
   return uiLanguage;
 };
 
 export const useDateFormatter = () => {
-  const language = useCurrentLanguage();
+  const locale = dateLocale(useCurrentLanguage());
   return (
     date: number | Date | undefined,
     options?: Intl.DateTimeFormatOptions
-  ) => new Intl.DateTimeFormat(dateLocale(language), options).format(date);
+  ) => new Intl.DateTimeFormat(locale, options).format(date);
 };
 
 export const useNumberFormatter = () => {

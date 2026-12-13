@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dateLocale, formatMoney, moneyFractionDigits } from './useLocale';
+import {
+  dateLocale,
+  formatMoney,
+  moneyFractionDigits,
+  useDateFormatter,
+} from './useLocale';
+
+vi.mock('@tginternal/library/hooks/useCurrentLanguage', () => ({
+  useCurrentLanguage: () => 'en',
+}));
 
 describe('money currency', () => {
   it('formats in the currency it is given', () => {
@@ -74,10 +83,15 @@ describe('dateLocale', () => {
     expect(dateLocale(ui)).toEqual(expected);
   });
 
-  it('formats day first for an English UI in a en-GB browser', () => {
+  it('formats day first and 24-hour time for an English UI in a en-GB browser', () => {
     withBrowser(['en-GB']);
+    const formatDate = useDateFormatter();
+    expect(formatDate(new Date(2026, 0, 31))).toEqual('31/01/2026');
     expect(
-      new Intl.DateTimeFormat(dateLocale('en')).format(new Date(2026, 0, 31))
-    ).toEqual('31/01/2026');
+      formatDate(new Date(2026, 0, 31, 15, 5), {
+        hour: 'numeric',
+        minute: 'numeric',
+      })
+    ).toEqual('15:05');
   });
 });

@@ -63,9 +63,7 @@ export const DailyActivityChart: React.FC<React.PropsWithChildren<Props>> = ({
 
   const { t } = useTranslate();
 
-  const dateFormatter = (timestamp) => {
-    return formatDate(new Date(timestamp));
-  };
+  const dateFormatter = (timestamp: number) => formatDate(timestamp);
 
   const dailyActivityData = useMemo(() => {
     if (dailyActivity) {
