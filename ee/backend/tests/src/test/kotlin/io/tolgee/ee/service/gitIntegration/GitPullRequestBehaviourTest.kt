@@ -391,6 +391,75 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a pull request that becomes paused gets one comment that says how to resume`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+
+    check()
+    check()
+    changeEnglish("Hello again")
+    push()
+
+    val comment =
+      provider.pullRequests
+        .single()
+        .comments
+        .single()
+    comment.assert.contains("Resume updates")
+    comment.assert.contains("https://dummy-url.com/projects/${testData.project.id}/developer/git")
+  }
+
+  @Test
+  fun `a push that finds a person's commit comments on the pull request`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("i18n/en.json" to "{\"hello\":\"By hand\"}"))
+    changeEnglish("Hello again")
+
+    push()
+    push()
+
+    provider.pullRequests
+      .single()
+      .comments.assert
+      .hasSize(1)
+  }
+
+  @Test
+  fun `a pull request paused again after a resume gets a new comment`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+    check()
+    push(GitPushConfirmation.REPLACE_COMMITS)
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine again"))
+
+    check()
+
+    provider.pullRequests
+      .single()
+      .comments.assert
+      .hasSize(2)
+  }
+
+  @Test
+  fun `a comment that fails does not keep the pull request from being paused`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+    provider.failComment = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "no")
+
+    check()
+
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    provider.pullRequests
+      .single()
+      .comments.assert
+      .isEmpty()
+  }
+
+  @Test
   fun `a check notices that the approval is gone and plans the waiting changes`() {
     saveTestData { setSchedule(GitPushSchedule.QUIET) }
     val first = push()

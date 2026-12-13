@@ -61,6 +61,12 @@ class GitProviderRouter(
     headSha: String,
   ) = of(repo).mergePullRequest(repo, number, headSha)
 
+  override fun commentOnPullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    body: String,
+  ) = of(repo).commentOnPullRequest(repo, number, body)
+
   override fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,

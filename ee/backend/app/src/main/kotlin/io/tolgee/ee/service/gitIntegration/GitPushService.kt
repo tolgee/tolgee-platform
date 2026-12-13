@@ -459,6 +459,7 @@ class GitPushService(
     job: PushJob,
     outcome: Outcome,
   ) {
+    var paused: GitPullRequestTracker.PausedPullRequest? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val now = currentDateProvider.date
@@ -480,12 +481,14 @@ class GitPushService(
         is Outcome.AlreadyCurrent -> {
           val decision = outcome.open.decision
           storeSuccess(mapping, job, outcome.open.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
-          mapping.storeOpenPullRequest(
-            decision.state,
-            decision.pushedCommitSha,
-            outcome.checkedTargetSha,
-            tracker.nextCheckAt(),
-          )
+          val becamePaused =
+            mapping.storeOpenPullRequest(
+              decision.state,
+              decision.pushedCommitSha,
+              outcome.checkedTargetSha,
+              tracker.nextCheckAt(),
+            )
+          if (becamePaused) paused = tracker.pausedOf(mapping)
         }
 
         Outcome.NothingToPush -> {
@@ -498,7 +501,7 @@ class GitPushService(
         }
 
         is Outcome.Held -> {
-          storeHeld(mapping, outcome.open)
+          if (storeHeld(mapping, outcome.open)) paused = tracker.pausedOf(mapping)
         }
 
         Outcome.LeftClosed -> {
@@ -507,6 +510,7 @@ class GitPushService(
       }
       branchMappingRepository.save(mapping)
     }
+    paused?.let { tracker.announcePause(it) }
   }
 
   private fun storeSuccess(
@@ -549,22 +553,25 @@ class GitPushService(
     )
   }
 
+  /** Returns true when the pull request became paused. */
   private fun storeHeld(
     mapping: GitBranchMapping,
     held: OpenPullRequest,
-  ) {
+  ): Boolean {
     mapping.pullRequestNumber = held.pullRequest.number
     mapping.pullRequestUrl = held.pullRequest.url
     val decision = held.decision
-    mapping.storeOpenPullRequest(
-      decision.state,
-      decision.pushedCommitSha,
-      decision.checkedTargetSha,
-      tracker.nextCheckAt(),
-    )
+    val becamePaused =
+      mapping.storeOpenPullRequest(
+        decision.state,
+        decision.pushedCommitSha,
+        decision.checkedTargetSha,
+        tracker.nextCheckAt(),
+      )
     // Left due, the checker would come back every minute and be held again.
     mapping.nextPushAt = null
     mapping.clearFailure()
+    return becamePaused
   }
 
   private fun storeFailure(

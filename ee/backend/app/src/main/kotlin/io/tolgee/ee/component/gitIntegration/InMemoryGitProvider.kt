@@ -35,6 +35,7 @@ class InMemoryGitProvider(
     var merged: Boolean = false,
     var approved: Boolean = false,
     var closedAt: Date? = null,
+    val comments: MutableList<String> = mutableListOf(),
   )
 
   val commits = linkedMapOf<String, Commit>()
@@ -63,6 +64,7 @@ class InMemoryGitProvider(
   var failOpenPullRequest: Throwable? = null
   var failUpdatePullRequestBody: Throwable? = null
   var failAfterSetBranch: Throwable? = null
+  var failComment: Throwable? = null
 
   /** File lists come back cut, the way GitHub cuts the list of a very large repository. */
   var cutFileLists = false
@@ -91,6 +93,7 @@ class InMemoryGitProvider(
     failOpenPullRequest = null
     failUpdatePullRequestBody = null
     failAfterSetBranch = null
+    failComment = null
     cutFileLists = false
   }
 
@@ -363,6 +366,17 @@ class InMemoryGitProvider(
       throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "Not mergeable")
     }
     merge(repo.fullName, number)
+  }
+
+  @Synchronized
+  override fun commentOnPullRequest(
+    repo: GitRepositoryRef,
+    number: Int,
+    body: String,
+  ) {
+    failIfAsked(repo)
+    failComment?.let { throw it }
+    pullRequest(number).comments.add(body)
   }
 
   @Synchronized
