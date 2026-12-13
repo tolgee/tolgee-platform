@@ -20,27 +20,31 @@ export const AiPromptsEmptyState = () => {
   const project = useProject();
   const { satisfiesPermission } = useProjectPermissions();
   const { t } = useTranslate();
+  const canEdit = satisfiesPermission('prompts.edit');
+
   return (
     <EmptyState>
       <Box display="grid" justifyItems="center" gap={2} textAlign="center">
         <Typography variant="h4">{t('ai_prompts_empty_message')}</Typography>
-        <Typography color={theme.palette.text.secondary}>
-          <T
-            keyName="ai_prompts_empty_description"
-            params={{
-              link: (
-                <MuiLink
-                  href={`${DOCS_ROOT}/platform/projects_and_organizations/ai-settings`}
-                  target="_blank"
-                />
-              ),
-            }}
-          />
-        </Typography>
+        {canEdit && (
+          <Typography color={theme.palette.text.secondary}>
+            <T
+              keyName="ai_prompts_empty_description"
+              params={{
+                link: (
+                  <MuiLink
+                    href={`${DOCS_ROOT}/platform/projects_and_organizations/ai-settings`}
+                    target="_blank"
+                  />
+                ),
+              }}
+            />
+          </Typography>
+        )}
         <Box color={theme.palette.tokens.state.untranslated} mb={2}>
           <PromptImage />
         </Box>
-        {satisfiesPermission('prompts.edit') && (
+        {canEdit && (
           <Button
             component={Link}
             to={getAiPlaygroundUrl(project.id)}

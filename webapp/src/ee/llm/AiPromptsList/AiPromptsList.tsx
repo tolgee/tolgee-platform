@@ -2,6 +2,7 @@ import { Box, Button, ListProps, PaperProps } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
 
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
 import { useProject } from 'tg.hooks/useProject';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -16,6 +17,7 @@ export const AiPromptsList = () => {
   const { t } = useTranslate();
   const project = useProject();
   const { satisfiesPermission } = useProjectPermissions();
+  const canEdit = satisfiesPermission('prompts.edit');
   const [page, setPage] = useState(0);
   const promptsLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/prompts',
@@ -31,25 +33,34 @@ export const AiPromptsList = () => {
 
   return (
     <Box display="grid" marginTop="32px" gap="20px">
-      {promptsLoadable.data?._embedded?.prompts?.length &&
-        satisfiesPermission('prompts.edit') && (
-          <Box display="flex" justifyContent="end">
-            <Button
-              color="primary"
-              variant="contained"
-              component={Link}
-              to={getAiPlaygroundUrl(project.id)}
-              startIcon={<Plus width={19} height={19} />}
-              data-cy="ai-prompts-add-prompt"
-            >
-              {t('ai_prompts_add')}
-            </Button>
-          </Box>
-        )}
+      {promptsLoadable.data?._embedded?.prompts?.length && canEdit && (
+        <Box display="flex" justifyContent="end">
+          <Button
+            color="primary"
+            variant="contained"
+            component={Link}
+            to={getAiPlaygroundUrl(project.id)}
+            startIcon={<Plus width={19} height={19} />}
+            data-cy="ai-prompts-add-prompt"
+          >
+            {t('ai_prompts_add')}
+          </Button>
+        </Box>
+      )}
       <PaginatedHateoasList
         onPageChange={setPage}
         loadable={promptsLoadable}
-        emptyPlaceholder={<AiPromptsEmptyState />}
+        emptyPlaceholder={
+          <>
+            {!canEdit && (
+              <EmptyListPermissionBanner
+                organizationId={project.organizationOwner?.id}
+                managedBy="project"
+              />
+            )}
+            <AiPromptsEmptyState />
+          </>
+        }
         listComponentProps={
           {
             sx: {

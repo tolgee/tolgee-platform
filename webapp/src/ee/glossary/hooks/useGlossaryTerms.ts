@@ -84,6 +84,7 @@ export const useGlossaryTerms = ({ search, languageTags }: Props) => {
     terms,
     total,
     loading: loadable.isLoading,
+    fetching: loadable.isFetching,
     onFetchNextPageHint,
     getAllTermsIds,
   };
