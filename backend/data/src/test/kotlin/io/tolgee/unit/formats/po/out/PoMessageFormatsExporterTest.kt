@@ -16,47 +16,13 @@ class PoMessageFormatsExporterTest {
   @Test
   fun php() {
     val exporter = getExporter(ExportMessageFormat.PHP_SPRINTF)
-    val data = getExported(exporter)
-    data.assertFile(
-      "cs.po",
-      """
-    |msgid ""
-    |msgstr ""
-    |"Language: cs\n"
-    |"MIME-Version: 1.0\n"
-    |"Content-Type: text/plain; charset=UTF-8\n"
-    |"Content-Transfer-Encoding: 8bit\n"
-    |"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2)\n"
-    |"X-Generator: Tolgee\n"
-    |
-    |msgid "key3"
-    |msgstr "%3${'$'}d %2${'$'}s %1${'$'}s"
-    |
-      """.trimMargin(),
-    )
+    getExported(exporter).assertFile("cs.po", poFile("%3${'$'}d %2${'$'}s %1${'$'}s"))
   }
 
   @Test
   fun python() {
     val exporter = getExporter(ExportMessageFormat.PYTHON_PERCENT)
-    val data = getExported(exporter)
-    data.assertFile(
-      "cs.po",
-      """
-    |msgid ""
-    |msgstr ""
-    |"Language: cs\n"
-    |"MIME-Version: 1.0\n"
-    |"Content-Type: text/plain; charset=UTF-8\n"
-    |"Content-Transfer-Encoding: 8bit\n"
-    |"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2)\n"
-    |"X-Generator: Tolgee\n"
-    |
-    |msgid "key3"
-    |msgstr "%(2)d %(1)s %(0)s"
-    |
-      """.trimMargin(),
-    )
+    getExported(exporter).assertFile("cs.po", poFile("%(2)d %(1)s %(0)s"))
   }
 
   @Test
@@ -69,47 +35,13 @@ class PoMessageFormatsExporterTest {
   @Test
   fun pythonBrace() {
     val exporter = getExporter(ExportMessageFormat.PYTHON_BRACE)
-    val data = getExported(exporter)
-    data.assertFile(
-      "cs.po",
-      """
-    |msgid ""
-    |msgstr ""
-    |"Language: cs\n"
-    |"MIME-Version: 1.0\n"
-    |"Content-Type: text/plain; charset=UTF-8\n"
-    |"Content-Transfer-Encoding: 8bit\n"
-    |"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2)\n"
-    |"X-Generator: Tolgee\n"
-    |
-    |msgid "key3"
-    |msgstr "{2:d} {1} {0}"
-    |
-      """.trimMargin(),
-    )
+    getExported(exporter).assertFile("cs.po", poFile("{2:d} {1} {0}"))
   }
 
   @Test
   fun c() {
     val exporter = getExporter(ExportMessageFormat.C_SPRINTF)
-    val data = getExported(exporter)
-    data.assertFile(
-      "cs.po",
-      """
-    |msgid ""
-    |msgstr ""
-    |"Language: cs\n"
-    |"MIME-Version: 1.0\n"
-    |"Content-Type: text/plain; charset=UTF-8\n"
-    |"Content-Transfer-Encoding: 8bit\n"
-    |"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n >= 2 && n <= 4) ? 1 : 2)\n"
-    |"X-Generator: Tolgee\n"
-    |
-    |msgid "key3"
-    |msgstr "%3${'$'}d %2${'$'}s %1${'$'}s"
-    |
-      """.trimMargin(),
-    )
+    getExported(exporter).assertFile("cs.po", poFile("%3${'$'}d %2${'$'}s %1${'$'}s"))
   }
 
   private fun poFile(msgstr: String) =
