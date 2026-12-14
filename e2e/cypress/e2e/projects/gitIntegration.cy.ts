@@ -385,7 +385,7 @@ describe('Git integration, pull request states', () => {
       .generateStandard()
       .then((response) => {
         login('test_username');
-        view.visit(response.body.projects[0].id);
+        view.stubBranchCheck().visit(response.body.projects[0].id);
       });
   });
 
@@ -402,6 +402,28 @@ describe('Git integration, pull request states', () => {
     view.repositoryCard('tolgee/repo-1').shouldHaveStatus('approved');
     view.repositoryCard('tolgee/repo-2').shouldHaveStatus('paused');
     view.repositoryCard('tolgee/repo-3').shouldHaveStatus('closed');
+    view.repositoryCard('tolgee/repo-4').shouldHaveStatus('changed-in-git');
+  });
+
+  it('refreshes an up-to-date branch in place of a push', () => {
+    const card = view.repositoryCard('tolgee/app');
+    card.shouldHaveStatus('up-to-date').shouldNotOfferPush();
+    view.shouldHaveCheckedBranches(1);
+
+    card.clickRefresh();
+    view.shouldHaveCheckedBranches(2);
+  });
+
+  it('replaces what was changed in Git only after a confirmation', () => {
+    const card = view.repositoryCard('tolgee/repo-4').stubPush('PAUSED');
+
+    card.clickPush();
+    gcy('global-confirmation-cancel').click();
+    card.shouldHaveStatus('changed-in-git').shouldNotHavePushed();
+
+    card.clickPush();
+    confirmStandard();
+    card.shouldHavePushedConfirming('REPLACE_COMMITS');
   });
 
   it('updates an approved pull request only after a confirmation', () => {

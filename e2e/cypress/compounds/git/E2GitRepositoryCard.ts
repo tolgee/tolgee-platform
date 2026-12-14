@@ -150,6 +150,11 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  clickRefresh() {
+    this.root.findDcy('git-refresh-button').click();
+    return this;
+  }
+
   /**
    * Answers the push in the browser. The fake provider of the E2E backend does not know the pull
    * requests of the test data, so a real push of an approved or paused branch would fail.

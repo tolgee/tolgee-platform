@@ -15,19 +15,13 @@ import { useUrlSearch } from 'tg.hooks/useUrlSearch';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { isOpenState } from 'tg.ee.module/developer/git/gitBranchState';
+import { isChecked } from 'tg.ee.module/developer/git/gitBranchState';
 
 import { GitConnectDialog } from './GitConnectDialog';
 import { GIT_CONNECT_OPEN_PARAM } from './GitHubCallbackHandler';
 import { GitRepositoryCard } from './GitRepositoryCard';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
-
-function hasOpenPullRequest(connection: ConnectionModel) {
-  return connection.branches.some((branch) =>
-    isOpenState(branch.pullRequestState)
-  );
-}
 
 export const GitList = () => {
   const project = useProject();
@@ -53,8 +47,8 @@ export const GitList = () => {
   const canPush = satisfiesPermission('git.push');
   const canConnect = canManage && isEnabled;
 
-  const checkPullRequests = useApiMutation({
-    url: '/v2/projects/{projectId}/git-repositories/pull-requests/check',
+  const checkBranches = useApiMutation({
+    url: '/v2/projects/{projectId}/git-repositories/check',
     method: 'post',
     invalidatePrefix: '/v2/projects/{projectId}/git-repositories',
     fetchOptions: { disableErrorNotification: true },
@@ -72,7 +66,7 @@ export const GitList = () => {
       onSuccess: (data) => {
         if (loaded) return;
         setLoadedProjectId(project.id);
-        askAboutPullRequests(data._embedded?.gitRepositoryConnections);
+        askAboutBranches(data._embedded?.gitRepositoryConnections);
       },
     },
     // Only the first load may report a failure. A failed background refresh keeps the list as it
@@ -86,17 +80,24 @@ export const GitList = () => {
   /**
    * A merge, an approval, a commit or a close made on the provider shows right away, without
    * waiting for the regular check: when the tab is opened and when the user comes back to it.
+   * The same goes for a change of the translation files in Git, which nothing else looks for.
    */
-  function askAboutPullRequests(connections: ConnectionModel[] | undefined) {
-    if (!connections?.some(hasOpenPullRequest)) return;
-    if (!isEnabled || checkPullRequests.isLoading) return;
-    checkPullRequests.mutate({ path: { projectId: project.id } });
+  function askAboutBranches(
+    connections: ConnectionModel[] | undefined,
+    thorough = false
+  ) {
+    if (!connections?.some((c) => c.branches.some(isChecked))) return;
+    if (!isEnabled || checkBranches.isLoading) return;
+    checkBranches.mutate({
+      path: { projectId: project.id },
+      query: { thorough },
+    });
   }
 
   useEffect(() =>
     focusManager.subscribe(() => {
       if (!focusManager.isFocused() || isMuiDialogOpen()) return;
-      askAboutPullRequests(
+      askAboutBranches(
         connectionsLoadable.data?._embedded?.gitRepositoryConnections
       );
     })
@@ -165,9 +166,8 @@ export const GitList = () => {
             canPush={canPush && isEnabled}
             canManage={canManage}
             canEdit={canConnect}
-            checking={
-              checkPullRequests.isLoading && hasOpenPullRequest(connection)
-            }
+            checking={checkBranches.isLoading}
+            onRefresh={() => askAboutBranches(connections, true)}
           />
         ))}
       </Box>

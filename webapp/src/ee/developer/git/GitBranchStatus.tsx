@@ -25,6 +25,7 @@ const ICONS: Record<StatusKind, [typeof Clock, string | undefined]> = {
   failing: [AlertCircle, undefined],
   never: [Clock, 'text.secondary'],
   paused: [PauseCircle, 'text.secondary'],
+  'changed-in-git': [PauseCircle, 'text.secondary'],
   approved: [CheckVerified01, 'success.main'],
   closed: [SlashCircle01, 'text.secondary'],
   'waiting-pull-request': [GitPullRequest, 'info.main'],
@@ -42,24 +43,37 @@ export const GitBranchStatus = ({
   status: StatusKind;
   repository: string;
   changes: number;
-  /** The provider is being asked about the pull request, so the stored status may be out of date. */
+  /** The provider is being asked about the branch, so the stored status may be out of date. */
   checking: boolean;
 }) => {
   const provider = useGitProvider();
   const isFailing = status === 'failing' || status === 'failing-access';
   const hasPullRequest =
     status === 'pull-request' || status === 'waiting-pull-request';
+  const isPaused = status === 'paused' || status === 'changed-in-git';
+  const checksRepository = !(
+    hasPullRequest ||
+    status === 'approved' ||
+    status === 'paused'
+  );
   const [Icon, color] = ICONS[status];
 
   if (checking) {
     return (
       <StyledStatus data-cy="git-branch-status" data-cy-status="checking">
         <CircularProgress size={18} />
-        <T
-          keyName="git_status_checking_pull_request"
-          defaultValue="Checking {provider, select, GITLAB {MR} other {PR}} status"
-          params={{ provider }}
-        />
+        {checksRepository ? (
+          <T
+            keyName="git_status_checking_repository"
+            defaultValue="Checking repository"
+          />
+        ) : (
+          <T
+            keyName="git_status_checking_pull_request"
+            defaultValue="Checking {provider, select, GITLAB {MR} other {PR}} status"
+            params={{ provider }}
+          />
+        )}
       </StyledStatus>
     );
   }
@@ -88,7 +102,7 @@ export const GitBranchStatus = ({
           params={{ provider, count: changes }}
         />
       )}
-      {status === 'paused' && (
+      {isPaused && (
         <T keyName="git_status_paused" defaultValue="Updates paused" />
       )}
       {status === 'closed' && (
