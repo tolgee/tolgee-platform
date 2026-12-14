@@ -10,6 +10,7 @@ import io.tolgee.ee.component.gitIntegration.GitMergedFile
 import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
+import io.tolgee.ee.component.gitIntegration.wasEditedInGit
 import io.tolgee.formats.ExportFormat
 import io.tolgee.service.export.ExportService
 import io.tolgee.util.executeInNewTransaction
@@ -39,6 +40,8 @@ class GitPlannedFile(
   val after: String,
   val changedKeys: Int,
   val addedKeys: Int,
+  /** What Tolgee exports for the file, null for a file that only loses keys to its companion. */
+  val exported: String? = null,
 )
 
 class GitPushPlan(
@@ -119,6 +122,27 @@ class GitPushPlanner(
     return changed.any { it !in plan.afterByPath }
   }
 
+  /**
+   * True when the push would replace what someone changed in the translation files in Git since
+   * [syncedSha]. Without that commit, or without the file in it, there is nothing to compare with.
+   */
+  fun replacesGitEdits(
+    plan: GitPushPlan,
+    repo: GitRepositoryRef,
+    syncedSha: String?,
+  ): Boolean {
+    if (syncedSha == null || syncedSha == plan.targetTip) return false
+    val changed = gitProvider.compare(repo, syncedSha, plan.targetTip).changedPaths
+    return plan.files
+      // A renamed file is not listed under its old path by every provider.
+      .filter { changed == null || it.path in changed || it.before == null }
+      .any { file ->
+        val exported = file.exported ?: return@any false
+        val synced = gitProvider.getFile(repo, file.path, syncedSha) ?: return@any false
+        plan.format.wasEditedInGit(synced, file.before, exported)
+      }
+  }
+
   private fun compare(
     path: String,
     before: String?,
@@ -191,7 +215,7 @@ class GitPushPlanner(
       return GitPlannedFile(path, existing, remaining, changedKeys = 0, addedKeys = 0)
     }
     val merged = merge(format, path, remaining, exported)
-    return GitPlannedFile(path, existing, merged.content, merged.changedKeys, merged.addedKeys)
+    return GitPlannedFile(path, existing, merged.content, merged.changedKeys, merged.addedKeys, exported)
   }
 
   private fun merge(

@@ -361,6 +361,18 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `compare lists a renamed file under both of its paths`() {
+    expectInstallationToken()
+    expect(HttpMethod.GET, "/repos/tolgee/app/compare/old...new", oneCommitPerPage)
+      .andRespond(
+        json("""{"status":"ahead","files":[{"filename":"locales/en.json","previous_filename":"i18n/en.json"}]}"""),
+      )
+
+    assertThat(provider.compare(repo, "old", "new"))
+      .isEqualTo(GitComparison(true, listOf("locales/en.json", "i18n/en.json")))
+  }
+
+  @Test
   fun `the changed paths are unknown when the base is not an ancestor`() {
     expectInstallationToken()
     expect(HttpMethod.GET, "/repos/tolgee/app/compare/a...b", oneCommitPerPage)

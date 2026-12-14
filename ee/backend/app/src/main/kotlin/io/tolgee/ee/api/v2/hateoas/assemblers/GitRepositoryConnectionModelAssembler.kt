@@ -60,6 +60,7 @@ class GitRepositoryConnectionModelAssembler(
       lastErrorDetail = entity.lastErrorDetail,
       nextPushAt = entity.nextPushAt?.time,
       hasPendingChanges = entity.pendingSince != null,
+      changedInGit = entity.changedInGit,
     )
   }
 
