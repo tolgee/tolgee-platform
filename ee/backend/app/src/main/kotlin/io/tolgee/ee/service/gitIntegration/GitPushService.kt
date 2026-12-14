@@ -17,6 +17,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
+import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushMethod
@@ -206,6 +207,7 @@ class GitPushService(
         checkedTargetSha = mapping.checkedTargetSha,
         confirmed = confirmed,
         byHand = byHand,
+        rebuilds = byHand && mapping.mergeBlocker == GitMergeBlocker.BEHIND,
       )
     }
   }
@@ -440,7 +442,7 @@ class GitPushService(
     head: GitCommitInfo,
     targetChanged: Boolean,
   ): Boolean {
-    if (targetChanged && !head.sitsOn(plan.targetTip)) return false
+    if ((targetChanged || job.rebuilds) && !head.sitsOn(plan.targetTip)) return false
     return !planner.differsFrom(plan, job.repo, head.sha) && !planner.changesOtherFiles(plan, job.repo, head)
   }
 
@@ -617,6 +619,8 @@ class GitPushService(
     val checkedTargetSha: String?,
     val confirmed: GitPushConfirmation?,
     val byHand: Boolean,
+    /** The pull request is built again on the target's tip, also when its files come out the same. */
+    val rebuilds: Boolean,
   ) {
     val repo get() = request.repo
     val gitBranch get() = request.gitBranch
