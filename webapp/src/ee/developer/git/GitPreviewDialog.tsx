@@ -15,9 +15,9 @@ import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
-import { TranslatedError } from 'tg.translationTools/TranslatedError';
 
 import { GitBranchChip } from './GitBranchChip';
+import { useGitErrorTranslation } from './gitConnect';
 import { buildGitFileDiff } from './gitDiff';
 import {
   GitFileDiff,
@@ -90,6 +90,7 @@ export const GitPreviewDialog = ({
   onClose,
 }: Props) => {
   const { t } = useTranslate();
+  const translateGitError = useGitErrorTranslation();
   const project = useProject();
 
   const previewLoadable = useApiQuery({
@@ -152,10 +153,10 @@ export const GitPreviewDialog = ({
         {previewLoadable.isLoading && <BoxLoading />}
         {previewLoadable.error && (
           <Box color="error.main" data-cy="git-preview-error">
-            <TranslatedError
-              code={previewLoadable.error.code ?? ''}
-              params={previewLoadable.error.params}
-            />
+            {translateGitError(
+              previewLoadable.error.code ?? '',
+              previewLoadable.error.params
+            )}
           </Box>
         )}
         {preview && diffs.length === 0 && (

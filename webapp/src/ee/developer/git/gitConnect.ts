@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react';
+import { useTranslate } from '@tolgee/react';
 
 import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
+import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
 export type GitProviderType =
   components['schemas']['GitRepositoryConnectionModel']['provider'];
@@ -18,6 +20,25 @@ export type GitRepositoryTarget = {
 export const GitProviderContext = createContext<GitProviderType>('GITHUB');
 
 export const useGitProvider = () => useContext(GitProviderContext);
+
+/** GitLab is reached with an access token, so two failures read differently there. */
+export const useGitErrorTranslation = () => {
+  const { t } = useTranslate();
+  const translateError = useErrorTranslation();
+  const provider = useGitProvider();
+  return (code: string, params?: string[]) => {
+    if (provider === 'GITLAB' && code === 'git_provider_access_lost') {
+      return t('git_access_token_stopped', 'The access token stopped working');
+    }
+    if (provider === 'GITLAB' && code === 'git_branch_protected') {
+      return t(
+        'git_branch_protected_gitlab',
+        'The branch is protected. Allow the access token to push to it, or change the push method to Merge request'
+      );
+    }
+    return translateError(code, params);
+  };
+};
 
 /** How the provider writes the number of a pull request: `#12` on GitHub, `!12` on GitLab. */
 export const pullRequestReference = (
