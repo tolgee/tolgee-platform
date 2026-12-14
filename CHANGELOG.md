@@ -1,3 +1,10 @@
+## [3.260.2](https://github.com/tolgee/tolgee-platform/compare/v3.260.1...v3.260.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* format dates by the browser's regional variant of the UI language ([#4190](https://github.com/tolgee/tolgee-platform/issues/4190)) ([810d984](https://github.com/tolgee/tolgee-platform/commit/810d984bc049cfe96fd11c2a5f4ed5ef75413a49)), closes [#3501](https://github.com/tolgee/tolgee-platform/issues/3501)
+
 ## [3.260.1](https://github.com/tolgee/tolgee-platform/compare/v3.260.0...v3.260.1) (2026-12-14)
 
 
