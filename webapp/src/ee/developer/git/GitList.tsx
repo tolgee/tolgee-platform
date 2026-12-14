@@ -8,6 +8,7 @@ import { Plus } from '@untitled-ui/icons-react';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { isMuiDialogOpen } from 'tg.hooks/useNoMuiDialogForAWhile';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useUrlSearch } from 'tg.hooks/useUrlSearch';
@@ -57,6 +58,7 @@ export const GitList = () => {
     method: 'post',
     invalidatePrefix: '/v2/projects/{projectId}/git-repositories',
     fetchOptions: { disableErrorNotification: true },
+    options: { noGlobalLoading: true },
   });
 
   const connectionsLoadable = useApiQuery({
@@ -93,7 +95,7 @@ export const GitList = () => {
 
   useEffect(() =>
     focusManager.subscribe(() => {
-      if (!focusManager.isFocused()) return;
+      if (!focusManager.isFocused() || isMuiDialogOpen()) return;
       askAboutPullRequests(
         connectionsLoadable.data?._embedded?.gitRepositoryConnections
       );
