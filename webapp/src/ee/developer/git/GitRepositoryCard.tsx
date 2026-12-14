@@ -29,7 +29,6 @@ import {
 } from 'tg.ee.module/developer/git/gitBranchState';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
-import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
 
 import { GitBranchChip } from './GitBranchChip';
@@ -37,6 +36,7 @@ import { GitBranchDialog } from './GitBranchDialog';
 import {
   GitProviderContext,
   GitProviderType,
+  useGitErrorTranslation,
   useGoToGitHub,
 } from './gitConnect';
 import { GitLabTokenDialog } from './GitLabTokenStep';
@@ -248,6 +248,7 @@ const BranchRow = ({
   const project = useProject();
   const messaging = useMessage();
   const { t } = useTranslate();
+  const translateGitError = useGitErrorTranslation();
   const gitHub = useGoToGitHub();
   const status = statusOf(branch);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -292,7 +293,7 @@ const BranchRow = ({
         onSuccess(result) {
           setPreviewOpen(false);
           if (result.lastError) {
-            messaging.error(<TranslatedError code={result.lastError} />);
+            messaging.error(translateGitError(result.lastError));
             return;
           }
           if (wasHeld(result, confirmed)) return;

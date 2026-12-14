@@ -4,7 +4,6 @@ import { LinkExternal01 } from '@untitled-ui/icons-react';
 
 import { useTimeDistance } from 'tg.hooks/useTimeDistance';
 import { components } from 'tg.service/apiSchema.generated';
-import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
 import {
   isOpenState,
@@ -13,6 +12,7 @@ import {
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   pullRequestReference,
+  useGitErrorTranslation,
   useGitProvider,
 } from 'tg.ee.module/developer/git/gitConnect';
 
@@ -119,7 +119,7 @@ type BranchNoteProps = {
 export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   const timeDistance = useTimeDistance();
   const { t } = useTranslate();
-  const translateError = useErrorTranslation();
+  const causeOf = useGitErrorTranslation();
   const provider = useGitProvider();
   // A push that is due but not finished yet would read as "1 minute ago".
   const nextPush =
@@ -127,21 +127,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     (branch.nextPushAt > Date.now()
       ? timeDistance(branch.nextPushAt)
       : t('time_difference_right_now', 'now'));
-
-  /** GitLab is reached with an access token, so two failures read differently there. */
-  function causeOf(error: string) {
-    if (provider !== 'GITLAB') return translateError(error);
-    if (error === 'git_provider_access_lost') {
-      return t('git_access_token_stopped', 'The access token stopped working');
-    }
-    if (error === 'git_branch_protected') {
-      return t(
-        'git_branch_protected_gitlab',
-        'The branch is protected. Allow the access token to push to it, or switch the branch to a merge request'
-      );
-    }
-    return translateError(error);
-  }
 
   if (status === 'failing' || status === 'failing-access') {
     const cause = causeOf(branch.lastError!);
@@ -307,7 +292,8 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         <PullRequestLink branch={branch} />
         <T
           keyName="git_status_closed_note"
-          defaultValue="Reopens on new changes."
+          defaultValue="A new {provider, select, GITLAB {MR} other {PR}} opens on new changes."
+          params={{ provider }}
         />
       </StyledNote>
     );
