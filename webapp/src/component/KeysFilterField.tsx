@@ -119,16 +119,12 @@ export const KeysFilterField = ({
 
   function summary() {
     if (numberOfFilters === 0) {
-      return t('ai_review_rule_form_filter_all_keys', 'All keys');
+      return t('ai_review_rule_form_filter_all_keys');
     }
     if (numberOfFilters === 1) {
       return getNamespaceFiltersName(filters) || getTagFiltersName(filters);
     }
-    return t(
-      'ai_review_rule_form_filter_count',
-      '{count, plural, one {# filter} other {# filters}}',
-      { count: numberOfFilters }
-    );
+    return t('ai_review_rule_form_filter_count', { count: numberOfFilters });
   }
 
   return (

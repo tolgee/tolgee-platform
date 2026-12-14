@@ -109,12 +109,7 @@ export const GitLabTokenStep = ({
         },
         {
           onSuccess() {
-            messaging.success(
-              <T
-                keyName="git_gitlab_token_changed"
-                defaultValue="Access token changed"
-              />
-            );
+            messaging.success(<T keyName="git_gitlab_token_changed" />);
             onDone();
           },
           onError: showError,
@@ -135,12 +130,7 @@ export const GitLabTokenStep = ({
       {
         onSuccess() {
           if (another) {
-            messaging.success(
-              <T
-                keyName="git_gitlab_token_added"
-                defaultValue="Access token added"
-              />
-            );
+            messaging.success(<T keyName="git_gitlab_token_added" />);
           }
           onDone();
         },
@@ -160,12 +150,12 @@ export const GitLabTokenStep = ({
 
   function submitLabel() {
     if (isChange) {
-      return t('global_form_save', 'Save');
+      return t('global_form_save');
     }
     if (another) {
-      return t('global_add_button', 'Add');
+      return t('global_add_button');
     }
-    return t('git_gitlab_token_continue', 'Continue');
+    return t('git_gitlab_token_continue');
   }
 
   const urlInvalid = error === 'url_not_valid';
@@ -176,12 +166,10 @@ export const GitLabTokenStep = ({
       <StyledContent>
         {!isChange && (
           <div>
-            <FieldLabel>
-              {t('git_gitlab_instance', 'GitLab instance')}
-            </FieldLabel>
+            <FieldLabel>{t('git_gitlab_instance')}</FieldLabel>
             <StyledInstances
               role="radiogroup"
-              aria-label={t('git_gitlab_instance', 'GitLab instance')}
+              aria-label={t('git_gitlab_instance')}
             >
               <StyledInstance
                 type="button"
@@ -203,34 +191,26 @@ export const GitLabTokenStep = ({
                 data-cy-instance="self-managed"
               >
                 <Server01 width={22} height={22} />
-                <StyledName>
-                  {t('git_gitlab_instance_self_managed', 'Self-managed')}
-                </StyledName>
+                <StyledName>{t('git_gitlab_instance_self_managed')}</StyledName>
               </StyledInstance>
             </StyledInstances>
           </div>
         )}
         {!isChange && selfManaged && (
           <TextField
-            label={t('git_gitlab_url', 'GitLab URL')}
+            label={t('git_gitlab_url')}
             placeholder="https://gitlab.example.com"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             error={urlInvalid}
-            helperText={
-              urlInvalid &&
-              t(
-                'git_gitlab_url_invalid',
-                'Enter an https address, for example https://gitlab.example.com'
-              )
-            }
+            helperText={urlInvalid && t('git_gitlab_url_invalid')}
             minHeight={false}
             data-cy="git-gitlab-url"
           />
         )}
         <div>
           <TextField
-            label={t('git_gitlab_token', 'Access token')}
+            label={t('git_gitlab_token')}
             type="password"
             autoComplete="off"
             placeholder={isChange ? '•'.repeat(20) : undefined}
@@ -244,7 +224,6 @@ export const GitLabTokenStep = ({
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
               keyName="git_gitlab_token_help"
-              defaultValue="A group or project access token with the Developer role and the api scope. Merge requests come from this token's bot user. <link>How to create one</link>"
               params={{
                 link: (
                   <Link href={TOKEN_DOCS} target="_blank" rel="noreferrer" />
@@ -254,14 +233,8 @@ export const GitLabTokenStep = ({
           </StyledHelp>
           <StyledHelp sx={{ mt: 0.5 }}>
             {isChange
-              ? t(
-                  'git_gitlab_token_replaces',
-                  'Replaces the token for every repository connected with it.'
-                )
-              : t(
-                  'git_gitlab_token_kept',
-                  'The token is kept, and its repositories are offered the next time you connect one.'
-                )}
+              ? t('git_gitlab_token_replaces')
+              : t('git_gitlab_token_kept')}
           </StyledHelp>
         </div>
       </StyledContent>
@@ -272,7 +245,7 @@ export const GitLabTokenStep = ({
             sx={{ mr: 'auto' }}
             data-cy="git-gitlab-token-back"
           >
-            {t('git_connect_back', 'Back')}
+            {t('git_connect_back')}
           </Button>
         )}
         <Button onClick={onClose} data-cy="git-gitlab-token-cancel">
@@ -308,8 +281,8 @@ export const GitLabTokenDialog = (props: Props) => {
     >
       <DialogTitle>
         {props.changedTokenId !== undefined
-          ? t('git_gitlab_change_token_title', 'Change access token')
-          : t('git_gitlab_add_token_title', 'Add access token')}
+          ? t('git_gitlab_change_token_title')
+          : t('git_gitlab_add_token_title')}
       </DialogTitle>
       <GitLabTokenStep {...props} />
     </Dialog>

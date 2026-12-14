@@ -256,12 +256,7 @@ export const GitConnectForm = ({
           onSuccess() {
             const saved = () => {
               onClose();
-              messaging.success(
-                <T
-                  keyName="git_edit_success"
-                  defaultValue="Repository settings saved"
-                />
-              );
+              messaging.success(<T keyName="git_edit_success" />);
             };
             saveMethod(values, saved, onSettled);
           },
@@ -287,12 +282,7 @@ export const GitConnectForm = ({
       {
         onSuccess() {
           onClose();
-          messaging.success(
-            <T
-              keyName="git_connect_success"
-              defaultValue="Repository connected"
-            />
-          );
+          messaging.success(<T keyName="git_connect_success" />);
         },
         onSettled,
       }
@@ -339,7 +329,7 @@ export const GitConnectForm = ({
                 sx={{ mr: 'auto' }}
                 data-cy="git-disconnect-button"
               >
-                <T keyName="git_disconnect_button" defaultValue="Disconnect" />
+                <T keyName="git_disconnect_button" />
               </Button>
             )}
             {!connection && (
@@ -348,7 +338,7 @@ export const GitConnectForm = ({
                 sx={{ mr: 'auto' }}
                 data-cy="git-connect-back"
               >
-                {t('git_connect_back', 'Back')}
+                {t('git_connect_back')}
               </Button>
             )}
             <Button onClick={onClose} data-cy="git-connect-cancel">
@@ -362,9 +352,7 @@ export const GitConnectForm = ({
               disabled={!files.ready || values.languages.length === 0}
               data-cy="git-connect-save"
             >
-              {connection
-                ? t('global_form_save', 'Save')
-                : t('git_connect_save', 'Connect')}
+              {connection ? t('global_form_save') : t('git_connect_save')}
             </LoadingButton>
           </DialogActions>
         </>
@@ -475,7 +463,6 @@ const Fields = ({
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
               keyName="git_connect_missing_repository_help_gitlab"
-              defaultValue="Can't find your repository? <add>Add another access token</add>."
               params={{
                 add: (
                   <Link
@@ -502,7 +489,6 @@ const Fields = ({
           <StyledHelp sx={{ mt: 0.5 }}>
             <T
               keyName="git_connect_missing_repository_help"
-              defaultValue="Can't find your repository? <access>Change access on GitHub</access>."
               params={{
                 access: <GitHubLink onClick={gitHub.changeAccess} />,
               }}
@@ -567,26 +553,15 @@ const ChosenRepositoryFields = ({
     <LabelHint
       title={
         connection
-          ? t(
-              'git_connect_default_branch_hint_edit',
-              'Translations from the default Tolgee branch go to this Git branch.'
-            )
-          : t(
-              'git_connect_default_branch_hint',
-              'Translations from the default Tolgee branch go to this Git branch. Add more branches after connecting.'
-            )
+          ? t('git_connect_default_branch_hint_edit')
+          : t('git_connect_default_branch_hint')
       }
     >
-      {t('git_connect_default_branch', 'Default branch')}
+      {t('git_connect_default_branch')}
     </LabelHint>
   ) : (
-    <LabelHint
-      title={t(
-        'git_connect_branch_hint',
-        'Translations go to this Git branch.'
-      )}
-    >
-      {t('git_connect_branch', 'Git branch')}
+    <LabelHint title={t('git_connect_branch_hint')}>
+      {t('git_connect_branch')}
     </LabelHint>
   );
 
@@ -625,11 +600,7 @@ const ChosenRepositoryFields = ({
         )}
         {branchesFailed && (
           <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
-            {t(
-              'git_connect_branches_error',
-              'Could not load the branches from {provider, select, GITLAB {GitLab} other {GitHub}}.',
-              { provider: repository.provider }
-            )}
+            {t('git_connect_branches_error', { provider: repository.provider })}
           </StyledHelp>
         )}
       </Box>
@@ -655,13 +626,8 @@ const ChosenRepositoryFields = ({
       <Select
         name="pushSchedule"
         label={
-          <LabelHint
-            title={t(
-              'git_connect_schedule_hint',
-              'A push waits until translations have not changed for 15 minutes, one hour at the latest.'
-            )}
-          >
-            {t('git_connect_schedule', 'Push changes')}
+          <LabelHint title={t('git_connect_schedule_hint')}>
+            {t('git_connect_schedule')}
           </LabelHint>
         }
         minHeight={false}
@@ -689,7 +655,7 @@ const ChosenRepositoryFields = ({
 
       <Select
         name="pushKeys"
-        label={t('git_connect_keys', 'Keys')}
+        label={t('git_connect_keys')}
         minHeight={false}
         data-cy="git-connect-keys-select"
       >
@@ -698,7 +664,7 @@ const ChosenRepositoryFields = ({
           data-cy="git-connect-keys-item"
           data-cy-keys="ALL"
         >
-          {t('git_connect_keys_all', 'Push all keys')}
+          {t('git_connect_keys_all')}
         </MenuItem>
         <MenuItem
           value="EXISTING"
@@ -709,14 +675,11 @@ const ChosenRepositoryFields = ({
         >
           <Box display="grid">
             <Box component="span" color={noFiles ? 'text.disabled' : undefined}>
-              {t('git_connect_keys_existing', 'Only update existing keys')}
+              {t('git_connect_keys_existing')}
             </Box>
             {noFiles && (
               <Typography variant="caption" color="text.secondary">
-                {t(
-                  'git_connect_keys_existing_no_files',
-                  'No files at this path yet'
-                )}
+                {t('git_connect_keys_existing_no_files')}
               </Typography>
             )}
           </Box>
@@ -754,7 +717,6 @@ const GitTokenInfo = ({
     return (
       <T
         keyName="git_connect_token_info"
-        defaultValue="Access token: {name} · <change>Change token</change>"
         params={{ name: token.name, change }}
       />
     );
@@ -762,7 +724,6 @@ const GitTokenInfo = ({
   return (
     <T
       keyName="git_connect_token_info_expiring"
-      defaultValue="Access token: {name} · expires {date} · <change>Change token</change>"
       params={{
         name: token.name,
         date: formatDate(token.expiresAt, { dateStyle: 'medium' }),

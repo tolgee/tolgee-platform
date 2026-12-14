@@ -127,7 +127,7 @@ export const GitList = () => {
         minHeight={52}
       >
         <Typography component="h5" variant="h5" data-cy="git-subtitle">
-          {t('git_subtitle', 'Project Git Repositories')}
+          {t('git_subtitle')}
         </Typography>
         {isEmpty && (
           <Button
@@ -138,23 +138,15 @@ export const GitList = () => {
             startIcon={<Plus width={19} height={19} />}
             data-cy="git-connect-button"
           >
-            {t('git_connect_button', 'Repository')}
+            {t('git_connect_button')}
           </Button>
         )}
       </Box>
-      <Box pb={5}>
-        {t(
-          'git_hint',
-          'A pull request is opened in your repository when translations are ready, with only the strings that changed. Keys created in Tolgee are added to the files too.'
-        )}
-      </Box>
+      <Box pb={5}>{t('git_hint')}</Box>
 
       {isEmpty && (
         <Box display="flex" justifyContent="center" data-cy="git-empty">
-          <T
-            keyName="global_empty_list_message"
-            defaultValue="This list is empty. Add something to continue."
-          />
+          <T keyName="global_empty_list_message" />
         </Box>
       )}
 
@@ -182,19 +174,14 @@ export const GitList = () => {
             startIcon={<Plus width={16} height={16} />}
             data-cy="git-connect-another-button"
           >
-            {t('git_connect_another_button', 'Connect another repository')}
+            {t('git_connect_another_button')}
           </Button>
         </Box>
       )}
 
       {!isEnabled && (
         <Box mt={6}>
-          <DisabledFeatureBanner
-            customMessage={t(
-              'git_not_enabled_message',
-              "Your plan doesn't include the Git integration feature. Upgrade your plan to access this feature."
-            )}
-          />
+          <DisabledFeatureBanner customMessage={t('git_not_enabled_message')} />
         </Box>
       )}
 

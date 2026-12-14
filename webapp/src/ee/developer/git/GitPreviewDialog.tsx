@@ -124,9 +124,7 @@ export const GitPreviewDialog = ({
       fullWidth
       data-cy="git-preview-dialog"
     >
-      <DialogTitle sx={{ pb: 1 }}>
-        {t('git_preview_title', 'Preview changes')}
-      </DialogTitle>
+      <DialogTitle sx={{ pb: 1 }}>{t('git_preview_title')}</DialogTitle>
       <StyledHeader>
         <StyledTarget data-cy="git-preview-target">
           <GitBranchChip
@@ -136,11 +134,7 @@ export const GitPreviewDialog = ({
         {preview && diffs.length > 0 && (
           <StyledSummary data-cy="git-preview-summary">
             <span>
-              <T
-                keyName="git_preview_files"
-                defaultValue="{count, plural, one {# file changed} other {# files changed}}"
-                params={{ count: diffs.length }}
-              />
+              <T keyName="git_preview_files" params={{ count: diffs.length }} />
             </span>
             <StyledTotals>
               <StyledAdded>+{added}</StyledAdded>
@@ -161,7 +155,7 @@ export const GitPreviewDialog = ({
         )}
         {preview && diffs.length === 0 && (
           <Box color="text.secondary" data-cy="git-preview-empty">
-            <T keyName="git_preview_empty" defaultValue="Nothing to push." />
+            <T keyName="git_preview_empty" />
           </Box>
         )}
         <Box display="grid" gap={2}>
@@ -172,15 +166,12 @@ export const GitPreviewDialog = ({
       </DialogContent>
       {preview && connection.pushKeys === 'EXISTING' && (
         <StyledNote data-cy="git-preview-existing-keys">
-          <T
-            keyName="git_preview_existing_keys"
-            defaultValue="Only keys that are already in the repository files are updated."
-          />
+          <T keyName="git_preview_existing_keys" />
         </StyledNote>
       )}
       <DialogActions>
         <Button onClick={onClose} data-cy="git-preview-close-button">
-          {t('global_close_button', 'Close')}
+          {t('global_close_button')}
         </Button>
         {diffs.length > 0 && withPushButton && (
           <LoadingButton

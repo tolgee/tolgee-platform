@@ -36,7 +36,7 @@ export const RuleLanguagesField = () => {
 
   return (
     <LanguagesFilterField
-      label={t('ai_review_rule_form_languages_label', 'Languages')}
+      label={t('ai_review_rule_form_languages_label')}
       languages={nonBaseLanguages}
       value={selectedTags}
       onChange={setSelection}

@@ -55,12 +55,7 @@ export const GitHubCallbackHandler = () => {
     if (typeof code !== 'string' || typeof state !== 'string') {
       if (search['setup_action'] === 'request') {
         requestMutation.mutate({ path: { projectId } });
-        messageService.success(
-          <T
-            keyName="git_github_install_requested"
-            defaultValue="An owner has to approve the app on GitHub first."
-          />
-        );
+        messageService.success(<T keyName="git_github_install_requested" />);
       }
       history.replace(gitTab);
       return;

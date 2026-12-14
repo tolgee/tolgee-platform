@@ -22,107 +22,52 @@ type Props = {
 export const GitScheduleLabel = ({ schedule }: Props) => {
   switch (schedule) {
     case 'QUIET':
-      return <T keyName="git_schedule_quiet" defaultValue="Continuously" />;
+      return <T keyName="git_schedule_quiet" />;
     case 'HOURLY':
-      return (
-        <T keyName="git_schedule_hourly" defaultValue="At most once an hour" />
-      );
+      return <T keyName="git_schedule_hourly" />;
     case 'DAILY':
-      return (
-        <T keyName="git_schedule_daily" defaultValue="At most once a day" />
-      );
+      return <T keyName="git_schedule_daily" />;
     case 'MANUAL':
-      return <T keyName="git_schedule_manual" defaultValue="Only manually" />;
+      return <T keyName="git_schedule_manual" />;
   }
 };
 
 export const GitScheduleHint = ({ schedule }: Props) => {
   switch (schedule) {
     case 'QUIET':
-      return (
-        <T
-          keyName="git_schedule_quiet_hint"
-          defaultValue="Soon after translations change."
-        />
-      );
+      return <T keyName="git_schedule_quiet_hint" />;
     case 'HOURLY':
-      return (
-        <T
-          keyName="git_schedule_hourly_hint"
-          defaultValue="All changes of an hour in one push."
-        />
-      );
+      return <T keyName="git_schedule_hourly_hint" />;
     case 'DAILY':
-      return (
-        <T
-          keyName="git_schedule_daily_hint"
-          defaultValue="All changes of a day in one push."
-        />
-      );
+      return <T keyName="git_schedule_daily_hint" />;
     case 'MANUAL':
-      return (
-        <T
-          keyName="git_schedule_manual_hint"
-          defaultValue="Only when someone clicks Push now."
-        />
-      );
+      return <T keyName="git_schedule_manual_hint" />;
   }
 };
 
 const BadgeLabel = ({ schedule }: Props) => {
   switch (schedule) {
     case 'QUIET':
-      return (
-        <T keyName="git_schedule_badge_quiet" defaultValue="Auto-push on" />
-      );
+      return <T keyName="git_schedule_badge_quiet" />;
     case 'HOURLY':
-      return (
-        <T
-          keyName="git_schedule_badge_hourly"
-          defaultValue="Auto-push hourly"
-        />
-      );
+      return <T keyName="git_schedule_badge_hourly" />;
     case 'DAILY':
-      return (
-        <T keyName="git_schedule_badge_daily" defaultValue="Auto-push daily" />
-      );
+      return <T keyName="git_schedule_badge_daily" />;
     case 'MANUAL':
-      return (
-        <T keyName="git_schedule_badge_manual" defaultValue="Auto-push off" />
-      );
+      return <T keyName="git_schedule_badge_manual" />;
   }
 };
 
 const BadgeTip = ({ schedule }: Props) => {
   switch (schedule) {
     case 'QUIET':
-      return (
-        <T
-          keyName="git_schedule_tip_quiet"
-          defaultValue="Changes are pushed automatically, about 15 minutes after the last translation update."
-        />
-      );
+      return <T keyName="git_schedule_tip_quiet" />;
     case 'HOURLY':
-      return (
-        <T
-          keyName="git_schedule_tip_hourly"
-          defaultValue="Changes are pushed automatically, at most once an hour."
-        />
-      );
+      return <T keyName="git_schedule_tip_hourly" />;
     case 'DAILY':
-      return (
-        <T
-          keyName="git_schedule_tip_daily"
-          defaultValue="Changes are pushed automatically, at most once a day."
-        />
-      );
+      return <T keyName="git_schedule_tip_daily" />;
     case 'MANUAL':
-      return (
-        <T
-          keyName="git_schedule_tip_manual"
-          defaultValue="Changes are pushed only when someone clicks Push now."
-        />
-      );
+      return <T keyName="git_schedule_tip_manual" />;
   }
 };
 

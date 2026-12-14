@@ -58,7 +58,6 @@ export const GitPathStatus = ({
         {checking ? (
           <T
             keyName="git_connect_path_checking"
-            defaultValue="Checking <b>{branch}</b>…"
             params={{ branch, b: <b /> }}
           />
         ) : (
@@ -83,7 +82,6 @@ const Message = ({
   const creates = (
     <T
       keyName="git_connect_path_creates"
-      defaultValue="The first push creates <b>{count, plural, one {# file} other {# files}}</b> (e.g. {example})."
       params={{
         count: check.newFiles,
         example: check.exampleFileName,
@@ -96,7 +94,6 @@ const Message = ({
       <>
         <T
           keyName="git_connect_path_found"
-          defaultValue="Found <b>{count, plural, one {# file} other {# files}}</b> on <b>{branch}</b> (e.g. {example})."
           params={{
             count: check.foundFiles,
             branch,
@@ -109,7 +106,6 @@ const Message = ({
             {' '}
             <T
               keyName="git_connect_path_adds"
-              defaultValue="The first push adds <b>{count, plural, one {# more} other {# more}}</b>."
               params={{ count: check.newFiles, b: <b /> }}
             />
           </>
@@ -118,11 +114,7 @@ const Message = ({
     ),
     NEW: (
       <>
-        <T
-          keyName="git_connect_path_new"
-          defaultValue="No files there on <b>{branch}</b> yet."
-          params={{ branch, b: <b /> }}
-        />{' '}
+        <T keyName="git_connect_path_new" params={{ branch, b: <b /> }} />{' '}
         {creates}
       </>
     ),
@@ -130,58 +122,38 @@ const Message = ({
       <>
         <T
           keyName="git_connect_path_other_names"
-          defaultValue="Files there have other names (e.g. {example})."
           params={{ example: check.otherFileName }}
         />{' '}
         {creates}
       </>
     ),
-    EMPTY: (
-      <T
-        keyName="git_connect_path_enter"
-        defaultValue="Enter a translation file, or the folder for new files."
-      />
-    ),
+    EMPTY: <T keyName="git_connect_path_enter" />,
     NO_LANGUAGE: (
       <T
         keyName="git_connect_path_no_language"
-        defaultValue="The file name needs the language (e.g. {example})."
         params={{ example: gitPathExamples(extension).file }}
       />
     ),
     AMBIGUOUS: (
       <T
         keyName="git_connect_path_two_languages"
-        defaultValue="The path has two languages. Enter a file with one, or write the pattern with {placeholder}."
         params={{ placeholder: '{languageTag}' }}
       />
     ),
     NEEDS_NAMESPACE: (
       <T
         keyName="git_connect_path_needs_namespace"
-        defaultValue="This project has more than one namespace. Enter a folder, or a file in a folder per namespace (e.g. {example})."
         params={{ example: gitPathExamples(extension).namespaced }}
       />
     ),
     WRONG_EXTENSION: (
       <T
         keyName="git_connect_path_wrong_extension"
-        defaultValue="The file needs the extension {extension}."
         params={{ extension: `.${extension}` }}
       />
     ),
-    INVALID: (
-      <T
-        keyName="git_connect_path_invalid"
-        defaultValue="This path cannot be used. Enter a translation file or a folder inside the repository."
-      />
-    ),
-    CANNOT_LIST: (
-      <T
-        keyName="git_connect_path_cannot_list"
-        defaultValue="The files of this repository could not be listed. The path is used as typed."
-      />
-    ),
+    INVALID: <T keyName="git_connect_path_invalid" />,
+    CANNOT_LIST: <T keyName="git_connect_path_cannot_list" />,
   };
   return <>{messages[check.status]}</>;
 };

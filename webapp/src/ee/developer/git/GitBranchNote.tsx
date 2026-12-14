@@ -53,32 +53,15 @@ const AutoMergeNote = ({
   const provider = useGitProvider();
   const { t } = useTranslate();
   const texts: Record<NonNullable<BranchModel['mergeBlocker']>, string> = {
-    CHECKS_RUNNING: t(
-      'git_auto_merge_waiting',
-      'merges by itself when checks pass'
-    ),
-    CHECKS_FAILED: t(
-      'git_auto_merge_checks_failed',
-      'checks failed, not merged'
-    ),
-    NEEDS_APPROVAL: t('git_auto_merge_needs_approval', 'waits for an approval'),
-    CONFLICT: t(
-      'git_auto_merge_conflict',
-      'not merged: conflict with {branch}',
-      { branch: branch.gitBranch }
-    ),
-    BEHIND: t('git_auto_merge_behind', 'not merged: behind {branch}', {
+    CHECKS_RUNNING: t('git_auto_merge_waiting'),
+    CHECKS_FAILED: t('git_auto_merge_checks_failed'),
+    NEEDS_APPROVAL: t('git_auto_merge_needs_approval'),
+    CONFLICT: t('git_auto_merge_conflict', { branch: branch.gitBranch }),
+    BEHIND: t('git_auto_merge_behind', {
       branch: branch.gitBranch,
     }),
-    OTHER_CHANGES: t(
-      'git_auto_merge_other_changes',
-      'not merged: the branch holds other changes'
-    ),
-    OTHER: t(
-      'git_auto_merge_blocked',
-      'not merged: blocked on {provider, select, GITLAB {GitLab} other {GitHub}}',
-      { provider }
-    ),
+    OTHER_CHANGES: t('git_auto_merge_other_changes'),
+    OTHER: t('git_auto_merge_blocked', { provider }),
   };
   if (branch.pushMethod !== 'PULL_REQUEST_AUTO_MERGE') return null;
   return (
@@ -126,7 +109,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     branch.nextPushAt &&
     (branch.nextPushAt > Date.now()
       ? timeDistance(branch.nextPushAt)
-      : t('time_difference_right_now', 'now'));
+      : t('time_difference_right_now'));
 
   if (status === 'failing' || status === 'failing-access') {
     const cause = causeOf(branch.lastError!);
@@ -134,7 +117,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <>
         <StyledNote>
           {nextPush
-            ? t('git_status_failing_retrying', '{cause}. Retrying {time}.', {
+            ? t('git_status_failing_retrying', {
                 cause,
                 time: nextPush,
               })
@@ -152,16 +135,9 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <PullRequestLink branch={branch} />
         {nextPush ? (
-          <T
-            keyName="git_status_updates_at"
-            defaultValue="updates {time}"
-            params={{ time: nextPush }}
-          />
+          <T keyName="git_status_updates_at" params={{ time: nextPush }} />
         ) : (
-          <T
-            keyName="git_status_changes_waiting_note"
-            defaultValue="changes waiting"
-          />
+          <T keyName="git_status_changes_waiting_note" />
         )}
         <AutoMergeNote branch={branch} />
       </StyledNote>
@@ -174,7 +150,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_commits_at"
-          defaultValue="Pushes to {branch} {time}."
           params={{ branch: branch.gitBranch, time: nextPush }}
         />
       </StyledNote>
@@ -187,7 +162,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_auto_merge_first_push_soon"
-          defaultValue="Auto-merge {provider, select, GITLAB {MR} other {PR}} opens within a minute."
           params={{ provider }}
         />
       </StyledNote>
@@ -197,11 +171,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   if (status === 'never' && branch.nextPushAt) {
     return (
       <StyledNote>
-        <T
-          keyName="git_status_first_push_soon"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} opens within a minute."
-          params={{ provider }}
-        />
+        <T keyName="git_status_first_push_soon" params={{ provider }} />
       </StyledNote>
     );
   }
@@ -211,7 +181,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_auto_merge_opens_at"
-          defaultValue="Auto-merge {provider, select, GITLAB {MR} other {PR}} opens {time}."
           params={{ provider, time: nextPush }}
         />
       </StyledNote>
@@ -223,7 +192,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <T
           keyName="git_status_opens_at"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} opens {time}."
           params={{ provider, time: nextPush }}
         />
       </StyledNote>
@@ -236,7 +204,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         <PullRequestLink branch={branch} />
         <T
           keyName="git_status_updated_at"
-          defaultValue="updated {time}"
           params={{ time: timeDistance(branch.lastPushedAt!) }}
         />
         <AutoMergeNote branch={branch} />
@@ -249,10 +216,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       <StyledNote>
         <PullRequestLink branch={branch} />
         {branch.hasPendingChanges && (
-          <T
-            keyName="git_status_changes_waiting_note"
-            defaultValue="changes waiting"
-          />
+          <T keyName="git_status_changes_waiting_note" />
         )}
         <AutoMergeNote branch={branch} separated={branch.hasPendingChanges} />
       </StyledNote>
@@ -263,11 +227,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     return (
       <StyledNote>
         <PullRequestLink branch={branch} />
-        <T
-          keyName="git_status_paused_note"
-          defaultValue="Someone committed to this {provider, select, GITLAB {MR} other {PR}}."
-          params={{ provider }}
-        />
+        <T keyName="git_status_paused_note" params={{ provider }} />
       </StyledNote>
     );
   }
@@ -278,10 +238,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         {isOpenState(branch.pullRequestState) && (
           <PullRequestLink branch={branch} />
         )}
-        <T
-          keyName="git_status_changed_in_git_note"
-          defaultValue="Someone changed the translation files in Git."
-        />
+        <T keyName="git_status_changed_in_git_note" />
       </StyledNote>
     );
   }
@@ -290,11 +247,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     return (
       <StyledNote>
         <PullRequestLink branch={branch} />
-        <T
-          keyName="git_status_closed_note"
-          defaultValue="A new {provider, select, GITLAB {MR} other {PR}} opens on new changes."
-          params={{ provider }}
-        />
+        <T keyName="git_status_closed_note" params={{ provider }} />
       </StyledNote>
     );
   }
@@ -309,7 +262,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         <PullRequestLink branch={branch} />
         <T
           keyName="git_status_merged_at"
-          defaultValue="merged {time}"
           params={{ time: timeDistance(branch.pullRequestMergedAt) }}
         />
       </StyledNote>
@@ -334,7 +286,6 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         )}
         <T
           keyName="git_status_pushed_at"
-          defaultValue="pushed {time}"
           params={{ time: timeDistance(branch.lastPushedAt!) }}
         />
       </StyledNote>

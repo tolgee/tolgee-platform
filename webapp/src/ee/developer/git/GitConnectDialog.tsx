@@ -100,12 +100,12 @@ export const GitConnectDialog = ({
 
   function title() {
     if (tokenStep === 'first') {
-      return t('git_gitlab_connect_title', 'Connect GitLab');
+      return t('git_gitlab_connect_title');
     }
     if (connection) {
-      return t('git_edit_title', 'Edit repository');
+      return t('git_edit_title');
     }
-    return t('git_connect_title', 'Connect repository');
+    return t('git_connect_title');
   }
 
   return (

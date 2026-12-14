@@ -131,9 +131,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
       {
         onSuccess() {
           onClose();
-          messaging.success(
-            <T keyName="git_branch_added" defaultValue="Branch added" />
-          );
+          messaging.success(<T keyName="git_branch_added" />);
         },
       }
     );
@@ -148,20 +146,16 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
       data-cy="git-branch-dialog"
     >
       <DialogTitle>
-        {branch
-          ? t('git_branch_configure_title', 'Configure branch')
-          : t('git_branch_add_title', 'Add branch')}
+        {branch ? t('git_branch_configure_title') : t('git_branch_add_title')}
       </DialogTitle>
       <DialogContent>
         <StyledInputLabel sx={{ mb: 0.5 }}>
           <LabelHint
-            title={t(
-              'git_branch_hint',
-              'Translations from the Tolgee branch go to this Git branch in {repository}.',
-              { repository: connection.repositoryFullName }
-            )}
+            title={t('git_branch_hint', {
+              repository: connection.repositoryFullName,
+            })}
           >
-            {t('git_branch_label', 'Branch')}
+            {t('git_branch_label')}
           </LabelHint>
         </StyledInputLabel>
         <Box display="flex" alignItems="center" gap={1.5}>
@@ -169,10 +163,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
             <GitTolgeeBranchChip
               name={branch.tolgeeBranchName ?? ''}
               size="default"
-              hint={t(
-                'git_branch_tolgee_fixed',
-                'The Tolgee branch of this row cannot be changed here'
-              )}
+              hint={t('git_branch_tolgee_fixed')}
             />
           ) : (
             <BranchSelect
@@ -213,11 +204,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
         </Box>
         {branchesLoadable.isError && (
           <Typography variant="caption" color="text.secondary">
-            {t(
-              'git_connect_branches_error',
-              'Could not load the branches from {provider, select, GITLAB {GitLab} other {GitHub}}.',
-              { provider: connection.provider }
-            )}
+            {t('git_connect_branches_error', { provider: connection.provider })}
           </Typography>
         )}
         <Box display="grid" mt={2.5}>
@@ -241,9 +228,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
           disabled={!tolgeeBranch || !gitBranch}
           data-cy="git-branch-dialog-submit"
         >
-          {branch
-            ? t('global_form_save', 'Save')
-            : t('git_branch_add_submit', 'Add')}
+          {branch ? t('global_form_save') : t('git_branch_add_submit')}
         </LoadingButton>
       </DialogActions>
     </Dialog>

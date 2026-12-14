@@ -399,7 +399,7 @@ export const useAddDeveloperViewItems = () => {
       {
         value: 'git',
         tab: {
-          label: t('developer_menu_git', 'Git'),
+          label: t('developer_menu_git'),
           dataCy: 'developer-menu-git',
           condition: ({ satisfiesPermission }) =>
             satisfiesPermission('git.push'),

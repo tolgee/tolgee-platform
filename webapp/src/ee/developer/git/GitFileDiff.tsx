@@ -112,7 +112,6 @@ export const GitFileDiff = ({ diff }: Props) => {
           <Box color="text.secondary">
             <T
               keyName="git_preview_file_keys"
-              defaultValue="{changed} changed, {added} added"
               params={{ changed: file.changedKeys, added: file.addedKeys }}
             />
           </Box>
@@ -125,10 +124,7 @@ export const GitFileDiff = ({ diff }: Props) => {
       </StyledHeader>
       {open && file.tooLarge && (
         <StyledNote>
-          <T
-            keyName="git_preview_file_too_large"
-            defaultValue="This file is too large to show."
-          />
+          <T keyName="git_preview_file_too_large" />
         </StyledNote>
       )}
       {open && !file.tooLarge && (

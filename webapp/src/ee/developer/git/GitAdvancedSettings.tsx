@@ -62,12 +62,12 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
         onClick={() => setOpen(!open)}
         data-cy="git-connect-advanced-toggle"
       >
-        {t('export_advanced_settings_title', 'Advanced settings')}
+        {t('export_advanced_settings_title')}
         <IconButton
           size="small"
           sx={{ my: -1 }}
           aria-expanded={open}
-          aria-label={t('export_advanced_settings_toggle', 'Advanced settings')}
+          aria-label={t('export_advanced_settings_toggle')}
         >
           {open ? (
             <ChevronUp width={20} height={20} />
@@ -90,7 +90,7 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
           <StateSelector />
           <StyledLabelledField>
             <KeysFilterField
-              label={t('git_connect_filter_keys', 'Filter keys')}
+              label={t('git_connect_filter_keys')}
               value={{
                 tagIn: values.tagsIn,
                 tagNotIn: values.tagsNotIn,
@@ -108,11 +108,7 @@ export const GitAdvancedSettings = ({ languages }: Props) => {
           </StyledLabelledField>
           <TextField
             name="commitMessage"
-            label={t(
-              'git_connect_commit_message',
-              'Commit message/{provider, select, GITLAB {MR} other {PR}} title',
-              { provider }
-            )}
+            label={t('git_connect_commit_message', { provider })}
             minHeight={false}
             data-cy="git-connect-commit-message"
           />

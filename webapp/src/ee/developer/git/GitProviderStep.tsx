@@ -119,10 +119,7 @@ export const GitProviderStep = ({
     <>
       <StyledContent>
         <Typography color="text.secondary">
-          {t(
-            'git_connect_provider_question',
-            'Where is your repository hosted?'
-          )}
+          {t('git_connect_provider_question')}
         </Typography>
         <StyledProviders>
           <StyledProvider
@@ -135,12 +132,12 @@ export const GitProviderStep = ({
             <StyledName>GitHub</StyledName>
             {!gitHubAvailable && (
               <StyledBadge data-cy="git-connect-provider-unavailable">
-                {t('git_connect_provider_not_set_up', 'Not set up')}
+                {t('git_connect_provider_not_set_up')}
               </StyledBadge>
             )}
             {installed && (
               <StyledInstalled data-cy="git-connect-provider-installed">
-                {t('git_connect_provider_installed', 'Installed')}
+                {t('git_connect_provider_installed')}
               </StyledInstalled>
             )}
           </StyledProvider>
@@ -153,7 +150,7 @@ export const GitProviderStep = ({
             <StyledName>GitLab</StyledName>
             {gitLabConnected && (
               <StyledInstalled data-cy="git-connect-provider-connected">
-                {t('git_connect_provider_connected', 'Connected')}
+                {t('git_connect_provider_connected')}
               </StyledInstalled>
             )}
           </StyledProvider>
@@ -166,9 +163,7 @@ export const GitProviderStep = ({
             >
               <Icon width={22} height={22} />
               <StyledName>{name}</StyledName>
-              <StyledBadge>
-                {t('git_connect_provider_soon', 'Coming soon')}
-              </StyledBadge>
+              <StyledBadge>{t('git_connect_provider_soon')}</StyledBadge>
             </StyledProvider>
           ))}
         </StyledProviders>
@@ -176,7 +171,6 @@ export const GitProviderStep = ({
           <StyledHelp>
             <T
               keyName="git_connect_install_hint"
-              defaultValue="No repository offered after signing in? <link>Install the app on GitHub</link>."
               params={{ link: <GitHubLink onClick={gitHub.changeAccess} /> }}
             />
           </StyledHelp>
