@@ -448,7 +448,14 @@ class GitLabProvider(
     }
   }
 
-  private fun JsonNode.toPullRequest() = GitPullRequest(get("iid").asInt(), get("web_url").asString())
+  /** The address ends up in a link, and a self-managed GitLab can answer anything. */
+  private fun JsonNode.toPullRequest(): GitPullRequest {
+    val url = get("web_url").asString()
+    if (!url.startsWith("https://") && !url.startsWith("http://")) {
+      throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "web_url")
+    }
+    return GitPullRequest(get("iid").asInt(), url)
+  }
 
   private fun JsonNode?.textOrNull(): String? {
     if (this == null || isNull) return null
