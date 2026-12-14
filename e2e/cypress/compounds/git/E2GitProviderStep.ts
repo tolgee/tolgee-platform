@@ -20,6 +20,17 @@ export class E2GitProviderStep {
     return this;
   }
 
+  shouldOfferInstall() {
+    gcy('git-connect-install-hint').should('be.visible');
+    return this;
+  }
+
+  shouldNotOfferInstall() {
+    gcy('git-connect-github-button').should('be.visible');
+    gcy('git-connect-install-hint').should('not.exist');
+    return this;
+  }
+
   shouldShowGitHubNotSetUp() {
     gcy('git-connect-provider-unavailable').should('be.visible');
     gcy('git-connect-github-button').should('be.disabled');

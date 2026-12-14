@@ -1,3 +1,4 @@
+import { HOST } from '../../common/constants';
 import {
   gcy,
   gcyAdvanced,
@@ -22,6 +23,18 @@ export class E2GitView {
       'gitCheck'
     );
     return this;
+  }
+
+  /** An organization the GitHub App is not installed for: test data always brings repositories. */
+  stubNoGitHubRepositories() {
+    cy.intercept('GET', '**/git-integration/github/repositories*', []);
+    return this;
+  }
+
+  /** The address the return from GitHub ends on. It opens the Connect dialog. */
+  visitAfterGitHubReturn(projectId: number): E2GitProviderStep {
+    cy.visit(`${HOST}/projects/${projectId}/developer/git?connect=1`);
+    return new E2GitProviderStep();
   }
 
   shouldHaveCheckedBranches(times: number) {
