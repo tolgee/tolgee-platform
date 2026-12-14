@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActions
 import tools.jackson.databind.ObjectMapper
+import java.sql.Timestamp
 import java.util.Date
 
 class NotificationControllerTest : AuthorizedControllerTest() {
@@ -339,6 +340,49 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     performAuthGet("/v2/notification").andAssertThatJson {
       node("_embedded.notificationModelList[0].link").isString.contains("languages=de&filters=")
     }
+  }
+
+  @Test
+  fun `a work notification lists the languages of its counted items`() {
+    val testData = WorkNotificationsTestData()
+    val started = Date(1_800_000_000_000)
+    val newKeys = testData.addWorkNotification(testData.eva, NotificationType.NEW_KEYS, started)
+    val toCheck = testData.addWorkNotification(testData.eva, NotificationType.TRANSLATIONS_TO_CHECK, started)
+    save(testData.root)
+    val counted = Timestamp(started.time + 60_000)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalFr.self.id, "REVIEW", counted)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self.id, "EDIT", counted)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartEmptyDe.self.id, "EDIT", counted)
+    addItem(testData, "NEW_KEYS", testData.cartPay.self.id, "EDIT", counted)
+    loginAsUser(testData.eva.self.username)
+
+    performAuthGet("/v2/notification/${toCheck.id}").andIsOk.andAssertThatJson {
+      node("languages").isArray.hasSize(2)
+      node("languages[0].tag").isEqualTo("de")
+      node("languages[0].name").isEqualTo("German")
+      node("languages[1].tag").isEqualTo("fr")
+    }
+    performAuthGet("/v2/notification/${newKeys.id}").andIsOk.andAssertThatJson {
+      node("languages").isArray.isEmpty()
+    }
+  }
+
+  private fun addItem(
+    testData: WorkNotificationsTestData,
+    type: String,
+    itemId: Long,
+    audience: String,
+    lastAddedAt: Timestamp,
+  ) {
+    jdbcTemplate.update(
+      "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at) " +
+        "values (?, ?, ?, 0, ?, ?)",
+      testData.project.id,
+      type,
+      itemId,
+      audience,
+      lastAddedAt,
+    )
   }
 
   private fun save(root: TestDataBuilder) {

@@ -9,7 +9,7 @@ import {
   TABLE_LAST_CELL,
 } from 'tg.component/languages/tableStyles';
 import { Channel } from 'tg.views/userSettings/notifications/ChannelRow';
-import { Flags } from 'tg.views/userSettings/notifications/Flags';
+import { LanguageFlags } from 'tg.component/languages/LanguageFlags';
 import { ProjectSettingsDialog } from 'tg.views/userSettings/notifications/ProjectSettingsDialog';
 import {
   effectiveValue,
@@ -94,7 +94,7 @@ export const NotificationProjectRow = ({ project }: Props) => {
         data-cy-project-id={project.projectId}
         sx={{ opacity: project.muted ? 0.4 : 1 }}
       >
-        <Flags languages={selectedLanguages(project)} />
+        <LanguageFlags languages={selectedLanguages(project)} />
       </StyledSummary>
       <StyledSummary
         data-cy="notifications-project-summary"

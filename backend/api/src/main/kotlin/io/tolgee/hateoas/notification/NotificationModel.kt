@@ -21,6 +21,7 @@ data class NotificationModel(
   val number: Int,
   val reasonCounts: Map<String, Int>?,
   var link: String? = null,
+  var languages: List<NotificationLanguageModel>? = null,
 ) : RepresentationModel<NotificationModel>(),
   Serializable,
   Cursorable {

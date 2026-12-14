@@ -5262,6 +5262,7 @@ export interface components {
       createdAt?: number;
       /** Format: int64 */
       id: number;
+      languages?: components["schemas"]["NotificationLanguageModel"][];
       link?: string;
       linkedComment?: components["schemas"]["LinkedCommentModel"];
       linkedTask?: components["schemas"]["TaskModel"];

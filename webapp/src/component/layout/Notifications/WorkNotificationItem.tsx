@@ -7,6 +7,7 @@ import {
   NotificationItemProps,
 } from 'tg.component/layout/Notifications/NotificationItem';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
+import { LanguageFlags } from 'tg.component/languages/LanguageFlags';
 import {
   workCountLabel,
   workReasonLabel,
@@ -21,6 +22,10 @@ const WORK_ICONS: Record<string, ReactNode> = {
 
 const StyledCount = styled(Box)`
   color: ${({ theme }) => theme.palette.primary.main};
+`;
+
+const StyledFlags = styled(Box)`
+  margin-top: ${({ theme }) => theme.spacing(0.5)};
 `;
 
 const StyledReasons = styled(Box)`
@@ -70,6 +75,11 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
               </Box>
             ))}
           </StyledReasons>
+        )}
+        {notification.languages && notification.languages.length > 0 && (
+          <StyledFlags>
+            <LanguageFlags languages={notification.languages} />
+          </StyledFlags>
         )}
       </Box>
     </NotificationItem>

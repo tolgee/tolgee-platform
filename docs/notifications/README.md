@@ -300,6 +300,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Decision:** The bell list is sorted by `updated_at` desc, then `id`, and its cursor pages on `updated_at`.
 - **Why:** New work must be easy to see, even when the notification started days ago.
 - **Example:** Anna's "new keys" started on Monday. On Wednesday it grows from 3 to 7. It moves above Tuesday's comment and shows as unread.
+- **Row:** A work row shows the project name in dark text, and flags of the languages of its counted items (at most 4, then "+N"; a tooltip gives the name and tag). New keys have no flags, because a new key has no language. `WorkNotificationKeys.getLanguageIds` finds the languages with the same SQL as the key list of decision 44.
 
 ### 44. Links open the current work; New keys open the counted keys
 

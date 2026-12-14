@@ -54,6 +54,11 @@ const StyledRightDetailText = styled(Typography)`
 
 const StyledProject = styled(StyledTime)`
   grid-area: notification-project;
+
+  & .MuiTypography-root {
+    color: ${({ theme }) => theme.palette.text.primary};
+    font-weight: 500;
+  }
 `;
 
 export type NotificationItemProps = {

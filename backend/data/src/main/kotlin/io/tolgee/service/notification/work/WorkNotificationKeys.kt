@@ -26,28 +26,32 @@ class WorkNotificationKeys(
     val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
     return jdbcTemplate
       .queryForList(
-        """
-      select distinct k.key_id
-      from notification n
-      join notification_item i on i.project_id = n.project_id and i.type = n.type
-        and i.last_added_at >= n.started_at
-        and (n.ended_at is null or i.last_added_at <= n.ended_at)
-        and i.skipped_user_id is distinct from n.user_id
-      left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
-      left join translation_suggestion s on i.type = 'SUGGESTIONS' and s.id = i.item_id
-      cross join lateral (
-        select
-          case i.type when 'NEW_KEYS' then i.item_id when 'TRANSLATIONS_TO_CHECK' then t.key_id else s.key_id end
-            as key_id,
-          case i.type when 'NEW_KEYS' then i.language_id else coalesce(t.language_id, s.language_id) end
-            as language_id
-      ) k
-      where n.id = ? and k.key_id is not null and ${includedSql("i.audience", "k.language_id")}
-      """,
+        "select distinct k.key_id $COUNTED_ITEMS where n.id = ? and k.key_id is not null and $INCLUDED",
         Long::class.java,
         notificationId,
         *includedArgs(recipient),
       ).filterNotNull()
+  }
+
+  /** Languages of the items the notifications counted for the user; New keys have none. */
+  fun getLanguageIds(
+    userId: Long,
+    projectId: Long,
+    notificationIds: Collection<Long>,
+  ): Map<Long, Set<Long>> {
+    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyMap()
+    return jdbcTemplate
+      .query(
+        """
+        select distinct n.id, k.language_id $COUNTED_ITEMS
+        where n.id = any(?::bigint[]) and n.user_id = ? and k.key_id is not null and i.type <> 'NEW_KEYS' and $INCLUDED
+        """,
+        { rs, _ -> rs.getLong(1) to rs.getLong(2) },
+        notificationIds.toTypedArray(),
+        userId,
+        *includedArgs(recipient),
+      ).groupBy({ it.first }, { it.second })
+      .mapValues { it.value.toSet() }
   }
 
   fun getSummaryKeyIds(
@@ -74,18 +78,39 @@ class WorkNotificationKeys(
       ).filterNotNull()
   }
 
-  /** [WorkRecipient.includes] applied in SQL; the language lists come from the recipient, see [includedArgs]. */
-  private fun includedSql(
-    audience: String,
-    languageId: String,
-  ) = NotificationAudience.entries.joinToString(
-    separator = " or ",
-    prefix = "(($languageId = $KEY_LEVEL_LANGUAGE_ID and ?) or ",
-    postfix = ")",
-  ) { "($audience = '${it.name}' and $languageId = any(?::bigint[]))" }
-
   private fun includedArgs(recipient: WorkRecipient): Array<Any> {
     val languageLists: List<Any> = NotificationAudience.entries.map { recipient.languageIdsOf(it).toTypedArray() }
     return (listOf<Any>(recipient.chosenEditLanguageIds.isNotEmpty()) + languageLists).toTypedArray()
+  }
+
+  companion object {
+    private const val COUNTED_ITEMS = """
+      from notification n
+      join notification_item i on i.project_id = n.project_id and i.type = n.type
+        and i.last_added_at >= n.started_at
+        and (n.ended_at is null or i.last_added_at <= n.ended_at)
+        and i.skipped_user_id is distinct from n.user_id
+      left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
+      left join translation_suggestion s on i.type = 'SUGGESTIONS' and s.id = i.item_id
+      cross join lateral (
+        select
+          case i.type when 'NEW_KEYS' then i.item_id when 'TRANSLATIONS_TO_CHECK' then t.key_id else s.key_id end
+            as key_id,
+          case i.type when 'NEW_KEYS' then i.language_id else coalesce(t.language_id, s.language_id) end
+            as language_id
+      ) k
+    """
+
+    private val INCLUDED = includedSql("i.audience", "k.language_id")
+
+    /** [WorkRecipient.includes] applied in SQL; the language lists come from the recipient, see [includedArgs]. */
+    private fun includedSql(
+      audience: String,
+      languageId: String,
+    ) = NotificationAudience.entries.joinToString(
+      separator = " or ",
+      prefix = "(($languageId = $KEY_LEVEL_LANGUAGE_ID and ?) or ",
+      postfix = ")",
+    ) { "($audience = '${it.name}' and $languageId = any(?::bigint[]))" }
   }
 }
