@@ -376,7 +376,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
     val first = push()
     provider.approve(first.pullRequestNumber!!)
 
-    gitPushService.checkPullRequests(testData.project.id)
+    gitPushService.checkBranches(testData.project.id)
 
     mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.APPROVED)
   }

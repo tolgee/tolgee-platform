@@ -140,6 +140,11 @@ class GitIntegrationTestData : BaseTestData() {
     branchMapping.self.pushMethod = GitPushMethod.COMMIT
   }
 
+  /** [branchMapping] was pushed when nothing remembered yet how Tolgee left the files. */
+  fun setPushedBefore() {
+    branchMapping.self.lastPushedAt = Date(Date().time - 3_600_000)
+  }
+
   fun setSchedule(schedule: GitPushSchedule) {
     connection.self.pushSchedule = schedule
   }
@@ -321,19 +326,25 @@ class GitIntegrationTestData : BaseTestData() {
       pullRequestMergedAt = Date(now.time - 7_200_000)
     }
     val states = listOf(GitPullRequestState.APPROVED, GitPullRequestState.PAUSED, GitPullRequestState.CLOSED)
-    addConnections(states.size).forEachIndexed { index, branch ->
+    val branches = addConnections(states.size + 1)
+    states.forEachIndexed { index, state ->
       val number = index + 2
-      branch.self.apply {
+      branches[index].self.apply {
         lastPushedAt = Date(now.time - 3_600_000)
         pullRequestNumber = number
         pullRequestUrl = "https://git.example/pull/$number"
         pullRequestChanges = 8
-        pullRequestState = states[index]
-        if (states[index] == GitPullRequestState.APPROVED) {
+        pullRequestState = state
+        if (state == GitPullRequestState.APPROVED) {
           pendingSince = now
           lastChangeAt = now
         }
       }
+    }
+    // Paused because someone changed its translation files in Git.
+    branches.last().self.apply {
+      lastPushedAt = Date(now.time - 3_600_000)
+      changedInGit = true
     }
   }
 

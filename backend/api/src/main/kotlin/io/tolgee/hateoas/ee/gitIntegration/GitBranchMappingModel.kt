@@ -49,5 +49,11 @@ class GitBranchMappingModel(
   @Schema(description = "Whether translation data changed since the last push")
   @get:JsonProperty("hasPendingChanges")
   val hasPendingChanges: Boolean,
+  @Schema(
+    description =
+      "Someone changed the translation files in Git and a push would replace that, " +
+        "so nothing is pushed until a push is confirmed",
+  )
+  val changedInGit: Boolean,
 ) : RepresentationModel<GitBranchMappingModel>(),
   Serializable
