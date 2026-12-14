@@ -732,9 +732,9 @@ export interface paths {
     get: operations["listGitRepositoryConnections"];
     post: operations["connectGitRepository"];
   };
-  "/v2/projects/{projectId}/git-repositories/pull-requests/check": {
-    /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
-    post: operations["checkGitPullRequests"];
+  "/v2/projects/{projectId}/git-repositories/check": {
+    /** Tolgee asks about open pull requests regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. It also looks at the branches that are up to date: when someone changed their translation files in Git, the branch is paused. */
+    post: operations["checkGitBranches"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}": {
     /** Nothing is pushed. The changed settings wait for the next push like a change in Tolgee does, and that push rebuilds the pull request with them. */
@@ -4140,6 +4140,8 @@ export interface components {
       id: number;
     };
     GitBranchMappingModel: {
+      /** @description Someone changed the translation files in Git and a push would replace that, so nothing is pushed until a push is confirmed */
+      changedInGit: boolean;
       /** @description The last commit put on a branch that is committed to */
       commitSha?: string;
       commitUrl?: string;
@@ -5284,7 +5286,7 @@ export interface components {
     ImportSettingsModel: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
+      /** @description If true, key descriptions will be overridden by the import */
       overrideKeyDescriptions: boolean;
     };
     ImportSettingsRequest: {
@@ -21904,9 +21906,13 @@ export interface operations {
       };
     };
   };
-  /** Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. */
-  checkGitPullRequests: {
+  /** Tolgee asks about open pull requests regularly by itself. This asks right away, so a merge, an approval, a commit by a person or a close shows in the list of connected repositories without waiting. It also looks at the branches that are up to date: when someone changed their translation files in Git, the branch is paused. */
+  checkGitBranches: {
     parameters: {
+      query: {
+        /** Also looks at a branch whose Git branch did not move since the last look. That finds a change in Tolgee that was not noticed, and costs more requests to the provider */
+        thorough?: boolean;
+      };
       path: {
         projectId: number;
       };

@@ -543,6 +543,7 @@ declare namespace DataCy {
         "git-push-method-select": true;
         "git-push-method-warning": true;
         "git-reconnect-button": true;
+        "git-refresh-button": true;
         "git-repository-card": true;
         "git-schedule-badge": true;
         "git-subtitle": true;

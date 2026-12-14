@@ -20,6 +20,7 @@ import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { GitBranchNote } from 'tg.ee.module/developer/git/GitBranchNote';
 import { GitBranchStatus } from 'tg.ee.module/developer/git/GitBranchStatus';
 import {
+  isChecked,
   isOpenState,
   PushConfirmation,
   statusOf,
@@ -96,8 +97,9 @@ type Props = {
   canManage: boolean;
   /** Without the feature a connection can only be disconnected. */
   canEdit: boolean;
-  /** The provider is being asked about the open pull requests of this repository. */
+  /** The provider is being asked about the branches of the project. */
   checking: boolean;
+  onRefresh: () => void;
 };
 
 export const GitRepositoryCard = ({
@@ -106,6 +108,7 @@ export const GitRepositoryCard = ({
   canManage,
   canEdit,
   checking,
+  onRefresh,
 }: Props) => {
   const format = findGitFormat(data.format, data.structureDelimiter);
 
@@ -186,7 +189,8 @@ export const GitRepositoryCard = ({
             branch={branch}
             canPush={canPush}
             canManage={canManage}
-            checking={checking && isOpenState(branch.pullRequestState)}
+            checking={checking && isChecked(branch)}
+            onRefresh={onRefresh}
             tolgeeBranch={
               branch.tolgeeBranchName ??
               (branching ? tolgeeBranches.default?.name : undefined)
@@ -224,6 +228,7 @@ type BranchRowProps = {
   canPush: boolean;
   canManage: boolean;
   checking: boolean;
+  onRefresh: () => void;
   /** Shown before the Git branch when the project uses branching. */
   tolgeeBranch: string | undefined;
   /** The row of another Tolgee branch than the default one can be configured and disconnected. */
@@ -236,6 +241,7 @@ const BranchRow = ({
   canPush,
   canManage,
   checking,
+  onRefresh,
   tolgeeBranch,
   withMenu,
 }: BranchRowProps) => {
@@ -245,18 +251,23 @@ const BranchRow = ({
   const gitHub = useGoToGitHub();
   const status = statusOf(branch);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const isHeld = status === 'approved' || status === 'paused';
+  const isHeld =
+    status === 'approved' || status === 'paused' || status === 'changed-in-git';
   // Only a plain open pull request with nothing waiting has nothing to update. An approved one may
   // need a rebuild after its target changed, and a push by hand rebuilds one that is behind or
   // holds other changes.
   const isRebuilt =
     branch.mergeBlocker === 'BEHIND' || branch.mergeBlocker === 'OTHER_CHANGES';
-  const showPush = !(status === 'pull-request' && !isRebuilt);
-  const showPreview = !(
-    status === 'up-to-date' ||
-    status === 'pull-request' ||
-    (isHeld && !branch.hasPendingChanges)
-  );
+  const showPush =
+    status !== 'up-to-date' && !(status === 'pull-request' && !isRebuilt);
+  // What a push would replace in Git is what the preview of a branch paused for it shows.
+  const showPreview =
+    status === 'changed-in-git' ||
+    !(
+      status === 'up-to-date' ||
+      status === 'pull-request' ||
+      (isHeld && !branch.hasPendingChanges)
+    );
   const provider = connection.provider;
   const [changeTokenOpen, setChangeTokenOpen] = useState(false);
   const pushLabel = pushLabelOf(status, branch, provider, t);
@@ -367,6 +378,17 @@ const BranchRow = ({
             {t('git_preview_button', 'Preview')}
           </Button>
         )}
+        {status === 'up-to-date' && (
+          <Button
+            size="small"
+            color="inherit"
+            onClick={onRefresh}
+            disabled={!canPush || checking}
+            data-cy="git-refresh-button"
+          >
+            {t('git_refresh_button', 'Refresh')}
+          </Button>
+        )}
         {showPush && (
           <LoadingButton
             size="small"
@@ -473,6 +495,13 @@ function heldPushOf(
     number: String(branch.pullRequestNumber),
     link: <PullRequestTextLink href={branch.pullRequestUrl} />,
   };
+  const updatesApproved = (
+    <T
+      keyName="git_update_approved_dialog_message"
+      defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is approved. Updating it may dismiss the approval and runs CI again."
+      params={params}
+    />
+  );
   if (status === 'approved') {
     return {
       confirmed: 'APPROVED' as const,
@@ -483,13 +512,7 @@ function heldPushOf(
           params={{ provider }}
         />
       ),
-      message: (
-        <T
-          keyName="git_update_approved_dialog_message"
-          defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is approved. Updating it may dismiss the approval and runs CI again."
-          params={params}
-        />
-      ),
+      message: updatesApproved,
     };
   }
   const replacesCommits = (
@@ -509,6 +532,31 @@ function heldPushOf(
         />
       ),
       message: replacesCommits,
+    };
+  }
+  if (status === 'changed-in-git') {
+    // The same confirmation lets the push through an approval and over other commits.
+    const state = branch.pullRequestState;
+    return {
+      confirmed: 'REPLACE_COMMITS' as const,
+      title: (
+        <T
+          keyName="git_resume_updates_dialog_title"
+          defaultValue="Resume updates"
+        />
+      ),
+      message: (
+        <Box display="grid" gap={1}>
+          <div>
+            <T
+              keyName="git_resume_git_edits_dialog_message"
+              defaultValue="Changes that other people made to the translation files in Git will be replaced."
+            />
+          </div>
+          {isOpenState(state) && <div>{replacesCommits}</div>}
+          {state === 'APPROVED' && <div>{updatesApproved}</div>}
+        </Box>
+      ),
     };
   }
   if (branch.mergeBlocker === 'OTHER_CHANGES') {
@@ -568,7 +616,7 @@ function pushLabelOf(
   provider: GitProviderType,
   t: ReturnType<typeof useTranslate>['t']
 ) {
-  if (status === 'paused') {
+  if (status === 'paused' || status === 'changed-in-git') {
     return t('git_resume_updates_button', 'Resume updates');
   }
   if (isOpenState(branch.pullRequestState)) {
