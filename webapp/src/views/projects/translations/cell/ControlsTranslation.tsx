@@ -9,7 +9,10 @@ import {
 } from '@untitled-ui/icons-react';
 import { useTranslate } from '@tolgee/react';
 
-import { StateInType } from 'tg.constants/translationStates';
+import {
+  StateInType,
+  TRANSLATION_STATES,
+} from 'tg.constants/translationStates';
 import { components } from 'tg.service/apiSchema.generated';
 import { ControlsButton } from './ControlsButton';
 import { CopyTranslationButton } from 'tg.views/projects/translations/cell/CopyTranslationButton';
@@ -111,7 +114,7 @@ export const ControlsTranslation: React.FC<
   active,
   className,
 }) => {
-  const [hasNextState, setHasNextState] = React.useState(false);
+  const hasNextState = Boolean(state && TRANSLATION_STATES[state]?.next);
   const spots: string[] = [];
 
   const translateTransition = useTaskTransitionTranslation();
@@ -186,7 +189,6 @@ export const ControlsTranslation: React.FC<
           state={state}
           onStateChange={onStateChange}
           className={CELL_SHOW_ON_HOVER}
-          onNextStateExist={setHasNextState}
         />
       )}
       {inDomEdit && (
