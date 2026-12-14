@@ -462,7 +462,9 @@ export const actionsConfiguration: Partial<
           defaultValue="Pushed {count, plural, one {# translation} other {# translations}} in PR <link>{pullRequest}</link>"
           params={{
             ...params,
-            pullRequest: `#${params?.number}`,
+            pullRequest: `${params?.provider === 'GITLAB' ? '!' : '#'}${
+              params?.number
+            }`,
             link: <PullRequestTextLink href={String(params?.url)} />,
           }}
         />
