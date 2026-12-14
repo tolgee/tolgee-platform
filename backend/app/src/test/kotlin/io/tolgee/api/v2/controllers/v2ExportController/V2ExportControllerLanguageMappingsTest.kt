@@ -157,7 +157,11 @@ class V2ExportControllerLanguageMappingsTest : ProjectAuthControllerTest("/v2/pr
       )
 
     val csv = parsed["all.csv"]!!
-    csv.lines().first().assert.isEqualTo("\"key\",\"de_DE\",\"en_US\"")
+    csv
+      .lines()
+      .first()
+      .assert
+      .isEqualTo("\"key\",\"de_DE\",\"en_US\"")
     csv.assert.contains("\"A key\",\"Z translation\"")
   }
 
@@ -177,6 +181,20 @@ class V2ExportControllerLanguageMappingsTest : ProjectAuthControllerTest("/v2/pr
     performProjectAuthPost(
       "export",
       mapOf("languageMappings" to mapOf("de" to " ")),
+    ).andIsBadRequest
+      .andHasErrorMessage(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `returns 400 when mapped tags end up in the same file`() {
+    performProjectAuthPost(
+      "export",
+      mapOf(
+        "format" to "JSON",
+        "fileStructureTemplate" to "{snakeLanguageTag}.{extension}",
+        "languageMappings" to mapOf("en" to "en-US", "de" to "en_US"),
+      ),
     ).andIsBadRequest
       .andHasErrorMessage(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS)
   }

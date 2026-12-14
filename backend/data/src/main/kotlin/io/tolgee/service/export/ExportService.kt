@@ -38,7 +38,16 @@ class ExportService(
       val languageTagMapper = ExportLanguageTagMapper(languageMappings)
       val data = getDataForExport(projectId, exportParams)
       val baseLanguage = getProjectBaseLanguage(projectId)
-      languageTagMapper.validate(data.map { it.languageTag } + exportParams.languages.orEmpty())
+      val exportedTags = data.map { it.languageTag } + exportParams.languages.orEmpty()
+      languageTagMapper.validate(exportedTags)
+      val mappedData = languageTagMapper.map(data)
+      val mappedExportParams = languageTagMapper.map(exportParams)
+      if (!languageTagMapper.isEmpty) {
+        val filePathProvider = fileExporterFactory.getFilePathProvider(mappedExportParams, mappedData)
+        languageTagMapper.validateFilePaths(exportedTags) { tag ->
+          filePathProvider.getFilePath(namespace = null, languageTag = tag)
+        }
+      }
       val project = projectService.get(projectId)
       val baseTranslationsProvider =
         getBaseTranslationsProvider(
@@ -49,8 +58,8 @@ class ExportService(
 
       fileExporterFactory
         .create(
-          data = languageTagMapper.map(data),
-          exportParams = languageTagMapper.map(exportParams),
+          data = mappedData,
+          exportParams = mappedExportParams,
           baseTranslationsProvider = { languageTagMapper.map(baseTranslationsProvider()) },
           languageTagMapper.map(baseLanguage),
           projectIcuPlaceholdersSupport = project.icuPlaceholders,

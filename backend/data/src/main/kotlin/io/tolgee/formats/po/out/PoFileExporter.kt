@@ -45,7 +45,7 @@ class PoFileExporter(
   private fun convertMessage(translation: ExportTranslationView): ToPoConversionResult {
     return IcuToPoMessageConvertor(
       message = translation.text ?: "",
-      languageTag = translation.languageTag,
+      languageTag = translation.localeTag,
       placeholderConvertorFactory = messageFormat.paramConvertorFactory,
       forceIsPlural = translation.key.isPlural,
       projectIcuPlaceholdersSupport = projectIcuPlaceholdersSupport,
@@ -75,7 +75,7 @@ class PoFileExporter(
 
   private fun initPoFile(translation: ExportTranslationView): StringBuilder {
     val builder = StringBuilder()
-    val pluralData = getPluralData(translation.languageTag)
+    val pluralData = getPluralData(translation.localeTag)
     builder.appendLine("msgid \"\"")
     builder.appendLine("msgstr \"\"")
     builder.appendLine("\"Language: ${translation.languageTag}\\n\"")

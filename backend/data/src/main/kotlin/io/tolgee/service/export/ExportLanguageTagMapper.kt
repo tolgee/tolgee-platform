@@ -14,7 +14,7 @@ import io.tolgee.service.export.dataProvider.ExportTranslationView
  * Languages without mapping keep their project tag.
  */
 class ExportLanguageTagMapper(
-  languageMappings: Map<String, String>?,
+  private val languageMappings: Map<String, String>?,
 ) {
   private val mappings: Map<String, String> = languageMappings?.filter { it.key != it.value } ?: emptyMap()
 
@@ -35,6 +35,7 @@ class ExportLanguageTagMapper(
         key = view.key,
         languageTag = map(view.languageTag),
         description = view.description,
+        localeTag = view.localeTag,
       )
     }
   }
@@ -65,14 +66,14 @@ class ExportLanguageTagMapper(
    * end up with the same tag, since their files would overwrite each other.
    */
   fun validate(exportedTags: Collection<String>) {
-    if (isEmpty) {
-      return
-    }
-
-    mappings.forEach { (from, to) ->
+    languageMappings?.forEach { (from, to) ->
       if (to.isBlank()) {
         throw BadRequestException(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS, listOf(from, to))
       }
+    }
+
+    if (isEmpty) {
+      return
     }
 
     exportedTags
@@ -81,6 +82,33 @@ class ExportLanguageTagMapper(
       .forEach { (to, fromTags) ->
         if (fromTags.size > 1) {
           throw BadRequestException(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS, fromTags + to)
+        }
+      }
+  }
+
+  /**
+   * Different tags can still end up in the same file once they're converted for the path
+   * (`en-US` and `en_US` both become `values-en-rUS` or `en_US`). Rejects that when a mapping
+   * caused it. Languages that share a file without mappings (formats with all languages in
+   * one file) are left alone.
+   *
+   * @param getFilePath returns the file path the format would use for the given tag
+   */
+  fun validateFilePaths(
+    exportedTags: Collection<String>,
+    getFilePath: (languageTag: String) -> String,
+  ) {
+    if (isEmpty) {
+      return
+    }
+
+    exportedTags
+      .distinct()
+      .groupBy { getFilePath(map(it)) }
+      .forEach { (path, fromTags) ->
+        val collidingTags = fromTags.distinctBy { getFilePath(it) }
+        if (collidingTags.size > 1) {
+          throw BadRequestException(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS, collidingTags + path)
         }
       }
   }
