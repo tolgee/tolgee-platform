@@ -17,6 +17,7 @@ class NotificationSettingsModelAssembler :
     NotificationSettingModel(
       accountSecurity = view.groupModel(NotificationTypeGroup.ACCOUNT_SECURITY),
       tasks = view.groupModel(NotificationTypeGroup.TASKS),
+      gitIntegration = view.groupModel(NotificationTypeGroup.GIT_INTEGRATION),
     )
 
   private fun List<NotificationSetting>.groupModel(group: NotificationTypeGroup) =

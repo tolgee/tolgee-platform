@@ -55,4 +55,6 @@ class FrontendUrlProvider(
   fun getMembersUrl(projectId: Long): String = "${getProjectUrl(projectId)}/manage/permissions"
 
   fun getTasksUrl(projectId: Long): String = "${getProjectUrl(projectId)}/tasks"
+
+  fun getGitUrl(projectId: Long): String = "${getProjectUrl(projectId)}/developer/git"
 }
