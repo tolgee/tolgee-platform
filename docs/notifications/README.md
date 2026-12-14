@@ -139,7 +139,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 - **Decision:** `notification_item` keeps one row per item and audience, with the time it was last counted (`last_added_at`). A person has the item when that time is not before their notification's `started_at`.
 - **Why:** A count goes to everybody in the audience at the same moment, so one time per item is enough. Per-person memory would store every item for every recipient.
-- **Example:** A 1M-key import in a team of 20 people needs about 1M rows (about 170 MB, gone within 30 days), not about 20M per-person entries.
+- **Example:** A 1M-key import in a team of 20 people needs about 1M rows (about 170 MB, gone within 90 days), not about 20M per-person entries.
 
 ### 20. A change counts if at least one change by somebody else is in it
 
@@ -165,11 +165,11 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Why:** One item can go to different people at different times. One row per item would hide the item from the people who never got it.
 - **Example:** Tom saves X, and the reviewers get it as "not reviewed" (`REVIEW`). An hour later the base text changes, and X becomes outdated. Jana (edit, no review) gets +1 through the `EDIT` row. A reviewer with edit access already has X through the `REVIEW` row, so they don't get it twice. In the same way, French translators still get a key after its German translation was cleared.
 
-### 24. Memory rows are kept for 30 days at most
+### 24. Memory rows and bell rows are kept for 90 days
 
-- **Decision:** A daily cleanup deletes memory rows older than the oldest open `started_at` / `since` of that project and type, and all rows older than 30 days. It also deletes work notifications 14 days after they end, other bell rows 14 days after their last update when read, and after 90 days when unread.
-- **Why:** The table stays the size of one month of changes. A row older than every open notification gives the same result as no row. A "New keys" link needs memory rows (decision 44), so an ended work notification does not stay much longer than them. An unread mention must survive a three-week vacation.
-- **Example:** Anna leaves her notification open for 40 days. A change to an item counted 35 days ago adds +1 again. That fits "the number only grows" (decision 8).
+- **Decision:** A daily cleanup deletes memory rows older than 90 days, work notifications 90 days after they end, and other bell rows 90 days after their last update, read or not. Security notifications (password, MFA, passkey) are never deleted. One constant, `NotificationCleaner.MAX_AGE`, sets all three ages.
+- **Why:** The links of old bell rows and summary emails read memory rows (decision 44), so memory rows must live as long as the bell rows. People come back to a row after a holiday. Security notifications are a record of account changes.
+- **Example:** Anna leaves her notification open for 100 days. A change to an item counted 95 days ago adds +1 again. That fits "the number only grows" (decision 8).
 
 ### 25. The number is written once per run, then the bell reloads
 

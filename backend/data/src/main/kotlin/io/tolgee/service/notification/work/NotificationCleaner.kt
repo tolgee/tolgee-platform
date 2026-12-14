@@ -5,6 +5,7 @@ import io.tolgee.component.LockingProvider
 import io.tolgee.component.SchedulingManager
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.util.Logging
 import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.logger
@@ -39,14 +40,12 @@ class NotificationCleaner(
   fun cleanup() {
     lockingProvider.withLockingIfFree(LOCK_NAME, Duration.ofHours(1)) {
       runSentryCatching {
-        val now = currentDateProvider.date.toInstant()
-        val items = deleteInBatches(DELETE_ITEMS, Timestamp.from(now - MEMORY_MAX_AGE))
-        val ended = deleteInBatches(DELETE_ENDED_WORK, Timestamp.from(now - ENDED_WORK_MAX_AGE))
-        val read = deleteInBatches(DELETE_OTHER_READ, Timestamp.from(now - READ_MAX_AGE))
-        val unread = deleteInBatches(DELETE_OTHER, Timestamp.from(now - UNREAD_MAX_AGE))
+        val cutoff = Timestamp.from(currentDateProvider.date.toInstant() - MAX_AGE)
+        val items = deleteInBatches(DELETE_ITEMS, cutoff)
+        val ended = deleteInBatches(DELETE_ENDED_WORK, cutoff)
+        val other = deleteInBatches(DELETE_OTHER, cutoff)
         logger.info(
-          "Notification cleanup deleted $items memory rows, $ended ended work notifications, " +
-            "${read + unread} other notifications",
+          "Notification cleanup deleted $items memory rows, $ended ended work notifications, $other other notifications",
         )
       }
     }
@@ -67,48 +66,28 @@ class NotificationCleaner(
   companion object {
     const val BATCH_SIZE = 10_000
     private const val LOCK_NAME = "notification_cleanup_lock"
-    private val MEMORY_MAX_AGE = Duration.ofDays(30)
-    private val ENDED_WORK_MAX_AGE = Duration.ofDays(14)
-    private val READ_MAX_AGE = Duration.ofDays(14)
-    private val UNREAD_MAX_AGE = Duration.ofDays(90)
 
-    /**
-     * A row older than the oldest open notification and the oldest summary counter of its project and type
-     * gives the same count as no row. Rows older than the maximum age go in any case.
-     */
-    private val DELETE_ITEMS = """
-      with oldest_open as (
-        select project_id, type, min(since) as since from (
-          select project_id, type, started_at as since from notification
-          where ended_at is null and type in ${NotificationType.WORK_TYPES_SQL}
-          union all
-          select project_id, type, since from notification_summary_counter
-        ) open_since
-        group by project_id, type
-      )
-      delete from notification_item where ctid in (
-        select i.ctid from notification_item i
-        left join oldest_open o on o.project_id = i.project_id and o.type = i.type
-        where i.last_added_at < ? or o.since is null or i.last_added_at < o.since
-        limit ?
-      )
+    /** Bell rows and the memory rows their links read must live equally long. */
+    private val MAX_AGE = Duration.ofDays(90)
+
+    private val SECURITY_TYPES_SQL =
+      NotificationType.entries
+        .filter { it.group == NotificationTypeGroup.ACCOUNT_SECURITY }
+        .joinToString(", ", "(", ")") { "'${it.name}'" }
+
+    private const val DELETE_ITEMS = """
+      delete from notification_item where ctid in (select ctid from notification_item where last_added_at < ? limit ?)
     """
 
     private const val DELETE_ENDED_WORK = """
       delete from notification where id in (select id from notification where ended_at < ? limit ?)
     """
 
-    private val DELETE_OTHER_READ = """
-      delete from notification where id in (
-        select id from notification
-        where seen and updated_at < ? and type not in ${NotificationType.WORK_TYPES_SQL}
-        limit ?
-      )
-    """
-
     private val DELETE_OTHER = """
       delete from notification where id in (
-        select id from notification where updated_at < ? and type not in ${NotificationType.WORK_TYPES_SQL} limit ?
+        select id from notification
+        where updated_at < ? and type not in ${NotificationType.WORK_TYPES_SQL} and type not in $SECURITY_TYPES_SQL
+        limit ?
       )
     """
   }

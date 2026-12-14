@@ -7101,4 +7101,9 @@
             <column name="organization_id"/>
         </createIndex>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-item-last-added-at-index">
+        <createIndex tableName="notification_item" indexName="notification_item_last_added_at_idx">
+            <column name="last_added_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

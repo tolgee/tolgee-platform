@@ -44,51 +44,27 @@ class NotificationCleanerTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `memory row older than every open notification and counter is deleted`() {
-    save { open(eva, NotificationType.NEW_KEYS, daysAgo(2)) }
-    counter(testData.anna.id, "NEW_KEYS", daysAgo(3))
-    item("NEW_KEYS", testData.cartTotal.self.id, daysAgo(4))
-    item("NEW_KEYS", testData.cartEmpty.self.id, daysAgo(1))
-    item("TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self.id, daysAgo(1))
+  fun `memory row older than 90 days is deleted, a newer one stays without any open notification`() {
+    save()
+    item("NEW_KEYS", testData.cartTotal.self.id, daysAgo(91))
+    item("NEW_KEYS", testData.cartEmpty.self.id, daysAgo(89))
+    item("TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self.id, daysAgo(89))
     notificationCleaner.batchSize = 1
 
     notificationCleaner.cleanup()
 
-    items().assert.containsExactly("NEW_KEYS" to testData.cartEmpty.self.id)
-  }
-
-  @Test
-  fun `memory row newer than an open notification stays`() {
-    save { open(eva, NotificationType.NEW_KEYS, daysAgo(10)) }
-    item("NEW_KEYS", testData.cartTotal.self.id, daysAgo(5))
-    item("TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self.id, daysAgo(5))
-    counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", daysAgo(6))
-
-    notificationCleaner.cleanup()
-
     items().assert.containsExactlyInAnyOrder(
-      "NEW_KEYS" to testData.cartTotal.self.id,
+      "NEW_KEYS" to testData.cartEmpty.self.id,
       "TRANSLATIONS_TO_CHECK" to testData.cartTotalDe.self.id,
     )
   }
 
   @Test
-  fun `memory row older than 30 days is deleted even with an older open notification`() {
-    save { open(eva, NotificationType.NEW_KEYS, daysAgo(40)) }
-    item("NEW_KEYS", testData.cartTotal.self.id, daysAgo(31))
-    item("NEW_KEYS", testData.cartEmpty.self.id, daysAgo(29))
-
-    notificationCleaner.cleanup()
-
-    items().assert.containsExactly("NEW_KEYS" to testData.cartEmpty.self.id)
-  }
-
-  @Test
-  fun `work notification ended over 14 days ago is deleted and a newer one stays`() {
+  fun `work notification ended over 90 days ago is deleted and a newer one stays`() {
     save {
-      open(eva, NotificationType.NEW_KEYS, daysAgo(100), endedAt = daysAgo(15))
-      open(tom, NotificationType.NEW_KEYS, daysAgo(100), endedAt = daysAgo(13))
-      open(jana, NotificationType.NEW_KEYS, daysAgo(100))
+      open(eva, NotificationType.NEW_KEYS, daysAgo(200), endedAt = daysAgo(91))
+      open(tom, NotificationType.NEW_KEYS, daysAgo(200), endedAt = daysAgo(89))
+      open(jana, NotificationType.NEW_KEYS, daysAgo(200))
     }
 
     notificationCleaner.cleanup()
@@ -100,31 +76,34 @@ class NotificationCleanerTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `other notifications go 14 days after the last update when read and 90 days when unread`() {
+  fun `other notifications go 90 days after the last update, read or not, and security ones stay`() {
     lateinit var readOld: Notification
     lateinit var readNew: Notification
     lateinit var unreadOld: Notification
-    lateinit var unreadVeryOld: Notification
+    lateinit var unreadNew: Notification
+    lateinit var security: Notification
     lateinit var openWork: Notification
     save {
       readOld = other(seen = true)
       readNew = other(seen = true)
       unreadOld = other(seen = false)
-      unreadVeryOld = other(seen = false)
-      openWork = addWorkNotification(eva, NotificationType.NEW_KEYS, daysAgo(100))
+      unreadNew = other(seen = false)
+      security = other(seen = true)
+      openWork = addWorkNotification(eva, NotificationType.NEW_KEYS, daysAgo(200))
     }
-    setReadAndUpdated(readOld, daysAgo(15))
-    setReadAndUpdated(readNew, daysAgo(13))
-    setReadAndUpdated(unreadOld, daysAgo(89))
-    setReadAndUpdated(unreadVeryOld, daysAgo(91))
-    setReadAndUpdated(openWork, daysAgo(100), seen = true)
+    setReadAndUpdated(readOld, daysAgo(91), type = NotificationType.COMMENT_MENTION)
+    setReadAndUpdated(readNew, daysAgo(89), type = NotificationType.COMMENT_MENTION)
+    setReadAndUpdated(unreadOld, daysAgo(91), type = NotificationType.COMMENT_MENTION)
+    setReadAndUpdated(unreadNew, daysAgo(89), type = NotificationType.COMMENT_MENTION)
+    setReadAndUpdated(security, daysAgo(1000))
+    setReadAndUpdated(openWork, daysAgo(200), seen = true)
 
     notificationCleaner.cleanup()
 
     jdbcTemplate
       .queryForList("select id from notification where user_id = ?", Long::class.java, testData.eva.self.id)
       .assert
-      .containsExactlyInAnyOrder(readNew.id, unreadOld.id, openWork.id)
+      .containsExactlyInAnyOrder(readNew.id, unreadNew.id, security.id, openWork.id)
   }
 
   private fun daysAgo(days: Long) = Date.from(now - Duration.ofDays(days))
@@ -141,11 +120,13 @@ class NotificationCleanerTest : AbstractSpringTest() {
     notification: Notification,
     updatedAt: Date,
     seen: Boolean = notification.seen,
+    type: NotificationType = notification.type,
   ) {
     jdbcTemplate.update(
-      "update notification set updated_at = ?, seen = ? where id = ?",
+      "update notification set updated_at = ?, seen = ?, type = ? where id = ?",
       Timestamp(updatedAt.time),
       seen,
+      type.name,
       notification.id,
     )
   }
@@ -157,20 +138,6 @@ class NotificationCleanerTest : AbstractSpringTest() {
     endedAt: Date? = null,
   ) {
     testData.addWorkNotification(builder, notificationType, started, ended = endedAt)
-  }
-
-  private fun counter(
-    userId: Long,
-    type: String,
-    since: Date,
-  ) {
-    jdbcTemplate.update(
-      "insert into notification_summary_counter (user_id, project_id, type, number, since) values (?, ?, ?, 1, ?)",
-      userId,
-      testData.project.id,
-      type,
-      Timestamp(since.time),
-    )
   }
 
   private fun item(
