@@ -494,6 +494,7 @@ declare namespace DataCy {
         "git-connect-format-select": true;
         "git-connect-github-button": true;
         "git-connect-gitlab-button": true;
+        "git-connect-install-hint": true;
         "git-connect-keys-filter": true;
         "git-connect-keys-item": true;
         "git-connect-keys-select": true;
