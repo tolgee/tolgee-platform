@@ -20,6 +20,8 @@ class NotificationModelAssembler(
             id = notification.id,
             type = notification.type,
             createdAt = notification.createdAt,
+            gitRepository = notification.gitRepository,
+            gitBranch = notification.gitBranch,
           )
         }
       enhancers.forEach { enhancer ->

@@ -5,7 +5,6 @@ import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.Notification
-import io.tolgee.model.notifications.NotificationType
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
@@ -31,37 +30,37 @@ class GitAlertSender(
    */
   @Async
   fun send(
-    projectId: Long,
-    type: NotificationType,
+    alert: GitAlert,
     exceptUserId: Long?,
   ) {
     val recipients =
       try {
-        managersOf(projectId).map { it.id }.filter { it != exceptUserId }
+        managersOf(alert.projectId).map { it.id }.filter { it != exceptUserId }
       } catch (e: Exception) {
-        logger.warn("Could not find who to send the Git alert $type of project $projectId to", e)
+        logger.warn("Could not find who to send the Git alert ${alert.type} of project ${alert.projectId} to", e)
         return
       }
     recipients.forEach { userId ->
       try {
-        notify(userId, projectId, type)
+        notify(userId, alert)
       } catch (e: Exception) {
-        logger.warn("Could not send the Git alert $type of project $projectId to user $userId", e)
+        logger.warn("Could not send the Git alert ${alert.type} of project ${alert.projectId} to user $userId", e)
       }
     }
   }
 
   private fun notify(
     userId: Long,
-    projectId: Long,
-    type: NotificationType,
+    alert: GitAlert,
   ) {
     executeInNewTransaction(transactionManager) {
       notificationService.notify(
         Notification().apply {
           this.user = entityManager.getReference(UserAccount::class.java, userId)
-          this.type = type
-          this.project = entityManager.getReference(Project::class.java, projectId)
+          this.type = alert.type
+          this.project = entityManager.getReference(Project::class.java, alert.projectId)
+          this.gitRepository = alert.repository
+          this.gitBranch = alert.branch
         },
       )
     }

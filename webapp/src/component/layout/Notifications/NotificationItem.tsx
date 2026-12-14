@@ -59,11 +59,13 @@ const StyledProject = styled(StyledTime)`
 export type NotificationItemProps = {
   notification: components['schemas']['NotificationModel'];
   destinationUrl?: string;
+  /** Shown in place of the avatar when no user stands behind the notification. */
+  icon?: React.ReactNode;
 } & ListItemButtonProps;
 
 export const NotificationItem: React.FC<
   React.PropsWithChildren<NotificationItemProps>
-> = ({ notification, key, destinationUrl, children }) => {
+> = ({ notification, key, destinationUrl, icon, children }) => {
   const timeDistance = useTimeDistance();
   const createdAt = notification?.createdAt || '';
   const originatingUser = notification?.originatingUser;
@@ -78,6 +80,17 @@ export const NotificationItem: React.FC<
       data-cy="notifications-list-item"
     >
       <StyledAvatar>
+        {!originatingUser && icon && (
+          <Box
+            width={32}
+            height={32}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+          >
+            {icon}
+          </Box>
+        )}
         {originatingUser && (
           <AvatarImg
             owner={{

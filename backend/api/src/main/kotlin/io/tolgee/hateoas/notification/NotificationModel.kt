@@ -15,6 +15,8 @@ data class NotificationModel(
   var type: NotificationType,
   var originatingUser: SimpleUserAccountModel? = null,
   var linkedTask: TaskModel? = null,
+  val gitRepository: String? = null,
+  val gitBranch: String? = null,
   var createdAt: Date?,
 ) : RepresentationModel<NotificationModel>(),
   Serializable,
