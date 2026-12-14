@@ -88,5 +88,18 @@ export const useNotificationKinds = (): NotificationKind[] => {
     });
   }
 
-  return kinds;
+  if (isEnabled('GIT_INTEGRATION')) {
+    kinds.push({
+      group: 'GIT_INTEGRATION',
+      settingsKey: 'gitIntegration',
+      label: t('settings_notifications_git_description', 'Git integration'),
+      description: t(
+        'settings_notifications_git_subdescription',
+        'Failing or paused pushes'
+      ),
+      emailedInSummary: false,
+    });
+  }
+
+    return kinds;
 };
