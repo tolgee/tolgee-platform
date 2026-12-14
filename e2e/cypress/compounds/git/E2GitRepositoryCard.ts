@@ -196,6 +196,11 @@ export class E2GitRepositoryCard {
     return this;
   }
 
+  shouldNotOfferPush() {
+    this.root.findDcy('git-push-button').should('not.exist');
+    return this;
+  }
+
   openEdit(): E2GitConnectDialog {
     this.root.findDcy('git-edit-button').click();
     return new E2GitConnectDialog();
