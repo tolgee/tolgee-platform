@@ -96,7 +96,14 @@ class NotificationService(
       channel: NotificationChannel,
     ) = settings.isEnabled(notification.user.id, notification.type.group, channel)
 
-    val inApp = notifications.filter { isOn(it, NotificationChannel.IN_APP) }
+    val inApp =
+      notifications.filter {
+        it.type != NotificationType.COMMENT_ADDED &&
+          isOn(
+            it,
+            NotificationChannel.IN_APP,
+          )
+      }
     notificationRepository.saveAll(inApp)
     inApp.forEach { applicationEventPublisher.publishEvent(OnNotificationsChangedForUser(it.user.id, it)) }
     countForSummary(

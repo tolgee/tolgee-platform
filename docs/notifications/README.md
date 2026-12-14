@@ -377,13 +377,13 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
   - A recipient needs view access to the translation's language. For project members it comes from the loaded permissions. Anybody else, like a public project's community, is checked with the computed project permission. Members, permissions and settings are loaded once per comment, not per recipient.
   - **Team decision.**
 - **Why:** Mentions and replies are the two problems of the pitch. Reviewers also want to know about every comment in their languages, not only in threads they joined. Removing the author last means mentioning yourself sends nothing.
-- **Example:** Jana translates German. Anna comments on a German translation: Jana gets "Anna added a comment". Anna then writes "@Vera can you check?": Vera, a viewer, gets the mention, and Jana gets a plain comment. A community contributor mentioned in a public project gets the mention too.
+- **Example:** Jana translates German. Anna comments on a German translation: it counts for Jana's "new comments" summary line. Anna then writes "@Vera can you check?": Vera, a viewer, gets the mention, and Jana's line counts one more comment. A community contributor mentioned in a public project gets the mention too.
 
-### 54. One bell row per comment; mention emails at once, comments in the summary
+### 54. Mentions go to the bell and email at once; plain comments only to the summary
 
-- **Decision:** Every comment notification is its own bell row, never grouped. A mention or reply email starts at once, is on by default, and is not repeated in the summary. A plain comment's email is an "N new comments" line per project in the summary, counted when the comment is written, only for people with a frequency and the Comments Email switch on. That line opens the translations that have comments. **Team decision.**
-- **Why:** A mention is a direct question, and waiting until 8:00 the next day is too slow. The team chose one bell row per comment. The summary keeps plain comments to one email per period.
-- **Example:** Tom gets Anna's question by email within a minute. Five comments land on Docs during the day: Jana sees five rows in the bell, and her daily summary says "5 new comments".
+- **Decision:** A mention or reply is its own bell row, never grouped, and its email starts at once. It is on by default and is not repeated in the summary. A plain comment has no bell row. It only adds to an "N new comments" line per project in the summary, counted when the comment is written, for people with a frequency and the Comments Email switch on. That line opens the translations that have comments. The settings page shows no In-app switch for Comments.
+- **Why:** A mention is a direct question, and waiting until 8:00 the next day is too slow. A bell row for every comment in your languages was too much noise (review). The summary keeps plain comments to one line per period.
+- **Example:** Tom gets Anna's question in the bell and by email within a minute. Five comments land on Docs during the day: Jana's bell stays quiet, and her daily summary says "5 new comments".
 
 ## Settings
 

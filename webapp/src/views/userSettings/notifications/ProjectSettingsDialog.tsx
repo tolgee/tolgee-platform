@@ -174,7 +174,7 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
     <ChannelRow
       key={kind.group}
       label={kind.label}
-      inApp={channelState(kind, 'IN_APP')}
+      inApp={kind.inBell ? channelState(kind, 'IN_APP') : undefined}
       email={channelState(kind, 'EMAIL')}
       onChange={(channel, on) => setOverride(kind, channel, on)}
       dataCyType={kind.group}

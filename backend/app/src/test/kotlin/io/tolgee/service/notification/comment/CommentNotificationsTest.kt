@@ -188,14 +188,15 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a comment notifies the translators of its language, without an instant email`() {
+  fun `a comment counts for the summary of the translators of its language, with no bell row or instant email`() {
     lateinit var gerd: UserAccount
     save { gerd = addGermanTranslator().self }
+    listOf(testData.tom.self, gerd, testData.vera.self).forEach { summary(it, SummaryFrequency.DAILY, true) }
 
-    val commentId = comment(testData.user, "Is this formal enough?")
+    comment(testData.user, "Is this formal enough?")
 
-    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_ADDED", testData.user.id, commentId))
-    notifications().map { it.userId }.assert.doesNotContain(gerd.id, testData.vera.self.id)
+    summaryCounters().assert.containsExactly(testData.tom.self.id to 1)
+    notifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
@@ -244,16 +245,19 @@ class CommentNotificationsTest : AbstractSpringTest() {
   @Test
   fun `comments off stops plain comments`() {
     save()
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
     switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
 
     comment(testData.user, "Is this formal enough?")
 
+    summaryCounters().assert.isEmpty()
     notifications().assert.isEmpty()
   }
 
   @Test
   fun `the project language setting narrows plain comments`() {
     save { addGermanTranslator() }
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
     val german =
       testData.projectBuilder
         .getLanguageByTag("de")!!
@@ -268,17 +272,19 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
     comment(testData.user, "Is this formal enough?")
 
-    notifications().assert.isEmpty()
+    summaryCounters().assert.isEmpty()
   }
 
   @Test
   fun `mentions off turns a mention into a plain comment for a translator of the language`() {
     save()
+    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
     switchOff(testData.tom.self, NotificationTypeGroup.MENTIONS)
 
-    val commentId = comment(testData.user, "${mention(testData.tom.self)} hello")
+    comment(testData.user, "${mention(testData.tom.self)} hello")
 
-    notifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_ADDED", testData.user.id, commentId))
+    summaryCounters().assert.containsExactly(testData.tom.self.id to 1)
+    notifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 

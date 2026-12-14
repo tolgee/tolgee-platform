@@ -9,7 +9,7 @@ export type ChannelState = { checked: boolean; disabledReason?: string };
 type Props = {
   label: ReactNode;
   description?: ReactNode;
-  inApp: ChannelState;
+  inApp?: ChannelState;
   email: ChannelState;
   onChange: (channel: Channel, enabled: boolean) => void;
   dataCyType: string;
@@ -64,7 +64,7 @@ export const ChannelRow = ({
           </Typography>
         )}
       </Box>
-      {cell('IN_APP', inApp)}
+      {inApp ? cell('IN_APP', inApp) : <Box />}
       {cell('EMAIL', email)}
     </>
   );

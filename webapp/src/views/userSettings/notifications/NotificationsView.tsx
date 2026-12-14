@@ -86,7 +86,9 @@ export const NotificationsView: React.FC<
       key={kind.group}
       label={kind.label}
       description={kind.description}
-      inApp={{ checked: settings[kind.settingsKey].inApp }}
+      inApp={
+        kind.inBell ? { checked: settings[kind.settingsKey].inApp } : undefined
+      }
       email={{
         checked: settings[kind.settingsKey].email,
         disabledReason:

@@ -13,6 +13,7 @@ export type NotificationKind = {
   label: string;
   description: string;
   emailedInSummary: boolean;
+  inBell: boolean;
 };
 
 export const channelValue = (channels: GroupChannels, channel: Channel) =>
@@ -32,6 +33,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'Keys waiting for translation in your languages'
       ),
       emailedInSummary: true,
+      inBell: true,
     },
     {
       group: 'TRANSLATIONS_TO_CHECK',
@@ -42,6 +44,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'Outdated, not reviewed, with QA issues or a low AI score'
       ),
       emailedInSummary: true,
+      inBell: true,
     },
     {
       group: 'SUGGESTIONS',
@@ -55,6 +58,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'Suggestions waiting for your decision'
       ),
       emailedInSummary: true,
+      inBell: true,
     },
     {
       group: 'MENTIONS',
@@ -65,6 +69,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'Mentions and replies in your threads'
       ),
       emailedInSummary: false,
+      inBell: true,
     },
     {
       group: 'COMMENTS',
@@ -75,6 +80,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
         'All new comments in your languages'
       ),
       emailedInSummary: true,
+      inBell: false,
     },
   ];
 
@@ -85,6 +91,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
       label: t('settings_notifications_tasks_description'),
       description: t('settings_notifications_tasks_subdescription'),
       emailedInSummary: false,
+      inBell: true,
     });
   }
 
