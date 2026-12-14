@@ -10,7 +10,7 @@ export const RuleKeysFilter = () => {
 
   return (
     <KeysFilterField
-      label={t('ai_review_rule_form_filter_keys_label', 'Filter keys')}
+      label={t('ai_review_rule_form_filter_keys_label')}
       value={values}
       onChange={(changed) =>
         Object.entries(changed).forEach(([field, value]) =>

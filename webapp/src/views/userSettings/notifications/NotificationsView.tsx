@@ -84,14 +84,8 @@ export const NotificationsView: React.FC<
         )}
         {gitEnabled && (
           <SettingsRow
-            description={t(
-              'settings_notifications_git_description',
-              'Git integration'
-            )}
-            subdescription={t(
-              'settings_notifications_git_subdescription',
-              'Failing or paused pushes'
-            )}
+            description={t('settings_notifications_git_description')}
+            subdescription={t('settings_notifications_git_subdescription')}
             group="GIT_INTEGRATION"
             channels={settings.gitIntegration}
             afterChange={() => settingsLoadable.refetch()}

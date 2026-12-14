@@ -16,7 +16,7 @@ export const GitTolgeeBranchChip = ({ name, size = 'small', hint }: Props) => {
   const { t } = useTranslate();
 
   return (
-    <Tooltip title={hint ?? t('git_tolgee_branch_tooltip', 'Tolgee branch')}>
+    <Tooltip title={hint ?? t('git_tolgee_branch_tooltip')}>
       <Box
         display="inline-flex"
         data-cy="git-tolgee-branch"

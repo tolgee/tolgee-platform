@@ -63,16 +63,9 @@ export const GitBranchStatus = ({
       <StyledStatus data-cy="git-branch-status" data-cy-status="checking">
         <CircularProgress size={18} />
         {checksRepository ? (
-          <T
-            keyName="git_status_checking_repository"
-            defaultValue="Checking repository"
-          />
+          <T keyName="git_status_checking_repository" />
         ) : (
-          <T
-            keyName="git_status_checking_pull_request"
-            defaultValue="Checking {provider, select, GITLAB {MR} other {PR}} status"
-            params={{ provider }}
-          />
+          <T keyName="git_status_checking_pull_request" params={{ provider }} />
         )}
       </StyledStatus>
     );
@@ -89,65 +82,31 @@ export const GitBranchStatus = ({
         <Icon width={18} height={18} />
       </Box>
       {status === 'approved' && changes === 0 && (
-        <T
-          keyName="git_status_pull_request_approved"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} approved"
-          params={{ provider }}
-        />
+        <T keyName="git_status_pull_request_approved" params={{ provider }} />
       )}
       {status === 'approved' && changes > 0 && (
         <T
           keyName="git_status_pull_request_approved_changes"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} approved · {count, plural, one {# change} other {# changes}}"
           params={{ provider, count: changes }}
         />
       )}
-      {isPaused && (
-        <T keyName="git_status_paused" defaultValue="Updates paused" />
-      )}
+      {isPaused && <T keyName="git_status_paused" />}
       {status === 'closed' && (
-        <T
-          keyName="git_status_pull_request_closed"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} closed without merging"
-          params={{ provider }}
-        />
+        <T keyName="git_status_pull_request_closed" params={{ provider }} />
       )}
-      {isFailing && (
-        <T
-          keyName="git_status_failing"
-          defaultValue="Can't push to {repository}"
-          params={{ repository }}
-        />
-      )}
+      {isFailing && <T keyName="git_status_failing" params={{ repository }} />}
       {hasPullRequest && changes === 0 && (
-        <T
-          keyName="git_status_pull_request_open"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} open"
-          params={{ provider }}
-        />
+        <T keyName="git_status_pull_request_open" params={{ provider }} />
       )}
       {hasPullRequest && changes > 0 && (
         <T
           keyName="git_status_pull_request_open_changes"
-          defaultValue="{provider, select, GITLAB {MR} other {PR}} open · {count, plural, one {# change} other {# changes}}"
           params={{ provider, count: changes }}
         />
       )}
-      {status === 'up-to-date' && (
-        <T keyName="git_status_up_to_date" defaultValue="Up to date" />
-      )}
-      {status === 'waiting' && (
-        <T
-          keyName="git_status_changes_waiting"
-          defaultValue="Changes waiting"
-        />
-      )}
-      {status === 'never' && (
-        <T
-          keyName="git_status_not_pushed"
-          defaultValue="Waiting for the first push."
-        />
-      )}
+      {status === 'up-to-date' && <T keyName="git_status_up_to_date" />}
+      {status === 'waiting' && <T keyName="git_status_changes_waiting" />}
+      {status === 'never' && <T keyName="git_status_not_pushed" />}
     </StyledStatus>
   );
 };

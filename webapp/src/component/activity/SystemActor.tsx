@@ -132,7 +132,7 @@ const GitIntegrationAvatar = ({ provider }: { provider?: string }) => {
 
 const GitIntegrationLabel = ({ dataCySpans }: { dataCySpans: boolean }) => {
   const { t } = useTranslate();
-  const label = t('activity_system_actor_git_integration', 'Git');
+  const label = t('activity_system_actor_git_integration');
   if (!dataCySpans) return <span>{label}</span>;
   return (
     <span data-cy="activity-system-actor" data-cy-started-by="false">

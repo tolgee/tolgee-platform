@@ -211,12 +211,10 @@ export const GitTranslationFiles = ({
   if (looking) {
     return (
       <Box display="grid">
-        <StyledInputLabel>
-          {t('git_connect_files', 'Translation files')}
-        </StyledInputLabel>
+        <StyledInputLabel>{t('git_connect_files')}</StyledInputLabel>
         <StyledLooking role="status" data-cy="git-connect-files-looking">
           <CircularProgress size={16} />
-          {t('git_connect_files_looking', 'Looking for translation files…')}
+          {t('git_connect_files_looking')}
         </StyledLooking>
       </Box>
     );
@@ -224,13 +222,11 @@ export const GitTranslationFiles = ({
 
   return (
     <Box display="grid">
-      <StyledInputLabel>
-        {t('git_connect_files', 'Translation files')}
-      </StyledInputLabel>
+      <StyledInputLabel>{t('git_connect_files')}</StyledInputLabel>
       <StyledBox>
         {places.length > 0 && (
           <Select
-            label={t('git_connect_location', 'Location')}
+            label={t('git_connect_location')}
             value={shownLocation}
             onChange={(e) => {
               const picked = e.target.value as number | typeof OTHER_PATH;
@@ -239,7 +235,7 @@ export const GitTranslationFiles = ({
             }}
             renderValue={() =>
               shownLocation === OTHER_PATH ? (
-                t('git_connect_location_other', 'Enter a different path')
+                t('git_connect_location_other')
               ) : (
                 <PlaceLabel place={places[shownLocation]} />
               )
@@ -263,7 +259,7 @@ export const GitTranslationFiles = ({
               </MenuItem>
             ))}
             <MenuItem value={OTHER_PATH} data-cy="git-connect-location-other">
-              {t('git_connect_location_other', 'Enter a different path')}
+              {t('git_connect_location_other')}
             </MenuItem>
           </Select>
         )}
@@ -278,14 +274,9 @@ export const GitTranslationFiles = ({
               name="format"
               label={
                 <StyledLabel>
-                  {t('git_connect_format', 'Format')}
+                  {t('git_connect_format')}
                   {GIT_WHOLE_FILE_FORMATS.includes(values.format) && (
-                    <Tooltip
-                      title={t(
-                        'git_connect_format_whole_file_help',
-                        'The first push can rewrite much of an existing file. Keys that are only in the repository are kept at the end.'
-                      )}
-                    >
+                    <Tooltip title={t('git_connect_format_whole_file_help')}>
                       <Box
                         component="span"
                         display="inline-flex"

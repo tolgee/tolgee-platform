@@ -459,7 +459,6 @@ export const actionsConfiguration: Partial<
       return (
         <T
           keyName="activity_git_pull_request_merged"
-          defaultValue="Pushed {count, plural, one {# translation} other {# translations}} in PR <link>{pullRequest}</link>"
           params={{
             ...params,
             pullRequest: `${params?.provider === 'GITLAB' ? '!' : '#'}${
@@ -484,13 +483,7 @@ export const actionsConfiguration: Partial<
   },
   GIT_REPOSITORY_CONNECT: {
     label(params) {
-      return (
-        <T
-          keyName="activity_git_repository_connect"
-          defaultValue="Connected Git repository"
-          params={params}
-        />
-      );
+      return <T keyName="activity_git_repository_connect" params={params} />;
     },
     entities: {
       GitRepositoryConnection: [],
@@ -498,13 +491,7 @@ export const actionsConfiguration: Partial<
   },
   GIT_REPOSITORY_EDIT: {
     label(params) {
-      return (
-        <T
-          keyName="activity_git_repository_edit"
-          defaultValue="Edited Git repository"
-          params={params}
-        />
-      );
+      return <T keyName="activity_git_repository_edit" params={params} />;
     },
     entities: {
       GitRepositoryConnection: [],
@@ -512,13 +499,7 @@ export const actionsConfiguration: Partial<
   },
   GIT_REPOSITORY_DISCONNECT: {
     label(params) {
-      return (
-        <T
-          keyName="activity_git_repository_disconnect"
-          defaultValue="Disconnected Git repository"
-          params={params}
-        />
-      );
+      return <T keyName="activity_git_repository_disconnect" params={params} />;
     },
     entities: {
       GitRepositoryConnection: [],

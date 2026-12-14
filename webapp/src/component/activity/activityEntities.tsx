@@ -443,22 +443,14 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
   },
   GitRepositoryConnection: {
     label() {
-      return (
-        <T
-          keyName="activity_entity_git_repository_connection"
-          defaultValue="Git repository"
-        />
-      );
+      return <T keyName="activity_entity_git_repository_connection" />;
     },
     fields: {
       repositoryFullName: {
         type: 'text',
         label() {
           return (
-            <T
-              keyName="activity_entity_git_repository_connection.repository"
-              defaultValue="Repository"
-            />
+            <T keyName="activity_entity_git_repository_connection.repository" />
           );
         },
       },

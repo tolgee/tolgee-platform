@@ -8,10 +8,7 @@ export const GitPushFailingItem: FunctionComponent<
 > = (props) => {
   return (
     <GitAlertItem {...props}>
-      <T
-        keyName="notifications-git-push-failing"
-        defaultValue="Translations could not be pushed to Git"
-      />
+      <T keyName="notifications-git-push-failing" />
     </GitAlertItem>
   );
 };

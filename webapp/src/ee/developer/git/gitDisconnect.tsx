@@ -25,16 +25,10 @@ export const useDisconnect = (
   return () => {
     if (!connection) return;
     confirmation({
-      title: (
-        <T
-          keyName="git_disconnect_dialog_title"
-          defaultValue="Disconnect repository"
-        />
-      ),
+      title: <T keyName="git_disconnect_dialog_title" />,
       message: (
         <T
           keyName="git_disconnect_dialog_message"
-          defaultValue="No more {provider, select, GITLAB {merge requests} other {pull requests}} will be opened in <b>{repository}</b>. Open {provider, select, GITLAB {merge requests} other {pull requests}} stay as they are."
           params={{
             provider: connection.provider,
             repository: connection.repositoryFullName,
@@ -48,12 +42,7 @@ export const useDisconnect = (
           {
             onSuccess() {
               onDone?.();
-              messaging.success(
-                <T
-                  keyName="git_disconnect_success"
-                  defaultValue="Repository disconnected"
-                />
-              );
+              messaging.success(<T keyName="git_disconnect_success" />);
             },
           }
         );
@@ -80,16 +69,10 @@ export const useDisconnectBranch = (
 
   return () => {
     confirmation({
-      title: (
-        <T
-          keyName="git_branch_disconnect_dialog_title"
-          defaultValue="Disconnect branch"
-        />
-      ),
+      title: <T keyName="git_branch_disconnect_dialog_title" />,
       message: (
         <T
           keyName="git_branch_disconnect_dialog_message"
-          defaultValue="Changes are no longer pushed to <b>{branch}</b>. The Tolgee branch stays."
           params={{ branch: branch.gitBranch, b: <b /> }}
         />
       ),
@@ -104,12 +87,7 @@ export const useDisconnectBranch = (
           },
           {
             onSuccess() {
-              messaging.success(
-                <T
-                  keyName="git_branch_disconnect_success"
-                  defaultValue="Branch disconnected"
-                />
-              );
+              messaging.success(<T keyName="git_branch_disconnect_success" />);
             },
           }
         );

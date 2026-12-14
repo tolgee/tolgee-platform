@@ -28,13 +28,10 @@ export const useGitErrorTranslation = () => {
   const provider = useGitProvider();
   return (code: string, params?: string[]) => {
     if (provider === 'GITLAB' && code === 'git_provider_access_lost') {
-      return t('git_access_token_stopped', 'The access token stopped working');
+      return t('git_access_token_stopped');
     }
     if (provider === 'GITLAB' && code === 'git_branch_protected') {
-      return t(
-        'git_branch_protected_gitlab',
-        'The branch is protected. Allow the access token to push to it, or change the push method to Merge request'
-      );
+      return t('git_branch_protected_gitlab');
     }
     return translateError(code, params);
   };
