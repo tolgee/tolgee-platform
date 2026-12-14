@@ -219,6 +219,13 @@ describe('Git integration', () => {
     view.shouldHaveRepositoryCards('tolgee/app', 2);
   });
 
+  it('offers the install page only after a return from GitHub without a repository', () => {
+    view.stubNoGitHubRepositories();
+    view.visit(projectId);
+    view.openProviders().shouldNotOfferInstall();
+    view.visitAfterGitHubReturn(projectId).shouldOfferInstall();
+  });
+
   it('says that an owner on GitHub has to approve the app', () => {
     v2apiFetch(
       `projects/${projectId}/git-integration/github/installation-request`,

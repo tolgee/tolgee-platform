@@ -94,6 +94,8 @@ type Props = {
   gitHubAvailable: boolean;
   /** GitHub already has repositories in the organization's list. */
   installed: boolean;
+  /** The user just came back from GitHub. */
+  returned: boolean;
   /** A member's request waits for an owner on GitHub. */
   waiting: boolean;
   /** A kept access token reaches GitLab repositories. */
@@ -106,6 +108,7 @@ type Props = {
 export const GitProviderStep = ({
   gitHubAvailable,
   installed,
+  returned,
   waiting,
   gitLabConnected,
   onGitHub,
@@ -167,8 +170,8 @@ export const GitProviderStep = ({
             </StyledProvider>
           ))}
         </StyledProviders>
-        {gitHubAvailable && !installed && (
-          <StyledHelp>
+        {returned && !installed && (
+          <StyledHelp data-cy="git-connect-install-hint">
             <T
               keyName="git_connect_install_hint"
               params={{ link: <GitHubLink onClick={gitHub.changeAccess} /> }}

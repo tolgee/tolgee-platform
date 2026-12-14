@@ -130,6 +130,7 @@ export const GitConnectDialog = ({
         <GitProviderStep
           gitHubAvailable={gitHubAvailable}
           installed={installed}
+          returned={Boolean(skipProviders)}
           waiting={waiting}
           gitLabConnected={gitLabRepositories.length > 0}
           onGitHub={() => setProvider('GITHUB')}
