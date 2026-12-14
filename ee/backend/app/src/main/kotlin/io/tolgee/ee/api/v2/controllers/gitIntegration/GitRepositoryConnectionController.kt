@@ -5,15 +5,14 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.api.v2.controllers.gitIntegration.GitIntegrationFacade
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.GitBranchMappingRequest
 import io.tolgee.dtos.request.GitBranchMappingSettingsRequest
 import io.tolgee.dtos.request.GitPushConfirmation
 import io.tolgee.dtos.request.GitRepositoryConnectionRequest
 import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
-import io.tolgee.ee.api.v2.hateoas.assemblers.GitPushPreviewModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.GitRepositoryConnectionModelAssembler
-import io.tolgee.ee.service.gitIntegration.GitPushService
 import io.tolgee.ee.service.gitIntegration.GitRepositoryConnectionService
 import io.tolgee.hateoas.ee.gitIntegration.GitBranchMappingModel
 import io.tolgee.hateoas.ee.gitIntegration.GitPushPreviewModel
@@ -49,17 +48,16 @@ import org.springframework.web.bind.annotation.RestController
 @OpenApiEeExtension
 class GitRepositoryConnectionController(
   private val connectionService: GitRepositoryConnectionService,
-  private val pushService: GitPushService,
   private val modelAssembler: GitRepositoryConnectionModelAssembler,
-  private val previewModelAssembler: GitPushPreviewModelAssembler,
   private val projectHolder: ProjectHolder,
+  private val facade: GitIntegrationFacade,
 ) {
   @GetMapping("")
   @Operation(summary = "List connected Git repositories")
   @RequiresProjectPermissions([Scope.GIT_PUSH])
   @AllowApiAccess
   fun listGitRepositoryConnections(): CollectionModel<GitRepositoryConnectionModel> {
-    return modelAssembler.toCollectionModel(connectionService.findAll(projectHolder.project.id))
+    return CollectionModel.of(facade.getConnections())
   }
 
   @PostMapping("")
@@ -72,7 +70,7 @@ class GitRepositoryConnectionController(
     @Valid @RequestBody
     dto: GitRepositoryConnectionRequest,
   ): GitRepositoryConnectionModel {
-    return modelAssembler.toModel(connectionService.create(projectHolder.projectEntity, dto))
+    return facade.connect(dto)
   }
 
   @PutMapping("/{connectionId}")
@@ -119,8 +117,7 @@ class GitRepositoryConnectionController(
     @Valid @RequestBody
     dto: GitBranchMappingRequest,
   ): GitBranchMappingModel {
-    val mapping = connectionService.addBranch(projectHolder.project.id, connectionId, dto)
-    return modelAssembler.toBranchModel(mapping)
+    return facade.addBranch(connectionId, dto)
   }
 
   @PutMapping("/{connectionId}/branches/{branchMappingId}")
@@ -141,10 +138,7 @@ class GitRepositoryConnectionController(
     @Valid @RequestBody
     dto: GitBranchMappingSettingsRequest,
   ): GitBranchMappingModel {
-    val projectId = projectHolder.project.id
-    val mapping = connectionService.changeGitBranch(projectId, connectionId, branchMappingId, dto)
-    val method = dto.pushMethod ?: return modelAssembler.toBranchModel(mapping)
-    return modelAssembler.toBranchModel(pushService.switchMethod(mapping.id, method))
+    return facade.changeBranch(connectionId, branchMappingId, dto)
   }
 
   @DeleteMapping("/{connectionId}/branches/{branchMappingId}")
@@ -159,7 +153,7 @@ class GitRepositoryConnectionController(
     @PathVariable connectionId: Long,
     @PathVariable branchMappingId: Long,
   ) {
-    connectionService.removeBranch(projectHolder.project.id, connectionId, branchMappingId)
+    facade.removeBranch(connectionId, branchMappingId)
   }
 
   @PostMapping("/{connectionId}/branches/{branchMappingId}/push")
@@ -181,8 +175,7 @@ class GitRepositoryConnectionController(
     @RequestParam(required = false)
     confirmed: GitPushConfirmation?,
   ): GitBranchMappingModel {
-    val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
-    return modelAssembler.toBranchModel(pushService.push(mapping.id, confirmed))
+    return facade.push(connectionId, branchMappingId, confirmed)
   }
 
   @PostMapping("/check")
@@ -206,7 +199,7 @@ class GitRepositoryConnectionController(
     @RequestParam(defaultValue = "false")
     thorough: Boolean,
   ) {
-    pushService.checkBranches(projectHolder.project.id, thorough)
+    facade.check(thorough)
   }
 
   @GetMapping("/{connectionId}/branches/{branchMappingId}/preview")
@@ -223,7 +216,6 @@ class GitRepositoryConnectionController(
     @PathVariable connectionId: Long,
     @PathVariable branchMappingId: Long,
   ): GitPushPreviewModel {
-    val mapping = connectionService.getBranchMapping(projectHolder.project.id, connectionId, branchMappingId)
-    return previewModelAssembler.toModel(pushService.preview(mapping.id))
+    return facade.preview(connectionId, branchMappingId)
   }
 }
