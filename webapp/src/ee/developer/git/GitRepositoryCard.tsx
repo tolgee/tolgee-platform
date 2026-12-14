@@ -233,6 +233,11 @@ const BranchRow = ({
   const status = statusOf(branch);
   const [previewOpen, setPreviewOpen] = useState(false);
   const isHeld = status === 'approved' || status === 'paused';
+  // Only a plain open pull request with nothing waiting has nothing to update. An approved one may
+  // need a rebuild after its target changed, and a push replaces other changes on the branch.
+  const showPush = !(
+    status === 'pull-request' && branch.mergeBlocker !== 'OTHER_CHANGES'
+  );
   const showPreview = !(
     status === 'up-to-date' ||
     status === 'pull-request' ||
@@ -345,16 +350,18 @@ const BranchRow = ({
           {t('git_preview_button', 'Preview')}
         </Button>
       )}
-      <LoadingButton
-        size="small"
-        color={status === 'approved' ? 'inherit' : 'primary'}
-        onClick={handlePush}
-        loading={pushMutation.isLoading}
-        disabled={!canPush}
-        data-cy="git-push-button"
-      >
-        {pushLabel}
-      </LoadingButton>
+      {showPush && (
+        <LoadingButton
+          size="small"
+          color={status === 'approved' ? 'inherit' : 'primary'}
+          onClick={handlePush}
+          loading={pushMutation.isLoading}
+          disabled={!canPush}
+          data-cy="git-push-button"
+        >
+          {pushLabel}
+        </LoadingButton>
+      )}
       {withMenu && (
         <Box width={MENU_BUTTON_SIZE} flexShrink={0}>
           {branch.tolgeeBranchId && (
