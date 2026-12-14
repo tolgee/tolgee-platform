@@ -8,10 +8,7 @@ export const GitUpdatesPausedItem: FunctionComponent<
 > = (props) => {
   return (
     <GitAlertItem {...props}>
-      <T
-        keyName="notifications-git-updates-paused"
-        defaultValue="Updates of a Git branch are paused"
-      />
+      <T keyName="notifications-git-updates-paused" />
     </GitAlertItem>
   );
 };

@@ -24,17 +24,11 @@ export const GitWaitingNotice = () => {
           sx={{ whiteSpace: 'nowrap' }}
           data-cy="git-connect-waiting-check"
         >
-          <T
-            keyName="git_connect_waiting_check_again"
-            defaultValue="Check again"
-          />
+          <T keyName="git_connect_waiting_check_again" />
         </Button>
       }
     >
-      <T
-        keyName="git_connect_waiting_for_owner"
-        defaultValue="Some repositories are not listed until an owner on GitHub approves the app."
-      />
+      <T keyName="git_connect_waiting_for_owner" />
     </Alert>
   );
 };

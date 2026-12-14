@@ -163,7 +163,7 @@ export const GitRepositoryCard = ({
               onClick={() => setEditOpen(true)}
               data-cy="git-edit-button"
             >
-              <T keyName="git_edit_button" defaultValue="Edit" />
+              <T keyName="git_edit_button" />
             </Button>
           )}
           {canManage && !canEdit && (
@@ -172,7 +172,7 @@ export const GitRepositoryCard = ({
               onClick={disconnect}
               data-cy="git-disconnect-button"
             >
-              <T keyName="git_disconnect_button" defaultValue="Disconnect" />
+              <T keyName="git_disconnect_button" />
             </Button>
           )}
         </StyledHeader>
@@ -207,7 +207,7 @@ export const GitRepositoryCard = ({
               startIcon={<Plus width={16} height={16} />}
               data-cy="git-add-branch-button"
             >
-              <T keyName="git_branch_add_button" defaultValue="Add branch" />
+              <T keyName="git_branch_add_button" />
             </Button>
           </StyledFooter>
         )}
@@ -346,7 +346,7 @@ const BranchRow = ({
             onClick={() => setChangeTokenOpen(true)}
             data-cy="git-change-token-button"
           >
-            {t('git_change_token_button', 'Change token')}
+            {t('git_change_token_button')}
           </Button>
         )}
         {changeTokenOpen && (
@@ -366,7 +366,7 @@ const BranchRow = ({
               loading={gitHub.isLoading}
               data-cy="git-reconnect-button"
             >
-              {t('git_reconnect_button', 'Reconnect')}
+              {t('git_reconnect_button')}
             </LoadingButton>
           )}
         {showPreview && (
@@ -376,7 +376,7 @@ const BranchRow = ({
             disabled={!canPush}
             data-cy="git-preview-button"
           >
-            {t('git_preview_button', 'Preview')}
+            {t('git_preview_button')}
           </Button>
         )}
         {status === 'up-to-date' && (
@@ -387,7 +387,7 @@ const BranchRow = ({
             disabled={!canPush || checking}
             data-cy="git-refresh-button"
           >
-            {t('git_refresh_button', 'Refresh')}
+            {t('git_refresh_button')}
           </Button>
         )}
         {showPush && (
@@ -442,7 +442,7 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
           justifySelf: 'end',
         }}
         onClick={(e) => setAnchor(e.currentTarget)}
-        aria-label={t('git_branch_menu_label', 'More actions')}
+        aria-label={t('git_branch_menu_label')}
         data-cy="git-branch-menu-button"
       >
         <DotsVertical width={20} height={20} />
@@ -461,7 +461,7 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
           }}
           data-cy="git-branch-menu-configure"
         >
-          {t('git_branch_menu_configure', 'Configure')}
+          {t('git_branch_menu_configure')}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -471,7 +471,7 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
           sx={{ color: 'error.main' }}
           data-cy="git-branch-menu-disconnect"
         >
-          {t('git_disconnect_button', 'Disconnect')}
+          {t('git_disconnect_button')}
         </MenuItem>
       </Menu>
       {configureOpen && (
@@ -497,41 +497,24 @@ function heldPushOf(
     link: <PullRequestTextLink href={branch.pullRequestUrl} />,
   };
   const updatesApproved = (
-    <T
-      keyName="git_update_approved_dialog_message"
-      defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is approved. Updating it may dismiss the approval and runs CI again."
-      params={params}
-    />
+    <T keyName="git_update_approved_dialog_message" params={params} />
   );
   if (status === 'approved') {
     return {
       confirmed: 'APPROVED' as const,
       title: (
-        <T
-          keyName="git_update_approved_dialog_title"
-          defaultValue="Update approved {provider, select, GITLAB {merge request} other {pull request}}"
-          params={{ provider }}
-        />
+        <T keyName="git_update_approved_dialog_title" params={{ provider }} />
       ),
       message: updatesApproved,
     };
   }
   const replacesCommits = (
-    <T
-      keyName="git_resume_updates_dialog_message"
-      defaultValue="Commits that other people added to {provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} will be replaced."
-      params={params}
-    />
+    <T keyName="git_resume_updates_dialog_message" params={params} />
   );
   if (status === 'paused') {
     return {
       confirmed: 'REPLACE_COMMITS' as const,
-      title: (
-        <T
-          keyName="git_resume_updates_dialog_title"
-          defaultValue="Resume updates"
-        />
-      ),
+      title: <T keyName="git_resume_updates_dialog_title" />,
       message: replacesCommits,
     };
   }
@@ -540,19 +523,11 @@ function heldPushOf(
     const state = branch.pullRequestState;
     return {
       confirmed: 'REPLACE_COMMITS' as const,
-      title: (
-        <T
-          keyName="git_resume_updates_dialog_title"
-          defaultValue="Resume updates"
-        />
-      ),
+      title: <T keyName="git_resume_updates_dialog_title" />,
       message: (
         <Box display="grid" gap={1}>
           <div>
-            <T
-              keyName="git_resume_git_edits_dialog_message"
-              defaultValue="Changes that other people made to the translation files in Git will be replaced."
-            />
+            <T keyName="git_resume_git_edits_dialog_message" />
           </div>
           {isOpenState(state) && <div>{replacesCommits}</div>}
           {state === 'APPROVED' && <div>{updatesApproved}</div>}
@@ -582,33 +557,15 @@ const PushResult = ({
   const number = after.pullRequestNumber;
   const params = { provider, number: String(number) };
   if (!number || !isOpenState(after.pullRequestState)) {
-    return <T keyName="git_status_up_to_date" defaultValue="Up to date" />;
+    return <T keyName="git_status_up_to_date" />;
   }
   if (number !== before.pullRequestNumber) {
-    return (
-      <T
-        keyName="git_push_pull_request_opened"
-        defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} opened"
-        params={params}
-      />
-    );
+    return <T keyName="git_push_pull_request_opened" params={params} />;
   }
   if (after.lastPushedAt === before.lastPushedAt) {
-    return (
-      <T
-        keyName="git_push_pull_request_up_to_date"
-        defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} is up to date"
-        params={params}
-      />
-    );
+    return <T keyName="git_push_pull_request_up_to_date" params={params} />;
   }
-  return (
-    <T
-      keyName="git_push_pull_request_updated"
-      defaultValue="{provider, select, GITLAB {Merge request !{number}} other {Pull request #{number}}} updated"
-      params={params}
-    />
-  );
+  return <T keyName="git_push_pull_request_updated" params={params} />;
 };
 
 function pushLabelOf(
@@ -618,16 +575,12 @@ function pushLabelOf(
   t: ReturnType<typeof useTranslate>['t']
 ) {
   if (status === 'paused' || status === 'changed-in-git') {
-    return t('git_resume_updates_button', 'Resume updates');
+    return t('git_resume_updates_button');
   }
   if (isOpenState(branch.pullRequestState)) {
-    return t(
-      'git_update_pull_request_button',
-      'Update {provider, select, GITLAB {MR} other {PR}}',
-      {
-        provider,
-      }
-    );
+    return t('git_update_pull_request_button', {
+      provider,
+    });
   }
-  return t('git_push_button', 'Push now');
+  return t('git_push_button');
 }

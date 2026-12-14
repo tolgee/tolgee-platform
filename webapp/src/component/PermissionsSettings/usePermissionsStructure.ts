@@ -154,7 +154,7 @@ export const usePermissionsStructure = () => {
         ],
       },
       {
-        label: t('permissions_git', 'Git'),
+        label: t('permissions_git'),
         children: [
           {
             value: 'git.push',

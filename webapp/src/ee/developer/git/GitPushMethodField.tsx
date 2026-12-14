@@ -41,39 +41,19 @@ export const GitPushMethodField = ({
   const provider = useGitProvider();
 
   const labels: Record<GitPushMethod, string> = {
-    PULL_REQUEST: t(
-      'git_push_method_pull_request',
-      '{provider, select, GITLAB {Merge request} other {Pull request}}',
-      { provider }
-    ),
-    PULL_REQUEST_AUTO_MERGE: t(
-      'git_push_method_auto_merge',
-      '{provider, select, GITLAB {Merge request} other {Pull request}} with auto-merge',
-      { provider }
-    ),
-    COMMIT: t('git_push_method_commit', 'Commit'),
+    PULL_REQUEST: t('git_push_method_pull_request', { provider }),
+    PULL_REQUEST_AUTO_MERGE: t('git_push_method_auto_merge', { provider }),
+    COMMIT: t('git_push_method_commit'),
   };
   const hints: Record<GitPushMethod, string> = {
-    PULL_REQUEST: t(
-      'git_push_method_pull_request_hint',
-      'Opens a {provider, select, GITLAB {merge request} other {pull request}} for review.',
-      { provider }
-    ),
-    PULL_REQUEST_AUTO_MERGE: t(
-      'git_push_method_auto_merge_hint',
-      'Merges by itself once checks and approvals pass.'
-    ),
-    COMMIT: t(
-      'git_push_method_commit_hint',
-      'No {provider, select, GITLAB {merge request} other {pull request}}. Changes are committed straight to the branch.',
-      { provider }
-    ),
+    PULL_REQUEST: t('git_push_method_pull_request_hint', { provider }),
+    PULL_REQUEST_AUTO_MERGE: t('git_push_method_auto_merge_hint'),
+    COMMIT: t('git_push_method_commit_hint', { provider }),
   };
-  const warning = t(
-    'git_push_method_protected',
-    '{provider, select, GITLAB {The {branch} branch is protected on GitLab. Commits fail unless the access token may push to it.} other {The {branch} branch is protected on GitHub. Commits fail unless the GitHub App may bypass the protection.}}',
-    { provider, branch: gitBranch }
-  );
+  const warning = t('git_push_method_protected', {
+    provider,
+    branch: gitBranch,
+  });
   const warningIcon = (
     <AlertTriangle
       width={18}
@@ -85,7 +65,7 @@ export const GitPushMethodField = ({
 
   return (
     <Select
-      label={t('git_push_method', 'Push method')}
+      label={t('git_push_method')}
       value={value}
       onChange={(e) => onChange(e.target.value as GitPushMethod)}
       minHeight={false}
@@ -148,16 +128,10 @@ export function confirmPushMethod(
     isOpenState(branch.pullRequestState);
   if (!closesPullRequest) return proceed();
   confirmation({
-    title: (
-      <T
-        keyName="git_switch_to_commits_dialog_title"
-        defaultValue="Switch to commits"
-      />
-    ),
+    title: <T keyName="git_switch_to_commits_dialog_title" />,
     message: (
       <T
         keyName="git_switch_to_commits_dialog_message"
-        defaultValue="{provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} is open. It will be closed, and changes are committed straight to the branch."
         params={{
           provider,
           number: String(branch.pullRequestNumber),

@@ -133,7 +133,6 @@ export const GitPathField = ({ repository, branch, suggest }: Props) => {
             <StyledNote>
               <T
                 keyName="git_connect_path_suggestion_languages"
-                defaultValue="{count, plural, one {# language} other {# languages}}"
                 params={{ count: option.languageCount }}
               />
             </StyledNote>
@@ -145,7 +144,7 @@ export const GitPathField = ({ repository, branch, suggest }: Props) => {
           {...params}
           label={
             <StyledLabel>
-              {t('git_connect_path', 'Path')}
+              {t('git_connect_path')}
               <Tooltip
                 title={<PathHelp />}
                 componentsProps={{ tooltip: { sx: { maxWidth: 600, p: 1.5 } } }}
@@ -160,7 +159,7 @@ export const GitPathField = ({ repository, branch, suggest }: Props) => {
               </Tooltip>
             </StyledLabel>
           }
-          placeholder={t('git_connect_path_placeholder', 'e.g. {example}', {
+          placeholder={t('git_connect_path_placeholder', {
             example: 'i18n/en.json',
           })}
           minHeight={false}
@@ -173,36 +172,18 @@ export const GitPathField = ({ repository, branch, suggest }: Props) => {
 
 const PathHelp = () => (
   <>
-    <T
-      keyName="git_connect_path_help"
-      defaultValue="Enter one translation file, or a folder. Its language is recognised, and every other language gets a file in the same place."
-    />
+    <T keyName="git_connect_path_help" />
     <StyledExamples>
       <StyledCode>i18n/en.json</StyledCode>
-      <T
-        keyName="git_connect_path_help_file"
-        defaultValue="One file per language: en.json, de.json, and so on."
-      />
+      <T keyName="git_connect_path_help_file" />
       <StyledCode>i18n/</StyledCode>
-      <T
-        keyName="git_connect_path_help_folder"
-        defaultValue="The same, for a folder that has no files yet."
-      />
+      <T keyName="git_connect_path_help_folder" />
       <StyledCode>i18n/app-en.json</StyledCode>
-      <T
-        keyName="git_connect_path_help_inside"
-        defaultValue="The language inside the name: app-en.json, app-de.json."
-      />
+      <T keyName="git_connect_path_help_inside" />
       <StyledCode>i18n/en/common.json</StyledCode>
-      <T
-        keyName="git_connect_path_help_language_folder"
-        defaultValue="A folder per language, with a file per namespace."
-      />
+      <T keyName="git_connect_path_help_language_folder" />
       <StyledCode>{'i18n/{namespace}/{languageTag}.json'}</StyledCode>
-      <T
-        keyName="git_connect_path_help_pattern"
-        defaultValue="Any other layout, written as a pattern."
-      />
+      <T keyName="git_connect_path_help_pattern" />
     </StyledExamples>
   </>
 );

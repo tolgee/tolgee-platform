@@ -82,19 +82,13 @@ export const GitRepositoryField = ({
           {option.fullName.slice(ownerOf(option).length + 1)}
         </li>
       )}
-      noOptionsText={t(
-        'git_connect_repository_not_found',
-        'No repository found'
-      )}
+      noOptionsText={t('git_connect_repository_not_found')}
       data-cy="git-connect-repository-select"
       renderInput={(params) => (
         <TextField
           {...params}
-          label={t('git_connect_repository', 'Repository')}
-          placeholder={t(
-            'git_connect_repository_placeholder',
-            'Select a repository'
-          )}
+          label={t('git_connect_repository')}
+          placeholder={t('git_connect_repository_placeholder')}
           minHeight={false}
           autoFocus={autoOpen}
           InputProps={{

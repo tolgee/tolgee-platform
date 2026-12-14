@@ -608,69 +608,33 @@ export function useErrorTranslation() {
       case 'invalid_time_zone':
         return t('invalid_time_zone');
       case 'git_provider_not_configured':
-        return t(
-          'git_provider_not_configured',
-          'GitHub is not set up on this server'
-        );
+        return t('git_provider_not_configured');
       case 'git_connect_state_invalid':
-        return t(
-          'git_connect_state_invalid',
-          'The sign-in on GitHub expired. Try again.'
-        );
+        return t('git_connect_state_invalid');
       case 'git_repository_not_allowed':
-        return t(
-          'git_repository_not_allowed',
-          'This repository is not available in your organization'
-        );
+        return t('git_repository_not_allowed');
       case 'git_file_path_invalid':
-        return t(
-          'git_file_path_invalid',
-          'This path to the translation files cannot be used'
-        );
+        return t('git_file_path_invalid');
       case 'git_branch_already_connected':
-        return t(
-          'git_branch_already_connected',
-          'This branch of the repository is already connected'
-        );
+        return t('git_branch_already_connected');
       case 'git_access_token_rejected':
-        return t(
-          'git_access_token_rejected',
-          'GitLab did not accept this token. Check that it has not expired and has the api scope.'
-        );
+        return t('git_access_token_rejected');
       case 'git_branch_protected':
-        return t(
-          'git_branch_protected',
-          'The branch is protected. Allow the GitHub App to bypass the protection, or switch the branch to a pull request'
-        );
+        return t('git_branch_protected');
       case 'git_files_already_connected':
-        return t(
-          'git_files_already_connected',
-          'These translation files of the branch are already connected'
-        );
+        return t('git_files_already_connected');
       case 'git_format_not_supported':
-        return t(
-          'git_format_not_supported',
-          'This format is not supported yet'
-        );
+        return t('git_format_not_supported');
       case 'git_repository_file_invalid':
-        return t(
-          'git_repository_file_invalid',
-          'The file in the repository is not valid JSON'
-        );
+        return t('git_repository_file_invalid');
       case 'git_repository_file_conflict':
-        return t(
-          'git_repository_file_conflict',
-          'The file in the repository has a different structure'
-        );
+        return t('git_repository_file_conflict');
       case 'git_provider_access_lost':
-        return t('git_provider_access_lost', 'Access was revoked on GitHub');
+        return t('git_provider_access_lost');
       case 'git_branch_not_found':
-        return t('git_branch_not_found', 'The Git branch does not exist');
+        return t('git_branch_not_found');
       case 'git_provider_request_failed':
-        return t(
-          'git_provider_request_failed',
-          'The request to the Git provider failed'
-        );
+        return t('git_provider_request_failed');
       default:
         return code;
     }

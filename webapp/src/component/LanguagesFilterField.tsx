@@ -58,9 +58,9 @@ export const LanguagesFilterField = ({
         renderValue={() => (
           <Typography noWrap color={isNone ? 'text.secondary' : 'text.primary'}>
             {isNone
-              ? t('ai_review_rule_form_languages_none', 'Select languages')
+              ? t('ai_review_rule_form_languages_none')
               : isAll
-              ? t('ai_review_rule_form_languages_all', 'All languages')
+              ? t('ai_review_rule_form_languages_all')
               : value.join(', ')}
           </Typography>
         )}
@@ -76,9 +76,7 @@ export const LanguagesFilterField = ({
             checked={isAll}
             indeterminate={!isAll && !isNone}
           />
-          <ListItemText
-            primary={t('ai_review_rule_form_languages_all', 'All languages')}
-          />
+          <ListItemText primary={t('ai_review_rule_form_languages_all')} />
         </MenuItem>
         <Divider />
         {languageItems}
