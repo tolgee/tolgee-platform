@@ -338,6 +338,16 @@ class GitLabProviderTest {
   }
 
   @Test
+  fun `a merge request whose address is not a web address is refused`() {
+    expect(HttpMethod.POST, "/merge_requests")
+      .andRespond(json("""{"iid":7,"web_url":"javascript:alert(1)"}"""))
+
+    assertFails(Message.GIT_PROVIDER_REQUEST_FAILED) {
+      provider.openPullRequest(repo, "tolgee/1/main", "main", "i18n", "2 keys")
+    }
+  }
+
+  @Test
   fun `comments on a merge request`() {
     expect(HttpMethod.POST, "/merge_requests/7/notes")
       .andExpect(content().json("""{"body":"Updates are paused"}""", true))
