@@ -65,6 +65,16 @@ class GitBranchMapping(
 
   var checkedTargetSha: String? = null
 
+  /**
+   * A commit whose translation files are as Tolgee left them: its own commit, or a tip of the Git
+   * branch that a push would not have changed. What differs from it was changed in Git.
+   */
+  var syncedCommitSha: String? = null
+
+  /** A push would replace what someone changed in the translation files in Git, so none is made. */
+  @ColumnDefault("false")
+  var changedInGit: Boolean = false
+
   var nextCheckAt: Date? = null
 
   @Enumerated(EnumType.STRING)

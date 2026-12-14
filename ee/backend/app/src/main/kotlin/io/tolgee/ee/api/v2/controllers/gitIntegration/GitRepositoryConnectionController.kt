@@ -1,6 +1,7 @@
 package io.tolgee.ee.api.v2.controllers.gitIntegration
 
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
@@ -184,18 +185,28 @@ class GitRepositoryConnectionController(
     return modelAssembler.toBranchModel(pushService.push(mapping.id, confirmed))
   }
 
-  @PostMapping("/pull-requests/check")
+  @PostMapping("/check")
   @Operation(
-    summary = "Ask the Git provider about the open pull requests now",
+    summary = "Ask the Git provider about the connected branches now",
     description =
-      "Tolgee asks regularly by itself. This asks right away, so a merge, an approval, a commit by " +
-        "a person or a close shows in the list of connected repositories without waiting.",
+      "Tolgee asks about open pull requests regularly by itself. This asks right away, so a merge, an " +
+        "approval, a commit by a person or a close shows in the list of connected repositories without " +
+        "waiting. It also looks at the branches that are up to date: when someone changed their " +
+        "translation files in Git, the branch is paused.",
   )
   @RequiresProjectPermissions([Scope.GIT_PUSH])
   @AllowApiAccess
   @RequiresFeatures(Feature.GIT_INTEGRATION)
-  fun checkGitPullRequests() {
-    pushService.checkPullRequests(projectHolder.project.id)
+  fun checkGitBranches(
+    @Parameter(
+      description =
+        "Also looks at a branch whose Git branch did not move since the last look. " +
+          "That finds a change in Tolgee that was not noticed, and costs more requests to the provider",
+    )
+    @RequestParam(defaultValue = "false")
+    thorough: Boolean,
+  ) {
+    pushService.checkBranches(projectHolder.project.id, thorough)
   }
 
   @GetMapping("/{connectionId}/branches/{branchMappingId}/preview")

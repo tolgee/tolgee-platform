@@ -388,7 +388,7 @@ class GitHubProvider(
         .get("files")
         ?.toList()
         .orEmpty()
-        .map { it.get("filename").asString() }
+        .flatMap { listOfNotNull(it.get("filename").asString(), it.get("previous_filename")?.asString()) }
     // GitHub lists what the head changed since the merge base, which says nothing about a base
     // that is not an ancestor.
     return GitComparison(baseIsAncestor, paths.takeIf { baseIsAncestor && it.size < COMPARE_FILE_LIMIT })

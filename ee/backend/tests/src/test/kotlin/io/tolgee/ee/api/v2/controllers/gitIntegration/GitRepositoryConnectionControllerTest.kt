@@ -75,7 +75,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   private val existing get() = testData.connection.self
   private val existingBranch get() = testData.branchMapping.self
   private val pushUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/push"
-  private val checkUrl = "git-repositories/pull-requests/check"
+  private val checkUrl = "git-repositories/check"
   private val headBranch get() = GitPushService.pushBranchName(testData.project.id, "main")
   private val previewUrl get() = "git-repositories/${existing.id}/branches/${existingBranch.id}/preview"
 

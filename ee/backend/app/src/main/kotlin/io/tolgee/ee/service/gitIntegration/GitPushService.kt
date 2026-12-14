@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import java.time.Duration
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 
 @Service
 class GitPushService(
@@ -63,13 +64,111 @@ class GitPushService(
   }
 
   /**
-   * Asks the provider about every open pull request of the project now, not when its check is due.
-   * A branch that is being pushed or checked is left out: that run asks the provider itself.
+   * Asks the provider now about every open pull request of the project, not when its check is due,
+   * and about every branch that is up to date: someone may have changed its files in Git. A branch
+   * that is being pushed or checked is left out: that run asks the provider itself. [thorough]
+   * also plans a branch whose Git branch did not move, which finds a change in Tolgee that nothing
+   * noticed.
    */
-  fun checkPullRequests(projectId: Long) {
+  fun checkBranches(
+    projectId: Long,
+    thorough: Boolean = false,
+  ) {
     branchMappingRepository.findCheckedIdsByProjectId(projectId).forEach { id ->
       lockingProvider.tryWithLocking(lockName(id), waitTime = Duration.ZERO) { tracker.checkLocked(id) }
     }
+    branchMappingRepository.findSettledIdsByProjectId(projectId).forEach { id ->
+      lockingProvider.tryWithLocking(lockName(id), waitTime = Duration.ZERO) { lookAtGitBranchLocked(id, thorough) }
+    }
+  }
+
+  /**
+   * The caller holds the branch's push lock. A failure that a push would meet too is stored on the
+   * branch, because no push is due that could show it.
+   */
+  private fun lookAtGitBranchLocked(
+    branchMappingId: Long,
+    thorough: Boolean,
+  ) {
+    val job = load(branchMappingId) ?: return
+    try {
+      val tip = gitProvider.getBranchTip(job.repo, job.gitBranch)
+      if (!thorough && isLookedAt(job, tip)) return
+      val plan = planner.plan(job.request)
+      val replacesEdits = job.syncedCommitSha?.let { planner.replacesGitEdits(plan, job.repo, it) }
+      storeLook(job, plan, replacesEdits)
+      lookedAtTips[branchMappingId] = lookOf(job, plan.targetTip)
+    } catch (e: GitProviderException) {
+      if (e.messageCode != Message.GIT_PROVIDER_REQUEST_FAILED) storeLookFailure(job, e)
+    } catch (e: Exception) {
+      Sentry.captureException(e)
+      logger.error("Look at the Git branch of branch mapping $branchMappingId failed unexpectedly", e)
+    }
+  }
+
+  /** True when planning the branch again would find what the last look found. */
+  private fun isLookedAt(
+    job: PushJob,
+    tip: String,
+  ): Boolean {
+    if (job.failing) return false
+    if (job.changedInGit) return lookedAtTips[job.mappingId] == lookOf(job, tip)
+    val synced = job.syncedCommitSha ?: return false
+    if (synced == tip) return true
+    val changed = gitProvider.compare(job.repo, synced, tip).changedPaths ?: return false
+    if (changed.any { it.startsWith(job.request.folder) }) return false
+    executeInNewTransaction(transactionManager) {
+      val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
+      mapping.syncedCommitSha = tip
+      branchMappingRepository.save(mapping)
+    }
+    return true
+  }
+
+  /** What a paused branch is planned from: its tip in Git and the last change in Tolgee. */
+  private fun lookOf(
+    job: PushJob,
+    tip: String,
+  ) = "$tip@${job.lastChangeAt?.time}"
+
+  /**
+   * [replacesEdits] is null for a branch with no synced commit. Nothing waits in Tolgee for such
+   * a branch, so whatever a push would write was changed in Git.
+   */
+  private fun storeLook(
+    job: PushJob,
+    plan: GitPushPlan,
+    replacesEdits: Boolean?,
+  ) {
+    executeInNewTransaction(transactionManager) {
+      val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
+      val wasPaused = mapping.changedInGit
+      val isPaused = plan.files.isNotEmpty() && (replacesEdits ?: (wasPaused || mapping.pendingSince == null))
+      mapping.changedInGit = false
+      mapping.clearFailure()
+      if (plan.files.isEmpty()) mapping.syncedCommitSha = plan.targetTip
+      if (isPaused) holdForGitEdits(mapping)
+      val waits = plan.files.isNotEmpty() || (wasPaused && mapping.pendingSince != null)
+      if (!isPaused && waits) schedulingService.planWaiting(mapping)
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  private fun storeLookFailure(
+    job: PushJob,
+    failure: GitProviderException,
+  ) {
+    executeInNewTransaction(transactionManager) {
+      val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
+      storeFailure(mapping, Outcome.Failed(failure.messageCode, failure.detail, null), currentDateProvider.date)
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  private fun holdForGitEdits(mapping: GitBranchMapping) {
+    mapping.changedInGit = true
+    // Left due, the checker would come back every minute and be held again.
+    mapping.nextPushAt = null
   }
 
   /**
@@ -205,6 +304,9 @@ class GitPushService(
         pullRequestState = mapping.pullRequestState,
         pushedCommitSha = mapping.pushedCommitSha,
         checkedTargetSha = mapping.checkedTargetSha,
+        syncedCommitSha = mapping.syncedCommitSha,
+        changedInGit = mapping.changedInGit,
+        failing = mapping.lastError != null,
         confirmed = confirmed,
         byHand = byHand,
         rebuilds = byHand && mapping.mergeBlocker == GitMergeBlocker.BEHIND,
@@ -224,6 +326,7 @@ class GitPushService(
 
   private fun run(job: PushJob): Outcome {
     val progress = Progress()
+    if (job.changedInGit && !job.replacesEdits) return Outcome.ChangedInGit
     try {
       if (job.pushMethod == GitPushMethod.COMMIT) return commitChanges(job)
       return pushChanges(job, progress)
@@ -241,7 +344,8 @@ class GitPushService(
     repeat(COMMIT_ATTEMPTS) {
       val plan = planner.plan(job.request)
       val changes = plan.files
-      if (changes.isEmpty()) return Outcome.NothingToPush
+      if (changes.isEmpty()) return Outcome.NothingToPush(plan.targetTip)
+      if (replacesGitEdits(job, plan)) return Outcome.ChangedInGit
       val files = changes.associate { it.path to it.after }
       commitToTarget(job, plan.targetTip, files)?.let { return Outcome.Committed(it) }
     }
@@ -309,15 +413,16 @@ class GitPushService(
       // The open pull request may be the one that brings the base language file.
       if (open != null && plan.waitsForBaseFile) return Outcome.Held(open)
       open?.let { gitProvider.closePullRequest(job.repo, it.pullRequest.number) }
-      return Outcome.NothingToPush
+      return Outcome.NothingToPush(tip)
     }
+    if (replacesGitEdits(job, plan)) return Outcome.ChangedInGit
 
     val changed = changes.sumOf { it.changedKeys + it.addedKeys }
     val head = open?.let { headToKeep(job) }
     if (open != null && head != null) {
       if (head.sha != open.decision.pushedCommitSha) return lookAgain(job, progress, mayLookAgain)
       if (isAlreadyThere(job, plan, head, open.decision.targetChanged)) {
-        return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision))
+        return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision), tip)
       }
     }
     val files = changes.associate { it.path to it.after }
@@ -332,6 +437,20 @@ class GitPushService(
     }
     gitProvider.updatePullRequestBody(job.repo, open.pullRequest.number, description)
     return Outcome.Pushed(open.pullRequest, changed, commit, tip)
+  }
+
+  /**
+   * The synced commit is read now, not when the push began: this push may just have recorded the
+   * merge of the pull request that brought it.
+   */
+  private fun replacesGitEdits(
+    job: PushJob,
+    plan: GitPushPlan,
+  ): Boolean {
+    if (job.replacesEdits) return false
+    val synced =
+      executeInNewTransaction(transactionManager, readOnly = true) { findFresh(job.mappingId)?.syncedCommitSha }
+    return planner.replacesGitEdits(plan, job.repo, synced)
   }
 
   /** The tip of the Tolgee branch, or null when the push may replace whatever is there. */
@@ -478,6 +597,7 @@ class GitPushService(
             outcome.targetTip,
             tracker.nextCheckAt(),
           )
+          mapping.syncedCommitSha = outcome.targetTip
         }
 
         is Outcome.AlreadyCurrent -> {
@@ -491,15 +611,23 @@ class GitPushService(
               tracker.nextCheckAt(),
             )
           if (becamePaused) paused = tracker.pausedOf(mapping)
+          mapping.syncedCommitSha = outcome.targetTip
         }
 
-        Outcome.NothingToPush -> {
+        is Outcome.NothingToPush -> {
           storeSuccess(mapping, job, null, 0, now)
+          mapping.syncedCommitSha = outcome.targetTip
         }
 
         is Outcome.Committed -> {
           storeSuccess(mapping, job, null, 0, now)
           mapping.pushedCommitSha = outcome.commit
+          mapping.syncedCommitSha = outcome.commit
+        }
+
+        Outcome.ChangedInGit -> {
+          holdForGitEdits(mapping)
+          mapping.clearFailure()
         }
 
         is Outcome.Held -> {
@@ -535,6 +663,7 @@ class GitPushService(
     mapping.lastPushedAt = pushedAt
     // A push starts the checks again, so what blocked the merge before is not known any more.
     mapping.mergeBlocker = null
+    mapping.changedInGit = false
     mapping.clearFailure()
     val changedDuringPush = mapping.lastChangeAt?.takeIf { it.time != job.lastChangeAt?.time }
     mapping.pendingSince = changedDuringPush
@@ -617,6 +746,9 @@ class GitPushService(
     val pullRequestState: GitPullRequestState?,
     val pushedCommitSha: String?,
     val checkedTargetSha: String?,
+    val syncedCommitSha: String?,
+    val changedInGit: Boolean,
+    val failing: Boolean,
     val confirmed: GitPushConfirmation?,
     val byHand: Boolean,
     /** The pull request is built again on the target's tip, also when its files come out the same. */
@@ -624,6 +756,7 @@ class GitPushService(
   ) {
     val repo get() = request.repo
     val gitBranch get() = request.gitBranch
+    val replacesEdits get() = confirmed == GitPushConfirmation.REPLACE_COMMITS
   }
 
   private class Progress {
@@ -657,9 +790,16 @@ class GitPushService(
       val open: OpenPullRequest,
       val changes: Int,
       val checkedTargetSha: String,
+      val targetTip: String,
     ) : Outcome()
 
-    object NothingToPush : Outcome()
+    /** The Git branch at [targetTip] holds what Tolgee would write. */
+    class NothingToPush(
+      val targetTip: String,
+    ) : Outcome()
+
+    /** Someone changed the translation files in Git and the push would replace that. Nothing was pushed. */
+    object ChangedInGit : Outcome()
 
     /** A commit on the target branch itself, with no pull request. */
     class Committed(
@@ -679,6 +819,12 @@ class GitPushService(
       val moved: Moved?,
     ) : Outcome()
   }
+
+  /**
+   * What a paused branch was last planned from. Kept in memory only: a lost entry costs one more
+   * look, and a paused branch has no stored commit that could stand for it.
+   */
+  private val lookedAtTips = ConcurrentHashMap<Long, String>()
 
   companion object {
     private const val COMMIT_ATTEMPTS = 3

@@ -152,12 +152,13 @@ class GitPullRequestTracker(
     branchMappingId: Long,
     decision: GitPullRequestDecision.Ended,
   ): Boolean {
+    val ownCommit = (decision as? GitPullRequestDecision.Merged)?.let { ownCommitOf(branchMappingId) }
     val stored =
       executeInNewTransaction(transactionManager) {
         val mapping = findLockedOpen(branchMappingId) ?: return@executeInNewTransaction null
         val stored =
           when (decision) {
-            is GitPullRequestDecision.Merged -> storeMerged(mapping, decision)
+            is GitPullRequestDecision.Merged -> storeMerged(mapping, decision, ownCommit)
             is GitPullRequestDecision.Closed -> storeClosed(mapping, decision)
           }
         mapping.nextCheckAt = null
@@ -169,14 +170,40 @@ class GitPullRequestTracker(
     return stored.leftClosed
   }
 
+  /**
+   * The commit Tolgee itself pushed to the pull request. "Update branch" puts a merge commit on
+   * top of it, which holds what the target branch held then, also an edit of a translation file.
+   * So that commit cannot stand for the files as Tolgee left them.
+   */
+  private fun ownCommitOf(branchMappingId: Long): String? {
+    val (repo, pushed) =
+      executeInNewTransaction(transactionManager, readOnly = true) {
+        val mapping = branchMappingRepository.findWithConnectionById(branchMappingId)
+        mapping?.pushedCommitSha?.let { GitPushService.repoOf(mapping.connection) to it }
+      } ?: return null
+    var commit = pushed
+    try {
+      repeat(MAX_UPDATE_MERGES) {
+        val parents = gitProvider.getCommit(repo, commit).parentShas
+        if (parents.size < 2) return commit
+        commit = parents.first()
+      }
+    } catch (e: GitProviderException) {
+      return pushed
+    }
+    return commit
+  }
+
   fun nextCheckAt() = Date(currentDateProvider.date.time + CHECK_INTERVAL.toMillis())
 
   private fun storeMerged(
     mapping: GitBranchMapping,
     decision: GitPullRequestDecision.Merged,
+    ownCommit: String?,
   ): StoredEnd {
     mapping.pullRequestState = GitPullRequestState.MERGED
     mapping.pullRequestMergedAt = decision.mergedAt
+    (ownCommit ?: mapping.pushedCommitSha)?.let { mapping.syncedCommitSha = it }
     if (decision.rebuildWaits || mapping.pendingSince != null) schedulingService.planWaiting(mapping)
     return StoredEnd(leftClosed = false, merged = mergedOf(mapping))
   }
@@ -361,6 +388,7 @@ class GitPullRequestTracker(
   )
 
   companion object {
+    private const val MAX_UPDATE_MERGES = 20
     private val CHECK_INTERVAL: Duration = Duration.ofMinutes(5)
     private val MERGE_GRACE: Duration = Duration.ofMinutes(2)
   }
