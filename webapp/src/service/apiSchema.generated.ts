@@ -6271,6 +6271,8 @@ export interface components {
       languageIds?: number[];
       muted: boolean;
       overrides?: { [key: string]: { [key: string]: boolean } };
+        | "GIT_PUSH_FAILING"
+        | "GIT_UPDATES_PAUSED";
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -6291,6 +6293,7 @@ export interface components {
         | "DAILY"
         | "WEEKLY"
         | "OFF";
+      gitIntegration: components["schemas"]["NotificationSettingGroupModel"];
       tasks: components["schemas"]["NotificationSettingGroupModel"];
       translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
@@ -6325,6 +6328,7 @@ export interface components {
        * @enum {string}
        */
       frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
+      group: "ACCOUNT_SECURITY" | "TASKS" | "GIT_INTEGRATION";
     };
     NotificationsMarkSeenRequest: {
       /**

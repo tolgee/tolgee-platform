@@ -93,6 +93,10 @@ class GitBranchMapping(
   @ColumnDefault("0")
   var failedAttempts: Int = 0
 
+  /** People were told that pushes of this branch fail. They are told once for each run of failures. */
+  @ColumnDefault("false")
+  var failureAlerted: Boolean = false
+
   /** When the checker pushes this branch by itself. Null means no automatic push is planned. */
   var nextPushAt: Date? = null
 
@@ -135,5 +139,6 @@ class GitBranchMapping(
     lastErrorDetail = null
     lastFailedAt = null
     failedAttempts = 0
+    failureAlerted = false
   }
 }

@@ -21,11 +21,16 @@ import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
+import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.Project
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.gitIntegration.GitPushSchedule
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
+import io.tolgee.service.notification.NotificationService
+import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
@@ -62,6 +67,9 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Autowired
   private lateinit var connectionService: GitRepositoryConnectionService
+
+  @Autowired
+  private lateinit var notificationService: NotificationService
 
   /** Saving the test data is a change too; the listener would mark the branch at a time of its own. */
   @MockitoBean
@@ -212,6 +220,44 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
         node("branches[0].hasPendingChanges").isEqualTo(true)
         node("branches[0].nextPushAt").isEqualTo(now.time + Duration.ofMinutes(15).toMillis())
       }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a failing push by hand alerts the others who manage Git, not the person who clicked`() {
+    provider.unreachableRepositories.add("tolgee/app")
+
+    performProjectAuthPost(pushUrl, null).andIsOk.andAssertThatJson {
+      node("lastError").isEqualTo("git_provider_access_lost")
+    }
+
+    waitForNotThrowing(timeout = 10_000) {
+      notificationService
+        .getNotifications(testData.manager.id)
+        .content
+        .map { it.type }
+        .assert
+        .containsExactly(NotificationType.GIT_PUSH_FAILING)
+    }
+    notificationService
+      .getNotifications(testData.user.id)
+      .content.assert
+      .isEmpty()
+  }
+
+  @Test
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.GIT_PUSH])
+  fun `a failing push with an API key alerts its owner too`() {
+    provider.unreachableRepositories.add("tolgee/app")
+
+    performProjectAuthPost("${testData.project.id}/$pushUrl", null).andIsOk
+
+    waitForNotThrowing(timeout = 10_000) {
+      notificationService
+        .getNotifications(testData.user.id)
+        .content.assert
+        .hasSize(1)
+    }
   }
 
   @Test

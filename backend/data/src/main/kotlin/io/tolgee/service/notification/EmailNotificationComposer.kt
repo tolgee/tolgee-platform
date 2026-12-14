@@ -12,6 +12,7 @@ class EmailNotificationComposer(
   private val mfaEmailComposer: MfaEmailComposer,
   private val passwordChangedEmailComposer: PasswordChangedEmailComposer,
   private val passkeyAddedEmailComposer: PasskeyAddedEmailComposer,
+  private val gitAlertEmailComposer: GitAlertEmailComposer,
 ) {
   fun composeEmailSubject(notification: Notification) =
     i18n.translate("notifications.email.subject.${notification.type}")
@@ -44,5 +45,8 @@ class EmailNotificationComposer(
 
       NotificationType.COMMENT_ADDED,
       -> throw IllegalStateException("Comments are emailed only in the summary")
+      NotificationType.GIT_PUSH_FAILING,
+      NotificationType.GIT_UPDATES_PAUSED,
+      -> gitAlertEmailComposer
     }.composeEmail(notification)
 }

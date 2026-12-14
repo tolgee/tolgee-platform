@@ -23,6 +23,7 @@ import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.util.Logging
 import io.tolgee.util.PathSecurity
@@ -47,6 +48,7 @@ class GitPushService(
   private val lockingProvider: LockingProvider,
   private val transactionManager: PlatformTransactionManager,
   private val entityManager: EntityManager,
+  private val alertService: GitAlertService,
 ) : Logging {
   /**
    * Brings the Git branch up to date through a pull request, after waiting for a push of the same
@@ -140,10 +142,12 @@ class GitPushService(
     plan: GitPushPlan,
     replacesEdits: Boolean?,
   ) {
+    var alert: NotificationType? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val wasPaused = mapping.changedInGit
       val isPaused = plan.files.isNotEmpty() && (replacesEdits ?: (wasPaused || mapping.pendingSince == null))
+      if (isPaused && !wasPaused) alert = NotificationType.GIT_UPDATES_PAUSED
       mapping.changedInGit = false
       mapping.clearFailure()
       if (plan.files.isEmpty()) mapping.syncedCommitSha = plan.targetTip
@@ -152,17 +156,20 @@ class GitPushService(
       if (!isPaused && waits) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
     }
+    alert?.let { alertService.alert(job.request.projectId, it) }
   }
 
   private fun storeLookFailure(
     job: PushJob,
     failure: GitProviderException,
   ) {
+    var alert: NotificationType? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
-      storeFailure(mapping, Outcome.Failed(failure.messageCode, failure.detail, null), currentDateProvider.date)
+      alert = storeFailure(mapping, Outcome.Failed(failure.messageCode, failure.detail, null), currentDateProvider.date)
       branchMappingRepository.save(mapping)
     }
+    alert?.let { alertService.alert(job.request.projectId, it) }
   }
 
   private fun holdForGitEdits(mapping: GitBranchMapping) {
@@ -326,7 +333,7 @@ class GitPushService(
 
   private fun run(job: PushJob): Outcome {
     val progress = Progress()
-    if (job.changedInGit && !job.replacesEdits) return Outcome.ChangedInGit
+    if (job.changedInGit && !job.replacesEdits) return Outcome.StaysPaused
     try {
       if (job.pushMethod == GitPushMethod.COMMIT) return commitChanges(job)
       return pushChanges(job, progress)
@@ -581,12 +588,13 @@ class GitPushService(
     outcome: Outcome,
   ) {
     var paused: GitPullRequestTracker.PausedPullRequest? = null
+    var alert: NotificationType? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val now = currentDateProvider.date
       when (outcome) {
         is Outcome.Failed -> {
-          storeFailure(mapping, outcome, now)
+          alert = storeFailure(mapping, outcome, now)
         }
 
         is Outcome.Pushed -> {
@@ -626,8 +634,13 @@ class GitPushService(
         }
 
         Outcome.ChangedInGit -> {
+          if (!mapping.changedInGit) alert = NotificationType.GIT_UPDATES_PAUSED
           holdForGitEdits(mapping)
           mapping.clearFailure()
+        }
+
+        Outcome.StaysPaused -> {
+          mapping.nextPushAt = null
         }
 
         is Outcome.Held -> {
@@ -641,6 +654,7 @@ class GitPushService(
       branchMappingRepository.save(mapping)
     }
     paused?.let { tracker.announcePause(it) }
+    alert?.let { alertService.alert(job.request.projectId, it) }
   }
 
   private fun storeSuccess(
@@ -705,11 +719,12 @@ class GitPushService(
     return becamePaused
   }
 
+  /** Returns the alert to send when this failure is the one people are to hear of. */
   private fun storeFailure(
     mapping: GitBranchMapping,
     failure: Outcome.Failed,
     now: Date,
-  ) {
+  ): NotificationType? {
     mapping.lastError = failure.message
     mapping.lastErrorDetail = failure.detail
     mapping.lastFailedAt = now
@@ -719,6 +734,9 @@ class GitPushService(
       mapping.pushedCommitSha = it.commit
       mapping.checkedTargetSha = it.targetTip
     }
+    if (mapping.failureAlerted || !GitAlertService.isWorthAnAlert(mapping)) return null
+    mapping.failureAlerted = true
+    return NotificationType.GIT_PUSH_FAILING
   }
 
   private fun retryFor(
@@ -800,6 +818,9 @@ class GitPushService(
 
     /** Someone changed the translation files in Git and the push would replace that. Nothing was pushed. */
     object ChangedInGit : Outcome()
+
+    /** The branch is paused for such a change already, so the provider was not asked. */
+    object StaysPaused : Outcome()
 
     /** A commit on the target branch itself, with no pull request. */
     class Committed(
