@@ -30,12 +30,20 @@ describe('comment mentions', () => {
   });
 
   it('autocomplete inserts a mention', () => {
+    cy.intercept('POST', '**/comments').as('addComment');
     cy.gcy('translations-comments-input').type('Ping @nov');
     gcyAdvanced({
       value: 'comment-mention-option',
       'user-id': String(tomId),
     }).should('be.visible');
-    cy.gcy('translations-comments-input').type('{enter}please{enter}');
+    cy.gcy('translations-comments-input').type('{enter}');
+    gcyAdvanced({ value: 'comment-input-mention', 'user-id': String(tomId) })
+      .should('have.text', '@Tom Novak')
+      .should('be.visible');
+    cy.gcy('translations-comments-input').type('please, not @Tom Novak{enter}');
+    cy.wait('@addComment')
+      .its('request.body.text')
+      .should('eq', `Ping @[user:${tomId}] please, not @Tom Novak`);
     waitForGlobalLoading();
 
     cy.gcy('comment-mention').should('have.length', 3);
