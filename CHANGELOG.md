@@ -1,3 +1,10 @@
+## [3.260.3](https://github.com/tolgee/tolgee-platform/compare/v3.260.2...v3.260.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* export plain named arguments as %(name)s in Python percent format ([#4192](https://github.com/tolgee/tolgee-platform/issues/4192)) ([4f328c3](https://github.com/tolgee/tolgee-platform/commit/4f328c35fb28c0705c867e169c04c53a290e616c)), closes [#3860](https://github.com/tolgee/tolgee-platform/issues/3860)
+
 ## [3.260.2](https://github.com/tolgee/tolgee-platform/compare/v3.260.1...v3.260.2) (2026-12-14)
 
 
