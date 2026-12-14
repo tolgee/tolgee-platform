@@ -7020,4 +7020,11 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1797260000000-1">
+        <addColumn tableName="git_branch_mapping">
+            <column defaultValueBoolean="false" name="failure_alerted" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>
