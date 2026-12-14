@@ -200,7 +200,7 @@ export const NotificationsPopup: React.FC<
             <T keyName="notifications-empty" />
           </ListItem>
         )}
-        {(notificationsLoadable.isFetching ||
+        {(notificationsLoadable.isLoading ||
           notificationsLoadable.hasNextPage) &&
           [1, 2, 3, 4, 5].map((i) => <NotificationItemSkeleton key={-i} />)}
       </List>
