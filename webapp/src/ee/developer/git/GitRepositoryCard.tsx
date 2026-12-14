@@ -53,34 +53,42 @@ type BranchModel = components['schemas']['GitBranchMappingModel'];
 const LIST_URL = '/v2/projects/{projectId}/git-repositories';
 
 const StyledCard = styled('div')`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: ${({ theme }) => theme.spacing(2)};
   border-radius: ${({ theme }) => theme.shape.borderRadius}px;
   border: 1px solid ${({ theme }) => theme.palette.divider};
   background: ${({ theme }) => theme.palette.background.paper};
 `;
 
 const StyledHeader = styled('div')`
-  display: flex;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing(2)};
   padding: ${({ theme }) => theme.spacing(1, 2)};
   min-height: 46px;
 `;
 
 const StyledRow = styled('div')`
-  display: flex;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing(2)};
   padding: ${({ theme }) => theme.spacing(1.25, 2)};
   border-top: 1px solid ${({ theme }) => theme.palette.divider};
 `;
 
 const StyledFooter = styled('div')`
+  grid-column: 1 / -1;
   display: flex;
   padding: ${({ theme }) => theme.spacing(1, 0.75)};
   border-top: 1px solid ${({ theme }) => theme.palette.divider};
 `;
 
 const MENU_BUTTON_SIZE = 34;
+// The horizontal padding of a small text button: the format ends where the texts of the buttons below it end.
+const BUTTON_PADDING = '10px';
 
 type Props = {
   data: ConnectionModel;
@@ -122,21 +130,26 @@ export const GitRepositoryCard = ({
   return (
     <GitProviderContext.Provider value={data.provider}>
       <StyledCard
+        sx={{
+          gridTemplateColumns: canManage ? undefined : 'minmax(0, 1fr) auto',
+        }}
         data-cy="git-repository-card"
         data-cy-name={data.repositoryFullName}
       >
         <StyledHeader>
-          <GitProviderIcon provider={data.provider} width={20} height={20} />
-          <Typography fontWeight={700} noWrap>
-            {data.repositoryFullName}
-          </Typography>
-          <GitScheduleBadge schedule={data.pushSchedule} />
+          <Box display="flex" alignItems="center" gap={2} minWidth={0}>
+            <GitProviderIcon provider={data.provider} width={20} height={20} />
+            <Typography fontWeight={700} noWrap>
+              {data.repositoryFullName}
+            </Typography>
+            <GitScheduleBadge schedule={data.pushSchedule} />
+          </Box>
           <Typography
             variant="body2"
             color="text.secondary"
             noWrap
-            flexGrow={1}
-            textAlign="right"
+            justifySelf="end"
+            pr={BUTTON_PADDING}
           >
             {format?.name ?? data.format}
           </Typography>
@@ -213,7 +226,7 @@ type BranchRowProps = {
   checking: boolean;
   /** Shown before the Git branch when the project uses branching. */
   tolgeeBranch: string | undefined;
-  /** The rows of a repository keep a place for the menu, so their buttons line up. */
+  /** The row of another Tolgee branch than the default one can be configured and disconnected. */
   withMenu: boolean;
 };
 
@@ -294,7 +307,7 @@ const BranchRow = ({
 
   return (
     <StyledRow data-cy="git-branch-row" data-cy-branch={branch.gitBranch}>
-      <Box flexGrow={1} minWidth={0} display="grid" gap={0.5}>
+      <Box minWidth={0} display="grid" gap={0.5}>
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
           {tolgeeBranch && (
             <>
@@ -312,62 +325,62 @@ const BranchRow = ({
         </Box>
         <GitBranchNote status={status} branch={branch} />
       </Box>
-      {status === 'failing-access' && canManage && connection.accessToken && (
-        <Button
-          size="small"
-          color="primary"
-          onClick={() => setChangeTokenOpen(true)}
-          data-cy="git-change-token-button"
-        >
-          {t('git_change_token_button', 'Change token')}
-        </Button>
-      )}
-      {changeTokenOpen && (
-        <GitLabTokenDialog
-          changedTokenId={connection.accessToken?.id}
-          onClose={() => setChangeTokenOpen(false)}
-          onDone={() => setChangeTokenOpen(false)}
-        />
-      )}
-      {status === 'failing-access' && canManage && !connection.accessToken && (
-        <LoadingButton
-          size="small"
-          color="primary"
-          onClick={gitHub.reconnect}
-          loading={gitHub.isLoading}
-          data-cy="git-reconnect-button"
-        >
-          {t('git_reconnect_button', 'Reconnect')}
-        </LoadingButton>
-      )}
-      {showPreview && (
-        <Button
-          size="small"
-          onClick={() => setPreviewOpen(true)}
-          disabled={!canPush}
-          data-cy="git-preview-button"
-        >
-          {t('git_preview_button', 'Preview')}
-        </Button>
-      )}
-      {showPush && (
-        <LoadingButton
-          size="small"
-          color={status === 'approved' ? 'inherit' : 'primary'}
-          onClick={handlePush}
-          loading={pushMutation.isLoading}
-          disabled={!canPush}
-          data-cy="git-push-button"
-        >
-          {pushLabel}
-        </LoadingButton>
-      )}
-      {withMenu && (
-        <Box width={MENU_BUTTON_SIZE} flexShrink={0}>
-          {branch.tolgeeBranchId && (
-            <BranchMenu connection={connection} branch={branch} />
+      <Box display="flex" alignItems="center" gap={2} justifySelf="end">
+        {status === 'failing-access' && canManage && connection.accessToken && (
+          <Button
+            size="small"
+            color="primary"
+            onClick={() => setChangeTokenOpen(true)}
+            data-cy="git-change-token-button"
+          >
+            {t('git_change_token_button', 'Change token')}
+          </Button>
+        )}
+        {changeTokenOpen && (
+          <GitLabTokenDialog
+            changedTokenId={connection.accessToken?.id}
+            onClose={() => setChangeTokenOpen(false)}
+            onDone={() => setChangeTokenOpen(false)}
+          />
+        )}
+        {status === 'failing-access' &&
+          canManage &&
+          !connection.accessToken && (
+            <LoadingButton
+              size="small"
+              color="primary"
+              onClick={gitHub.reconnect}
+              loading={gitHub.isLoading}
+              data-cy="git-reconnect-button"
+            >
+              {t('git_reconnect_button', 'Reconnect')}
+            </LoadingButton>
           )}
-        </Box>
+        {showPreview && (
+          <Button
+            size="small"
+            onClick={() => setPreviewOpen(true)}
+            disabled={!canPush}
+            data-cy="git-preview-button"
+          >
+            {t('git_preview_button', 'Preview')}
+          </Button>
+        )}
+        {showPush && (
+          <LoadingButton
+            size="small"
+            color={status === 'approved' ? 'inherit' : 'primary'}
+            onClick={handlePush}
+            loading={pushMutation.isLoading}
+            disabled={!canPush}
+            data-cy="git-push-button"
+          >
+            {pushLabel}
+          </LoadingButton>
+        )}
+      </Box>
+      {withMenu && branch.tolgeeBranchId && (
+        <BranchMenu connection={connection} branch={branch} />
       )}
       {previewOpen && (
         <GitPreviewDialog
@@ -399,7 +412,11 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
     <>
       <IconButton
         size="small"
-        sx={{ width: MENU_BUTTON_SIZE, height: MENU_BUTTON_SIZE }}
+        sx={{
+          width: MENU_BUTTON_SIZE,
+          height: MENU_BUTTON_SIZE,
+          justifySelf: 'end',
+        }}
         onClick={(e) => setAnchor(e.currentTarget)}
         aria-label={t('git_branch_menu_label', 'More actions')}
         data-cy="git-branch-menu-button"
