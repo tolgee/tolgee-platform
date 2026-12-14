@@ -13,7 +13,13 @@ class GitAlertEmailComposer(
 ) : EmailComposer {
   override fun composeEmail(notification: Notification): String {
     val project = requireNotNull(notification.project) { "A Git alert must have a project" }
-    val what = i18n.translate("notifications.email.git.${notification.type}", HtmlUtils.htmlEscape(project.name))
+    val what =
+      i18n.translate(
+        "notifications.email.git.${notification.type}",
+        HtmlUtils.htmlEscape(project.name),
+        HtmlUtils.htmlEscape(notification.gitRepository.orEmpty()),
+        HtmlUtils.htmlEscape(notification.gitBranch.orEmpty()),
+      )
     val link = i18n.translate("notifications.email.git-tab-link", frontendUrlProvider.getGitUrl(project.id))
     return "$what<br/><br/>$link"
   }

@@ -13,6 +13,7 @@ import io.tolgee.model.gitIntegration.GitPushSchedule
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.service.notification.GitAlertEmailComposer
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.testing.assert
@@ -46,6 +47,9 @@ class GitAlertsTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var notificationSettingsService: NotificationSettingsService
+
+  @Autowired
+  lateinit var emailComposer: GitAlertEmailComposer
 
   @Autowired
   lateinit var provider: InMemoryGitProvider
@@ -171,6 +175,19 @@ class GitAlertsTest : AbstractSpringTest() {
     pullRequestTracker.checkLocked(mappingId)
 
     assertAlerts(testData.manager, NotificationType.GIT_UPDATES_PAUSED)
+    assertNamesTheBranch(testData.manager)
+  }
+
+  @Test
+  fun `a failing push names the repository and the branch, in the email too`() {
+    saveWithFirstCommit()
+    provider.unreachableRepositories.add(repository)
+    changeInTolgee()
+
+    gitPushService.pushLocked(mappingId)
+
+    assertAlerts(testData.manager, NotificationType.GIT_PUSH_FAILING)
+    assertNamesTheBranch(testData.manager)
   }
 
   @Test
@@ -236,6 +253,15 @@ class GitAlertsTest : AbstractSpringTest() {
     vararg types: NotificationType,
   ) {
     waitForNotThrowing(timeout = 10_000) { alertsOf(user).assert.containsExactlyInAnyOrder(*types) }
+  }
+
+  private fun assertNamesTheBranch(user: UserAccount) {
+    executeInNewTransaction(platformTransactionManager) {
+      val alert = notificationService.getNotifications(user.id).content.single()
+      alert.gitRepository.assert.isEqualTo(repository)
+      alert.gitBranch.assert.isEqualTo("main")
+      emailComposer.composeEmail(alert).assert.contains("the branch main of $repository")
+    }
   }
 
   private fun alertsOf(user: UserAccount): List<NotificationType> {
