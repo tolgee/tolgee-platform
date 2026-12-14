@@ -243,6 +243,12 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       .getNotifications(testData.user.id)
       .content.assert
       .isEmpty()
+
+    loginAsUser(testData.manager.username)
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0].gitRepository").isEqualTo("tolgee/app")
+      node("_embedded.notificationModelList[0].gitBranch").isEqualTo("main")
+    }
   }
 
   @Test

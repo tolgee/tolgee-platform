@@ -36,6 +36,10 @@ class Notification : StandardAuditModel() {
   @ManyToOne(fetch = FetchType.LAZY)
   var linkedTask: Task? = null
 
+  var gitRepository: String? = null
+
+  var gitBranch: String? = null
+
   @ColumnDefault("false")
   var seen: Boolean = false
 }
