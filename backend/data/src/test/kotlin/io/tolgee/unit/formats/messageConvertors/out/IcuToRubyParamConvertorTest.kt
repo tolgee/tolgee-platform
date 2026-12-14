@@ -9,6 +9,7 @@ class IcuToRubyParamConvertorTest {
   @Test
   fun converts() {
     "{name}".assertConvertedTo("%{name}")
+    "{name} {0}".assertConvertedTo("%{name} %1\$s")
     "{name, number}".assertConvertedTo("%<name>d")
     "{name, number, 0.000}".assertConvertedTo("%<name>.3f")
     "{name, number, scientific}".assertConvertedTo("%<name>e")
