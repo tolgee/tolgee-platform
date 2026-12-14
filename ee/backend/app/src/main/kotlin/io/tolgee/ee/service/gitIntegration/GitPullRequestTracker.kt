@@ -18,6 +18,7 @@ import io.tolgee.model.gitIntegration.GitMergeBlocker
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
 import io.tolgee.util.I18n
 import io.tolgee.util.Logging
@@ -38,6 +39,7 @@ class GitPullRequestTracker(
   private val activityService: ActivityService,
   private val frontendUrlProvider: FrontendUrlProvider,
   private val i18n: I18n,
+  private val alertService: GitAlertService,
 ) : Logging {
   /**
    * The caller holds the branch's push lock. A failure is not stored on the branch: a push finds
@@ -290,6 +292,7 @@ class GitPullRequestTracker(
     } catch (e: Exception) {
       logger.warn("Could not comment on the paused pull request ${paused.number} of project ${paused.projectId}", e)
     }
+    alertService.alert(paused.projectId, NotificationType.GIT_UPDATES_PAUSED)
   }
 
   private fun pauseComment(paused: PausedPullRequest): String {

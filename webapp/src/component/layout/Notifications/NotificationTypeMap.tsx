@@ -5,6 +5,8 @@ import { MfaEnabledItem } from 'tg.component/layout/Notifications/MfaEnabledItem
 import { MfaDisabledItem } from 'tg.component/layout/Notifications/MfaDisabledItem';
 import { PasskeyAddedItem } from 'tg.component/layout/Notifications/PasskeyAddedItem';
 import { PasswordChangedItem } from 'tg.component/layout/Notifications/PasswordChangedItem';
+import { GitPushFailingItem } from 'tg.component/layout/Notifications/GitPushFailingItem';
+import { GitUpdatesPausedItem } from 'tg.component/layout/Notifications/GitUpdatesPausedItem';
 import { components } from 'tg.service/apiSchema.generated';
 import { NotificationItemProps } from 'tg.component/layout/Notifications/NotificationItem';
 import React from 'react';
@@ -22,4 +24,6 @@ export const notificationComponents: NotificationsComponentMap = {
   MFA_DISABLED: MfaDisabledItem,
   PASSKEY_ADDED: PasskeyAddedItem,
   PASSWORD_CHANGED: PasswordChangedItem,
+  GIT_PUSH_FAILING: GitPushFailingItem,
+  GIT_UPDATES_PAUSED: GitUpdatesPausedItem,
 };

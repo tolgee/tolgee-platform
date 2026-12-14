@@ -6158,7 +6158,9 @@ export interface components {
         | "MFA_ENABLED"
         | "MFA_DISABLED"
         | "PASSKEY_ADDED"
-        | "PASSWORD_CHANGED";
+        | "PASSWORD_CHANGED"
+        | "GIT_PUSH_FAILING"
+        | "GIT_UPDATES_PAUSED";
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -6166,6 +6168,7 @@ export interface components {
     };
     NotificationSettingModel: {
       accountSecurity: components["schemas"]["NotificationSettingGroupModel"];
+      gitIntegration: components["schemas"]["NotificationSettingGroupModel"];
       tasks: components["schemas"]["NotificationSettingGroupModel"];
     };
     NotificationSettingsRequest: {
@@ -6183,7 +6186,7 @@ export interface components {
        * @example TASKS
        * @enum {string}
        */
-      group: "ACCOUNT_SECURITY" | "TASKS";
+      group: "ACCOUNT_SECURITY" | "TASKS" | "GIT_INTEGRATION";
     };
     NotificationsMarkSeenRequest: {
       /**

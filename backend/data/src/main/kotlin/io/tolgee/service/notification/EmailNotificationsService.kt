@@ -9,6 +9,7 @@ import io.tolgee.util.I18n
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import org.springframework.stereotype.Component
+import org.springframework.web.context.request.RequestContextHolder
 
 @Component
 class EmailNotificationsService(
@@ -22,6 +23,13 @@ class EmailNotificationsService(
       logger.info(
         "Trying to send an email notification to user ${notification.user.username}, " +
           "but the user has been deleted or disabled, skipping.",
+      )
+      return
+    }
+
+    if (!hasAddressOfTheApp()) {
+      logger.info(
+        "An email notification was not sent: no front-end URL is set and there is no request to take it from.",
       )
       return
     }
@@ -41,5 +49,10 @@ class EmailNotificationsService(
       logger.error(e.message)
       Sentry.captureException(e)
     }
+  }
+
+  /** Every email links to the app. A notification from a background job has no request to take the address from. */
+  private fun hasAddressOfTheApp(): Boolean {
+    return frontendUrlProvider.stableUrl != null || RequestContextHolder.getRequestAttributes() != null
   }
 }
