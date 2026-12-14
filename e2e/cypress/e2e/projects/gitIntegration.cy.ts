@@ -462,10 +462,13 @@ describe('Git integration, preview', () => {
     card.shouldHaveStatus('pull-request').shouldHavePullRequestChanges(1);
   });
 
-  it('has no preview once nothing waits', () => {
+  it('has no preview and no update button once nothing waits', () => {
     const card = view.repositoryCard('tolgee/app');
     card.openPreview().push();
-    card.shouldHaveStatus('pull-request').shouldNotOfferPreview();
+    card
+      .shouldHaveStatus('pull-request')
+      .shouldNotOfferPreview()
+      .shouldNotOfferPush();
   });
 });
 
