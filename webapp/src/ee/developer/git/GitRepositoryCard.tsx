@@ -247,10 +247,11 @@ const BranchRow = ({
   const [previewOpen, setPreviewOpen] = useState(false);
   const isHeld = status === 'approved' || status === 'paused';
   // Only a plain open pull request with nothing waiting has nothing to update. An approved one may
-  // need a rebuild after its target changed, and a push replaces other changes on the branch.
-  const showPush = !(
-    status === 'pull-request' && branch.mergeBlocker !== 'OTHER_CHANGES'
-  );
+  // need a rebuild after its target changed, and a push by hand rebuilds one that is behind or
+  // holds other changes.
+  const isRebuilt =
+    branch.mergeBlocker === 'BEHIND' || branch.mergeBlocker === 'OTHER_CHANGES';
+  const showPush = !(status === 'pull-request' && !isRebuilt);
   const showPreview = !(
     status === 'up-to-date' ||
     status === 'pull-request' ||
@@ -293,7 +294,7 @@ const BranchRow = ({
   }
 
   function handlePush() {
-    const held = heldPushOf(status, branch, provider);
+    const held = heldPushOf(status, branch, provider, pushLabel);
     if (!held) {
       push();
       return;
@@ -464,7 +465,8 @@ const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
 function heldPushOf(
   status: StatusKind,
   branch: BranchModel,
-  provider: GitProviderType
+  provider: GitProviderType,
+  pushLabel: string
 ) {
   const params = {
     provider,
@@ -490,6 +492,13 @@ function heldPushOf(
       ),
     };
   }
+  const replacesCommits = (
+    <T
+      keyName="git_resume_updates_dialog_message"
+      defaultValue="Commits that other people added to {provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} will be replaced."
+      params={params}
+    />
+  );
   if (status === 'paused') {
     return {
       confirmed: 'REPLACE_COMMITS' as const,
@@ -499,13 +508,14 @@ function heldPushOf(
           defaultValue="Resume updates"
         />
       ),
-      message: (
-        <T
-          keyName="git_resume_updates_dialog_message"
-          defaultValue="Commits that other people added to {provider, select, GITLAB {MR <link>!{number}</link>} other {PR <link>#{number}</link>}} will be replaced."
-          params={params}
-        />
-      ),
+      message: replacesCommits,
+    };
+  }
+  if (branch.mergeBlocker === 'OTHER_CHANGES') {
+    return {
+      confirmed: 'REPLACE_COMMITS' as const,
+      title: pushLabel,
+      message: replacesCommits,
     };
   }
   return undefined;

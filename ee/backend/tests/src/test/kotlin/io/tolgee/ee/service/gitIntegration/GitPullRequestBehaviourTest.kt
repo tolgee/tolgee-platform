@@ -1062,6 +1062,60 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a push by hand brings a pull request up to date that is not merged for being behind`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    val target = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.mergeBlockers[first.pullRequestNumber!!] = GitMergeBlocker.BEHIND
+    letChecksStart()
+    check()
+
+    push()
+
+    provider
+      .tip(repository, headBranch)!!
+      .parent.assert
+      .isEqualTo(target.sha)
+    mapping().checkedTargetSha.assert.isEqualTo(target.sha)
+  }
+
+  @Test
+  fun `other changes a pull request is not merged for are replaced only with a confirmation`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    val target = provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("src/app.ts" to "by a person"))
+    letChecksStart()
+    check()
+    val withOtherChanges = headTip()
+
+    push()
+
+    headTip().assert.isEqualTo(withOtherChanges)
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+
+    val head = provider.tip(repository, headBranch)!!
+    head.parent.assert.isEqualTo(target.sha)
+    head.files.assert.doesNotContainKey("src/app.ts")
+  }
+
+  @Test
+  fun `a push that is due leaves a pull request alone that is not merged for being behind`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.mergeBlockers[first.pullRequestNumber!!] = GitMergeBlocker.BEHIND
+    letChecksStart()
+    check()
+    val tip = headTip()
+
+    gitPushService.pushLocked(testData.branchMapping.self.id)
+
+    headTip().assert.isEqualTo(tip)
+  }
+
+  @Test
   fun `a merge while translation files changed on the target is followed by a push`() {
     saveTestData {
       setAutoMerge()
