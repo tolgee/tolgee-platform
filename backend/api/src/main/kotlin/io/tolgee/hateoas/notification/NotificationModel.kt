@@ -16,6 +16,8 @@ data class NotificationModel(
   var originatingUser: SimpleUserAccountModel? = null,
   var linkedTask: TaskModel? = null,
   var linkedComment: LinkedCommentModel? = null,
+  val gitRepository: String? = null,
+  val gitBranch: String? = null,
   var createdAt: Date?,
   val updatedAt: Date?,
   val number: Int,

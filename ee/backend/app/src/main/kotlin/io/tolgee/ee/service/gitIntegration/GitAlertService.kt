@@ -16,12 +16,9 @@ class GitAlertService(
    * The person whose own click led here sees the result on the page and gets no alert. A request
    * with an API key or a token comes from a script, so its owner is told like everyone else.
    */
-  fun alert(
-    projectId: Long,
-    type: NotificationType,
-  ) {
+  fun alert(alert: GitAlert) {
     val person = authenticationFacade.authenticatedUserOrNull?.takeIf { !authenticationFacade.isApiAuthentication }
-    sender.send(projectId, type, exceptUserId = person?.id)
+    sender.send(alert, exceptUserId = person?.id)
   }
 
   companion object {
@@ -43,4 +40,19 @@ class GitAlertService(
       return mapping.failedAttempts >= TRIES_BEFORE_AN_ALERT
     }
   }
+}
+
+/** Read from the branch while its transaction is open, sent after it. */
+class GitAlert(
+  val projectId: Long,
+  val type: NotificationType,
+  val repository: String,
+  val branch: String,
+) {
+  constructor(mapping: GitBranchMapping, type: NotificationType) : this(
+    mapping.connection.project.id,
+    type,
+    mapping.connection.repositoryFullName,
+    mapping.gitBranch,
+  )
 }

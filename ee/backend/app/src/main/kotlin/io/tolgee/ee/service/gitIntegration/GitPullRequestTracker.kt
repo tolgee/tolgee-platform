@@ -282,7 +282,12 @@ class GitPullRequestTracker(
   fun pausedOf(mapping: GitBranchMapping): PausedPullRequest? {
     val number = mapping.pullRequestNumber ?: return null
     val connection = mapping.connection
-    return PausedPullRequest(GitPushService.repoOf(connection), number, connection.project.id)
+    return PausedPullRequest(
+      GitPushService.repoOf(connection),
+      number,
+      connection.project.id,
+      GitAlert(mapping, NotificationType.GIT_UPDATES_PAUSED),
+    )
   }
 
   /** Asks the provider, so the caller must not have a transaction open. */
@@ -292,7 +297,7 @@ class GitPullRequestTracker(
     } catch (e: Exception) {
       logger.warn("Could not comment on the paused pull request ${paused.number} of project ${paused.projectId}", e)
     }
-    alertService.alert(paused.projectId, NotificationType.GIT_UPDATES_PAUSED)
+    alertService.alert(paused.alert)
   }
 
   private fun pauseComment(paused: PausedPullRequest): String {
@@ -378,6 +383,7 @@ class GitPullRequestTracker(
     val repo: GitRepositoryRef,
     val number: Int,
     val projectId: Long,
+    val alert: GitAlert,
   )
 
   private class Check(

@@ -6216,6 +6216,8 @@ export interface components {
     NotificationModel: {
       /** Format: int64 */
       createdAt?: number;
+      gitBranch?: string;
+      gitRepository?: string;
       /** Format: int64 */
       id: number;
       languages?: components["schemas"]["NotificationLanguageModel"][];
