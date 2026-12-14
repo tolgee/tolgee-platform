@@ -1,7 +1,7 @@
 import { Box, styled } from '@mui/material';
 
 import { ActorAvatar, ActorName } from 'tg.component/activity/SystemActor';
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { ActivityModel } from './types';
 
 const StyledContainer = styled('div')`
@@ -42,7 +42,7 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
   fullActorLabel,
 }) => {
   const date = new Date(item.timestamp);
-  const lang = useCurrentLanguage();
+  const formatDate = useDateFormatter();
 
   const systemActor = item.systemActor;
 
@@ -62,8 +62,8 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
       </StyledUser>
       <Box gridArea="time">
         <StyledTime>
-          {!onlyTime && date.toLocaleDateString(lang) + ' '}
-          {date.toLocaleTimeString(lang, {
+          {!onlyTime && formatDate(date) + ' '}
+          {formatDate(date, {
             hour: 'numeric',
             minute: 'numeric',
           })}
