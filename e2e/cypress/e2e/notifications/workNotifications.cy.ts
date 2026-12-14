@@ -50,7 +50,8 @@ describe('work notifications', () => {
     cy.intercept('PUT', '**/v2/notifications/*/close').as('close');
     popup.getWorkItem('TRANSLATIONS_TO_CHECK').click();
 
-    cy.location('search').should('contain', 'filters=');
+    cy.location('search').should('contain', 'notification=');
+    cy.gcy('translations-notification-prefilter').should('be.visible');
     cy.gcy('translations-row').should('have.length', 1);
 
     cy.wait('@close');

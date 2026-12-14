@@ -2,8 +2,39 @@ import { T } from '@tolgee/react';
 import { Mail01 } from '@untitled-ui/icons-react';
 
 import { PrefilterContainer } from 'tg.views/projects/translations/prefilters/ContainerPrefilter';
+import { PrefilterType } from 'tg.views/projects/translations/prefilters/usePrefilter';
 
-export const PrefilterSummary = () => (
+type Props = {
+  type: NonNullable<PrefilterType['summary']>['type'];
+};
+
+const SummaryContent = ({ type }: Props) => {
+  switch (type) {
+    case 'TRANSLATIONS_TO_CHECK':
+      return (
+        <T
+          keyName="summary_filter_indicator_translations_to_check"
+          defaultValue="Strings to check from your summary email"
+        />
+      );
+    case 'SUGGESTIONS':
+      return (
+        <T
+          keyName="summary_filter_indicator_suggestions"
+          defaultValue="Suggestions to decide from your summary email"
+        />
+      );
+    default:
+      return (
+        <T
+          keyName="summary_filter_indicator_new_keys"
+          defaultValue="New keys from your summary email"
+        />
+      );
+  }
+};
+
+export const PrefilterSummary = ({ type }: Props) => (
   <PrefilterContainer
     icon={<Mail01 width={20} height={20} />}
     title={
@@ -14,11 +45,6 @@ export const PrefilterSummary = () => (
         />
       </span>
     }
-    content={
-      <T
-        keyName="summary_filter_indicator_new_keys"
-        defaultValue="New keys from your summary email"
-      />
-    }
+    content={<SummaryContent type={type} />}
   />
 );

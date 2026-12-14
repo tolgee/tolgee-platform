@@ -331,14 +331,16 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `work notification link opens the person's languages`() {
+  fun `work notification link opens its own keys in the base and the person's languages`() {
     val testData = WorkNotificationsTestData()
-    testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
+    val toCheck = testData.addWorkNotification(testData.jana, NotificationType.TRANSLATIONS_TO_CHECK, Date())
     save(testData.root)
     loginAsUser(testData.jana.self.username)
 
     performAuthGet("/v2/notification").andAssertThatJson {
-      node("_embedded.notificationModelList[0].link").isString.contains("languages=de&filters=")
+      node("_embedded.notificationModelList[0].link").isEqualTo(
+        "/projects/${testData.project.id}/translations?languages=en&languages=de&notification=${toCheck.id}",
+      )
     }
   }
 

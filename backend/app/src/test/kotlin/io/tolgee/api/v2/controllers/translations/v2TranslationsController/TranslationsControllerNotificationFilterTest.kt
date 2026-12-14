@@ -118,6 +118,19 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `summary filter of strings to check shows the keys of the counted translations`() {
+    userAccount = testData.eva.self
+
+    performProjectAuthGet("translations?${summaryWindow()}&filterSummaryType=TRANSLATIONS_TO_CHECK")
+      .andAssertThatJson {
+        node("_embedded.keys").isArray.hasSize(2)
+        node("_embedded.keys[0].keyName").isEqualTo("cart.total")
+        node("_embedded.keys[1].keyName").isEqualTo("cart.empty")
+      }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a 10,000-key summary window opens every key`() {
     testDataService.cleanTestData(testData.root)
     testData = WorkNotificationsTestData()

@@ -19,7 +19,7 @@ export const Prefilter = ({ prefilter }: Props) => {
   } else if (prefilter?.notification) {
     return <PrefilterNotification notificationId={prefilter.notification} />;
   } else if (prefilter?.summary) {
-    return <PrefilterSummary />;
+    return <PrefilterSummary type={prefilter.summary.type} />;
   }
   return null;
 };

@@ -82,7 +82,11 @@ class SummaryEmailSender(
   ): ProjectBlock? {
     val sent = counters.filter { it.number > 0 }
     if (sent.isEmpty()) return null
-    val tags = languageTags(projectId, recipient)
+    val tags =
+      WorkNotificationLink.languageTags(
+        languageService.getProjectLanguages(projectId),
+        recipient.workLanguageIds,
+      )
     val lines =
       sent.map {
         SummaryLine(
@@ -90,21 +94,13 @@ class SummaryEmailSender(
           number = it.number,
           link =
             frontendUrl +
-              WorkNotificationLink.ofSummary(it.type, projectId, tags, it.reasons.keys, it.since, readAt),
+              WorkNotificationLink.ofSummary(it.type, projectId, tags, it.since, readAt),
           reasons =
             WorkReason.entries
               .mapNotNull { reason -> it.reasons[reason.name]?.let { SummaryReason(reason.name, it) } },
         )
       }
     return ProjectBlock(SummaryProject(projectService.getDto(projectId).name, lines), sent)
-  }
-
-  private fun languageTags(
-    projectId: Long,
-    recipient: WorkRecipient,
-  ): List<String> {
-    val tags = languageService.getProjectLanguages(projectId).associate { it.id to it.tag }
-    return recipient.workLanguageIds.mapNotNull { tags[it] }
   }
 
   private fun loadCounters(userId: Long): List<Counter> =

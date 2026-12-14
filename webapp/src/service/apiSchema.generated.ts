@@ -22443,10 +22443,25 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
-        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
         filterSummaryFrom?: number;
         /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
         filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22756,10 +22771,25 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
-        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
         filterSummaryFrom?: number;
         /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
         filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -23113,10 +23143,25 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
-        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
         filterSummaryFrom?: number;
         /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
         filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -29398,10 +29443,25 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
-        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
         filterSummaryFrom?: number;
         /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
         filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -29923,10 +29983,25 @@ export interface operations {
         filterFailedKeysOfJob?: number;
         /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
         filterNotification?: number;
-        /** Select only new keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
         filterSummaryFrom?: number;
         /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
         filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */

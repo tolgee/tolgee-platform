@@ -19,10 +19,12 @@ class WorkNotificationEnhancer(
       .filter { it.key.type in NotificationType.WORK_TYPES }
       .groupBy { it.key.project!!.id }
       .forEach { (projectId, entries) ->
-        val userId = entries.first().key.user.id
+        val userId =
+          entries
+            .first()
+            .key.user.id
         val recipients = workRecipients.load(projectId, userId).associateBy { it.userId }
         val languages = languageService.getProjectLanguages(projectId)
-        val tags = languages.associate { it.id to it.tag }
         val countedLanguageIds = workNotificationKeys.getLanguageIds(userId, projectId, entries.map { it.key.id })
         entries.forEach { (source, target) ->
           val counted = countedLanguageIds[source.id].orEmpty()
@@ -30,14 +32,9 @@ class WorkNotificationEnhancer(
             languages
               .filter { it.id in counted }
               .map { NotificationLanguageModel(it.id, it.tag, it.name, it.flagEmoji) }
+          val workLanguageIds = recipients[source.user.id]?.workLanguageIds.orEmpty()
           target.link =
-            WorkNotificationLink.of(
-              type = source.type,
-              projectId = projectId,
-              notificationId = source.id,
-              languageTags = recipients[source.user.id]?.workLanguageIds?.mapNotNull { tags[it] }.orEmpty(),
-              reasons = source.reasonCounts?.keys.orEmpty(),
-            )
+            WorkNotificationLink.of(projectId, source.id, WorkNotificationLink.languageTags(languages, workLanguageIds))
         }
       }
   }

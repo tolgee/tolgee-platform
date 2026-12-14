@@ -175,6 +175,7 @@ export const useTranslationsService = (props: Props) => {
     filterNotification: props.prefilter?.notification,
     filterSummaryFrom: props.prefilter?.summary?.from,
     filterSummaryTo: props.prefilter?.summary?.to,
+    filterSummaryType: props.prefilter?.summary?.type,
     filterTaskNumber:
       props.prefilter?.task !== undefined ? [props.prefilter.task] : undefined,
     // the task filter is hidden while prefiltered by a task, so it must not apply unseen

@@ -11,6 +11,7 @@ import io.tolgee.model.enums.TranslationSuggestionState
 import io.tolgee.model.enums.aiReview.AiReviewRuleMode
 import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.enums.qa.QaIssueState
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.views.KeyWithTranslationsView
 import io.tolgee.model.views.TranslationView
 import io.tolgee.repository.aiReview.AiReviewRuleRepository
@@ -348,7 +349,15 @@ class TranslationViewDataProvider(
     }
     val from = params.filterSummaryFrom ?: return null
     val to = params.filterSummaryTo ?: return null
-    return keyIdsOfUser { workNotificationKeys.getSummaryKeyIds(it, projectId, Date(from), Date(to)) }
+    return keyIdsOfUser {
+      workNotificationKeys.getSummaryKeyIds(
+        it,
+        projectId,
+        params.filterSummaryType ?: NotificationType.NEW_KEYS,
+        Date(from),
+        Date(to),
+      )
+    }
   }
 
   private fun keyIdsOfUser(keyIds: (Long) -> List<Long>): List<Long> =

@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.tolgee.model.notifications.NotificationAudience
+import io.tolgee.model.notifications.NotificationType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.sql.Timestamp
@@ -57,6 +58,7 @@ class WorkNotificationKeys(
   fun getSummaryKeyIds(
     userId: Long,
     projectId: Long,
+    type: NotificationType,
     from: Date,
     to: Date,
   ): List<Long> {
@@ -64,13 +66,13 @@ class WorkNotificationKeys(
     return jdbcTemplate
       .queryForList(
         """
-      select distinct i.item_id from notification_item i
-      where i.project_id = ? and i.type = 'NEW_KEYS' and i.last_added_at >= ? and i.last_added_at <= ?
-        and i.skipped_summary_user_id is distinct from ?
-        and ${includedSql("i.audience", "i.language_id")}
-      """,
+        select distinct k.key_id from notification_item i $ITEM_KEYS
+        where i.project_id = ? and i.type = ? and i.last_added_at >= ? and i.last_added_at <= ?
+          and i.skipped_summary_user_id is distinct from ? and k.key_id is not null and $INCLUDED
+        """,
         Long::class.java,
         projectId,
+        type.name,
         Timestamp(from.time),
         Timestamp(to.time),
         userId,
@@ -84,12 +86,8 @@ class WorkNotificationKeys(
   }
 
   companion object {
-    private const val COUNTED_ITEMS = """
-      from notification n
-      join notification_item i on i.project_id = n.project_id and i.type = n.type
-        and i.last_added_at >= n.started_at
-        and (n.ended_at is null or i.last_added_at <= n.ended_at)
-        and i.skipped_user_id is distinct from n.user_id
+    /** The key and language of each memory row `i`, as `k`. */
+    private const val ITEM_KEYS = """
       left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
       left join translation_suggestion s on i.type = 'SUGGESTIONS' and s.id = i.item_id
       cross join lateral (
@@ -99,6 +97,15 @@ class WorkNotificationKeys(
           case i.type when 'NEW_KEYS' then i.language_id else coalesce(t.language_id, s.language_id) end
             as language_id
       ) k
+    """
+
+    private const val COUNTED_ITEMS = """
+      from notification n
+      join notification_item i on i.project_id = n.project_id and i.type = n.type
+        and i.last_added_at >= n.started_at
+        and (n.ended_at is null or i.last_added_at <= n.ended_at)
+        and i.skipped_user_id is distinct from n.user_id
+      $ITEM_KEYS
     """
 
     private val INCLUDED = includedSql("i.audience", "k.language_id")
