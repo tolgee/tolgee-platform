@@ -392,6 +392,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Decision:** A switch that is off globally is off in every project, and the project dialog shows it disabled ("Off in global settings"). The summary emails follow decision 46. Mute turns everything off for the project. "Reset to Global" deletes the project's row. "Reset to Defaults" deletes all of the person's rows and sets the frequency to Never.
 - **Why:** The user always starts in the global settings, and a project can only narrow them.
 - **Example:** Eva turns In-app off for Suggestions to decide. No project dialog can turn it back on for her.
+- **Rows by permission:** The project dialog shows only the rows the person's permission allows in that project (`availableGroups`, from `WorkRecipient.canReceive`): New keys need an edit language, Strings to check and Comments an edit or review language, Suggestions a language with both. The global page shows a work row when at least one project allows it, and hides "Work for you" when none does. A viewer sees only Tasks, Mentions and Account security.
 
 ### 56. One owner for the settings rule, in Kotlin only
 

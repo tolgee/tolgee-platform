@@ -172,6 +172,16 @@ class WorkRecipient(
 
   fun canWorkIn(languageId: Long) = languageId in editLanguageIds || languageId in reviewLanguageIds
 
+  /** Whether the permission allows any notification of the group, whatever the settings. */
+  fun canReceive(group: NotificationTypeGroup): Boolean =
+    when (group) {
+      NotificationTypeGroup.NEW_KEYS -> editLanguageIds.isNotEmpty()
+      NotificationTypeGroup.TRANSLATIONS_TO_CHECK, NotificationTypeGroup.COMMENTS ->
+        editLanguageIds.isNotEmpty() || reviewLanguageIds.isNotEmpty()
+      NotificationTypeGroup.SUGGESTIONS -> editLanguageIds.intersect(reviewLanguageIds).isNotEmpty()
+      NotificationTypeGroup.ACCOUNT_SECURITY, NotificationTypeGroup.TASKS, NotificationTypeGroup.MENTIONS -> true
+    }
+
   fun languageIdsOf(audience: NotificationAudience): Set<Long> =
     when (audience) {
       NotificationAudience.EDIT -> chosenEditLanguageIds

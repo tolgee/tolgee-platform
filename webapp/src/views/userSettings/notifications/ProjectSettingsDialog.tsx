@@ -66,7 +66,10 @@ type DialogProps = {
 
 export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
   const { t } = useTranslate();
-  const kinds = useNotificationKinds();
+  const kinds = useNotificationKinds().filter((kind) =>
+    project.availableGroups.includes(kind.group)
+  );
+  const workKinds = kinds.filter((kind) => kind.emailedInSummary);
   const frequencyLabels = useFrequencyLabels();
   const settings = useNotificationSettings().data;
   const [tags, setTags] = useState(
@@ -244,18 +247,22 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
           <ChannelColumnHeaders />
           {kinds.filter((kind) => !kind.emailedInSummary).map(renderRow)}
 
-          <StyledSectionTitle gridColumn="1 / -1" pt={2}>
-            {t('settings_notifications_group_my_work', 'Work for you')}
-          </StyledSectionTitle>
-          <EmailSentLabel>
-            {t(
-              'settings_notifications_project_dialog_email_sent_with_frequency',
-              'Email sent: {frequency}',
-              { frequency: frequencyLabels[settings.summaryFrequency] }
-            )}
-          </EmailSentLabel>
-          <ChannelColumnHeaders />
-          {kinds.filter((kind) => kind.emailedInSummary).map(renderRow)}
+          {workKinds.length > 0 && (
+            <>
+              <StyledSectionTitle gridColumn="1 / -1" pt={2}>
+                {t('settings_notifications_group_my_work', 'Work for you')}
+              </StyledSectionTitle>
+              <EmailSentLabel>
+                {t(
+                  'settings_notifications_project_dialog_email_sent_with_frequency',
+                  'Email sent: {frequency}',
+                  { frequency: frequencyLabels[settings.summaryFrequency] }
+                )}
+              </EmailSentLabel>
+              <ChannelColumnHeaders />
+              {workKinds.map(renderRow)}
+            </>
+          )}
         </StyledDialogGrid>
       </DialogContent>
       <Box display="flex" justifyContent="space-between">

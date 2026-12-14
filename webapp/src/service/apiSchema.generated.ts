@@ -5290,6 +5290,16 @@ export interface components {
       updatedAt?: number;
     };
     NotificationProjectSettingsModel: {
+      /** @description Groups the person's permission allows in this project */
+      availableGroups: (
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "MENTIONS"
+        | "COMMENTS"
+      )[];
       availableLanguages: components["schemas"]["NotificationLanguageModel"][];
       /** @description Chosen languages; null means all available languages */
       languageIds?: number[];

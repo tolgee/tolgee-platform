@@ -30,7 +30,7 @@ export const useNotificationKinds = (): NotificationKind[] => {
       label: t('settings_notifications_new_keys', 'New keys'),
       description: t(
         'settings_notifications_new_keys_description',
-        'Keys waiting for translation in your languages'
+        'New keys added to your projects'
       ),
       emailedInSummary: true,
       inBell: true,

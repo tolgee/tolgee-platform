@@ -318,6 +318,32 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `project settings list only the kinds of work the person's permission allows`() {
+    val testData = WorkNotificationsTestData()
+    save(testData.root)
+
+    loginAsUser(testData.viewer.self.username)
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableGroups").isArray.containsExactlyInAnyOrder("TASKS", "ACCOUNT_SECURITY", "MENTIONS")
+    }
+    loginAsUser(testData.jana.self.username)
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableGroups").isArray.containsExactlyInAnyOrder(
+        "TASKS",
+        "ACCOUNT_SECURITY",
+        "MENTIONS",
+        "NEW_KEYS",
+        "TRANSLATIONS_TO_CHECK",
+        "COMMENTS",
+      )
+    }
+    loginAsUser(testData.tom.self.username)
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableGroups").isArray.contains("SUGGESTIONS")
+    }
+  }
+
+  @Test
   fun `project settings of a reviewer list their review-only languages`() {
     val testData = WorkNotificationsTestData()
     val rita = testData.addReviewOnlyMember()

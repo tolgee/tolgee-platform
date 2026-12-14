@@ -76,6 +76,7 @@ export const NotificationProjectRow = ({ project }: Props) => {
     const count = (channel: Channel) =>
       kinds.filter(
         (kind) =>
+          project.availableGroups.includes(kind.group) &&
           (channel === 'EMAIL' || kind.inBell) &&
           effectiveValue(kind, channel, settings, project.overrides ?? {})
       ).length;

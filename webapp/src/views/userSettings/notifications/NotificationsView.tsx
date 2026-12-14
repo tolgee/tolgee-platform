@@ -63,6 +63,11 @@ export const NotificationsView: React.FC<
     return null;
   }
 
+  const allowedGroups = new Set(projects.flatMap((p) => p.availableGroups));
+  const workKinds = kinds.filter(
+    (kind) => kind.emailedInSummary && allowedGroups.has(kind.group)
+  );
+
   const change = async (
     kind: NotificationKind,
     channel: Channel,
@@ -163,32 +168,36 @@ export const NotificationsView: React.FC<
           dataCyType="ACCOUNT_SECURITY"
         />
 
-        <StyledSectionSpacer />
-        <StyledSectionTitle
-          display="flex"
-          alignItems="center"
-          gap={0.5}
-          gridColumn="1 / -1"
-        >
-          {t('settings_notifications_group_my_work', 'Work for you')}
-          <Tooltip
-            title={t(
-              'settings_notifications_my_work_languages_hint',
-              'Covers the languages you can translate. You can change them for each project below.'
-            )}
-            disableInteractive
-          >
-            <Box display="flex" color="text.secondary">
-              <InfoCircle width={16} height={16} />
-            </Box>
-          </Tooltip>
-        </StyledSectionTitle>
-        <WorkEmailFrequencyRow
-          value={settings.summaryFrequency}
-          timeZone={preferencesLoadable.data?.timeZone}
-        />
-        <ChannelColumnHeaders />
-        {kinds.filter((kind) => kind.emailedInSummary).map(renderRow)}
+        {workKinds.length > 0 && (
+          <>
+            <StyledSectionSpacer />
+            <StyledSectionTitle
+              display="flex"
+              alignItems="center"
+              gap={0.5}
+              gridColumn="1 / -1"
+            >
+              {t('settings_notifications_group_my_work', 'Work for you')}
+              <Tooltip
+                title={t(
+                  'settings_notifications_my_work_languages_hint',
+                  'Covers the languages you can translate. You can change them for each project below.'
+                )}
+                disableInteractive
+              >
+                <Box display="flex" color="text.secondary">
+                  <InfoCircle width={16} height={16} />
+                </Box>
+              </Tooltip>
+            </StyledSectionTitle>
+            <WorkEmailFrequencyRow
+              value={settings.summaryFrequency}
+              timeZone={preferencesLoadable.data?.timeZone}
+            />
+            <ChannelColumnHeaders />
+            {workKinds.map(renderRow)}
+          </>
+        )}
 
         {projects.length > 0 && (
           <>

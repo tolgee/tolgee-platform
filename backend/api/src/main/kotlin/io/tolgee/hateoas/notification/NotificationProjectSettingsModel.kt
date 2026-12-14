@@ -9,6 +9,8 @@ data class NotificationProjectSettingsModel(
   val projectId: Long,
   val projectName: String,
   val availableLanguages: List<NotificationLanguageModel>,
+  @Schema(description = "Groups the person's permission allows in this project")
+  val availableGroups: List<NotificationTypeGroup>,
   @Schema(description = "Chosen languages; null means all available languages")
   val languageIds: List<Long>?,
   val muted: Boolean,
@@ -22,6 +24,7 @@ data class NotificationProjectSettingsModel(
         projectName = settings.projectName,
         availableLanguages =
           settings.availableLanguages.map { NotificationLanguageModel(it.id, it.tag, it.name, it.flagEmoji) },
+        availableGroups = settings.availableGroups,
         languageIds = settings.stored?.languageIds,
         muted = settings.stored?.muted ?: false,
         overrides =
