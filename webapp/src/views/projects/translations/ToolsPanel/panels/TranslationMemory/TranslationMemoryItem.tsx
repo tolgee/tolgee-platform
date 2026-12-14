@@ -251,7 +251,6 @@ export const TranslationMemoryItem = ({
             title={
               <T
                 keyName="translation_memory_penalty_tooltip"
-                defaultValue="{raw}% similarity − {penalty}% penalty"
                 params={{ raw: rawPercent, penalty }}
               />
             }

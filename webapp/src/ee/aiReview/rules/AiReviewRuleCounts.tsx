@@ -85,37 +85,17 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
   }
 
   const waitingTip = isScoreOnly
-    ? t(
-        'ai_review_rule_waiting_score_tooltip',
-        '{count, plural, other {# waiting for a score}}',
-        { count: counts.backlog }
-      )
-    : t(
-        'ai_review_rule_waiting_review_tooltip',
-        '{count, plural, other {# waiting for AI review}}',
-        { count: counts.backlog }
-      );
+    ? t('ai_review_rule_waiting_score_tooltip', { count: counts.backlog })
+    : t('ai_review_rule_waiting_review_tooltip', { count: counts.backlog });
   const waitingAction = isScoreOnly
-    ? t(
-        'ai_review_rule_score_waiting',
-        '{count, plural, other {Score # waiting}}',
-        { count: counts.backlog }
-      )
-    : t(
-        'ai_review_rule_review_waiting',
-        '{count, plural, other {Review # waiting}}',
-        { count: counts.backlog }
-      );
-  const markedText = t(
-    'ai_review_rule_counts_marked',
-    '{count, plural, other {# marked as reviewed}}',
-    { count: counts.autoReviewed }
-  );
-  const failedText = t(
-    'ai_review_rule_counts_failed_tooltip',
-    '{count, plural, one {# failed review} other {# failed reviews}}',
-    { count: counts.failed }
-  );
+    ? t('ai_review_rule_score_waiting', { count: counts.backlog })
+    : t('ai_review_rule_review_waiting', { count: counts.backlog });
+  const markedText = t('ai_review_rule_counts_marked', {
+    count: counts.autoReviewed,
+  });
+  const failedText = t('ai_review_rule_counts_failed_tooltip', {
+    count: counts.failed,
+  });
   const waitingContent = (
     <>
       <Hourglass03 />
@@ -134,11 +114,7 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
         {isScoreOnly ? (
           // No icon reads as "scored" well, so it stays a short text.
           <StyledStat data-cy="ai-review-rule-scored">
-            {t(
-              'ai_review_rule_counts_scored',
-              '{count, plural, other {# scored}}',
-              { count: counts.scored }
-            )}
+            {t('ai_review_rule_counts_scored', { count: counts.scored })}
           </StyledStat>
         ) : (
           <Tooltip title={markedText} disableInteractive>
@@ -204,7 +180,7 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
           })}
           data-cy="ai-review-rule-retry-failed"
         >
-          {t('ai_review_rule_retry_failed_short', 'Retry failed')}
+          {t('ai_review_rule_retry_failed_short')}
         </Link>
       )}
     </StyledCounts>

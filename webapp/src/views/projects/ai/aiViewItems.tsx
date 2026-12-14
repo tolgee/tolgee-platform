@@ -43,7 +43,7 @@ export const useAiViewItems = () => {
     {
       value: 'review',
       tab: {
-        label: t('ai_menu_review', 'AI review'),
+        label: t('ai_menu_review'),
         dataCy: 'ai-menu-review',
         condition: ({ satisfiesPermission }) =>
           aiReviewFeatureEnabled && satisfiesPermission('prompts.view'),

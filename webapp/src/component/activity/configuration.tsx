@@ -139,13 +139,7 @@ export const actionsConfiguration: Partial<
   },
   TRANSLATION_COMMENT_EDIT: {
     label(params) {
-      return (
-        <T
-          keyName="activity_translation_comment_edit"
-          defaultValue="Comment edited"
-          params={params}
-        />
-      );
+      return <T keyName="activity_translation_comment_edit" params={params} />;
     },
     entities: { TranslationComment: ['text'] },
   },
@@ -203,20 +197,10 @@ export const actionsConfiguration: Partial<
       const isPublic: unknown =
         data.modifiedEntities?.Project?.[0]?.modifications?.public?.new;
       if (isPublic === true) {
-        return (
-          <T
-            keyName="activity_project_opened"
-            defaultValue="Project opened to community translation"
-          />
-        );
+        return <T keyName="activity_project_opened" />;
       }
       if (isPublic === false) {
-        return (
-          <T
-            keyName="activity_project_closed"
-            defaultValue="Project closed to community translation"
-          />
-        );
+        return <T keyName="activity_project_closed" />;
       }
       return undefined;
     },
@@ -318,73 +302,37 @@ export const actionsConfiguration: Partial<
   },
   AI_REVIEW: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review"
-          defaultValue="{TranslationCount, plural, one {AI reviewed # translation} other {AI reviewed # translations}}"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review" params={params} />;
     },
     entities: { Params: true },
   },
   AI_REVIEW_DEMOTION: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_demotion"
-          defaultValue="AI review cleanup"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_demotion" params={params} />;
     },
     entities: { Params: true },
   },
   AI_PROMPT_CREATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_prompt_create"
-          defaultValue="Created AI prompt"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_prompt_create" params={params} />;
     },
     entities: { Prompt: [] },
   },
   AI_PROMPT_UPDATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_prompt_update"
-          defaultValue="Updated AI prompt"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_prompt_update" params={params} />;
     },
     entities: { Prompt: [] },
   },
   AI_PROMPT_DELETE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_prompt_delete"
-          defaultValue="Deleted AI prompt"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_prompt_delete" params={params} />;
     },
     entities: { Prompt: [] },
   },
   AI_REVIEW_RULE_CREATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_rule_create"
-          defaultValue="Created AI review rule"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_rule_create" params={params} />;
     },
     entities: {
       AiReviewRule: [],
@@ -392,13 +340,7 @@ export const actionsConfiguration: Partial<
   },
   AI_REVIEW_RULE_UPDATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_rule_update"
-          defaultValue="Updated AI review rule"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_rule_update" params={params} />;
     },
     entities: {
       AiReviewRule: [],
@@ -406,13 +348,7 @@ export const actionsConfiguration: Partial<
   },
   AI_REVIEW_RULE_DELETE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_rule_delete"
-          defaultValue="Deleted AI review rule"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_rule_delete" params={params} />;
     },
     entities: {
       AiReviewRule: [],
@@ -420,13 +356,7 @@ export const actionsConfiguration: Partial<
   },
   AI_REVIEW_SETTINGS_UPDATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_settings_update"
-          defaultValue="Updated AI review source change settings"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_settings_update" params={params} />;
     },
     entities: {
       Project: [
@@ -438,13 +368,7 @@ export const actionsConfiguration: Partial<
   },
   AI_REVIEW_ENABLED_UPDATE: {
     label(params) {
-      return (
-        <T
-          keyName="activity_ai_review_enabled_update"
-          defaultValue="Turned AI review on or off"
-          params={params}
-        />
-      );
+      return <T keyName="activity_ai_review_enabled_update" params={params} />;
     },
     entities: {
       Project: ['useAiReview'],

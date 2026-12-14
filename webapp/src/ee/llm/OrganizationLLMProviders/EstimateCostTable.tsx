@@ -81,36 +81,24 @@ export const EstimateCostTable = (props: Props) => {
   return (
     <>
       <Typography variant="subtitle2" gutterBottom>
-        <T
-          keyName="llm_provider_pricing_estimate_title"
-          defaultValue="Estimated cost for 1,000 strings"
-        />
+        <T keyName="llm_provider_pricing_estimate_title" />
       </Typography>
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        <T
-          keyName="llm_provider_pricing_estimate_description"
-          defaultValue="Estimated costs for translating 1,000 strings. Context includes key name, description, glossary terms, and translation memory. Screenshots add visual context."
-        />
+        <T keyName="llm_provider_pricing_estimate_description" />
       </Typography>
       <Table size="small" data-cy="llm-provider-pricing-estimate-table">
         <TableHead>
           <TableRow>
             <TableCell />
             <TableCell align="right">
-              <T
-                keyName="llm_provider_pricing_tokens_total"
-                defaultValue="Tokens"
-              />
+              <T keyName="llm_provider_pricing_tokens_total" />
             </TableCell>
             <TableCell align="right">
-              <T
-                keyName="llm_provider_pricing_credits"
-                defaultValue="Credits"
-              />
+              <T keyName="llm_provider_pricing_credits" />
             </TableCell>
             {pricePerMtCredit != null && (
               <TableCell align="right">
-                <T keyName="llm_provider_pricing_eur" defaultValue="EUR" />
+                <T keyName="llm_provider_pricing_eur" />
               </TableCell>
             )}
           </TableRow>
@@ -120,36 +108,21 @@ export const EstimateCostTable = (props: Props) => {
             dataCy="llm-provider-pricing-estimate-context-and-screenshots"
             inputTokens={INPUT_TOKENS_CONTEXT_AND_SCREENSHOTS}
             pricePerMtCredit={pricePerMtCredit}
-            label={
-              <T
-                keyName="llm_provider_pricing_context_and_screenshots"
-                defaultValue="Context + screenshots"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_context_and_screenshots" />}
             {...rowProps}
           />
           <EstimateRow
             dataCy="llm-provider-pricing-estimate-context-no-screenshots"
             inputTokens={INPUT_TOKENS_CONTEXT_NO_SCREENSHOTS}
             pricePerMtCredit={pricePerMtCredit}
-            label={
-              <T
-                keyName="llm_provider_pricing_context_no_screenshots"
-                defaultValue="Context, no screenshots"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_context_no_screenshots" />}
             {...rowProps}
           />
           <EstimateRow
             dataCy="llm-provider-pricing-estimate-no-context"
             inputTokens={INPUT_TOKENS_NO_CONTEXT}
             pricePerMtCredit={pricePerMtCredit}
-            label={
-              <T
-                keyName="llm_provider_pricing_no_context"
-                defaultValue="No context"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_no_context" />}
             {...rowProps}
           />
         </TableBody>

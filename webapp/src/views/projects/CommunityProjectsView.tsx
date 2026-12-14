@@ -80,10 +80,7 @@ const CommunityProjects = () => {
                 {myContributionsOnly ? (
                   <T keyName="global_nothing_found" />
                 ) : (
-                  <T
-                    keyName="community_projects_empty"
-                    defaultValue="No community projects yet"
-                  />
+                  <T keyName="community_projects_empty" />
                 )}
               </EmptyListMessage>
             }

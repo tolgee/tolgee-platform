@@ -328,7 +328,6 @@ export const useTranslationsService = (props: Props) => {
       messaging.error(
         <T
           keyName="translations_languages_limit_reached_plural"
-          defaultValue="{max, plural, one {Cannot select more than # language} other {Cannot select more than # languages}}"
           params={{ max: limit }}
         />
       );

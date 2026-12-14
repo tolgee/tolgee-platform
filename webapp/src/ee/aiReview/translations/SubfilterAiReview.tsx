@@ -29,59 +29,37 @@ const OUTCOMES: {
   {
     outcomes: ['REVIEWED_BY_AI'],
     cyOutcome: 'REVIEWED_BY_AI',
-    label: (
-      <T
-        keyName="ai_review_filter_reviewed_by_ai"
-        defaultValue="Reviewed by AI"
-      />
-    ),
+    label: <T keyName="ai_review_filter_reviewed_by_ai" />,
     badgeStatus: 'APPROVED',
   },
   {
     outcomes: ['BELOW_THRESHOLD'],
     cyOutcome: 'BELOW_THRESHOLD',
-    label: (
-      <T
-        keyName="ai_review_filter_below_threshold"
-        defaultValue="Below threshold"
-      />
-    ),
+    label: <T keyName="ai_review_filter_below_threshold" />,
     badgeStatus: 'BELOW_THRESHOLD',
   },
   {
     outcomes: ['SCORE_ONLY_PASS', 'SCORE_ONLY_FAIL'],
     cyOutcome: 'SCORE_ONLY',
-    label: (
-      <T keyName="ai_review_filter_score_only" defaultValue="Score only" />
-    ),
+    label: <T keyName="ai_review_filter_score_only" />,
     badgeStatus: 'SCORE_ONLY_PASS',
   },
   {
     outcomes: ['FAILED'],
     cyOutcome: 'FAILED',
-    label: <T keyName="ai_review_filter_failed" defaultValue="Failed" />,
+    label: <T keyName="ai_review_filter_failed" />,
     badgeStatus: 'FAILED',
   },
   {
     outcomes: ['OVERRIDDEN'],
     cyOutcome: 'OVERRIDDEN',
-    label: (
-      <T
-        keyName="ai_review_filter_overridden"
-        defaultValue="Overridden by human"
-      />
-    ),
+    label: <T keyName="ai_review_filter_overridden" />,
     badgeStatus: 'OVERRIDDEN',
   },
   {
     outcomes: ['NOT_REVIEWED_YET'],
     cyOutcome: 'NOT_REVIEWED_YET',
-    label: (
-      <T
-        keyName="ai_review_filter_not_reviewed_yet"
-        defaultValue="Not reviewed yet"
-      />
-    ),
+    label: <T keyName="ai_review_filter_not_reviewed_yet" />,
   },
 ];
 
@@ -113,7 +91,7 @@ export const SubfilterAiReview = ({
       <SubmenuItem
         ref={anchorEl}
         data-cy-id="ai-review"
-        label={t('translations_filters_heading_ai_review', 'AI review')}
+        label={t('translations_filters_heading_ai_review')}
         onClick={() => setOpen(true)}
         selected={Boolean(getAiReviewFiltersLength(value))}
         open={open}
@@ -171,7 +149,7 @@ export const SubfilterAiReview = ({
             />
           ))}
           <CompactListSubheader>
-            {t('ai_review_filter_score_subheader', 'Score')}
+            {t('ai_review_filter_score_subheader')}
           </CompactListSubheader>
           <ScoreFilterRow
             value={value}
@@ -262,7 +240,6 @@ export function getAiReviewFiltersName(value: FiltersInternal) {
   return (
     <T
       keyName="ai_review_filter_score_chip"
-      defaultValue="Score {mode, select, HIGHER_THAN {higher than} LOWER_THAN {lower than} other {equal to}} {score}"
       params={{
         mode: value.filterAiReviewScoreMode!,
         score: value.filterAiReviewScore!,

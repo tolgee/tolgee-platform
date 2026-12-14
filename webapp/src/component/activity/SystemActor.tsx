@@ -120,7 +120,6 @@ const AiReviewerLabel = ({
     return (
       <T
         keyName="activity_ai_reviewer_started_by"
-        defaultValue="<actor>AI reviewer</actor> · <startedby>started by {name}</startedby>"
         params={{
           actor: (
             <span data-cy="activity-system-actor" data-cy-started-by="true" />
@@ -132,7 +131,7 @@ const AiReviewerLabel = ({
     );
   }
 
-  const label = t('activity_system_actor_ai_reviewer', 'AI reviewer');
+  const label = t('activity_system_actor_ai_reviewer');
   const content = dataCySpans ? (
     <span
       data-cy="activity-system-actor"
@@ -150,11 +149,7 @@ const AiReviewerLabel = ({
 
   return (
     <Tooltip
-      title={t(
-        'activity_ai_reviewer_started_by_tooltip',
-        'AI reviewer started by {name}',
-        { name: authorName }
-      )}
+      title={t('activity_ai_reviewer_started_by_tooltip', { name: authorName })}
       disableInteractive
     >
       {content}

@@ -14,16 +14,10 @@ export const useGuestLoginPrompt = () => {
 
   return () =>
     confirmation({
-      title: (
-        <T
-          keyName="community_guest_login_dialog_title"
-          defaultValue="Log in to contribute"
-        />
-      ),
+      title: <T keyName="community_guest_login_dialog_title" />,
       message: registrationAllowed ? (
         <T
           keyName="community_guest_login_dialog_message"
-          defaultValue="Contributing to this project needs an account. Log in, or <signUp>sign up</signUp> if you don't have one yet."
           params={{
             signUp: (
               <MuiLink
@@ -39,10 +33,7 @@ export const useGuestLoginPrompt = () => {
           }}
         />
       ) : (
-        <T
-          keyName="community_guest_login_dialog_message_no_sign_up"
-          defaultValue="Contributing to this project needs an account. Log in to continue."
-        />
+        <T keyName="community_guest_login_dialog_message_no_sign_up" />
       ),
       confirmButtonText: <T keyName="public_projects_login_button" />,
       onConfirm: () => {

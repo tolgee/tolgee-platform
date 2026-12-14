@@ -9,16 +9,10 @@ export function confirmProjectDisconnect(
     title: (
       <T
         keyName="tm_settings_disconnect_project_title"
-        defaultValue="Disconnect {projectName}"
         params={{ projectName }}
       />
     ),
-    message: (
-      <T
-        keyName="tm_settings_remove_project_message"
-        defaultValue="This project will be disconnected from the translation memory."
-      />
-    ),
+    message: <T keyName="tm_settings_remove_project_message" />,
     onConfirm,
   });
 }

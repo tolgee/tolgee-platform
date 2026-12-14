@@ -25,7 +25,7 @@ const GoToProjectView: React.FC = () => {
   });
 
   if (projectsLoadable.isError) {
-    const title = t('go_to_project_title', 'Choose a project');
+    const title = t('go_to_project_title');
     return (
       <DashboardPage>
         <CompactView
@@ -33,10 +33,7 @@ const GoToProjectView: React.FC = () => {
           title={title}
           alerts={
             <Alert severity="error" data-cy="go-to-project-error">
-              <T
-                keyName="go_to_project_error"
-                defaultValue="Could not load your projects."
-              />
+              <T keyName="go_to_project_error" />
             </Alert>
           }
           primaryContent={null}

@@ -78,15 +78,11 @@ export const MonthlyCreditCapacity = ({
   return (
     <>
       <Typography variant="subtitle2" gutterBottom>
-        <T
-          keyName="llm_provider_pricing_monthly_capacity_title"
-          defaultValue="Monthly credit capacity"
-        />
+        <T keyName="llm_provider_pricing_monthly_capacity_title" />
       </Typography>
       <Typography variant="body2" color="text.secondary" gutterBottom>
         <T
           keyName="llm_provider_pricing_monthly_capacity_description_plural"
-          defaultValue="{credits, plural, one {Estimated number of strings you can translate to a single language with your monthly # MT credit.} other {Estimated number of strings you can translate to a single language with your monthly # MT credits.}}"
           params={{ credits: includedMtCredits }}
         />
       </Typography>
@@ -95,10 +91,7 @@ export const MonthlyCreditCapacity = ({
           <TableRow>
             <TableCell />
             <TableCell align="right">
-              <T
-                keyName="llm_provider_pricing_strings"
-                defaultValue="Strings"
-              />
+              <T keyName="llm_provider_pricing_strings" />
             </TableCell>
           </TableRow>
         </TableHead>
@@ -106,34 +99,19 @@ export const MonthlyCreditCapacity = ({
           <CapacityRow
             dataCy="llm-provider-pricing-capacity-context-and-screenshots"
             inputTokens={INPUT_TOKENS_CONTEXT_AND_SCREENSHOTS}
-            label={
-              <T
-                keyName="llm_provider_pricing_context_and_screenshots"
-                defaultValue="Context + screenshots"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_context_and_screenshots" />}
             {...rowProps}
           />
           <CapacityRow
             dataCy="llm-provider-pricing-capacity-context-no-screenshots"
             inputTokens={INPUT_TOKENS_CONTEXT_NO_SCREENSHOTS}
-            label={
-              <T
-                keyName="llm_provider_pricing_context_no_screenshots"
-                defaultValue="Context, no screenshots"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_context_no_screenshots" />}
             {...rowProps}
           />
           <CapacityRow
             dataCy="llm-provider-pricing-capacity-no-context"
             inputTokens={INPUT_TOKENS_NO_CONTEXT}
-            label={
-              <T
-                keyName="llm_provider_pricing_no_context"
-                defaultValue="No context"
-              />
-            }
+            label={<T keyName="llm_provider_pricing_no_context" />}
             {...rowProps}
           />
         </TableBody>

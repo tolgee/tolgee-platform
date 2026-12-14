@@ -121,9 +121,7 @@ export function usePasskeyRegistration({
       backToConfirm(toPasskeyFailure(e));
       return;
     }
-    messageService.success(
-      <T keyName="passkey-added-success" defaultValue="Passkey added" />
-    );
+    messageService.success(<T keyName="passkey-added-success" />);
     onRegistered().catch(() => {});
     if (attempt !== attemptRef.current) return;
     close();
@@ -169,7 +167,7 @@ export function usePasskeyRegistration({
     const device = currentPasskeyDevice();
     if (!device) return undefined;
     if (!device.os) return device.browser;
-    return t('passkey-default-name', '{browser} on {os}', {
+    return t('passkey-default-name', {
       browser: device.browser,
       os: device.os,
       noWrap: true,

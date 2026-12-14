@@ -86,9 +86,7 @@ export const ExpandableMarkdown = ({ text, ...props }: Props) => {
           onClick={() => setExpanded(!expanded)}
           data-cy="community-show-more"
         >
-          {expanded
-            ? t('community_show_less', 'Show less')
-            : t('community_show_more', 'Show more')}
+          {expanded ? t('community_show_less') : t('community_show_more')}
         </StyledShowMore>
       )}
     </Box>

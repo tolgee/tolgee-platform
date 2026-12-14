@@ -11,9 +11,7 @@ export const RuleModeSelect = () => {
 
   return (
     <Box display="grid">
-      <FieldLabel>
-        {t('ai_review_rule_form_review_mode_label', 'Review mode')}
-      </FieldLabel>
+      <FieldLabel>{t('ai_review_rule_form_review_mode_label')}</FieldLabel>
       <RadioGroup
         value={values.mode}
         onChange={(_, mode) => setFieldValue('mode', mode)}
@@ -29,7 +27,7 @@ export const RuleModeSelect = () => {
               data-cy="ai-review-rule-form-mode-score-only"
             />
           }
-          label={t('ai_review_rule_mode_score_only', 'AI score only')}
+          label={t('ai_review_rule_mode_score_only')}
         />
         <FormControlLabel
           value="ACTIVE"
@@ -41,10 +39,7 @@ export const RuleModeSelect = () => {
               data-cy="ai-review-rule-form-mode-active"
             />
           }
-          label={t(
-            'ai_review_rule_form_score_and_mark_label',
-            'Score and mark as reviewed'
-          )}
+          label={t('ai_review_rule_form_score_and_mark_label')}
         />
       </RadioGroup>
     </Box>

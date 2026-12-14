@@ -80,14 +80,11 @@ export const KeyUsageContext = () => {
   return (
     <Box data-cy="key-edit-usage-context">
       <Typography fontWeight="bold">
-        {t('key_edit_modal_usage_context', 'Used in')}
+        {t('key_edit_modal_usage_context')}
       </Typography>
 
       <Typography variant="body2" mb={1}>
-        {t(
-          'key_edit_modal_usage_context_hint',
-          'Where this text appears in the app. The AI translator uses it as context. Coding agents usually fill it in when they create the key.'
-        )}
+        {t('key_edit_modal_usage_context_hint')}
       </Typography>
 
       <FieldArray name="usageContext">
@@ -95,17 +92,9 @@ export const KeyUsageContext = () => {
           <Box display="grid" gap={0.5}>
             {values.usageContext.length > 0 && (
               <StyledHeader>
+                <span>{t('key_edit_modal_usage_context_component_label')}</span>
                 <span>
-                  {t(
-                    'key_edit_modal_usage_context_component_label',
-                    'Component'
-                  )}
-                </span>
-                <span>
-                  {t(
-                    'key_edit_modal_usage_context_description_label',
-                    'What it is about'
-                  )}
+                  {t('key_edit_modal_usage_context_description_label')}
                 </span>
               </StyledHeader>
             )}
@@ -114,13 +103,9 @@ export const KeyUsageContext = () => {
                 <TextField
                   name={`usageContext.${index}.component`}
                   size="small"
-                  label={t(
-                    'key_edit_modal_usage_context_component_label',
-                    'Component'
-                  )}
+                  label={t('key_edit_modal_usage_context_component_label')}
                   placeholder={t(
-                    'key_edit_modal_usage_context_component_placeholder',
-                    'CheckoutSummary'
+                    'key_edit_modal_usage_context_component_placeholder'
                   )}
                   inputProps={{
                     maxLength: USAGE_CONTEXT_COMPONENT_MAX_LENGTH,
@@ -131,13 +116,9 @@ export const KeyUsageContext = () => {
                   name={`usageContext.${index}.description`}
                   size="small"
                   multiline
-                  label={t(
-                    'key_edit_modal_usage_context_description_label',
-                    'What it is about'
-                  )}
+                  label={t('key_edit_modal_usage_context_description_label')}
                   placeholder={t(
-                    'key_edit_modal_usage_context_description_placeholder',
-                    'Order total box on the last checkout step'
+                    'key_edit_modal_usage_context_description_placeholder'
                   )}
                   inputProps={{
                     maxLength: USAGE_CONTEXT_DESCRIPTION_MAX_LENGTH,
@@ -147,10 +128,7 @@ export const KeyUsageContext = () => {
                 <StyledRemove
                   size="small"
                   onClick={() => remove(index)}
-                  aria-label={t(
-                    'key_edit_modal_usage_context_remove',
-                    'Remove component'
-                  )}
+                  aria-label={t('key_edit_modal_usage_context_remove')}
                   data-cy="key-edit-usage-context-remove"
                 >
                   <XClose width={20} height={20} />
@@ -166,7 +144,7 @@ export const KeyUsageContext = () => {
                 onClick={() => push({ component: '', description: '' })}
                 data-cy="key-edit-usage-context-add"
               >
-                {t('key_edit_modal_usage_context_add', 'Add component')}
+                {t('key_edit_modal_usage_context_add')}
               </Button>
             </Box>
           </Box>

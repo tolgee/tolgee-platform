@@ -153,14 +153,11 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     return (
       <DashboardPage hideQuickStart>
         <CompactView
-          windowTitle={t('oauth2_consent_title', 'Authorize application')}
-          title={t('oauth2_consent_title', 'Authorize application')}
+          windowTitle={t('oauth2_consent_title')}
+          title={t('oauth2_consent_title')}
           alerts={
             <Alert severity="error" data-cy="oauth2-consent-error">
-              <T
-                keyName="oauth2_consent_error"
-                defaultValue="Could not load the authorization request."
-              />
+              <T keyName="oauth2_consent_error" />
             </Alert>
           }
           primaryContent={null}
@@ -189,7 +186,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   return (
     <DashboardPage hideQuickStart>
       <CompactView
-        windowTitle={t('oauth2_consent_title', 'Authorize application')}
+        windowTitle={t('oauth2_consent_title')}
         // An unverified client's name is attacker-chosen, and CompactView renders the title and subtitle above
         // primaryContent: naming it here would place it before the warning.
         title={
@@ -198,11 +195,10 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
             data-cy-app-name={unverified ? undefined : info.appName}
           >
             {unverified ? (
-              <T keyName="oauth2_consent_heading" defaultValue="Allow access" />
+              <T keyName="oauth2_consent_heading" />
             ) : (
               <T
                 keyName="oauth2_consent_heading_app"
-                defaultValue="{appName} wants access"
                 params={{ appName: info.appName }}
               />
             )}
@@ -211,10 +207,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
         subtitle={
           unverified ? undefined : (
             <span data-cy="oauth2-consent-subtitle">
-              <T
-                keyName="oauth2_consent_review_subtitle"
-                defaultValue="Review what it will be able to do."
-              />
+              <T keyName="oauth2_consent_review_subtitle" />
             </span>
           )
         }
@@ -227,10 +220,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 data-cy="oauth2-consent-project-inaccessible"
                 sx={{ mb: 2 }}
               >
-                <T
-                  keyName="oauth2_consent_project_inaccessible"
-                  defaultValue="The site requested a project you can't edit on this account, so in-context editing won't work here. Sign in with an account that has access, or ask the project's team to add you."
-                />
+                <T keyName="oauth2_consent_project_inaccessible" />
               </Alert>
             )}
             {organizationChoice && (
@@ -262,10 +252,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
             <ConsentPermissions
               title={
                 organizationChoice && (
-                  <T
-                    keyName="oauth2_consent_project_permissions_title"
-                    defaultValue="Project permissions"
-                  />
+                  <T keyName="oauth2_consent_project_permissions_title" />
                 )
               }
               requestedScopes={projectScopes}
@@ -281,7 +268,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 loading={submitting}
                 onClick={deny}
               >
-                <T keyName="oauth2_consent_deny" defaultValue="Deny" />
+                <T keyName="oauth2_consent_deny" />
               </LoadingButton>
               <LoadingButton
                 variant="contained"
@@ -294,7 +281,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 }
                 onClick={allow}
               >
-                <T keyName="oauth2_consent_allow" defaultValue="Allow" />
+                <T keyName="oauth2_consent_allow" />
               </LoadingButton>
             </StyledButtons>
           </Box>

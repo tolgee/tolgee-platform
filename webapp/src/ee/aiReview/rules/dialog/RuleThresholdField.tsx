@@ -26,11 +26,9 @@ export const RuleThresholdField = () => {
           disableInteractive={false}
           title={
             <>
-              {t(
-                'ai_review_rule_form_threshold_info_scoring',
-                'AI scores every translation from 0 to 100. At {threshold}, translations scoring {threshold}+ switch to reviewed.',
-                { threshold: String(threshold) }
-              )}{' '}
+              {t('ai_review_rule_form_threshold_info_scoring', {
+                threshold: String(threshold),
+              })}{' '}
               <Link
                 target="_blank"
                 rel="noopener noreferrer"
@@ -38,12 +36,12 @@ export const RuleThresholdField = () => {
                 color="primary"
                 data-cy="ai-review-rule-form-threshold-docs"
               >
-                {t('ai_review_rule_form_threshold_docs', 'Learn more')}
+                {t('ai_review_rule_form_threshold_docs')}
               </Link>
             </>
           }
         >
-          {t('ai_review_rule_form_threshold_label', 'Threshold')}
+          {t('ai_review_rule_form_threshold_label')}
         </LabelHint>
       </FieldLabel>
       <Box display="flex" alignItems="flex-start" gap={2} mt={-1.5}>
@@ -65,7 +63,7 @@ export const RuleThresholdField = () => {
               },
             })}
             onChange={(_, value) => setFieldValue('threshold', value as number)}
-            aria-label={t('ai_review_rule_form_threshold_label', 'Threshold')}
+            aria-label={t('ai_review_rule_form_threshold_label')}
           />
         </Box>
         <TextField
@@ -80,10 +78,7 @@ export const RuleThresholdField = () => {
             min: 0,
             max: 100,
             step: 1,
-            'aria-label': t(
-              'ai_review_rule_form_threshold_custom_label',
-              'Minimum score'
-            ),
+            'aria-label': t('ai_review_rule_form_threshold_custom_label'),
             'data-cy': 'ai-review-rule-form-threshold-input',
           }}
           sx={{

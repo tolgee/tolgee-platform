@@ -157,10 +157,7 @@ export const ProjectSettingsGeneral = () => {
       setConflictDialog(null);
     } catch {
       messageService.error(
-        <T
-          keyName="project_base_language_tm_conflict_retry_failed"
-          defaultValue="Failed to save after unassigning. Please try again."
-        />
+        <T keyName="project_base_language_tm_conflict_retry_failed" />
       );
     } finally {
       setUnassigning(false);
@@ -230,17 +227,11 @@ export const ProjectSettingsGeneral = () => {
         data-cy="project-base-language-tm-conflict-dialog"
       >
         <DialogTitle>
-          <T
-            keyName="project_base_language_tm_conflict_title"
-            defaultValue="Conflicting translation memories"
-          />
+          <T keyName="project_base_language_tm_conflict_title" />
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
-            <T
-              keyName="project_base_language_tm_conflict_message"
-              defaultValue="The following shared translation memories are assigned to this project but use a different source language. Change the base language by unassigning them."
-            />
+            <T keyName="project_base_language_tm_conflict_message" />
           </DialogContentText>
           <Box
             component="ul"
@@ -259,7 +250,7 @@ export const ProjectSettingsGeneral = () => {
             onClick={() => setConflictDialog(null)}
             disabled={unassigning}
           >
-            <T keyName="global_cancel_button" defaultValue="Cancel" />
+            <T keyName="global_cancel_button" />
           </Button>
           <LoadingButton
             variant="contained"
@@ -268,10 +259,7 @@ export const ProjectSettingsGeneral = () => {
             loading={unassigning}
             data-cy="project-base-language-tm-conflict-confirm"
           >
-            {t(
-              'project_base_language_tm_conflict_confirm',
-              'Unassign and save'
-            )}
+            {t('project_base_language_tm_conflict_confirm')}
           </LoadingButton>
         </DialogActions>
       </Dialog>

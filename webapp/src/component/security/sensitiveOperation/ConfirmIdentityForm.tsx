@@ -79,10 +79,7 @@ export const ConfirmIdentityForm = ({
             data-cy="sensitive-dialog-use-passkey"
             sx={{ alignSelf: 'flex-start' }}
           >
-            <T
-              keyName="passkey-use-passkey-instead"
-              defaultValue="Use a passkey instead"
-            />
+            <T keyName="passkey-use-passkey-instead" />
           </Link>
         )}
       </Box>

@@ -34,7 +34,6 @@ const StyledButton = styled(Button)`
 
 type EmptyMessageTranslation = {
   keyName: TranslationKey;
-  defaultValue?: string;
   params?: Record<string, React.ReactNode>;
 };
 
@@ -84,11 +83,7 @@ export const EmptyResourceMessage: React.VFC<AddFirstResourceMessageProps> = ({
           onClick={button.onClick}
         >
           {/* @tolgee-ignore — key is supplied by the caller via the `button` prop */}
-          <T
-            keyName={button.keyName}
-            defaultValue={button.defaultValue}
-            params={button.params}
-          />
+          <T keyName={button.keyName} params={button.params} />
         </StyledButton>
       )}
     </StyledCard>

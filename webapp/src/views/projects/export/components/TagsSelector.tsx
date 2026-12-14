@@ -97,11 +97,11 @@ const TagsField = ({ name, hideTagsUsedIn, label, dataCy }: TagsFieldProps) => {
             value.includes('*') && !usedTags.includes(value)
           }
           newOptionLabel={(pattern) =>
-            t('export_translations_tags_pattern_option', 'Match "{pattern}"', {
+            t('export_translations_tags_pattern_option', {
               pattern,
             })
           }
-          placeholder={t('export_translations_tags_placeholder', 'Add tag...')}
+          placeholder={t('export_translations_tags_placeholder')}
         />
       </StyledTags>
     </StyledContainer>
@@ -115,15 +115,12 @@ export const TagsSelector = () => {
     <Box display="grid" gap={1}>
       <Box display="flex" alignItems="center" gap={0.5}>
         <Typography variant="body2" fontWeight={500}>
-          {t('export_translations_tags_title', 'Tags')}
+          {t('export_translations_tags_title')}
         </Typography>
         <Tooltip
           title={
             <span data-cy="export-tags-hint">
-              {t(
-                'export_translations_tags_hint',
-                'Use * to match several tags at once. For example, release-* matches release-1.0, release-2.0 and every other tag that starts with release-. Leave both fields empty to export all keys.'
-              )}
+              {t('export_translations_tags_hint')}
             </span>
           }
         >
@@ -142,19 +139,13 @@ export const TagsSelector = () => {
         <TagsField
           name="tagsIn"
           hideTagsUsedIn="tagsNotIn"
-          label={t(
-            'export_translations_tags_in_label',
-            'Include keys with tags'
-          )}
+          label={t('export_translations_tags_in_label')}
           dataCy="export-tags-in-selector"
         />
         <TagsField
           name="tagsNotIn"
           hideTagsUsedIn="tagsIn"
-          label={t(
-            'export_translations_tags_not_in_label',
-            'Exclude keys with tags'
-          )}
+          label={t('export_translations_tags_not_in_label')}
           dataCy="export-tags-not-in-selector"
         />
       </Box>

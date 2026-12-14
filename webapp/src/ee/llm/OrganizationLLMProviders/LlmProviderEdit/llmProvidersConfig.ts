@@ -43,22 +43,16 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
     defaultValue: undefined,
   };
   const anthropicReasoningEffort: Partial<ProviderOptions> = {
-    label: t('llm_provider_form_openai_reasoning_effort', 'Reasoning effort'),
-    hint: t(
-      'llm_provider_form_anthropic_reasoning_effort_hint',
-      "How much the model thinks before it answers. Keep empty to use the model's default."
-    ),
+    label: t('llm_provider_form_openai_reasoning_effort'),
+    hint: t('llm_provider_form_anthropic_reasoning_effort_hint'),
     optional: true,
     enum: [undefined, 'low', 'medium', 'high', 'xhigh', 'max'],
     defaultValue: undefined,
     newRow: true,
   };
   const anthropicThinking: Partial<ProviderOptions> = {
-    label: t('llm_provider_form_anthropic_thinking', 'Thinking'),
-    hint: t(
-      'llm_provider_form_anthropic_thinking_hint',
-      "Thinking type sent to the model. Each model accepts different types, see Anthropic's docs. Keep empty to use the model's default."
-    ),
+    label: t('llm_provider_form_anthropic_thinking'),
+    hint: t('llm_provider_form_anthropic_thinking_hint'),
     optional: true,
     enum: [undefined, 'disabled', 'between_tools', 'adaptive'],
     defaultValue: undefined,

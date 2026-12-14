@@ -119,23 +119,11 @@ export const ProfileActivityCalendar = ({
     };
     switch (mode) {
       case 'accepted':
-        return t(
-          'community_profile_calendar_day_accepted',
-          '{count, plural, one {# translation accepted} other {# translations accepted}} on {date}',
-          params
-        );
+        return t('community_profile_calendar_day_accepted', params);
       case 'contributions':
-        return t(
-          'community_profile_calendar_day_contributions',
-          '{count, plural, one {# contribution} other {# contributions}} on {date}',
-          params
-        );
+        return t('community_profile_calendar_day_contributions', params);
       default:
-        return t(
-          'community_profile_calendar_day_suggested',
-          '{count, plural, one {# suggestion} other {# suggestions}} on {date}',
-          params
-        );
+        return t('community_profile_calendar_day_suggested', params);
     }
   };
 
@@ -198,12 +186,9 @@ export const ProfileActivityCalendar = ({
           >
             <Tooltip
               disableInteractive
-              title={t(
-                'community_profile_calendar_suggested_tooltip',
-                'Suggestions made in community projects'
-              )}
+              title={t('community_profile_calendar_suggested_tooltip')}
             >
-              <span>{t('community_chart_suggested', 'Suggestions')}</span>
+              <span>{t('community_chart_suggested')}</span>
             </Tooltip>
           </ToggleButton>
           <ToggleButton
@@ -212,12 +197,9 @@ export const ProfileActivityCalendar = ({
           >
             <Tooltip
               disableInteractive
-              title={t(
-                'community_profile_calendar_accepted_tooltip',
-                'Suggestions that were accepted'
-              )}
+              title={t('community_profile_calendar_accepted_tooltip')}
             >
-              <span>{t('community_chart_accepted', 'Accepted')}</span>
+              <span>{t('community_chart_accepted')}</span>
             </Tooltip>
           </ToggleButton>
           <ToggleButton
@@ -226,12 +208,9 @@ export const ProfileActivityCalendar = ({
           >
             <Tooltip
               disableInteractive
-              title={t(
-                'community_profile_calendar_contributions_tooltip',
-                'Translations, suggestions and comments'
-              )}
+              title={t('community_profile_calendar_contributions_tooltip')}
             >
-              <span>{t('community_chart_contributions', 'Contributions')}</span>
+              <span>{t('community_chart_contributions')}</span>
             </Tooltip>
           </ToggleButton>
         </ToggleButtonGroup>
@@ -269,8 +248,8 @@ export const ProfileActivityCalendar = ({
             months: monthNames,
             weekdays: weekdayNames,
             legend: {
-              less: t('community_profile_calendar_less', 'Less'),
-              more: t('community_profile_calendar_more', 'More'),
+              less: t('community_profile_calendar_less'),
+              more: t('community_profile_calendar_more'),
             },
           }}
           renderBlock={(block, activity) => (

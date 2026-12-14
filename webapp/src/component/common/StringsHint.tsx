@@ -40,13 +40,7 @@ export const WordsHint: React.FC<React.PropsWithChildren<unknown>> = ({
 }) => {
   const { t } = useTranslate();
   return (
-    <Tooltip
-      disableInteractive
-      title={t(
-        'global_words_hint',
-        'Words in all filled translations of this project, counted in each language separately.'
-      )}
-    >
+    <Tooltip disableInteractive title={t('global_words_hint')}>
       <StyledBillingHint>{children}</StyledBillingHint>
     </Tooltip>
   );

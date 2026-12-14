@@ -47,26 +47,11 @@ export const PasskeyFailureMessage = ({
 }) => {
   switch (failure.kind) {
     case 'click-again':
-      return (
-        <T
-          keyName="passkey-click-again"
-          defaultValue="Your passkey is ready. Click the button again to continue."
-        />
-      );
+      return <T keyName="passkey-click-again" />;
     case 'already-on-device':
-      return (
-        <T
-          keyName="passkey-already-on-device"
-          defaultValue="This device already has a passkey for your account."
-        />
-      );
+      return <T keyName="passkey-already-on-device" />;
     case 'browser':
-      return (
-        <T
-          keyName="passkey-browser-error"
-          defaultValue="Your browser could not use the passkey. Try again or use another method."
-        />
-      );
+      return <T keyName="passkey-browser-error" />;
     case 'api':
       return <TranslatedError code={failure.code} />;
   }

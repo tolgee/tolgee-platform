@@ -63,25 +63,14 @@ export const CommunityProfileView = () => {
     if (!data || (isMe && data.projects.length === 0)) {
       return isMe ? (
         <Box data-cy="community-profile-empty">
-          <EmptyListMessage
-            hint={t(
-              'community_profile_empty_hint',
-              'Find a community project and help translate it.'
-            )}
-          >
-            {t(
-              'community_profile_empty',
-              'You haven’t contributed to a community project yet'
-            )}
+          <EmptyListMessage hint={t('community_profile_empty_hint')}>
+            {t('community_profile_empty')}
           </EmptyListMessage>
         </Box>
       ) : (
         <Box data-cy="community-profile-unavailable">
           <EmptyListMessage>
-            {t(
-              'community_profile_unavailable',
-              'This profile is not available'
-            )}
+            {t('community_profile_unavailable')}
           </EmptyListMessage>
         </Box>
       );
@@ -113,14 +102,11 @@ export const CommunityProfileView = () => {
                   color="inherit"
                   size="small"
                 >
-                  {t('community_profile_private_action', 'Change')}
+                  {t('community_profile_private_action')}
                 </Button>
               }
             >
-              {t(
-                'community_profile_private_banner',
-                'Your profile is private. Only you can see it.'
-              )}
+              {t('community_profile_private_banner')}
             </Alert>
           )}
           <ProfileTotals profile={data} />

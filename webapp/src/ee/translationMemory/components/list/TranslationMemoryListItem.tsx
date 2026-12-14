@@ -131,8 +131,8 @@ export const TranslationMemoryListItem: React.VFC<Props> = ({
             size="small"
             label={
               isShared
-                ? t('translation_memory_type_shared', 'Shared')
-                : t('translation_memory_type_project_only', 'Project only')
+                ? t('translation_memory_type_shared')
+                : t('translation_memory_type_project_only')
             }
             color={isShared ? 'primary' : undefined}
             sx={(theme) => ({
@@ -158,7 +158,6 @@ export const TranslationMemoryListItem: React.VFC<Props> = ({
           ) : (
             <T
               keyName="translation_memory_list_entries_count"
-              defaultValue="{count, plural, one {# entry} other {# entries}}"
               params={{ count: entryCount }}
             />
           )}
@@ -170,16 +169,12 @@ export const TranslationMemoryListItem: React.VFC<Props> = ({
         {isShared && (
           <Typography variant="body2" color="text.secondary" noWrap>
             {totalProjects === 0 && (
-              <T
-                keyName="translation_memory_list_no_project"
-                defaultValue="No project"
-              />
+              <T keyName="translation_memory_list_no_project" />
             )}
             {totalProjects > 0 && totalProjects <= 3 && projectNames.join(', ')}
             {totalProjects > 3 && (
               <T
                 keyName="translation_memory_list_projects_count"
-                defaultValue="{count, plural, one {# project} other {# projects}}"
                 params={{ count: totalProjects }}
               />
             )}

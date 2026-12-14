@@ -28,16 +28,8 @@ export const RuleQaCheckbox = () => {
         />
       }
       label={
-        <LabelHint
-          title={t(
-            'ai_review_rule_form_skip_open_qa_issues_hint',
-            "AI won't score or review translations until the issues are resolved."
-          )}
-        >
-          {t(
-            'ai_review_rule_form_skip_open_qa_issues_label',
-            'Skip translations with open QA issues'
-          )}
+        <LabelHint title={t('ai_review_rule_form_skip_open_qa_issues_hint')}>
+          {t('ai_review_rule_form_skip_open_qa_issues_label')}
         </LabelHint>
       }
     />

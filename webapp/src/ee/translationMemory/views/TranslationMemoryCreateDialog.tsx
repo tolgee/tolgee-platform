@@ -65,10 +65,7 @@ export const TranslationMemoryCreateDialog = ({
       {
         onSuccess() {
           messageService.success(
-            <T
-              keyName="translation_memory_create_success_message"
-              defaultValue="Translation memory created"
-            />
+            <T keyName="translation_memory_create_success_message" />
           );
           onFinished();
         },
@@ -85,10 +82,7 @@ export const TranslationMemoryCreateDialog = ({
       onClick={(e) => e.stopPropagation()}
     >
       <DialogTitle>
-        <T
-          keyName="translation_memory_create_title"
-          defaultValue="New translation memory"
-        />
+        <T keyName="translation_memory_create_title" />
       </DialogTitle>
 
       <TranslationMemoryCreateEditForm

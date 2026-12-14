@@ -115,13 +115,7 @@ export const CommunityProjectView = () => {
         minWidth={0}
       >
         {project.organizationOwner && (
-          <Tooltip
-            title={t(
-              'community_owner_tooltip',
-              'Organization that owns this project'
-            )}
-            placement="top-start"
-          >
+          <Tooltip title={t('community_owner_tooltip')} placement="top-start">
             <Typography
               variant="body2"
               color="text.secondary"
@@ -200,7 +194,7 @@ export const CommunityProjectView = () => {
             data-cy="community-back-link"
           >
             <ArrowLeft width={16} height={16} />
-            {t('community_back_to_projects', 'Community projects')}
+            {t('community_back_to_projects')}
           </MuiLink>
           {compact ? (
             <Box display="grid" gap={3}>

@@ -22,39 +22,30 @@ export const TokenPricesTable = ({
   return (
     <>
       <Typography variant="subtitle2" gutterBottom>
-        <T
-          keyName="llm_provider_pricing_token_prices"
-          defaultValue="Token prices"
-        />
+        <T keyName="llm_provider_pricing_token_prices" />
       </Typography>
       <Typography variant="body2" color="text.secondary" gutterBottom>
-        <T
-          keyName="llm_provider_pricing_token_prices_description"
-          defaultValue="MT credits charged per token processed by this LLM provider."
-        />
+        <T keyName="llm_provider_pricing_token_prices_description" />
       </Typography>
       <Table size="small" data-cy="llm-provider-pricing-token-table">
         <TableHead>
           <TableRow>
             <TableCell />
             <TableCell align="right">
-              <T
-                keyName="llm_provider_pricing_per_token_credits"
-                defaultValue="Credits per token"
-              />
+              <T keyName="llm_provider_pricing_per_token_credits" />
             </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           <TableRow data-cy="llm-provider-pricing-input-row">
             <TableCell>
-              <T keyName="llm_provider_pricing_input" defaultValue="Input" />
+              <T keyName="llm_provider_pricing_input" />
             </TableCell>
             <TableCell align="right">{formatCredits(inputPrice)}</TableCell>
           </TableRow>
           <TableRow data-cy="llm-provider-pricing-output-row">
             <TableCell>
-              <T keyName="llm_provider_pricing_output" defaultValue="Output" />
+              <T keyName="llm_provider_pricing_output" />
             </TableCell>
             <TableCell align="right">{formatCredits(outputPrice)}</TableCell>
           </TableRow>

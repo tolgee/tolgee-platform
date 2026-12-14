@@ -172,7 +172,7 @@ export const Comment: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </StyledMenu>
       {data.state === 'NEEDS_RESOLUTION' && onChangeState && (
-        <Tooltip title={t('translations_comments_resolve', 'Resolve')}>
+        <Tooltip title={t('translations_comments_resolve')}>
           <StyledResolveButton className="hoverVisible">
             <SmallActionButton
               onClick={handleResolve}
@@ -200,7 +200,7 @@ export const Comment: React.FC<React.PropsWithChildren<Props>> = ({
               onClick={handleUnresolved}
               data-cy="comment-menu-needs-resolution"
             >
-              {t('translations_comments_needs_resolution', 'Not resolved')}
+              {t('translations_comments_needs_resolution')}
             </MenuItem>
           )}
           {onDelete && (

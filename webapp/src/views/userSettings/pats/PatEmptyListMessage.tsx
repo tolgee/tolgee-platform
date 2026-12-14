@@ -13,13 +13,10 @@ export const PatEmptyListMessage = (props: { loading: boolean }) => (
         to={LINKS.USER_PATS_GENERATE.build()}
         color="primary"
       >
-        <T keyName="pats-empty-action" defaultValue="Create new token" />
+        <T keyName="pats-empty-action" />
       </Button>
     }
   >
-    <T
-      keyName="pats-empty-message"
-      defaultValue="No Personal Access Tokens added yet."
-    />
+    <T keyName="pats-empty-message" />
   </EmptyListMessage>
 );

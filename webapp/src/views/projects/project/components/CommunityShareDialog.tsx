@@ -42,11 +42,11 @@ export const CommunityShareDialog = ({
     >
       <DialogTitle sx={{ pb: 1 }}>
         <Box display="flex" alignItems="center" justifyContent="space-between">
-          {t('community_settings_share', 'Share it')}
+          {t('community_settings_share')}
           <IconButton
             size="small"
             onClick={onClose}
-            aria-label={t('global_close_button', 'Close')}
+            aria-label={t('global_close_button')}
             data-cy="community-share-dialog-close"
           >
             <XClose />
@@ -62,7 +62,7 @@ export const CommunityShareDialog = ({
       <DialogActions>
         {shared ? (
           <Button onClick={onClose} data-cy="community-share-close">
-            {t('global_close_button', 'Close')}
+            {t('global_close_button')}
           </Button>
         ) : (
           <Button
@@ -72,7 +72,7 @@ export const CommunityShareDialog = ({
             disabled={saving}
             data-cy="community-share-done"
           >
-            {t('community_share_i_did_it', 'I did it')}
+            {t('community_share_i_did_it')}
           </Button>
         )}
       </DialogActions>

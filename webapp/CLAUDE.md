@@ -14,29 +14,26 @@ enriched afterwards is translated badly.
 `.tolgeerc.json`). Tolgee serves translations at runtime via its API/CDN, so local files are only fallbacks shipped
 with the repo.
 
-**Important:** Always provide `defaultValue` when using the `T` component or `t()` function. The UI then shows
-meaningful text before the keys exist in Tolgee, which the screenshots need.
-
 **Important:** Never concatenate translated text with other strings. Use ICU message format parameters.
 
 ```tsx
 // T component
-<T keyName="my_key" defaultValue="My default text" />
+<T keyName="my_key" />
 
 // T component with params
-<T keyName="my_key" defaultValue="Hello {name}" params={{ name: userName }} />
+<T keyName="my_key" params={{ name: userName }} />
 
 // t() function
-t('my_key', 'My default text')
+t('my_key')
 
 // t() function with params
-t('my_key', 'Hello {name}', { name: userName })
+t('my_key', { name: userName })
 
 // WRONG: don't concatenate
 // {t('greeting')}: {name}
 
 // CORRECT: use params
-// {t('greeting', 'Hello: {name}', { name })}
+// {t('greeting', { name })}
 ```
 
 ### Connecting the MCP server
@@ -212,7 +209,7 @@ Create all the keys in **one** `create_keys` call:
 
 Every key gets all of these:
 
-- **`translations`**: the base language (English, `en`) only, the same text as the `defaultValue` in the code.
+- **`translations`**: the base language (English, `en`) only, the English text of the key.
 - **`description`**: what the text is. See below.
 - **`usageContext`**: where the text is used. See below.
 - **`tags`**: `draft: <feature-name>`, see [Branch Tagging Convention](#branch-tagging-convention).

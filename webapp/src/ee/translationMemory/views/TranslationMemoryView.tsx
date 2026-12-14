@@ -102,34 +102,19 @@ export const TranslationMemoryView = () => {
 
   return (
     <BaseOrganizationSettingsView
-      windowTitle={
-        tmData?.name ||
-        t('organization_translation_memory_title', 'Translation memory')
-      }
-      title={
-        tmData?.name ||
-        t('organization_translation_memory_title', 'Translation memory')
-      }
+      windowTitle={tmData?.name || t('organization_translation_memory_title')}
+      title={tmData?.name || t('organization_translation_memory_title')}
       titleAdornment={
         <StyledSharedWith data-cy="translation-memory-shared-with">
           <Typography variant="body2" component="span">
             {tmData?.type === 'PROJECT' ? (
-              <T
-                keyName="translation_memory_project_tm_label"
-                defaultValue="(Project translation memory)"
-              />
+              <T keyName="translation_memory_project_tm_label" />
             ) : projectsForInfo.length === 0 ? (
-              <T
-                keyName="translation_memory_not_shared_label"
-                defaultValue="(Not shared with any project)"
-              />
+              <T keyName="translation_memory_not_shared_label" />
             ) : (
               <>
                 (
-                <T
-                  keyName="translation_memory_shared_with_label"
-                  defaultValue="Shared with:"
-                />{' '}
+                <T keyName="translation_memory_shared_with_label" />{' '}
                 {projectsForInfo.slice(0, 2).map((project, index) => (
                   <span key={project.id}>
                     {index > 0 && ', '}
@@ -157,9 +142,7 @@ export const TranslationMemoryView = () => {
             )}
           </Typography>
           {canManage && (
-            <Tooltip
-              title={t('translation_memory_settings_button', 'TM settings')}
-            >
+            <Tooltip title={t('translation_memory_settings_button')}>
               <IconButton
                 size="small"
                 onClick={() => setSettingsOpen(true)}
@@ -174,7 +157,7 @@ export const TranslationMemoryView = () => {
       link={LINKS.ORGANIZATION_TRANSLATION_MEMORY}
       navigation={[
         [
-          t('organization_translation_memories_title', 'Translation memories'),
+          t('organization_translation_memories_title'),
           LINKS.ORGANIZATION_TRANSLATION_MEMORIES.build({
             [PARAMS.ORGANIZATION_SLUG]: preferredOrganization?.slug || '',
           }),
@@ -223,10 +206,7 @@ export const TranslationMemoryView = () => {
                 },
                 onError: () =>
                   messageService.error(
-                    <T
-                      keyName="translation_memory_save_settings_error"
-                      defaultValue="Failed to save settings"
-                    />
+                    <T keyName="translation_memory_save_settings_error" />
                   ),
               }
             )

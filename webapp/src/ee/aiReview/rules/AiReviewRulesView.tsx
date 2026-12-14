@@ -104,9 +104,7 @@ export const AiReviewRulesView = () => {
       >
         <Box display="grid" gap={1}>
           <Box display="flex" alignItems="center" gap={1}>
-            <Typography variant="h5">
-              {t('ai_review_global_title', 'AI review')}
-            </Typography>
+            <Typography variant="h5">{t('ai_review_global_title')}</Typography>
             <Switch
               size="small"
               checked={project.useAiReview}
@@ -121,17 +119,14 @@ export const AiReviewRulesView = () => {
             />
           </Box>
           <Typography variant="body2" color={theme.palette.text.secondary}>
-            {t(
-              'ai_review_global_description',
-              'AI helps you review translations faster while you stay in control. Set rules for specific tags, namespaces and languages: let AI score translations, mark those with a good score as reviewed, or exclude them from AI review.'
-            )}{' '}
+            {t('ai_review_global_description')}{' '}
             <Link
               href={DOCS_LINKS.aiReview}
               target="_blank"
               rel="noopener noreferrer"
               data-cy="ai-review-docs-link"
             >
-              {t('ai_review_global_docs', 'Learn more')}
+              {t('ai_review_global_docs')}
             </Link>
           </Typography>
         </Box>
@@ -143,9 +138,7 @@ export const AiReviewRulesView = () => {
             alignItems="center"
             gap={2}
           >
-            <Typography variant="h6">
-              {t('ai_review_rules_title', 'Rules')}
-            </Typography>
+            <Typography variant="h6">{t('ai_review_rules_title')}</Typography>
             <Box display="flex" alignItems="center" gap={1} flexShrink={0}>
               {canRun && rules.length > 0 && (
                 <Button
@@ -155,7 +148,7 @@ export const AiReviewRulesView = () => {
                   data-cy="ai-review-run-button"
                   sx={{ whiteSpace: 'nowrap' }}
                 >
-                  {t('ai_review_run_button', 'Run review')}
+                  {t('ai_review_run_button')}
                 </Button>
               )}
               {canEdit && rules.length > 0 && (
@@ -168,7 +161,7 @@ export const AiReviewRulesView = () => {
                   data-cy="ai-review-add-rule-button"
                   sx={{ whiteSpace: 'nowrap' }}
                 >
-                  {t('ai_review_add_rule', 'Add rule')}
+                  {t('ai_review_add_rule')}
                 </Button>
               )}
             </Box>
@@ -183,13 +176,10 @@ export const AiReviewRulesView = () => {
                 data-cy="ai-review-empty-state"
               >
                 <Typography variant="h4">
-                  {t('ai_review_rules_empty_message', 'No AI review rules yet')}
+                  {t('ai_review_rules_empty_message')}
                 </Typography>
                 <Typography color={theme.palette.text.secondary}>
-                  {t(
-                    'ai_review_rules_empty_description',
-                    'Create a rule to let the AI review new translations for you.'
-                  )}
+                  {t('ai_review_rules_empty_description')}
                 </Typography>
                 {canEdit && (
                   <Button
@@ -200,7 +190,7 @@ export const AiReviewRulesView = () => {
                     disabled={!project.useAiReview}
                     data-cy="ai-review-add-rule-button"
                   >
-                    {t('ai_review_add_rule', 'Add rule')}
+                    {t('ai_review_add_rule')}
                   </Button>
                 )}
               </Box>

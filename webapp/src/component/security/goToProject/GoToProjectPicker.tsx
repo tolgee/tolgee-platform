@@ -81,19 +81,14 @@ export const GoToProjectPicker: React.FC<Props> = ({ search }) => {
   const projects =
     loadedPages?.flatMap((page) => page._embedded?.projects ?? []) ?? [];
 
-  const title = t('go_to_project_title', 'Choose a project');
+  const title = t('go_to_project_title');
 
   return (
     <DashboardPage>
       <CompactView
         windowTitle={title}
         title={title}
-        subtitle={
-          <T
-            keyName="go_to_project_subtitle"
-            defaultValue="You have more than one project. Pick the one you want to open."
-          />
-        }
+        subtitle={<T keyName="go_to_project_subtitle" />}
         primaryContent={
           <Box data-cy="go-to-project-picker">
             <TextField
@@ -103,10 +98,7 @@ export const GoToProjectPicker: React.FC<Props> = ({ search }) => {
               autoFocus
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder={t(
-                'go_to_project_search_placeholder',
-                'Search projects or organizations'
-              )}
+              placeholder={t('go_to_project_search_placeholder')}
             />
             <SmoothProgress loading={projectsLoadable.isFetching} />
             <Box display="grid" mt={1}>
@@ -151,10 +143,7 @@ export const GoToProjectPicker: React.FC<Props> = ({ search }) => {
                   </Button>
                 }
               >
-                <T
-                  keyName="go_to_project_error"
-                  defaultValue="Could not load your projects."
-                />
+                <T keyName="go_to_project_error" />
               </Alert>
             )}
             {!projectsLoadable.isError &&

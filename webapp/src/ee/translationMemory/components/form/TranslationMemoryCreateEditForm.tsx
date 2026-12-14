@@ -147,7 +147,7 @@ export const TranslationMemoryCreateEditForm = ({
                   <TextField
                     name="name"
                     autoFocus
-                    label={t('translation_memory_field_name', 'Name')}
+                    label={t('translation_memory_field_name')}
                     data-cy="create-translation-memory-field-name"
                     disabled={!featureEnabled}
                     minHeight={false}

@@ -152,10 +152,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
                 onClick={passkey.start}
                 data-cy="login-passkey-button"
               >
-                <T
-                  keyName="login-passkey-button"
-                  defaultValue="Sign in with a passkey"
-                />
+                <T keyName="login-passkey-button" />
               </PasskeyButton>
             )}
 

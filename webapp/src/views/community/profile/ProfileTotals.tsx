@@ -90,23 +90,15 @@ export const ProfileTotals = ({ profile }: Props) => {
               disableInteractive
               title={
                 <TwoLineHint
-                  main={t(
-                    'community_profile_suggestions_hint',
-                    'All suggestions from all projects'
-                  )}
-                  extra={t(
-                    'community_profile_suggestions_hint_extra',
-                    'Accepted, declined and waiting for review.'
-                  )}
+                  main={t('community_profile_suggestions_hint')}
+                  extra={t('community_profile_suggestions_hint_extra')}
                 />
               }
             >
               <StyledBillingHint>
-                {t(
-                  'community_profile_suggestions_count',
-                  '{count, plural, one {Suggestion} other {Suggestions}}',
-                  { count: profile.suggested }
-                )}
+                {t('community_profile_suggestions_count', {
+                  count: profile.suggested,
+                })}
               </StyledBillingHint>
             </Tooltip>
           </StyledLabel>
@@ -114,11 +106,7 @@ export const ProfileTotals = ({ profile }: Props) => {
         <StyledTile>
           <StyledValue>{formatNumber(profile.accepted)}</StyledValue>
           <StyledLabel>
-            {t(
-              'community_profile_accepted_count',
-              '{count, plural, one {Accepted} other {Accepted}}',
-              { count: profile.accepted }
-            )}
+            {t('community_profile_accepted_count', { count: profile.accepted })}
           </StyledLabel>
         </StyledTile>
         <StyledTile>
@@ -130,20 +118,16 @@ export const ProfileTotals = ({ profile }: Props) => {
               disableInteractive
               title={
                 <TwoLineHint
-                  main={t(
-                    'community_profile_acceptance_rate_hint',
-                    '{accepted} of {suggested, plural, one {# suggestion} other {# suggestions}} accepted',
-                    { accepted: profile.accepted, suggested: profile.suggested }
-                  )}
-                  extra={t(
-                    'community_profile_acceptance_rate_hint_extra',
-                    'Waiting suggestions count too, so it also depends on review speed.'
-                  )}
+                  main={t('community_profile_acceptance_rate_hint', {
+                    accepted: profile.accepted,
+                    suggested: profile.suggested,
+                  })}
+                  extra={t('community_profile_acceptance_rate_hint_extra')}
                 />
               }
             >
               <StyledBillingHint>
-                {t('community_profile_acceptance_rate', 'Acceptance rate')}
+                {t('community_profile_acceptance_rate')}
               </StyledBillingHint>
             </Tooltip>
           </StyledLabel>
@@ -155,23 +139,15 @@ export const ProfileTotals = ({ profile }: Props) => {
               disableInteractive
               title={
                 <TwoLineHint
-                  main={t(
-                    'community_profile_contributions_hint',
-                    'All changes in public projects'
-                  )}
-                  extra={t(
-                    'community_profile_contributions_hint_extra',
-                    'Translations, suggestions and comments, per language.'
-                  )}
+                  main={t('community_profile_contributions_hint')}
+                  extra={t('community_profile_contributions_hint_extra')}
                 />
               }
             >
               <StyledBillingHint>
-                {t(
-                  'community_profile_contributions_count',
-                  '{count, plural, one {Contribution} other {Contributions}}',
-                  { count: profile.contributions }
-                )}
+                {t('community_profile_contributions_count', {
+                  count: profile.contributions,
+                })}
               </StyledBillingHint>
             </Tooltip>
           </StyledLabel>

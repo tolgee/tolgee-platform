@@ -92,12 +92,7 @@ export const ConsentPermissions: React.FC<Props> = ({
     <>
       <StyledPermissionsHeader>
         <StyledSectionTitle>
-          {title ?? (
-            <T
-              keyName="oauth2_consent_permissions_title"
-              defaultValue="Permissions"
-            />
-          )}
+          {title ?? <T keyName="oauth2_consent_permissions_title" />}
         </StyledSectionTitle>
         {editing ? (
           <Link
@@ -106,7 +101,7 @@ export const ConsentPermissions: React.FC<Props> = ({
             data-cy="oauth2-consent-deselect-all"
             onClick={() => selectScopes([])}
           >
-            {t('oauth2_consent_deselect_all', 'Deselect all')}
+            {t('oauth2_consent_deselect_all')}
           </Link>
         ) : (
           <Link
@@ -115,7 +110,7 @@ export const ConsentPermissions: React.FC<Props> = ({
             data-cy="oauth2-consent-modify"
             onClick={() => setEditing(true)}
           >
-            {t('oauth2_consent_modify', 'Modify')}
+            {t('oauth2_consent_modify')}
           </Link>
         )}
       </StyledPermissionsHeader>
@@ -126,11 +121,8 @@ export const ConsentPermissions: React.FC<Props> = ({
             <StyledGroupLabel>
               <T
                 keyName="oauth2_consent_scope_group_label"
-                defaultValue="{group}:"
                 params={{
-                  group:
-                    group.label ??
-                    t('oauth2_consent_scope_group_global', 'Global'),
+                  group: group.label ?? t('oauth2_consent_scope_group_global'),
                 }}
               />
             </StyledGroupLabel>
@@ -139,7 +131,7 @@ export const ConsentPermissions: React.FC<Props> = ({
                 size="small"
                 data-cy="oauth2-consent-scope"
                 data-cy-scope="_all"
-                label={t('oauth2_consent_scope_all', 'All permissions')}
+                label={t('oauth2_consent_scope_all')}
               />
             ) : (
               group.scopes.map((s) => (

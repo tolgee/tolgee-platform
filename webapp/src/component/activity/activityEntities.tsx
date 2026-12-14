@@ -167,7 +167,6 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
           return (
             <T
               keyName="activity_entity_key_meta.usage_context"
-              defaultValue="used in"
               params={params}
             />
           );
@@ -234,22 +233,14 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
       useAiReview: {
         type: 'ai_review_enabled',
         label() {
-          return (
-            <T
-              keyName="activity_entity_project.use_ai_review"
-              defaultValue="AI review"
-            />
-          );
+          return <T keyName="activity_entity_project.use_ai_review" />;
         },
       },
       aiApprovedSourceChangeAction: {
         type: 'text',
         label() {
           return (
-            <T
-              keyName="activity_entity_project.ai_approved_source_change"
-              defaultValue="Approved by AI, on source change"
-            />
+            <T keyName="activity_entity_project.ai_approved_source_change" />
           );
         },
       },
@@ -257,10 +248,7 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
         type: 'text',
         label() {
           return (
-            <T
-              keyName="activity_entity_project.human_edited_source_change"
-              defaultValue="Edited by a human, on source change"
-            />
+            <T keyName="activity_entity_project.human_edited_source_change" />
           );
         },
       },
@@ -268,10 +256,7 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
         type: 'text',
         label() {
           return (
-            <T
-              keyName="activity_entity_project.human_reviewed_source_change"
-              defaultValue="Reviewed by a human, on source change"
-            />
+            <T keyName="activity_entity_project.human_reviewed_source_change" />
           );
         },
       },
@@ -647,82 +632,50 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
   },
   Prompt: {
     label() {
-      return <T keyName="activity_entity_prompt" defaultValue="AI prompt" />;
+      return <T keyName="activity_entity_prompt" />;
     },
     fields: {
       name: {
         type: 'text',
         label() {
-          return (
-            <T keyName="activity_entity_prompt.name" defaultValue="Name" />
-          );
+          return <T keyName="activity_entity_prompt.name" />;
         },
       },
     },
   },
   AiReviewRule: {
     label() {
-      return (
-        <T
-          keyName="activity_entity_ai_review_rule"
-          defaultValue="AI review rule"
-        />
-      );
+      return <T keyName="activity_entity_ai_review_rule" />;
     },
     fields: {
       name: {
         type: 'text',
         label() {
-          return (
-            <T
-              keyName="activity_entity_ai_review_rule.name"
-              defaultValue="Name"
-            />
-          );
+          return <T keyName="activity_entity_ai_review_rule.name" />;
         },
       },
       enabled: {
         type: 'ai_review_enabled',
         label() {
-          return (
-            <T
-              keyName="activity_entity_ai_review_rule.enabled"
-              defaultValue="Enabled"
-            />
-          );
+          return <T keyName="activity_entity_ai_review_rule.enabled" />;
         },
       },
       mode: {
         type: 'text',
         label() {
-          return (
-            <T
-              keyName="activity_entity_ai_review_rule.mode"
-              defaultValue="Mode"
-            />
-          );
+          return <T keyName="activity_entity_ai_review_rule.mode" />;
         },
       },
       threshold: {
         type: 'text',
         label() {
-          return (
-            <T
-              keyName="activity_entity_ai_review_rule.threshold"
-              defaultValue="Threshold"
-            />
-          );
+          return <T keyName="activity_entity_ai_review_rule.threshold" />;
         },
       },
       never: {
         type: 'text',
         label() {
-          return (
-            <T
-              keyName="activity_entity_ai_review_rule.never"
-              defaultValue="Never auto-review"
-            />
-          );
+          return <T keyName="activity_entity_ai_review_rule.never" />;
         },
       },
     },

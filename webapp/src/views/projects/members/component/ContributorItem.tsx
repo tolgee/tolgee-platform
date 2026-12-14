@@ -111,14 +111,12 @@ export const ContributorItem: React.FC<React.PropsWithChildren<Props>> = ({
         <span data-cy="project-contributor-item-first-contribution">
           <T
             keyName="project_contributors_first_contribution"
-            defaultValue="First contribution: {date}"
             params={{ date: firstContribution }}
           />
         </span>
         <span data-cy="project-contributor-item-last-contribution">
           <T
             keyName="project_contributors_last_contribution"
-            defaultValue="Last contribution: {date}"
             params={{ date: lastContribution }}
           />
         </span>
@@ -127,10 +125,7 @@ export const ContributorItem: React.FC<React.PropsWithChildren<Props>> = ({
         <StyledItemActions>
           {contributor.invitationPending ? (
             <StyledPendingLabel data-cy="project-contributor-invitation-pending">
-              <T
-                keyName="invite_contributor_pending"
-                defaultValue="Invitation pending"
-              />
+              <T keyName="invite_contributor_pending" />
             </StyledPendingLabel>
           ) : (
             <Button
@@ -139,10 +134,7 @@ export const ContributorItem: React.FC<React.PropsWithChildren<Props>> = ({
               data-cy="project-contributor-invite-button"
               onClick={() => setInviteOpen(true)}
             >
-              <T
-                keyName="invite_contributor_button"
-                defaultValue="Invite as member"
-              />
+              <T keyName="invite_contributor_button" />
             </Button>
           )}
         </StyledItemActions>

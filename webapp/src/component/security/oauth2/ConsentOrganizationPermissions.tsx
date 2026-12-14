@@ -37,27 +37,24 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
 
   const groups: { label?: string; scopes: HierarchyType[] }[] = [
     {
-      label: t('oauth2_consent_organization_group_projects', 'Projects'),
+      label: t('oauth2_consent_organization_group_projects'),
       scopes: [
         {
           value: 'organization-projects.create',
-          label: t('oauth2_consent_organization_scope_create', 'Create'),
+          label: t('oauth2_consent_organization_scope_create'),
         },
       ],
     },
     {
-      label: t('oauth2_consent_organization_group_glossaries', 'Glossaries'),
+      label: t('oauth2_consent_organization_group_glossaries'),
       scopes: [
         {
           value: 'organization-glossaries.manage',
-          label: t('oauth2_consent_organization_scope_manage', 'Manage'),
+          label: t('oauth2_consent_organization_scope_manage'),
         },
         {
           value: 'organization-glossary-terms.manage',
-          label: t(
-            'oauth2_consent_organization_scope_manage_terms',
-            'Manage terms'
-          ),
+          label: t('oauth2_consent_organization_scope_manage_terms'),
         },
       ],
     },
@@ -93,10 +90,7 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
     <Box data-cy="oauth2-consent-organization-permissions">
       <StyledPermissionsHeader>
         <StyledSectionTitle>
-          <T
-            keyName="oauth2_consent_organization_scopes_title"
-            defaultValue="Organization permissions"
-          />
+          <T keyName="oauth2_consent_organization_scopes_title" />
         </StyledSectionTitle>
         {offeredScopes.length > 0 &&
           (editing ? (
@@ -106,7 +100,7 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
               data-cy="oauth2-consent-organization-permissions-deselect-all"
               onClick={() => onSelectedScopesChange([])}
             >
-              {t('oauth2_consent_deselect_all', 'Deselect all')}
+              {t('oauth2_consent_deselect_all')}
             </Link>
           ) : (
             <Link
@@ -115,7 +109,7 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
               data-cy="oauth2-consent-organization-permissions-modify"
               onClick={() => setEditing(true)}
             >
-              {t('oauth2_consent_modify', 'Modify')}
+              {t('oauth2_consent_modify')}
             </Link>
           ))}
       </StyledPermissionsHeader>
@@ -132,7 +126,6 @@ export const ConsentOrganizationPermissions: React.FC<Props> = ({
                   <StyledGroupLabel>
                     <T
                       keyName="oauth2_consent_scope_group_label"
-                      defaultValue="{group}:"
                       params={{ group: group.label }}
                     />
                   </StyledGroupLabel>

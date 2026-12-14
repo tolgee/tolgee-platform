@@ -13,8 +13,7 @@ export const useScopeTranslations = () => {
       'permissions_item_translations_suggestions_manage'
     ),
     'translation-suggestions.own-access': t(
-      'permissions_item_translations_suggestions_own_access',
-      'Delete own'
+      'permissions_item_translations_suggestions_own_access'
     ),
     'translation-comments.add': t('permissions_item_translations_comments_add'),
     'translation-comments.edit': t(
@@ -37,8 +36,7 @@ export const useScopeTranslations = () => {
     'languages.edit': t('permissions_item_languages_edit'),
     'activity.view': t('permissions_item_activity_view'),
     'activity-contributions.view': t(
-      'permissions_item_activity_contributions_view',
-      'View translation activity'
+      'permissions_item_activity_contributions_view'
     ),
     'batch-jobs.view': t('permissions_item_batch_jobs_view'),
     'batch-jobs.cancel': t('permissions_item_batch_jobs_cancel'),
@@ -67,64 +65,43 @@ export const useScopeTranslations = () => {
     'branch.protected-modify': t('permissions_item_branch_protected_modify'),
     'organization-quotas.view': t('permissions_item_organization_quotas_view'),
     'organization-members.view': t(
-      'permissions_item_organization_members_view',
-      'View organization members'
+      'permissions_item_organization_members_view'
     ),
     'organization-members.manage': t(
-      'permissions_item_organization_members_manage',
-      'Manage organization members'
+      'permissions_item_organization_members_manage'
     ),
-    'organization-usage.view': t(
-      'permissions_item_organization_usage_view',
-      'View organization usage'
-    ),
+    'organization-usage.view': t('permissions_item_organization_usage_view'),
     'organization-projects.create': t(
-      'permissions_item_organization_projects_create',
-      'Create projects'
+      'permissions_item_organization_projects_create'
     ),
     'organization-settings.manage': t(
-      'permissions_item_organization_settings_manage',
-      'Manage organization settings'
+      'permissions_item_organization_settings_manage'
     ),
-    'organization.delete': t(
-      'permissions_item_organization_delete',
-      'Delete organization'
-    ),
+    'organization.delete': t('permissions_item_organization_delete'),
     'organization-slack.manage': t(
-      'permissions_item_organization_slack_manage',
-      'Manage Slack integration'
+      'permissions_item_organization_slack_manage'
     ),
-    'organization-ai.manage': t(
-      'permissions_item_organization_ai_manage',
-      'Manage AI settings'
-    ),
+    'organization-ai.manage': t('permissions_item_organization_ai_manage'),
     'organization-glossaries.manage': t(
-      'permissions_item_organization_glossaries_manage',
-      'Manage glossaries'
+      'permissions_item_organization_glossaries_manage'
     ),
     'organization-glossary-terms.manage': t(
-      'permissions_item_organization_glossary_terms_manage',
-      'Manage glossary terms'
+      'permissions_item_organization_glossary_terms_manage'
     ),
     'organization-translation-memory.view': t(
-      'permissions_item_organization_translation_memory_view',
-      'View translation memory'
+      'permissions_item_organization_translation_memory_view'
     ),
     'organization-translation-memory.manage': t(
-      'permissions_item_organization_translation_memory_manage',
-      'Manage translation memory'
+      'permissions_item_organization_translation_memory_manage'
     ),
     'organization-translation-memory-entries.manage': t(
-      'permissions_item_organization_translation_memory_entries_manage',
-      'Manage translation memory entries'
+      'permissions_item_organization_translation_memory_entries_manage'
     ),
     'organization-billing.view': t(
-      'permissions_item_organization_billing_view',
-      'View billing'
+      'permissions_item_organization_billing_view'
     ),
     'organization-billing.manage': t(
-      'permissions_item_organization_billing_manage',
-      'Manage billing'
+      'permissions_item_organization_billing_manage'
     ),
   };
 

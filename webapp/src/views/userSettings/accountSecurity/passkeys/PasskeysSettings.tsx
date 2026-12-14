@@ -43,14 +43,14 @@ export const PasskeysSettings = () => {
       onClick={registration.open}
       data-cy="passkey-add-button"
     >
-      <T keyName="passkey-add-button" defaultValue="Add passkey" />
+      <T keyName="passkey-add-button" />
     </PasskeyButton>
   );
 
   return (
     <Box data-cy="passkeys-settings">
       <Typography variant="h6" mt={4}>
-        <T keyName="account-security-passkeys" defaultValue="Passkeys" />
+        <T keyName="account-security-passkeys" />
       </Typography>
       <Box
         display="flex"
@@ -60,21 +60,13 @@ export const PasskeysSettings = () => {
         mt={2}
       >
         <Typography>
-          <T
-            keyName="account-security-passkeys-description"
-            defaultValue="Sign in with your fingerprint, face or device screen lock instead of your password and 2FA code."
-          />
+          <T keyName="account-security-passkeys-description" />
         </Typography>
         <Box flexShrink={0}>
           {registration.supported ? (
             addButton
           ) : (
-            <Tooltip
-              title={t(
-                'passkey-not-supported-hint',
-                'Your browser does not support passkeys.'
-              )}
-            >
+            <Tooltip title={t('passkey-not-supported-hint')}>
               <span data-cy="passkey-not-supported">{addButton}</span>
             </Tooltip>
           )}

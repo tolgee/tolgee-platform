@@ -18,25 +18,17 @@ export const ConfirmIdentityStep = ({ registration }: Props) => {
   return (
     <Box>
       <Typography variant="body2" mb={2}>
-        <T
-          keyName="passkey-add-confirm-message"
-          defaultValue="A passkey is a new way to sign in to your account, so confirm it's you first."
-        />
+        <T keyName="passkey-add-confirm-message" />
       </Typography>
       <ConfirmIdentityForm
         askPassword
         askOtp={askOtp}
         otpHint={
           <span data-cy="passkey-add-otp-hint">
-            <T
-              keyName="passkey-add-confirm-otp-hint"
-              defaultValue="Enter the code from your authenticator app. Recovery codes are not accepted here."
-            />
+            <T keyName="passkey-add-confirm-otp-hint" />
           </span>
         }
-        submitLabel={
-          <T keyName="passkey-add-confirm-submit" defaultValue="Continue" />
-        }
+        submitLabel={<T keyName="passkey-add-confirm-submit" />}
         saveActionLoadable={registration.confirmLoadable}
         onSubmit={({ password, otp }) => {
           registration

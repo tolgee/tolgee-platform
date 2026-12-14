@@ -27,15 +27,9 @@ export const AddPasskeyDialog = ({ registration }: Props) => {
     >
       <DialogTitle>
         {step === 'create' ? (
-          <T
-            keyName="passkey-add-create-title"
-            defaultValue="Create your passkey"
-          />
+          <T keyName="passkey-add-create-title" />
         ) : (
-          <T
-            keyName="passkey-add-confirm-title"
-            defaultValue="Confirm it's you"
-          />
+          <T keyName="passkey-add-confirm-title" />
         )}
       </DialogTitle>
       <DialogContent>

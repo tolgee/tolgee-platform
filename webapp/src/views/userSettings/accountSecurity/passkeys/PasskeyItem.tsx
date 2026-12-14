@@ -65,7 +65,6 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
       title: (
         <T
           keyName="passkey-delete-title"
-          defaultValue="Delete passkey “<passkeyName>{name}</passkeyName>”?"
           params={{
             name: passkey.name,
             passkeyName: (
@@ -75,11 +74,7 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
         />
       ),
       message: (
-        <T
-          keyName="passkey-delete-message"
-          defaultValue="You will no longer be able to sign in or confirm sensitive actions with “{name}”."
-          params={{ name: passkey.name }}
-        />
+        <T keyName="passkey-delete-message" params={{ name: passkey.name }} />
       ),
       confirmButtonText: <T keyName="global_delete_button" />,
       onConfirm() {
@@ -87,12 +82,7 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
           .mutateAsync({ path: { id: passkey.id } })
           .then(onDeleted)
           .then(() =>
-            messageService.success(
-              <T
-                keyName="passkey-deleted-success"
-                defaultValue="Passkey deleted"
-              />
-            )
+            messageService.success(<T keyName="passkey-deleted-success" />)
           )
           .catch(() => {});
       },
@@ -114,13 +104,13 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
             {passkey.name}
           </Box>
           {onRename && (
-            <Tooltip title={t('passkey-rename-title', 'Rename passkey')}>
+            <Tooltip title={t('passkey-rename-title')}>
               <StyledRenameButton
                 className="passkey-rename"
                 size="small"
                 onClick={onRename}
                 data-cy="passkey-item-rename"
-                aria-label={t('passkey-rename-title', 'Rename passkey')}
+                aria-label={t('passkey-rename-title')}
               >
                 <Edit02 width={16} height={16} />
               </StyledRenameButton>
@@ -135,24 +125,19 @@ export const PasskeyItem = ({ passkey, onRename, onDeleted }: Props) => {
           {lastUsed ? (
             <T
               keyName="passkey-item-added-and-used"
-              defaultValue="Added {added}, last used {lastUsed}"
               params={{ added, lastUsed }}
             />
           ) : (
-            <T
-              keyName="passkey-item-added-never-used"
-              defaultValue="Added {added}, not used yet"
-              params={{ added }}
-            />
+            <T keyName="passkey-item-added-never-used" params={{ added }} />
           )}
         </Typography>
       </Box>
-      <Tooltip title={t('passkey-delete-tooltip', 'Delete passkey')}>
+      <Tooltip title={t('passkey-delete-tooltip')}>
         <IconButton
           size="small"
           onClick={handleDelete}
           data-cy="passkey-item-delete"
-          aria-label={t('passkey-delete-tooltip', 'Delete passkey')}
+          aria-label={t('passkey-delete-tooltip')}
         >
           <Trash01 width={20} height={20} />
         </IconButton>

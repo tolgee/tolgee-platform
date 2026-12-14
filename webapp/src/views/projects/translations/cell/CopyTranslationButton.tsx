@@ -39,11 +39,7 @@ export const CopyTranslationButton = ({
       data-cy-copied={copied}
       data-cy-variant={variant}
       className={className}
-      tooltip={
-        copied
-          ? t('copied_to_clipboard', 'Copied!')
-          : t('translations_cell_copy', 'Copy to clipboard')
-      }
+      tooltip={copied ? t('copied_to_clipboard') : t('translations_cell_copy')}
     >
       {copied ? <Check /> : <Copy06 />}
     </ControlsButton>

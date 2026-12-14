@@ -195,10 +195,7 @@ const DashboardProjectListItem = ({ variant = 'default', ...p }: Props) => {
   const hasStaleQaChecks = p.stats.qaChecksStaleCount > 0;
   const showQaBadge =
     isEnabled('QA_CHECKS') && (hasQaIssues || hasStaleQaChecks);
-  const communityLabel = t(
-    'project_list_community_badge_tooltip',
-    'Community project'
-  );
+  const communityLabel = t('project_list_community_badge_tooltip');
 
   const projectUrl = (
     isPublicVariant ? LINKS.PROJECT_COMMUNITY : LINKS.PROJECT_DASHBOARD

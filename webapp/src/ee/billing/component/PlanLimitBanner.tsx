@@ -25,15 +25,9 @@ export function usePlanLimitBanner() {
       content={
         <span data-cy="plan-limit-banner">
           {isOwner ? (
-            <T
-              keyName="plan_limit_banner_reached"
-              defaultValue="You've reached the limits of your plan"
-            />
+            <T keyName="plan_limit_banner_reached" />
           ) : (
-            <T
-              keyName="plan_limit_banner_reached_member"
-              defaultValue="Your organization has reached the limits of its plan. Contact an organization owner to upgrade."
-            />
+            <T keyName="plan_limit_banner_reached_member" />
           )}
         </span>
       }

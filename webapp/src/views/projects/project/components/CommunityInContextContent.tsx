@@ -25,12 +25,7 @@ export const CommunityInContextContent = ({ value, onChange }: Props) => {
     <Box display="grid" gap={1} data-cy="community-in-context-content">
       <Alert severity="info" icon={false} data-cy="community-in-context-info">
         <Box display="grid" gap={0.5}>
-          <span>
-            {t(
-              'community_in_context_info',
-              'Contributors hold the Alt (Option) key and click a text in your app to suggest a translation. Needs the Tolgee SDK.'
-            )}
-          </span>
+          <span>{t('community_in_context_info')}</span>
           <LinkExternal
             href={IN_CONTEXT_DOCS_URL}
             underline="hover"
@@ -38,7 +33,7 @@ export const CommunityInContextContent = ({ value, onChange }: Props) => {
             sx={{ justifySelf: 'start' }}
             data-cy="community-in-context-docs"
           >
-            {t('community_settings_in_context_docs', 'Setup guide')}
+            {t('community_settings_in_context_docs')}
           </LinkExternal>
         </Box>
       </Alert>
@@ -51,13 +46,10 @@ export const CommunityInContextContent = ({ value, onChange }: Props) => {
         >
           <Box display="grid">
             <Typography variant="body2">
-              {t('community_in_context_show_banner', 'Show on public page')}
+              {t('community_in_context_show_banner')}
             </Typography>
             <Typography variant="caption" color="text.secondary" fontSize={13}>
-              {t(
-                'community_in_context_show_banner_hint',
-                'Turn it on once your app uses the Tolgee SDK.'
-              )}
+              {t('community_in_context_show_banner_hint')}
             </Typography>
           </Box>
           <Switch
@@ -71,26 +63,16 @@ export const CommunityInContextContent = ({ value, onChange }: Props) => {
       </Box>
       {value.communityInContext && (
         <Box mt={1}>
-          <FieldLabel>
-            {t('community_in_context_app_url', 'Link to your app (optional)')}
-          </FieldLabel>
+          <FieldLabel>{t('community_in_context_app_url')}</FieldLabel>
           <TextField
             value={value.communityAppUrl ?? ''}
             onChange={(e) =>
               onChange({ ...value, communityAppUrl: e.target.value })
             }
-            placeholder={t(
-              'community_in_context_app_url_placeholder',
-              'https://your-app.com'
-            )}
+            placeholder={t('community_in_context_app_url_placeholder')}
             error={invalidUrl}
             helperText={
-              invalidUrl
-                ? t(
-                    'community_in_context_app_url_invalid',
-                    'Enter a valid web address (http or https)'
-                  )
-                : undefined
+              invalidUrl ? t('community_in_context_app_url_invalid') : undefined
             }
             fullWidth
             minHeight={false}

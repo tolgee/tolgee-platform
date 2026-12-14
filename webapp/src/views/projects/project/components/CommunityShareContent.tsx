@@ -30,16 +30,14 @@ export const CommunityShareContent = ({ projectId }: Props) => {
   return (
     <Box display="grid" gap={3}>
       <Box>
-        <FieldLabel>
-          {t('community_share_link_label', 'Project page link')}
-        </FieldLabel>
+        <FieldLabel>{t('community_share_link_label')}</FieldLabel>
         <ClipboardCopyInput
           value={pageUrl}
           inputProps={{ 'data-cy': 'community-share-link' }}
         />
       </Box>
       <Box>
-        <FieldLabel>{t('community_share_badge_label', 'Badge')}</FieldLabel>
+        <FieldLabel>{t('community_share_badge_label')}</FieldLabel>
         <Box
           p={2}
           mb={1}
@@ -57,12 +55,12 @@ export const CommunityShareContent = ({ projectId }: Props) => {
         >
           <Tab
             value="markdown"
-            label={t('community_share_markdown', 'Markdown')}
+            label={t('community_share_markdown')}
             data-cy="community-share-tab-markdown"
           />
           <Tab
             value="html"
-            label={t('community_share_html', 'HTML')}
+            label={t('community_share_html')}
             data-cy="community-share-tab-html"
           />
         </Tabs>

@@ -217,17 +217,9 @@ const AutoTranslatedByLabel = ({ source }: { source: AutoTranslatedBy }) => {
   const { t } = useTranslate();
   switch (source) {
     case 'TRANSLATION_MEMORY':
-      return (
-        <>
-          {t('translation_state_auto_translated_by_tm', 'Translation memory')}
-        </>
-      );
+      return <>{t('translation_state_auto_translated_by_tm')}</>;
     case 'MACHINE_TRANSLATION':
-      return (
-        <>
-          {t('translation_state_auto_translated_by_mt', 'Machine translation')}
-        </>
-      );
+      return <>{t('translation_state_auto_translated_by_mt')}</>;
     default:
       return exhaustiveMatchingGuard(source);
   }
@@ -242,7 +234,6 @@ const TranslatedState = (props: {
     return (
       <T
         keyName="translation_filters_auto_translated_by"
-        defaultValue="{state}: {source}"
         params={{
           state: translateState(props.state),
           source: <AutoTranslatedByLabel source={props.autoTranslatedBy} />,

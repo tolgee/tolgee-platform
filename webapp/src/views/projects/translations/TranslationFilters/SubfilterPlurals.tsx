@@ -25,7 +25,7 @@ export const SubfilterPlurals = ({ value, actions }: Props) => {
     <>
       <SubmenuItem
         ref={anchorEl as any}
-        label={t('translations_filters_heading_plurals', 'Plurals')}
+        label={t('translations_filters_heading_plurals')}
         onClick={() => setOpen(true)}
         selected={Boolean(getPluralFiltersLength(value))}
         open={open}
@@ -50,16 +50,13 @@ export const SubfilterPlurals = ({ value, actions }: Props) => {
           <Box display="grid">
             <FilterItem
               data-cy-filter="filterIsPlural"
-              label={t('translations_filter_plural_keys', 'Plural keys')}
+              label={t('translations_filter_plural_keys')}
               selected={Boolean(value.filterIsPlural)}
               onClick={() => toggle('filterIsPlural')}
             />
             <FilterItem
               data-cy-filter="filterIsNotPlural"
-              label={t(
-                'translations_filter_non_plural_keys',
-                'Non-plural keys'
-              )}
+              label={t('translations_filter_non_plural_keys')}
               selected={Boolean(value.filterIsNotPlural)}
               onClick={() => toggle('filterIsNotPlural')}
             />
@@ -79,17 +76,10 @@ export function getPluralFiltersLength(value: FiltersInternal) {
 
 export function getPluralFiltersName(value: FiltersInternal) {
   if (value.filterIsPlural) {
-    return (
-      <T keyName="translations_filter_plural_keys" defaultValue="Plural keys" />
-    );
+    return <T keyName="translations_filter_plural_keys" />;
   }
 
   if (value.filterIsNotPlural) {
-    return (
-      <T
-        keyName="translations_filter_non_plural_keys"
-        defaultValue="Non-plural keys"
-      />
-    );
+    return <T keyName="translations_filter_non_plural_keys" />;
   }
 }

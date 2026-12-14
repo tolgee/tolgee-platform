@@ -75,15 +75,9 @@ export const SensitiveOperationAuthDialog = () => {
             }}
             fallbackLabel={
               mfaEnabled ? (
-                <T
-                  keyName="sensitive-dialog-use-2fa-code-instead"
-                  defaultValue="Use a 2FA code instead"
-                />
+                <T keyName="sensitive-dialog-use-2fa-code-instead" />
               ) : (
-                <T
-                  keyName="sensitive-dialog-use-password-instead"
-                  defaultValue="Use your password instead"
-                />
+                <T keyName="sensitive-dialog-use-password-instead" />
               )
             }
             onUseFallback={showCodeForm}

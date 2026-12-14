@@ -90,14 +90,10 @@ export const TranslationMemoryEntryRow: React.VFC<Props> = ({
   const selectable = row.editable && groupId !== undefined;
 
   const rowEditDisabledReason: React.ReactNode = !canManage ? (
-    <T
-      keyName="tm_entry_edit_disabled_no_permission"
-      defaultValue="Only organization maintainers can edit translation memory entries."
-    />
+    <T keyName="tm_entry_edit_disabled_no_permission" />
   ) : mirroredFromProject ? (
     <T
       keyName="tm_entry_edit_disabled_virtual"
-      defaultValue="This translation comes from project <projectLink>{projectName}</projectLink>. Edit it there."
       params={{
         projectName: row.projectName!,
         projectLink: (
@@ -140,14 +136,7 @@ export const TranslationMemoryEntryRow: React.VFC<Props> = ({
         }
         return (
           <StyledSelectionCell $layout={layout}>
-            <Tooltip
-              title={
-                <T
-                  keyName="tm_entry_select_disabled_virtual"
-                  defaultValue="Synced entries from a project can't be selected."
-                />
-              }
-            >
+            <Tooltip title={<T keyName="tm_entry_select_disabled_virtual" />}>
               <span>
                 <Checkbox
                   size="small"

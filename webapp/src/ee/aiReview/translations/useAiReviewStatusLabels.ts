@@ -14,24 +14,18 @@ export const useAiReviewStatusLabels = () => {
   function statusLabel(status: AiReviewStatus) {
     switch (status) {
       case 'APPROVED':
-        return t('ai_review_popover_status_approved', 'Reviewed by AI');
+        return t('ai_review_popover_status_approved');
       case 'BELOW_THRESHOLD':
-        return t('ai_review_popover_status_below', 'Below threshold');
+        return t('ai_review_popover_status_below');
       case 'SCORE_ONLY_PASS':
       case 'SCORE_ONLY_FAIL':
-        return t(
-          'ai_review_popover_status_score_only',
-          'Scored by AI (score only)'
-        );
+        return t('ai_review_popover_status_score_only');
       case 'FAILED':
-        return t('ai_review_popover_status_failed', 'Review failed');
+        return t('ai_review_popover_status_failed');
       case 'OVERRIDDEN':
-        return t(
-          'ai_review_popover_status_overridden',
-          'Overridden by a human'
-        );
+        return t('ai_review_popover_status_overridden');
       case 'PENDING':
-        return t('ai_review_popover_status_pending', 'Waiting for AI review');
+        return t('ai_review_popover_status_pending');
       default:
         return status;
     }
@@ -40,27 +34,15 @@ export const useAiReviewStatusLabels = () => {
   function failureReasonLabel(reason: FailureReason) {
     switch (reason) {
       case 'NO_PROVIDER':
-        return t(
-          'ai_review_failure_no_provider',
-          'No AI provider is configured'
-        );
+        return t('ai_review_failure_no_provider');
       case 'PROVIDER_ERROR':
-        return t(
-          'ai_review_failure_provider_error',
-          'The AI provider returned an error'
-        );
+        return t('ai_review_failure_provider_error');
       case 'OUT_OF_CREDITS':
-        return t('ai_review_failure_out_of_credits', 'Out of AI credits');
+        return t('ai_review_failure_out_of_credits');
       case 'TEMPLATE_ERROR':
-        return t(
-          'ai_review_failure_template_error',
-          'The prompt template failed'
-        );
+        return t('ai_review_failure_template_error');
       case 'PARSE_ERROR':
-        return t(
-          'ai_review_failure_parse_error',
-          'The AI response could not be read'
-        );
+        return t('ai_review_failure_parse_error');
       default:
         return reason;
     }

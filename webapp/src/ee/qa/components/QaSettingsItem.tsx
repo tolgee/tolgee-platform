@@ -97,11 +97,9 @@ export const QaSettingsItem = (props: Props) => {
         >
           {showDefault && globalDefault && (
             <MenuItem value={SENTINEL_DEFAULT}>
-              {t(
-                'project_settings_qa_severity_default_with_value',
-                'Default ({value})',
-                { value: severityLabel(globalDefault) }
-              )}
+              {t('project_settings_qa_severity_default_with_value', {
+                value: severityLabel(globalDefault),
+              })}
             </MenuItem>
           )}
           <MenuItem value="WARNING">{severityLabel('WARNING')}</MenuItem>

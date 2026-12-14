@@ -133,19 +133,11 @@ export const TranslationMemoryCreateEntryDialog: React.VFC<Props> = ({
           },
         },
       });
-      messageService.success(
-        <T
-          keyName="translation_memory_entry_created"
-          defaultValue="Entry created"
-        />
-      );
+      messageService.success(<T keyName="translation_memory_entry_created" />);
       onFinished(translations.map((tr) => tr.targetLanguageTag));
     } catch {
       messageService.error(
-        <T
-          keyName="translation_memory_create_entry_error"
-          defaultValue="Failed to create entries"
-        />
+        <T keyName="translation_memory_create_entry_error" />
       );
     } finally {
       setSaving(false);
@@ -165,10 +157,7 @@ export const TranslationMemoryCreateEntryDialog: React.VFC<Props> = ({
       fullWidth
     >
       <StyledDialogTitle>
-        <T
-          keyName="translation_memory_create_entry_title"
-          defaultValue="New entry"
-        />
+        <T keyName="translation_memory_create_entry_title" />
         <Select
           multiple
           size="small"
@@ -182,16 +171,11 @@ export const TranslationMemoryCreateEntryDialog: React.VFC<Props> = ({
           sx={{ minWidth: 180, fontSize: 14 }}
           renderValue={(selected) => {
             if (selected.length === 0) {
-              return t(
-                'translation_memory_entry_languages_none',
-                'No languages'
-              );
+              return t('translation_memory_entry_languages_none');
             }
-            return t(
-              'translation_memory_entry_languages_count',
-              '{count, plural, one {# language} other {# languages}}',
-              { count: selected.length }
-            );
+            return t('translation_memory_entry_languages_count', {
+              count: selected.length,
+            });
           }}
         >
           {allLanguageTags.map((tag) => {
