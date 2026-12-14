@@ -1,3 +1,10 @@
+## [3.260.1](https://github.com/tolgee/tolgee-platform/compare/v3.260.0...v3.260.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* translation cell jumps on first hover ([#4196](https://github.com/tolgee/tolgee-platform/issues/4196)) ([9968943](https://github.com/tolgee/tolgee-platform/commit/99689436e0179de4ea0446a4ce56611c730bb04d))
+
 # [3.260.0](https://github.com/tolgee/tolgee-platform/compare/v3.259.0...v3.260.0) (2026-12-13)
 
 
