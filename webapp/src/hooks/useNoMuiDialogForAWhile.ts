@@ -4,6 +4,9 @@ const MUI_DIALOG_SELECTOR = '.MuiDialog-root';
 const NEXT_DIALOG_GRACE_MS = 300;
 
 // Sees only dialogs built on MUI's Dialog: it relies on its class name and on its portal in the body.
+export const isMuiDialogOpen = () =>
+  Boolean(document.querySelector(MUI_DIALOG_SELECTOR));
+
 export const useNoMuiDialogForAWhile = ({ enabled }: { enabled: boolean }) => {
   const [noDialogForAWhile, setNoDialogForAWhile] = useState(false);
 
@@ -13,7 +16,7 @@ export const useNoMuiDialogForAWhile = ({ enabled }: { enabled: boolean }) => {
 
     const check = () => {
       clearTimeout(graceTimer);
-      if (document.querySelector(MUI_DIALOG_SELECTOR)) {
+      if (isMuiDialogOpen()) {
         setNoDialogForAWhile(false);
         return;
       }
