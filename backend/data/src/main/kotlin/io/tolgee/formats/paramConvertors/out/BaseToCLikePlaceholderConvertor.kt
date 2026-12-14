@@ -8,7 +8,7 @@ class BaseToCLikePlaceholderConvertor(
   private val defaultSpecifier: String = "s",
   private val numberSpecifier: String = "d",
   numberAllArgs: Boolean = false,
-  private val simpleNamedArgumentSpecifier: String = "",
+  private val simpleNamedArgumentSpecifier: String = defaultSpecifier,
   private val argNameStringProvider: (BaseToCLikePlaceholderConvertor.(MessagePatternUtil.ArgNode) -> String)? = null,
 ) {
   private var argIndex = -1
