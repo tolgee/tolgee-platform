@@ -289,11 +289,11 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Why:** A notification means "what happened while you were away". Once you have seen it or worked in the app, old items should not stay in the number. You can't see the bell from the CLI, and a background tab is not a person at work. Once a minute keeps the write load small.
 - **Example:** Anna works until 12:00 and comes back at 13:00. Her "8 strings to check" ends. A change at 13:05 starts a new notification at 1. Marek uses only the CLI: his notification keeps growing, and an administrator who opens his account to help him does not end it.
 
-### 42. Only the newest ended notification of each kind stays in the bell
+### 42. Ended notifications stay in the bell
 
-- **Decision:** When work notifications end, ended notifications of the same person, project and kind that started earlier are deleted. The bell keeps at most the open one and the last ended one per project and kind. Clicking an older ended row again deletes nothing newer.
-- **Why:** Every session starts new work notifications, so the bell would fill with hundreds of rows in a few weeks. Older rows add nothing: their links open the current work, like the newer ones. The last ended row stays, because it can hold work the person never clicked.
-- **Example:** Anna comes back from lunch. Her "8 strings to check" ends but stays in the bell. One more translation starts "1 string to check". When she clicks it, the "8" row is deleted, and the "1" row stays as the last ended one.
+- **Decision:** A click or coming back after time away ends a work notification, but the row stays in the bell as read history. Only the daily cleanup deletes it (decision 24). New work starts a new row.
+- **Why:** People open a notification and get interrupted, or only look at what is new. They must be able to find the row again later.
+- **Example:** Anna clicks "150 new keys", gets a call and works on something else. In the afternoon she opens the bell, finds the same row below the newer ones, and clicks it again.
 
 ### 43. A growing notification moves to the top and becomes unread
 

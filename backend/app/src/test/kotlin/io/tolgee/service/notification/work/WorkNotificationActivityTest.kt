@@ -95,7 +95,7 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
 
   @Test
   fun `item after closing starts a new notification at 1 also when the closed one counted it`() {
-    jdbcTemplate.update("delete from notification where id = ?", toCheck.id)
+    jdbcTemplate.update("delete from notification where id in (?, ?)", toCheck.id, olderToCheck.id)
     changedByTom()
     count()
     val first = openToCheckIds().single()
@@ -147,46 +147,22 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `closing keeps only the newest ended notification of its kind`() {
+  fun `closing keeps the older ended notifications`() {
     performAuthPut("/v2/notifications/${toCheck.id}/close", null).andIsOk
 
     exists(toCheck).assert.isTrue()
-    exists(olderToCheck).assert.isFalse()
-    exists(olderNewKeys).assert.isTrue()
+    exists(olderToCheck).assert.isTrue()
   }
 
   @Test
-  fun `closing an older ended notification again keeps the newer ended one`() {
-    jdbcTemplate.update(
-      "update notification set ended_at = ? where id = ?",
-      Timestamp(currentDateProvider.date.time),
-      toCheck.id,
-    )
-
-    performAuthPut("/v2/notifications/${olderToCheck.id}/close", null).andIsOk
-
-    exists(toCheck).assert.isTrue()
-  }
-
-  @Test
-  fun `coming back after time away keeps only the newest ended notification of each kind`() {
+  fun `coming back after time away keeps the older ended notifications`() {
     setLastActivity(Duration.ofMinutes(31))
 
     performAuthPost("/v2/notifications/activity-ping", null).andIsOk
 
     exists(toCheck).assert.isTrue()
-    exists(newKeys).assert.isTrue()
-    exists(olderToCheck).assert.isFalse()
-    exists(olderNewKeys).assert.isFalse()
-  }
-
-  @Test
-  fun `staying active keeps the older ended notifications`() {
-    setLastActivity(Duration.ofMinutes(5))
-
-    performAuthPost("/v2/notifications/activity-ping", null).andIsOk
-
     exists(olderToCheck).assert.isTrue()
+    exists(olderNewKeys).assert.isTrue()
   }
 
   private fun addEndedEvaNotification(notificationType: NotificationType) =

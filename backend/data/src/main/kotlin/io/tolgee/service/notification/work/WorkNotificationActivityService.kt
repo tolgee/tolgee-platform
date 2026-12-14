@@ -69,7 +69,6 @@ class WorkNotificationActivityService(
         userId,
       ) > 0
     if (!closed) return false
-    keepOnlyNewestEnded("closed.id = ?", notificationId)
     publishWorkChanged(userId)
     return true
   }
@@ -86,30 +85,10 @@ class WorkNotificationActivityService(
         userId,
       )
     if (closed == 0) return
-    keepOnlyNewestEnded(
-      "closed.user_id = ? and closed.ended_at = ? and closed.type in ${NotificationType.WORK_TYPES_SQL}",
-      userId,
-      Timestamp(now.time),
-    )
     publishWorkChanged(userId)
   }
 
   private fun publishWorkChanged(userId: Long) {
     applicationEventPublisher.publishEvent(OnNotificationsChangedForUser(userId, workNotificationsChanged = true))
-  }
-
-  private fun keepOnlyNewestEnded(
-    closedFilter: String,
-    vararg args: Any,
-  ) {
-    jdbcTemplate.update(
-      """
-      delete from notification older using notification closed
-      where $closedFilter
-        and older.user_id = closed.user_id and older.project_id = closed.project_id and older.type = closed.type
-        and older.ended_at is not null and older.started_at < closed.started_at
-      """,
-      *args,
-    )
   }
 }
