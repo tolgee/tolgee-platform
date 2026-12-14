@@ -142,12 +142,12 @@ class GitPushService(
     plan: GitPushPlan,
     replacesEdits: Boolean?,
   ) {
-    var alert: NotificationType? = null
+    var alert: GitAlert? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val wasPaused = mapping.changedInGit
       val isPaused = plan.files.isNotEmpty() && (replacesEdits ?: (wasPaused || mapping.pendingSince == null))
-      if (isPaused && !wasPaused) alert = NotificationType.GIT_UPDATES_PAUSED
+      if (isPaused && !wasPaused) alert = GitAlert(mapping, NotificationType.GIT_UPDATES_PAUSED)
       mapping.changedInGit = false
       mapping.clearFailure()
       if (plan.files.isEmpty()) mapping.syncedCommitSha = plan.targetTip
@@ -156,20 +156,20 @@ class GitPushService(
       if (!isPaused && waits) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
     }
-    alert?.let { alertService.alert(job.request.projectId, it) }
+    alert?.let { alertService.alert(it) }
   }
 
   private fun storeLookFailure(
     job: PushJob,
     failure: GitProviderException,
   ) {
-    var alert: NotificationType? = null
+    var alert: GitAlert? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       alert = storeFailure(mapping, Outcome.Failed(failure.messageCode, failure.detail, null), currentDateProvider.date)
       branchMappingRepository.save(mapping)
     }
-    alert?.let { alertService.alert(job.request.projectId, it) }
+    alert?.let { alertService.alert(it) }
   }
 
   private fun holdForGitEdits(mapping: GitBranchMapping) {
@@ -588,7 +588,7 @@ class GitPushService(
     outcome: Outcome,
   ) {
     var paused: GitPullRequestTracker.PausedPullRequest? = null
-    var alert: NotificationType? = null
+    var alert: GitAlert? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val now = currentDateProvider.date
@@ -634,7 +634,7 @@ class GitPushService(
         }
 
         Outcome.ChangedInGit -> {
-          if (!mapping.changedInGit) alert = NotificationType.GIT_UPDATES_PAUSED
+          if (!mapping.changedInGit) alert = GitAlert(mapping, NotificationType.GIT_UPDATES_PAUSED)
           holdForGitEdits(mapping)
           mapping.clearFailure()
         }
@@ -654,7 +654,7 @@ class GitPushService(
       branchMappingRepository.save(mapping)
     }
     paused?.let { tracker.announcePause(it) }
-    alert?.let { alertService.alert(job.request.projectId, it) }
+    alert?.let { alertService.alert(it) }
   }
 
   private fun storeSuccess(
@@ -724,7 +724,7 @@ class GitPushService(
     mapping: GitBranchMapping,
     failure: Outcome.Failed,
     now: Date,
-  ): NotificationType? {
+  ): GitAlert? {
     mapping.lastError = failure.message
     mapping.lastErrorDetail = failure.detail
     mapping.lastFailedAt = now
@@ -736,7 +736,7 @@ class GitPushService(
     }
     if (mapping.failureAlerted || !GitAlertService.isWorthAnAlert(mapping)) return null
     mapping.failureAlerted = true
-    return NotificationType.GIT_PUSH_FAILING
+    return GitAlert(mapping, NotificationType.GIT_PUSH_FAILING)
   }
 
   private fun retryFor(
