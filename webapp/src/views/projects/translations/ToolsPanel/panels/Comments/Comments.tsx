@@ -66,12 +66,10 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
     comments,
     handleAddComment,
     handleDelete,
-    handleKeyDown,
     changeState,
     isAddingComment,
     inputValue,
     setInputValue,
-    addMention,
     fetchMore,
     isLoading,
   } = useComments({
@@ -149,8 +147,6 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
         <CommentInput
           value={inputValue}
           onChange={setInputValue}
-          onMention={addMention}
-          onKeyDown={handleKeyDown}
           onSubmit={handleAddComment}
           submitDisabled={isAddingComment}
           autoFocus={openedForComments}

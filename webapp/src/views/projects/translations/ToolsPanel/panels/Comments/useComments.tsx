@@ -11,10 +11,6 @@ import {
 
 import { messageService } from 'tg.service/MessageService';
 import { useTranslationsActions } from 'tg.views/projects/translations/context/TranslationsContext';
-import {
-  Mention,
-  toMentionTokens,
-} from 'tg.views/projects/translations/ToolsPanel/panels/Comments/mentions';
 
 type TranslationCommentModel = components['schemas']['TranslationCommentModel'];
 type PagedModelTranslationCommentModel =
@@ -35,9 +31,6 @@ export const useComments = ({ keyId, translation, language }: Props) => {
   const { updateTranslation } = useTranslationsActions();
 
   const [inputValue, setInputValue] = useState('');
-  const [mentions, setMentions] = useState<Mention[]>([]);
-  const addMention = (mention: Mention) =>
-    setMentions((current) => [...current, mention]);
 
   const translationId = translation?.id as number;
 
@@ -118,17 +111,6 @@ export const useComments = ({ keyId, translation, language }: Props) => {
       });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      if (e.key === 'Enter') {
-        handleAddComment();
-        e.preventDefault();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-      }
-    }
-  };
-
   const handleAddComment = () => {
     if (addComment.isLoading) {
       return;
@@ -145,7 +127,7 @@ export const useComments = ({ keyId, translation, language }: Props) => {
             'application/json': {
               keyId,
               languageId: language.id,
-              text: toMentionTokens(inputValue, mentions),
+              text: inputValue,
               state: 'NEEDS_RESOLUTION',
             },
           },
@@ -153,7 +135,6 @@ export const useComments = ({ keyId, translation, language }: Props) => {
         {
           onSuccess() {
             setInputValue('');
-            setMentions([]);
             // keep just first page and refetch it
             queryClient.setQueriesData(
               '/v2/projects/{projectId}/translations/{translationId}/comments',
@@ -250,10 +231,8 @@ export const useComments = ({ keyId, translation, language }: Props) => {
   return {
     inputValue,
     setInputValue,
-    addMention,
     comments,
     fetchMore,
-    handleKeyDown,
     handleAddComment,
     handleDelete,
     changeState,

@@ -1,32 +1,56 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
+  Box,
   IconButton,
   MenuItem,
   MenuList,
   Paper,
   Popper,
   styled,
-  TextField,
 } from '@mui/material';
 import { Send03 } from '@untitled-ui/icons-react';
 import { useDebounce } from 'use-debounce';
+import { EditorState } from '@codemirror/state';
+import { EditorView, KeyBinding } from '@codemirror/view';
 
 import { useProject } from 'tg.hooks/useProject';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { useUserName } from 'tg.component/common/UserName';
-import { Mention } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/mentions';
+import { Editor } from 'tg.component/editor/Editor';
+import {
+  insertMention,
+  mentions,
+} from 'tg.views/projects/translations/ToolsPanel/panels/Comments/mentions';
 
-const MENTION_QUERY = /(?:^|\s)@([^\s@]*)$/;
+const MENTION_QUERY = /(?:^|\s)@([^\s@[]*)$/;
 
-const StyledTextField = styled(TextField)`
-  flex-grow: 1;
+const queryAt = (state: EditorState) => {
+  const { head, empty } = state.selection.main;
+  if (!empty) {
+    return undefined;
+  }
+  const line = state.doc.lineAt(head);
+  return MENTION_QUERY.exec(line.text.slice(0, head - line.from))?.[1];
+};
+
+const StyledContainer = styled('div')`
+  display: flex;
+  align-items: end;
   margin: 8px;
+  padding: 8px 4px 8px 12px;
+  border-radius: 8px;
+  border: 1px solid ${({ theme }) => theme.palette.divider1};
   opacity: 0.5;
+  cursor: text;
   &:focus-within {
     opacity: 1;
+    border-color: ${({ theme }) => theme.palette.primary.main};
   }
   &:focus-within .icon-button {
+    color: ${({ theme }) => theme.palette.primary.main};
+  }
+  & .cm-mention {
     color: ${({ theme }) => theme.palette.primary.main};
   }
 `;
@@ -34,8 +58,6 @@ const StyledTextField = styled(TextField)`
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  onMention: (mention: Mention) => void;
-  onKeyDown: (e: React.KeyboardEvent) => void;
   onSubmit: () => void;
   submitDisabled: boolean;
   autoFocus?: boolean;
@@ -44,8 +66,6 @@ type Props = {
 export const CommentInput = ({
   value,
   onChange,
-  onMention,
-  onKeyDown,
   onSubmit,
   submitDisabled,
   autoFocus,
@@ -53,19 +73,30 @@ export const CommentInput = ({
   const project = useProject();
   const getUserName = useUserName();
   const anchorRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const [caret, setCaret] = useState(0);
+  const editorRef = useRef<EditorView | null>(null);
+  const [query, setQuery] = useState<string>();
   const [highlighted, setHighlighted] = useState(0);
   const listId = useId();
   const [dismissed, setDismissed] = useState(false);
+  const [extensions] = useState(() => [
+    mentions,
+    EditorView.updateListener.of((update) => {
+      if (update.docChanged) {
+        setHighlighted(0);
+        setDismissed(false);
+      }
+      if (update.docChanged || update.selectionSet) {
+        setQuery(queryAt(update.state));
+      }
+    }),
+  ]);
 
   useEffect(() => {
     if (autoFocus) {
-      inputRef.current?.focus();
+      editorRef.current?.focus();
     }
   }, [autoFocus]);
 
-  const query = MENTION_QUERY.exec(value.slice(0, caret))?.[1];
   const searching = query !== undefined && !dismissed;
   const [search] = useDebounce(query, 200);
 
@@ -81,109 +112,109 @@ export const CommentInput = ({
     (search !== query ||
       usersLoadable.isPreviousData ||
       usersLoadable.isFetching);
-  const users =
-    searching && !pending ? usersLoadable.data?._embedded?.users ?? [] : [];
+  const users = searching ? usersLoadable.data?._embedded?.users ?? [] : [];
   const open = users.length > 0;
+  const index = Math.min(highlighted, users.length - 1);
+
+  useEffect(() => {
+    const content = editorRef.current?.contentDOM;
+    content?.setAttribute('aria-autocomplete', 'list');
+    content?.setAttribute('aria-expanded', String(open));
+    const attributes = {
+      'aria-controls': open ? listId : undefined,
+      'aria-activedescendant': open ? `${listId}-${index}` : undefined,
+    };
+    Object.entries(attributes).forEach(([name, value]) =>
+      value === undefined
+        ? content?.removeAttribute(name)
+        : content?.setAttribute(name, value)
+    );
+  }, [open, index, listId]);
 
   const select = (user: (typeof users)[number]) => {
-    const name = getUserName(user) ?? '';
-    const start = caret - (query ?? '').length - 1;
-    const inserted = `@${name} `;
-    const newCaret = start + inserted.length;
-    onChange(value.slice(0, start) + inserted + value.slice(caret));
-    onMention({ id: user.id, name });
-    setCaret(newCaret);
-    requestAnimationFrame(() =>
-      inputRef.current?.setSelectionRange(newCaret, newCaret)
-    );
+    const view = editorRef.current!;
+    const head = view.state.selection.main.head;
+    insertMention(view, head - (query ?? '').length - 1, head, {
+      id: user.id,
+      name: getUserName(user) ?? '',
+    });
+    view.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) {
-      return;
-    }
-    if (
-      e.key === 'Enter' &&
-      (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)
-    ) {
-      onKeyDown(e);
-      return;
-    }
-    if (pending && e.key === 'Enter') {
-      e.preventDefault();
-      return;
-    }
-    if (!open) {
-      onKeyDown(e);
-      return;
-    }
-    const index = Math.min(highlighted, users.length - 1);
-    switch (e.key) {
-      case 'ArrowDown':
-        setHighlighted((index + 1) % users.length);
-        break;
-      case 'ArrowUp':
-        setHighlighted((index - 1 + users.length) % users.length);
-        break;
-      case 'Enter':
-      case 'Tab':
-        select(users[index]);
-        break;
-      case 'Escape':
+  const shortcuts: KeyBinding[] = [
+    {
+      key: 'Enter',
+      run: () => {
+        if (pending) {
+          return true;
+        }
+        if (open) {
+          select(users[index]);
+        } else {
+          onSubmit();
+        }
+        return true;
+      },
+    },
+    {
+      key: 'Tab',
+      run: () => {
+        if (open && !pending) {
+          select(users[index]);
+        }
+        return open || pending;
+      },
+    },
+    {
+      key: 'ArrowDown',
+      run: () => {
+        open && setHighlighted((index + 1) % users.length);
+        return open;
+      },
+    },
+    {
+      key: 'ArrowUp',
+      run: () => {
+        open && setHighlighted((index - 1 + users.length) % users.length);
+        return open;
+      },
+    },
+    {
+      key: 'Escape',
+      run: () => {
         setDismissed(true);
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-  };
-
-  const updateCaret = () => setCaret(inputRef.current?.selectionStart ?? 0);
+        return true;
+      },
+    },
+  ];
 
   return (
     <>
-      <StyledTextField
+      <StyledContainer
         ref={anchorRef}
-        inputRef={inputRef}
-        multiline
-        variant="outlined"
-        size="small"
-        value={value}
-        onChange={(e) => {
-          onChange(e.currentTarget.value);
-          setCaret(e.currentTarget.selectionStart ?? 0);
-          setHighlighted(0);
-          setDismissed(false);
-        }}
-        onSelect={updateCaret}
-        onKeyDown={handleKeyDown}
-        data-cy="translations-comments-input"
-        inputProps={{
-          'aria-autocomplete': 'list',
-          'aria-expanded': open,
-          'aria-controls': open ? listId : undefined,
-          'aria-activedescendant': open
-            ? `${listId}-${Math.min(highlighted, users.length - 1)}`
-            : undefined,
-        }}
-        InputProps={{
-          sx: {
-            padding: '8px 4px 8px 12px',
-            borderRadius: '8px',
-          },
-          endAdornment: (
-            <IconButton
-              className="icon-button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={onSubmit}
-              disabled={submitDisabled}
-              sx={{ my: '-6px', alignSelf: 'end' }}
-            >
-              <Send03 width={20} height={20} color="inherit" />
-            </IconButton>
-          ),
-        }}
-      />
+        onClick={() => editorRef.current?.focus()}
+      >
+        <Box flexGrow={1} minWidth={0} data-cy="translations-comments-input">
+          <Editor
+            mode="plain"
+            value={value}
+            onChange={onChange}
+            autofocus={autoFocus}
+            shortcuts={shortcuts}
+            editorRef={editorRef}
+            extensions={extensions}
+          />
+        </Box>
+        <IconButton
+          className="icon-button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onSubmit}
+          disabled={submitDisabled}
+          sx={{ my: '-6px' }}
+        >
+          <Send03 width={20} height={20} color="inherit" />
+        </IconButton>
+      </StyledContainer>
       <Popper
         open={open}
         anchorEl={anchorRef.current}
@@ -202,8 +233,8 @@ export const CommentInput = ({
                 key={user.id}
                 id={`${listId}-${i}`}
                 role="option"
-                aria-selected={i === Math.min(highlighted, users.length - 1)}
-                selected={i === Math.min(highlighted, users.length - 1)}
+                aria-selected={i === index}
+                selected={i === index}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => select(user)}
                 data-cy="comment-mention-option"
