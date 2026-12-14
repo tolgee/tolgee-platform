@@ -12,6 +12,22 @@ export class E2GitView {
     visitProjectDeveloperGit(projectId);
   }
 
+  /**
+   * Answers the check of the branches in the browser. The fake provider of the E2E backend keeps
+   * its repositories between tests, so a real check of rows that come from test data would depend
+   * on the tests that ran before.
+   */
+  stubBranchCheck() {
+    cy.intercept('POST', '**/git-repositories/check*', { statusCode: 200 }).as(
+      'gitCheck'
+    );
+    return this;
+  }
+
+  shouldHaveCheckedBranches(times: number) {
+    cy.get('@gitCheck.all').should('have.length', times);
+  }
+
   openFromDeveloperMenu() {
     gcy('developer-menu-git').click();
     gcy('git-subtitle').should('be.visible');

@@ -6,7 +6,10 @@ import { useTimeDistance } from 'tg.hooks/useTimeDistance';
 import { components } from 'tg.service/apiSchema.generated';
 import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
-import { StatusKind } from 'tg.ee.module/developer/git/gitBranchState';
+import {
+  isOpenState,
+  StatusKind,
+} from 'tg.ee.module/developer/git/gitBranchState';
 import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
 import {
   pullRequestReference,
@@ -279,6 +282,20 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
           keyName="git_status_paused_note"
           defaultValue="Someone committed to this {provider, select, GITLAB {MR} other {PR}}."
           params={{ provider }}
+        />
+      </StyledNote>
+    );
+  }
+
+  if (status === 'changed-in-git') {
+    return (
+      <StyledNote>
+        {isOpenState(branch.pullRequestState) && (
+          <PullRequestLink branch={branch} />
+        )}
+        <T
+          keyName="git_status_changed_in_git_note"
+          defaultValue="Someone changed the translation files in Git."
         />
       </StyledNote>
     );
