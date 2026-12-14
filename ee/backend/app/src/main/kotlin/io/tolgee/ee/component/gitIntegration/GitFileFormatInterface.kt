@@ -44,6 +44,22 @@ interface GitFileFormatInterface {
   ): String = content
 }
 
+/**
+ * True when [current], the file on the Git branch, changed or lost an entry that [exported] writes,
+ * compared with [synced], the file as Tolgee left it. Null stands for a file that is gone.
+ */
+fun GitFileFormatInterface.wasEditedInGit(
+  synced: String,
+  current: String?,
+  exported: String,
+): Boolean {
+  if (current == null) return true
+  // A file that cannot be read is nothing to compare with. When it is the current one, the push
+  // fails on it by itself and says why.
+  val merged = runCatching { keepExisting(synced, exported)?.let { merge(current, it) } }.getOrNull() ?: return false
+  return merged.changedKeys + merged.addedKeys > 0
+}
+
 object GitFileFormats {
   private val JSON_FORMATS = setOf(ExportFormat.JSON, ExportFormat.JSON_TOLGEE, ExportFormat.JSON_I18NEXT)
   private val ANDROID_FORMATS = setOf(ExportFormat.ANDROID_XML, ExportFormat.COMPOSE_XML)

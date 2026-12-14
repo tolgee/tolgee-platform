@@ -67,6 +67,23 @@ interface GitBranchMappingRepository : JpaRepository<GitBranchMapping, Long> {
   )
   fun findCheckedIdsByProjectId(projectId: Long): List<Long>
 
+  /**
+   * The branches that were pushed and have nothing to push as far as Tolgee knows, and the ones
+   * that are paused because their files were changed in Git. A failing one is among them: no push
+   * is due that could find out that its failure is over.
+   */
+  @Query(
+    """
+    select m.id from GitBranchMapping m
+    where m.connection.project.id = :projectId
+      and m.nextCheckAt is null
+      and m.lastPushedAt is not null
+      and (m.pullRequestState is null or m.pullRequestState = io.tolgee.model.gitIntegration.GitPullRequestState.MERGED)
+      and (m.pendingSince is null or m.changedInGit = true)
+  """,
+  )
+  fun findSettledIdsByProjectId(projectId: Long): List<Long>
+
   @Query(
     """
     select m.id from GitBranchMapping m
