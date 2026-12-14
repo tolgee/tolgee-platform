@@ -81,8 +81,7 @@ export const CommentInput = ({
     (search !== query ||
       usersLoadable.isPreviousData ||
       usersLoadable.isFetching);
-  const users =
-    searching && !pending ? usersLoadable.data?._embedded?.users ?? [] : [];
+  const users = searching ? usersLoadable.data?._embedded?.users ?? [] : [];
   const open = users.length > 0;
 
   const select = (user: (typeof users)[number]) => {
@@ -109,7 +108,7 @@ export const CommentInput = ({
       onKeyDown(e);
       return;
     }
-    if (pending && e.key === 'Enter') {
+    if (pending && (e.key === 'Enter' || e.key === 'Tab')) {
       e.preventDefault();
       return;
     }
