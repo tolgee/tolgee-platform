@@ -7106,4 +7106,8 @@
             <column name="last_added_at"/>
         </createIndex>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-summary-default-weekly">
+        <sqlFile path="classpath:db/changelog/summaryDefaultWeekly.sql" splitStatements="false"/>
+        <rollback/>
+    </changeSet>
 </databaseChangeLog>

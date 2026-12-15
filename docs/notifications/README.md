@@ -317,7 +317,8 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 ### 45. Five options, in the person's time zone
 
 - **Decision:** Every hour, 3 times a day (8:00, 12:00, 16:00), every day at 8:00, every Monday at 8:00, or Never. Never is the default. It goes out only when it has content. Each line opens the work in the app. **Team decision.**
-- **Why:** People want one summary, not an email per change (problem "Summary"). Active managers want it often, occasional ones weekly. Nobody gets an email they never asked for.
+- **Why:** People want one summary, not an email per change (problem "Summary"). Active managers want it often, occasional ones weekly. The weekly default for recently active people brings them back to work that waits (review).
+- **Release default:** Once, when the feature is deployed, a Liquibase changeset (`summaryDefaultWeekly.sql`) turns on a weekly summary for people who did that work in the last 6 months: translating or reviewing turns on Strings to check, accepting or declining suggestions turns on Suggestions to decide, and creating or importing keys turns on New keys. It skips people who already chose a frequency, and keeps Email switches that already exist. It runs only once: people who join later start with Never. On prod (December 2026) this was 3,223 people, and the select took 3.2 s.
 - **Example:** Anna in Prague gets her summary at 8:00 Prague time. A colleague in New York gets it at 8:00 New York time.
 
 ### 46. The summary includes what the person turned on
