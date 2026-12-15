@@ -169,6 +169,12 @@ class AuthenticationProperties(
   var blockEmailAliases: Boolean = true,
   @DocProperty(
     description =
+      "Email domains for which `blockEmailAliases` does not apply, so e.g. `foo+test@example.com` can register " +
+        "even when `foo@example.com` already exists. Matched case-insensitively against the domain part of the email.",
+  )
+  var emailAliasesAllowedDomains: MutableList<String> = mutableListOf(),
+  @DocProperty(
+    description =
       "Additional email domains to block from registration, on top of the bundled disposable-domain list. " +
         "Matched case-insensitively against the domain part of the email.",
   )

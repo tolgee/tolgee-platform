@@ -49,6 +49,7 @@ class PublicControllerTest : AbstractControllerTest() {
     tolgeeProperties.authentication.blockEmailAliases = blockEmailAliases
     tolgeeProperties.authentication.blockedEmailDomains.clear()
     tolgeeProperties.authentication.allowedEmailDomains.clear()
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.clear()
   }
 
   @Autowired
@@ -327,5 +328,21 @@ class PublicControllerTest : AbstractControllerTest() {
     dbPopulator.createUserIfNotExists("foo@gmail.com")
     val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "foo+spam@gmail.com")
     performPost("/api/public/sign_up", dto).andIsOk
+  }
+
+  @Test
+  fun `allows a plus-alias for a domain in emailAliasesAllowedDomains`() {
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.add("Dialect.cz")
+    dbPopulator.createUserIfNotExists("foo@dialect.cz")
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "foo+tester@dialect.cz")
+    performPost("/api/public/sign_up", dto).andIsOk
+  }
+
+  @Test
+  fun `still rejects an exact duplicate for a domain in emailAliasesAllowedDomains`() {
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.add("dialect.cz")
+    dbPopulator.createUserIfNotExists("foo+tester@dialect.cz")
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "FOO+tester@dialect.cz")
+    performPost("/api/public/sign_up", dto).andIsBadRequest
   }
 }
