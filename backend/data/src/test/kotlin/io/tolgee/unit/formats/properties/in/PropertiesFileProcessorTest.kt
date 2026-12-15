@@ -190,6 +190,40 @@ class PropertiesFileProcessorTest {
       }
   }
 
+  @Test
+  fun `imports values literally`() {
+    mockUtil.mockIt(
+      "en.properties",
+      "src/test/resources/import/properties/literal_values.properties",
+      convertPlaceholders = false,
+      projectIcuPlaceholdersEnabled = false,
+    )
+    processFile()
+    mockUtil.fileProcessorContext
+      .assertTranslations("en", "reference")
+      .assertSingle {
+        hasText("Hello \${other}")
+      }
+    mockUtil.fileProcessorContext
+      .assertTranslations("en", "prefixed")
+      .assertSingle {
+        hasText("Hello \${sys:user.dir}")
+      }
+    mockUtil.fileProcessorContext
+      .assertTranslations("en", "escaped")
+      .assertSingle {
+        hasText("Hello \$\${other}")
+      }
+  }
+
+  @Test
+  fun `imports only keys of the imported file`() {
+    mockUtil.mockIt("en.properties", "src/test/resources/import/properties/single_file.properties")
+    processFile()
+    mockUtil.fileProcessorContext.translations.keys.assert
+      .containsExactly("key")
+  }
+
   private fun mockPlaceholderConversionTestFile(
     convertPlaceholders: Boolean,
     projectIcuPlaceholdersEnabled: Boolean,
