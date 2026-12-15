@@ -1,3 +1,10 @@
+## [3.260.4](https://github.com/tolgee/tolgee-platform/compare/v3.260.3...v3.260.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* import .properties values as written ([#4201](https://github.com/tolgee/tolgee-platform/issues/4201)) ([444a4ca](https://github.com/tolgee/tolgee-platform/commit/444a4ca87d206b134c192d6e33194a0d7ec0f496))
+
 ## [3.260.3](https://github.com/tolgee/tolgee-platform/compare/v3.260.2...v3.260.3) (2026-12-14)
 
 
