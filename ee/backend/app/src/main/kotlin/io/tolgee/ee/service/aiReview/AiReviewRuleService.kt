@@ -28,7 +28,6 @@ class AiReviewRuleService(
   private val languageService: LanguageService,
   private val promptRepository: PromptRepository,
   private val entityManager: EntityManager,
-  private val aiReviewQueueService: AiReviewQueueService,
   private val translationAiReviewRepository: TranslationAiReviewRepository,
   private val projectService: ProjectService,
   private val websocketPublisher: AiReviewWebsocketPublisher,
@@ -92,7 +91,7 @@ class AiReviewRuleService(
     checkProjectSwitchOn(projectId)
     val rule = AiReviewRule(project = entityManager.getReference(Project::class.java, projectId))
     applyRequest(projectId, rule, request)
-    saveAndEvict(projectId, rule, startDemotion = rule.enabled)
+    saveAndEvict(projectId, rule)
     return rule
   }
 
@@ -104,9 +103,8 @@ class AiReviewRuleService(
   ): AiReviewRule {
     checkProjectSwitchOn(projectId)
     val rule = get(projectId, ruleId)
-    val before = rule.toSnapshot()
     applyRequest(projectId, rule, request)
-    saveAndEvict(projectId, rule, startDemotion = rule.enabled && rule.toSnapshot() != before)
+    saveAndEvict(projectId, rule)
     return rule
   }
 
@@ -118,9 +116,8 @@ class AiReviewRuleService(
   ): AiReviewRule {
     checkProjectSwitchOn(projectId)
     val rule = get(projectId, ruleId)
-    val wasEnabled = rule.enabled
     rule.enabled = enabled
-    saveAndEvict(projectId, rule, startDemotion = enabled && !wasEnabled)
+    saveAndEvict(projectId, rule)
     return rule
   }
 
@@ -220,11 +217,9 @@ class AiReviewRuleService(
   private fun saveAndEvict(
     projectId: Long,
     rule: AiReviewRule,
-    startDemotion: Boolean,
   ) {
     aiReviewRuleRepository.save(rule)
     aiReviewRuleCache.evict(projectId)
-    if (startDemotion) aiReviewQueueService.startDemotionJobForApprovals(projectId)
   }
 
   private fun saveAllAndEvict(

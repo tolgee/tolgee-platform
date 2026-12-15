@@ -136,26 +136,6 @@ interface TranslationAiReviewRepository : JpaRepository<TranslationAiReview, Lon
 
   @Query(
     """
-    select distinct t.key.id from TranslationAiReview r
-    join r.translation t
-    where t.key.project.id = :projectId
-      and r.status = io.tolgee.model.enums.aiReview.AiReviewStatus.APPROVED
-    """,
-  )
-  fun findApprovedKeyIds(projectId: Long): List<Long>
-
-  @Query(
-    """
-    select t.id from TranslationAiReview r
-    join r.translation t
-    where t.key.id in :keyIds
-      and r.status = io.tolgee.model.enums.aiReview.AiReviewStatus.APPROVED
-    """,
-  )
-  fun findApprovedTranslationIdsByKeyIds(keyIds: Collection<Long>): List<Long>
-
-  @Query(
-    """
     select t.id from TranslationAiReview r
     join r.translation t
     where r.rule.id = :ruleId

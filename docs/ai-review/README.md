@@ -65,7 +65,7 @@ stay.
 - **Strictest rule wins.** Never beats any number; otherwise the highest threshold wins; on a tie a
   Score only rule wins over an Active one, then the lowest rule id.
   *Why:* adding a tag can only make auto-review harder, so tagging a key `legal` is a reliable off
-  switch.
+  switch for the next review. Results that already exist stay (see 3.4).
 - **Never is a blocker, not a mode.** It is checked across all matching rules, in every mode.
   *Why:* a Score only rule with Never would otherwise contradict itself ("score it" vs "never
   look").
@@ -85,9 +85,6 @@ stay.
   approval stays `APPROVED`, any other row becomes `FAILED`. It leaves the queue, and the
   translation stays an AI-managed review. This is the same when the job claims the row and when
   the text changes, so the result does not depend on timing.
-- **Demotion compares the stored score with the strictest Active rule.** A matching Score only
-  rule never blocks a demotion, and an approval whose matching rules are all Score only stays.
-  *Why:* Score only must never change anything live.
 - **Deleting a language never widens a rule.** If a rule's language list becomes empty, the rule is
   disabled. *Why:* an empty list means "all languages".
 - **Tags and namespaces match exactly; only branches have `*` patterns.** `""` means "without tags"
@@ -152,8 +149,8 @@ stay.
   `counts = null`, and the webapp reads the counts from the reloaded list. *Why:* the backlog scans
   the whole project, and the list is reloaded after every change anyway.
 - **Protect reviewed keeps the Reviewed state, also for AI approvals.** Under protection the AI never
-  sets a Reviewed translation to Translated: not when the source text changes, not after a failed
-  re-review, not on demotion. *Why:* the team rule is that a protected Reviewed translation stays
+  sets a Reviewed translation to Translated: not when the source text changes and not after a failed
+  re-review. *Why:* the team rule is that a protected Reviewed translation stays
   Reviewed no matter what. Human actions (the state button) still work as today.
 - **Under protection an AI-approved machine translation is translated again like in main.** It keeps
   `auto`, so MT writes new text when the source changes, and the state stays Reviewed. The setting
@@ -166,7 +163,7 @@ stay.
 - **"AI-managed review"** (`AiReviewManaged`): a Reviewed translation with an AI approval or a
   below-threshold result for the current text, or with `auto` and an AI row that is not
   `OVERRIDDEN` or Score only. It is not human-reviewed, so the AI may review it again.
-  *Why:* after MT replaced an approval, or after a demotion or a failed re-review under protection,
+  *Why:* after MT replaced an approval, or after a failed re-review under protection,
   the row is no longer an approval, but the state is still the AI's. This also holds for
   human-written text (no `auto`) that the AI approved. When a human sets Reviewed, the activity
   listener converts or deletes every AI row that would keep the translation AI-managed, so a human
@@ -217,22 +214,21 @@ stay.
   says "Failed … Nothing changes", and the old approval is still valid for the same text.
 - **The rule, mode, threshold and prompt on a row describe its result**, not the last attempt. The
   job writes them when it stores a new result. The claim only takes the row (`batch_job_id`). A
-  failed re-review keeps the previous result and its rule. A demotion to below threshold writes the
-  demoting rule; a demotion that keeps the approval keeps its rule. *Why:* the counters and the
+  failed re-review keeps the previous result and its rule. *Why:* the counters and the
   popover must name the rule and prompt that produced the result.
-- **Demotion uses the stored score and never promotes.** A stricter rule can take an approval away
-  without a new LLM call; a lower threshold never turns an old score into an approval. *Why:* the old
-  score is good enough to remove trust, not to give it.
+- **Rule and scope changes never change an existing result.** Saving, enabling or disabling a rule,
+  changing a key's tags or namespace, and renaming a branch leave every stored result and every
+  translation state as they are. A stricter rule or a Never rule applies from the next review of the
+  text. A lower threshold does not turn an old score into an approval on save. *Why:* a Reviewed
+  translation must not go back to Translated without anyone asking for it. Teams move keys between
+  release tags, and each move would take their approvals away. A result changes only when the text
+  changes, a human changes it, or the user starts a review. The batch job type `AI_REVIEW_DEMOTION`
+  stays only so that stored jobs and activity records still load; it does nothing.
 - **Deleting a rule keeps approval rows** (the rule reference becomes null) but deletes Score only,
   failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were deleted, their Reviewed translations would
-  look like human reviews. Later demotion runs keep these approvals too (also for a disabled rule):
-  only a matching rule that is stricter than the stored score, or a Never, removes them. A rule edit
-  that changes only the name starts no demotion.
-- **Scope drift starts a demotion.** Moving a key to another namespace, changing its tags, or
-  renaming a branch re-checks approvals, so a Never or stricter rule that now matches them takes
-  effect. A namespace rename instead rewrites the rules' scope lists, and deleting a rule's only
-  language disables the rule. *Why:* scoping must stay a reliable off switch when the things it
-  matches on change under it.
+  look like human reviews.
+- **A namespace rename rewrites the rules' scope lists.** *Why:* a rule must keep matching the same
+  keys when the namespace it names gets a new name.
 - **A base language change deletes all rows except human decisions** (`OVERRIDDEN`).
   *Why:* every stored score was measured against the old base language. The cost: a Reviewed
   translation that the AI approved keeps its state and `auto` but loses its row, so it counts as a
