@@ -35,6 +35,8 @@ class PropertiesFileProcessor(
 
   private val preparedConfig by lazy {
     val config = PropertiesConfiguration()
+    config.isIncludesAllowed = false
+    config.interpolator = null
     val handler = FileHandler(config)
     handler.load(context.file.data.inputStream())
     config
