@@ -102,7 +102,7 @@
     "not op_mini all"
   ],
   "overrides": {
-    "@mui/base": "5.0.0-beta.33",
+    "@mui/base": "5.0.0-beta.40",
     "@mui/core-downloads-tracker": "5.16.0",
     "@mui/private-theming": "5.16.0",
     "@mui/styled-engine": "5.15.14",
