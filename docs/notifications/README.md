@@ -43,7 +43,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 6. Only the default branch sends work notifications
 
-- **Decision:** Work in other branches is not counted. A branch merge counts like an import. Comments work in every branch.
+- **Decision:** Work in other branches is not counted. A branch merge counts like an import. Comments and mentions work in every branch.
 - **Why:** Work in a feature branch is not ready for translators yet. A comment is a direct question, wherever it is.
 - **Example:** A developer adds 50 keys in branch `checkout-v2`. Nobody is notified. When the branch is merged, the 50 keys count as new keys. A mention in that branch notifies at once.
 
@@ -307,7 +307,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Decision:** One Kotlin object, `WorkNotificationLink`, builds the Translations link of each work line, for the bell and for the summary email. The bell gets it as `link` in the notification model.
   - The selected languages are the base language first, then the person's work languages. People need the source text to check or translate.
   - **The bell** opens `?notification=<id>` for every work type. The server finds the keys this notification counted for the person: memory rows of its project and type with `last_added_at` from `started_at` to `ended_at`, not skipped for the person, in the person's audience and languages. The rule of decision 18 runs in that SQL, and the query returns only distinct key IDs. It writes them into a temporary table for the request, with no limit on the number of keys. The banner shows the notification's line, for example "14 strings to check: 6 outdated, 8 QA issues". Another person's notification shows no keys, and the banner says "This notification is not available to you".
-  - **The summary email** opens `?summaryFrom=<since>&summaryTo=<R>&summaryType=<type>`: the keys of the memory rows of that type in the project with `last_added_at` from the counter's `since` to R (the time the email was built), not skipped for the person (`skipped_summary_user_id`), in the person's audience and languages. A link without `summaryType` opens new keys. The comments line opens "has comments".
+  - **The summary email** opens `?summaryFrom=<since>&summaryTo=<R>&summaryType=<type>`: the keys of the memory rows of that type in the project with `last_added_at` from the counter's `since` to R (the time the email was built), not skipped for the person (`skipped_summary_user_id`), in the person's audience and languages. A link without `summaryType` opens new keys.
 - **Why:** The reviews showed that filters by state showed more strings than the notification counted, and had no banner. The pre-filter shows only what the notification is about. The summary email has no notification row, so it uses its counter's time window. Building the link in one place keeps the bell and the email the same.
 - **Accepted:** A link shows fewer keys the later it is opened. After the notification ends or the summary resets, the same item can be counted again (its `last_added_at` moves), and the daily cleanup deletes memory rows after 90 days (decision 24). The keys stay in the list after the work is done, for example after a review.
 - **Example:** Eva's summary says "10,000 new keys" in project Shop. The link opens Translations with the keys of the NEW_KEYS memory rows from 08:00 yesterday to 08:00 today. The view loads the first page and the rest while she scrolls. Her "14 strings to check" in the bell opens the keys of those 14 translations in English, German and French, with the banner on top.
@@ -372,19 +372,19 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 ### 53. Mentions cover your threads; Comments cover all comments in your languages
 
 - **Decision:** A thread is all comments on one translation.
-  - **Mentions** (`COMMENT_MENTION`, `COMMENT_REPLY`): a mention of you, or a reply in a thread you wrote in or were mentioned in.
-  - **Comments** (`COMMENT_ADDED`): every new comment on a translation in your languages (decision 18).
-  - Recipients are a set: mentioned people, thread participants and people of the language. The author is removed last. Each person gets one notification per comment: a mention first, then a reply, then a plain comment. When Mentions is off, a mention or reply still comes as a plain comment, if the language is the person's.
-  - A recipient needs view access to the translation's language. For project members it comes from the loaded permissions. Anybody else, like a public project's community, is checked with the computed project permission. Members, permissions and settings are loaded once per comment, not per recipient.
+  - **Mentions** (`COMMENT_MENTION`, `COMMENT_REPLY`): a mention of you, or a reply in a thread you wrote in or were mentioned in. The comment request writes them, and needs view access to the translation's language, checked with the computed project permission of these few people.
+  - **Comments** (`COMMENT_ADDED`): every new comment on a translation in your languages, with audience `WORK` (your edit and review languages after the project language choice). The work run counts them, like the other work types.
+  - The author never gets anything. A thread person with Mentions on gets the mention or reply and is not counted for Comments; with Mentions off, they count like any reader of the language. `CommentMentions.threadUserIds` defines the thread for both places.
+  - Comments count in every branch, never wait for jobs or QA, and a comment deleted before the run is not counted. Editing a comment does not count it again.
   - **Team decision.**
-- **Why:** Mentions and replies are the two problems of the pitch. Reviewers also want to know about every comment in their languages, not only in threads they joined. Removing the author last means mentioning yourself sends nothing.
-- **Example:** Jana translates German. Anna comments on a German translation: it counts for Jana's "new comments" summary line. Anna then writes "@Vera can you check?": Vera, a viewer, gets the mention, and Jana's line counts one more comment. A community contributor mentioned in a public project gets the mention too.
+- **Why:** Mentions and replies are the two problems of the pitch. Reviewers also want to know about every comment in their languages, not only in threads they joined. Counting plain comments in the run keeps the comment request cheap: under 50 parallel users the request-side counter waited on row locks (p95 7 s). The pending row is written with the comment, so no comment is lost.
+- **Example:** Jana translates German. Anna comments on a German translation: Jana's "new comments" row counts 1. Anna then writes "@Vera can you check?": Vera, a viewer, gets the mention, and Jana's row counts 2. A community contributor mentioned in a public project gets the mention too.
 
-### 54. Mentions go to the bell and email at once; plain comments only to the summary
+### 54. Mentions go to the bell and email at once; plain comments are grouped
 
-- **Decision:** A mention or reply is its own bell row, never grouped, and its email starts at once. It is on by default and is not repeated in the summary. A plain comment has no bell row. It only adds to an "N new comments" line per project in the summary, counted when the comment is written, for people with a frequency and the Comments Email switch on. That line opens the translations that have comments. The settings page shows no In-app switch for Comments.
-- **Why:** A mention is a direct question, and waiting until 8:00 the next day is too slow. A bell row for every comment in your languages was too much noise (review). The summary keeps plain comments to one line per period.
-- **Example:** Tom gets Anna's question in the bell and by email within a minute. Five comments land on Docs during the day: Jana's bell stays quiet, and her daily summary says "5 new comments".
+- **Decision:** A mention or reply is its own bell row, never grouped, and its email starts at once. It is on by default and is not repeated in the summary. Plain comments are grouped like work (decisions 41-44): one bell row per person and project, "N new comments", that grows until it ends, and an "N new comments" line in the summary. Both open the commented keys with the pre-filter. The Comments row of the settings has an In-app and an Email switch.
+- **Why:** A mention is a direct question, and waiting until 8:00 the next day is too slow. One bell row per comment was too much noise (review); one growing row per project is not.
+- **Example:** Tom gets Anna's question in the bell and by email within a minute. Five comments land on Docs during the day: Jana's bell shows one "5 new comments" row, and her daily summary says "5 new comments".
 
 ## Settings
 

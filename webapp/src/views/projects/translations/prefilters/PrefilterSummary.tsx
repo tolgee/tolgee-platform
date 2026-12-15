@@ -24,6 +24,13 @@ const SummaryContent = ({ type }: Props) => {
           defaultValue="Suggestions to decide from your summary email"
         />
       );
+    case 'COMMENT_ADDED':
+      return (
+        <T
+          keyName="summary_filter_indicator_comments"
+          defaultValue="Comments from your summary email"
+        />
+      );
     default:
       return (
         <T

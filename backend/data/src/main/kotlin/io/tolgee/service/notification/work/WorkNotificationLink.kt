@@ -2,14 +2,10 @@ package io.tolgee.service.notification.work
 
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.model.notifications.NotificationType
-import tools.jackson.databind.json.JsonMapper
 import java.net.URLEncoder
 import java.util.Date
 
-/** `filters` is `FiltersInternal` of the webapp's TranslationFilters/tools.ts: a renamed field there drops from old links. */
 object WorkNotificationLink {
-  private val jsonMapper = JsonMapper.builder().build()
-
   fun of(
     projectId: Long,
     notificationId: Long,
@@ -23,9 +19,6 @@ object WorkNotificationLink {
     since: Date,
     until: Date,
   ): String {
-    if (type == NotificationType.COMMENT_ADDED) {
-      return build(projectId, languageTags, listOf("filters" to jsonMapper.writeValueAsString(HAS_COMMENTS)))
-    }
     require(type in NotificationType.WORK_TYPES) { "$type is not a work notification type" }
     return build(
       projectId,
@@ -58,6 +51,4 @@ object WorkNotificationLink {
         .joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, Charsets.UTF_8)}" }
     return "/projects/$projectId/translations?$query"
   }
-
-  private val HAS_COMMENTS = mapOf("filterHasComments" to true)
 }

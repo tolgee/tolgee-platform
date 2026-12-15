@@ -145,6 +145,7 @@ class WorkRecipient(
   val inAppGroups: Set<NotificationTypeGroup> = SettingsSnapshot.WORK_GROUPS,
   val hasSummary: Boolean = false,
   val summaryGroups: Set<NotificationTypeGroup> = emptySet(),
+  val mentionsOn: Boolean = true,
 ) {
   fun withSettings(settings: SettingsSnapshot) =
     WorkRecipient(
@@ -163,6 +164,7 @@ class WorkRecipient(
         SettingsSnapshot.SUMMARY_GROUPS
           .filter { hasSummary && settings.isEnabled(userId, it, NotificationChannel.EMAIL) }
           .toSet(),
+      mentionsOn = settings.mentionsOn(userId),
     )
 
   /** The languages the person gets any work or comments for, after the project's language choice. */
@@ -187,6 +189,7 @@ class WorkRecipient(
       NotificationAudience.EDIT -> chosenEditLanguageIds
       NotificationAudience.REVIEW -> chosenReviewLanguageIds
       NotificationAudience.ACCEPT -> chosenEditLanguageIds.intersect(chosenReviewLanguageIds)
+      NotificationAudience.WORK -> workLanguageIds
     }
 
   fun includes(item: ClassifiedItem): Boolean = includes(item.audience, item.languageId)

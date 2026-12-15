@@ -38,6 +38,9 @@ class SettingsSnapshot(
     return defaultIds.intersect(chosen.toSet())
   }
 
+  fun mentionsOn(userId: Long) =
+    NotificationChannel.entries.any { isEnabled(userId, NotificationTypeGroup.MENTIONS, it) }
+
   companion object {
     /** For callers that read only permissions: no settings are loaded or applied. */
     val PERMISSIONS_ONLY = SettingsSnapshot(emptyMap(), emptyMap())

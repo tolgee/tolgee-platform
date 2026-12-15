@@ -1,6 +1,10 @@
 import { FunctionComponent, ReactNode } from 'react';
 import { Box, styled } from '@mui/material';
-import { Key01, Translate01 } from '@untitled-ui/icons-react';
+import {
+  Key01,
+  MessageTextSquare02,
+  Translate01,
+} from '@untitled-ui/icons-react';
 import { SuggestionsToDecide } from 'tg.component/CustomIcons';
 import {
   NotificationItem,
@@ -18,6 +22,7 @@ const WORK_ICONS: Record<string, ReactNode> = {
   NEW_KEYS: <Key01 />,
   TRANSLATIONS_TO_CHECK: <Translate01 />,
   SUGGESTIONS: <SuggestionsToDecide />,
+  COMMENT_ADDED: <MessageTextSquare02 />,
 };
 
 const StyledCount = styled(Box)`

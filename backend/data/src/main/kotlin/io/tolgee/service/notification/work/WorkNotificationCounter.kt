@@ -58,7 +58,10 @@ class WorkNotificationCounter(
     item: ClassifiedItem,
     previous: List<MemoryRow>,
   ) {
-    val recipients = run.recipients.values.filter { it.includes(item) && isSomebodyElsesChange(item, it.userId) }
+    val recipients =
+      run.recipients.values.filter {
+        it.includes(item) && isSomebodyElsesChange(item, it.userId) && !getsMentionOrReply(item, it)
+      }
     recipients
       .filter { item.type.group in it.inAppGroups && !hasBellItem(run, it.userId, item, previous) }
       .forEach { run.addBell(it.userId, item.type, item.reason?.name) }
@@ -81,6 +84,12 @@ class WorkNotificationCounter(
     skippedUserId = skippedAuthor(item) { hasBellItem(run, it, item, previous) },
     skippedSummaryUserId = skippedAuthor(item) { hasSummaryItem(run, it, item, previous) },
   )
+
+  /** Thread people with Mentions on get a mention or reply notification from the comment request instead. */
+  private fun getsMentionOrReply(
+    item: ClassifiedItem,
+    recipient: WorkRecipient,
+  ) = recipient.mentionsOn && recipient.userId in item.threadUserIds
 
   private fun isSomebodyElsesChange(
     item: ClassifiedItem,

@@ -65,13 +65,6 @@ export const CommentNotificationItem: FunctionComponent<
               params={params}
             />
           )}
-          {notification.type === 'COMMENT_ADDED' && (
-            <T
-              keyName="notifications-comment-added"
-              defaultValue="<b>{name}</b> added a comment"
-              params={params}
-            />
-          )}
         </Box>
         {comment && (
           <>

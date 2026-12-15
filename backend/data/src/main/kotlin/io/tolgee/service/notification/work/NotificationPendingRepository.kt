@@ -140,7 +140,8 @@ class NotificationPendingRepository(
         select * from page
         where page.revision_type <> 2
         and (
-          page.branch_id is null
+          page.entity_class = 'TranslationComment'
+          or page.branch_id is null
           or page.branch_id = (
             select b.id from branch b
             where b.project_id = :projectId and b.is_default and b.deleted_at is null
@@ -179,6 +180,12 @@ class NotificationPendingRepository(
         from kept k
         join translation_suggestion s on s.id = k.entity_id
         where k.entity_class = 'TranslationSuggestion' and k.revision_type = 0
+        union all
+        select 'COMMENT_ADDED', k.entity_id, t.key_id, t.language_id, false
+        from kept k
+        join translation_comment c on c.id = k.entity_id
+        join translation t on t.id = c.translation_id
+        where k.entity_class = 'TranslationComment' and k.revision_type = 0
       ),
       inserted as (
         insert into notification_pending_item

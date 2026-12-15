@@ -76,6 +76,42 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `added comment`() {
+    val translationId = translationId("de")
+    val commentId = addComment(translationId)
+    processPending()
+
+    val german =
+      testData.projectBuilder
+        .getLanguageByTag("de")!!
+        .self.id
+    items().assert.containsExactly(
+      Item("COMMENT_ADDED", commentId, testData.cartTotal.self.id, german, false, testData.anna.id),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a comment in another branch is an item too`() {
+    testDataService.cleanTestData(testData.root)
+    testData = WorkNotificationsTestData().apply { addBranches() }
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.anna
+    projectSupplier = { testData.project }
+    val featureTranslationId =
+      jdbcTemplate.queryForObject(
+        "select t.id from translation t join key k on k.id = t.key_id where k.name = 'feature.key'",
+        Long::class.java,
+      )!!
+
+    val commentId = addComment(featureTranslationId)
+    processPending()
+
+    items().map { it.type to it.itemId }.assert.containsExactly("COMMENT_ADDED" to commentId)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `translation text changed`() {
     setText("de", "Gesamt")
     processPending()
@@ -220,6 +256,14 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
     builder.part(MockPart("params", mapper.writeValueAsBytes(params)))
     return mvc.perform(AuthorizedRequestFactory.addToken(builder))
   }
+
+  private fun addComment(translationId: Long): Long =
+    performProjectAuthPost(
+      "translations/$translationId/comments",
+      mapOf("text" to "Is this formal enough?", "state" to "NEEDS_RESOLUTION"),
+    ).andIsCreated.andReturn().response.contentAsString.let {
+      jacksonObjectMapper().readTree(it).get("id").asLong()
+    }
 
   private fun processPending() {
     executeInNewTransaction {

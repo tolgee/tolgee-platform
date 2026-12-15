@@ -94,14 +94,14 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `the summary counts new comments and links to commented translations`() {
+  fun `the summary counts new comments and links to the commented keys`() {
     counter(testData.anna.id, "COMMENT_ADDED", 4)
 
     send(testData.anna.id)
 
     val anna = emailTo(testData.anna.username)
     anna.assert.contains("4 new comments")
-    anna.assert.contains("filterHasComments")
+    anna.assert.contains("summaryType=COMMENT_ADDED")
     numbersOf(testData.anna.id).assert.containsExactly(0)
   }
 

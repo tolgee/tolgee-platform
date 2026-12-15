@@ -90,12 +90,20 @@ class WorkNotificationKeys(
     private const val ITEM_KEYS = """
       left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
       left join translation_suggestion s on i.type = 'SUGGESTIONS' and s.id = i.item_id
+      left join translation_comment c on i.type = 'COMMENT_ADDED' and c.id = i.item_id
+      left join translation ct on ct.id = c.translation_id
       cross join lateral (
         select
-          case i.type when 'NEW_KEYS' then i.item_id when 'TRANSLATIONS_TO_CHECK' then t.key_id else s.key_id end
-            as key_id,
-          case i.type when 'NEW_KEYS' then i.language_id else coalesce(t.language_id, s.language_id) end
-            as language_id
+          case i.type
+            when 'NEW_KEYS' then i.item_id
+            when 'TRANSLATIONS_TO_CHECK' then t.key_id
+            when 'COMMENT_ADDED' then ct.key_id
+            else s.key_id
+          end as key_id,
+          case i.type
+            when 'NEW_KEYS' then i.language_id
+            else coalesce(t.language_id, s.language_id, ct.language_id)
+          end as language_id
       ) k
     """
 

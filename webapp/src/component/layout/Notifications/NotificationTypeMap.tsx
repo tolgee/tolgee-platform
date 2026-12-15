@@ -29,5 +29,5 @@ export const notificationComponents: NotificationsComponentMap = {
   SUGGESTIONS: WorkNotificationItem,
   COMMENT_MENTION: CommentNotificationItem,
   COMMENT_REPLY: CommentNotificationItem,
-  COMMENT_ADDED: CommentNotificationItem,
+  COMMENT_ADDED: WorkNotificationItem,
 };

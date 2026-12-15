@@ -154,6 +154,22 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
     return null;
   }
 
+  const renderRow = (kind: NotificationKind) => (
+    <ChannelRow
+      key={kind.group}
+      label={kind.label}
+      inApp={channelState(kind, 'IN_APP')}
+      email={channelState(kind, 'EMAIL')}
+      onChange={(channel, on) => setOverride(kind, channel, on)}
+      dataCyType={kind.group}
+    />
+  );
+
+  const channelState = (kind: NotificationKind, channel: Channel) => ({
+    checked: effectiveValue(kind, channel, settings, overrides),
+    disabledReason: disabledReason(kind, channel),
+  });
+
   const disabledReason = (kind: NotificationKind, channel: Channel) => {
     if (isSummaryEmail(kind, channel)) {
       return settings.summaryFrequency === 'OFF'
@@ -167,22 +183,6 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
       ? undefined
       : t('settings_notifications_off_globally', 'Off in global settings');
   };
-
-  const channelState = (kind: NotificationKind, channel: Channel) => ({
-    checked: effectiveValue(kind, channel, settings, overrides),
-    disabledReason: disabledReason(kind, channel),
-  });
-
-  const renderRow = (kind: NotificationKind) => (
-    <ChannelRow
-      key={kind.group}
-      label={kind.label}
-      inApp={kind.inBell ? channelState(kind, 'IN_APP') : undefined}
-      email={channelState(kind, 'EMAIL')}
-      onChange={(channel, on) => setOverride(kind, channel, on)}
-      dataCyType={kind.group}
-    />
-  );
 
   return (
     <Dialog

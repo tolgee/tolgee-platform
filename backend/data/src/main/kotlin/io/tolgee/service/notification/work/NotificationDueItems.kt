@@ -48,6 +48,10 @@ class NotificationDueItems(
     val flagWaits = mutableListOf<FlagWait>()
     val ready = mutableListOf<DueItem>()
     page.forEach { item ->
+      if (item.type == NotificationType.COMMENT_ADDED.name) {
+        ready.add(item)
+        return@forEach
+      }
       val jobId = context.busyTargets.blockingJobId(item.keyId, item.languageId, translationId(item))
       if (jobId != null) {
         jobWaits[item.id] = jobId

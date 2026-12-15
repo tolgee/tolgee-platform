@@ -1,17 +1,22 @@
 package io.tolgee.service.notification.comment
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.batch.BatchJobConcurrentLauncher
+import io.tolgee.component.ActivityHolderProvider
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
+import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.security.ProjectHolder
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.ProjectNotificationRule
 import io.tolgee.service.notification.summary.SummaryScheduleService
+import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
@@ -33,6 +38,15 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var summaryScheduleService: SummaryScheduleService
+
+  @Autowired
+  lateinit var notificationWorkRunner: NotificationWorkRunner
+
+  @Autowired
+  lateinit var activityHolderProvider: ActivityHolderProvider
+
+  @Autowired
+  lateinit var projectHolder: ProjectHolder
 
   private fun save(
     isPublic: Boolean = true,
@@ -188,27 +202,80 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a comment counts for the summary of the translators of its language, with no bell row or instant email`() {
+  fun `plain comments of a language are grouped for its translators by the work run, not in the request`() {
     lateinit var gerd: UserAccount
     save { gerd = addGermanTranslator().self }
     listOf(testData.tom.self, gerd, testData.vera.self).forEach { summary(it, SummaryFrequency.DAILY, true) }
 
     comment(testData.user, "Is this formal enough?")
+    comment(testData.user, "And this?")
 
-    summaryCounters().assert.containsExactly(testData.tom.self.id to 1)
-    notifications().assert.isEmpty()
+    groupedComments().assert.isEmpty()
+    summaryCounters().assert.isEmpty()
+    countWork()
+    groupedComments().assert.containsExactly(testData.tom.self.id to 2)
+    summaryCounters().assert.containsExactly(testData.tom.self.id to 2)
+    mentionNotifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
   @Test
-  fun `plain comments are counted for the summary`() {
+  fun `a mentioned reader gets the mention and no plain comment`() {
     save()
     summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
 
-    comment(testData.user, "Is this formal enough?")
-    comment(testData.user, "And this?")
+    val commentId = comment(testData.user, "${mention(testData.tom.self)} can you check?")
+    countWork()
 
-    summaryCounters().assert.containsExactly(testData.tom.self.id to 2)
+    mentionNotifications().assert.containsExactly(
+      Row(testData.tom.self.id, "COMMENT_MENTION", testData.user.id, commentId),
+    )
+    groupedComments().assert.isEmpty()
+    summaryCounters().assert.isEmpty()
+  }
+
+  @Test
+  fun `a reader who wrote in the thread gets the reply and no plain comment`() {
+    save()
+    comment(testData.tom.self, "First")
+    countWork()
+    clearNotifications()
+
+    val reply = comment(testData.user, "Thanks!")
+    countWork()
+
+    mentionNotifications().assert.containsExactly(Row(testData.tom.self.id, "COMMENT_REPLY", testData.user.id, reply))
+    groupedComments().assert.isEmpty()
+  }
+
+  @Test
+  fun `a comment deleted before the work run is not counted`() {
+    save()
+    val commentId = comment(testData.user, "Is this formal enough?")
+    asProjectActivity(ActivityType.TRANSLATION_COMMENT_DELETE) {
+      translationCommentService.delete(translationCommentService.find(commentId)!!)
+    }
+
+    countWork()
+
+    groupedComments().assert.isEmpty()
+  }
+
+  @Test
+  fun `an edited comment is not counted again`() {
+    save()
+    val commentId = comment(testData.user, "Is this formal enough?")
+    countWork()
+
+    asProjectActivity(ActivityType.TRANSLATION_COMMENT_EDIT) {
+      translationCommentService.update(
+        TranslationCommentDto("Is this formal?", TranslationCommentState.RESOLVED),
+        translationCommentService.find(commentId)!!,
+      )
+    }
+    countWork()
+
+    groupedComments().assert.containsExactly(testData.tom.self.id to 1)
   }
 
   @Test
@@ -217,6 +284,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = false)
 
     comment(testData.user, "Is this formal enough?")
+    countWork()
 
     summaryCounters().assert.isEmpty()
   }
@@ -232,6 +300,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     )
 
     comment(testData.user, "Is this formal enough?")
+    countWork()
 
     jdbcTemplate
       .queryForObject(
@@ -249,6 +318,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
     switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
 
     comment(testData.user, "Is this formal enough?")
+    countWork()
 
     summaryCounters().assert.isEmpty()
     notifications().assert.isEmpty()
@@ -271,8 +341,10 @@ class CommentNotificationsTest : AbstractSpringTest() {
     }
 
     comment(testData.user, "Is this formal enough?")
+    countWork()
 
     summaryCounters().assert.isEmpty()
+    groupedComments().assert.isEmpty()
   }
 
   @Test
@@ -282,9 +354,11 @@ class CommentNotificationsTest : AbstractSpringTest() {
     switchOff(testData.tom.self, NotificationTypeGroup.MENTIONS)
 
     comment(testData.user, "${mention(testData.tom.self)} hello")
+    countWork()
 
     summaryCounters().assert.containsExactly(testData.tom.self.id to 1)
-    notifications().assert.isEmpty()
+    groupedComments().assert.containsExactly(testData.tom.self.id to 1)
+    mentionNotifications().assert.isEmpty()
     emailTargets().assert.isEmpty()
   }
 
@@ -365,11 +439,25 @@ class CommentNotificationsTest : AbstractSpringTest() {
     author: UserAccount,
     text: String,
   ): Long =
-    executeInNewTransaction {
+    asProjectActivity(ActivityType.TRANSLATION_COMMENT_ADD, author) {
       val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
       translationCommentService
         .create(TranslationCommentDto(text, TranslationCommentState.NEEDS_RESOLUTION), translation, author)
         .id
+    }
+
+  /** Outside a request the revision gets its project, type and author only from the holders, as a request sets them. */
+  private fun <T> asProjectActivity(
+    type: ActivityType,
+    author: UserAccount = testData.user,
+    fn: () -> T,
+  ): T =
+    executeInNewTransaction {
+      projectHolder.project = ProjectDto.fromEntity(testData.project)
+      val activityHolder = activityHolderProvider.getActivityHolder()
+      activityHolder.activity = type
+      activityHolder.activityRevision.authorId = author.id
+      fn()
     }
 
   private fun clearNotifications() {
@@ -382,6 +470,17 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   private fun mentionNotifications() = notifications().filter { it.type != "COMMENT_ADDED" }
+
+  private fun countWork() {
+    executeInNewTransaction { notificationWorkRunner.run(testData.project.id) }
+  }
+
+  private fun groupedComments(): List<Pair<Long, Int>> =
+    jdbcTemplate.query(
+      "select user_id, number from notification where project_id = ? and type = 'COMMENT_ADDED'",
+      { rs, _ -> rs.getLong(1) to rs.getInt(2) },
+      testData.project.id,
+    )
 
   private fun notifications(): List<Row> =
     jdbcTemplate.query(

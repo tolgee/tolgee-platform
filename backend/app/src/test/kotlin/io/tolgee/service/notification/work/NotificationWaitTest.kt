@@ -130,6 +130,31 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  fun `a comment item waits neither for a job nor for QA on its key`() {
+    val autoTranslate = testData.addJob(BatchJobType.AUTO_TRANSLATE)
+    val comment =
+      testData.cartTotalDe.addComment {
+        text = "Is this formal enough?"
+        author = testData.anna
+      }
+    save()
+    setTargetOnCartTotalDe(autoTranslate, BatchJobType.AUTO_TRANSLATE)
+    jdbcTemplate.update("update translation set qa_checks_stale = true where id = ?", testData.cartTotalDe.self.id)
+    insertItem(
+      "COMMENT_ADDED",
+      comment.self.id,
+      testData.cartTotal.self.id,
+      testData.german.self.id,
+      Date(T0),
+      null,
+    )
+
+    run()
+
+    items().assert.isEmpty()
+  }
+
+  @Test
   fun `tag and namespace jobs do not hold items`() {
     val tag = testData.addJob(BatchJobType.TAG_KEYS)
     val namespace = testData.addJob(BatchJobType.SET_KEYS_NAMESPACE)

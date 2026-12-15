@@ -131,6 +131,31 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `notification and summary filters of comments show the commented keys`() {
+    testDataService.cleanTestData(testData.root)
+    testData = WorkNotificationsTestData()
+    val comments = testData.addWorkNotification(testData.eva, NotificationType.COMMENT_ADDED, started)
+    val comment =
+      testData.cartPayDe.addComment {
+        text = "Formal?"
+        author = testData.anna
+      }
+    testDataService.saveTestData(testData.root)
+    addItem("COMMENT_ADDED", comment.self.id, "WORK", Timestamp(started.time + 60_000), null)
+    userAccount = testData.eva.self
+
+    performProjectAuthGet("translations?filterNotification=${comments.id}").andAssertThatJson {
+      node("_embedded.keys").isArray.hasSize(1)
+      node("_embedded.keys[0].keyName").isEqualTo("cart.pay")
+    }
+    performProjectAuthGet("translations?${summaryWindow()}&filterSummaryType=COMMENT_ADDED").andAssertThatJson {
+      node("_embedded.keys").isArray.hasSize(1)
+      node("_embedded.keys[0].keyName").isEqualTo("cart.pay")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a 10,000-key summary window opens every key`() {
     testDataService.cleanTestData(testData.root)
     testData = WorkNotificationsTestData()

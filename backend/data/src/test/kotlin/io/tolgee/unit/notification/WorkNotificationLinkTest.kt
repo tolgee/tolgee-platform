@@ -26,13 +26,6 @@ class WorkNotificationLinkTest {
   }
 
   @Test
-  fun `a summary comments link opens translations with comments`() {
-    val link = WorkNotificationLink.ofSummary(NotificationType.COMMENT_ADDED, 7, listOf("de"), Date(1000), Date(5000))
-
-    decode(link).assert.isEqualTo("/projects/7/translations?languages=de&filters={\"filterHasComments\":true}")
-  }
-
-  @Test
   fun `language tags start with the base language, also when the person has no access to it`() {
     val languages =
       listOf(

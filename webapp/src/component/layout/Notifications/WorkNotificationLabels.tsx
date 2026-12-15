@@ -3,7 +3,11 @@ import { T } from '@tolgee/react';
 import { components } from 'tg.service/apiSchema.generated';
 
 type NotificationModel = components['schemas']['NotificationModel'];
-type WorkType = 'NEW_KEYS' | 'TRANSLATIONS_TO_CHECK' | 'SUGGESTIONS';
+type WorkType =
+  | 'NEW_KEYS'
+  | 'TRANSLATIONS_TO_CHECK'
+  | 'SUGGESTIONS'
+  | 'COMMENT_ADDED';
 
 const REASONS = ['OUTDATED', 'QA_ISSUE', 'LOW_SCORE', 'NOT_REVIEWED'] as const;
 export type WorkReason = (typeof REASONS)[number];
@@ -27,6 +31,13 @@ const COUNT_LABELS: Record<WorkType, (count: number) => ReactNode> = {
     <T
       keyName="notification_work_suggestions"
       defaultValue="{count, plural, one {# suggestion to decide} other {# suggestions to decide}}"
+      params={{ count }}
+    />
+  ),
+  COMMENT_ADDED: (count) => (
+    <T
+      keyName="notification_work_comments"
+      defaultValue="{count, plural, one {# new comment} other {# new comments}}"
       params={{ count }}
     />
   ),

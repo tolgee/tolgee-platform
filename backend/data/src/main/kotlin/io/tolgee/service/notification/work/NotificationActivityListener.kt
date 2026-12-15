@@ -7,6 +7,7 @@ import io.tolgee.events.OnProjectActivityStoredEvent
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
+import io.tolgee.model.translation.TranslationComment
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 
@@ -38,6 +39,11 @@ class NotificationActivityListener(
 
   companion object {
     private val WORK_ENTITY_CLASSES =
-      setOf(Key::class.simpleName, Translation::class.simpleName, TranslationSuggestion::class.simpleName)
+      setOf(
+        Key::class.simpleName,
+        Translation::class.simpleName,
+        TranslationSuggestion::class.simpleName,
+        TranslationComment::class.simpleName,
+      )
   }
 }

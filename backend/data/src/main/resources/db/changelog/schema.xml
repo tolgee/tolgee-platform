@@ -7110,4 +7110,19 @@
         <sqlFile path="classpath:db/changelog/summaryDefaultWeekly.sql" splitStatements="false"/>
         <rollback/>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-open-work-uq-comments">
+        <sql>
+            DELETE FROM notification WHERE type = 'COMMENT_ADDED';
+            DROP INDEX notification_open_work_uq;
+            CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS', 'COMMENT_ADDED');
+        </sql>
+        <rollback>
+            <sql>
+                DROP INDEX notification_open_work_uq;
+                CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                    WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS');
+            </sql>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
