@@ -22,6 +22,10 @@ import {
   progressOf,
   useCommunityLanguageList,
 } from 'tg.views/projects/community/useCommunityLanguageList';
+import {
+  communityEmptyMouseDarkUrl,
+  communityEmptyMouseLightUrl,
+} from '@tginternal/library/illustrations';
 
 type LanguageStatsModel = components['schemas']['LanguageStatsModel'];
 
@@ -310,8 +314,8 @@ export const CommunityLanguages = ({
             <img
               src={
                 theme.palette.mode === 'dark'
-                  ? '/images/communityEmptyMouseDark.svg'
-                  : '/images/communityEmptyMouseLight.svg'
+                  ? communityEmptyMouseDarkUrl
+                  : communityEmptyMouseLightUrl
               }
               alt=""
               draggable={false}

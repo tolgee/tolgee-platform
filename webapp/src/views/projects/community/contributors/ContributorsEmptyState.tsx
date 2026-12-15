@@ -1,4 +1,8 @@
 import { Box, Typography, useTheme } from '@mui/material';
+import {
+  communityEmptyMouseDarkUrl,
+  communityEmptyMouseLightUrl,
+} from '@tginternal/library/illustrations';
 
 type Props = { message: string };
 
@@ -17,8 +21,8 @@ export const ContributorsEmptyState = ({ message }: Props) => {
       <img
         src={
           theme.palette.mode === 'dark'
-            ? '/images/communityEmptyMouseDark.svg'
-            : '/images/communityEmptyMouseLight.svg'
+            ? communityEmptyMouseDarkUrl
+            : communityEmptyMouseLightUrl
         }
         alt=""
         draggable={false}

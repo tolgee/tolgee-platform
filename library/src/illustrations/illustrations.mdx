@@ -1,0 +1,43 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { IllustrationGallery } from '../../.storybook/docs/IllustrationGallery';
+
+<Meta title="Foundations/Illustrations" />
+
+# Illustrations
+
+Drawings that are not icons. They carry their own size and composition, appear once on a screen, and
+are never interchangeable with a glyph — an empty state, a placeholder, art that sets a tone.
+
+They come in two forms. Most are exported as a URL and rendered with `<img>`; the mouse drawings
+have a separate drawing for each mode, so the screen picks the one that matches the theme. The few
+that take their color from the surrounding text are exported as React components instead.
+
+```
+import {
+  sleepingMouseUrl,
+  mouseYogaDarkUrl,
+  mouseYogaLightUrl,
+  PromptImage,
+} from '@tginternal/library/illustrations';
+
+<img src={sleepingMouseUrl} alt="" draggable={false} />
+<img src={theme.palette.mode === 'dark' ? mouseYogaDarkUrl : mouseYogaLightUrl} alt="" />
+<PromptImage />
+```
+
+## Illustration or icon?
+
+The boundary is measurable, so it does not have to be argued about:
+
+- **viewBox up to 24×24, takes its color from the surrounding text** — an icon. It goes to
+  `library/src/icons/custom` and gets a meaning on **Foundations → Icons**.
+- **larger, with its own intrinsic size** — an illustration. It goes here.
+
+## Adding one
+
+Put the file in `library/src/illustrations/svg`, export it from `index.ts` — as `?url` with a `Url`
+suffix, or as `?react` when it should take its color from the surrounding text — and describe below
+where it belongs. An illustration is documented by the screen it serves, not by a meaning it carries.
+A drawing that needs a dark variant gets its own file for each mode.
+
+<IllustrationGallery />

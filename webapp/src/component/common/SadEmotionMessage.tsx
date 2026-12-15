@@ -1,5 +1,6 @@
 import { styled, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
+import { sleepingMouseUrl } from '@tginternal/library/illustrations';
 
 const StyledImage = styled('img')`
   filter: grayscale(50%);
@@ -33,7 +34,7 @@ export const SadEmotionMessage: React.FC<
         </StyledText>
       )}
       <StyledImage
-        src="/images/sleepingMouse.svg"
+        src={sleepingMouseUrl}
         draggable="false"
         height={props.height || '300px'}
       />

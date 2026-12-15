@@ -67,7 +67,7 @@ The Foundations pages in Storybook render all of this from the live theme — se
 
 ### Versions shared with the webapp
 
-`@mui/material`, `@emotion/react`, `@emotion/styled` and `@tolgee/react` are pinned in `devDependencies` to the exact versions `webapp/package-lock.json` resolves. MUI's own packages (`@mui/system`, `@mui/utils` and the rest) are held to the webapp's versions through `overrides`. The runtime `dependencies` `@mui/x-date-pickers` and `date-fns` carry caret ranges, but their resolved versions are kept equal to the webapp's too. The webapp aliases `@tginternal/library` to this package's **source**, so library code is compiled and executed by the webapp against the webapp's copy — pinning is what makes Storybook develop against the same code the app runs. When the webapp bumps one of these, bump it here in the same change.
+`@mui/material`, `@emotion/react`, `@emotion/styled` and `@tolgee/react` are pinned in `devDependencies` to the exact versions `webapp/package-lock.json` resolves. MUI's own packages (`@mui/system`, `@mui/utils` and the rest) are held to the webapp's versions through `overrides`. The runtime `dependencies` `@mui/x-date-pickers`, `@untitled-ui/icons-react` and `date-fns` carry caret ranges, but their resolved versions are kept equal to the webapp's too. The webapp aliases `@tginternal/library` to this package's **source**, so library code is compiled and executed by the webapp against the webapp's copy — pinning is what makes Storybook develop against the same code the app runs. When the webapp bumps one of these, bump it here in the same change.
 
 ## Component Documentation
 
