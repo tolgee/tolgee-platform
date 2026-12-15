@@ -1,16 +1,17 @@
-import { CssBaseline, ThemeProvider } from '@mui/material';
+import { Box, CssBaseline, ThemeProvider } from '@mui/material';
 import type { Preview } from '@storybook/react-vite';
 import { withThemeFromJSXProvider } from '@storybook/addon-themes';
 import { configure } from 'storybook/test';
 import { withTolgeeProvider } from '@tolgee/storybook-addon';
+import { DocsContainer } from './docs/DocsContainer';
 import { MuiLocalizationProvider } from '@tginternal/library/components/MuiLocalizationProvider';
 import { locales } from '@tginternal/library/constants/locales';
 
-import { getTheme } from '../../webapp/src/ThemeProvider'; // TODO migrate https://github.com/tolgee/tolgee-platform/issues/3326
-import { branchName } from '../../webapp/src/branch.json';
+import { LIGHT_THEME, DARK_THEME } from './docs/themes';
+import { THEME_KEYS } from './themeKeys';
 
 const LANGUAGE = 'en';
-const FEATURE_TAG = `draft: ${branchName.split('/').pop()}`;
+const FEATURE_TAG = `draft: ${import.meta.env.VITE_BRANCH_NAME.split('/').pop()}`;
 
 configure({ testIdAttribute: 'data-cy' }); // instead of data-testid in findByTestId, getAllByTestId...
 
@@ -22,8 +23,45 @@ const preview: Preview = {
         date: /Date$/i,
       },
     },
+    options: {
+      storySort: {
+        order: [
+          'Foundations',
+          [
+            'Theme',
+            'Colors',
+            'Typography',
+            'Spacing',
+            'Breakpoints',
+            'Radius and elevation',
+            'Component styles',
+          ],
+          '*',
+        ],
+      },
+    },
+    docs: {
+      container: DocsContainer,
+      toc: { headingSelector: 'h2, h3' },
+      canvas: { sourceState: 'none' },
+    },
+    backgrounds: { disable: true },
   },
   decorators: [
+    // Must stay before withThemeFromJSXProvider: the last decorator is outermost, and this one
+    // needs the theme to resolve background.default.
+    (Story) => (
+      <Box
+        sx={{
+          bgcolor: 'background.default',
+          color: 'text.primary',
+          p: 2,
+          minHeight: '100%',
+        }}
+      >
+        <Story />
+      </Box>
+    ),
     withTolgeeProvider({
       messageFormat: 'icu',
       locales,
@@ -43,10 +81,10 @@ const preview: Preview = {
       GlobalStyles: CssBaseline,
       Provider: ThemeProvider,
       themes: {
-        Light: getTheme('light'),
-        Dark: getTheme('dark'),
+        [THEME_KEYS.light]: LIGHT_THEME,
+        [THEME_KEYS.dark]: DARK_THEME,
       },
-      defaultTheme: 'Light',
+      defaultTheme: THEME_KEYS.light,
     }),
   ],
 } satisfies Preview;

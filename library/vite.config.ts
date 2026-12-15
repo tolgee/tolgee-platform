@@ -4,9 +4,10 @@ import react from '@vitejs/plugin-react';
 import viteTsconfigPaths from 'vite-tsconfig-paths';
 import { extname, resolve, relative } from 'node:path';
 import fg from 'fast-glob';
+import pkg from './package.json';
 
 const componentDirs = ['components'];
-const otherDirs = ['hooks', 'constants'];
+const otherDirs = ['hooks', 'constants', 'theme'];
 
 const entryFiles = [
   ...componentDirs.flatMap((dir) =>
@@ -32,10 +33,7 @@ export default defineConfig({
   plugins: [
     react(),
     viteTsconfigPaths({
-      projects: [
-        resolve(__dirname, 'tsconfig.json'),
-        resolve(__dirname, '../webapp/tsconfig.json'), // TODO remove once https://github.com/tolgee/tolgee-platform/issues/3326
-      ],
+      projects: [resolve(__dirname, 'tsconfig.json')],
     }),
     nodePolyfills(),
   ],
@@ -50,7 +48,12 @@ export default defineConfig({
   },
   resolve: {
     preserveSymlinks: true,
-    dedupe: ['react', 'react-dom', '@tolgee/react'],
+    // The symlinked Storybook addon resolves from its own node_modules; anything left out here
+    // loads twice, and a second MUI/emotion/Tolgee instance detaches the theme and i18n providers.
+    dedupe: [
+      ...Object.keys(pkg.dependencies),
+      ...Object.keys(pkg.peerDependencies),
+    ],
     alias: {
       '@tolgee/storybook-addon': resolve(
         __dirname,

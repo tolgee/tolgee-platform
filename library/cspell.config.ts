@@ -6,7 +6,19 @@ export default defineConfig({
   language: 'en', // === en-US
   minWordLength: 3,
   caseSensitive: true,
-  words: ['CSF', 'subpaths', 'Tolgee', 'tsc', 'Vite'],
+  words: [
+    'argstable',
+    'CSF',
+    'hsl',
+    'rgb',
+    'sbdocs',
+    'Segoe',
+    'subpaths',
+    'Tolgee',
+    'tsc',
+    'Vite',
+    'wordmark',
+  ],
   flagWords: [],
   ignoreWords: [
     'autodocs',
@@ -18,13 +30,14 @@ export default defineConfig({
     'esnext',
     'Español',
     'Français',
+    'figma',
     'fns',
     'gfm',
     'Português',
     'tginternal',
     'tolgee',
   ],
-  ignorePaths: ['/dist/', '/storybook-static/'],
+  ignorePaths: ['/dist/', '/storybook-static/', '**/*.svg'],
   ignoreRegExpList: ['tolgee-pat'],
   patterns: [
     {
