@@ -1,3 +1,10 @@
+# [3.261.0](https://github.com/tolgee/tolgee-platform/compare/v3.260.4...v3.261.0) (2026-12-15)
+
+
+### Features
+
+* allow email plus-aliases at sign-up for configured domains ([#4205](https://github.com/tolgee/tolgee-platform/issues/4205)) ([a129794](https://github.com/tolgee/tolgee-platform/commit/a129794c8728f35d71911bc72802ccaebce73559))
+
 ## [3.260.4](https://github.com/tolgee/tolgee-platform/compare/v3.260.3...v3.260.4) (2026-12-15)
 
 
