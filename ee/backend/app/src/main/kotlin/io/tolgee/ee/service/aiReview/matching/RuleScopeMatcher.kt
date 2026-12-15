@@ -31,12 +31,6 @@ object RuleScopeMatcher {
     return keyTags.any { it in ruleTags }
   }
 
-  fun branchCoverageChanges(
-    rule: RuleSnapshot,
-    oldName: String,
-    newName: String,
-  ): Boolean = rule.enabled && matchesBranch(rule, oldName) != matchesBranch(rule, newName)
-
   private fun matchesBranch(
     rule: RuleSnapshot,
     branchName: String,
