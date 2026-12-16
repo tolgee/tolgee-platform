@@ -1,2 +1,2 @@
 export * from '@tginternal/library/icons/custom';
-export * from '@tginternal/library/illustrations';
+export { SelfHostedPlaceholder } from '@tginternal/library/illustrations';
