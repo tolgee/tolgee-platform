@@ -31,6 +31,24 @@ export class E2GitView {
     return this;
   }
 
+  /** Answers for GitHub: signing in and installing the app both come straight back. */
+  stubGitHubReturns() {
+    const url = `${HOST}/git-integration/github/callback?code=code&state=state`;
+    cy.intercept('GET', '**/git-integration/github/authorize-url*', { url });
+    cy.intercept('GET', '**/git-integration/github/install-url*', { url }).as(
+      'installUrl'
+    );
+    cy.intercept('POST', '**/git-integration/github/return*', {
+      statusCode: 200,
+    });
+    return this;
+  }
+
+  shouldHaveGoneToInstallPage(times: number) {
+    cy.get('@installUrl.all').should('have.length', times);
+    return this;
+  }
+
   /** The address the return from GitHub ends on. It opens the Connect dialog. */
   visitAfterGitHubReturn(projectId: number): E2GitProviderStep {
     cy.visit(`${HOST}/projects/${projectId}/developer/git?connect=1`);
