@@ -157,6 +157,9 @@ export const GitLabTokenStep = ({
     return t('git_gitlab_token_continue');
   }
 
+  const isSubmitting = addMutation.isLoading || changeMutation.isLoading;
+  const canSubmit =
+    Boolean(token.trim()) && (!selfManaged || Boolean(url.trim()));
   const urlInvalid = error === 'url_not_valid';
   const rejected = error === 'git_access_token_rejected';
 
@@ -207,11 +210,20 @@ export const GitLabTokenStep = ({
             data-cy="git-gitlab-url"
           />
         )}
-        <div>
+        {/* Outside a form of its own, Firefox takes the field before it, the repository in the form
+            behind this dialog, for a username and offers saved logins there. */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (canSubmit && !isSubmitting) submit();
+          }}
+        >
           <TextField
             label={t('git_gitlab_token')}
             type="password"
-            autoComplete="off"
+            // Browsers ignore "off" here and fill in the user's saved password.
+            autoComplete="new-password"
             placeholder={isChange ? '•'.repeat(20) : undefined}
             value={token}
             onChange={(e) => setToken(e.target.value)}
@@ -235,7 +247,7 @@ export const GitLabTokenStep = ({
               ? t('git_gitlab_token_replaces')
               : t('git_gitlab_token_kept')}
           </StyledHelp>
-        </div>
+        </form>
       </StyledContent>
       <DialogActions>
         {onBack && (
@@ -254,8 +266,8 @@ export const GitLabTokenStep = ({
           onClick={submit}
           color="primary"
           variant="contained"
-          loading={addMutation.isLoading || changeMutation.isLoading}
-          disabled={!token.trim() || (selfManaged && !url.trim())}
+          loading={isSubmitting}
+          disabled={!canSubmit}
           data-cy="git-gitlab-token-submit"
         >
           {submitLabel()}
