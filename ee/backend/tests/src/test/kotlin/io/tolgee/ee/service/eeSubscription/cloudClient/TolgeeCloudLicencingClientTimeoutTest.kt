@@ -5,11 +5,13 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.ee.EeProperties
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import io.tolgee.util.UrlSecurity
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.springframework.web.client.ResourceAccessException
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.time.Duration
 import java.util.Date
 import kotlin.concurrent.thread
@@ -29,11 +31,13 @@ class TolgeeCloudLicencingClientTimeoutTest {
           SsrfSafeRequestFactoryProvider(UrlSecurity(tolgeeProperties), tolgeeProperties),
         )
 
-      assertTimeoutPreemptively(Duration.ofSeconds(10)) {
-        assertThrows<ResourceAccessException> {
-          client.reportUsageRemote(subscription(), keys = 1, seats = null)
+      val thrown =
+        assertTimeoutPreemptively<ResourceAccessException>(Duration.ofSeconds(10)) {
+          assertThrows<ResourceAccessException> {
+            client.reportUsageRemote(subscription(), keys = 1, seats = null)
+          }
         }
-      }
+      assertThat(thrown).rootCause().isInstanceOf(SocketTimeoutException::class.java)
     }
   }
 

@@ -21,7 +21,7 @@ class TolgeeCloudLicencingClientConfiguration {
         allowLocalAddresses = true,
         connectTimeout = Duration.ofSeconds(5),
         responseTimeout = Duration.ofMillis(eeProperties.licenseServerResponseTimeoutInMs),
-        followRedirects = true,
+        followRedirects = false,
       )
     val restTemplate =
       RestTemplate(requestFactory).apply {
