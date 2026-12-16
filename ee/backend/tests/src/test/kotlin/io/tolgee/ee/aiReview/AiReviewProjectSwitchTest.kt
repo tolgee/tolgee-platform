@@ -230,7 +230,7 @@ class AiReviewProjectSwitchTest : AbstractAiReviewTest() {
     save()
 
     val translationUrl = "$projectUrl/translations/${testData.deTranslation.id}/ai-review"
-    val runBody = mapOf("ruleId" to testData.rule.id, "languageIds" to emptyList<Long>())
+    val runBody = mapOf("languageIds" to listOf(testData.german.id))
     listOf(
       { performAuthGet(translationUrl) },
       { performAuthPost("$translationUrl/retry", null) },

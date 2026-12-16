@@ -258,7 +258,10 @@ class AiReviewTriggerTest : AbstractAiReviewTest() {
     testData.addReview(scored.de, AiReviewStatus.SCORE_ONLY_PASS, 90)
     save()
 
-    performAuthPost("$projectUrl/ai-review/run", mapOf("ruleId" to testData.rule.id)).andIsOk
+    performAuthPost(
+      "$projectUrl/ai-review/run",
+      mapOf("languageIds" to listOf(testData.german.id, testData.french.id)),
+    ).andIsOk
 
     val updates = aiReviewUpdates()
     updates

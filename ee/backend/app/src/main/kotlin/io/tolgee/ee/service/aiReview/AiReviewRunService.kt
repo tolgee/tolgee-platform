@@ -34,7 +34,6 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class AiReviewRunService(
   private val evaluator: AiReviewRuleEvaluator,
-  private val statsService: AiReviewRuleStatsService,
   private val reviewRepository: TranslationAiReviewRepository,
   private val queueService: AiReviewQueueService,
   private val projectService: ProjectService,
@@ -364,12 +363,8 @@ class AiReviewRunService(
   ): List<Long> {
     request.translationIds?.let { return it }
     request.ruleId?.let { ruleId ->
-      if (request.failedOnly) return reviewRepository.findFailedTranslationIdsByRule(ruleId)
-      // The classifier keeps only the translations this rule wins.
-      if (request.reReview) return translationRepository.getIdsByProject(projectId)
-      val ids = mutableListOf<Long>()
-      statsService.forEachBacklogItem(projectId, ruleId) { ids += it }
-      return ids
+      if (!request.failedOnly) return emptyList()
+      return reviewRepository.findFailedTranslationIdsByRule(ruleId)
     }
     if (request.languageIds.isEmpty()) return emptyList()
     val keyIds =

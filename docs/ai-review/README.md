@@ -258,6 +258,14 @@ stay.
   because the branch rows are deleted right after the merge; two branch siblings that are both
   without a score inside one run are both sent to the LLM; the key description, screenshots and
   tags are not compared.
+- **A run on existing translations starts only from the AI review batch operation** in the
+  translations view. The rules page offers no run: saving a rule opens no run dialog, and the
+  count of not reviewed translations is only a number. "Retry failed" on a rule stays. The run dialog always warns that
+  AI review can use a lot of MT credits, and shows how many translations reuse a stored score.
+  *Why:* a rule often matches the whole project in every language and branch, so one click could
+  spend a team's credits for a month. In the translations view the user picks the keys and
+  languages first. The same holds for the API: a rule id in a run request is only for "Retry
+  failed". A request with a rule id and without `failedOnly` selects nothing.
 - **Deleting a rule keeps every row that has a score** (the rule reference becomes null) and deletes
   only failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were
   deleted, their Reviewed translations would look like human reviews, and another rule can still
