@@ -569,6 +569,7 @@ const ChosenRepositoryFields = ({
     <Select
       name="gitBranch"
       label={label}
+      shrinkable
       disabled={Boolean(connection)}
       minHeight={false}
       data-cy="git-connect-branch-select"
