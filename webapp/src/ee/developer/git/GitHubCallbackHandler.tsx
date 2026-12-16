@@ -11,6 +11,7 @@ import { messageService } from 'tg.service/MessageService';
 import {
   GIT_CONNECT_INTENT_KEY,
   GIT_CONNECT_INTENT_RECONNECT,
+  GIT_CONNECT_INTENT_SIGN_IN,
   GIT_CONNECT_PROJECT_KEY,
 } from './gitConnect';
 
@@ -32,6 +33,31 @@ export const GitHubCallbackHandler = () => {
       '/v2/projects/{projectId}/git-integration/github/installation-request',
   });
 
+  const repositories = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/github/repositories',
+    method: 'get',
+  });
+
+  const installationRequest = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/github/installation-request',
+    method: 'get',
+  });
+
+  const installUrl = useApiMutation({
+    url: '/v2/projects/{projectId}/git-integration/github/install-url',
+    method: 'get',
+  });
+
+  /** The address to install the app at, when signing in brought no repository to connect. */
+  async function installUrlIfNeeded(projectId: number) {
+    const request = { path: { projectId } };
+    if ((await repositories.mutateAsync(request)).length > 0) return undefined;
+    if ((await installationRequest.mutateAsync(request)).waiting) {
+      return undefined;
+    }
+    return (await installUrl.mutateAsync(request)).url;
+  }
+
   // GitHub's code works once, and React's StrictMode runs this effect twice in development: a
   // second request would fail. It also detaches the callbacks given to `mutate` in between, so
   // the result is awaited instead.
@@ -46,9 +72,7 @@ export const GitHubCallbackHandler = () => {
       return;
     }
     const gitTab = LINKS.PROJECT_GIT.build({ [PARAMS.PROJECT_ID]: projectId });
-    const isReconnect =
-      sessionStorage.getItem(GIT_CONNECT_INTENT_KEY) ===
-      GIT_CONNECT_INTENT_RECONNECT;
+    const intent = sessionStorage.getItem(GIT_CONNECT_INTENT_KEY);
     sessionStorage.removeItem(GIT_CONNECT_INTENT_KEY);
     const { code, state } = search;
 
@@ -66,11 +90,22 @@ export const GitHubCallbackHandler = () => {
         path: { projectId },
         content: { 'application/json': { code, state } },
       })
-      .then(() =>
-        history.replace(
-          isReconnect ? gitTab : `${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`
-        )
-      )
+      .then(async () => {
+        if (intent === GIT_CONNECT_INTENT_RECONNECT) {
+          history.replace(gitTab);
+          return;
+        }
+        // Only after signing in: a return from the install page that brings nothing would
+        // otherwise be sent there again and again.
+        if (intent === GIT_CONNECT_INTENT_SIGN_IN) {
+          const url = await installUrlIfNeeded(projectId);
+          if (url) {
+            window.location.replace(url);
+            return;
+          }
+        }
+        history.replace(`${gitTab}?${GIT_CONNECT_OPEN_PARAM}=1`);
+      })
       .catch(() => history.replace(gitTab));
   }, []);
 

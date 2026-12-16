@@ -21,6 +21,11 @@ export class E2GitProviderStep {
     return this;
   }
 
+  signInOnGitHub() {
+    gcy('git-connect-github-button').click();
+    return this;
+  }
+
   shouldOfferInstall() {
     gcy('git-connect-install-hint').should('be.visible');
     return this;
