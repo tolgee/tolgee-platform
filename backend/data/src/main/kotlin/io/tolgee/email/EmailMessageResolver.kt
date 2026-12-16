@@ -37,48 +37,54 @@ class EmailMessageResolver(
   ): String? {
     val message = provider.resolveMessage(context, origin, key, messageParameters)
     if (message == null || context == null) return null
+    if (!message.contains('<') || !message.contains('>')) return message.replace("\n", "<br/>")
 
-    return postProcessMessage(message, context, key)
+    // The formatted message is processed as a template again, so parameter values must stay plain text.
+    val safeParameters = messageParameters?.map { it.neutralizeForTemplate() }?.toTypedArray()
+    val safeMessage = provider.resolveMessage(context, origin, key, safeParameters) ?: return null
+    return postProcessMessage(safeMessage, context, key)
   }
+
+  private fun Any?.neutralizeForTemplate(): Any? =
+    when (this) {
+      is CharSequence -> toString().replace("<", "&lt;").replace("[", "&#91;")
+      is Map<*, *> -> mapValues { it.value.neutralizeForTemplate() }
+      else -> this
+    }
 
   private fun postProcessMessage(
     message: String,
     context: ITemplateContext,
     code: String,
   ): String {
-    // Dumb heuristic to skip XML parsing for trivial cases, to (hopefully) improve performance.
-    if (message.contains('<') && message.contains('>')) {
-      var counter = 0L
+    var counter = 0L
 
-      val stack = mutableListOf(code.replace(".", "--"))
-      val m = XML_PATTERN.matcher(message)
+    val stack = mutableListOf(code.replace(".", "--"))
+    val m = XML_PATTERN.matcher(message)
 
-      // Does not contain lightweight XML references. Skip.
-      if (!m.find()) return message.replace("\n", "<br/>")
+    // Does not contain lightweight XML references. Skip.
+    if (!m.find()) return message.replace("\n", "<br/>")
 
-      val template =
-        m.replaceAll {
-          if (it.group(1) == null) {
-            // Opening tag
-            stack.add(it.group(2))
+    val template =
+      m.replaceAll {
+        if (it.group(1) == null) {
+          // Opening tag
+          stack.add(it.group(2))
 
-            val ref = "intl-ref-${++counter}"
-            val fragName = "intl-${stack.joinToString("--")}"
-            val fragExpr = "~{ :: $fragName (~{ :: $ref }) }"
+          val ref = "intl-ref-${++counter}"
+          val fragName = "intl-${stack.joinToString("--")}"
+          val fragExpr = "~{ :: $fragName (~{ :: $ref }) }"
 
-            "<th:block th:replace=\"$fragExpr\"><th:block th:ref=\"$ref\">"
-          } else {
-            // Closing tag
-            stack.removeLast()
+          "<th:block th:replace=\"$fragExpr\"><th:block th:ref=\"$ref\">"
+        } else {
+          // Closing tag
+          stack.removeLast()
 
-            "</th:block></th:block>"
-          }
+          "</th:block></th:block>"
         }
+      }
 
-      return templateEngine.process("<!--@frag--> $template", context).replace("\n", "<br/>")
-    }
-
-    return message.replace("\n", "<br/>")
+    return templateEngine.process("<!--@frag--> $template", context).replace("\n", "<br/>")
   }
 
   companion object {

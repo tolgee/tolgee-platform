@@ -19,12 +19,12 @@ import io.tolgee.repository.EmailVerificationRepository
 import io.tolgee.security.ratelimit.RateLimitService
 import io.tolgee.service.security.UserAccountService
 import jakarta.servlet.http.HttpServletRequest
+import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import kotlin.random.Random
 
 @Service
 class EmailVerificationService(
@@ -151,11 +151,7 @@ class EmailVerificationService(
     }
   }
 
-  private fun generateCode(): String {
-    val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-    val code = (1..50).map { charPool[Random.nextInt(0, charPool.size)] }.joinToString("")
-    return code
-  }
+  private fun generateCode(): String = RandomStringUtils.secure().nextAlphanumeric(50)
 
   private fun getCallbackUrl(callbackUrl: String?): String {
     var resultCallbackUrl = tolgeeProperties.frontEndUrl ?: callbackUrl
