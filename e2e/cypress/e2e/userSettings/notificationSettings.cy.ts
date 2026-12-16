@@ -13,7 +13,7 @@ describe('Notification settings', () => {
       .then((r) => r.body)
       .then(({ projects }) => {
         projectId = projects[0].id;
-        return login('eva');
+        return login('eva@work.test');
       });
     page.visit();
   });

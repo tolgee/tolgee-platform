@@ -24,7 +24,7 @@ import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.service.notification.SettingsSnapshot
 import java.util.Date
 
-class WorkNotificationsTestData : BaseTestData("anna", "work") {
+class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
   lateinit var german: LanguageBuilder
   lateinit var french: LanguageBuilder
   lateinit var cartTotal: KeyBuilder
@@ -37,11 +37,11 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   lateinit var mainBranch: Branch
   lateinit var featureBranch: Branch
   val anna get() = user
-  val tom: UserAccountBuilder = root.addUserAccount { username = "tom" }
-  val eva: UserAccountBuilder = root.addUserAccount { username = "eva" }
-  val jana: UserAccountBuilder = root.addUserAccount { username = "jana" }
-  val marek: UserAccountBuilder = root.addUserAccount { username = "marek" }
-  val viewer: UserAccountBuilder = root.addUserAccount { username = "viewer" }
+  val tom: UserAccountBuilder = root.addUserAccount { username = "tom@work.test" }
+  val eva: UserAccountBuilder = root.addUserAccount { username = "eva@work.test" }
+  val jana: UserAccountBuilder = root.addUserAccount { username = "jana@work.test" }
+  val marek: UserAccountBuilder = root.addUserAccount { username = "marek@work.test" }
+  val viewer: UserAccountBuilder = root.addUserAccount { username = "viewer@work.test" }
 
   init {
     listOf(userAccountBuilder, tom, eva, jana, marek, viewer).forEach {
@@ -187,7 +187,7 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
       }.self
 
   fun addOrganizationMember(): UserAccountBuilder {
-    val olga = root.addUserAccount { username = "olga" }
+    val olga = root.addUserAccount { username = "olga@work.test" }
     userAccountBuilder.defaultOrganizationBuilder.apply {
       self.basePermission.type = ProjectPermissionType.TRANSLATE
       addRole {
@@ -199,7 +199,7 @@ class WorkNotificationsTestData : BaseTestData("anna", "work") {
   }
 
   fun addReviewOnlyMember(): UserAccountBuilder {
-    val rita = root.addUserAccount { username = "rita" }
+    val rita = root.addUserAccount { username = "rita@work.test" }
     projectBuilder.addPermission {
       user = rita.self
       type = null

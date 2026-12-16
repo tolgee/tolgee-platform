@@ -117,6 +117,17 @@ class CommentEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a user whose username is not an email address gets no email`() {
+    val tom = testData.tom.self
+    jdbcTemplate.update("update user_account set username = 'tom' where id = ?", tom.id)
+    val commentId = comment("@[user:${tom.id}] hi")
+
+    commentEmailSender.send(NotificationEmailTarget(tom.id, commentId, NotificationType.COMMENT_MENTION))
+
+    emailTestUtil.verifyTimesEmailSent(0)
+  }
+
+  @Test
   fun `a deleted comment sends nothing`() {
     val commentId = comment("Thanks")
     jdbcTemplate.update("delete from translation_comment where id = ?", commentId)

@@ -17,9 +17,9 @@ describe('work notifications', () => {
       .generateStandard()
       .then((r) => r.body)
       .then(({ users, projects }) => {
-        userId = users.find((u) => u.username === 'eva')!.id;
+        userId = users.find((u) => u.username === 'eva@work.test')!.id;
         projectId = projects[0].id;
-        return login('eva');
+        return login('eva@work.test');
       })
       .then(() => cy.visit(`${HOST}`));
     waitForGlobalLoading();

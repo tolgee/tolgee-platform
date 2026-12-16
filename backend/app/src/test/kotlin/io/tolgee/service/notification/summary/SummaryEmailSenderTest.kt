@@ -64,6 +64,16 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a user whose username is not an email address gets no summary`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    jdbcTemplate.update("update user_account set username = 'admin' where id = ?", testData.anna.id)
+
+    send(testData.anna.id)
+
+    emailTestUtil.verifyTimesEmailSent(0)
+  }
+
+  @Test
   fun `the summary includes only people who turned the email on`() {
     counter(testData.anna.id, "NEW_KEYS", 3)
     counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 14, """{"OUTDATED": 6, "QA_ISSUE": 8}""")

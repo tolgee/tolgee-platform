@@ -36,6 +36,7 @@ class SummaryEmailSender(
 ) : Logging {
   fun send(userId: Long) {
     val user = userAccountService.findActive(userId) ?: return
+    if (!CommentEmailSender.hasEmailAddress(user.username)) return
     val frontendUrl = frontendUrlProvider.stableUrl ?: return logger.warn(CommentEmailSender.MISSING_FRONTEND_URL)
     val readAt = currentDateProvider.date
     val projects =
