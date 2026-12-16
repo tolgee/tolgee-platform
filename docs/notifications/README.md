@@ -201,14 +201,14 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 - **Decision:**
   - A scheduled sweeper with `LockingProvider` runs every 20 s.
-  - It starts a project's job when the newest pending revision is at least 30 s old, or the oldest is at least 2 min old, or a waiting item is due.
+  - It starts a project's job when the newest pending revision is at least 30 s old, or the oldest is at least 1 min old, or a waiting item is due.
   - No save writes to `batch_job`, and no debounce is used.
 - **Why:**
   - Updating the project's job row on every save would lock it, and it can block batch finalization.
   - A sweeper was needed anyway, for lost starts and the 4-hour limit, so it became the only starter.
-  - 30 s of quiet groups a burst of saves. 2 min stops someone who never pauses from delaying notifications forever.
+  - 30 s of quiet groups a burst of saves. 1 min stops someone who never pauses from delaying notifications forever. A run handles thousands of small revisions in a few seconds (decision 31), so a run every minute under steady edits costs little.
   - 20 s keeps the delay at 30–50 s after the last change. Because each run stops at its time budget, the interval also sets how fast a big backlog goes.
-- **Example:** Tom saves 40 strings, one every few seconds, and then stops. One run starts 30–50 s after his last save. If he saves without a pause for 5 minutes, runs start every 2 minutes. A 1M-key import gets 10 s of work every pass, not every minute.
+- **Example:** Tom saves 40 strings, one every few seconds, and then stops. One run starts 30–50 s after his last save. If he saves without a pause for 5 minutes, runs start every minute. A 1M-key import gets 10 s of work every pass, not every minute.
 
 ### 30. The batch debounce bug is fixed separately
 

@@ -83,16 +83,16 @@ class NotificationWorkSweeperTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `a change every 10 s still starts the job after 2 min`() {
+  fun `a change every 10 s still starts the job after 1 min`() {
     save()
-    repeat(12) {
+    repeat(6) {
       change("v$it")
       sweeper.sweep()
       workJobCount().assert.isEqualTo(0)
       moveCurrentDate(Duration.ofSeconds(10))
     }
 
-    change("v12")
+    change("v6")
     sweeper.sweep()
     workJobCount().assert.isEqualTo(1)
   }

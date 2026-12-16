@@ -18,7 +18,7 @@ class NotificationsProperties {
   var quietTimeInMs: Long = 30_000
 
   @DocProperty(description = "The longest time a change waits before it is processed, even when changes keep coming.")
-  var maxWaitInMs: Long = 120_000
+  var maxWaitInMs: Long = 60_000
 
   @DocProperty(description = "How long one notification work run may take.")
   var runBudgetInMs: Long = 10_000
