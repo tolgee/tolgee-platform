@@ -340,4 +340,21 @@ class PunctuationMismatchCheckTest {
       position(7, 10)
     }
   }
+
+  @Test
+  fun `treats a mixed run of dots and the ellipsis character as one ellipsis`() {
+    check.check(params("Bonjour...…", "Hello")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REMOVE)
+      param("punctuation", "...…")
+      replacement("")
+      position(7, 11)
+    }
+    check.check(params("Bonjour...…", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "...…")
+      param("expected", "…")
+      replacement("…")
+      position(7, 11)
+    }
+  }
 }

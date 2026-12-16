@@ -150,10 +150,8 @@ class PunctuationMismatchCheck : QaCheck {
       languageTag: String?,
     ): String? {
       if (text.isEmpty()) return null
-      val ellipsisRun = text.takeLastWhile { it == ELLIPSIS_CHAR }
-      if (ellipsisRun.isNotEmpty()) return ellipsisRun
-      val dotsRun = text.takeLastWhile { it == '.' }
-      if (dotsRun.length >= ELLIPSIS_DOTS) return dotsRun
+      val ellipsisRun = text.takeLastWhile { it == ELLIPSIS_CHAR || it == '.' }
+      if (ellipsisRun.any { it == ELLIPSIS_CHAR } || ellipsisRun.length >= ELLIPSIS_DOTS) return ellipsisRun
       val char = text.last()
       return char.toString().takeIf { toAsciiPunctuation(it, languageTag) != null }
     }
@@ -164,7 +162,8 @@ class PunctuationMismatchCheck : QaCheck {
       languageTag: String?,
     ): String? {
       if (punctuation.isEmpty()) return null
-      if (punctuation.all { it == ELLIPSIS_CHAR }) return ELLIPSIS
+      val isEllipsisChar = punctuation.any { it == ELLIPSIS_CHAR }
+      if (isEllipsisChar && punctuation.all { it == ELLIPSIS_CHAR || it == '.' }) return ELLIPSIS
       if (punctuation.length >= ELLIPSIS_DOTS && punctuation.all { it == '.' }) return ELLIPSIS
       if (punctuation.length != 1) return null
       val char = punctuation[0]
