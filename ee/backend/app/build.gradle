@@ -69,7 +69,6 @@ dependencies {
      * DB
      */
     implementation 'org.postgresql:postgresql'
-    implementation 'org.apache.httpcomponents.client5:httpclient5'
 
     /**
      * MISC

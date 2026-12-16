@@ -74,10 +74,6 @@ class UsageToReport :
   @Column(nullable = false)
   override var wordsCountedAt: Date = Date(0)
 
-  /**
-   * When a key or seat report was last sent, or last attempted while the licence server was
-   * unavailable: a failed attempt moves it too, so reporting backs off. Not proof that the cloud
-   * received anything.
-   */
+  /** Last key or seat report sent or attempted: not proof the cloud received anything. */
   override lateinit var reportedAt: Date
 }

@@ -97,7 +97,7 @@ class UsageToReportService(
         // Not counted here: on a word-metered instance the flag makes the first periodic report
         // take the count, and on any other instance nothing pays for an aggregation it cannot use.
         wordsDirty = true
-        // we can use this far in past distant date, because we haven't reported yes
+        // we can use this far in past distant date, because we haven't reported yet
         reportedAt = Date(1)
       }
     entityManager.persist(entity)
@@ -146,12 +146,6 @@ class UsageToReportService(
   }
 
   /**
-   * Stores current usage data without reporting it immediately.
-   *
-   * This method is called when usage reporting is deferred due to the 1-minute rule.
-   * It updates the local storage with the current usage data, which will be reported
-   * later when the deferral period has passed.
-   *
    * @param keys The current number of keys, or null if unchanged
    * @param seats The current number of seats, or null if unchanged
    * @param words The current number of words, or null if unchanged

@@ -1,7 +1,10 @@
 package io.tolgee.ee.service.eeSubscription.cloudClient
 
 import io.tolgee.api.EeSubscriptionDto
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.ee.EeProperties
+import io.tolgee.util.SsrfSafeRequestFactoryProvider
+import io.tolgee.util.UrlSecurity
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.assertTimeoutPreemptively
@@ -16,12 +19,14 @@ class TolgeeCloudLicencingClientTimeoutTest {
   fun `gives up on a licence server that accepts the connection and never answers`() {
     ServerSocket(0).use { silentServer ->
       thread(isDaemon = true) { runCatching { silentServer.accept() } }
+      val tolgeeProperties = TolgeeProperties()
       val client =
         TolgeeCloudLicencingClientConfiguration().tolgeeCloudLicencingClient(
           EeProperties(
             licenseServer = "http://localhost:${silentServer.localPort}",
             licenseServerResponseTimeoutInMs = 500,
           ),
+          SsrfSafeRequestFactoryProvider(UrlSecurity(tolgeeProperties), tolgeeProperties),
         )
 
       assertTimeoutPreemptively(Duration.ofSeconds(10)) {
