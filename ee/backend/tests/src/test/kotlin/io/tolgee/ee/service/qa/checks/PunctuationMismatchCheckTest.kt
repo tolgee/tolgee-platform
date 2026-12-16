@@ -300,7 +300,7 @@ class PunctuationMismatchCheckTest {
   }
 
   @Test
-  fun `uses the double ellipsis for Chinese and Japanese`() {
+  fun `asks for the double ellipsis in Chinese and Japanese instead of three dots`() {
     listOf("zh-Hans" to "你好...", "zh-Hant" to "你好...", "ja" to "こんにちは...").forEach { (tag, text) ->
       check.check(params(text, "Hello…", languageTag = tag)).assertSingleIssue {
         message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
@@ -310,14 +310,28 @@ class PunctuationMismatchCheckTest {
         position(text.length - 3, text.length)
       }
     }
+  }
+
+  @Test
+  fun `asks for the double ellipsis in Chinese instead of a single ellipsis character`() {
     check.check(params("你好…", "Hello…", languageTag = "zh-Hans")).assertSingleIssue {
       message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
       param("punctuation", "…")
       param("expected", "……")
       replacement("……")
     }
+  }
+
+  @Test
+  fun `accepts the double ellipsis in Chinese and Japanese`() {
     check.check(params("你好……", "Hello…", languageTag = "zh-Hans")).assertNoIssues()
     check.check(params("こんにちは……", "Hello…", languageTag = "ja")).assertNoIssues()
+  }
+
+  @Test
+  fun `accepts any ellipsis form in Chinese when the source uses three dots`() {
+    check.check(params("你好...", "Hello...", languageTag = "zh-Hans")).assertNoIssues()
+    check.check(params("你好……", "Hello...", languageTag = "zh-Hans")).assertNoIssues()
   }
 
   @Test
@@ -356,5 +370,34 @@ class PunctuationMismatchCheckTest {
       replacement("…")
       position(7, 11)
     }
+  }
+
+  @Test
+  fun `asks for the ellipsis character when the source mixes dots and the ellipsis character`() {
+    check.check(params("Bonjour...", "Hello...…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "...")
+      param("expected", "…")
+      replacement("…")
+      position(7, 10)
+    }
+  }
+
+  @Test
+  fun `replaces two trailing dots as a whole`() {
+    check.check(params("Bonjour..", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "..")
+      param("expected", "…")
+      replacement("…")
+      position(7, 9)
+    }
+    check.check(params("Bonjour..", "Hello!")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "..")
+      replacement("!")
+      position(7, 9)
+    }
+    check.check(params("Bonjour..", "Hello.")).assertNoIssues()
   }
 }
