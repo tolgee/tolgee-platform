@@ -11,8 +11,16 @@ export const GitBranchChip = ({ name }: Props) => {
   const { t } = useTranslate();
 
   return (
-    <Tooltip title={t('git_branch_tooltip')}>
-      <Box display="inline-flex">
+    <Tooltip
+      title={
+        <>
+          {t('git_branch_tooltip')}
+          <br />
+          {name}
+        </>
+      }
+    >
+      <Box display="inline-flex" minWidth={0} maxWidth="100%">
         <MonospaceChip>{name}</MonospaceChip>
       </Box>
     </Tooltip>
