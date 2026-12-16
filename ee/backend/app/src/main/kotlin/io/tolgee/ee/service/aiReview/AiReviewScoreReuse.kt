@@ -36,7 +36,7 @@ class AiReviewScoreReuse(
     val project = projectService.getDto(translation.key.project.id)
     if (row.score == null && !isBranchingEnabled(project)) return null
     val setup = currentSetup(project.organizationOwnerId, project.id, promptId) ?: return null
-    if (isValid(row, translation, setup)) return row
+    if (isOwnScoreValid(row, translation, setup)) return row
     val candidates = branchSiblingScores(project, listOf(translation.id), baseLanguageId)[translation.id].orEmpty()
     return bestBranchSibling(candidates, setup)
   }
@@ -62,7 +62,14 @@ class AiReviewScoreReuse(
     }
   }
 
-  fun isValid(
+  // An AI-managed row survives a change of the source text, so its score can be from the old one.
+  fun isOwnScoreValid(
+    row: TranslationAiReview,
+    translation: Translation,
+    setup: ReviewSetup,
+  ): Boolean = !AiReviewEligibility.isAiManagedReview(translation, row) && isValid(row, translation, setup)
+
+  private fun isValid(
     row: TranslationAiReview,
     translation: Translation,
     setup: ReviewSetup,

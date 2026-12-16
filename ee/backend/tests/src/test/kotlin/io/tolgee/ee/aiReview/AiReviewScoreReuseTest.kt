@@ -8,6 +8,7 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.Project
 import io.tolgee.model.aiReview.TranslationAiReview
 import io.tolgee.model.enums.LlmProviderPriority
+import io.tolgee.model.enums.TranslationProtection
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.aiReview.AiReviewFailureReason
 import io.tolgee.model.enums.aiReview.AiReviewRuleMode
@@ -371,6 +372,20 @@ class AiReviewScoreReuseTest : AbstractAiReviewScoreReuseTest() {
     previewOnGerman().andAssertThatJson {
       node("toReview").isEqualTo(0)
       node("reusedScoreCount").isEqualTo(0)
+      node("skipped.ALREADY_HAS_RESULT").isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun `a below-threshold result of a protected Reviewed translation is skipped after the threshold drops`() {
+    testData.project.translationProtection = TranslationProtection.PROTECT_REVIEWED
+    testData.deTranslation.state = TranslationState.REVIEWED
+    testData.rule.threshold = 80
+    scoredRow(status = AiReviewStatus.BELOW_THRESHOLD, score = 82)
+    save()
+
+    previewOnGerman().andAssertThatJson {
+      node("toReview").isEqualTo(0)
       node("skipped.ALREADY_HAS_RESULT").isEqualTo(1)
     }
   }

@@ -258,7 +258,7 @@ class AiReviewRunService(
     ): Boolean {
       if (row == null || !request.allowsScoreReuse()) return false
       val setup = setupOf(decision) ?: return false
-      return scoreReuse.isValid(row, translation, setup)
+      return scoreReuse.isOwnScoreValid(row, translation, setup)
     }
 
     private fun reusesBranchSibling(
