@@ -45,7 +45,7 @@ export const SadEmotionMessage: React.FC<
               : communityEmptyMouseLightUrl
           }
           draggable="false"
-          height={props.height || '160px'}
+          height={props.height || '200px'}
         />
       )}
       {props.hint && <Box py={4}>{props.hint}</Box>}

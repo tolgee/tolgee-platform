@@ -288,7 +288,7 @@ export const CommunityLanguages = ({
         ))}
 
         {search && targets.length === 0 && (
-          <EmptyListMessage height="160px">
+          <EmptyListMessage>
             <T keyName="community_languages_search_empty" params={{ search }} />
           </EmptyListMessage>
         )}
