@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import { DocsTheme } from './DocsTheme';
 import type { IconSource } from './iconMeta';
-import { ICON_MEANINGS, anchorOf, iconEntries } from './iconMeta';
+import { anchorOf, iconEntries, meaningOf } from './iconMeta';
 
 export const IconGrid = ({ source }: { source: IconSource }) => (
   <DocsTheme>
@@ -18,7 +18,7 @@ export const IconGrid = ({ source }: { source: IconSource }) => (
           key={name}
           component="a"
           href={`#${anchorOf(source, name)}`}
-          title={`${name} — ${ICON_MEANINGS[source][name]?.means ?? 'no meaning yet'}`}
+          title={`${name} — ${meaningOf(source, name)?.means ?? 'no meaning yet'}`}
           sx={{
             display: 'flex',
             alignItems: 'center',

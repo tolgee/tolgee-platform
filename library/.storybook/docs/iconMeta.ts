@@ -1,7 +1,6 @@
 import * as untitled from '../../src/icons';
 import * as custom from '../../src/icons/custom';
 
-// Keyed by source because the two sets collide: `ArrowRight` exists in both.
 export type IconMeaning = {
   means: string;
 };
@@ -24,12 +23,38 @@ export const iconEntries = (source: IconSource) =>
     >,
   ).sort(([a], [b]) => byName(a, b));
 
+export const meaningOf = (source: IconSource, name: string) =>
+  (ICON_MEANINGS[source] as Record<string, IconMeaning | undefined>)[name];
+
 export const anchorOf = (source: IconSource, name: string) =>
   `icon-${source}-${name.toLowerCase()}`;
 
-export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
+export const ICON_MEANINGS: {
+  untitled: Partial<Record<keyof typeof untitled, IconMeaning>>;
+  custom: Partial<Record<keyof typeof custom, IconMeaning>>;
+} = {
   untitled: {
-    // Actions
+    AlignLeft: {
+      means: 'Word-based usage — marks a plan metric counted in hosted words.',
+    },
+    Bold01: { means: 'Bold, in the HTML template editor toolbar.' },
+    ClockRefresh: {
+      means: 'Reset to the current time, in the billing test clock.',
+    },
+    Cloud01: { means: 'Tolgee Cloud — marks a cloud subscription.' },
+    Download02: { means: 'Download a usage report.' },
+    Flag01: { means: 'Features granted to a subscription.' },
+    Italic01: { means: 'Italic, in the HTML template editor toolbar.' },
+    Lock01: {
+      means: 'Locked — plan tiers that follow a template and cannot be edited.',
+    },
+    PieChart01: { means: 'Usage breakdown of a plan or invoice.' },
+    Server01: { means: 'Self-hosted — marks a self-hosted subscription.' },
+    Share04: {
+      means: 'Opens in a new place — the full feature list of a plan.',
+    },
+    Sliders01: { means: 'Default word tiers, in plan administration.' },
+    Underline01: { means: 'Underline, in the HTML template editor toolbar.' },
     XClose: {
       means: 'Close — dismisses a dialog, panel or banner, removes a chip.',
     },
@@ -57,8 +82,6 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     Send03: { means: 'Send a comment.' },
     Share03: { means: 'Share an activity item.' },
     CameraPlus: { means: 'Attach a screenshot to a key.' },
-
-    // Navigation and layout
     ChevronDown: { means: 'Expand a collapsed section.' },
     ChevronUp: { means: 'Collapse an expanded section.' },
     ChevronRight: {
@@ -76,8 +99,6 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     SearchSm: { means: 'Search — marks a search input.' },
     FilterLines: { means: 'Filter.' },
     Folder: { means: 'A project used as a source to copy from.' },
-
-    // Status
     Check: {
       means: 'Done — a resolved comment, a passed check, a completed step.',
     },
@@ -102,8 +123,6 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     Flag02: { means: 'Translation state marker.' },
     Zap: { means: 'Machine translated — marks an auto-filled key cell.' },
     Stars01: { means: 'AI review — its score badge and the rules it applied.' },
-
-    // Domain
     Translate01: { means: 'Translating as an activity, not a language.' },
     Globe01: { means: 'The languages of a project.' },
     Globe02: { means: 'Language switch in the translation controls.' },
@@ -137,16 +156,12 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     SwitchHorizontal01: {
       means: 'A connection between Tolgee and another system.',
     },
-
-    // Files
     File02: { means: 'A selected or droppable file.' },
     UploadCloud02: { means: 'Import — brings data in from a file.' },
     UploadCloud01: {
       means: 'Drop area for an upload.',
     },
     FileDownload03: { means: 'Export — takes data out to a file.' },
-
-    // Development and integration
     Code01: { means: 'Integration snippet in a guide.' },
     Code02: {
       means: 'Generated code — an AI result or the project code view.',
@@ -155,8 +170,6 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     GitBranch02: { means: 'A branch.' },
     GitMerge: { means: 'Merging a branch.' },
     ShieldTick: { means: 'A protected branch.' },
-
-    // Account and appearance
     Key02: { means: 'Credentials — password and SSO sign-in.' },
     Key01: { means: 'A passkey.' },
     Fingerprint01: { means: 'Sign in with a passkey.' },
@@ -167,8 +180,6 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     Settings01: { means: 'Settings of the thing at hand.' },
     Moon01: { means: 'Dark theme.' },
     Sun: { means: 'Light theme.' },
-
-    // Keyboard hints — rendered inside shortcut chips, not as UI actions
     ArrowUp: {
       means: 'The up arrow key, drawn inside a keyboard shortcut hint.',
     },
@@ -188,52 +199,37 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
   },
 
   custom: {
-    // Brand marks — the one group with no Untitled UI equivalent
     GitHub: { means: 'GitHub, on sign-in and in the help menu.' },
     Google: { means: 'Google, on sign-in.' },
     Slack: { means: 'The Slack integration.' },
-
-    // Tolgee concepts the icon set has no glyph for
     Mt: { means: 'Machine translation, as a source of a translation.' },
     MachineTranslation: {
       means: 'Machine translation.',
     },
     TranslationMemory: { means: 'Translation memory as a source.' },
-    TranslationMemoryAlt: {
-      means: 'Translation memory.',
-    },
-    BackTranslation: { means: 'Back translation of a segment.' },
+    TranslationMemoryAlt: { means: 'Not used in the app at the moment.' },
+    BackTranslation: { means: 'Not used in the app at the moment.' },
     Suggestion: { means: 'A suggested translation.' },
-    OtherLanguages: {
-      means: 'The remaining languages of a key.',
-    },
+    OtherLanguages: { means: 'Not used in the app at the moment.' },
     Translation: { means: 'A translation as an object.' },
     QaCheck: { means: 'A quality-assurance check.' },
     CheckCircleDash: { means: 'A check that has not run yet.' },
     QsFinished: { means: 'The quick start guide, finished.' },
-    Taskinfo: { means: 'Details of a task.' },
+    Taskinfo: { means: 'Not used in the app at the moment.' },
     TaskDetail: {
       means: 'Task detail panel.',
     },
     Projects: { means: 'The project list.' },
     Integration: { means: 'An integration with another tool.' },
-    Dropzone: { means: 'Drop area art for file upload.' },
+    Dropzone: { means: 'Not used in the app at the moment.' },
     Preview: { means: 'Preview of a dataset or result.' },
     Stars: { means: 'AI — marks a generated suggestion.' },
     CopyBase: { means: 'Copy the base language value into a translation.' },
-
-    // Celebration art
     Tada: { means: 'Celebration after finishing a flow.' },
-    Celebration: {
-      means: 'Celebration.',
-    },
-    Rocket: { means: 'Launch or upgrade.' },
+    Celebration: { means: 'Not used in the app at the moment.' },
+    Rocket: { means: 'Not used in the app at the moment.' },
     RocketFilled: { means: 'Launch or upgrade, filled.' },
-    CameraSad: {
-      means: 'A screenshot that could not be loaded.',
-    },
-
-    // General
+    CameraSad: { means: 'Not used in the app at the moment.' },
     ArrowRight: {
       means: 'Right arrow.',
     },
@@ -242,16 +238,14 @@ export const ICON_MEANINGS: Record<IconSource, Record<string, IconMeaning>> = {
     CheckDone: { means: 'Completed.' },
     Settings: { means: 'Settings.' },
     Sort: { means: 'Sorting of a list.' },
-    FilterLines2: {
-      means: 'Filter.',
-    },
+    FilterLines2: { means: 'Not used in the app at the moment.' },
     Import: { means: 'Import.' },
     Export: { means: 'Export.' },
-    UserAdd: { means: 'Invite a user.' },
-    UserSetting: { means: 'User settings.' },
+    UserAdd: { means: 'Not used in the app at the moment.' },
+    UserSetting: { means: 'Not used in the app at the moment.' },
     CheckBoxOutlineBlank: {
       means: 'An empty checkbox.',
     },
-    TwoLinesVertical: { means: 'A two-line layout marker.' },
+    TwoLinesVertical: { means: 'Not used in the app at the moment.' },
   },
 };

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Box } from '@mui/material';
+import { Box, TextField } from '@mui/material';
 import { DocsTheme } from './DocsTheme';
 import type { IconSource } from './iconMeta';
-import { ICON_MEANINGS, anchorOf, iconEntries } from './iconMeta';
+import { anchorOf, iconEntries, meaningOf } from './iconMeta';
 
 const SOURCES: { source: IconSource; label: string }[] = [
   { source: 'untitled', label: 'Untitled UI' },
@@ -20,7 +20,7 @@ export const IconMeanings = () => {
         label,
         name,
         Icon,
-        meaning: ICON_MEANINGS[source][name],
+        meaning: meaningOf(source, name),
       }))
       .filter(
         ({ name, meaning }) =>
@@ -33,23 +33,13 @@ export const IconMeanings = () => {
   return (
     <DocsTheme>
       <Box sx={{ my: 2, color: 'text.primary' }}>
-        <Box
-          component="input"
+        <TextField
+          size="small"
+          fullWidth
           value={query}
           placeholder="Filter by name or meaning…"
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-            setQuery(e.target.value)
-          }
-          sx={{
-            width: '100%',
-            p: 1,
-            mb: 2,
-            typography: 'body2',
-            color: 'text.primary',
-            background: (theme) => theme.palette.background.paper,
-            border: (theme) => `1px solid ${theme.palette.divider}`,
-            borderRadius: 1,
-          }}
+          onChange={(e) => setQuery(e.target.value)}
+          sx={{ mb: 2 }}
         />
 
         {rows.map(({ source, label, name, Icon, meaning }) => (

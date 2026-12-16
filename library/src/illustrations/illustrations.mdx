@@ -8,9 +8,10 @@ import { IllustrationGallery } from '../../.storybook/docs/IllustrationGallery';
 Drawings that are not icons. They carry their own size and composition, appear once on a screen, and
 are never interchangeable with a glyph — an empty state, a placeholder, art that sets a tone.
 
-They come in two forms. Most are exported as a URL and rendered with `<img>`; the mouse drawings
-have a separate drawing for each mode, so the screen picks the one that matches the theme. The few
-that take their color from the surrounding text are exported as React components instead.
+They come in two forms. Most are exported as a URL and rendered with `<img>`; a drawing whose export
+name ends in `Light` or `Dark` has a separate file for each mode, so the screen picks the one that
+matches the theme. The few that take their color from the surrounding text are exported as React
+components instead.
 
 ```
 import {
@@ -27,9 +28,9 @@ import {
 
 ## Illustration or icon?
 
-The boundary is measurable, so it does not have to be argued about:
+The boundary is the size the drawing is made for:
 
-- **viewBox up to 24×24, takes its color from the surrounding text** — an icon. It goes to
+- **drawn on the 24×24 grid, takes its color from the surrounding text** — an icon. It goes to
   `library/src/icons/custom` and gets a meaning on **Foundations → Icons**.
 - **larger, with its own intrinsic size** — an illustration. It goes here.
 

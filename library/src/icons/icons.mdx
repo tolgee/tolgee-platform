@@ -8,19 +8,25 @@ import { IconSizes } from '../../.storybook/docs/IconSizes';
 # Icons
 
 Two sets are in use. Most glyphs come from [Untitled UI](https://www.untitledui.com/free-icons) —
-about a thousand exist, and this page lists only the ones the product actually reaches for. The rest
-were drawn for Tolgee, because the set had nothing for them.
+about a thousand exist, and this page lists the ones Tolgee and its billing use. The rest were drawn
+for Tolgee, because the set had nothing for them; a few of those are not used anywhere yet and say
+so.
 
-Anything larger than 24×24 is not an icon and lives on **Foundations → Illustrations**.
+An icon is drawn on a 24×24 grid. Anything with its own, larger size is not an icon and lives on
+**Foundations → Illustrations**.
 
 ## General rules
 
-1. **Import from the library**, never from the package or a raw file:
+1. **Import from the library** in new code:
 
    ```
    import { Plus } from '@tginternal/library/icons';
    import { Slack } from '@tginternal/library/icons/custom';
    ```
+
+   Existing code still imports from `@untitled-ui/icons-react` and `tg.component/CustomIcons`. Until
+   it moves over, an Untitled UI icon imported directly must also be added to
+   `library/src/icons/index.ts`, or this page does not know about it.
 
 2. **Never set a color.** An icon inherits it from the surrounding text, which is what makes it
    follow the Light and Dark switch. An icon that needs its own color is a sign the surrounding

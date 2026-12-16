@@ -1,6 +1,4 @@
 /// <reference types="vite-plugin-svgr/client" preserve="true" />
-// The reference travels with this module: anything compiling it — the library, the webapp
-// through its source alias, Storybook — needs the `?react` declaration in its own program.
 
 export { default as ArrowDropDown } from './svg/arrow-drop-down.svg?react';
 export { default as ArrowRight } from './svg/arrow-right.svg?react';

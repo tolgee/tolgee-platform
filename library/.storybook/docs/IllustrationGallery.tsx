@@ -7,7 +7,8 @@ import { DARK_THEME, LIGHT_THEME } from './themes';
 type Illustration = string | ComponentType<{ width?: number }>;
 
 const BELONGS_TO: Record<string, string> = {
-  GlossaryEmpty: 'The glossary, before the first term has been added.',
+  GlossaryEmpty:
+    'The glossaries list, before the first glossary has been created.',
   PromptImage: 'The AI prompts list, before the first prompt has been saved.',
   SelfHostedPlaceholder: 'The self-hosted plans list, in place of a plan card.',
   brokenMouseUrl: 'The global error page.',
@@ -27,15 +28,15 @@ type Entry = {
   }[];
 };
 
-const MODE_SUFFIX = /(Light|Dark)(Url)?$/;
+const MODE = /(Light|Dark)(?=Url$|$)/;
 
-const entries = (): Entry[] => {
+const groupIllustrationsByMode = (): Entry[] => {
   const byName = new Map<string, Entry>();
   for (const [name, illustration] of Object.entries(
     illustrations as Record<string, Illustration>,
   )) {
-    const match = name.match(MODE_SUFFIX);
-    const key = match ? name.replace(MODE_SUFFIX, '$2') : name;
+    const match = name.match(MODE);
+    const key = name.replace(MODE, '');
     const entry = byName.get(key) ?? { name: key, variants: [] };
     entry.variants.push({
       mode: match ? (match[1].toLowerCase() as 'light' | 'dark') : undefined,
@@ -70,7 +71,7 @@ const Preview = ({ illustration }: { illustration: Illustration }) => {
 export const IllustrationGallery = () => (
   <DocsTheme>
     <Box sx={{ my: 2, color: 'text.primary' }}>
-      {entries().map(({ name, variants }) => (
+      {groupIllustrationsByMode().map(({ name, variants }) => (
         <Box
           key={name}
           sx={{
