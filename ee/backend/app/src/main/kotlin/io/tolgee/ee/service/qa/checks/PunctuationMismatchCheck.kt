@@ -142,7 +142,7 @@ class PunctuationMismatchCheck : QaCheck {
       return text.trimEnd { it.isWhitespace() || it.category == CharCategory.FORMAT }
     }
 
-    fun trailingPunctuation(
+    private fun trailingPunctuation(
       text: String,
       languageTag: String?,
     ): String? {
@@ -159,7 +159,6 @@ class PunctuationMismatchCheck : QaCheck {
       if (ELLIPSIS_CHAR in punctuation || punctuation.length >= ELLIPSIS_DOTS) return ELLIPSIS
       if (punctuation == "..") return "."
       val char = punctuation.single()
-      // Greek writes the question mark as `;`.
       if (char == ';' && languageOf(languageTag) == GREEK) return "?"
       val canonical = ASCII_PUNCTUATION_EQUIVALENTS[char] ?: char
       return canonical.toString().takeIf { canonical in PUNCTUATION_CHARS }
