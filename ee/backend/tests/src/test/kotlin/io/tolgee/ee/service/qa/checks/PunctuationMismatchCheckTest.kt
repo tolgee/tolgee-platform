@@ -188,6 +188,62 @@ class PunctuationMismatchCheckTest {
   }
 
   @Test
+  fun `suggests the full stop of more scripts when adding`() {
+    listOf(
+      Triple("hi", "हो गया", "\u0964"),
+      Triple("bn", "হয়ে গেছে", "\u0964"),
+      Triple("ne", "भयो", "\u0964"),
+      Triple("hy", "Պատրաստ է", "\u0589"),
+      Triple("am", "ተከናውኗል", "\u1362"),
+      Triple("km", "រួចរាល់", "\u17D4"),
+      Triple("my", "ပြီးပါပြီ", "\u104B"),
+    ).forEach { (tag, text, expected) ->
+      check.check(params(text, "Done.", languageTag = tag)).assertSingleIssue {
+        message(QaIssueMessage.QA_PUNCTUATION_ADD)
+        replacement(expected)
+      }
+    }
+    check.check(params("መጀመሪያ", "First,", languageTag = "am")).assertSingleIssue { replacement("\u1363") }
+    check.check(params("መጀመሪያ", "First;", languageTag = "am")).assertSingleIssue { replacement("\u1364") }
+    check.check(params("ပထမ", "First,", languageTag = "my")).assertSingleIssue { replacement("\u104A") }
+  }
+
+  @Test
+  fun `suggests the question mark of Cantonese, Sorani and Pashto when adding`() {
+    check.check(params("确定吗", "Sure?", languageTag = "yue")).assertSingleIssue { replacement("？") }
+    check.check(params("دڵنیایت", "Sure?", languageTag = "ckb")).assertSingleIssue { replacement("؟") }
+    check.check(params("ډاډه یې", "Sure?", languageTag = "ps")).assertSingleIssue { replacement("؟") }
+  }
+
+  @Test
+  fun `treats Ethiopic, Khmer and Burmese marks as equivalent`() {
+    check.check(params("መጀመሪያ\u1363", "First,", languageTag = "am")).assertNoIssues()
+    check.check(params("መጀመሪያ\u1364", "First;", languageTag = "am")).assertNoIssues()
+    check.check(params("រួចរាល់\u17D4", "Done.", languageTag = "km")).assertNoIssues()
+    check.check(params("ပြီးပါပြီ\u104B", "Done.", languageTag = "my")).assertNoIssues()
+    check.check(params("ပထမ\u104A", "First,", languageTag = "my")).assertNoIssues()
+  }
+
+  @Test
+  fun `treats the Greek ano teleia as a semicolon only in Greek`() {
+    check.check(params("Πρώτα\u0387", "First;", languageTag = "el")).assertNoIssues()
+    check.check(params("Πρώτα\u00B7", "First;", languageTag = "el")).assertNoIssues()
+    check.check(params("Πρώτα", "First;", languageTag = "el")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
+      replacement("\u0387")
+    }
+    check.check(params("Primer\u00B7", "First;", languageTag = "ca")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
+      replacement(";")
+    }
+  }
+
+  @Test
+  fun `accepts a Thai translation without a full stop`() {
+    check.check(params("เสร็จแล้ว", "Done.", languageTag = "th")).assertNoIssues()
+  }
+
+  @Test
   fun `suggests ASCII punctuation when the base uses localized punctuation`() {
     check.check(params("Hello", "こんにちは。", baseLanguageTag = "ja")).assertSingleIssue {
       message(QaIssueMessage.QA_PUNCTUATION_ADD)
@@ -280,8 +336,14 @@ class PunctuationMismatchCheckTest {
   }
 
   @Test
-  fun `accepts the ellipsis character when the source uses three dots`() {
-    check.check(params("Bonjour…", "Hello...")).assertNoIssues()
+  fun `asks for three dots when the translation uses the ellipsis character`() {
+    check.check(params("Bonjour…", "Hello...")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "…")
+      param("expected", "...")
+      replacement("...")
+      position(7, 8)
+    }
   }
 
   @Test
@@ -300,25 +362,29 @@ class PunctuationMismatchCheckTest {
   }
 
   @Test
-  fun `asks for the double ellipsis in Chinese and Japanese instead of three dots`() {
-    listOf("zh-Hans" to "你好...", "zh-Hant" to "你好...", "ja" to "こんにちは...").forEach { (tag, text) ->
-      check.check(params(text, "Hello…", languageTag = tag)).assertSingleIssue {
-        message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
-        param("punctuation", "...")
-        param("expected", "……")
-        replacement("……")
-        position(text.length - 3, text.length)
-      }
+  fun `accepts three dots and a single ellipsis character in Chinese and Japanese`() {
+    listOf("zh-Hans" to "你好", "zh-Hant" to "你好", "ja" to "こんにちは").forEach { (tag, text) ->
+      check.check(params("$text...", "Hello…", languageTag = tag)).assertNoIssues()
+      check.check(params("$text…", "Hello…", languageTag = tag)).assertNoIssues()
     }
+    check.check(params("こんにちは…", "Hello...", languageTag = "ja")).assertNoIssues()
   }
 
   @Test
-  fun `asks for the double ellipsis in Chinese instead of a single ellipsis character`() {
-    check.check(params("你好…", "Hello…", languageTag = "zh-Hans")).assertSingleIssue {
-      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
-      param("punctuation", "…")
-      param("expected", "……")
+  fun `suggests the double ellipsis in Chinese and Japanese`() {
+    check.check(params("你好", "Hello…", languageTag = "zh-Hans")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
       replacement("……")
+    }
+    check.check(params("你好。", "Hello...", languageTag = "zh-Hans")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      replacement("……")
+    }
+    check.check(params("こんにちは。。。", "Hello…", languageTag = "ja")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "。。。")
+      replacement("……")
+      position(5, 8)
     }
   }
 
@@ -363,13 +429,7 @@ class PunctuationMismatchCheckTest {
       replacement("")
       position(7, 11)
     }
-    check.check(params("Bonjour...…", "Hello…")).assertSingleIssue {
-      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
-      param("punctuation", "...…")
-      param("expected", "…")
-      replacement("…")
-      position(7, 11)
-    }
+    check.check(params("Bonjour...…", "Hello…")).assertNoIssues()
   }
 
   @Test
@@ -399,5 +459,58 @@ class PunctuationMismatchCheckTest {
       position(7, 9)
     }
     check.check(params("Bonjour..", "Hello.")).assertNoIssues()
+  }
+
+  @Test
+  fun `compares the whole run of trailing marks`() {
+    check.check(params("Wirklich?", "Really?!", languageTag = "de")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "?")
+      param("expected", "?!")
+      replacement("?!")
+      position(8, 9)
+    }
+    check.check(params("Bonjour!", "Hello?!")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      replacement("?!")
+      position(7, 8)
+    }
+    check.check(params("Bonjour!!", "Hello.")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "!!")
+      replacement(".")
+      position(7, 9)
+    }
+    check.check(params("Bonjour…!", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "…!")
+      replacement("…")
+      position(7, 9)
+    }
+  }
+
+  @Test
+  fun `requires repeated marks to match`() {
+    check.check(params("Wow!", "Wow!!", languageTag = "de")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "!")
+      replacement("!!")
+    }
+  }
+
+  @Test
+  fun `looks at the marks before closing quotes`() {
+    check.check(params("Er sagte „Hallo“.", "He said \"Hi.\"", languageTag = "de")).assertNoIssues()
+    check.check(params("Klikněte na „Uložit.“", "Click \"Save\".", languageTag = "cs")).assertNoIssues()
+    check.check(params("Il a dit « Bonjour. »", "He said \"Hi.\"", languageTag = "fr")).assertNoIssues()
+    check.check(params("Klikněte na „Uložit!“", "Click \"Save\".", languageTag = "cs")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      replacement(".")
+      position(19, 20)
+    }
+    check.check(params("Klikněte na „Uložit“", "Click \"Save\".", languageTag = "cs")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
+      position(20, 20)
+    }
   }
 }
