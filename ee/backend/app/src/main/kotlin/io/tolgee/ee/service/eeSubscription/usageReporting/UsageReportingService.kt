@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
+import org.springframework.web.client.ResourceAccessException
 
 @Service
 class UsageReportingService(
@@ -62,8 +64,19 @@ class UsageReportingService(
       return
     }
 
-    reportAndStore(subscription, keys, seats, words = null)
+    try {
+      reportAndStore(subscription, keys, seats, words = null)
+    } catch (e: Exception) {
+      if (!e.isLicenceServerUnavailable()) {
+        throw e
+      }
+      logger.warn("Licence server unavailable, the usage will be reported later", e)
+      usageToReportService.storeUnreportedUsage(keys = keys, seats = seats)
+    }
   }
+
+  private fun Exception.isLicenceServerUnavailable(): Boolean =
+    this is HttpServerErrorException || this is ResourceAccessException
 
   fun markWordUsageChanged() {
     usageToReportService.markWordsDirty()
