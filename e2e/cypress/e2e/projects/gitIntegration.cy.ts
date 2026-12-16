@@ -229,6 +229,13 @@ describe('Git integration', () => {
       .shouldSendToInstallPage();
   });
 
+  it('goes on to the install page once when signing in brings no repository', () => {
+    view.stubNoGitHubRepositories().stubGitHubReturns();
+    view.visit(projectId);
+    view.openProviders().signInOnGitHub().shouldOfferInstall();
+    view.shouldHaveGoneToInstallPage(1);
+  });
+
   it('says that an owner on GitHub has to approve the app', () => {
     v2apiFetch(
       `projects/${projectId}/git-integration/github/installation-request`,

@@ -54,9 +54,10 @@ export const gitRepositoryQuery = (repository: GitRepositoryTarget) => ({
  */
 export const GIT_CONNECT_PROJECT_KEY = 'gitConnectProjectId';
 
-/** Says why the user went to GitHub, so the return knows whether to open the Connect dialog. */
+/** Says why the user went to GitHub, so the return knows where to go next. */
 export const GIT_CONNECT_INTENT_KEY = 'gitConnectIntent';
 export const GIT_CONNECT_INTENT_RECONNECT = 'reconnect';
+export const GIT_CONNECT_INTENT_SIGN_IN = 'sign-in';
 
 /**
  * Sends the browser to GitHub: to sign in (the user's repositories get refreshed on return), or
@@ -77,7 +78,9 @@ export const useGoToGitHub = () => {
 
   function go(
     mutation: typeof authorizeUrl | typeof installUrl,
-    intent?: typeof GIT_CONNECT_INTENT_RECONNECT
+    intent?:
+      | typeof GIT_CONNECT_INTENT_RECONNECT
+      | typeof GIT_CONNECT_INTENT_SIGN_IN
   ) {
     mutation.mutate(
       { path: { projectId: project.id } },
@@ -96,7 +99,7 @@ export const useGoToGitHub = () => {
   }
 
   return {
-    signIn: () => go(authorizeUrl),
+    signIn: () => go(authorizeUrl, GIT_CONNECT_INTENT_SIGN_IN),
     changeAccess: () => go(installUrl),
     reconnect: () => go(installUrl, GIT_CONNECT_INTENT_RECONNECT),
     isLoading: authorizeUrl.isLoading || installUrl.isLoading,
