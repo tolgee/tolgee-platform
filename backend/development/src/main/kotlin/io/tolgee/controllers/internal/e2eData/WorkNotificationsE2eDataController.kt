@@ -54,6 +54,14 @@ class WorkNotificationsE2eDataController(
         Timestamp(currentDateProvider.date.time),
       )
     }
+    jdbcTemplate.update(
+      "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at) " +
+        "values (?, 'TRANSLATIONS_TO_CHECK', ?, ?, 'REVIEW', ?)",
+      current.project.id,
+      current.cartTotalDe.self.id,
+      current.cartTotalDe.self.language.id,
+      Timestamp(currentDateProvider.date.time),
+    )
   }
 
   @PostMapping("/grow")
