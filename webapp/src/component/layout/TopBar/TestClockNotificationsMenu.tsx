@@ -21,6 +21,10 @@ export const TestClockNotificationsMenu = ({ userId }: Props) => {
     url: '/internal/notifications/next-summary/{userId}' as any,
     method: 'post',
   });
+  const processNow = useApiMutation({
+    url: '/internal/notifications/process-now' as any,
+    method: 'post',
+  });
 
   const run = async (mutation: typeof endCurrent) => {
     setAnchor(null);
@@ -48,6 +52,15 @@ export const TestClockNotificationsMenu = ({ userId }: Props) => {
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}
       >
+        <MenuItem
+          onClick={() => run(processNow)}
+          data-cy="test-clock-process-notifications"
+        >
+          <T
+            keyName="development-test-clock-process-notifications"
+            defaultValue="Process notifications now"
+          />
+        </MenuItem>
         <MenuItem
           onClick={() => run(endCurrent)}
           data-cy="test-clock-end-current-notifications"

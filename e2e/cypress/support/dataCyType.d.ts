@@ -1194,6 +1194,7 @@ declare namespace DataCy {
         "test-clock-end-current-notifications": true;
         "test-clock-jump-to-next-summary": true;
         "test-clock-notifications-menu": true;
+        "test-clock-process-notifications": true;
         "this-is-the-element": true;
         "tm-add-project-autocomplete": true;
         "tm-add-project-option": true;

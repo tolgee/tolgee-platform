@@ -5,6 +5,8 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.service.notification.summary.SummaryScheduleCalculator
 import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.notification.summary.SummaryScheduler
+import io.tolgee.service.notification.work.NotificationPendingRepository
+import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.service.notification.work.WorkNotificationActivityService
 import io.tolgee.service.security.UserAccountService
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
@@ -25,12 +27,24 @@ class NotificationsTestController(
   private val summaryScheduleService: SummaryScheduleService,
   private val currentDateProvider: CurrentDateProvider,
   private val userAccountService: UserAccountService,
+  private val notificationPendingRepository: NotificationPendingRepository,
+  private val notificationWorkRunner: NotificationWorkRunner,
 ) {
   @PostMapping("/end-current/{userId}")
   fun endCurrent(
     @PathVariable userId: Long,
   ) {
     workNotificationActivityService.closeOpen(userId)
+  }
+
+  /** The test clock is frozen, so the quiet time never passes while it is set; this skips it. */
+  @PostMapping("/process-now")
+  fun processNow() {
+    val projectIds =
+      notificationPendingRepository.findProjectIdsWithPendingRevisions() +
+        notificationPendingRepository.findEarliestRechecks().map { it.projectId } +
+        notificationPendingRepository.findProjectIdsWithEndedJobWaits()
+    projectIds.toSet().forEach { notificationWorkRunner.run(it) }
   }
 
   @PostMapping("/next-summary/{userId}")

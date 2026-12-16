@@ -161,6 +161,27 @@ class NotificationWorkSweeperTest : ProjectAuthControllerTest("/v2/projects/") {
     workJobCount(projectId).assert.isEqualTo(0)
   }
 
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `moving the test clock back pulls pending times from the future to the new time`() {
+    save()
+    projectSupplier = { testData.project }
+    val now = currentDateProvider.date
+    moveCurrentDate(Duration.ofDays(1))
+    change("tomorrow")
+
+    setForcedDate(now)
+
+    jdbcTemplate
+      .queryForList(
+        "select created_at from notification_pending_revision where project_id = ?",
+        java.sql.Timestamp::class.java,
+        testData.project.id,
+      ).map { it!!.time }
+      .assert
+      .containsExactly(now.time)
+  }
+
   private fun save() {
     testDataService.saveTestData(testData.root)
     userAccount = testData.anna
