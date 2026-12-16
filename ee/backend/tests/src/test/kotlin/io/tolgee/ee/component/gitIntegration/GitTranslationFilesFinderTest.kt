@@ -340,9 +340,16 @@ class GitTranslationFilesFinderTest {
     val places = places("functions/locales/en.json", "lib/l10n/app_en.arb", "lib/l10n/app_cs.arb")
 
     places.map { it.template }.assert.containsExactly(
-      "lib/l10n/app_{languageTag}.arb",
+      "lib/l10n/app_{snakeLanguageTag}.arb",
       "functions/locales/{languageTag}.json",
     )
+  }
+
+  @Test
+  fun `a Flutter file names a language with a region with an underscore`() {
+    read("lib/l10n/app_en.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/app_{snakeLanguageTag}.arb")
+    read("lib/l10n/en.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/{snakeLanguageTag}.arb")
+    read("lib/l10n/app_pt-BR.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/app_{languageTag}.arb")
   }
 
   @Test
@@ -539,7 +546,8 @@ class GitTranslationFilesFinderTest {
   private fun read(
     path: String,
     project: GitFilesProject = plain,
-  ) = GitTranslationFilesFinder.read(path, project, "json")
+    extension: String = "json",
+  ) = GitTranslationFilesFinder.read(path, project, extension)
 
   private fun template(
     path: String,
