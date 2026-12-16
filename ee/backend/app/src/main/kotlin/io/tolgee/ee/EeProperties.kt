@@ -10,12 +10,6 @@ class EeProperties(
   @DocProperty(hidden = true)
   var licenseServer: String = "https://app.tolgee.io",
   @DocProperty(hidden = true)
-  var licenseServerConnectTimeoutInMs: Long = 5_000,
-  /**
-   * Usage reports run inside the transaction of the write that triggered them, which waits for
-   * this long when the licence server stops answering.
-   */
-  @DocProperty(hidden = true)
   var licenseServerResponseTimeoutInMs: Long = 15_000,
   @DocProperty(hidden = true)
   var reportUsageFixedDelayInMs: Long = 60_000,

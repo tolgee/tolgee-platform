@@ -18,7 +18,7 @@ class TolgeeCloudLicencingClientConfiguration {
   fun tolgeeCloudLicencingClient(eeProperties: EeProperties): TolgeeCloudLicencingClient {
     val requestFactory =
       SimpleClientHttpRequestFactory().apply {
-        setConnectTimeout(Duration.ofMillis(eeProperties.licenseServerConnectTimeoutInMs))
+        setConnectTimeout(Duration.ofSeconds(5))
         setReadTimeout(Duration.ofMillis(eeProperties.licenseServerResponseTimeoutInMs))
       }
     return TolgeeCloudLicencingClient(HttpClient(RestTemplate(requestFactory)), eeProperties)
