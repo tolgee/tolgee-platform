@@ -319,7 +319,7 @@ export const CommunityLanguages = ({
               }
               alt=""
               draggable={false}
-              height={160}
+              height={200}
               style={{ opacity: 0.6 }}
             />
           </Box>
