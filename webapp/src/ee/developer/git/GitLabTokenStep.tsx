@@ -23,8 +23,7 @@ import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 import { StyledHelp } from 'tg.ee.module/developer/git/GitConnectHelp';
 import { StyledProvider } from 'tg.ee.module/developer/git/GitProviderStep';
 
-const TOKEN_DOCS =
-  'https://docs.gitlab.com/user/project/settings/project_access_tokens/';
+const TOKEN_DOCS = 'https://docs.gitlab.com/security/tokens/';
 
 const StyledContent = styled(DialogContent)`
   display: grid;
