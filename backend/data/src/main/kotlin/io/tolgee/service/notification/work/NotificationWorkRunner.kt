@@ -54,10 +54,31 @@ class NotificationWorkRunner(
     while (true) {
       val page = notificationPendingRepository.findPendingRevisions(projectId, notificationsProperties.pageSize)
       if (page.isEmpty()) return
-      page.forEach { revision ->
+      val (started, fresh) = page.partition { it.cursorEntityClass != null }
+      started.forEach { revision ->
         if (!budget.tryStartUnit()) return
         if (!expandSafely(revision, budget)) return
       }
+      if (fresh.isEmpty()) continue
+      if (!budget.tryStartUnit()) return
+      if (!expandTogetherSafely(fresh, budget)) return
+    }
+  }
+
+  /** A bad revision must not drop the others, so on an error they are expanded one by one. */
+  private fun expandTogetherSafely(
+    revisions: List<PendingRevision>,
+    budget: NotificationWorkBudget,
+  ): Boolean {
+    try {
+      return expander.expandRevisionsWithinBudget(revisions, budget)
+    } catch (e: DataAccessException) {
+      throw e
+    } catch (e: PersistenceException) {
+      throw e
+    } catch (e: Exception) {
+      logger.warn("Cannot expand ${revisions.size} pending revisions together, expanding them one by one", e)
+      return revisions.all { expandSafely(it, budget) }
     }
   }
 

@@ -170,6 +170,40 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `small revisions are expanded together, each item with its own revision's author`() {
+    createKeyWithTranslations("anna.key", mapOf("en" to "Anna"))
+    userAccount = testData.tom.self
+    setText("de", "Von Tom")
+    pendingRevisionCount().assert.isEqualTo(2)
+
+    processPendingTogether()
+
+    val annaKeyId = keyService.get(testData.project.id, "anna.key", null).id
+    items().assert.contains(Item("NEW_KEYS", annaKeyId, annaKeyId, 0, false, testData.anna.id))
+    items().assert.contains(translationItem("de", cleared = false).copy(authorId = testData.tom.self.id))
+    pendingRevisionCount().assert.isEqualTo(0)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `revisions expanded together continue from a cursor when a page is full`() {
+    notificationsProperties.pageSize = 2
+    notificationsProperties.runBudgetInMs = 0
+    setText("de", "Erst")
+    createKeyWithTranslations("big.key", mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand"))
+
+    processPendingTogether()
+    pendingRevisionCount().assert.isEqualTo(1)
+    cursorEntityIds().single().assert.isNotNull()
+
+    repeat(5) { processPending() }
+    items().assert.hasSize(5)
+    items().toSet().assert.hasSize(5)
+    pendingRevisionCount().assert.isEqualTo(0)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `a revision bigger than a page`() {
     notificationsProperties.pageSize = 2
     createKeyWithTranslations("big.key", mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand"))
@@ -264,6 +298,15 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
     ).andIsCreated.andReturn().response.contentAsString.let {
       jacksonObjectMapper().readTree(it).get("id").asLong()
     }
+
+  private fun processPendingTogether() {
+    executeInNewTransaction {
+      expander.expandRevisionsWithinBudget(
+        notificationPendingRepository.findPendingRevisions(testData.project.id, 100),
+        NotificationWorkBudget(System.nanoTime(), notificationsProperties.runBudgetInMs),
+      )
+    }
+  }
 
   private fun processPending() {
     executeInNewTransaction {

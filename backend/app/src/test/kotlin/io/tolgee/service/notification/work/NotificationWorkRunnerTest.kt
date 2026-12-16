@@ -96,6 +96,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     change("v1")
     change("v2")
     val failingRevisionId = pendingRevisionIds().minOf { it!! }
+    doThrow(IllegalStateException("broken revision")).whenever(expander).expandRevisionsWithinBudget(any(), any())
     doThrow(IllegalStateException("broken revision"))
       .whenever(expander)
       .expandRevisionWithinBudget(argThat { revisionId == failingRevisionId }, any())
@@ -103,6 +104,8 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     executeInNewTransaction { runner.run(testData.project.id) }
 
     pendingRevisionIds().assert.isEmpty()
+    pendingItemCount().assert.isEqualTo(0L)
+    toCheckNotificationCount().assert.isGreaterThan(0L)
   }
 
   @Test
@@ -111,7 +114,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     change("v1")
     doAnswer { jdbcTemplate.execute("select * from no_such_table") }
       .whenever(expander)
-      .expandRevisionWithinBudget(any(), any())
+      .expandRevisionsWithinBudget(any(), any())
     moveCurrentDate(Duration.ofSeconds(31))
 
     sweeper.sweep()
@@ -158,13 +161,16 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     change("v1")
     change("v2")
     val budget = notificationsProperties.runBudgetInMs
+    val pageSize = notificationsProperties.pageSize
     notificationsProperties.runBudgetInMs = 0
+    notificationsProperties.pageSize = 1
     try {
       executeInNewTransaction { runner.run(testData.project.id) }
     } finally {
       notificationsProperties.runBudgetInMs = budget
+      notificationsProperties.pageSize = pageSize
     }
-    pendingRevisionIds().assert.hasSize(1)
+    pendingRevisionIds().assert.isNotEmpty()
     pendingItemCount().assert.isEqualTo(0L)
     toCheckNotificationCount().assert.isGreaterThan(0L)
 

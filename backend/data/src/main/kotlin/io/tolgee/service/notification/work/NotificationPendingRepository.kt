@@ -38,6 +38,14 @@ class NotificationPendingRepository(
     jdbcTemplate.update("delete from notification_pending_revision where revision_id = ?", revisionId)
   }
 
+  fun deletePendingRevisions(revisionIds: Collection<Long>) {
+    if (revisionIds.isEmpty()) return
+    jdbcTemplate.update(
+      "delete from notification_pending_revision where revision_id = any(?)",
+      revisionIds.toTypedArray(),
+    )
+  }
+
   fun findPendingRevisions(
     projectId: Long,
     limit: Int,
@@ -121,19 +129,22 @@ class NotificationPendingRepository(
   }
 
   /** `rowCount` counts every row read, also the ones that make no item: the caller pages on it. */
-  fun expandRevisionPage(
-    revision: PendingRevision,
+  fun expandRevisionsPage(
+    projectId: Long,
+    revisionIds: List<Long>,
+    after: ExpansionCursor,
     pageSize: Int,
     now: Date,
   ): ExpandedPage =
     NamedParameterJdbcTemplate(jdbcTemplate).queryForObject(
       """
       with page as (
-        select me.entity_class, me.entity_id, me.revision_type, me.modifications, me.branch_id
+        select me.activity_revision_id as revision_id, me.entity_class, me.entity_id, me.revision_type,
+          me.modifications, me.branch_id
         from activity_modified_entity me
-        where me.activity_revision_id = :revisionId
-        and (me.entity_class, me.entity_id) > (:cursorClass, :cursorId)
-        order by me.entity_class, me.entity_id
+        where me.activity_revision_id = any(cast(:revisionIds as bigint[]))
+        and (me.activity_revision_id, me.entity_class, me.entity_id) > (:cursorRevisionId, :cursorClass, :cursorId)
+        order by me.activity_revision_id, me.entity_class, me.entity_id
         limit :pageSize
       ),
       kept as (
@@ -149,8 +160,8 @@ class NotificationPendingRepository(
         )
       ),
       items as (
-        select 'NEW_KEYS' as type, k.entity_id as item_id, k.entity_id as key_id, $KEY_LEVEL_LANGUAGE_ID::bigint as language_id,
-          false as cleared
+        select k.revision_id, 'NEW_KEYS' as type, k.entity_id as item_id, k.entity_id as key_id,
+          $KEY_LEVEL_LANGUAGE_ID::bigint as language_id, false as cleared
         from kept k
         where k.entity_class = 'Key'
         and (
@@ -158,7 +169,7 @@ class NotificationPendingRepository(
           or (k.modifications -> 'deletedAt' ->> 'new' is null and k.modifications -> 'deletedAt' ->> 'old' is not null)
         )
         union all
-        select 'TRANSLATIONS_TO_CHECK', k.entity_id, t.key_id, t.language_id,
+        select k.revision_id, 'TRANSLATIONS_TO_CHECK', k.entity_id, t.key_id, t.language_id,
           coalesce(k.modifications -> 'text' ->> 'new', '') = ''
             and coalesce(k.modifications -> 'text' ->> 'old', '') <> ''
         from kept k
@@ -168,7 +179,7 @@ class NotificationPendingRepository(
         union all
         -- Imports set `outdated` with a bulk update that writes no activity, so a base text change
         -- stands for the outdated flag of the key's other translations.
-        select 'TRANSLATIONS_TO_CHECK', o.id, o.key_id, o.language_id, false
+        select k.revision_id, 'TRANSLATIONS_TO_CHECK', o.id, o.key_id, o.language_id, false
         from kept k
         join translation bt on bt.id = k.entity_id
         join project p on p.id = :projectId and p.base_language_id = bt.language_id
@@ -176,12 +187,12 @@ class NotificationPendingRepository(
         where k.entity_class = 'Translation' and k.revision_type = 1 and jsonb_exists(k.modifications, 'text')
         and coalesce(o.text, '') <> ''
         union all
-        select 'SUGGESTIONS', k.entity_id, s.key_id, s.language_id, false
+        select k.revision_id, 'SUGGESTIONS', k.entity_id, s.key_id, s.language_id, false
         from kept k
         join translation_suggestion s on s.id = k.entity_id
         where k.entity_class = 'TranslationSuggestion' and k.revision_type = 0
         union all
-        select 'COMMENT_ADDED', k.entity_id, t.key_id, t.language_id, false
+        select k.revision_id, 'COMMENT_ADDED', k.entity_id, t.key_id, t.language_id, false
         from kept k
         join translation_comment c on c.id = k.entity_id
         join translation t on t.id = c.translation_id
@@ -193,29 +204,33 @@ class NotificationPendingRepository(
         select :projectId, i.type, i.item_id, i.key_id, i.language_id, i.cleared, ar.author_id, ar.system_actor,
           :now, :now
         from items i
-        join activity_revision ar on ar.id = :revisionId
+        join activity_revision ar on ar.id = i.revision_id
         returning 1
       )
       select
         (select count(*) from page) as row_count,
+        last.revision_id as last_revision_id,
         last.entity_class as last_class,
         last.entity_id as last_id
       from (select 1) one
       left join (
-        select entity_class, entity_id from page order by entity_class desc, entity_id desc limit 1
+        select revision_id, entity_class, entity_id from page
+        order by revision_id desc, entity_class desc, entity_id desc limit 1
       ) last on true
       """,
       mapOf(
-        "revisionId" to revision.revisionId,
-        "projectId" to revision.projectId,
-        "cursorClass" to (revision.cursorEntityClass ?: ""),
-        "cursorId" to (revision.cursorEntityId ?: Long.MIN_VALUE),
+        "revisionIds" to revisionIds.toTypedArray(),
+        "projectId" to projectId,
+        "cursorRevisionId" to after.revisionId,
+        "cursorClass" to after.entityClass,
+        "cursorId" to after.entityId,
         "pageSize" to pageSize,
         "now" to Timestamp(now.time),
       ),
     ) { rs, _ ->
       ExpandedPage(
         rowCount = rs.getInt("row_count"),
+        lastRevisionId = rs.getLongOrNull("last_revision_id"),
         lastEntityClass = rs.getString("last_class"),
         lastEntityId = rs.getLongOrNull("last_id"),
       )
@@ -433,9 +448,21 @@ class NotificationPendingRepository(
 
   data class ExpandedPage(
     val rowCount: Int,
+    val lastRevisionId: Long?,
     val lastEntityClass: String?,
     val lastEntityId: Long?,
   )
+
+  /** Expansion goes in (revision, entity class, entity id) order; [START] is before every row. */
+  data class ExpansionCursor(
+    val revisionId: Long,
+    val entityClass: String,
+    val entityId: Long,
+  ) {
+    companion object {
+      val START = ExpansionCursor(Long.MIN_VALUE, "", Long.MIN_VALUE)
+    }
+  }
 
   data class ProjectPendingTimes(
     val projectId: Long,
