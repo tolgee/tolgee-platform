@@ -257,4 +257,87 @@ class PunctuationMismatchCheckTest {
       check.check(params("نص.$mark", "Text.", languageTag = "ar")).assertNoIssues()
     }
   }
+
+  @Test
+  fun `treats the ellipsis character as terminal punctuation`() {
+    check.check(params("Bonjour…", "Hello…")).assertNoIssues()
+    check.check(params("Bonjour", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
+      param("punctuation", "…")
+      replacement("…")
+    }
+  }
+
+  @Test
+  fun `asks for the ellipsis character when the translation uses three dots`() {
+    check.check(params("Bonjour...", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "...")
+      param("expected", "…")
+      replacement("…")
+      position(7, 10)
+    }
+  }
+
+  @Test
+  fun `accepts the ellipsis character when the source uses three dots`() {
+    check.check(params("Bonjour…", "Hello...")).assertNoIssues()
+  }
+
+  @Test
+  fun `leaves matching three dots alone`() {
+    check.check(params("Bonjour...", "Hello...")).assertNoIssues()
+  }
+
+  @Test
+  fun `flags a period when the source uses an ellipsis`() {
+    check.check(params("Bonjour.", "Hello…")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", ".")
+      param("expected", "…")
+      replacement("…")
+    }
+  }
+
+  @Test
+  fun `uses the double ellipsis for Chinese and Japanese`() {
+    listOf("zh-Hans" to "你好...", "zh-Hant" to "你好...", "ja" to "こんにちは...").forEach { (tag, text) ->
+      check.check(params(text, "Hello…", languageTag = tag)).assertSingleIssue {
+        message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+        param("punctuation", "...")
+        param("expected", "……")
+        replacement("……")
+        position(text.length - 3, text.length)
+      }
+    }
+    check.check(params("你好…", "Hello…", languageTag = "zh-Hans")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "…")
+      param("expected", "……")
+      replacement("……")
+    }
+    check.check(params("你好……", "Hello…", languageTag = "zh-Hans")).assertNoIssues()
+    check.check(params("こんにちは……", "Hello…", languageTag = "ja")).assertNoIssues()
+  }
+
+  @Test
+  fun `localizes a double ellipsis source for other languages`() {
+    val input = params("Hello...", "こんにちは……", languageTag = "en", baseLanguageTag = "ja")
+    check.check(input).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "...")
+      param("expected", "…")
+      replacement("…")
+    }
+  }
+
+  @Test
+  fun `removes three dots when the source has no punctuation`() {
+    check.check(params("Bonjour...", "Hello")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REMOVE)
+      param("punctuation", "...")
+      replacement("")
+      position(7, 10)
+    }
+  }
 }

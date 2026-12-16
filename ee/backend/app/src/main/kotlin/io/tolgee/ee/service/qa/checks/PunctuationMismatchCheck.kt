@@ -36,10 +36,15 @@ class PunctuationMismatchCheck : QaCheck {
 
     val expectedAscii = basePunct?.let { toAsciiPunctuation(it, baseLanguageTag) }
     val textAscii = textPunct?.let { toAsciiPunctuation(it, languageTag) }
-    if (expectedAscii == textAscii) return emptyList()
+    val expected = expectedAscii?.let { localizePunctuation(it, languageTag) }
 
-    val expected = expectedAscii?.let { localizePunctuation(it, languageTag).toString() }
-    val isAlreadyWrittenAsSuggested = expected == textPunct?.toString()
+    if (expectedAscii == textAscii) {
+      val baseUsedEllipsisChar = basePunct?.all { it == ELLIPSIS_CHAR } == true
+      val differentEllipsisForm = expectedAscii == ELLIPSIS && baseUsedEllipsisChar && textPunct != expected
+      if (!differentEllipsisForm) return emptyList()
+    }
+
+    val isAlreadyWrittenAsSuggested = expected == textPunct
     if (isAlreadyWrittenAsSuggested) return emptyList()
 
     val textEnd = textTrimmed.length
@@ -63,9 +68,9 @@ class PunctuationMismatchCheck : QaCheck {
             type = QaCheckType.PUNCTUATION_MISMATCH,
             message = QaIssueMessage.QA_PUNCTUATION_REMOVE,
             replacement = "",
-            positionStart = textEnd - 1,
+            positionStart = textEnd - textPunct.length,
             positionEnd = textEnd,
-            params = mapOf("punctuation" to textPunct.toString()),
+            params = mapOf("punctuation" to textPunct),
           ),
         )
       }
@@ -76,9 +81,9 @@ class PunctuationMismatchCheck : QaCheck {
             type = QaCheckType.PUNCTUATION_MISMATCH,
             message = QaIssueMessage.QA_PUNCTUATION_REPLACE,
             replacement = expected,
-            positionStart = textEnd - 1,
+            positionStart = textEnd - textPunct.length,
             positionEnd = textEnd,
-            params = mapOf("punctuation" to textPunct.toString(), "expected" to expected),
+            params = mapOf("punctuation" to textPunct, "expected" to expected),
           ),
         )
       }
@@ -91,6 +96,11 @@ class PunctuationMismatchCheck : QaCheck {
 
   companion object {
     private val PUNCTUATION_CHARS = setOf('.', ',', '!', '?', ':', ';')
+
+    private const val ELLIPSIS_CHAR = '…'
+    private const val ELLIPSIS = "…"
+    private const val DOUBLE_ELLIPSIS = "……"
+    private const val ELLIPSIS_DOTS = 3
 
     private const val GREEK = "el"
     private const val GREEK_QUESTION_MARK = '\u037E'
@@ -119,6 +129,8 @@ class PunctuationMismatchCheck : QaCheck {
     private val CHINESE_PUNCTUATION = mapOf('.' to '。', ',' to '，', '?' to '？', '!' to '！', ':' to '：', ';' to '；')
     private val ARABIC_PUNCTUATION = mapOf('?' to '؟', ',' to '،', ';' to '؛')
 
+    private val LOCALIZED_ELLIPSIS = mapOf("zh" to DOUBLE_ELLIPSIS, "ja" to DOUBLE_ELLIPSIS)
+
     private val LOCALIZED_PUNCTUATION =
       mapOf(
         "zh" to CHINESE_PUNCTUATION,
@@ -136,24 +148,43 @@ class PunctuationMismatchCheck : QaCheck {
     fun trailingPunctuation(
       text: String,
       languageTag: String?,
-    ): Char? {
-      return text.lastOrNull()?.takeIf { toAsciiPunctuation(it, languageTag) in PUNCTUATION_CHARS }
+    ): String? {
+      if (text.isEmpty()) return null
+      val ellipsisRun = text.takeLastWhile { it == ELLIPSIS_CHAR }
+      if (ellipsisRun.isNotEmpty()) return ellipsisRun
+      val dotsRun = text.takeLastWhile { it == '.' }
+      if (dotsRun.length >= ELLIPSIS_DOTS) return dotsRun
+      val char = text.last()
+      return char.toString().takeIf { toAsciiPunctuation(it, languageTag) != null }
     }
 
     /** Greek writes the question mark as `;`. */
     private fun toAsciiPunctuation(
-      char: Char,
+      punctuation: String,
       languageTag: String?,
-    ): Char {
-      if (char == ';' && languageOf(languageTag) == GREEK) return '?'
-      return ASCII_PUNCTUATION_EQUIVALENTS[char] ?: char
+    ): String? {
+      if (punctuation.isEmpty()) return null
+      if (punctuation.all { it == ELLIPSIS_CHAR }) return ELLIPSIS
+      if (punctuation.length >= ELLIPSIS_DOTS && punctuation.all { it == '.' }) return ELLIPSIS
+      if (punctuation.length != 1) return null
+      val char = punctuation[0]
+      val ascii =
+        if (char == ';' && languageOf(languageTag) == GREEK) {
+          '?'
+        } else {
+          ASCII_PUNCTUATION_EQUIVALENTS[char] ?: char
+        }
+      return ascii.toString().takeIf { ascii in PUNCTUATION_CHARS }
     }
 
     private fun localizePunctuation(
-      asciiChar: Char,
+      ascii: String,
       languageTag: String,
-    ): Char {
-      return LOCALIZED_PUNCTUATION[languageOf(languageTag)]?.get(asciiChar) ?: asciiChar
+    ): String {
+      val language = languageOf(languageTag)
+      if (ascii == ELLIPSIS) return LOCALIZED_ELLIPSIS[language] ?: ELLIPSIS
+      val asciiChar = ascii.single()
+      return (LOCALIZED_PUNCTUATION[language]?.get(asciiChar) ?: asciiChar).toString()
     }
 
     private fun languageOf(languageTag: String?): String? {
