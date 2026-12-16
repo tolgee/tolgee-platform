@@ -5,13 +5,13 @@ import {
 import { login } from '../../common/apiCalls/common';
 import {
   confirmStandard,
+  gcy,
   gcyAdvanced,
   visitProjectSettingsAdvanced,
 } from '../../common/shared';
 import { editCell } from '../../common/translations';
 import { waitForGlobalLoading } from '../../common/loading';
 import { E2AiReviewRulesView } from '../../compounds/aiReview/E2AiReviewRulesView';
-import { E2AiReviewRunDialog } from '../../compounds/aiReview/E2AiReviewRunDialog';
 import { E2ActivityChecker } from '../../compounds/E2ActivityChecker';
 import { E2AiReviewBadge } from '../../compounds/aiReview/E2AiReviewBadge';
 import { E2SourceChangeSettings } from '../../compounds/aiReview/E2SourceChangeSettings';
@@ -22,7 +22,6 @@ const AUTOMATIC_REVIEW_TIMEOUT = 30_000;
 describe('AI reviewer in activity', () => {
   let projectId: number;
   const rulesView = new E2AiReviewRulesView();
-  const runDialog = new E2AiReviewRunDialog();
   const activity = new E2ActivityChecker();
 
   beforeEach(() => {
@@ -46,12 +45,12 @@ describe('AI reviewer in activity', () => {
     const createDialog = rulesView.openCreateDialog();
     createDialog.getNameInput().type('Activity rule');
     createDialog.save();
-    runDialog.cancel();
+    gcy('ai-review-rule-dialog').should('not.exist');
 
     const editDialog = rulesView.openEditDialog('Legal score only');
     editDialog.getNameInput().type(' 2');
     editDialog.save();
-    runDialog.cancel();
+    gcy('ai-review-rule-dialog').should('not.exist');
 
     rulesView.deleteRule('Activity rule');
     confirmStandard();

@@ -15,8 +15,4 @@ export class E2AiReviewRunDialog {
   start() {
     gcy('ai-review-run-start').click();
   }
-
-  cancel() {
-    gcy('ai-review-run-cancel').click();
-  }
 }
