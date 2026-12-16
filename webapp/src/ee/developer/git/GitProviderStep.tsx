@@ -118,6 +118,19 @@ export const GitProviderStep = ({
   const { t } = useTranslate();
   const gitHub = useGoToGitHub();
 
+  function chooseGitHub() {
+    if (installed) {
+      onGitHub();
+      return;
+    }
+    // Signing in again would come straight back: GitHub has no repository to offer yet.
+    if (returned) {
+      gitHub.changeAccess();
+      return;
+    }
+    gitHub.signIn();
+  }
+
   return (
     <>
       <StyledContent>
@@ -128,7 +141,7 @@ export const GitProviderStep = ({
           <StyledProvider
             type="button"
             disabled={gitHub.isLoading || !gitHubAvailable}
-            onClick={installed ? onGitHub : gitHub.signIn}
+            onClick={chooseGitHub}
             data-cy="git-connect-github-button"
           >
             <GitHub width={22} height={22} />

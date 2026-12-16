@@ -223,7 +223,10 @@ describe('Git integration', () => {
     view.stubNoGitHubRepositories();
     view.visit(projectId);
     view.openProviders().shouldNotOfferInstall();
-    view.visitAfterGitHubReturn(projectId).shouldOfferInstall();
+    view
+      .visitAfterGitHubReturn(projectId)
+      .shouldOfferInstall()
+      .shouldSendToInstallPage();
   });
 
   it('says that an owner on GitHub has to approve the app', () => {
