@@ -128,6 +128,23 @@ class UsageToReportService(
       .executeUpdate()
   }
 
+  @Transactional
+  @CacheEvict(Caches.EE_LAST_REPORTED_USAGE, key = "1")
+  fun storeUsageAndPostponeReporting(
+    keys: Long?,
+    seats: Long?,
+  ) {
+    storeCurrentUsage(keys = keys, seats = seats)
+    entityManager
+      .createQuery(
+        """
+      update UsageToReport lru
+      set lru.reportedAt = :reportedAt
+      """,
+      ).setParameter("reportedAt", currentDateProvider.date)
+      .executeUpdate()
+  }
+
   /**
    * Stores current usage data without reporting it immediately.
    *
@@ -155,27 +172,6 @@ class UsageToReportService(
     if (words != null) {
       storeCurrentWordsUsage(words)
     }
-  }
-
-  /**
-   * Moves reportedAt although nothing was reported: the reporting window then backs off a licence
-   * server that is down, instead of every write on every replica retrying it.
-   */
-  @Transactional
-  @CacheEvict(Caches.EE_LAST_REPORTED_USAGE, key = "1")
-  fun storeUnreportedUsage(
-    keys: Long?,
-    seats: Long?,
-  ) {
-    storeCurrentUsage(keys = keys, seats = seats)
-    entityManager
-      .createQuery(
-        """
-      update UsageToReport lru
-      set lru.reportedAt = :reportedAt
-      """,
-      ).setParameter("reportedAt", currentDateProvider.date)
-      .executeUpdate()
   }
 
   private fun storeCurrentWordsUsage(words: Long) {

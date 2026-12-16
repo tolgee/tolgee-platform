@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Service
 class UsageReportingService(
@@ -43,12 +44,14 @@ class UsageReportingService(
   @Volatile
   private var rejectedWordFigure: Long? = null
 
+  private val remoteReportInFlight = AtomicBoolean(false)
+
   /**
    * Reports usage to Tolgee Cloud with a 1-minute deferral mechanism.
    *
-   * If a report was sent less than 1 minute ago, the usage data is stored locally
-   * instead of being sent immediately. This prevents excessive API calls when
-   * multiple actions occur in quick succession.
+   * If a report was sent or attempted less than 1 minute ago, or another one is still waiting on
+   * the licence server, the usage data is stored locally instead of being sent immediately. This
+   * prevents excessive API calls when multiple actions occur in quick succession.
    *
    * @param subscription The current subscription information
    * @param keys The number of keys to report, or null if unchanged
@@ -59,7 +62,7 @@ class UsageReportingService(
     keys: Long? = null,
     seats: Long? = null,
   ) {
-    if (isReportingTooSoon()) {
+    if (isReportingTooSoon() || !remoteReportInFlight.compareAndSet(false, true)) {
       usageToReportService.storeCurrentUsage(keys = keys, seats = seats)
       return
     }
@@ -71,7 +74,9 @@ class UsageReportingService(
         throw e
       }
       logger.warn("Licence server unavailable, the usage will be reported later", e)
-      usageToReportService.storeUnreportedUsage(keys = keys, seats = seats)
+      usageToReportService.storeUsageAndPostponeReporting(keys = keys, seats = seats)
+    } finally {
+      remoteReportInFlight.set(false)
     }
   }
 

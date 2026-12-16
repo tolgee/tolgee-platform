@@ -12,6 +12,8 @@ import io.tolgee.ee.service.eeSubscription.usageReporting.UsageReportingService
 import io.tolgee.ee.service.eeSubscription.usageReporting.UsageToReportService
 import io.tolgee.ee.stubs.TolgeeCloudLicencingClientStub
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.fixtures.HttpClientMocker
+import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
@@ -33,6 +35,9 @@ import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestTemplate
 import java.time.Duration
 import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 @SpringBootTest
 class LicenceServerUnavailableTest : AbstractSpringTest() {
@@ -80,6 +85,7 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
   @AfterEach
   fun cleanup() {
     tolgeeCloudLicencingClientStub.enableReporting = false
+    currentDateProvider.forcedDate = null
     testDataService.cleanTestData(testData.root)
     userAccountService.findActive("unavailable@a.a")?.let { userAccountService.delete(it.id) }
     eeSubscriptionRepository.deleteAll()
@@ -88,31 +94,34 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
 
   @Test
   fun `key creation succeeds when the licence server answers 503`() {
-    mockReportUsage(serviceUnavailable()) {
+    mockReportUsageFailingWith(serviceUnavailable()) {
       keyService.create(testData.project, "key1", null)
+      allValues.assert.hasSize(1)
       keyService.find(testData.project.id, "key1", null).assert.isNotNull
     }
   }
 
   @Test
   fun `key creation succeeds when the licence server cannot be reached`() {
-    mockReportUsage(ResourceAccessException("Connect timed out")) {
+    mockReportUsageFailingWith(ResourceAccessException("Connect timed out")) {
       keyService.create(testData.project, "key1", null)
+      allValues.assert.hasSize(1)
       keyService.find(testData.project.id, "key1", null).assert.isNotNull
     }
   }
 
   @Test
   fun `user creation succeeds when the licence server answers 503`() {
-    mockReportUsage(serviceUnavailable()) {
+    mockReportUsageFailingWith(serviceUnavailable()) {
       createUser()
+      allValues.assert.hasSize(1)
       userAccountService.findActive("unavailable@a.a").assert.isNotNull
     }
   }
 
   @Test
   fun `does not call the licence server again within a minute of a failed report`() {
-    mockReportUsage(serviceUnavailable()) {
+    mockReportUsageFailingWith(serviceUnavailable()) {
       keyService.create(testData.project, "key1", null)
       keyService.create(testData.project, "key2", null)
       allValues.assert.hasSize(1)
@@ -121,7 +130,7 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
 
   @Test
   fun `calls the licence server again once the minute is over`() {
-    mockReportUsage(serviceUnavailable()) {
+    mockReportUsageFailingWith(serviceUnavailable()) {
       keyService.create(testData.project, "key1", null)
       currentDateProvider.move(Duration.ofSeconds(61))
       keyService.create(testData.project, "key2", null)
@@ -130,13 +139,28 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `only one writer waits on a hanging licence server, the others carry on`() {
+    val release = CountDownLatch(1)
+    mockReportUsageAccepted(answer = { release.await(20, TimeUnit.SECONDS) }) {
+      val hangingWriter = thread { keyService.create(testData.project, "key1", null) }
+      waitForNotThrowing(timeout = 10_000) { allValues.assert.hasSize(1) }
+
+      keyService.create(testData.project, "key2", null)
+
+      allValues.assert.hasSize(1)
+      release.countDown()
+      hangingWriter.join()
+    }
+  }
+
+  @Test
   fun `reports the stored usage once the licence server is back`() {
-    mockReportUsage(serviceUnavailable()) {
+    mockReportUsageFailingWith(serviceUnavailable()) {
       keyService.create(testData.project, "key1", null)
     }
     Mockito.reset(restTemplate)
 
-    mockReportUsage(null) {
+    mockReportUsageAccepted {
       currentDateProvider.move(Duration.ofDays(1))
       usageReportingService.reportIfNeeded()
       assertKeys(1)
@@ -153,7 +177,7 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
         """{"code": "${Message.KEYS_SPENDING_LIMIT_EXCEEDED.code}"}""".toByteArray(),
         null,
       )
-    mockReportUsage(refusal) {
+    mockReportUsageFailingWith(refusal) {
       val thrown = assertThrows<Exception> { keyService.create(testData.project, "key1", null) }
       generateSequence<Throwable>(thrown) { it.cause }
         .filterIsInstance<BadRequestException>()
@@ -166,8 +190,18 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
 
   private fun serviceUnavailable() = HttpServerErrorException(HttpStatus.SERVICE_UNAVAILABLE)
 
+  private fun mockReportUsageFailingWith(
+    toThrow: Throwable,
+    test: KArgumentCaptor<HttpEntity<*>>.() -> Unit,
+  ) = mockReportUsage({ thenThrow(toThrow) }, test)
+
+  private fun mockReportUsageAccepted(
+    answer: () -> Unit = {},
+    test: KArgumentCaptor<HttpEntity<*>>.() -> Unit,
+  ) = mockReportUsage({ thenAnswer { answer() } }, test)
+
   private fun mockReportUsage(
-    toThrow: Throwable?,
+    stub: HttpClientMocker.() -> Unit,
     test: KArgumentCaptor<HttpEntity<*>>.() -> Unit,
   ) {
     EeLicensingMockRequestUtil(restTemplate).mock {
@@ -175,10 +209,7 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
         this.method = { it == HttpMethod.POST }
         this.url = { it.contains("/v2/public/licensing/report-usage") }
       }
-      if (toThrow == null) {
-        thenAnswer { }
-      }
-      toThrow?.let { thenThrow(it) }
+      stub()
       verify { captor.test() }
     }
   }

@@ -75,7 +75,8 @@ class UsageToReport :
   override var wordsCountedAt: Date = Date(0)
 
   /**
-   * Timestamp of when the last report was made
+   * When a report was last sent, or last attempted while the licence server was unavailable: a
+   * failed attempt moves it too, so reporting backs off. Not proof that the cloud received anything.
    */
   override lateinit var reportedAt: Date
 }
