@@ -187,6 +187,15 @@ class V2ExportControllerLanguageMappingsTest : ProjectAuthControllerTest("/v2/pr
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `returns 400 when language is mapped to null`() {
+    performProjectAuthPost(
+      "export",
+      mapOf("languageMappings" to mapOf("de" to null)),
+    ).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `returns 400 when mapped tags end up in the same file`() {
     performProjectAuthPost(
       "export",

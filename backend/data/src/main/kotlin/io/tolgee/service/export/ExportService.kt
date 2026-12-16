@@ -44,8 +44,9 @@ class ExportService(
       val mappedExportParams = languageTagMapper.map(exportParams)
       if (!languageTagMapper.isEmpty) {
         val filePathProvider = fileExporterFactory.getFilePathProvider(mappedExportParams, mappedData)
-        languageTagMapper.validateFilePaths(exportedTags) { tag ->
-          filePathProvider.getFilePath(namespace = null, languageTag = tag)
+        val exportedFiles = data.map { it.key.namespace to it.languageTag }
+        languageTagMapper.validateFilePaths(exportedFiles) { namespace, tag ->
+          filePathProvider.getFilePath(namespace = namespace, languageTag = tag)
         }
       }
       val project = projectService.get(projectId)

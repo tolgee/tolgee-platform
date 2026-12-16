@@ -144,7 +144,7 @@ class ExportLanguageTagMapperTest {
 
     assertThatThrownBy {
       ExportLanguageTagMapper(mapOf("en" to "en-US", "de" to "en_US"))
-        .validateFilePaths(listOf("en", "de")) { pathProvider.getFilePath(null, it) }
+        .validateFilePaths(listOf(null to "en", null to "de"), pathProvider::getFilePath)
     }.isInstanceOf(BadRequestException::class.java)
       .extracting("tolgeeMessage")
       .isEqualTo(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS)
@@ -156,8 +156,28 @@ class ExportLanguageTagMapperTest {
 
     assertThatThrownBy {
       ExportLanguageTagMapper(mapOf("en" to "en-US", "de" to "en_US"))
-        .validateFilePaths(listOf("en", "de")) { pathProvider.getFilePath(null, it) }
+        .validateFilePaths(listOf(null to "en", null to "de"), pathProvider::getFilePath)
     }.isInstanceOf(BadRequestException::class.java)
+  }
+
+  @Test
+  fun `does not throw when mapped tags end up in different namespace folders`() {
+    val pathProvider = ExportFilePathProvider("{namespace}/{snakeLanguageTag}.{extension}", "json")
+
+    ExportLanguageTagMapper(mapOf("en" to "en-US", "de" to "en_US"))
+      .validateFilePaths(listOf("A" to "en", "B" to "de"), pathProvider::getFilePath)
+  }
+
+  @Test
+  fun `throws when mapped tags end up in the same file of one namespace`() {
+    val pathProvider = ExportFilePathProvider("{namespace}/{snakeLanguageTag}.{extension}", "json")
+
+    assertThatThrownBy {
+      ExportLanguageTagMapper(mapOf("en" to "en-US", "de" to "en_US"))
+        .validateFilePaths(listOf("A" to "en", "B" to "de", "B" to "en"), pathProvider::getFilePath)
+    }.isInstanceOf(BadRequestException::class.java)
+      .extracting("tolgeeMessage")
+      .isEqualTo(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS)
   }
 
   @Test
@@ -165,7 +185,7 @@ class ExportLanguageTagMapperTest {
     val pathProvider = ExportFilePathProvider("all.{extension}", "csv")
 
     ExportLanguageTagMapper(mapOf("en" to "en_US"))
-      .validateFilePaths(listOf("en", "de")) { pathProvider.getFilePath(null, it) }
+      .validateFilePaths(listOf(null to "en", null to "de"), pathProvider::getFilePath)
   }
 
   @Test
@@ -231,5 +251,30 @@ class ExportLanguageTagMapperTest {
     val xml = getExported(exporter)["values-en/strings.xml"]!!
     xml.assert.contains("<item quantity=\"few\">")
     xml.assert.contains("<item quantity=\"many\">")
+  }
+
+  @Test
+  fun `PO header escapes mapped tag`() {
+    val mapper = ExportLanguageTagMapper(mapOf("en" to "en\"US"))
+    val params = mapper.map(ExportParams(format = ExportFormat.PO))
+    val translations =
+      mapper.map(
+        buildExportTranslationList {
+          add(languageTag = "en", keyName = "key", text = "Hello")
+        }.translations,
+      )
+    val baseLanguage = mock<ILanguage>()
+    whenever(baseLanguage.tag).thenAnswer { "en" }
+    val exporter =
+      PoFileExporter(
+        translations = translations,
+        exportParams = params,
+        baseLanguage = baseLanguage,
+        projectIcuPlaceholdersSupport = true,
+        filePathProvider = ExportFilePathProvider("{languageTag}.{extension}", "po"),
+      )
+
+    val po = getExported(exporter).values.single()
+    po.assert.contains("\"Language: en\\\"US\\n\"")
   }
 }

@@ -90,24 +90,27 @@ class ExportLanguageTagMapper(
    * Different tags can still end up in the same file once they're converted for the path
    * (`en-US` and `en_US` both become `values-en-rUS` or `en_US`). Rejects that when a mapping
    * caused it. Languages that share a file without mappings (formats with all languages in
-   * one file) are left alone.
+   * one file) are left alone. Paths are checked with each language's actual namespaces, so
+   * languages exported into different namespace folders don't collide.
    *
-   * @param getFilePath returns the file path the format would use for the given tag
+   * @param exportedFiles the namespace and project tag of each exported translation
+   * @param getFilePath returns the file path the format would use for the given namespace and tag
    */
   fun validateFilePaths(
-    exportedTags: Collection<String>,
-    getFilePath: (languageTag: String) -> String,
+    exportedFiles: Collection<Pair<String?, String>>,
+    getFilePath: (namespace: String?, languageTag: String) -> String,
   ) {
     if (isEmpty) {
       return
     }
 
-    exportedTags
+    exportedFiles
       .distinct()
-      .groupBy { getFilePath(map(it)) }
-      .forEach { (path, fromTags) ->
-        val collidingTags = fromTags.distinctBy { getFilePath(it) }
-        if (collidingTags.size > 1) {
+      .groupBy { (namespace, tag) -> getFilePath(namespace, map(tag)) }
+      .forEach { (path, files) ->
+        val collidingFiles = files.distinctBy { (namespace, tag) -> getFilePath(namespace, tag) }
+        if (collidingFiles.size > 1) {
+          val collidingTags = collidingFiles.map { it.second }.distinct()
           throw BadRequestException(Message.INVALID_EXPORT_LANGUAGE_MAPPINGS, collidingTags + path)
         }
       }
