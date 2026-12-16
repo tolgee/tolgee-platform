@@ -8,6 +8,7 @@ import {
 const StyledImage = styled('img')`
   opacity: 0.6;
   max-width: 100%;
+  margin-top: ${({ theme }) => theme.spacing(3)};
 `;
 
 const StyledText = styled('div')`
@@ -36,15 +37,17 @@ export const SadEmotionMessage: React.FC<
           <Typography>{props.children}</Typography>
         </StyledText>
       )}
-      <StyledImage
-        src={
-          theme.palette.mode === 'dark'
-            ? communityEmptyMouseDarkUrl
-            : communityEmptyMouseLightUrl
-        }
-        draggable="false"
-        height={props.height || '300px'}
-      />
+      {props.height !== '0px' && (
+        <StyledImage
+          src={
+            theme.palette.mode === 'dark'
+              ? communityEmptyMouseDarkUrl
+              : communityEmptyMouseLightUrl
+          }
+          draggable="false"
+          height={props.height || '160px'}
+        />
+      )}
       {props.hint && <Box py={4}>{props.hint}</Box>}
     </Box>
   );
