@@ -9,6 +9,7 @@ import io.tolgee.ee.data.aiReview.AiReviewRunPreviewModel
 import io.tolgee.ee.data.aiReview.AiReviewRunRequest
 import io.tolgee.ee.data.aiReview.AiReviewSkipReason
 import io.tolgee.ee.service.aiReview.matching.RuleDecision
+import io.tolgee.ee.service.aiReview.scoring.AiReviewScoring
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.Project
 import io.tolgee.model.aiReview.TranslationAiReview
@@ -19,6 +20,7 @@ import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.translation.Translation
 import io.tolgee.repository.TranslationRepository
 import io.tolgee.repository.aiReview.TranslationAiReviewRepository
+import io.tolgee.repository.aiReview.TranslationAiReviewRepository.BranchSiblingScoreView
 import io.tolgee.service.aiReview.AiReviewEligibleText
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectFeatureGuard
@@ -45,10 +47,12 @@ class AiReviewRunService(
   private val batchJobService: BatchJobService,
   private val entityManager: EntityManager,
   private val websocketPublisher: AiReviewWebsocketPublisher,
+  private val scoreReuse: AiReviewScoreReuse,
 ) {
   private data class Classified(
     val toReview: List<ToReview>,
     val scoreOnlyRunCount: Long,
+    val reusedScoreCount: Long,
     val skipped: Map<AiReviewSkipReason, Long>,
     val overriddenToReReview: Long,
   )
@@ -63,10 +67,11 @@ class AiReviewRunService(
     projectId: Long,
     request: AiReviewRunRequest,
   ): AiReviewRunPreviewModel {
-    val classified = classifyAndClearContext(projectId, request)
+    val classified = classifyAndClearContext(projectId, request, countBranchSiblingReuse = true)
     return AiReviewRunPreviewModel(
       toReview = classified.toReview.size.toLong(),
       scoreOnlyRunCount = classified.scoreOnlyRunCount,
+      reusedScoreCount = classified.reusedScoreCount,
       skipped = classified.skipped,
       overriddenToReReview = classified.overriddenToReReview,
     )
@@ -78,13 +83,17 @@ class AiReviewRunService(
     request: AiReviewRunRequest,
     authorId: Long,
   ): BatchJob {
-    val classified = classifyAndClearContext(projectId, request)
+    val classified = classifyAndClearContext(projectId, request, countBranchSiblingReuse = false)
     if (classified.toReview.isEmpty()) throw BadRequestException(Message.AI_REVIEW_NOTHING_TO_REVIEW)
     val author = userAccountService.get(authorId)
     val projectRef = entityManager.getReference(Project::class.java, projectId)
     val job =
       batchJobService.startJob(
-        request = AiReviewRequest(translationIds = classified.toReview.map { it.translationId }),
+        request =
+          AiReviewRequest(
+            translationIds = classified.toReview.map { it.translationId },
+            reuseScores = request.allowsScoreReuse(),
+          ),
         project = projectRef,
         author = author,
         type = BatchJobType.AI_REVIEW,
@@ -126,12 +135,14 @@ class AiReviewRunService(
   private fun classifyAndClearContext(
     projectId: Long,
     request: AiReviewRunRequest,
+    countBranchSiblingReuse: Boolean,
   ): Classified {
     val project = projectService.getDto(projectId)
     projectFeatureGuard.checkEnabled(Feature.AI_REVIEW, project)
     val classifier =
       CandidateClassifier(
         projectId = projectId,
+        organizationId = project.organizationOwnerId,
         baseLanguageId = languageService.getProjectBaseLanguage(projectId).id,
         request = request,
         projectRules = evaluator.forProject(projectId),
@@ -140,17 +151,32 @@ class AiReviewRunService(
 
     val toReview = mutableListOf<ToReview>()
     var scoreOnlyRunCount = 0L
+    var reusedScoreCount = 0L
     val skipped = mutableMapOf<AiReviewSkipReason, Long>()
     var overriddenToReReview = 0L
 
     candidateTranslationIds(projectId, request).distinct().chunked(CHUNK).forEach { chunk ->
       val rows = reviewRepository.findAllByTranslationIdIn(chunk).associateBy { it.translation.id }
       val openQaIssueIds = openQaIssueIds(chunk, classifier.qaLanguageIds)
+      val branchSiblingScores =
+        when {
+          countBranchSiblingReuse && request.allowsScoreReuse() ->
+            scoreReuse.branchSiblingScores(projectId, chunk, classifier.baseLanguageId)
+          else -> emptyMap()
+        }
       translationRepository.findAllForAiReviewRuleEvaluation(chunk).forEach { translation ->
-        when (val result = classifier.decide(translation, rows[translation.id], openQaIssueIds)) {
+        val result =
+          classifier.decide(
+            translation,
+            rows[translation.id],
+            openQaIssueIds,
+            branchSiblingScores[translation.id].orEmpty(),
+          )
+        when (result) {
           is CandidateResult.Skipped -> skipped.merge(result.reason, 1L, Long::plus)
           is CandidateResult.Review -> {
             if (result.scoreOnlyRun) scoreOnlyRunCount++
+            if (result.reusesScore) reusedScoreCount++
             if (rows[translation.id]?.status == AiReviewStatus.OVERRIDDEN) overriddenToReReview++
             toReview += ToReview(translation.id, hasRow = result.hasRow)
           }
@@ -159,7 +185,7 @@ class AiReviewRunService(
       }
       entityManager.clear()
     }
-    return Classified(toReview, scoreOnlyRunCount, skipped, overriddenToReReview)
+    return Classified(toReview, scoreOnlyRunCount, reusedScoreCount, skipped, overriddenToReReview)
   }
 
   private fun openQaIssueIds(
@@ -178,6 +204,7 @@ class AiReviewRunService(
     data class Review(
       val scoreOnlyRun: Boolean,
       val hasRow: Boolean,
+      val reusesScore: Boolean,
     ) : CandidateResult
 
     object NotACandidate : CandidateResult
@@ -185,6 +212,7 @@ class AiReviewRunService(
 
   private inner class CandidateClassifier(
     val projectId: Long,
+    val organizationId: Long,
     val baseLanguageId: Long,
     val request: AiReviewRunRequest,
     val projectRules: AiReviewRuleEvaluator.ProjectRules,
@@ -192,11 +220,13 @@ class AiReviewRunService(
   ) {
     private val stateEditAllowed = mutableMapOf<Long, Boolean>()
     private val branchModifyAllowed = mutableMapOf<Long?, Boolean>()
+    private val setups = mutableMapOf<Long, AiReviewScoreReuse.ReviewSetup?>()
 
     fun decide(
       translation: Translation,
       row: TranslationAiReview?,
       openQaIssueIds: Set<Long>,
+      branchSiblingScores: List<BranchSiblingScoreView>,
     ): CandidateResult {
       if (translation.key.project.id != projectId) return CandidateResult.NotACandidate
       if (translation.language.id == baseLanguageId) return CandidateResult.NotACandidate
@@ -208,8 +238,9 @@ class AiReviewRunService(
       if (decision is RuleDecision.Never) return CandidateResult.Skipped(AiReviewSkipReason.NEVER)
       if (decision !is RuleDecision.Review) return CandidateResult.Skipped(AiReviewSkipReason.NO_RULE)
       if (request.ruleId != null && decision.rule.id != request.ruleId) return CandidateResult.NotACandidate
+      val ownScoreValid = ownScoreValid(translation, row, decision)
       val reason =
-        rowSkipReason(row, decision)
+        rowSkipReason(row, decision, ownScoreValid)
           ?: qaSkipReason(decision, translation, openQaIssueIds)
           ?: permissionSkipReason(decision, translation)
       if (reason != null) return CandidateResult.Skipped(reason)
@@ -217,7 +248,35 @@ class AiReviewRunService(
       return CandidateResult.Review(
         scoreOnlyRun = decision.rule.mode == AiReviewRuleMode.SCORE_ONLY,
         hasRow = row != null,
+        reusesScore = ownScoreValid || reusesBranchSibling(decision, branchSiblingScores),
       )
+    }
+
+    private fun ownScoreValid(
+      translation: Translation,
+      row: TranslationAiReview?,
+      decision: RuleDecision.Review,
+    ): Boolean {
+      if (row == null || !request.allowsScoreReuse()) return false
+      val setup = setupOf(decision) ?: return false
+      return scoreReuse.isValid(row, translation, setup)
+    }
+
+    private fun reusesBranchSibling(
+      decision: RuleDecision.Review,
+      branchSiblingScores: List<BranchSiblingScoreView>,
+    ): Boolean {
+      if (branchSiblingScores.isEmpty()) return false
+      val setup = setupOf(decision) ?: return false
+      return scoreReuse.bestBranchSibling(branchSiblingScores, setup) != null
+    }
+
+    private fun setupOf(decision: RuleDecision.Review): AiReviewScoreReuse.ReviewSetup? {
+      val ruleId = decision.rule.id
+      if (ruleId !in setups) {
+        setups[ruleId] = scoreReuse.currentSetup(organizationId, projectId, decision.rule.promptId)
+      }
+      return setups[ruleId]
     }
 
     private fun basicSkipReason(
@@ -240,16 +299,31 @@ class AiReviewRunService(
     private fun rowSkipReason(
       row: TranslationAiReview?,
       decision: RuleDecision.Review,
+      ownScoreValid: Boolean,
     ): AiReviewSkipReason? {
       if (row == null) return null
       if (!request.reReview && row.status == AiReviewStatus.OVERRIDDEN) return AiReviewSkipReason.OVERRIDDEN
       if (AiReviewEligibility.isQueued(row)) return AiReviewSkipReason.ALREADY_QUEUED
       val scoreOnlyRerun =
         decision.rule.mode == AiReviewRuleMode.ACTIVE && row.status in SCORE_ONLY_STATUSES
-      val hasResult = row.status in RESULT_STATUSES
-      val reRun = request.reReview || scoreOnlyRerun || (request.failedOnly && row.lastFailureReason != null)
+      val hasResult = row.status in AiReviewEligibility.RESULT_STATUSES
+      val reRun =
+        request.reReview ||
+          scoreOnlyRerun ||
+          approvesStoredScore(row, decision, ownScoreValid) ||
+          (request.failedOnly && row.lastFailureReason != null)
       if (hasResult && !reRun) return AiReviewSkipReason.ALREADY_HAS_RESULT
       return null
+    }
+
+    private fun approvesStoredScore(
+      row: TranslationAiReview,
+      decision: RuleDecision.Review,
+      ownScoreValid: Boolean,
+    ): Boolean {
+      if (!ownScoreValid || row.status != AiReviewStatus.BELOW_THRESHOLD) return false
+      val score = row.score ?: return false
+      return AiReviewScoring.outcome(decision.rule.mode, score, decision.threshold) == AiReviewStatus.APPROVED
     }
 
     private fun qaSkipReason(
@@ -307,14 +381,6 @@ class AiReviewRunService(
   }
 
   companion object {
-    private val RESULT_STATUSES =
-      setOf(
-        AiReviewStatus.APPROVED,
-        AiReviewStatus.BELOW_THRESHOLD,
-        AiReviewStatus.SCORE_ONLY_PASS,
-        AiReviewStatus.SCORE_ONLY_FAIL,
-      )
-
     private val SCORE_ONLY_STATUSES =
       setOf(
         AiReviewStatus.SCORE_ONLY_PASS,
@@ -324,3 +390,5 @@ class AiReviewRunService(
     private const val CHUNK = 1_000
   }
 }
+
+private fun AiReviewRunRequest.allowsScoreReuse(): Boolean = !reReview && !failedOnly

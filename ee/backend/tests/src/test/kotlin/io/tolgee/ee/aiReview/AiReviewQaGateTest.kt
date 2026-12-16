@@ -103,6 +103,22 @@ class AiReviewQaGateTest : AbstractAiReviewTest() {
   }
 
   @Test
+  fun `a queued row with a result becomes SKIPPED_QA_ISSUES when it has an open QA issue`() {
+    testData.addReview(testData.deTranslationBuilder, AiReviewStatus.SCORE_ONLY_PASS, 90) {
+      reReviewRequested = true
+    }
+    save()
+
+    runJob(testData.deTranslation.id)
+
+    val row = review(testData.deTranslation.id)!!
+    row.status.assert.isEqualTo(AiReviewStatus.SKIPPED_QA_ISSUES)
+    row.score.assert.isEqualTo(90)
+    row.reReviewRequested.assert.isFalse()
+    verify(openaiApiService, never()).translate(any(), any(), any())
+  }
+
+  @Test
   fun `with skipOpenQaIssues off the review runs despite open issues`() {
     testData.rule.skipOpenQaIssues = false
     testData.addReview(testData.deTranslationBuilder, AiReviewStatus.PENDING)

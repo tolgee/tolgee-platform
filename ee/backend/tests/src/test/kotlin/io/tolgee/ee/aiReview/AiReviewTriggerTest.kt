@@ -273,17 +273,16 @@ class AiReviewTriggerTest : AbstractAiReviewTest() {
 
   @Test
   fun `deleting a rule publishes the removal of its transient rows`() {
-    val scored = testData.addKeyWithTranslations("k.scored")
-    testData.addReview(scored.de, AiReviewStatus.SCORE_ONLY_PASS, 90) {
+    val failed = testData.addKeyWithTranslations("k.failed")
+    testData.addReview(failed.de, AiReviewStatus.FAILED) {
       rule = testData.rule
-      ruleMode = AiReviewRuleMode.SCORE_ONLY
     }
     save()
 
     performAuthDelete("$projectUrl/ai-review-rules/${testData.rule.id}").andIsOk
 
     aiReviewUpdates()
-      .single { it.translationId == scored.de.self.id }
+      .single { it.translationId == failed.de.self.id }
       .status.assert
       .isNull()
   }

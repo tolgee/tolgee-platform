@@ -152,7 +152,7 @@ class AiReviewResultsStayTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `deleting a rule keeps result rows without the rule and deletes transient ones`() {
+  fun `deleting a rule keeps rows with a score and queued rows, and deletes failed and skipped ones`() {
     val confirmed = testData.addKeyWithTranslations("k1")
     val rejected = testData.addKeyWithTranslations("k2")
     val belowThreshold = testData.addKeyWithTranslations("k3")
@@ -178,7 +178,10 @@ class AiReviewResultsStayTest : AbstractAiReviewTest() {
     review(confirmed.de.self.id)!!.rule.assert.isNull()
     review(rejected.de.self.id)!!.rule.assert.isNull()
     review(belowThreshold.de.self.id)!!.rule.assert.isNull()
-    review(scoreOnlyRun.de.self.id).assert.isNull()
+    review(scoreOnlyRun.de.self.id)!!.also {
+      it.status.assert.isEqualTo(AiReviewStatus.SCORE_ONLY_PASS)
+      it.rule.assert.isNull()
+    }
     review(failed.de.self.id).assert.isNull()
     review(skipped.de.self.id).assert.isNull()
     review(pending.de.self.id)!!.status.assert.isEqualTo(AiReviewStatus.PENDING)

@@ -25,6 +25,7 @@ data class AiReviewRunRequest(
 data class AiReviewRunPreviewModel(
   val toReview: Long,
   val scoreOnlyRunCount: Long,
+  val reusedScoreCount: Long,
   val skipped: Map<AiReviewSkipReason, Long>,
   val overriddenToReReview: Long,
 )

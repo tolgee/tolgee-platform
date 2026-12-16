@@ -53,6 +53,7 @@ class AiReviewChunkProcessor(
   override fun getParams(data: AiReviewRequest): AiReviewJobParams =
     AiReviewJobParams().apply {
       handlingStuckItems = data.handlingStuckItems
+      reuseScores = data.reuseScores
     }
 
   override fun getParamsType(): Class<AiReviewJobParams> = AiReviewJobParams::class.java
