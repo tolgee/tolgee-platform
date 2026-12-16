@@ -59,7 +59,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 - **Decision:** The number does not go down when the work is done. We may add that later, after user feedback. **Team decision.** *Differs from the pitch.*
 - **Why:** Going down needs to know who changed each translation last (decision 11). That is a lot of extra work for the first version.
-- **Example:** Anna has "14 strings to check". Eva reviews 5 of them. Anna still sees 14. The link opens the current data, so Anna sees the 9 that are left.
+- **Example:** Anna has "14 strings to check". Eva reviews 5 of them. Anna still sees 14. The link opens those 14 translations; the 5 that Eva reviewed are in the list as reviewed.
 
 ### 9. We count changes, not the state of the whole project
 
@@ -85,9 +85,9 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Why:** Anti-goal "spam". Also, "14 strings to check" must mean 14 translations, not 14 saves.
 - **Example:** Anne edits key1 three times in an hour. Bob sees "1 string to check", not 3, and not three bell rows.
 
-### 13. Three work kinds, one enum
+### 13. Four work kinds, one enum
 
-- **Decision:** `NEW_KEYS`, `TRANSLATIONS_TO_CHECK`, `SUGGESTIONS` are `NotificationType` values. They have the same names as the settings groups. Every new table calls the column `type`, like `notification.type`. The bell, the summary email and the settings call `TRANSLATIONS_TO_CHECK` "Strings to check" and `SUGGESTIONS` "Suggestions to decide". The code keeps the enum names.
+- **Decision:** `NEW_KEYS`, `TRANSLATIONS_TO_CHECK`, `SUGGESTIONS` and `COMMENT_ADDED` are `NotificationType` values (`NotificationType.WORK_TYPES`). They have the same names as the settings groups. Every new table calls the column `type`, like `notification.type`. The bell, the summary email and the settings call `TRANSLATIONS_TO_CHECK` "Strings to check" and `SUGGESTIONS` "Suggestions to decide". The code keeps the enum names.
 - **Why:** One name everywhere in the code. Tables join on `type = type` with no mapping.
 - **Example:** Without this, `notification_item.kind = 'TO_CHECK'` would need a mapping to `notification.type = 'TRANSLATIONS_TO_CHECK'`, and a new kind would need both changed.
 
@@ -161,7 +161,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 23. Audience: memory rows per group of people
 
-- **Decision:** A memory row is `(project, type, item, language, audience)`. The audience is `EDIT`, `REVIEW` or `ACCEPT`. The language is set only for a key that became new because one translation was cleared; otherwise it is 0. A person has the item when any row whose audience includes them is new enough and does not name them as skipped.
+- **Decision:** A memory row is `(project, type, item, language, audience)`. The audience is `EDIT`, `REVIEW`, `ACCEPT` or `WORK` (edit or review, for plain comments). The language is set only for a key that became new because one translation was cleared; otherwise it is 0. A person has the item when any row whose audience includes them is new enough and does not name them as skipped.
 - **Why:** One item can go to different people at different times. One row per item would hide the item from the people who never got it.
 - **Example:** Tom saves X, and the reviewers get it as "not reviewed" (`REVIEW`). An hour later the base text changes, and X becomes outdated. Jana (edit, no review) gets +1 through the `EDIT` row. A reviewer with edit access already has X through the `REVIEW` row, so they don't get it twice. In the same way, French translators still get a key after its German translation was cleared.
 
@@ -357,9 +357,9 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 51. One email job type; one chunk is one email
 
-- **Decision:** `NOTIFICATION_EMAIL` sends summaries and mention emails. Each chunk sends one email.
-- **Why:** If a node stops after the mail server took the email and before the commit, the retry sends it again. One email per chunk keeps that to one duplicate email.
-- **Example:** A pod stops while sending 300 summaries at 8:00. At most one person gets their summary twice.
+- **Decision:** `NOTIFICATION_EMAIL` sends summaries and mention emails. Each chunk sends one email. A person whose username is not an email address (like the first `admin` of a self-hosted instance) gets no notification email.
+- **Why:** If a node stops after the mail server took the email and before the commit, the retry sends it again. One email per chunk keeps that to one duplicate email per chunk that was running.
+- **Example:** A pod stops while sending 300 summaries at 8:00, with 2 chunks running. At most two people get their summary twice.
 
 ## Comments
 
@@ -397,7 +397,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 56. One owner for the settings rule, in Kotlin only
 
-- **Decision:** `NotificationSettingsService` owns the rule, and `SettingsSnapshot` holds its only copy. Task notifications build a snapshot for one person. The work count and the comment notifier build one for all recipients of the project (two queries) and apply it in memory: muted projects, per-kind In-app and Email switches and project languages. There is no SQL copy of the rule. A table-driven test covers it: global off, project mute, project languages, override on and off, default Email per group, account security.
+- **Decision:** `NotificationSettingsService` owns the rule, and `SettingsSnapshot` holds its only copy. Task notifications build a snapshot for one person. The work count builds one for all recipients of the project (two queries), and the comment notifier one for the mentioned and replied people; both apply it in memory: muted projects, per-kind In-app and Email switches and project languages. There is no SQL copy of the rule. A table-driven test covers it: global off, project mute, project languages, override on and off, default Email per group, account security.
 - **Why:** A rule in two languages drifts apart and needs a shared test to catch it. The count already holds the recipients in memory (decision 57), so applying the rule there costs nothing extra.
 - **Example:** A later change makes project mute also stop comments. It changes `SettingsSnapshot.isEnabled` once, and every sender follows.
 
