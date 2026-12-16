@@ -144,7 +144,7 @@ class PunctuationMismatchCheck : QaCheck {
     private val DANDA_PUNCTUATION = mapOf('.' to '\u0964')
 
     private val DOUBLE_ELLIPSIS_LANGUAGES = setOf("zh", "ja", "yue")
-    private val DOT_MARKS = setOf(Mark.ELLIPSIS, Mark.THREE_DOTS)
+    private val ELLIPSIS_MARKS = setOf(Mark.ELLIPSIS, Mark.THREE_DOTS)
 
     private val LOCALIZED_PUNCTUATION =
       mapOf(
@@ -168,13 +168,13 @@ class PunctuationMismatchCheck : QaCheck {
 
     private val MARK_TOKEN = Regex("[.…]+|.")
 
-    private fun isInvisible(char: Char): Boolean = char.isWhitespace() || char.category == CharCategory.FORMAT
-
     private fun withoutTrailingInvisibleChars(text: String): String = text.trimEnd(::isInvisible)
 
     private fun withoutTrailingQuotesOrInvisibleChars(text: String): String {
       return text.trimEnd { isInvisible(it) || it in CLOSING_QUOTES }
     }
+
+    private fun isInvisible(char: Char): Boolean = char.isWhitespace() || char.category == CharCategory.FORMAT
 
     private fun trailingRun(
       text: String,
@@ -216,14 +216,14 @@ class PunctuationMismatchCheck : QaCheck {
       val mark = markOf(token, language)
       if (mark == expected) return true
       if (language == GREEK && token == ";" && expected == Mark.SEMICOLON) return true
-      return language in DOUBLE_ELLIPSIS_LANGUAGES && mark in DOT_MARKS && expected in DOT_MARKS
+      return language in DOUBLE_ELLIPSIS_LANGUAGES && mark in ELLIPSIS_MARKS && expected in ELLIPSIS_MARKS
     }
 
     private fun localizedForm(
       mark: Mark,
       language: String?,
     ): String {
-      if (language in DOUBLE_ELLIPSIS_LANGUAGES && mark in DOT_MARKS) return DOUBLE_ELLIPSIS
+      if (language in DOUBLE_ELLIPSIS_LANGUAGES && mark in ELLIPSIS_MARKS) return DOUBLE_ELLIPSIS
       val char = mark.form.singleOrNull() ?: return mark.form
       return (LOCALIZED_PUNCTUATION[language]?.get(char) ?: char).toString()
     }

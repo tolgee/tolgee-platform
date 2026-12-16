@@ -241,6 +241,10 @@ class PunctuationMismatchCheckTest {
   @Test
   fun `accepts a Thai translation without a full stop`() {
     check.check(params("เสร็จแล้ว", "Done.", languageTag = "th")).assertNoIssues()
+  }
+
+  @Test
+  fun `requires other marks in Thai`() {
     check.check(params("เสร็จแล้วหรือ", "Done?", languageTag = "th")).assertSingleIssue {
       message(QaIssueMessage.QA_PUNCTUATION_ADD)
     }
@@ -521,6 +525,10 @@ class PunctuationMismatchCheckTest {
         check.check(params("Text$suggestion", base, languageTag = tag)).assertNoIssues()
       }
     }
+  }
+
+  @Test
+  fun `accepts three dots for a source that repeats a non-ASCII full stop`() {
     val suggestion = check.check(params("Hello", "こんにちは。。。", baseLanguageTag = "ja")).single().replacement
     check.check(params("Hello$suggestion", "こんにちは。。。", baseLanguageTag = "ja")).assertNoIssues()
   }
