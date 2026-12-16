@@ -41,6 +41,7 @@ class WebhookAutoDisableCheckerTest : AbstractSpringTest() {
   @AfterEach
   fun cleanup() {
     currentDateProvider.forcedDate = null
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -84,6 +85,21 @@ class WebhookAutoDisableCheckerTest : AbstractSpringTest() {
       emailTestUtil.verifyEmailSent()
       emailTestUtil.assertEmailTo.isEqualTo(testData.user.username)
     }
+  }
+
+  @Test
+  fun `a failing email to one owner does not stop the warning to the others`() {
+    testData.setWebhookFailingSince(currentDateProvider.date.addMinutes(-420))
+    testData.addSecondOrganizationOwner()
+    testDataService.saveTestData(testData.root)
+    emailTestUtil.failSendingTo(testData.user.username)
+
+    webhookAutoDisableChecker.checkAfterFailure(testData.webhookConfig.self)
+
+    emailTestUtil.findEmail("second_owner").assert.isNotNull
+    webhookConfigService
+      .get(testData.webhookConfig.self.id)
+      .autoDisableNotified.assert.isTrue
   }
 
   @Test

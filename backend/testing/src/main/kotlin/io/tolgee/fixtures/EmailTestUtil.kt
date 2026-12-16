@@ -10,10 +10,12 @@ import org.mockito.Mockito
 import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.mail.MailSendException
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.JavaMailSenderImpl
 import org.springframework.stereotype.Component
@@ -84,5 +86,14 @@ class EmailTestUtil {
 
   fun findEmail(to: String): MimeMessage? {
     return messageArgumentCaptor.allValues.find { it.getHeader("To")[0] == to }
+  }
+
+  fun failSendingTo(recipient: String) {
+    doAnswer {
+      val message = it.getArgument<MimeMessage>(0)
+      if (message.getHeader("To")[0] == recipient) {
+        throw MailSendException("Sending to $recipient failed")
+      }
+    }.whenever(javaMailSender).send(messageArgumentCaptor.capture())
   }
 }
