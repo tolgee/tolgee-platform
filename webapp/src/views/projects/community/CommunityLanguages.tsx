@@ -5,7 +5,6 @@ import {
   styled,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
@@ -22,10 +21,7 @@ import {
   progressOf,
   useCommunityLanguageList,
 } from 'tg.views/projects/community/useCommunityLanguageList';
-import {
-  sleepyMouseDarkUrl,
-  sleepyMouseLightUrl,
-} from '@tginternal/library/illustrations';
+import { SleepyMouseImage } from 'tg.component/common/SleepyMouseImage';
 
 type LanguageStatsModel = components['schemas']['LanguageStatsModel'];
 
@@ -240,7 +236,6 @@ export const CommunityLanguages = ({
   myLanguageIds,
 }: Props) => {
   const { t } = useTranslate();
-  const theme = useTheme();
   const { search, setSearch, sort, setSort, base, hasTargets, targets } =
     useCommunityLanguageList(languages, baseLanguageTag, myLanguageIds);
 
@@ -311,17 +306,7 @@ export const CommunityLanguages = ({
                 <T keyName="community_languages_empty_hint" />
               </Typography>
             </Box>
-            <img
-              src={
-                theme.palette.mode === 'dark'
-                  ? sleepyMouseDarkUrl
-                  : sleepyMouseLightUrl
-              }
-              alt=""
-              draggable={false}
-              height={200}
-              style={{ opacity: 0.6 }}
-            />
+            <SleepyMouseImage />
           </Box>
         )}
       </StyledList>

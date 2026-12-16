@@ -1,15 +1,6 @@
-import { styled, Typography, useTheme } from '@mui/material';
+import { styled, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
-import {
-  sleepyMouseDarkUrl,
-  sleepyMouseLightUrl,
-} from '@tginternal/library/illustrations';
-
-const StyledImage = styled('img')`
-  opacity: 0.6;
-  max-width: 100%;
-  margin-top: ${({ theme }) => theme.spacing(3)};
-`;
+import { SleepyMouseImage } from './SleepyMouseImage';
 
 const StyledText = styled('div')`
   opacity: 0.8;
@@ -18,14 +9,12 @@ const StyledText = styled('div')`
 
 export type SadEmotionMessageProps = {
   hint?: React.ReactNode;
-  height?: string;
   hideImage?: boolean;
 };
 
 export const SadEmotionMessage: React.FC<
   React.PropsWithChildren<SadEmotionMessageProps>
 > = (props) => {
-  const theme = useTheme();
   return (
     <Box
       display="flex"
@@ -39,15 +28,9 @@ export const SadEmotionMessage: React.FC<
         </StyledText>
       )}
       {!props.hideImage && (
-        <StyledImage
-          src={
-            theme.palette.mode === 'dark'
-              ? sleepyMouseDarkUrl
-              : sleepyMouseLightUrl
-          }
-          draggable="false"
-          height={props.height || '200px'}
-        />
+        <Box mt={3} maxWidth="100%">
+          <SleepyMouseImage />
+        </Box>
       )}
       {props.hint && <Box py={4}>{props.hint}</Box>}
     </Box>

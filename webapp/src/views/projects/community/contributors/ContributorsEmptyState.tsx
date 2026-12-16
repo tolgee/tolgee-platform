@@ -1,13 +1,9 @@
-import { Box, Typography, useTheme } from '@mui/material';
-import {
-  sleepyMouseDarkUrl,
-  sleepyMouseLightUrl,
-} from '@tginternal/library/illustrations';
+import { Box, Typography } from '@mui/material';
+import { SleepyMouseImage } from 'tg.component/common/SleepyMouseImage';
 
 type Props = { message: string };
 
 export const ContributorsEmptyState = ({ message }: Props) => {
-  const theme = useTheme();
   return (
     <Box
       display="flex"
@@ -18,17 +14,7 @@ export const ContributorsEmptyState = ({ message }: Props) => {
       data-cy="community-contributors-empty"
     >
       <Typography sx={{ opacity: 0.8 }}>{message}</Typography>
-      <img
-        src={
-          theme.palette.mode === 'dark'
-            ? sleepyMouseDarkUrl
-            : sleepyMouseLightUrl
-        }
-        alt=""
-        draggable={false}
-        height={160}
-        style={{ opacity: 0.6 }}
-      />
+      <SleepyMouseImage />
     </Box>
   );
 };
