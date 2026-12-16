@@ -475,6 +475,21 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a connection that was never pushed gets its first push when it leaves the manual rhythm`() {
+    var id = 0L
+    val manual = request(repositoryId = webRepositoryId) + mapOf("pushSchedule" to "MANUAL")
+    performProjectAuthPost("git-repositories", manual).andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ id = it.toLong() })
+    }
+
+    performProjectAuthPut("git-repositories/$id", manual + mapOf("pushSchedule" to "DAILY")).andIsOk.andAssertThatJson {
+      node("branches[0].nextPushAt").isNumber
+      node("branches[0].hasPendingChanges").isEqualTo(false)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `refuses an unknown rhythm`() {
     performProjectAuthPost(
       "git-repositories",

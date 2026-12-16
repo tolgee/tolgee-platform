@@ -52,8 +52,9 @@ class GitPushSchedulingService(
   }
 
   /**
-   * After a new rhythm: changes that wait are pushed when the new rhythm says, and a first push
-   * that was planned at connecting does not come by itself once the rhythm is manual.
+   * After a new rhythm: changes that wait are pushed when the new rhythm says. The first push that
+   * connecting plans does not come by itself once the rhythm is manual, and comes at once when the
+   * rhythm stops being manual.
    */
   @Transactional
   fun planAgain(connection: GitRepositoryConnection) {
@@ -61,8 +62,14 @@ class GitPushSchedulingService(
       lockFresh(mapping)
       if (mapping.pendingSince != null) planWaiting(mapping)
       if (connection.pushSchedule == GitPushSchedule.MANUAL) mapping.nextPushAt = null
+      if (missesFirstPush(mapping)) mapping.nextPushAt = currentDateProvider.date
       branchMappingRepository.save(mapping)
     }
+  }
+
+  private fun missesFirstPush(mapping: GitBranchMapping): Boolean {
+    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return false
+    return mapping.lastPushedAt == null && mapping.nextPushAt == null && !mapping.changedInGit
   }
 
   private fun mark(mappings: Collection<GitBranchMapping>) {
