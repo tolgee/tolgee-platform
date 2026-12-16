@@ -320,7 +320,12 @@ const BranchRow = ({
 
   return (
     <StyledRow data-cy="git-branch-row" data-cy-branch={branch.gitBranch}>
-      <Box minWidth={0} display="grid" gap={0.5}>
+      <Box
+        minWidth={0}
+        display="grid"
+        gridTemplateColumns="minmax(0, 1fr)"
+        gap={0.5}
+      >
         <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
           {tolgeeBranch && (
             <>

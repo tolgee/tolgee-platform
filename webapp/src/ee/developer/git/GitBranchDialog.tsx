@@ -184,6 +184,7 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
               }}
               minHeight={false}
               displayEmpty
+              shrinkable
               sx={{ '& .MuiSelect-select': { fontFamily: MONOSPACE } }}
               data-cy="git-branch-dialog-git-branch"
               data-cy-branch={gitBranch}
