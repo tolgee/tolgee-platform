@@ -1,4 +1,4 @@
-/// <reference types="vite-plugin-svgr/client" />
+/// <reference types="vite-plugin-svgr/client" preserve="true" />
 // The reference travels with this module: anything compiling it — the library, the webapp
 // through its source alias, Storybook — needs the `?react` declaration in its own program.
 

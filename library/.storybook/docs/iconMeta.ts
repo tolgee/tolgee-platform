@@ -1,12 +1,7 @@
 import * as untitled from '../../src/icons';
 import * as custom from '../../src/icons/custom';
 
-/**
- * What each icon means in Tolgee — not what it depicts. The glyph is generic; the meaning is ours,
- * and it is the thing a name like `Shield01` or `Zap` cannot carry.
- *
- * Meanings are keyed by source because the two sets collide: `ArrowRight` exists in both.
- */
+// Keyed by source because the two sets collide: `ArrowRight` exists in both.
 export type IconMeaning = {
   means: string;
 };
@@ -29,7 +24,6 @@ export const iconEntries = (source: IconSource) =>
     >,
   ).sort(([a], [b]) => byName(a, b));
 
-/** Anchors are shared by the grid and the meanings list, so a click lands on the right entry. */
 export const anchorOf = (source: IconSource, name: string) =>
   `icon-${source}-${name.toLowerCase()}`;
 

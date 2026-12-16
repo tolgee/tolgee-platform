@@ -19,6 +19,7 @@ const StyledText = styled('div')`
 export type SadEmotionMessageProps = {
   hint?: React.ReactNode;
   height?: string;
+  hideImage?: boolean;
 };
 
 export const SadEmotionMessage: React.FC<
@@ -37,7 +38,7 @@ export const SadEmotionMessage: React.FC<
           <Typography>{props.children}</Typography>
         </StyledText>
       )}
-      {props.height !== '0px' && (
+      {!props.hideImage && (
         <StyledImage
           src={
             theme.palette.mode === 'dark'

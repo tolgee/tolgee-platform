@@ -1,4 +1,4 @@
-/// <reference types="vite-plugin-svgr/client" />
+/// <reference types="vite-plugin-svgr/client" preserve="true" />
 
 export { default as GlossaryEmpty } from './svg/glossary-empty.svg?react';
 export { default as PromptImage } from './svg/promptImage.svg?react';
