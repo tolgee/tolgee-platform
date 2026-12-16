@@ -408,8 +408,8 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
         .single()
         .comments
         .single()
-    comment.assert.startsWith("Updates of this pull request are paused")
-    comment.assert.contains("Resume updates")
+    comment.assert.startsWith("Pushes to this pull request are paused")
+    comment.assert.contains("Resume pushes")
     comment.assert.contains("https://dummy-url.com/projects/${testData.project.id}/developer/git")
   }
 
