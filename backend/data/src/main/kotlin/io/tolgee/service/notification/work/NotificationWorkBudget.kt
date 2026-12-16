@@ -6,12 +6,6 @@ class NotificationWorkBudget(
 ) {
   private var stageStarted = false
 
-  fun isUsedUp(): Boolean = System.nanoTime() - startNanos >= limitMs * 1_000_000
-
-  fun startStage() {
-    stageStarted = false
-  }
-
   fun tryStartUnit(): Boolean {
     if (!stageStarted) {
       stageStarted = true
@@ -19,4 +13,6 @@ class NotificationWorkBudget(
     }
     return !isUsedUp()
   }
+
+  fun isUsedUp(): Boolean = System.nanoTime() - startNanos >= limitMs * 1_000_000
 }

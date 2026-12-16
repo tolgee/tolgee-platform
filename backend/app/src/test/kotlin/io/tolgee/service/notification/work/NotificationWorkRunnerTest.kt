@@ -154,7 +154,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `an unfinished expansion leaves counting to the next run`() {
+  fun `an unfinished expansion still counts what it expanded`() {
     change("v1")
     change("v2")
     val budget = notificationsProperties.runBudgetInMs
@@ -165,7 +165,8 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
       notificationsProperties.runBudgetInMs = budget
     }
     pendingRevisionIds().assert.hasSize(1)
-    pendingItemCount().assert.isGreaterThan(0L)
+    pendingItemCount().assert.isEqualTo(0L)
+    toCheckNotificationCount().assert.isGreaterThan(0L)
 
     executeInNewTransaction { runner.run(testData.project.id) }
 
@@ -186,6 +187,13 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
       SetTranslationsWithKeyDto(key = "cart.total", translations = mapOf("de" to text)),
     ).andIsOk
   }
+
+  private fun toCheckNotificationCount(): Long =
+    jdbcTemplate.queryForObject(
+      "select count(*) from notification where project_id = ? and type = 'TRANSLATIONS_TO_CHECK'",
+      Long::class.java,
+      testData.project.id,
+    )!!
 
   private fun pendingRevisionIds(): List<Long?> =
     jdbcTemplate.queryForList(

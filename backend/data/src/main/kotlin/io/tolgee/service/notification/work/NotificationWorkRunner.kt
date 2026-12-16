@@ -33,24 +33,30 @@ class NotificationWorkRunner(
       notificationPendingRepository.deleteAllByProjectId(projectId)
       return
     }
-    val budget = NotificationWorkBudget(System.nanoTime(), budgetLimitMs())
-    if (!expandPendingRevisionsWithinBudget(projectId, budget)) return
+    val startNanos = System.nanoTime()
+    val limitMs = budgetLimitMs()
+    expandPendingRevisionsWithinBudget(
+      projectId,
+      NotificationWorkBudget(
+        startNanos,
+        limitMs * EXPANSION_SHARE_PERCENT / 100,
+      ),
+    )
     val run = WorkRun(projectId, currentDateProvider.date)
-    budget.startStage()
-    dueItems.countDueItems(run, budget)
+    dueItems.countDueItems(run, NotificationWorkBudget(startNanos, limitMs))
     workNotificationWriter.write(run)
   }
 
   private fun expandPendingRevisionsWithinBudget(
     projectId: Long,
     budget: NotificationWorkBudget,
-  ): Boolean {
+  ) {
     while (true) {
       val page = notificationPendingRepository.findPendingRevisions(projectId, notificationsProperties.pageSize)
-      if (page.isEmpty()) return true
+      if (page.isEmpty()) return
       page.forEach { revision ->
-        if (!budget.tryStartUnit()) return false
-        if (!expandSafely(revision, budget)) return false
+        if (!budget.tryStartUnit()) return
+        if (!expandSafely(revision, budget)) return
       }
     }
   }
@@ -84,4 +90,9 @@ class NotificationWorkRunner(
       .createNativeQuery("select pg_try_advisory_xact_lock(hashtextextended(:key, 0))")
       .setParameter("key", "notification-work-$projectId")
       .singleResult as Boolean
+
+  companion object {
+    /** The rest of the run counts what is expanded, so steady changes cannot use up every run on expansion. */
+    private const val EXPANSION_SHARE_PERCENT = 60
+  }
 }

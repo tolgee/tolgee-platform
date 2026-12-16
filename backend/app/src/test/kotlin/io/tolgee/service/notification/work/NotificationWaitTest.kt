@@ -335,15 +335,11 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
       mapOf("name" to "big.key", "translations" to mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand")),
     ).andIsCreated
 
-    var runs = 0
-    while (pendingRevisionCount() > 0 && runs < 10) {
-      run()
-      runs++
-    }
-    pendingRevisionCount().assert.isEqualTo(0)
-    items().assert.isNotEmpty()
+    run()
+    pendingRevisionCount().assert.isEqualTo(1)
 
-    repeat(5) { run() }
+    repeat(10) { run() }
+    pendingRevisionCount().assert.isEqualTo(0)
     items().assert.isEmpty()
   }
 
