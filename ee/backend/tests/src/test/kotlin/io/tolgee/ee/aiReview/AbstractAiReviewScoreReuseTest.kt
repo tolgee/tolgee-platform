@@ -25,6 +25,8 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import java.time.Duration
+import java.util.Date
 
 abstract class AbstractAiReviewScoreReuseTest : AbstractAiReviewTest() {
   @Autowired
@@ -82,6 +84,7 @@ abstract class AbstractAiReviewScoreReuseTest : AbstractAiReviewTest() {
       rule = testData.rule
       providerName = PROVIDER
       model = MODEL
+      reviewedAt = AFTER_SAVE
       issues = mutableListOf(AiReviewIssue(severity = "minor", message = STORED_ISSUE, points = 100 - score))
       ft(this)
     }
@@ -125,5 +128,6 @@ abstract class AbstractAiReviewScoreReuseTest : AbstractAiReviewTest() {
     const val MODEL = "gpt-test"
     const val STORED_SCORE = 90
     const val STORED_ISSUE = "Stored issue"
+    private val AFTER_SAVE = Date(System.currentTimeMillis() + Duration.ofDays(1).toMillis())
   }
 }

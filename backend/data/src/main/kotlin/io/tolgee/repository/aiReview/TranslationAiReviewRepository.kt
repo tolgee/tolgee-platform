@@ -338,6 +338,8 @@ interface TranslationAiReviewRepository : JpaRepository<TranslationAiReview, Lon
     join t.key k
     left join k.branch b
     join TranslationAiReview r on r.translation = t
+    join Translation base on base.key = k and base.language.id = :baseLanguageId
+    join Translation targetBase on targetBase.key = targetKey and targetBase.language.id = :baseLanguageId
     where target.id in :translationIds
       and k.id <> targetKey.id
       and k.project = targetKey.project
@@ -345,8 +347,8 @@ interface TranslationAiReviewRepository : JpaRepository<TranslationAiReview, Lon
       and coalesce(k.namespace.id, 0) = coalesce(targetKey.namespace.id, 0)
       and k.deletedAt is null
       and (b.id is null or b.deletedAt is null)
-      and (select bt.text from Translation bt where bt.key = k and bt.language.id = :baseLanguageId)
-        = (select tbt.text from Translation tbt where tbt.key = targetKey and tbt.language.id = :baseLanguageId)
+      and base.text = targetBase.text
+      and base.updatedAt <= r.reviewedAt
     """,
   )
   fun findBranchSiblingScores(

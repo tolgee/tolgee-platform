@@ -4,6 +4,8 @@ import io.tolgee.constants.Feature
 import io.tolgee.ee.development.AiReviewTestData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.enums.TranslationProtection
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.aiReview.AiReviewRuleMode
 import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.key.Key
@@ -116,6 +118,28 @@ class AiReviewBranchScoreReuseTest : AbstractAiReviewScoreReuseTest() {
     scoredRow()
     val onDev = testData.addKeyOnBranch(testData.addBranch("dev"), enText = "Pay right now")
     save()
+
+    run(onDev.key)
+
+    assertFreshScore(onDev.de.self.id)
+  }
+
+  @Test
+  fun `a score from before a source text change calls the LLM`() {
+    testData.project.translationProtection = TranslationProtection.PROTECT_REVIEWED
+    testData.deTranslation.state = TranslationState.REVIEWED
+    scoredRow(status = AiReviewStatus.APPROVED)
+    val onDev = testData.addKeyOnBranch(testData.addBranch("dev"), enText = "Cancel")
+    save()
+    executeInNewTransaction(platformTransactionManager) {
+      translationAiReviewRepository.findByTranslationId(testData.deTranslation.id)!!.reviewedAt = Date()
+    }
+    performAuthPut(
+      "$projectUrl/translations",
+      mapOf("key" to testData.key.name, "translations" to mapOf("en" to "Cancel")),
+    ).andIsOk
+    performAuthPut("$projectUrl/translations/${testData.deTranslation.id}/set-outdated-flag/false", null).andIsOk
+    review(testData.deTranslation.id)!!.status.assert.isEqualTo(AiReviewStatus.APPROVED)
 
     run(onDev.key)
 

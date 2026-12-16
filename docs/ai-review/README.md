@@ -235,7 +235,8 @@ stay.
   stored provider name and model are among the providers the job could use now. Then the stored
   score and issues go the same way as a fresh result, and the threshold of the current winner
   decides. So a Score only result becomes an approval when its rule turns Active, and a
-  below-threshold result joins a plain run when its score passes a lowered threshold. A run with
+  below-threshold result joins a plain run when its score passes a lowered threshold. The own score
+  of an AI-managed review is never reused, because that row survives a source change. A run with
   Re-review or Retry failed always calls the LLM: only a run with the `reuseScores` flag reuses,
   and a row whose run cannot be found gets an LLM call. The job logs each reuse at debug level
   with the id of the row that gave the score; `reviewedAt` is the time of the decision, not of
@@ -249,7 +250,9 @@ stay.
 - **A review also reuses the score of the same key on another branch** (a "branch sibling"). When
   the translation has no valid score of its own, the job looks for a row on a translation with the
   same project, key name, namespace and language, on another branch that is not deleted, with the
-  same translation text and the same base language text. That row must pass the same validity
+  same translation text and the same base language text. The base text must not be saved after
+  the review: under Protect reviewed an approval survives a source change, and machine translation
+  clears `outdated` even when it returns the same text. That row must pass the same validity
   check against the winner of the translation under review, and the lowest valid score wins. This
   works in automatic reviews too, and for a Score only winner. A row that a human overrode never
   gives its score. *Why:* a branch starts as a copy, so without this every branch pays for the
