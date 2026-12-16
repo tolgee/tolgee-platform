@@ -58,6 +58,7 @@ object GitTranslationFilesFinder {
   const val MAX_SUGGESTIONS = 20
   private const val MAX_PATH_LENGTH = 255
   private val LANGUAGE_TAG = ExportFilePathPlaceholder.LANGUAGE_TAG.placeholder
+  private const val FLUTTER_EXTENSION = "arb"
   private val SNAKE_LANGUAGE_TAG = ExportFilePathPlaceholder.SNAKE_LANGUAGE_TAG.placeholder
   private val NAMESPACE = ExportFilePathPlaceholder.NAMESPACE.placeholder
 
@@ -399,7 +400,7 @@ object GitTranslationFilesFinder {
       return GitPathReading("$above$name/$file.$CATALOG_EXTENSION", null)
     }
     if (!isOfProject(name, project)) return withoutLanguage(above + name, project, extension)
-    val language = above + placeholderOf(name)
+    val language = above + placeholderOf(name, extension)
     if (project.needsNamespace) return GitPathReading("$language/$NAMESPACE_FILE", null, normalize(name))
     return GitPathReading("$language.$extension", null, normalize(name))
   }
@@ -561,15 +562,20 @@ object GitTranslationFilesFinder {
     val parts =
       pieces.parts.indices.mapNotNull { index ->
         val match = matches.firstOrNull { index in it.run } ?: return@mapNotNull pieces.parts[index]
-        placeholderOf(match.text).takeIf { index == match.run.first }
+        placeholderOf(match.text, pieces.extension.removePrefix(".")).takeIf { index == match.run.first }
       }
     return parts.joinToString("") + pieces.extension
   }
 
-  private fun placeholderOf(text: String): String {
+  private fun placeholderOf(
+    text: String,
+    extension: String = "",
+  ): String {
     if (text == ANDROID_BASE_FOLDER || ANDROID_LANGUAGE_FOLDER.matches(text)) return ANDROID_FOLDER
     if (text.endsWith(APPLE_FOLDER_END)) return placeholderOf(text.removeSuffix(APPLE_FOLDER_END)) + APPLE_FOLDER_END
     if ('_' in text) return SNAKE_LANGUAGE_TAG
+    // Flutter reads only an underscore, and a language without a region does not show which one is used.
+    if (extension == FLUTTER_EXTENSION && '-' !in text) return SNAKE_LANGUAGE_TAG
     return LANGUAGE_TAG
   }
 

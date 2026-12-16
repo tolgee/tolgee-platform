@@ -203,7 +203,7 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
       .andAssertThatJson {
         node("format").isEqualTo("FLUTTER_ARB")
         node("path").isEqualTo("lib/l10n/app_en.arb")
-        node("fileStructureTemplate").isEqualTo("lib/l10n/app_{languageTag}.arb")
+        node("fileStructureTemplate").isEqualTo("lib/l10n/app_{snakeLanguageTag}.arb")
         node("structureDelimiter").isNull()
       }
   }
