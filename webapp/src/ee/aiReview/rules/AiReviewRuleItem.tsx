@@ -21,11 +21,7 @@ import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { AiReviewRuleModeChip } from 'tg.ee.module/aiReview/rules/AiReviewRuleModeChip';
 import { AiReviewRuleScopeChips } from 'tg.ee.module/aiReview/rules/AiReviewRuleScopeChips';
 import { AiReviewRuleDialog } from 'tg.ee.module/aiReview/rules/dialog/AiReviewRuleDialog';
-import {
-  AiReviewRunDialog,
-  AiReviewRunVariant,
-  runVariantForMode,
-} from 'tg.ee.module/aiReview/runs/AiReviewRunDialog';
+import { AiReviewRunDialog } from 'tg.ee.module/aiReview/runs/AiReviewRunDialog';
 import { AiReviewRuleCounts } from 'tg.ee.module/aiReview/rules/AiReviewRuleCounts';
 import { stopBubble } from 'tg.fixtures/eventHandler';
 
@@ -99,13 +95,9 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
-  const [duplicateRun, setDuplicateRun] = useState<{
-    ruleId: number;
-    variant: AiReviewRunVariant;
-  }>();
-  const [runVariant, setRunVariant] = useState<AiReviewRunVariant>();
+  const [retryOpen, setRetryOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const canRun =
+  const canRetry =
     satisfiesPermission('translations.batch-machine') && project.useAiReview;
 
   const enabledLoadable = useApiMutation({
@@ -225,8 +217,8 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
         {!rule.never && (
           <AiReviewRuleCounts
             rule={rule}
-            canRun={canRun}
-            onRun={setRunVariant}
+            canRetry={canRetry}
+            onRetry={() => setRetryOpen(true)}
           />
         )}
       </StyledRow>
@@ -266,38 +258,19 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
       )}
       <div style={{ display: 'contents' }} onClick={stopBubble()}>
         {editOpen && (
-          <AiReviewRuleDialog
-            rule={rule}
-            onClose={() => setEditOpen(false)}
-            onRequestRun={(saved) =>
-              setRunVariant(runVariantForMode(saved.mode))
-            }
-          />
+          <AiReviewRuleDialog rule={rule} onClose={() => setEditOpen(false)} />
         )}
         {duplicateOpen && (
           <AiReviewRuleDialog
             duplicateOf={rule}
             onClose={() => setDuplicateOpen(false)}
-            onRequestRun={(saved) =>
-              setDuplicateRun({
-                ruleId: saved.id,
-                variant: runVariantForMode(saved.mode),
-              })
-            }
           />
         )}
-        {duplicateRun && (
+        {retryOpen && (
           <AiReviewRunDialog
-            variant={duplicateRun.variant}
-            request={{ ruleId: duplicateRun.ruleId }}
-            onClose={() => setDuplicateRun(undefined)}
-          />
-        )}
-        {runVariant && (
-          <AiReviewRunDialog
-            variant={runVariant}
+            variant="retry"
             request={{ ruleId: rule.id }}
-            onClose={() => setRunVariant(undefined)}
+            onClose={() => setRetryOpen(false)}
           />
         )}
       </div>

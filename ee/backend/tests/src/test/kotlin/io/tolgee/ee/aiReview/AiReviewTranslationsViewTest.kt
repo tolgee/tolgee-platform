@@ -10,8 +10,10 @@ import io.tolgee.ee.service.aiReview.matching.RuleDecision
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.aiReview.AiReviewRule
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.aiReview.AiReviewFailureReason
+import io.tolgee.model.enums.aiReview.AiReviewRuleMode
 import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assert
@@ -309,12 +311,11 @@ class AiReviewTranslationsViewTest : AuthorizedControllerTest() {
 
   @Test
   fun `a whitespace-only text is not reviewable in the filter, the backlog or the eligibility check`() {
-    val blank = testData.addKeyWithTranslations("k.blank", deText = "  \n ").de
+    val probeRule = addProbeRule()
+    val blank = testData.addKeyWithTranslations("k.blank", tags = listOf(PROBE_TAG), deText = "  \n ").de
     save()
     keysFor("filterAiReviewStatus=NOT_REVIEWED_YET&filterAiReviewInLang=de").assert.doesNotContain("k.blank")
-    val backlog = mutableListOf<Long>()
-    statsService.forEachBacklogItem(testData.project.id, testData.rule.id) { backlog += it }
-    backlog.assert.doesNotContain(blank.self.id)
+    backlogOf(probeRule).assert.isEqualTo(ONLY_FRENCH)
     executeInNewTransaction(platformTransactionManager) {
       val translation = translationService.get(blank.self.id)
       AiReviewEligibility
@@ -326,12 +327,11 @@ class AiReviewTranslationsViewTest : AuthorizedControllerTest() {
 
   @Test
   fun `an NBSP-only text is reviewable in the filter, the backlog and the eligibility check`() {
-    val nbsp = testData.addKeyWithTranslations("k.nbsp", deText = "\u00A0").de
+    val probeRule = addProbeRule()
+    val nbsp = testData.addKeyWithTranslations("k.nbsp", tags = listOf(PROBE_TAG), deText = "\u00A0").de
     save()
     keysFor("filterAiReviewStatus=NOT_REVIEWED_YET&filterAiReviewInLang=de").assert.contains("k.nbsp")
-    val backlog = mutableListOf<Long>()
-    statsService.forEachBacklogItem(testData.project.id, testData.rule.id) { backlog += it }
-    backlog.assert.contains(nbsp.self.id)
+    backlogOf(probeRule).assert.isEqualTo(ONLY_FRENCH + 1)
     executeInNewTransaction(platformTransactionManager) {
       val translation = translationService.get(nbsp.self.id)
       AiReviewEligibility
@@ -600,6 +600,21 @@ class AiReviewTranslationsViewTest : AuthorizedControllerTest() {
     }
   }
 
+  private fun addProbeRule(): AiReviewRule =
+    testData
+      .addRule {
+        name = "Probe"
+        mode = AiReviewRuleMode.ACTIVE
+        threshold = 99
+        tagIn = mutableListOf(PROBE_TAG)
+      }.self
+
+  private fun backlogOf(rule: AiReviewRule): Long =
+    statsService
+      .getCounts(testData.project.id)
+      .getValue(rule.id)
+      .backlog
+
   private fun keysFor(query: String): List<String> {
     val response =
       fetch(query)
@@ -610,5 +625,10 @@ class AiReviewTranslationsViewTest : AuthorizedControllerTest() {
     val keys = json.path("_embedded").path("keys")
     if (keys.isMissingNode) return emptyList()
     return (0 until keys.size()).map { keys.get(it).path("keyName").asString() }
+  }
+
+  companion object {
+    private const val PROBE_TAG = "probe"
+    private const val ONLY_FRENCH = 1L
   }
 }

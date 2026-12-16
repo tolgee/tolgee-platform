@@ -1,7 +1,7 @@
 import { gcy, gcyAdvanced } from '../../common/shared';
 
 export class E2AiReviewRunDialog {
-  assertVariant(variant: 'review' | 'score' | 'retry') {
+  assertVariant(variant: 'review' | 'retry') {
     gcyAdvanced({ value: 'ai-review-run-dialog', variant }).should(
       'be.visible'
     );

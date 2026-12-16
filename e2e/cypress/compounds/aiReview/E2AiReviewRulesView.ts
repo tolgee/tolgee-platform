@@ -54,11 +54,6 @@ export class E2AiReviewRulesView {
     return gcy('ai-review-enabled-toggle').find('input');
   }
 
-  clickReviewNow(name: string) {
-    this.getRule(name).findDcy('ai-review-rule-review-now').click();
-    return this;
-  }
-
   clickRetryFailed(name: string) {
     this.getRule(name).findDcy('ai-review-rule-retry-failed').click();
     return this;
