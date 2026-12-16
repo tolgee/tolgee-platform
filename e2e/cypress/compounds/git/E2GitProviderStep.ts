@@ -1,3 +1,4 @@
+import { HOST } from '../../common/constants';
 import { gcy } from '../../common/shared';
 import { E2GitConnectDialog } from './E2GitConnectDialog';
 import { E2GitLabTokenStep } from './E2GitLabTokenStep';
@@ -29,6 +30,15 @@ export class E2GitProviderStep {
     gcy('git-connect-github-button').should('be.visible');
     gcy('git-connect-install-hint').should('not.exist');
     return this;
+  }
+
+  /** GitHub itself is not reachable from the tests, so the answer keeps the browser in the app. */
+  shouldSendToInstallPage() {
+    cy.intercept('GET', '**/git-integration/github/install-url*', {
+      url: `${HOST}/projects`,
+    }).as('installUrl');
+    gcy('git-connect-github-button').click();
+    cy.wait('@installUrl');
   }
 
   shouldShowGitHubNotSetUp() {
