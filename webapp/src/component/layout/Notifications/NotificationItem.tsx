@@ -18,7 +18,7 @@ import { useReportEvent } from 'tg.hooks/useReportEvent';
 const StyledItem = styled(ListItemButton)`
   display: grid;
   column-gap: 10px;
-  grid-template-columns: 32px 1fr 120px;
+  grid-template-columns: 32px minmax(0, 1fr) 120px;
   grid-template-rows: auto auto;
   grid-template-areas:
     'notification-avatar notification-detail notification-time'

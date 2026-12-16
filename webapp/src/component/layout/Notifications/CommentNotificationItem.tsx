@@ -1,5 +1,5 @@
 import { FunctionComponent } from 'react';
-import { Box, styled } from '@mui/material';
+import { Box, styled, Tooltip } from '@mui/material';
 import { T } from '@tolgee/react';
 import { FlagImage } from '@tginternal/library/components/languages/FlagImage';
 import { languageInfo } from '@tginternal/language-util/lib/generated/languageInfo';
@@ -8,6 +8,7 @@ import {
   NotificationItem,
   NotificationItemProps,
 } from 'tg.component/layout/Notifications/NotificationItem';
+import { TooltipCard } from 'tg.component/common/TooltipCard';
 import { CommentText } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/CommentText';
 
 const StyledKeyLine = styled(Box)`
@@ -33,6 +34,13 @@ const StyledPreview = styled(Box)`
   margin-top: ${({ theme }) => theme.spacing(0.25)};
 `;
 
+const StyledCommentTooltip = styled(TooltipCard)`
+  min-width: 0;
+  max-width: 400px;
+  font-size: 14px;
+  line-height: 1.4;
+`;
+
 export const CommentNotificationItem: FunctionComponent<
   NotificationItemProps
 > = ({ notification, ...props }) => {
@@ -54,14 +62,14 @@ export const CommentNotificationItem: FunctionComponent<
           {notification.type === 'COMMENT_MENTION' && (
             <T
               keyName="notifications-comment-mention"
-              defaultValue="<b>{name}</b> mentioned you in a comment"
+              defaultValue="<b>{name}</b> mentioned you"
               params={params}
             />
           )}
           {notification.type === 'COMMENT_REPLY' && (
             <T
               keyName="notifications-comment-reply"
-              defaultValue="<b>{name}</b> replied in a comment thread"
+              defaultValue="<b>{name}</b> replied in a thread"
               params={params}
             />
           )}
@@ -82,12 +90,23 @@ export const CommentNotificationItem: FunctionComponent<
                 />
               )}
             </StyledKeyLine>
-            <StyledPreview data-cy="notifications-comment-preview">
-              <CommentText
-                text={comment.text}
-                mentionedUsers={comment.mentionedUsers}
-              />
-            </StyledPreview>
+            <Tooltip
+              components={{ Tooltip: StyledCommentTooltip }}
+              disableInteractive
+              title={
+                <CommentText
+                  text={comment.text}
+                  mentionedUsers={comment.mentionedUsers}
+                />
+              }
+            >
+              <StyledPreview data-cy="notifications-comment-preview">
+                <CommentText
+                  text={comment.text}
+                  mentionedUsers={comment.mentionedUsers}
+                />
+              </StyledPreview>
+            </Tooltip>
           </>
         )}
       </Box>

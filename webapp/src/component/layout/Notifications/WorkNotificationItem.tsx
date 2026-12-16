@@ -29,8 +29,11 @@ const StyledCount = styled(Box)`
   color: ${({ theme }) => theme.palette.primary.main};
 `;
 
-const StyledFlags = styled(Box)`
-  margin-top: ${({ theme }) => theme.spacing(0.5)};
+const StyledCountLine = styled(Box)`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 const StyledReasons = styled(Box)`
@@ -61,12 +64,17 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
       {...props}
     >
       <Box data-cy="notifications-work-item" data-cy-type={notification.type}>
-        <StyledCount
-          data-cy="notifications-work-count"
-          data-cy-count={notification.number}
-        >
-          {workCountLabel(notification.type, notification.number)}
-        </StyledCount>
+        <StyledCountLine>
+          <StyledCount
+            data-cy="notifications-work-count"
+            data-cy-count={notification.number}
+          >
+            {workCountLabel(notification.type, notification.number)}
+          </StyledCount>
+          {notification.languages && notification.languages.length > 0 && (
+            <LanguageFlags languages={notification.languages} />
+          )}
+        </StyledCountLine>
         {reasons.length > 0 && (
           <StyledReasons>
             {reasons.map((reason) => (
@@ -80,11 +88,6 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
               </Box>
             ))}
           </StyledReasons>
-        )}
-        {notification.languages && notification.languages.length > 0 && (
-          <StyledFlags>
-            <LanguageFlags languages={notification.languages} />
-          </StyledFlags>
         )}
       </Box>
     </NotificationItem>
