@@ -62,9 +62,6 @@ export const IconMeanings = () => {
             <Box>
               <Box
                 sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
                   fontFamily: 'monospace',
                   typography: 'caption',
                 }}
@@ -75,15 +72,13 @@ export const IconMeanings = () => {
                 {label}
               </Box>
             </Box>
-            <Box>
-              <Box sx={{ typography: 'body2' }}>
-                {meaning?.means ?? (
-                  <Box component="span" sx={{ color: 'error.main' }}>
-                    No meaning documented yet — add it to
-                    .storybook/docs/iconMeta.ts
-                  </Box>
-                )}
-              </Box>
+            <Box sx={{ typography: 'body2' }}>
+              {meaning?.means ?? (
+                <Box component="span" sx={{ color: 'error.main' }}>
+                  No meaning documented yet — add it to
+                  .storybook/docs/iconMeta.ts
+                </Box>
+              )}
             </Box>
           </Box>
         ))}

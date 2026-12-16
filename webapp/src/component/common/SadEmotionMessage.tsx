@@ -1,6 +1,6 @@
 import { styled, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
-import { SleepyMouseImage } from './SleepyMouseImage';
+import { SleepyMouseImage } from 'tg.component/common/SleepyMouseImage';
 
 const StyledText = styled('div')`
   opacity: 0.8;
