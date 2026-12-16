@@ -1,16 +1,26 @@
 package io.tolgee.ee.service.branching
 
+import io.tolgee.ee.data.branching.AppliedChange
+import io.tolgee.ee.data.branching.KeySignature
+import io.tolgee.ee.data.branching.signature
 import io.tolgee.ee.repository.branching.KeySnapshotRepository
+import io.tolgee.ee.service.branching.merging.MergeSnapshots
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.snapshot.KeyMetaSnapshot
 import io.tolgee.model.branching.snapshot.KeySnapshot
+import io.tolgee.model.branching.snapshot.TranslationSnapshot
+import io.tolgee.model.key.Key
+import io.tolgee.repository.KeyRepository
 import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
 import org.springframework.stereotype.Service
+import java.util.LinkedHashMap
 
 @Service
 class BranchSnapshotService(
   private val keySnapshotRepository: KeySnapshotRepository,
+  private val keyRepository: KeyRepository,
   private val entityManager: EntityManager,
 ) {
   @Transactional
@@ -75,7 +85,7 @@ class BranchSnapshotService(
                  AND ${getBranchFilter("sk", sourceBranch.isDefault, "sourceBranchId")}
                  AND sk.name = tk.name
                  AND coalesce(sk.namespace_id, -1) = coalesce(tk.namespace_id, -1)
-                 AND tk.deleted_at IS NULL
+                 AND sk.deleted_at IS NULL
       WHERE tk.project_id = :projectId
         AND tk.branch_id = :targetBranchId
         AND tk.deleted_at IS NULL
@@ -147,81 +157,142 @@ class BranchSnapshotService(
   }
 
   @Transactional
-  fun rebuildSnapshotFromSource(
-    projectId: Long,
-    sourceBranch: Branch,
-    targetBranch: Branch,
+  fun advanceSnapshot(
+    merge: BranchMerge,
+    applied: List<AppliedChange>,
   ) {
-    deleteSnapshots(sourceBranch.id)
-    insertKeySnapshotsForRebuild(projectId, sourceBranch, targetBranch)
-    insertTranslationSnapshots(sourceBranch.id)
-    insertKeyMetaSnapshots(sourceBranch.id)
+    deleteAbandonedSnapshots(merge)
+    if (applied.isEmpty()) {
+      return
+    }
+    val child = merge.childBranch
+    val ids = applied.map { originAndChild(merge, it.sourceKey?.id, it.targetKey.id) }
+    val originIds = ids.mapNotNull { it.first }
+    val childIds = ids.mapNotNull { it.second }
+    val stale = findAllByKeyIds(child, originIds, childIds) + applied.mapNotNull { it.snapshot }
+    keySnapshotRepository.deleteAll(stale)
+    keySnapshotRepository.flush()
+    val fresh =
+      applied.mapNotNull { change ->
+        val source = change.sourceKey ?: return@mapNotNull null
+        val (originId, childId) = originAndChild(merge, source.id, change.targetKey.id)
+        snapshotOf(source, originId, childId, child)
+      }
+    keySnapshotRepository.saveAll(fresh)
+    invalidateOpenMerges(child)
   }
 
-  private fun insertKeySnapshotsForRebuild(
-    projectId: Long,
-    sourceBranch: Branch,
-    targetBranch: Branch,
-  ) {
-    val sql =
-      """
-      INSERT INTO branch_key_snapshot (
-        id, name, namespace, is_plural, plural_arg_name, max_char_limit,
-        original_key_id, branch_key_id, branch_id, project_id,
-        screenshot_references, created_at, updated_at
-      )
-      SELECT
-        nextval('hibernate_sequence'),
-        sk.name,
-        ns.name,
-        sk.is_plural,
-        sk.plural_arg_name,
-        sk.max_char_limit,
-        tk.id,
-        sk.id,
-        :sourceBranchId,
-        :projectId,
-        (SELECT coalesce(jsonb_agg(jsonb_build_object(
-            'screenshotId', ksr.screenshot_id,
-            'positions', ksr.positions,
-            'originalText', ksr.original_text
-        )), '[]'::jsonb)
-        FROM key_screenshot_reference ksr WHERE ksr.key_id = sk.id),
-        now(), now()
-      FROM key sk
-      LEFT JOIN namespace ns ON ns.id = sk.namespace_id
-      JOIN key tk ON tk.project_id = :projectId
-                 AND ${getBranchFilter("tk", targetBranch.isDefault, "targetBranchId")}
-                 AND tk.name = sk.name
-                 AND coalesce(tk.namespace_id, -1) = coalesce(sk.namespace_id, -1)
-                 AND tk.deleted_at IS NULL
-      WHERE sk.project_id = :projectId
-        AND ${getBranchFilter("sk", sourceBranch.isDefault, "sourceBranchId")}
-        AND sk.deleted_at IS NULL
-      """.trimIndent()
+  /**
+   * A baseline nobody can use any more would later hide a new key of the same name and content. It stays while
+   * a key of that name lives on either branch, because a merge may still pair the key with it.
+   */
+  private fun deleteAbandonedSnapshots(merge: BranchMerge) {
+    val gone = getSnapshotKeysWithBothKeysGone(merge.childBranch.id)
+    if (gone.isEmpty()) {
+      return
+    }
+    val branchIds = setOf(merge.sourceBranch.id, merge.targetBranch.id)
+    val live =
+      keyRepository
+        .findActiveByProjectIdAndNames(merge.childBranch.project.id, gone.map { it.name }.toSet())
+        .filter { it.branch == null || it.branch?.id in branchIds }
+        .map { it.signature }
+        .toSet()
+    keySnapshotRepository.deleteAll(gone.filter { KeySignature(it.namespace, it.name) !in live })
+  }
 
+  /**
+   * Open merges of the branch were resolved against the old baseline. Keeping the target changes no key, so
+   * nothing else would move the revision that marks them as outdated.
+   */
+  private fun invalidateOpenMerges(child: Branch) {
     entityManager
-      .createNativeQuery(sql)
-      .setParameter("projectId", projectId)
-      .setParameter("sourceBranchId", sourceBranch.id)
-      .setParameter("targetBranchId", targetBranch.id)
+      .createQuery("update Branch b set b.revision = b.revision + 1 where b.id = :id")
+      .setParameter("id", child.id)
       .executeUpdate()
+  }
+
+  private fun <T> originAndChild(
+    merge: BranchMerge,
+    sourceSide: T,
+    targetSide: T,
+  ): Pair<T, T> {
+    if (merge.isUpdate) return sourceSide to targetSide
+    return targetSide to sourceSide
+  }
+
+  private fun snapshotOf(
+    source: Key,
+    originalKeyId: Long,
+    branchKeyId: Long,
+    child: Branch,
+  ): KeySnapshot {
+    val snapshot =
+      KeySnapshot(
+        name = source.name,
+        namespace = source.namespace?.name,
+        isPlural = source.isPlural,
+        pluralArgName = source.pluralArgName,
+        maxCharLimit = source.maxCharLimit,
+        originalKeyId = originalKeyId,
+        branchKeyId = branchKeyId,
+      )
+    snapshot.project = child.project
+    snapshot.branch = child
+    snapshot.translations =
+      source.translations
+        .map { translation ->
+          TranslationSnapshot(translation.language.tag, translation.text ?: "", translation.state).also {
+            it.labels = translation.labels.map { label -> label.name }.toMutableSet()
+            it.keySnapshot = snapshot
+          }
+        }.toMutableList()
+    snapshot.keyMetaSnapshot =
+      source.keyMeta?.let { meta ->
+        KeyMetaSnapshot(
+          meta.description,
+          meta.custom?.let { LinkedHashMap(it) },
+          meta.tags.map { it.name }.toMutableSet(),
+          meta.usageContext,
+        ).also { it.keySnapshot = snapshot }
+      }
+    snapshot.screenshotReferences = source.toScreenshotViews().toMutableSet()
+    return snapshot
   }
 
   fun getSnapshotKeys(branchId: Long): List<KeySnapshot> = keySnapshotRepository.findAllByBranchId(branchId)
 
-  fun getSnapshotKeysForTargetKeys(
-    merge: BranchMerge,
-    targetKeyIds: Collection<Long>,
-  ): List<KeySnapshot> {
-    if (targetKeyIds.isEmpty()) {
-      return emptyList()
-    }
-    if (merge.isUpdate) {
-      return keySnapshotRepository.findAllByBranchIdAndBranchKeyIdIn(merge.childBranch.id, targetKeyIds)
-    }
-    return keySnapshotRepository.findAllByBranchIdAndOriginalKeyIdIn(merge.childBranch.id, targetKeyIds)
+  fun getSnapshotKeysWithBothKeysGone(branchId: Long): List<KeySnapshot> =
+    keySnapshotRepository.findAllWithBothKeysGone(branchId)
+
+  fun getMergeSnapshots(merge: BranchMerge): MergeSnapshots {
+    // Read before anything is applied: the merge deletes and renames keys, which changes this result.
+    val withBothKeysGone = getSnapshotKeysWithBothKeysGone(merge.childBranch.id)
+    return MergeSnapshots(merge, { getSnapshotKeys(merge.childBranch.id) }, { withBothKeysGone })
   }
+
+  fun getMergeSnapshots(
+    merge: BranchMerge,
+    sourceKeyIds: Collection<Long>,
+    targetKeyIds: Collection<Long>,
+  ): MergeSnapshots {
+    val (originKeyIds, childKeyIds) = originAndChild(merge, sourceKeyIds, targetKeyIds)
+    return MergeSnapshots(
+      merge,
+      { findAllByKeyIds(merge.childBranch, originKeyIds, childKeyIds).toList() },
+      { getSnapshotKeysWithBothKeysGone(merge.childBranch.id) },
+    )
+  }
+
+  private fun findAllByKeyIds(
+    child: Branch,
+    originKeyIds: Collection<Long>,
+    childKeyIds: Collection<Long>,
+  ): Set<KeySnapshot> =
+    (
+      keySnapshotRepository.findAllByBranchIdAndOriginalKeyIdIn(child.id, originKeyIds) +
+        keySnapshotRepository.findAllByBranchIdAndBranchKeyIdIn(child.id, childKeyIds)
+    ).toSet()
 
   fun deleteSnapshots(branchId: Long) {
     entityManager

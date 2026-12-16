@@ -10,6 +10,9 @@ import io.tolgee.ee.repository.branching.BranchMergeChangeRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
 import io.tolgee.ee.service.branching.merging.BranchMergeAnalyzer
 import io.tolgee.ee.service.branching.merging.BranchMergeExecutor
+import io.tolgee.ee.service.branching.merging.MergeSnapshots
+import io.tolgee.ee.service.branching.merging.keepsWholeTarget
+import io.tolgee.ee.service.branching.merging.mergeKeySignature
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
@@ -227,17 +230,13 @@ class BranchMergeService(
         keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
       }
 
-    val targetKeyIds = changes.mapNotNull { it.targetBranchKeyId }.toSet()
-    val snapshotByTargetKeyId =
-      branchSnapshotService
-        .getSnapshotKeysForTargetKeys(merge, targetKeyIds)
-        .associateBy { merge.targetKeyIdOf(it) }
+    val snapshots = branchSnapshotService.getMergeSnapshots(merge, sourceIds, targetIds)
 
     changes.forEach { change ->
       change.sourceBranchKeyId?.let { id -> change.sourceBranchKey = keysById[id] }
       change.targetBranchKeyId?.let { id -> change.targetBranchKey = keysById[id] }
       change.allowedLanguageTags = allowedLanguageTags
-      enrichChangeWithSnapshot(change, snapshotByTargetKeyId, allowedLanguageTags)
+      enrichChangeWithSnapshot(change, snapshots, allowedLanguageTags)
     }
   }
 
@@ -292,17 +291,18 @@ class BranchMergeService(
     merge: BranchMerge,
     allowedLanguageTags: Set<String>,
   ) {
-    val targetKeyIds = conflicts.map { it.targetBranchKeyId }.toSet()
-    val snapshotByTargetKeyId =
-      branchSnapshotService
-        .getSnapshotKeysForTargetKeys(merge, targetKeyIds)
-        .associateBy { merge.targetKeyIdOf(it) }
+    val snapshots =
+      branchSnapshotService.getMergeSnapshots(
+        merge,
+        conflicts.content.map { it.sourceBranchKeyId },
+        conflicts.content.map { it.targetBranchKeyId },
+      )
     conflicts.forEach { conflict ->
       conflict.effectiveResolutionType = conflict.resolutionType
       conflict.changedTranslations =
         computeChangedTranslations(conflict.sourceBranchKey, conflict.targetBranchKey, allowedLanguageTags)
       val resolution = conflict.resolutionType ?: return@forEach
-      val snapshot = snapshotByTargetKeyId[conflict.targetBranchKeyId]
+      val snapshot = snapshots.find(conflict.sourceBranchKey, conflict.targetBranchKey)
       conflict.mergedBranchKey =
         mergeKeyView(conflict.sourceBranchKey, conflict.targetBranchKey, snapshot, resolution)
     }
@@ -310,7 +310,7 @@ class BranchMergeService(
 
   private fun enrichChangeWithSnapshot(
     change: BranchMergeChangeView,
-    snapshotByTargetKeyId: Map<Long, KeySnapshot>,
+    snapshots: MergeSnapshots,
     allowedLanguageTags: Set<String>,
   ) {
     change.effectiveResolutionType = change.resolutionType
@@ -326,7 +326,7 @@ class BranchMergeService(
           else -> change.resolutionType ?: BranchKeyMergeResolutionType.SOURCE
         }
       if (sourceKey != null && targetKey != null && resolution != null) {
-        val snapshot = change.targetBranchKeyId?.let { snapshotByTargetKeyId[it] }
+        val snapshot = snapshots.find(sourceKey, targetKey)
         change.mergedBranchKey = mergeKeyView(sourceKey, targetKey, snapshot, resolution)
       }
     }
@@ -339,7 +339,11 @@ class BranchMergeService(
     resolution: BranchKeyMergeResolutionType,
   ): Key {
     val merged = branchMergeKeyCloneFactory.cloneForMerge(target)
+    if (keepsWholeTarget(snapshot, resolution)) return merged
     merged.merge(source, snapshot, resolution)
+    val signature = mergeKeySignature(source, target, snapshot, resolution)
+    merged.name = signature.name
+    merged.namespace = listOf(source, target).map { it.namespace }.find { it?.name == signature.namespace }
     return merged
   }
 

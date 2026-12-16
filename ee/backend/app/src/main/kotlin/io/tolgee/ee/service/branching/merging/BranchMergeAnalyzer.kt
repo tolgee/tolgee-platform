@@ -1,7 +1,9 @@
 package io.tolgee.ee.service.branching.merging
 
+import io.tolgee.ee.data.branching.KeySignature
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
+import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import org.springframework.stereotype.Service
@@ -11,15 +13,10 @@ import org.springframework.transaction.annotation.Transactional
 class BranchMergeAnalyzer(
   private val branchMergeKeyLoader: BranchMergeKeyLoader,
 ) {
-  private data class KeySignature(
-    val namespace: String?,
-    val name: String,
-  )
-
   @Transactional
   fun compute(merge: BranchMerge): MutableList<BranchMergeChange> {
     val loaded = branchMergeKeyLoader.load(merge)
-    val snapshots = loaded.snapshots
+    val snapshots = loaded.snapshots.withOneRowPerBranchKey(merge, loaded)
     val sourceKeys = loaded.sourceKeys
     val targetKeys = loaded.targetKeys
 
@@ -41,10 +38,12 @@ class BranchMergeAnalyzer(
       snapshotsBySignature
         .mapNotNull { (signature, snapshotGroup) ->
           if (snapshotGroup.size != 1) return@mapNotNull null
+          val snapshot = snapshotGroup.single()
+          if (sourceById.containsKey(merge.sourceKeyIdOf(snapshot))) return@mapNotNull null
           val sourceGroup = sourceBySignature[signature] ?: return@mapNotNull null
           if (sourceGroup.size != 1) return@mapNotNull null
-          val snapshot = snapshotGroup.single()
           val sourceKey = sourceGroup.single()
+          if (snapshotBySourceKeyId.containsKey(sourceKey.id)) return@mapNotNull null
           merge.sourceKeyIdOf(snapshot) to sourceKey
         }.toMap()
     val fallbackSourceKeyIds = fallbackBySourceKeyId.values.map { it.id }.toSet()
@@ -60,15 +59,18 @@ class BranchMergeAnalyzer(
           val targetGroup = targetBySignature[signature] ?: return@mapNotNull null
           if (targetGroup.size != 1) return@mapNotNull null
           val targetKey = targetGroup.single()
+          if (snapshotTargetIds.contains(targetKey.id)) return@mapNotNull null
           merge.targetKeyIdOf(snapshot) to targetKey
         }.toMap()
+
+    val knownTargetIds = snapshotTargetIds + fallbackTargetByTargetKeyId.values.map { it.id }
 
     // Keys created after branching
     sourceKeys.forEach { key ->
       if (!snapshotBySourceKeyId.containsKey(key.id) && !fallbackSourceKeyIds.contains(key.id)) {
         val signature = KeySignature(key.namespace?.name, key.name)
         val targetKey = targetBySignature[signature]?.singleOrNull()
-        val targetIsNew = targetKey != null && !snapshotTargetIds.contains(targetKey.id)
+        val targetIsNew = targetKey != null && !knownTargetIds.contains(targetKey.id)
         if (targetIsNew) {
           changes.add(
             BranchMergeChange().apply {
@@ -196,5 +198,20 @@ class BranchMergeAnalyzer(
     }
 
     return changes
+  }
+
+  /**
+   * A branch created while its origin had an active and a trashed key of one name got a row for each of them.
+   * The row of the trashed key would look like a deletion on the origin.
+   */
+  private fun List<KeySnapshot>.withOneRowPerBranchKey(
+    merge: BranchMerge,
+    loaded: BranchMergeKeyLoader.Loaded,
+  ): List<KeySnapshot> {
+    val originKeys = if (merge.isUpdate) loaded.sourceKeys else loaded.targetKeys
+    val originIds = originKeys.map { it.id }.toSet()
+    return groupBy { it.branchKeyId }.values.map { rows ->
+      rows.firstOrNull { it.originalKeyId in originIds } ?: rows.first()
+    }
   }
 }

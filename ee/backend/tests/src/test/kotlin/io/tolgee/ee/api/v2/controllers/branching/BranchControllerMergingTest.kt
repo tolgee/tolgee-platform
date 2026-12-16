@@ -4,8 +4,10 @@ import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BranchMergeTestData
+import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.repository.branching.BranchMergeChangeRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
@@ -20,6 +22,7 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.model.Language
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMergeChange
 import io.tolgee.model.enums.BranchKeyMergeChangeType
@@ -269,6 +272,69 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `merge changes show a rename in the merged key`() {
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE").andAssertThatJson {
+      node("_embedded.branchMergeChanges[0].mergedKey.keyName").isEqualTo("renamed-key")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `merged key of a re-created target key keeps the edits of the target`() {
+    val german = languageService.createLanguage(LanguageRequest("German", "Deutsch", "de"), testData.project)
+    listOf(testData.mainKeyToDelete, testData.featureKeyToDelete).forEach { setText(it, german, "Basis") }
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+    keyService.hardDelete(testData.mainKeyToDelete.id)
+    val recreated =
+      keyService.create(
+        testData.project,
+        CreateKeyDto(
+          name = BranchMergeTestData.DELETE_KEY_NAME,
+          translations = mapOf("en" to "Text to delete"),
+          branch = testData.mainBranch.name,
+        ),
+      )
+    setText(recreated, german, "Main edit")
+    updateKeyTranslation(testData.featureKeyToDelete, "Feature edit")
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE").andAssertThatJson {
+      node("_embedded.branchMergeChanges[0].mergedKey.translations") {
+        node("en.text").isEqualTo("Feature edit")
+        node("de.text").isEqualTo("Main edit")
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `merged key of a key created on both branches stays as the target when the target is kept`() {
+    val german = languageService.createLanguage(LanguageRequest("German", "Deutsch", "de"), testData.project)
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+    val (mainKey, featureKey) = createConflictKeys()
+    setText(featureKey, german, "Only on feature")
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthPut("branches/merge/$mergeId/resolve-all", mapOf("resolve" to "TARGET")).andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/conflicts").andAssertThatJson {
+      node("_embedded.branchMergeConflicts[0].mergedKey") {
+        node("keyName").isEqualTo(mainKey.name)
+        node("translations.de.text").isEqualTo(null)
+      }
+    }
+  }
+
+  private fun setText(
+    key: Key,
+    language: Language,
+    text: String,
+  ) {
+    translationService.setTranslationText(translationService.getOrCreate(keyService.get(key.id), language), text)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `conflicts expose merged key after resolve`() {
     initConflicts()
     val mergeId = createMergePreview(testData.featureBranch.id)
@@ -383,6 +449,36 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     val keys = createConflictKeys()
     val change = createMergeWithConflict(keys.second, keys.first, BranchKeyMergeResolutionType.SOURCE)
     performProjectAuthPost("branches/merge/${change.branchMerge.id}/apply").andIsOk
+    branchMergeRepository
+      .findByIdOrNull(change.branchMerge.id)!!
+      .mergedAt.assert
+      .isNotNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview with target branch builds an update from origin`() {
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.mainBranch.id, "targetBranchId" to testData.featureBranch.id),
+    ).andIsOk.andAssertThatJson { node("targetBranchName").isEqualTo("feature") }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview without target branch still merges into the origin`() {
+    performProjectAuthPost("branches/merge/preview", mapOf("sourceBranchId" to testData.featureBranch.id))
+      .andIsOk
+      .andAssertThatJson { node("targetBranchName").isEqualTo("main") }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview rejects two branches that are not origin and child`() {
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.featureBranch.id, "targetBranchId" to testData.conflictsBranch.id),
+    ).andIsBadRequest.andHasErrorMessage(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
   }
 
   private fun createMergeWithConflict(
@@ -516,31 +612,5 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
       .findAll()
       .first { it.branchMerge.id == mergeId && it.change == BranchKeyMergeChangeType.CONFLICT }
       .id
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview with target branch builds an update from origin`() {
-    performProjectAuthPost(
-      "branches/merge/preview",
-      mapOf("sourceBranchId" to testData.mainBranch.id, "targetBranchId" to testData.featureBranch.id),
-    ).andIsOk.andAssertThatJson { node("targetBranchName").isEqualTo("feature") }
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview without target branch still merges into the origin`() {
-    performProjectAuthPost("branches/merge/preview", mapOf("sourceBranchId" to testData.featureBranch.id))
-      .andIsOk
-      .andAssertThatJson { node("targetBranchName").isEqualTo("main") }
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview rejects two branches that are not origin and child`() {
-    performProjectAuthPost(
-      "branches/merge/preview",
-      mapOf("sourceBranchId" to testData.featureBranch.id, "targetBranchId" to testData.conflictsBranch.id),
-    ).andIsBadRequest.andHasErrorMessage(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
   }
 }

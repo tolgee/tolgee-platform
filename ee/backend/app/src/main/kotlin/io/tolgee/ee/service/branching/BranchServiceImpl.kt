@@ -197,6 +197,14 @@ class BranchServiceImpl(
     return dryRunMerge(sourceBranch, resolveMergeTarget(projectId, sourceBranch, request.targetBranchId))
   }
 
+  @Transactional
+  fun dryRunMerge(
+    sourceBranch: Branch,
+    targetBranch: Branch,
+  ): BranchMerge {
+    return branchMergeService.dryRun(sourceBranch, targetBranch)
+  }
+
   private fun resolveMergeTarget(
     projectId: Long,
     source: Branch,
@@ -211,14 +219,6 @@ class BranchServiceImpl(
       return target
     }
     throw BadRequestException(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
-  }
-
-  @Transactional
-  fun dryRunMerge(
-    sourceBranch: Branch,
-    targetBranch: Branch,
-  ): BranchMerge {
-    return branchMergeService.dryRun(sourceBranch, targetBranch)
   }
 
   @Transactional
@@ -242,8 +242,6 @@ class BranchServiceImpl(
     val source = mergedMerge.sourceBranch
     val shouldDelete = deleteBranch == true && !mergedMerge.isUpdate && !source.isDefault && !source.isProtected
     if (!shouldDelete) {
-      entityManager.flush()
-      branchSnapshotService.rebuildSnapshotFromSource(projectId, mergedMerge.childBranch, mergedMerge.originBranch)
       return
     }
     taskService.moveTasksAfterMerge(projectId, source, mergedMerge.targetBranch)
