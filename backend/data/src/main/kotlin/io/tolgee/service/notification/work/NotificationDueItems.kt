@@ -5,6 +5,7 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
 import io.tolgee.service.notification.work.NotificationPendingRepository.FlagWait
+import io.tolgee.service.notification.work.NotificationPendingRepository.JobWait
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.Date
@@ -44,7 +45,7 @@ class NotificationDueItems(
     run: WorkRun,
     now: Date,
   ) {
-    val jobWaits = mutableMapOf<Long, Long>()
+    val jobWaits = mutableListOf<JobWait>()
     val flagWaits = mutableListOf<FlagWait>()
     val ready = mutableListOf<DueItem>()
     page.forEach { item ->
@@ -52,9 +53,9 @@ class NotificationDueItems(
         ready.add(item)
         return@forEach
       }
-      val jobId = context.busyTargets.blockingJobId(item.keyId, item.languageId, translationId(item))
-      if (jobId != null) {
-        jobWaits[item.id] = jobId
+      val jobWait = jobWait(item, context, now)
+      if (jobWait != null) {
+        jobWaits.add(jobWait)
         return@forEach
       }
       val flagWait = flagWait(item, context, now)
@@ -76,6 +77,20 @@ class NotificationDueItems(
   ) {
     workNotificationCounter.countPage(run, workItemClassifier.classify(items, flags))
     notificationPendingRepository.deleteItems(items.map { it.id })
+  }
+
+  /** A job holds the item until it ends, but at most the flag wait limit after the item was created. */
+  private fun jobWait(
+    item: DueItem,
+    context: RunContext,
+    now: Date,
+  ): JobWait? {
+    val limitAt = Date(item.createdAt.time + notificationsProperties.flagWaitLimitInMs)
+    if (!now.before(limitAt)) return null
+    val newKey = item.type == NotificationType.NEW_KEYS.name
+    val jobId =
+      context.busyTargets.blockingJobId(item.keyId, item.languageId, translationId(item), newKey) ?: return null
+    return JobWait(item.id, jobId, limitAt)
   }
 
   private fun flagWait(

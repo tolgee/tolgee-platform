@@ -89,7 +89,39 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
     run()
 
     item(itemId)!!.waitingForJobId.assert.isEqualTo(job.id)
-    item(itemId)!!.recheckAfter.assert.isNull()
+    item(itemId)!!.recheckAfter.assert.isEqualTo(Date(T0 + FOUR_HOURS))
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+    BatchJobType::class,
+    names = [
+      "AUTO_TRANSLATE", "MACHINE_TRANSLATE", "PRE_TRANSLATE_BT_TM", "QA_CHECK", "COPY_TRANSLATIONS",
+      "CLEAR_TRANSLATIONS", "SET_TRANSLATIONS_STATE", "AI_REVIEW_DEMOTION",
+    ],
+  )
+  fun `a new key does not wait for a job that changes only its translations`(type: BatchJobType) {
+    val job = testData.addJob(type)
+    save()
+    setTargetOnKey(job, type, testData.cartPay.self.id)
+    val itemId = addNewKeyItem()
+
+    run()
+
+    item(itemId).assert.isNull()
+  }
+
+  @ParameterizedTest
+  @EnumSource(BatchJobType::class, names = ["DELETE_KEYS", "HARD_DELETE_KEYS", "RESTORE_KEYS"])
+  fun `a new key waits for a job that deletes or restores it`(type: BatchJobType) {
+    val job = testData.addJob(type)
+    save()
+    setTargetOnKey(job, type, testData.cartPay.self.id)
+    val itemId = addNewKeyItem()
+
+    run()
+
+    item(itemId)!!.waitingForJobId.assert.isEqualTo(job.id)
   }
 
   @Test
@@ -335,7 +367,7 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
-  fun `job longer than 4 hours holds the item and the later flag wait gets its own 4 hours`() {
+  fun `a job wait ends after 4 hours and the later flag wait gets its own 4 hours`() {
     testData.addPendingAiReview(testData.cartTotalDe)
     val clear = testData.addJob(BatchJobType.CLEAR_TRANSLATIONS)
     save()
@@ -344,23 +376,19 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
 
     run()
     item(itemId)!!.waitingForJobId.assert.isEqualTo(clear.id)
+    item(itemId)!!.recheckAfter.assert.isEqualTo(Date(T0 + FOUR_HOURS))
 
-    val jobEnd = T0 + Duration.ofHours(5).toMillis()
-    setForcedDate(Date(jobEnd))
+    setForcedDate(Date(T0 + FOUR_HOURS - 1))
     run()
     item(itemId)!!.waitingForJobId.assert.isEqualTo(clear.id)
 
-    setStatus(clear, BatchJobStatus.SUCCESS)
+    val jobWaitEnd = T0 + FOUR_HOURS
+    setForcedDate(Date(jobWaitEnd))
     run()
     item(itemId)!!.waitingForJobId.assert.isNull()
-    item(itemId)!!.flagWaitSince.assert.isEqualTo(Date(jobEnd))
+    item(itemId)!!.flagWaitSince.assert.isEqualTo(Date(jobWaitEnd))
 
-    setForcedDate(Date(jobEnd + FOUR_HOURS - 1))
-    jdbcTemplate.update("update notification_pending_item set recheck_after = ? where id = ?", Timestamp(T0), itemId)
-    run()
-    item(itemId).assert.isNotNull()
-
-    setForcedDate(Date(jobEnd + FOUR_HOURS))
+    setForcedDate(Date(jobWaitEnd + FOUR_HOURS))
     jdbcTemplate.update("update notification_pending_item set recheck_after = ? where id = ?", Timestamp(T0), itemId)
     run()
     item(itemId).assert.isNull()
@@ -400,8 +428,13 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   private fun setTargetOnCartTotalDe(
     job: BatchJob,
     type: BatchJobType,
+  ) = setTargetOnKey(job, type, testData.cartTotal.self.id)
+
+  private fun setTargetOnKey(
+    job: BatchJob,
+    type: BatchJobType,
+    keyId: Long,
   ) {
-    val keyId = testData.cartTotal.self.id
     val languageId = testData.german.self.id
     when (type) {
       BatchJobType.AUTO_TRANSLATE, BatchJobType.QA_CHECK ->

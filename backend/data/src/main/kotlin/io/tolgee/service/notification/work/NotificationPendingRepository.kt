@@ -316,17 +316,18 @@ class NotificationPendingRepository(
       limit,
     )
 
-  fun setJobWaits(waits: Map<Long, Long>) {
+  fun setJobWaits(waits: List<JobWait>) {
     if (waits.isEmpty()) return
     jdbcTemplate.update(
       """
       update notification_pending_item i
-      set waiting_for_job_id = v.job_id, recheck_after = null, flag_wait_since = null
-      from unnest(?::bigint[], ?::bigint[]) as v(id, job_id)
+      set waiting_for_job_id = v.job_id, recheck_after = cast(v.limit_at as timestamp), flag_wait_since = null
+      from unnest(?::bigint[], ?::bigint[], ?::text[]) as v(id, job_id, limit_at)
       where i.id = v.id
       """,
-      waits.keys.toTypedArray(),
-      waits.values.toTypedArray(),
+      waits.map { it.id }.toTypedArray(),
+      waits.map { it.jobId }.toTypedArray(),
+      waits.map { Timestamp(it.limitAt.time).toString() }.toTypedArray(),
     )
   }
 
@@ -417,6 +418,12 @@ class NotificationPendingRepository(
     val id: Long,
     val since: Date,
     val recheckAfter: Date,
+  )
+
+  data class JobWait(
+    val id: Long,
+    val jobId: Long,
+    val limitAt: Date,
   )
 
   data class ProjectRecheck(

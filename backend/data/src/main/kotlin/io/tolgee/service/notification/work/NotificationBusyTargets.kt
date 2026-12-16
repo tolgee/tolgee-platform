@@ -50,7 +50,7 @@ class NotificationBusyTargets(
         WaitTarget.TRANSLATIONS -> BusyJob.Translations(jobId, toLongSet(target))
         WaitTarget.KEYS -> BusyJob.Keys(jobId, toLongSet(target))
       }
-    busy.add(job)
+    busy.add(job, holdsNewKeys = type in KEY_EXISTENCE_JOB_TYPES)
   }
 
   /** A product target stays two id sets: a big job must not become one object per key and language. */
@@ -81,6 +81,10 @@ class NotificationBusyTargets(
 
   companion object {
     val WAIT_JOB_TYPES = BatchJobType.entries.filter { waitTargetOf(it) != null }.toSet()
+
+    /** A new key is counted whatever happens to its translations; only these jobs decide if the key exists. */
+    private val KEY_EXISTENCE_JOB_TYPES =
+      setOf(BatchJobType.DELETE_KEYS, BatchJobType.HARD_DELETE_KEYS, BatchJobType.RESTORE_KEYS)
 
     /** No `else`: a new job type must say here if work items wait for it, and what its target holds. */
     private fun waitTargetOf(type: BatchJobType): WaitTarget? =
@@ -123,16 +127,25 @@ class NotificationBusyTargets(
 
 class BusyTargets {
   private val jobs = mutableListOf<BusyJob>()
+  private val newKeyJobIds = mutableSetOf<Long>()
 
-  fun add(job: BusyJob) {
+  fun add(
+    job: BusyJob,
+    holdsNewKeys: Boolean,
+  ) {
     jobs.add(job)
+    if (holdsNewKeys) newKeyJobIds.add(job.jobId)
   }
 
   fun blockingJobId(
     keyId: Long,
     languageId: Long,
     translationId: Long?,
-  ): Long? = jobs.firstOrNull { it.blocks(keyId, languageId, translationId) }?.jobId
+    newKey: Boolean = false,
+  ): Long? =
+    jobs
+      .firstOrNull { (!newKey || it.jobId in newKeyJobIds) && it.blocks(keyId, languageId, translationId) }
+      ?.jobId
 }
 
 sealed class BusyJob(

@@ -259,21 +259,21 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 37. One wait rule: an item waits while a job that changes it is unfinished
 
-- **Decision:** An item waits while an unfinished job of these types contains its key: `AUTO_TRANSLATE`, `MACHINE_TRANSLATE`, `PRE_TRANSLATE_BT_TM`, `COPY_TRANSLATIONS`, `CLEAR_TRANSLATIONS`, `SET_TRANSLATIONS_STATE`, `DELETE_KEYS`, `HARD_DELETE_KEYS`, `RESTORE_KEYS`, `AI_REVIEW_DEMOTION`, `QA_CHECK`, `AI_REVIEW`. A failed or cancelled job ends the wait like a finished one. The job's own changes are counted when it ends. `NotificationBusyTargets` maps every job type with an exhaustive `when`, so a new type does not compile until it says whether work waits for it.
+- **Decision:** An item waits while an unfinished job of these types contains its key: `AUTO_TRANSLATE`, `MACHINE_TRANSLATE`, `PRE_TRANSLATE_BT_TM`, `COPY_TRANSLATIONS`, `CLEAR_TRANSLATIONS`, `SET_TRANSLATIONS_STATE`, `DELETE_KEYS`, `HARD_DELETE_KEYS`, `RESTORE_KEYS`, `AI_REVIEW_DEMOTION`, `QA_CHECK`, `AI_REVIEW`. A new key waits only for `DELETE_KEYS`, `HARD_DELETE_KEYS` and `RESTORE_KEYS`: the other jobs change only its translations, and New keys counts every new key (decision 16). Comment items never wait. A failed or cancelled job ends the wait like a finished one. The job's own changes are counted when it ends. `NotificationBusyTargets` maps every job type with an exhaustive `when`, so a new type does not compile until it says whether work waits for it.
 - **Why:** Anti-goal: no notification about work that Tolgee will still change by itself. One rule for all job types also stops a double count of edits made during a clear or copy.
-- **Example:** Marek imports 40 keys at 10:02 with auto-translate, QA and AI review on. The new keys count at 10:03, when auto-translate ends, because that job contains their keys. The 80 translations then wait for QA and AI review, and count once, at about 10:09.
+- **Example:** Marek imports 40 keys at 10:02 with auto-translate, QA and AI review on. The new keys count in the next run, without waiting for auto-translate. The 80 translations wait for auto-translate, then for QA and AI review, and count once, at about 10:09.
 
-### 38. Flag waits back off and end after 4 hours
+### 38. Waits end after 4 hours; flag waits back off
 
-- **Decision:** When no job holds the key, an item waits while QA is stale (only where QA is on) or AI review is pending or re-review was requested. It is checked again after a quarter of its age (1 to 10 min). It is counted anyway 4 hours after this flag wait started (`flag_wait_since`). A job wait has no time limit.
-- **Why:** A flag can get stuck with no job to clear it. A job always ends, finished or failed. The back-off keeps rechecks cheap for items that wait long.
-- **Example:** AI review stays `PENDING` because the AI provider is down. Eva's translation waits, then counts at 4 hours, so the work is not lost. A translation in a 6-hour MT job waits until the job ends.
+- **Decision:** When no job holds the key, an item waits while QA is stale (only where QA is on) or AI review is pending or re-review was requested. It is checked again after a quarter of its age (1 to 10 min). It is counted anyway 4 hours after this flag wait started (`flag_wait_since`). A job wait ends 4 hours after the item was created: its `recheck_after` is that time, and after it the item goes on to the flag check.
+- **Why:** A flag can get stuck with no job to clear it. A big MT or QA job can run for hours with real providers, and people must not hear about the work only the next day (review). The back-off keeps rechecks cheap for items that wait long.
+- **Example:** AI review stays `PENDING` because the AI provider is down. Eva's translation waits, then counts at 4 hours, so the work is not lost. A translation in a 6-hour MT job is counted after 4 hours, as it is then.
 
 ### 39. Waiting items are indexed, so a run reads only due items
 
-- **Decision:** A job wait sets `waiting_for_job_id` and clears `recheck_after`. A flag wait sets `recheck_after`. A new item gets `recheck_after = created_at`. Partial indexes start with `project_id`. A `waiting_for_job_id` with no job row counts as ended. There is no foreign key to `tolgee_batch_job`.
+- **Decision:** A job wait sets `waiting_for_job_id` and sets `recheck_after` to its 4-hour limit. A flag wait sets `recheck_after`. A new item gets `recheck_after = created_at`. Partial indexes start with `project_id`. A `waiting_for_job_id` with no job row counts as ended. There is no foreign key to `tolgee_batch_job`.
 - **Why:** A run must not read the whole backlog to find the few items that are ready. `OldBatchJobCleaner` deletes finished jobs after 3 days, so a foreign key would break, and a missing job is an ended job.
-- **Example:** 1M items wait for a long MT job. Each run reads only the 50 items whose recheck time passed. When the job ends, the run finds all 1M items through `waiting_for_job_id`.
+- **Example:** 1M items wait for a long MT job. Each run reads only the 50 items whose recheck time passed. When the job ends, or 4 hours after the items came, the run finds them through `waiting_for_job_id` or `recheck_after`.
 
 ### 40. Busy targets are read without the cache
 
