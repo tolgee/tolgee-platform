@@ -1,10 +1,12 @@
-import { styled, Typography } from '@mui/material';
+import { styled, Typography, useTheme } from '@mui/material';
 import Box from '@mui/material/Box';
-import { sleepingMouseUrl } from '@tginternal/library/illustrations';
+import {
+  communityEmptyMouseDarkUrl,
+  communityEmptyMouseLightUrl,
+} from '@tginternal/library/illustrations';
 
 const StyledImage = styled('img')`
-  filter: grayscale(50%);
-  opacity: 0.3;
+  opacity: 0.6;
   max-width: 100%;
 `;
 
@@ -21,6 +23,7 @@ export type SadEmotionMessageProps = {
 export const SadEmotionMessage: React.FC<
   React.PropsWithChildren<SadEmotionMessageProps>
 > = (props) => {
+  const theme = useTheme();
   return (
     <Box
       display="flex"
@@ -34,7 +37,11 @@ export const SadEmotionMessage: React.FC<
         </StyledText>
       )}
       <StyledImage
-        src={sleepingMouseUrl}
+        src={
+          theme.palette.mode === 'dark'
+            ? communityEmptyMouseDarkUrl
+            : communityEmptyMouseLightUrl
+        }
         draggable="false"
         height={props.height || '300px'}
       />

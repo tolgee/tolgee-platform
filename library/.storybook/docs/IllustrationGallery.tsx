@@ -10,15 +10,15 @@ const BELONGS_TO: Record<string, string> = {
   PromptImage: 'The AI prompts list, before the first prompt has been saved.',
   SelfHostedPlaceholder: 'The self-hosted plans list, in place of a plan card.',
   brokenMouseUrl: 'The global error page.',
-  sleepingMouseUrl: 'Empty lists — a list with nothing in it yet.',
+  sleepingMouseUrl: 'Not used in the app at the moment.',
   mouseYogaLightUrl: 'Sign-in and sign-up screens, light mode.',
   mouseYogaDarkUrl: 'Sign-in and sign-up screens, dark mode.',
   communityMouseUrl:
     'The banner inviting visitors of a public project to translate.',
   communityEmptyMouseLightUrl:
-    'Community languages and contributors with nothing in them yet, light mode.',
+    'Empty lists and empty community views, light mode.',
   communityEmptyMouseDarkUrl:
-    'Community languages and contributors with nothing in them yet, dark mode.',
+    'Empty lists and empty community views, dark mode.',
   emailVerificationLightUrl:
     'The screen asking the user to verify their email, light mode.',
   emailVerificationDarkUrl:
