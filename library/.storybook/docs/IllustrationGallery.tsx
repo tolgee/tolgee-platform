@@ -11,11 +11,10 @@ const BELONGS_TO: Record<string, string> = {
   PromptImage: 'The AI prompts list, before the first prompt has been saved.',
   SelfHostedPlaceholder: 'The self-hosted plans list, in place of a plan card.',
   brokenMouseUrl: 'The global error page.',
-  sleepingMouseUrl: 'Not used in the app at the moment.',
   mouseYogaUrl: 'Sign-in and sign-up screens.',
   communityMouseUrl:
     'The banner inviting visitors of a public project to translate.',
-  communityEmptyMouseUrl: 'Empty lists and empty community views.',
+  sleepyMouseUrl: 'Empty lists and empty community views.',
   emailVerificationUrl: 'The screen asking the user to verify their email.',
 };
 

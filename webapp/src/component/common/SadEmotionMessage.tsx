@@ -1,8 +1,8 @@
 import { styled, Typography, useTheme } from '@mui/material';
 import Box from '@mui/material/Box';
 import {
-  communityEmptyMouseDarkUrl,
-  communityEmptyMouseLightUrl,
+  sleepyMouseDarkUrl,
+  sleepyMouseLightUrl,
 } from '@tginternal/library/illustrations';
 
 const StyledImage = styled('img')`
@@ -41,8 +41,8 @@ export const SadEmotionMessage: React.FC<
         <StyledImage
           src={
             theme.palette.mode === 'dark'
-              ? communityEmptyMouseDarkUrl
-              : communityEmptyMouseLightUrl
+              ? sleepyMouseDarkUrl
+              : sleepyMouseLightUrl
           }
           draggable="false"
           height={props.height || '200px'}
