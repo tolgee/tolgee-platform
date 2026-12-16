@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.core.context.SecurityContextHolder
 
 class CommentNotificationsTest : AbstractSpringTest() {
   private lateinit var testData: CommentMentionsTestData
@@ -446,19 +447,24 @@ class CommentNotificationsTest : AbstractSpringTest() {
         .id
     }
 
-  /** Outside a request the revision gets its project, type and author only from the holders, as a request sets them. */
+  /**
+   * Outside a request the revision gets its project, type and author only from the holders, as a request sets them.
+   * A logged-in user wins over [author], and earlier test classes (StoredDataImporterTest) leave one on the thread.
+   */
   private fun <T> asProjectActivity(
     type: ActivityType,
     author: UserAccount = testData.user,
     fn: () -> T,
-  ): T =
-    executeInNewTransaction {
+  ): T {
+    SecurityContextHolder.clearContext()
+    return executeInNewTransaction {
       projectHolder.project = ProjectDto.fromEntity(testData.project)
       val activityHolder = activityHolderProvider.getActivityHolder()
       activityHolder.activity = type
       activityHolder.activityRevision.authorId = author.id
       fn()
     }
+  }
 
   private fun clearNotifications() {
     jdbcTemplate.update("delete from notification where project_id = ?", testData.project.id)
