@@ -1,5 +1,7 @@
 package io.tolgee.service.notification.comment
 
+import com.posthog.server.PostHog
+import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.AbstractSpringTest
 import io.tolgee.batch.BatchJobConcurrentLauncher
 import io.tolgee.batch.request.NotificationEmailTarget
@@ -7,6 +9,7 @@ import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationType
@@ -31,6 +34,12 @@ class CommentEmailSenderTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var postHog: PostHog
+
+  @Autowired
+  lateinit var meterRegistry: MeterRegistry
 
   @Autowired
   lateinit var batchJobConcurrentLauncher: BatchJobConcurrentLauncher
@@ -128,6 +137,24 @@ class CommentEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a sent mention email is reported, counted and its link says it came from an email`() {
+    val tom = testData.tom.self
+    val before = counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "sent")
+    val commentId = comment("@[user:${tom.id}] hi")
+
+    commentEmailSender.send(NotificationEmailTarget(tom.id, commentId, NotificationType.COMMENT_MENTION))
+
+    emailTestUtil.singleEmailContent.assert.contains("notificationSource=email&amp;notificationType=COMMENT_MENTION")
+    assertPostHogEventReported(postHog, "NOTIFICATION_EMAIL_SENT") {
+      it["emailKind"].assert.isEqualTo("COMMENT_MENTION")
+      it["notificationTypes"].assert.isEqualTo(listOf("COMMENT_MENTION"))
+    }
+    counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "sent")
+      .assert
+      .isEqualTo(before + 1)
+  }
+
+  @Test
   fun `a deleted comment sends nothing`() {
     val commentId = comment("Thanks")
     jdbcTemplate.update("delete from translation_comment where id = ?", commentId)
@@ -144,4 +171,14 @@ class CommentEmailSenderTest : AbstractSpringTest() {
         .create(TranslationCommentDto(text, TranslationCommentState.NEEDS_RESOLUTION), translation, testData.user)
         .id
     }
+
+  private fun counterCount(
+    name: String,
+    vararg tags: String,
+  ): Double =
+    meterRegistry
+      .find(name)
+      .tags(*tags)
+      .counter()
+      ?.count() ?: 0.0
 }

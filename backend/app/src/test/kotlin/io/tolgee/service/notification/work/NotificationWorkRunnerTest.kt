@@ -1,5 +1,6 @@
 package io.tolgee.service.notification.work
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
@@ -33,6 +34,9 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
   @MockitoSpyBean
   lateinit var expander: NotificationRevisionExpander
+
+  @Autowired
+  lateinit var meterRegistry: MeterRegistry
 
   @Autowired
   lateinit var sweeper: NotificationWorkSweeper
@@ -95,6 +99,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
   fun `a pending revision that throws is dropped and the next one is processed`() {
     change("v1")
     change("v2")
+    val dropped = droppedCount("revision")
     val failingRevisionId = pendingRevisionIds().minOf { it!! }
     doThrow(IllegalStateException("broken revision")).whenever(expander).expandRevisionsWithinBudget(any(), any())
     doThrow(IllegalStateException("broken revision"))
@@ -106,6 +111,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     pendingRevisionIds().assert.isEmpty()
     pendingItemCount().assert.isEqualTo(0L)
     toCheckNotificationCount().assert.isGreaterThan(0L)
+    droppedCount("revision").assert.isEqualTo(dropped + 1)
   }
 
   @Test
@@ -207,4 +213,11 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
       Long::class.java,
       testData.project.id,
     )
+
+  private fun droppedCount(stage: String): Double =
+    meterRegistry
+      .find("tolgee.notifications.work.dropped")
+      .tags("stage", stage)
+      .counter()
+      ?.count() ?: 0.0
 }

@@ -27,6 +27,8 @@ object WorkNotificationLink {
         "summaryFrom" to since.time.toString(),
         "summaryTo" to until.time.toString(),
         "summaryType" to type.name,
+        "notificationSource" to "email",
+        "notificationType" to type.name,
       ),
     )
   }

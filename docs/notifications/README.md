@@ -237,11 +237,13 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Why:** Nobody can open the project anymore, and its data stays only until the hard delete. One bell row of a deleted project broke the whole bell list with `project_not_found`, also for task notifications on `main`.
 - **Example:** Anna deletes the Docs project while 200 changes wait for a run. The run deletes the 200 pending rows. Eva's bell still opens, without the Docs rows, and her next summary has no Docs line.
 
-### 34. Two global gauges for the backlog
+### 34. Global gauges and counters, and analytics events
 
-- **Decision:** Gauges in `Metrics.kt` report the age of the oldest pending revision and of the most overdue item. They have no project tag. The sweeper computes the worst value on each pass and keeps it in memory. It logs the project ID when a threshold is passed.
-- **Why:** A project tag would create one time series per project. A scrape must not run SQL.
-- **Example:** A repeated SQL error stops project 123. The "oldest pending revision" gauge grows past the alert threshold, and the log names project 123.
+- **Decision:** `Metrics.kt` has three gauges with no project tag: the age of the oldest pending revision, the age of the most overdue item, and the number of pending revisions (`tolgee.notifications.pending.revisions`). The sweeper computes them on each pass and keeps them in memory. It logs the project ID when a threshold is passed. Counters: `tolgee.notifications.email` (tags `kind`: SUMMARY or the comment type, `outcome`: sent, skipped or failed), `tolgee.notifications.work.ended` (tag `reason`: click or away) and `tolgee.notifications.work.dropped` (tag `stage`: revision, classify or count).
+  - Only the pod that holds the sweeper lock updates the gauges; the other pods keep old values. Alerts on the gauges must use `max()` across pods.
+  - PostHog events: `NOTIFICATION_OPENED` (webapp; `channel` bell with type, number and reasons, or email from a link with `notificationSource=email`), `NOTIFICATION_EMAIL_SENT` (`emailKind`, `frequency` for summaries, `notificationTypes`), `NOTIFICATION_SETTINGS_CHANGE` and `NOTIFICATION_SUMMARY_FREQUENCY_CHANGE` (`from`, `to`, `setBy` USER). The weekly release default (decision 45) sends no event. Nobody can pick a frequency before the release, so a person's first frequency change with `from` WEEKLY changes the release default.
+- **Why:** A project tag would create one time series per project. A scrape must not run SQL. The events show if people open notifications and emails, and if they keep the summary that was turned on for them (review).
+- **Example:** A repeated SQL error stops project 123. The "oldest pending revision" gauge grows past the alert threshold on the pod with the lock, `max()` shows it, and the log names project 123. 40 people turn off the weekly summary they got by default: their first `NOTIFICATION_SUMMARY_FREQUENCY_CHANGE` events have `from` WEEKLY and `to` OFF.
 
 ### 35. Notification jobs are hidden; failed ones too
 

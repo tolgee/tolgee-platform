@@ -13,6 +13,7 @@ import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { LoadingSkeleton } from 'tg.component/LoadingSkeleton';
 import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useTimeDistance } from 'tg.hooks/useTimeDistance';
+import { useReportEvent } from 'tg.hooks/useReportEvent';
 
 const StyledItem = styled(ListItemButton)`
   display: grid;
@@ -75,13 +76,24 @@ export const NotificationItem: React.FC<
   const originatingUser = notification?.originatingUser;
   const project = notification?.project;
   const formatDate = useDateFormatter();
+  const reportEvent = useReportEvent();
+  const handleClick: ListItemButtonProps['onClick'] = (e) => {
+    reportEvent('NOTIFICATION_OPENED', {
+      channel: 'bell',
+      notificationType: notification.type,
+      number: notification.number,
+      reasons: Object.keys(notification.reasonCounts ?? {}),
+      projectId: project?.id,
+    });
+    onClick?.(e);
+  };
   return (
     <StyledItem
       key={key}
       //@ts-ignore
       component={Link}
       to={destinationUrl}
-      onClick={onClick}
+      onClick={handleClick}
       data-cy="notifications-list-item"
     >
       <StyledAvatar>

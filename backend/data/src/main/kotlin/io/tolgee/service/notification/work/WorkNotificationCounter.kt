@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
+import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
@@ -18,6 +19,7 @@ class WorkNotificationCounter(
   private val jdbcTemplate: JdbcTemplate,
   private val workRecipients: WorkRecipients,
   private val currentDateProvider: CurrentDateProvider,
+  private val metrics: Metrics,
 ) : Logging {
   fun countPage(
     run: WorkRun,
@@ -49,6 +51,7 @@ class WorkNotificationCounter(
     } catch (e: Exception) {
       logger.error("Cannot count work item ${item.type} ${item.itemId}, dropping it", e)
       Sentry.captureException(e)
+      metrics.workNotificationDroppedCounter("count").increment()
       return null
     }
   }

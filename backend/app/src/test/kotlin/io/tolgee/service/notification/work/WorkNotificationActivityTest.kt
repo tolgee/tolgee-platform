@@ -1,5 +1,6 @@
 package io.tolgee.service.notification.work
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.events.OnNotificationsChangedForUser
 import io.tolgee.fixtures.andIsNotFound
@@ -32,6 +33,9 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
 
   @Autowired
   lateinit var runner: NotificationWorkRunner
+
+  @Autowired
+  lateinit var meterRegistry: MeterRegistry
 
   private val workEventUserIds = mutableListOf<Long>()
 
@@ -135,6 +139,19 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
     performAuthPost("/v2/notifications/activity-ping", null).andIsOk
 
     workEventUserIds.assert.containsExactly(testData.eva.self.id)
+  }
+
+  @Test
+  fun `a click and coming back after time away are counted as ended work notifications`() {
+    val clicks = counterCount("tolgee.notifications.work.ended", "reason", "click")
+    val aways = counterCount("tolgee.notifications.work.ended", "reason", "away")
+
+    performAuthPut("/v2/notifications/${toCheck.id}/close", null).andIsOk
+    setLastActivity(Duration.ofMinutes(31))
+    performAuthPost("/v2/notifications/activity-ping", null).andIsOk
+
+    counterCount("tolgee.notifications.work.ended", "reason", "click").assert.isEqualTo(clicks + 1)
+    counterCount("tolgee.notifications.work.ended", "reason", "away").assert.isEqualTo(aways + 1)
   }
 
   @Test
@@ -242,4 +259,14 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
       testData.eva.self.id,
       ended,
     )
+
+  private fun counterCount(
+    name: String,
+    vararg tags: String,
+  ): Double =
+    meterRegistry
+      .find(name)
+      .tags(*tags)
+      .counter()
+      ?.count() ?: 0.0
 }

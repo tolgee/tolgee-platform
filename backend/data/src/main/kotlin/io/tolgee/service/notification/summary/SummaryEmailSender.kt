@@ -1,7 +1,10 @@
 package io.tolgee.service.notification.summary
 
+import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.FrontendUrlProvider
+import io.tolgee.component.reporting.BusinessEventPublisher
+import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.email.EmailService
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
@@ -33,11 +36,14 @@ class SummaryEmailSender(
   private val currentDateProvider: CurrentDateProvider,
   private val frontendUrlProvider: FrontendUrlProvider,
   private val objectMapper: ObjectMapper,
+  private val metrics: Metrics,
+  private val businessEventPublisher: BusinessEventPublisher,
 ) : Logging {
   fun send(userId: Long) {
     val user = userAccountService.findActive(userId) ?: return
-    if (!CommentEmailSender.hasEmailAddress(user.username)) return
-    val frontendUrl = frontendUrlProvider.stableUrl ?: return logger.warn(CommentEmailSender.MISSING_FRONTEND_URL)
+    if (!CommentEmailSender.hasEmailAddress(user.username)) return skipped()
+    val frontendUrl =
+      frontendUrlProvider.stableUrl ?: return skipped().also { logger.warn(CommentEmailSender.MISSING_FRONTEND_URL) }
     val readAt = currentDateProvider.date
     val projects =
       loadCounters(userId)
@@ -48,19 +54,44 @@ class SummaryEmailSender(
           recipient?.let { buildProjectBlock(projectId, it, included, readAt, frontendUrl) }
         }
     if (projects.isEmpty()) return
-    emailService.sendEmailTemplate(
-      recipient = user.username,
-      template = "work-summary",
-      locale = Locale.ENGLISH,
-      properties =
-        mapOf(
-          "recipientName" to user.name,
-          "projects" to projects.map { it.model },
-          "settingsLink" to frontendUrlProvider.getNotificationSettingsUrl(),
-        ),
-    )
+    try {
+      emailService.sendEmailTemplate(
+        recipient = user.username,
+        template = "work-summary",
+        locale = Locale.ENGLISH,
+        properties =
+          mapOf(
+            "recipientName" to user.name,
+            "projects" to projects.map { it.model },
+            "settingsLink" to frontendUrlProvider.getNotificationSettingsUrl(),
+          ),
+      )
+    } catch (e: Exception) {
+      metrics.notificationEmailCounter(EMAIL_KIND, "failed").increment()
+      throw e
+    }
     subtract(userId, projects.flatMap { it.sent }, readAt)
+    metrics.notificationEmailCounter(EMAIL_KIND, "sent").increment()
+    businessEventPublisher.publish(
+      OnBusinessEventToCaptureEvent(
+        eventName = "NOTIFICATION_EMAIL_SENT",
+        userAccountId = userId,
+        data =
+          mapOf(
+            "emailKind" to EMAIL_KIND,
+            "frequency" to user.summaryFrequency.name,
+            "notificationTypes" to
+              projects
+                .flatMap { it.sent }
+                .map { it.type.name }
+                .distinct()
+                .sorted(),
+          ),
+      ),
+    )
   }
+
+  private fun skipped() = metrics.notificationEmailCounter(EMAIL_KIND, "skipped").increment()
 
   /** Without the delete, a counter of a project left out of the summary would come back when it is included again. */
   private fun dropCountersOutsideSummary(
@@ -197,4 +228,8 @@ class SummaryEmailSender(
     val type: String,
     val number: Int,
   )
+
+  companion object {
+    private const val EMAIL_KIND = "SUMMARY"
+  }
 }

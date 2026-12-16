@@ -1,5 +1,6 @@
 package io.tolgee.api.v2.controllers.notification
 
+import com.posthog.server.PostHog
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.TaskTestData
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
@@ -8,6 +9,7 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.notifications.Notification
@@ -38,6 +40,9 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var jdbcTemplate: JdbcTemplate
 
+  @Autowired
+  lateinit var postHog: PostHog
+
   lateinit var testData: TaskTestData
 
   @BeforeEach
@@ -52,6 +57,35 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
   fun cleanup() {
     clearForcedDate()
     testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `changing a switch reports the old and the new value`() {
+    performAuthPut(
+      "/v2/notification-settings",
+      mapOf("group" to "MENTIONS", "channel" to "EMAIL", "enabled" to false),
+    ).andIsOk
+
+    assertPostHogEventReported(postHog, "NOTIFICATION_SETTINGS_CHANGE") {
+      it["group"].assert.isEqualTo("MENTIONS")
+      it["channel"].assert.isEqualTo("EMAIL")
+      it["from"].assert.isEqualTo(true)
+      it["to"].assert.isEqualTo(false)
+      it["setBy"].assert.isEqualTo("USER")
+    }
+  }
+
+  @Test
+  fun `changing the frequency reports the old and the new value`() {
+    jdbcTemplate.update("update user_account set summary_frequency = 'WEEKLY' where id = ?", testData.user.id)
+
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
+
+    assertPostHogEventReported(postHog, "NOTIFICATION_SUMMARY_FREQUENCY_CHANGE") {
+      it["from"].assert.isEqualTo("WEEKLY")
+      it["to"].assert.isEqualTo("OFF")
+      it["setBy"].assert.isEqualTo("USER")
+    }
   }
 
   @Test

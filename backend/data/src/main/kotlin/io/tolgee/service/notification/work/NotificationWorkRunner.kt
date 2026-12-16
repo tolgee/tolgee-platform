@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
+import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.service.project.ProjectService
@@ -22,6 +23,7 @@ class NotificationWorkRunner(
   private val currentDateProvider: CurrentDateProvider,
   private val workNotificationWriter: WorkNotificationWriter,
   private val projectService: ProjectService,
+  private val metrics: Metrics,
 ) : Logging {
   private val notificationsProperties get() = tolgeeProperties.notifications
   private val batchProperties get() = tolgeeProperties.batch
@@ -96,6 +98,7 @@ class NotificationWorkRunner(
     } catch (e: Exception) {
       logger.error("Cannot process pending revision ${revision.revisionId}, dropping it", e)
       Sentry.captureException(e)
+      metrics.workNotificationDroppedCounter("revision").increment()
       notificationPendingRepository.deletePendingRevision(revision.revisionId)
       return true
     }

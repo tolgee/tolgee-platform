@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
+import io.tolgee.Metrics
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.TranslationSuggestionState
 import io.tolgee.model.enums.aiReview.AiReviewStatus
@@ -19,6 +20,7 @@ import java.sql.ResultSet
 @Component
 class WorkItemClassifier(
   private val jdbcTemplate: JdbcTemplate,
+  private val metrics: Metrics,
 ) : Logging {
   fun classify(
     items: List<DueItem>,
@@ -44,6 +46,7 @@ class WorkItemClassifier(
     } catch (e: Exception) {
       logger.error("Cannot classify pending notification item ${item.id}, dropping it", e)
       Sentry.captureException(e)
+      metrics.workNotificationDroppedCounter("classify").increment()
       return null
     }
   }

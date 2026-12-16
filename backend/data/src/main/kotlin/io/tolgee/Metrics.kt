@@ -23,7 +23,13 @@ class Metrics(
   fun registerNotificationBacklog(
     oldestPendingAgeSeconds: () -> Double,
     mostOverdueItemAgeSeconds: () -> Double,
+    pendingRevisions: () -> Double,
   ) {
+    Gauge
+      .builder("tolgee.notifications.pending.revisions", pendingRevisions) { it() }
+      .description("Changes that work notifications did not process yet")
+      .strongReference(true)
+      .register(meterRegistry)
     Gauge
       .builder("tolgee.notifications.pending.oldest.age.seconds", oldestPendingAgeSeconds) { it() }
       .description("Age of the oldest change that work notifications did not process yet")
@@ -35,6 +41,34 @@ class Metrics(
       .strongReference(true)
       .register(meterRegistry)
   }
+
+  /** [kind]: SUMMARY or the comment notification type; [outcome]: sent, skipped or failed. */
+  fun notificationEmailCounter(
+    kind: String,
+    outcome: String,
+  ): Counter =
+    Counter
+      .builder("tolgee.notifications.email")
+      .description("Notification emails by kind and outcome")
+      .tag("kind", kind)
+      .tag("outcome", outcome)
+      .register(meterRegistry)
+
+  /** [reason]: click or away. */
+  fun workNotificationEndedCounter(reason: String): Counter =
+    Counter
+      .builder("tolgee.notifications.work.ended")
+      .description("Work notifications ended by a click or by coming back after time away")
+      .tag("reason", reason)
+      .register(meterRegistry)
+
+  /** [stage]: revision, classify or count. */
+  fun workNotificationDroppedCounter(stage: String): Counter =
+    Counter
+      .builder("tolgee.notifications.work.dropped")
+      .description("Pending revisions or items that failed and were dropped")
+      .tag("stage", stage)
+      .register(meterRegistry)
 
   // ==========================================================================
   // Rate Limiting Metrics

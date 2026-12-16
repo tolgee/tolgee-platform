@@ -1,9 +1,12 @@
 package io.tolgee.service.notification.summary
 
+import com.posthog.server.PostHog
+import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.AbstractSpringTest
 import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationTypeGroup
@@ -34,6 +37,12 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var postHog: PostHog
+
+  @Autowired
+  lateinit var meterRegistry: MeterRegistry
 
   @Autowired
   lateinit var summaryEmailSender: SummaryEmailSender
@@ -71,6 +80,23 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
     send(testData.anna.id)
 
     emailTestUtil.verifyTimesEmailSent(0)
+  }
+
+  @Test
+  fun `a sent summary is reported, counted and its links say they came from an email`() {
+    val before = counterCount("tolgee.notifications.email", "kind", "SUMMARY", "outcome", "sent")
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 2)
+
+    send(testData.anna.id)
+
+    emailTo(testData.anna.username).assert.contains("notificationSource=email&amp;notificationType=NEW_KEYS")
+    assertPostHogEventReported(postHog, "NOTIFICATION_EMAIL_SENT") {
+      it["emailKind"].assert.isEqualTo("SUMMARY")
+      it["frequency"].assert.isEqualTo("DAILY")
+      it["notificationTypes"].assert.isEqualTo(listOf("NEW_KEYS", "TRANSLATIONS_TO_CHECK"))
+    }
+    counterCount("tolgee.notifications.email", "kind", "SUMMARY", "outcome", "sent").assert.isEqualTo(before + 1)
   }
 
   @Test
@@ -256,4 +282,14 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
     jdbcTemplate
       .queryForList("select since from notification_summary_counter where user_id = ?", Timestamp::class.java, userId)
       .map { it!!.toInstant() }
+
+  private fun counterCount(
+    name: String,
+    vararg tags: String,
+  ): Double =
+    meterRegistry
+      .find(name)
+      .tags(*tags)
+      .counter()
+      ?.count() ?: 0.0
 }

@@ -21,7 +21,8 @@ class WorkNotificationLinkTest {
     val link = WorkNotificationLink.ofSummary(NotificationType.SUGGESTIONS, 7, listOf("de"), Date(1000), Date(5000))
 
     decode(link).assert.isEqualTo(
-      "/projects/7/translations?languages=de&summaryFrom=1000&summaryTo=5000&summaryType=SUGGESTIONS",
+      "/projects/7/translations?languages=de&summaryFrom=1000&summaryTo=5000&summaryType=SUGGESTIONS" +
+        "&notificationSource=email&notificationType=SUGGESTIONS",
     )
   }
 

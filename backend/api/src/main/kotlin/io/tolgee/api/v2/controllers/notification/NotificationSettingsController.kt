@@ -2,6 +2,8 @@ package io.tolgee.api.v2.controllers.notification
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.component.reporting.BusinessEventPublisher
+import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.dtos.request.notification.NotificationProjectSettingsRequest
 import io.tolgee.dtos.request.notification.NotificationSettingsRequest
 import io.tolgee.dtos.request.notification.NotificationSummaryRequest
@@ -44,6 +46,7 @@ class NotificationSettingsController(
   private val projectService: ProjectService,
   private val permissionService: PermissionService,
   private val notificationProjectSettingsService: NotificationProjectSettingsService,
+  private val businessEventPublisher: BusinessEventPublisher,
 ) {
   @GetMapping
   @Operation(
@@ -85,7 +88,14 @@ class NotificationSettingsController(
   fun putSummaryFrequency(
     @RequestBody @Valid request: NotificationSummaryRequest,
   ) {
-    notificationSettingsService.setSummaryFrequency(authenticationFacade.authenticatedUserEntity, request.frequency)
+    val user = authenticationFacade.authenticatedUserEntity
+    val from = user.summaryFrequency
+    notificationSettingsService.setSummaryFrequency(user, request.frequency)
+    reportChange(
+      "NOTIFICATION_SUMMARY_FREQUENCY_CHANGE",
+      user.id,
+      mapOf("from" to from.name, "to" to request.frequency.name),
+    )
   }
 
   @PutMapping
@@ -98,11 +108,28 @@ class NotificationSettingsController(
       throw BadRequestException("Account security settings cannot be changed.")
     }
 
-    notificationSettingsService.save(
-      authenticationFacade.authenticatedUserEntity,
-      request.group,
-      request.channel,
-      request.enabled,
+    val user = authenticationFacade.authenticatedUserEntity
+    val from =
+      notificationSettingsService
+        .getSettings(user)
+        .first { it.group == request.group && it.channel == request.channel }
+        .enabled
+    notificationSettingsService.save(user, request.group, request.channel, request.enabled)
+    reportChange(
+      "NOTIFICATION_SETTINGS_CHANGE",
+      user.id,
+      mapOf("group" to request.group.name, "channel" to request.channel.name, "from" to from, "to" to request.enabled),
+    )
+  }
+
+  /** The weekly release default is set once by a changeset and sends no event; see README decision 34. */
+  private fun reportChange(
+    eventName: String,
+    userId: Long,
+    data: Map<String, Any?>,
+  ) {
+    businessEventPublisher.publish(
+      OnBusinessEventToCaptureEvent(eventName = eventName, userAccountId = userId, data = data + ("setBy" to "USER")),
     )
   }
 

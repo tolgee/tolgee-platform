@@ -163,6 +163,24 @@ class NotificationWorkSweeperTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `the backlog size gauge shows the pending changes`() {
+    save()
+    projectSupplier = { testData.project }
+    change("v1")
+    change("v2")
+
+    sweeper.sweep()
+
+    meterRegistry
+      .get("tolgee.notifications.pending.revisions")
+      .gauge()
+      .value()
+      .assert
+      .isEqualTo(2.0)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `moving the test clock back pulls pending times from the future to the new time`() {
     save()
     projectSupplier = { testData.project }

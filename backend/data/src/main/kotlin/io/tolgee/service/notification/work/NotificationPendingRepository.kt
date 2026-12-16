@@ -93,7 +93,7 @@ class NotificationPendingRepository(
     if (projectIds.isEmpty()) return emptyList()
     return jdbcTemplate.query(
       """
-      select project_id, min(created_at) as oldest, max(created_at) as newest
+      select project_id, min(created_at) as oldest, max(created_at) as newest, count(*) as revisions
       from notification_pending_revision
       where project_id = any(?)
       group by project_id
@@ -103,6 +103,7 @@ class NotificationPendingRepository(
           projectId = rs.getLong("project_id"),
           oldest = Date(rs.getTimestamp("oldest").time),
           newest = Date(rs.getTimestamp("newest").time),
+          revisions = rs.getLong("revisions"),
         )
       },
       projectIds.toTypedArray(),
@@ -468,6 +469,7 @@ class NotificationPendingRepository(
     val projectId: Long,
     val oldest: Date,
     val newest: Date,
+    val revisions: Long,
   )
 
   companion object {

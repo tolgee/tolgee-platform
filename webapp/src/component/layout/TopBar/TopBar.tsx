@@ -17,6 +17,7 @@ import { QuickStartTopBarButton } from '../QuickStartGuide/QuickStartTopBarButto
 import { LanguageMenu } from 'tg.component/layout/TopBar/LanguageMenu';
 import { TopBarAnnouncements } from './announcements/TopBarAnnouncements';
 import { TopBarTestClockInfo } from './TopBarTestClockInfo';
+import { NotificationEmailOpenReporter } from 'tg.component/layout/Notifications/NotificationEmailOpenReporter';
 import React, { FC } from 'react';
 import { TrialChip } from 'tg.ee';
 import { NotificationsTopBarButton } from 'tg.component/layout/Notifications/NotificationsTopBarButton';
@@ -151,6 +152,7 @@ export const TopBar: FC<React.PropsWithChildren<Props>> = ({
           <>
             {user && isEmailVerified && <NotificationsTopBarButton />}
             <TopBarTestClockInfo />
+            <NotificationEmailOpenReporter />
             {quickStartEnabled && !hideQuickStart && <QuickStartTopBarButton />}
             {user && <UserMenu />}
           </>

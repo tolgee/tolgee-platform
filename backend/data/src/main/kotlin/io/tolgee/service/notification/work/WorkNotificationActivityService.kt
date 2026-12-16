@@ -1,5 +1,6 @@
 package io.tolgee.service.notification.work
 
+import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.events.OnNotificationsChangedForUser
@@ -17,6 +18,7 @@ class WorkNotificationActivityService(
   private val jdbcTemplate: JdbcTemplate,
   private val currentDateProvider: CurrentDateProvider,
   private val applicationEventPublisher: ApplicationEventPublisher,
+  private val metrics: Metrics,
 ) {
   private val notificationsProperties get() = tolgeeProperties.notifications
 
@@ -69,6 +71,7 @@ class WorkNotificationActivityService(
         userId,
       ) > 0
     if (!closed) return false
+    metrics.workNotificationEndedCounter("click").increment()
     publishWorkChanged(userId)
     return true
   }
@@ -85,6 +88,7 @@ class WorkNotificationActivityService(
         userId,
       )
     if (closed == 0) return
+    metrics.workNotificationEndedCounter("away").increment(closed.toDouble())
     publishWorkChanged(userId)
   }
 

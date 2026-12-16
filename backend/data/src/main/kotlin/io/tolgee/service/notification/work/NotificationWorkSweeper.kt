@@ -42,9 +42,16 @@ class NotificationWorkSweeper(
   @Volatile
   var mostOverdueRecheckAt: Date? = null
 
+  @Volatile
+  var pendingRevisionCount: Long = 0
+
   @PostConstruct
   fun registerMetrics() {
-    metrics.registerNotificationBacklog({ ageSeconds(oldestPendingRevisionAt) }, { ageSeconds(mostOverdueRecheckAt) })
+    metrics.registerNotificationBacklog(
+      { ageSeconds(oldestPendingRevisionAt) },
+      { ageSeconds(mostOverdueRecheckAt) },
+      { pendingRevisionCount.toDouble() },
+    )
   }
 
   @EventListener(ApplicationReadyEvent::class)
@@ -66,6 +73,7 @@ class NotificationWorkSweeper(
     val projectIds = notificationPendingRepository.findProjectIdsWithPendingRevisions()
     val times = notificationPendingRepository.findPendingTimes(projectIds)
     oldestPendingRevisionAt = times.minOfOrNull { it.oldest }
+    pendingRevisionCount = times.sumOf { it.revisions }
     warnWhenBacklogIsOld(times, now)
 
     val rechecks = notificationPendingRepository.findEarliestRechecks()
