@@ -277,8 +277,6 @@ class AiReviewRuleService(
   companion object {
     private val TRANSIENT_STATUSES =
       setOf(
-        AiReviewStatus.SCORE_ONLY_PASS,
-        AiReviewStatus.SCORE_ONLY_FAIL,
         AiReviewStatus.FAILED,
         AiReviewStatus.SKIPPED_QA_ISSUES,
       )

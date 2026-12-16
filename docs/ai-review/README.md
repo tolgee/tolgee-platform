@@ -222,11 +222,46 @@ stay.
   text. A lower threshold does not turn an old score into an approval on save. *Why:* a Reviewed
   translation must not go back to Translated without anyone asking for it. Teams move keys between
   release tags, and each move would take their approvals away. A result changes only when the text
-  changes, a human changes it, or the user starts a review. The batch job type `AI_REVIEW_DEMOTION`
-  stays only so that stored jobs and activity records still load; it does nothing.
-- **Deleting a rule keeps approval rows** (the rule reference becomes null) but deletes Score only,
-  failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were deleted, their Reviewed translations would
-  look like human reviews.
+  or the source text changes, a human changes it, the user starts a review, or the base language
+  changes (see below). This also holds while a run is in progress: a queued row that already has
+  a result keeps it when its rule stops matching before the job claims the row. The QA gate is
+  the one exception: a queued row with an open QA issue becomes `SKIPPED_QA_ISSUES`, also when it
+  had a result. Its score stays on the row but is not shown or reused. The batch job type
+  `AI_REVIEW_DEMOTION` stays only so that stored jobs and activity records still load; it does
+  nothing.
+- **A review reuses a stored score when it is still valid** (`AiReviewScoreReuse`). Before the job
+  calls the LLM, it checks the row: it has a result with a score for the current text, the
+  translation is not outdated, the winning rule uses the same prompt (id and revision), and the
+  stored provider name and model are among the providers the job could use now. Then the stored
+  score and issues go the same way as a fresh result, and the threshold of the current winner
+  decides. So a Score only result becomes an approval when its rule turns Active, and a
+  below-threshold result joins a plain run when its score passes a lowered threshold. A run with
+  Re-review or Retry failed always calls the LLM: only a run with the `reuseScores` flag reuses,
+  and a row whose run cannot be found gets an LLM call. The job logs each reuse at debug level
+  with the id of the row that gave the score; `reviewedAt` is the time of the decision, not of
+  the first scoring. *Why:* the LLM does not get the rule, the threshold or the mode. They are
+  applied afterwards, so the same text, prompt and model need no second call. A provider without
+  a model name (the built-in Tolgee provider, Azure OpenAI) matches by its name alone. Known
+  limit: the prompt also renders context that the check does not compare (glossary, project
+  description, language notes, key description, screenshots, related keys, translation memory).
+  After a change there, a stored score is still reused; "Include already AI reviewed" gives
+  fresh scores.
+- **A review also reuses the score of the same key on another branch** (a "branch sibling"). When
+  the translation has no valid score of its own, the job looks for a row on a translation with the
+  same project, key name, namespace and language, on another branch that is not deleted, with the
+  same translation text and the same base language text. That row must pass the same validity
+  check against the winner of the translation under review, and the lowest valid score wins. This
+  works in automatic reviews too, and for a Score only winner. A row that a human overrode never
+  gives its score. *Why:* a branch starts as a copy, so without this every branch pays for the
+  same review again. The lowest score wins so that a reused score never helps more than the
+  weakest stored result. Known limits: a merge that deletes the source branch gives no reuse,
+  because the branch rows are deleted right after the merge; two branch siblings that are both
+  without a score inside one run are both sent to the LLM; the key description, screenshots and
+  tags are not compared.
+- **Deleting a rule keeps every row that has a score** (the rule reference becomes null) and deletes
+  only failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were
+  deleted, their Reviewed translations would look like human reviews, and another rule can still
+  reuse a kept Score only score.
 - **A namespace rename rewrites the rules' scope lists.** *Why:* a rule must keep matching the same
   keys when the namespace it names gets a new name.
 - **A base language change deletes all rows except human decisions** (`OVERRIDDEN`).
@@ -250,7 +285,8 @@ stay.
   type coalescing added to `BatchJobActivityFinalizer`, and the claim re-pointing in
   `AiReviewBatchServiceEeImpl.refreshForCurrentText`. The queue columns on the result row
   (`PENDING`, `batch_job_id`, `manual_run_batch_job_id`, `re_review_requested`) then move to a
-  separate queue table.
+  separate queue table. `reuseScores` moves from the job params to that table too, because one job
+  then serves rows from many runs.
 - **One chunk execution can own several activity revisions.** An AI review chunk claims and saves
   each translation in its own short transaction (`AiReviewBatchServiceEeImpl.reviewTranslation`),
   and each of those transactions gets its own `ActivityHolder`, so it writes its own activity
@@ -276,7 +312,8 @@ stay.
   translation (see PR #3979 for the same bug in QA).
 - **`manual_run_batch_job_id`** records which manual run queued a row, separate from the job that
   claims it. *Why:* cancelling a run must undo only its own rows, while an automatic job may queue
-  the same translation after an edit.
+  the same translation after an edit. The claiming job also reads the run's `reuseScores` flag
+  through it, so code that queues a row with a result must set it.
 - **A prompt change switches its rules to Score only**, and an LLM call that was already running
   with the old prompt is dropped (`Prompt.revision`). *Why:* an approval must never come from a
   prompt the rule no longer uses.
@@ -284,7 +321,9 @@ stay.
   rules to Score only.** A rule without a prompt uses the built-in prompt, which can change in a
   Tolgee release. A prompt that uses the organization's default provider gets a new model when an
   admin changes the provider. Scores depend on the model and the prompt, so after such a change a
-  team should test its thresholds again in Score only. Tolgee does not detect this yet.
+  team should test its thresholds again in Score only. Tolgee does not detect this yet. Score reuse
+  (3.4) compares the provider name and model, so a new model means a new LLM call. It cannot see a
+  model change behind a provider without a model name, or a change of the built-in prompt.
 
 ### 3.6 Activity log
 

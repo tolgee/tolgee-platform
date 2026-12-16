@@ -2,6 +2,7 @@ package io.tolgee.repository.aiReview
 
 import io.tolgee.model.aiReview.TranslationAiReview
 import io.tolgee.model.enums.aiReview.AiReviewStatus
+import io.tolgee.model.translation.Translation
 import io.tolgee.service.aiReview.AiReviewManaged
 import io.tolgee.service.aiReview.AiReviewQueued
 import io.tolgee.service.aiReview.AiReviewTextHash
@@ -324,5 +325,38 @@ interface TranslationAiReviewRepository : JpaRepository<TranslationAiReview, Lon
     val status: String
     val lastFailed: Boolean
     val count: Long
+  }
+
+  @Query(
+    """
+    select target.id as translationId, r as review, t as scoredTranslation
+    from Translation target
+    join target.key targetKey
+    join Translation t on t.language = target.language
+      and sql('md5(?)::uuid', t.text) = sql('md5(?)::uuid', target.text)
+      and t.text = target.text
+    join t.key k
+    left join k.branch b
+    join TranslationAiReview r on r.translation = t
+    where target.id in :translationIds
+      and k.id <> targetKey.id
+      and k.project = targetKey.project
+      and k.name = targetKey.name
+      and coalesce(k.namespace.id, 0) = coalesce(targetKey.namespace.id, 0)
+      and k.deletedAt is null
+      and (b.id is null or b.deletedAt is null)
+      and (select bt.text from Translation bt where bt.key = k and bt.language.id = :baseLanguageId)
+        = (select tbt.text from Translation tbt where tbt.key = targetKey and tbt.language.id = :baseLanguageId)
+    """,
+  )
+  fun findBranchSiblingScores(
+    translationIds: Collection<Long>,
+    baseLanguageId: Long,
+  ): List<BranchSiblingScoreView>
+
+  interface BranchSiblingScoreView {
+    val translationId: Long
+    val review: TranslationAiReview
+    val scoredTranslation: Translation
   }
 }
