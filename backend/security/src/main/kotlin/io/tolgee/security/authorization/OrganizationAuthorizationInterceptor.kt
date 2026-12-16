@@ -60,6 +60,10 @@ class OrganizationAuthorizationInterceptor(
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)
     }
 
+    if (authenticationFacade.isProjectApiKeyAuth) {
+      throw PermissionException(Message.PAK_ACCESS_NOT_ALLOWED)
+    }
+
     val userId = authenticationFacade.authenticatedUser.id
 
     val organization =

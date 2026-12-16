@@ -111,13 +111,13 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `reaches the non-project endpoints every other API credential reaches`() {
+  fun `reads the account info like a project API key, not the personal access token only endpoints`() {
     val token = mint(scopes = listOf("translations.view"), projects = listOf(testData.project.id))
 
     performGet("/v2/user", bearerHeaders(token)).andIsOk
-    performGet("/v2/notification", bearerHeaders(token)).andIsOk
-    performGet("/v2/notification-settings", bearerHeaders(token)).andIsOk
-    performGet("/v2/user-tasks", bearerHeaders(token)).andIsOk
+    performGet("/v2/notification", bearerHeaders(token)).andIsForbidden
+    performGet("/v2/notification-settings", bearerHeaders(token)).andIsForbidden
+    performGet("/v2/user-tasks", bearerHeaders(token)).andIsForbidden
   }
 
   @Test

@@ -88,7 +88,9 @@ class V2UserController(
 
   @Operation(
     summary = "Get user info",
-    description = "Returns information about currently authenticated user.",
+    description =
+      "Returns information about currently authenticated user. " +
+        "Every API key can call this endpoint: a project API key gets the user who created it.",
   )
   @GetMapping("")
   @BypassEmailVerification

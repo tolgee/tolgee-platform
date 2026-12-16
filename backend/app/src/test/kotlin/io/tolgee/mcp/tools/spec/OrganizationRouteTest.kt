@@ -67,6 +67,20 @@ class OrganizationRouteTest : McpToolEndpointSpecTestBase() {
   }
 
   @Test
+  fun `a project API key on an organization route throws PAK_ACCESS_NOT_ALLOWED`() {
+    visibleOrganization(OrganizationRoleType.OWNER)
+    whenever(authenticationFacade.isApiAuthentication).thenReturn(true)
+    whenever(authenticationFacade.isProjectApiKeyAuth).thenReturn(true)
+
+    assertThatThrownBy {
+      sut.executeInOrganization(spec(isOrganizationRoute = true), ORGANIZATION_ID) { error("ran") }
+    }.isInstanceOf(PermissionException::class.java)
+      .satisfies({ ex ->
+        assertThat((ex as PermissionException).tolgeeMessage).isEqualTo(Message.PAK_ACCESS_NOT_ALLOWED)
+      })
+  }
+
+  @Test
   fun `the feature check sees the organization`() {
     visibleOrganization(OrganizationRoleType.MEMBER)
     val features = arrayOf(Feature.GLOSSARY)

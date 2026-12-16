@@ -1344,7 +1344,7 @@ export interface paths {
     get: operations["validateProjectSlug"];
   };
   "/v2/user": {
-    /** Returns information about currently authenticated user. */
+    /** Returns information about currently authenticated user. Every API key can call this endpoint: a project API key gets the user who created it. */
     get: operations["getInfo"];
     /** Updates current user's profile information. */
     put: operations["updateUser"];
@@ -32099,7 +32099,7 @@ export interface operations {
       };
     };
   };
-  /** Returns information about currently authenticated user. */
+  /** Returns information about currently authenticated user. Every API key can call this endpoint: a project API key gets the user who created it. */
   getInfo: {
     responses: {
       /** OK */

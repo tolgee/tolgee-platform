@@ -13,6 +13,7 @@ import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import { StandardForm } from 'tg.component/common/form/StandardForm';
 import { CheckBoxGroupMultiSelect } from 'tg.component/PermissionsSettings/CheckBoxGroupMultiSelect';
+import { ApiKeyAccountInfoScope } from 'tg.views/userSettings/apiKeys/ApiKeyAccountInfoScope';
 import { Select } from 'tg.component/common/form/fields/Select';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { LINKS } from 'tg.constants/links';
@@ -278,7 +279,9 @@ export const GenerateApiKeyDialog: FunctionComponent<
                           label="Scopes"
                           name="scopes"
                           options={availableScopes}
-                        />
+                        >
+                          <ApiKeyAccountInfoScope />
+                        </CheckBoxGroupMultiSelect>
                       </Box>
                     </>
                   );

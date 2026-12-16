@@ -14,6 +14,7 @@ import io.tolgee.hateoas.notification.NotificationModelAssembler
 import io.tolgee.hateoas.notification.NotificationWebsocketModel
 import io.tolgee.model.notifications.Notification
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.queryBuilders.CursorUtil
@@ -54,7 +55,7 @@ class NotificationController(
 
   @GetMapping
   @Operation(summary = "Gets notifications of the currently logged in user, newest is first.")
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getNotifications(
     @ParameterObject
     @SortDefaults(

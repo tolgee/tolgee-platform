@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.dtos.request.notification.NotificationsMarkSeenRequest
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationService
 import jakarta.validation.Valid
@@ -27,7 +28,7 @@ class NotificationOperationsController(
 ) {
   @PutMapping("/notifications-mark-seen")
   @Operation(summary = "Marks notifications of the currently logged in user with given IDs as seen.")
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun markNotificationsAsSeen(
     @RequestBody @Valid request: NotificationsMarkSeenRequest,
   ) {

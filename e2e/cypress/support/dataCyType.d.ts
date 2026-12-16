@@ -198,6 +198,7 @@ declare namespace DataCy {
         "ai-review-scope-chip": true;
         "ai-review-severity-badge": true;
         "ai-review-source-change-settings": true;
+        "api-key-account-info-scope": true;
         "api-key-expiry-info": true;
         "api-key-list-item": true;
         "api-key-list-item-delete-button": true;
