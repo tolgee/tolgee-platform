@@ -32,17 +32,20 @@ class PunctuationMismatchCheck : QaCheck {
     val baseLanguage = languageOf(baseLanguageTag)
     val language = languageOf(languageTag)
 
-    val baseMarks =
-      splitIntoTokens(trailingRun(withoutTrailingQuotes(base), baseLanguage)).mapNotNull { markOf(it, baseLanguage) }
-    val textTrimmed = withoutTrailingInvisibleChars(text)
-    val textBeforeQuotes = withoutTrailingQuotes(textTrimmed)
+    val baseRun = trailingRun(withoutTrailingQuotesOrInvisibleChars(base), baseLanguage)
+    val baseMarks = markTokens(baseRun).map { markOf(it, baseLanguage)!! }
+    val textBeforeQuotes = withoutTrailingQuotesOrInvisibleChars(text)
     val textRun = trailingRun(textBeforeQuotes, language)
-    val textTokens = splitIntoTokens(textRun)
+    val textTokens = markTokens(textRun)
 
     if (matches(baseMarks, textTokens, language)) return emptyList()
     if (language == THAI && textTokens.isEmpty() && baseMarks == listOf(Mark.FULL_STOP)) return emptyList()
 
     val expected = baseMarks.joinToString("") { localizedForm(it, language) }
+    val isWrittenAsSuggested = expected == textRun
+    if (isWrittenAsSuggested) return emptyList()
+
+    val insertPosition = withoutTrailingInvisibleChars(text).length
     val runEnd = textBeforeQuotes.length
     val runStart = runEnd - textRun.length
 
@@ -52,8 +55,8 @@ class PunctuationMismatchCheck : QaCheck {
           type = QaCheckType.PUNCTUATION_MISMATCH,
           message = QaIssueMessage.QA_PUNCTUATION_ADD,
           replacement = expected,
-          positionStart = textTrimmed.length,
-          positionEnd = textTrimmed.length,
+          positionStart = insertPosition,
+          positionEnd = insertPosition,
           params = mapOf("punctuation" to expected),
         ),
       )
@@ -85,7 +88,7 @@ class PunctuationMismatchCheck : QaCheck {
   }
 
   private enum class Mark(
-    val ascii: String,
+    val form: String,
   ) {
     FULL_STOP("."),
     ELLIPSIS("…"),
@@ -163,12 +166,14 @@ class PunctuationMismatchCheck : QaCheck {
         GREEK to mapOf('?' to ';', ';' to GREEK_ANO_TELEIA),
       )
 
-    private fun withoutTrailingInvisibleChars(text: String): String {
-      return text.trimEnd { it.isWhitespace() || it.category == CharCategory.FORMAT }
-    }
+    private val MARK_TOKEN = Regex("[.…]+|.")
 
-    private fun withoutTrailingQuotes(text: String): String {
-      return text.trimEnd { it.isWhitespace() || it.category == CharCategory.FORMAT || it in CLOSING_QUOTES }
+    private fun isInvisible(char: Char): Boolean = char.isWhitespace() || char.category == CharCategory.FORMAT
+
+    private fun withoutTrailingInvisibleChars(text: String): String = text.trimEnd(::isInvisible)
+
+    private fun withoutTrailingQuotesOrInvisibleChars(text: String): String {
+      return text.trimEnd { isInvisible(it) || it in CLOSING_QUOTES }
     }
 
     private fun trailingRun(
@@ -178,33 +183,20 @@ class PunctuationMismatchCheck : QaCheck {
       return text.takeLastWhile { markOf(it.toString(), language) != null }
     }
 
-    private fun splitIntoTokens(run: String): List<String> {
-      val tokens = mutableListOf<String>()
-      run.forEach { char ->
-        val last = tokens.lastOrNull()
-        if (last != null && isDotOrEllipsis(char) && isDotOrEllipsis(last.last())) {
-          tokens[tokens.lastIndex] = last + char
-          return@forEach
-        }
-        tokens.add(char.toString())
-      }
-      return tokens
-    }
-
-    private fun isDotOrEllipsis(char: Char): Boolean = char == '.' || char == ELLIPSIS_CHAR
+    private fun markTokens(run: String): List<String> = MARK_TOKEN.findAll(run).map { it.value }.toList()
 
     private fun markOf(
       token: String,
       language: String?,
     ): Mark? {
       if (ELLIPSIS_CHAR in token) return Mark.ELLIPSIS
-      if (token.length >= ELLIPSIS_DOTS) return Mark.THREE_DOTS
       if (token == "..") return Mark.FULL_STOP
-      val char = token.single()
+      if (token.length >= ELLIPSIS_DOTS && token.all { it == '.' }) return Mark.THREE_DOTS
+      val char = token.singleOrNull() ?: return null
       if (language == GREEK && char == ';') return Mark.QUESTION
       if (language == GREEK && char in GREEK_SEMICOLONS) return Mark.SEMICOLON
-      val ascii = (ASCII_PUNCTUATION_EQUIVALENTS[char] ?: char).toString()
-      return Mark.entries.find { it.ascii == ascii }
+      val normalized = (ASCII_PUNCTUATION_EQUIVALENTS[char] ?: char).toString()
+      return Mark.entries.find { it.form == normalized }
     }
 
     private fun matches(
@@ -232,7 +224,7 @@ class PunctuationMismatchCheck : QaCheck {
       language: String?,
     ): String {
       if (language in DOUBLE_ELLIPSIS_LANGUAGES && mark in DOT_MARKS) return DOUBLE_ELLIPSIS
-      val char = mark.ascii.singleOrNull() ?: return mark.ascii
+      val char = mark.form.singleOrNull() ?: return mark.form
       return (LOCALIZED_PUNCTUATION[language]?.get(char) ?: char).toString()
     }
 

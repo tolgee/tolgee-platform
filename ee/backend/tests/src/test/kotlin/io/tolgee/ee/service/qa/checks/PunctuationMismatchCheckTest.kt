@@ -241,6 +241,12 @@ class PunctuationMismatchCheckTest {
   @Test
   fun `accepts a Thai translation without a full stop`() {
     check.check(params("เสร็จแล้ว", "Done.", languageTag = "th")).assertNoIssues()
+    check.check(params("เสร็จแล้วหรือ", "Done?", languageTag = "th")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_ADD)
+    }
+    check.check(params("เสร็จแล้ว!", "Done.", languageTag = "th")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+    }
   }
 
   @Test
@@ -487,6 +493,36 @@ class PunctuationMismatchCheckTest {
       replacement("…")
       position(7, 9)
     }
+  }
+
+  @Test
+  fun `requires the marks in the same order`() {
+    check.check(params("Bonjour!?", "Hello?!")).assertSingleIssue {
+      message(QaIssueMessage.QA_PUNCTUATION_REPLACE)
+      param("punctuation", "!?")
+      replacement("?!")
+      position(7, 9)
+    }
+  }
+
+  @Test
+  fun `does not skip closing brackets`() {
+    check.check(params("Danke 😊", "Thanks :)", languageTag = "de")).assertNoIssues()
+  }
+
+  @Test
+  fun `accepts its own suggestion`() {
+    val languages =
+      listOf("en", "zh", "yue", "ja", "ar", "fa", "ckb", "ps", "ur", "hi", "bn", "ne", "hy", "am", "km", "my", "el")
+    val sources = listOf("Hello.", "Hello…", "Hello...", "Hello?!", "Hello,", "Hello:", "Hello;", "Hello!!")
+    languages.forEach { tag ->
+      sources.forEach { base ->
+        val suggestion = check.check(params("Text", base, languageTag = tag)).single().replacement
+        check.check(params("Text$suggestion", base, languageTag = tag)).assertNoIssues()
+      }
+    }
+    val suggestion = check.check(params("Hello", "こんにちは。。。", baseLanguageTag = "ja")).single().replacement
+    check.check(params("Hello$suggestion", "こんにちは。。。", baseLanguageTag = "ja")).assertNoIssues()
   }
 
   @Test
