@@ -1,6 +1,7 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.component.CurrentDateProvider
+import io.tolgee.constants.Message
 import io.tolgee.ee.component.gitIntegration.GitHubRepository
 import io.tolgee.ee.component.gitIntegration.GitPushTiming
 import io.tolgee.model.gitIntegration.GitBranchMapping
@@ -182,13 +183,18 @@ class GitPushSchedulingService(
     connection: GitRepositoryConnection,
     now: Date,
   ) {
-    if (connection.pushSchedule == GitPushSchedule.MANUAL) return
     connection.branches.forEach { mapping ->
       lockFresh(mapping)
       if (mapping.lastError == null) return@forEach
-      mapping.nextPushAt = now
+      if (connection.pushSchedule != GitPushSchedule.MANUAL) mapping.nextPushAt = now
+      if (connection.pushSchedule == GitPushSchedule.MANUAL) endLostAccess(mapping)
       branchMappingRepository.save(mapping)
     }
+  }
+
+  /** No push comes by itself on a manual rhythm, so nothing else would end the failure. */
+  private fun endLostAccess(mapping: GitBranchMapping) {
+    if (mapping.lastError == Message.GIT_PROVIDER_ACCESS_LOST) mapping.clearFailure()
   }
 
   fun findLocked(branchMappingId: Long): GitBranchMapping? {
