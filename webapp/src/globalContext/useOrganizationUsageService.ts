@@ -4,6 +4,20 @@ import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { isAtLeastMemberOrgRole } from 'tg.fixtures/organizationRole';
 
 type OrganizationModel = components['schemas']['OrganizationModel'];
+type ProjectModel = components['schemas']['ProjectModel'];
+
+export type LimitErrorOrganization = {
+  slug: string;
+  role?: ProjectModel['organizationRole'];
+};
+
+export const getLimitErrorOrganization = (
+  project: ProjectModel
+): LimitErrorOrganization | undefined =>
+  project.organizationOwner && {
+    slug: project.organizationOwner.slug,
+    role: project.organizationRole,
+  };
 
 type Props = {
   organization?: OrganizationModel;
@@ -22,6 +36,7 @@ export const useOrganizationUsageService = ({
   const [spendingLimitError, setSpendingLimitError] = useState<{
     count: number;
     code?: string;
+    organization?: LimitErrorOrganization;
   }>({ count: 0 });
 
   const usageEnabled =
@@ -52,8 +67,15 @@ export const useOrganizationUsageService = ({
     setPlanLimitErrors((v) => v + 1);
   };
 
-  const incrementSpendingLimitErrors = (code?: string) => {
-    setSpendingLimitError((error) => ({ count: error.count + 1, code }));
+  const incrementSpendingLimitErrors = (
+    code?: string,
+    organization?: LimitErrorOrganization
+  ) => {
+    setSpendingLimitError((error) => ({
+      count: error.count + 1,
+      code,
+      organization,
+    }));
   };
 
   /**
@@ -71,12 +93,18 @@ export const useOrganizationUsageService = ({
    * For MT credit error, we want to show the error only once.
    * We don't want to disturb the translators that much with the error.
    */
-  const increaseCreditSpendingLimitErrors = () => {
+  const increaseCreditSpendingLimitErrors = (
+    organization?: LimitErrorOrganization
+  ) => {
     setSpendingLimitError((error) => {
       if (error.count > 0) {
         return error;
       }
-      return { count: 1, code: 'credit_spending_limit_exceeded' };
+      return {
+        count: 1,
+        code: 'credit_spending_limit_exceeded',
+        organization,
+      };
     });
   };
 
@@ -99,6 +127,7 @@ export const useOrganizationUsageService = ({
       planLimitErrorCode,
       spendingLimitErrors: spendingLimitError.count,
       spendingLimitErrorCode: spendingLimitError.code,
+      spendingLimitErrorOrganization: spendingLimitError.organization,
     },
     actions: {
       refetchUsage,

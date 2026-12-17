@@ -10,11 +10,7 @@ import { T } from '@tolgee/react';
 import { useHistory } from 'react-router-dom';
 
 import { LINKS, PARAMS } from 'tg.constants/links';
-import {
-  useConfig,
-  useOrganizationUsage,
-  usePreferredOrganization,
-} from 'tg.globalContext/helpers';
+import { useConfig, useOrganizationUsage } from 'tg.globalContext/helpers';
 import { SpendingLimitExceededDescription } from 'tg.component/security/SignUp/SpendingLimitExceededDesciption';
 import { PlanLimitPopoverWrapper } from './generic/PlanLimitPopoverWrapper';
 import { getSpendingLimitPopoverVariant } from 'tg.ee.module/billing/limitPopover/spendingLimitPopoverVariant';
@@ -35,12 +31,12 @@ export const PlanLimitPopoverSpendingLimitExceeded: React.FC<
 > = ({ open, onClose }) => {
   const config = useConfig();
   const history = useHistory();
-  const { preferredOrganization } = usePreferredOrganization();
-  const { spendingLimitErrorCode } = useOrganizationUsage();
+  const { spendingLimitErrorCode, spendingLimitErrorOrganization } =
+    useOrganizationUsage();
 
   const variant = getSpendingLimitPopoverVariant({
     billingEnabled: config.billing.enabled,
-    organizationRole: preferredOrganization?.currentUserRole,
+    organizationRole: spendingLimitErrorOrganization?.role,
     errorCode: spendingLimitErrorCode,
   });
 
@@ -68,7 +64,7 @@ export const PlanLimitPopoverSpendingLimitExceeded: React.FC<
     onClose();
     history.push(
       LINKS.ORGANIZATION_BILLING.build({
-        [PARAMS.ORGANIZATION_SLUG]: preferredOrganization!.slug,
+        [PARAMS.ORGANIZATION_SLUG]: spendingLimitErrorOrganization!.slug,
       })
     );
   };
