@@ -304,7 +304,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   private fun processPendingTogether() {
     executeInNewTransaction {
-      expander.expandRevisionsWithinBudget(
+      expander.expandFreshRevisionsWithinBudget(
         notificationPendingRepository.findPendingRevisions(testData.project.id, 100),
         NotificationWorkBudget(System.nanoTime(), notificationsProperties.runBudgetInMs),
       )

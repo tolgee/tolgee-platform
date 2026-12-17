@@ -16,6 +16,8 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
@@ -101,7 +103,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     change("v2")
     val dropped = droppedCount("revision")
     val failingRevisionId = pendingRevisionIds().minOf { it!! }
-    doThrow(IllegalStateException("broken revision")).whenever(expander).expandRevisionsWithinBudget(any(), any())
+    doThrow(IllegalStateException("broken revision")).whenever(expander).expandFreshRevisionsWithinBudget(any(), any())
     doThrow(IllegalStateException("broken revision"))
       .whenever(expander)
       .expandRevisionWithinBudget(argThat { revisionId == failingRevisionId }, any())
@@ -116,11 +118,27 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `revisions finished before a group error are not expanded again one by one`() {
+    change("v1")
+    change("v2")
+    doAnswer {
+      it.callRealMethod()
+      throw IllegalStateException("error after the expansion")
+    }.whenever(expander).expandFreshRevisionsWithinBudget(any(), any())
+
+    executeInNewTransaction { runner.run(testData.project.id) }
+
+    verify(expander, never()).expandRevisionWithinBudget(any(), any())
+    pendingRevisionIds().assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `an SQL error fails the run's job once and keeps the pending revision`() {
     change("v1")
     doAnswer { jdbcTemplate.execute("select * from no_such_table") }
       .whenever(expander)
-      .expandRevisionsWithinBudget(any(), any())
+      .expandFreshRevisionsWithinBudget(any(), any())
     moveCurrentDate(Duration.ofSeconds(31))
 
     sweeper.sweep()

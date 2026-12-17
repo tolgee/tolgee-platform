@@ -61,50 +61,55 @@ class NotificationWorkRunner(
       val (started, fresh) = page.partition { it.cursorEntityClass != null }
       started.forEach { revision ->
         if (!budget.tryStartUnit()) return
-        if (!expandSafely(revision, budget)) return
+        expandOrDrop(revision, budget)
       }
       if (fresh.isEmpty()) continue
       if (!budget.tryStartUnit()) return
-      if (!expandTogetherSafely(fresh, budget)) return
+      expandTogetherOrOneByOne(fresh, budget)
     }
   }
 
-  /** A bad revision must not drop the others, so on an error they are expanded one by one. */
-  private fun expandTogetherSafely(
+  private fun expandTogetherOrOneByOne(
     revisions: List<PendingRevision>,
     budget: NotificationWorkBudget,
-  ): Boolean {
+  ) {
     try {
-      return expander.expandRevisionsWithinBudget(revisions, budget)
-    } catch (e: DataAccessException) {
-      throw e
-    } catch (e: PersistenceException) {
-      throw e
+      expander.expandFreshRevisionsWithinBudget(revisions, budget)
     } catch (e: Exception) {
+      if (isDatabaseError(e)) throw e
       logger.warn("Cannot expand ${revisions.size} pending revisions together, expanding them one by one", e)
-      return revisions.all { expandSafely(it, budget) }
+      currentState(revisions).forEach {
+        expandOrDrop(it, budget)
+        if (budget.isUsedUp()) return
+      }
     }
   }
 
-  private fun expandSafely(
+  /** Pages written before the error stay, so a revision resumes from its saved cursor or is already gone. */
+  private fun currentState(revisions: List<PendingRevision>): List<PendingRevision> {
+    val ids = revisions.map { it.revisionId }.toSet()
+    return notificationPendingRepository
+      .findPendingRevisions(revisions.first().projectId, notificationsProperties.pageSize)
+      .filter { it.revisionId in ids }
+  }
+
+  private fun expandOrDrop(
     revision: PendingRevision,
     budget: NotificationWorkBudget,
-  ): Boolean {
-    // A failed SQL statement aborts the Postgres transaction, so the run cannot go on after it.
+  ) {
     try {
-      return expander.expandRevisionWithinBudget(revision, budget)
-    } catch (e: DataAccessException) {
-      throw e
-    } catch (e: PersistenceException) {
-      throw e
+      expander.expandRevisionWithinBudget(revision, budget)
     } catch (e: Exception) {
+      if (isDatabaseError(e)) throw e
       logger.error("Cannot process pending revision ${revision.revisionId}, dropping it", e)
       Sentry.captureException(e)
       metrics.workNotificationDroppedCounter("revision").increment()
       notificationPendingRepository.deletePendingRevision(revision.revisionId)
-      return true
     }
   }
+
+  /** A failed SQL statement aborts the Postgres transaction, so the run cannot go on after it. */
+  private fun isDatabaseError(e: Exception) = e is DataAccessException || e is PersistenceException
 
   private fun budgetLimitMs(): Long {
     if (batchProperties.concurrency == 1) return notificationsProperties.runBudgetSingleSlotInMs

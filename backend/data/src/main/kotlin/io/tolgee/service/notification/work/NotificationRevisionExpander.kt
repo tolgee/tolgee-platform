@@ -18,24 +18,24 @@ class NotificationRevisionExpander(
   fun expandRevisionWithinBudget(
     revision: PendingRevision,
     budget: NotificationWorkBudget,
-  ): Boolean {
+  ) {
     val after =
       ExpansionCursor(
         revision.revisionId,
         revision.cursorEntityClass ?: ExpansionCursor.START.entityClass,
         revision.cursorEntityId ?: ExpansionCursor.START.entityId,
       )
-    return expandWithinBudget(revision.projectId, listOf(revision.revisionId), after, budget)
+    expandWithinBudget(revision.projectId, listOf(revision.revisionId), after, budget)
   }
 
-  /** Revisions without a cursor, expanded together: one query per page instead of one per revision. */
-  fun expandRevisionsWithinBudget(
+  fun expandFreshRevisionsWithinBudget(
     revisions: List<PendingRevision>,
     budget: NotificationWorkBudget,
-  ): Boolean {
-    if (revisions.isEmpty()) return true
+  ) {
+    if (revisions.isEmpty()) return
+    require(revisions.all { it.cursorEntityClass == null }) { "A revision with a cursor must resume from it" }
     val revisionIds = revisions.map { it.revisionId }.sorted()
-    return expandWithinBudget(revisions.first().projectId, revisionIds, ExpansionCursor.START, budget)
+    expandWithinBudget(revisions.first().projectId, revisionIds, ExpansionCursor.START, budget)
   }
 
   private fun expandWithinBudget(
@@ -43,7 +43,7 @@ class NotificationRevisionExpander(
     revisionIds: List<Long>,
     start: ExpansionCursor,
     budget: NotificationWorkBudget,
-  ): Boolean {
+  ) {
     var after = start
     while (true) {
       val pageSize = notificationsProperties.pageSize
@@ -57,7 +57,7 @@ class NotificationRevisionExpander(
         )
       if (page.rowCount < pageSize) {
         notificationPendingRepository.deletePendingRevisions(revisionIds.filter { it >= after.revisionId })
-        return true
+        return
       }
       val lastRevisionId = page.lastRevisionId!!
       notificationPendingRepository.deletePendingRevisions(
@@ -65,7 +65,7 @@ class NotificationRevisionExpander(
       )
       after = ExpansionCursor(lastRevisionId, page.lastEntityClass!!, page.lastEntityId!!)
       notificationPendingRepository.updateCursor(lastRevisionId, after.entityClass, after.entityId)
-      if (budget.isUsedUp()) return false
+      if (budget.isUsedUp()) return
     }
   }
 }
