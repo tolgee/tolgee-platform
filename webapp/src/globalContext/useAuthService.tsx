@@ -276,22 +276,21 @@ export const useAuthService = (
     return true;
   }
 
-  async function revokeSessions(adminTokenToRevoke?: string) {
+  async function revokeCurrentSession(alsoRevokeToken?: string) {
     const revokes: Promise<unknown>[] = [];
     if (tokenService.getToken()) {
       revokes.push(revokeCurrentSessionLoadable.mutateAsync({}));
     }
-    if (adminTokenToRevoke) {
+    if (alsoRevokeToken) {
       // the HTTP services always send the current (impersonation) token, so the admin's goes by hand
       revokes.push(
         fetch(`${import.meta.env.VITE_APP_API_URL}/v2/user/sessions/current`, {
           method: 'DELETE',
-          headers: { Authorization: `Bearer ${adminTokenToRevoke}` },
+          headers: { Authorization: `Bearer ${alsoRevokeToken}` },
         })
       );
     }
-    // Revoking needs the tokens, so it has to happen before they are dropped - but a hung
-    // request must never leave the user looking signed in. Local sign-out wins the race.
+    // a hung revoke must never block dropping or swapping the local token: the timeout wins the race
     await Promise.race([
       Promise.allSettled(revokes),
       new Promise((resolve) => setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS)),
@@ -460,7 +459,7 @@ export const useAuthService = (
       }
     },
     async logout() {
-      await revokeSessions(adminToken);
+      await revokeCurrentSession(adminToken);
       setPasskeyPromptEvent(undefined);
       setAdminToken(undefined);
       return setJwtToken(undefined);
@@ -505,7 +504,7 @@ export const useAuthService = (
       if (adminToken === undefined) {
         return;
       }
-      await revokeSessions();
+      await revokeCurrentSession();
       setAdminToken(undefined);
       setJwtToken(adminToken);
     },

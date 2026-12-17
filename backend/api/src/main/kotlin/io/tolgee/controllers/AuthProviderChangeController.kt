@@ -82,7 +82,7 @@ class AuthProviderChangeController(
     userAccountService.invalidateTokens(
       user,
       AllTokensInvalidatedTrigger.AUTH_PROVIDER_CHANGE,
-      keepCallersDevice = true,
+      callerRefreshesTokenAfter = true,
     )
     return JwtAuthenticationResponse(jwtService.emitTokenRefreshForCurrentUser(isSuper = true))
   }

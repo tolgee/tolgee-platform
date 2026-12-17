@@ -140,7 +140,8 @@ class UserSessionService(
   }
 
   /**
-   * Leaves impersonation sessions alive: the owner never sees them, so cannot ask to end them.
+   * Leaves impersonations of this user alive (the owner never sees them, so cannot ask to end them),
+   * but ends the impersonations this user started.
    */
   @Transactional
   fun revokeAllOthers(

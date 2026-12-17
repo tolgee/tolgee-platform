@@ -245,6 +245,22 @@ class SessionRevocationTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `signing out other sessions ends the impersonations the user started`() {
+    val supporterToken = jwtService.emitToken(testData.supporter.id, type = UserSessionType.LOGIN_NATIVE)
+    val impersonationToken = impersonateAsSupporter()
+    warmUp(impersonationToken)
+
+    userSessionService.revokeAllOthers(
+      userAccountId = testData.supporter.id,
+      currentDeviceId = sessionOf(supporterToken).deviceId,
+      revokedById = testData.supporter.id,
+    )
+
+    performWithToken(impersonationToken).andIsUnauthorized
+    performWithToken(supporterToken).andIsOk
+  }
+
+  @Test
   fun `a read-only impersonation can sign itself out`() {
     val token = impersonateAsSupporter()
 

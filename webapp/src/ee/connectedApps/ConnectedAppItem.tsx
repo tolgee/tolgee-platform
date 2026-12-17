@@ -51,15 +51,15 @@ export function ConnectedAppItem({ app }: Props) {
     invalidatePrefix: '/v2/user/connected-apps',
     options: {
       onSuccess: () => {
-        message.success(<T keyName="connected-app-revoked-message" />);
+        message.success(<T keyName="connected_apps_disconnected_message" />);
       },
     },
   });
 
   const onRevoke = () => {
     confirmation({
-      confirmButtonText: <T keyName="connected-app-revoke-button" />,
-      message: <T keyName="connected-app-revoke-confirmation-message" />,
+      confirmButtonText: <T keyName="connected_apps_disconnect_button" />,
+      message: <T keyName="connected_apps_disconnect_confirmation_message" />,
       onConfirm: () => revokeMutation.mutate({ path: { id: app.id } }),
     });
   };
@@ -119,7 +119,7 @@ export function ConnectedAppItem({ app }: Props) {
           disabled={revokeMutation.isLoading}
           onClick={onRevoke}
         >
-          <T keyName="connected-app-revoke-button" />
+          <T keyName="connected_apps_disconnect_button" />
         </StyledRowRevokeButton>
       </StyledRowAction>
     </StyledRoot>

@@ -170,9 +170,7 @@ class JwtService(
     }
 
     val superExpiration = Date(now.time + authenticationProperties.jwtSuperExpiration).takeIf { isSuper }
-    if (superExpiration != null) {
-      builder.claim(SUPER_JWT_TOKEN_EXPIRATION_CLAIM, superExpiration)
-    }
+    superExpiration?.let { builder.claim(SUPER_JWT_TOKEN_EXPIRATION_CLAIM, it) }
 
     return BuiltToken(builder.compact(), deviceId, expiration, superExpiration)
   }

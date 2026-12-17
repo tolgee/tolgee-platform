@@ -6834,4 +6834,9 @@
             <column name="super_expires_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-13">
+        <createIndex indexName="user_session_acting_user_account_id" tableName="user_session">
+            <column name="acting_user_account_id"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

@@ -28,11 +28,11 @@ export const ConnectedAppsSection = () => {
   return (
     <Box mt={4} data-cy="account-security-connected-apps">
       <Typography variant="h6">
-        <T keyName="connected-apps-title" />
+        <T keyName="connected_apps_title" />
       </Typography>
 
       <Box sx={{ mt: 1, mb: 2 }}>
-        <T keyName="connected-apps-description" />
+        <T keyName="connected_apps_description" />
       </Box>
 
       <StyledListContainer>

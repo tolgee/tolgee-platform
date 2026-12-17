@@ -27,6 +27,7 @@ import java.util.Date
   ],
   indexes = [
     Index(name = "user_session_user_account_id", columnList = "user_account_id"),
+    Index(name = "user_session_acting_user_account_id", columnList = "acting_user_account_id"),
     Index(name = "user_session_expires_at", columnList = "expires_at"),
   ],
 )

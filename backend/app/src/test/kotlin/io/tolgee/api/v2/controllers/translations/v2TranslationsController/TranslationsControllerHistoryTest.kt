@@ -40,7 +40,6 @@ class TranslationsControllerHistoryTest : ProjectAuthControllerTest("/v2/project
         setAvatar("e2eTestResources/avatars/png_avatar.png")
         addProject {
           name = "Project"
-          userAccount = this@buildUser.self
           testProject = this
         }.build {
           addPermission {
