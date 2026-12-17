@@ -1,3 +1,10 @@
+# [3.263.0](https://github.com/tolgee/tolgee-platform/compare/v3.262.0...v3.263.0) (2026-12-17)
+
+
+### Features
+
+* show the full source text while editing a translation ([#4214](https://github.com/tolgee/tolgee-platform/issues/4214)) ([74fcd60](https://github.com/tolgee/tolgee-platform/commit/74fcd603321ba934d6ffc58d370e45504a152685))
+
 # [3.262.0](https://github.com/tolgee/tolgee-platform/compare/v3.261.0...v3.262.0) (2026-12-17)
 
 
