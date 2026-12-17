@@ -65,11 +65,7 @@ class NotificationBusyTargets(
     val type =
       objectMapper.typeFactory.constructCollectionType(List::class.java, BatchTranslationTargetItem::class.java)
     val items: List<BatchTranslationTargetItem> = objectMapper.convertValue(target, type)
-    return BusyJob.KeyLanguagePairs(
-      jobId,
-      items.map { it.keyId }.toHashSet(),
-      items.map { it.keyId to it.languageId }.toHashSet(),
-    )
+    return BusyJob.KeyLanguagePairs(jobId, items.map { it.keyId to it.languageId }.toHashSet())
   }
 
   private fun toLongSet(target: List<Any>): Set<Long> = target.mapTo(HashSet()) { (it as Number).toLong() }
@@ -178,22 +174,18 @@ sealed class BusyJob(
       keyId: Long,
       languageId: Long,
       translationId: Long?,
-    ) = keyId in keyIds && (languageId == KEY_LEVEL_LANGUAGE_ID || languageId in languageIds)
+    ) = keyId in keyIds && languageId in languageIds
   }
 
   class KeyLanguagePairs(
     jobId: Long,
-    private val keyIds: Set<Long>,
     private val keyLanguages: Set<Pair<Long, Long>>,
   ) : BusyJob(jobId) {
     override fun blocks(
       keyId: Long,
       languageId: Long,
       translationId: Long?,
-    ): Boolean {
-      if (languageId == KEY_LEVEL_LANGUAGE_ID) return keyId in keyIds
-      return keyId to languageId in keyLanguages
-    }
+    ) = keyId to languageId in keyLanguages
   }
 
   class Translations(

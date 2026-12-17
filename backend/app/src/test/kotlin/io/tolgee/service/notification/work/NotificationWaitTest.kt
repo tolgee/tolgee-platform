@@ -197,6 +197,22 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  fun `a job whose target cannot be read holds nothing, and the other jobs still hold their items`() {
+    val unreadable = testData.addJob(BatchJobType.CLEAR_TRANSLATIONS)
+    val clear = testData.addJob(BatchJobType.CLEAR_TRANSLATIONS)
+    save()
+    setTarget(unreadable, """[{"keyId": ${testData.cartTotal.self.id}}]""")
+    setTarget(clear, "[${testData.cartPay.self.id}]")
+    addTranslationItem(testData.cartTotalDe)
+    val heldId = addTranslationItem(testData.cartPayDe)
+
+    run()
+
+    items().map { it.id }.assert.containsExactly(heldId)
+    item(heldId)!!.waitingForJobId.assert.isEqualTo(clear.id)
+  }
+
+  @Test
   fun `run skips unfinished-job items and future rechecks`() {
     val clear = testData.addJob(BatchJobType.CLEAR_TRANSLATIONS)
     save()
