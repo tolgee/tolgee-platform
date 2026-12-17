@@ -57,14 +57,14 @@ class GitPushScheduler(
       schedulingService.findDueIds(freeSlots()).forEach { id -> executor.execute { pushDue(id) } }
     }
     reporting("Could not look for due checks of Git pull requests") {
-      // A check is due for every open pull request, again and again. Left half of the room, a
-      // backlog of checks never keeps a due push out of the queue.
-      schedulingService.findDueCheckIds(freeSlots() / 2).forEach { id -> executor.execute { checkDue(id) } }
+      schedulingService.findDueCheckIds(slotsLeavingRoomForPushes()).forEach { id -> executor.execute { checkDue(id) } }
     }
   }
 
   /** What is due beyond this waits for the next pass: a full queue rejects the task. */
   private fun freeSlots() = executor.threadPoolExecutor.queue.remainingCapacity()
+
+  private fun slotsLeavingRoomForPushes() = freeSlots() / 2
 
   fun checkDue(branchMappingId: Long) {
     reporting("Check of the pull request of branch mapping $branchMappingId failed") {

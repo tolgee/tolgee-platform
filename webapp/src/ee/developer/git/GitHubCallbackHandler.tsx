@@ -13,7 +13,7 @@ import {
   GIT_CONNECT_INTENT_RECONNECT,
   GIT_CONNECT_INTENT_SIGN_IN,
   GIT_CONNECT_PROJECT_KEY,
-} from './gitConnect';
+} from 'tg.ee.module/developer/git/gitConnect';
 
 export const GIT_CONNECT_OPEN_PARAM = 'connect';
 

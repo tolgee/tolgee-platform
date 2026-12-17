@@ -8,7 +8,6 @@ import { useApiMutation } from 'tg.service/http/useQueryApi';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 
-/** Asks first, then disconnects the repository. */
 export const useDisconnect = (
   connection: ConnectionModel | undefined,
   onDone?: () => void
@@ -53,7 +52,6 @@ export const useDisconnect = (
 
 type BranchModel = components['schemas']['GitBranchMappingModel'];
 
-/** Asks first, then stops pushing the Tolgee branch of a row. */
 export const useDisconnectBranch = (
   connection: ConnectionModel,
   branch: BranchModel

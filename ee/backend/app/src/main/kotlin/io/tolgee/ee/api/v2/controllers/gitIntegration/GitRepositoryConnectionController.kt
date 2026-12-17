@@ -206,7 +206,7 @@ class GitRepositoryConnectionController(
   @Operation(
     summary = "Preview a push to a Git branch",
     description =
-      "Returns the files a push would change right now and the strings it would hold back. " +
+      "Returns the files a push would change right now, compared with the open pull request when there is one. " +
         "Nothing is pushed or stored.",
   )
   @RequiresProjectPermissions([Scope.GIT_PUSH])
