@@ -4,7 +4,7 @@ import {
   hexToRgb,
   RGB,
   rgbToHex,
-} from 'tg.globalContext/colorUtils';
+} from '@tginternal/library/theme/colorUtils';
 
 const DARK_MODE_OPACITY = 0.85;
 const CONTRAST = 150;

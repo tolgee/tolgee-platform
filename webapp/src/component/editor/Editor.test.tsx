@@ -4,7 +4,7 @@ import { ThemeProvider } from '@mui/material';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTheme } from '../../ThemeProvider';
+import { getTheme } from '@tginternal/library/theme/getTheme';
 import { Editor } from './Editor';
 
 vi.mock('tg.component/InvisibleCharacter', () => ({

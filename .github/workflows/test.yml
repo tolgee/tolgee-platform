@@ -300,6 +300,10 @@ jobs:
         with:
           java: "false"
 
+      - name: Build Storybook addon
+        run: npm ci && npm run build
+        working-directory: ./storybook-tolgee-addon
+
       - name: Install library dependencies
         run: npm ci
         working-directory: ./library
