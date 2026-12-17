@@ -11,8 +11,8 @@ declare namespace DataCy {
         "accept-invitation-email-mismatch": true;
         "accept-invitation-info-text": true;
         "account-security-change-password": true;
-        "account-security-current-password-input": true;
         "account-security-connected-apps": true;
+        "account-security-current-password-input": true;
         "account-security-initial-password-set": true;
         "account-security-new-password-input": true;
         "account-security-provider-connect": true;
