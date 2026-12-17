@@ -1,9 +1,9 @@
 import { Chip, styled } from '@mui/material';
+import { MONOSPACE } from 'tg.constants/monospace';
 
 const StyledChip = styled(Chip)`
   border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas,
-    Liberation Mono, monospace;
+  font-family: ${MONOSPACE};
 `;
 
 type Props = {

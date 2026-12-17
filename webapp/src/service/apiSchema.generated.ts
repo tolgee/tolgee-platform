@@ -777,7 +777,7 @@ export interface paths {
     delete: operations["disconnectGitBranch"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/preview": {
-    /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+    /** Returns the files a push would change right now, compared with the open pull request when there is one. Nothing is pushed or stored. */
     get: operations["previewGitPush"];
   };
   "/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push": {
@@ -22713,7 +22713,7 @@ export interface operations {
       };
     };
   };
-  /** Returns the files a push would change right now and the strings it would hold back. Nothing is pushed or stored. */
+  /** Returns the files a push would change right now, compared with the open pull request when there is one. Nothing is pushed or stored. */
   previewGitPush: {
     parameters: {
       path: {

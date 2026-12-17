@@ -17,9 +17,9 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
 import { isChecked } from 'tg.ee.module/developer/git/gitBranchState';
 
-import { GitConnectDialog } from './GitConnectDialog';
-import { GIT_CONNECT_OPEN_PARAM } from './GitHubCallbackHandler';
-import { GitRepositoryCard } from './GitRepositoryCard';
+import { GitConnectDialog } from 'tg.ee.module/developer/git/GitConnectDialog';
+import { GIT_CONNECT_OPEN_PARAM } from 'tg.ee.module/developer/git/GitHubCallbackHandler';
+import { GitRepositoryCard } from 'tg.ee.module/developer/git/GitRepositoryCard';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 

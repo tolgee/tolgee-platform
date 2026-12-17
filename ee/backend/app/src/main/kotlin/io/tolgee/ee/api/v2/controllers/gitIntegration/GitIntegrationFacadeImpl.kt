@@ -60,7 +60,6 @@ class GitIntegrationFacadeImpl(
     provider: GitProvider?,
   ): List<GitRepositoryToConnect> {
     val onGitHub =
-      // GitHub may not be set up on the server, which is no reason to hide what GitLab offers.
       runCatching { gitHubConnectService.availableRepositories(projectId) }
         .getOrDefault(emptyList())
         .filter { it.fullName.equals(fullName, ignoreCase = true) }

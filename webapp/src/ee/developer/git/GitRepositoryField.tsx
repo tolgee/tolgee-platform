@@ -36,7 +36,6 @@ type Props = {
   autoOpen?: boolean;
 };
 
-/** The repositories of all accounts in one list, grouped by the account. Typing searches the full name. */
 export const GitRepositoryField = ({
   provider,
   repositories,

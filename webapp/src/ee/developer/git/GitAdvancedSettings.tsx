@@ -37,7 +37,7 @@ const StyledLabelledField = styled('div')`
   }
 
   & label {
-    margin-bottom: 4px;
+    margin-bottom: ${({ theme }) => theme.spacing(0.5)};
   }
 `;
 

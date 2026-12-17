@@ -133,10 +133,6 @@ class GitPushService(
     tip: String,
   ) = "$tip@${job.lastChangeAt?.time}"
 
-  /**
-   * [replacesEdits] is null for a branch with no synced commit. Nothing waits in Tolgee for such
-   * a branch, so whatever a push would write was changed in Git.
-   */
   private fun storeLook(
     job: PushJob,
     plan: GitPushPlan,
@@ -146,17 +142,29 @@ class GitPushService(
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
       val wasPaused = mapping.changedInGit
-      val isPaused = plan.files.isNotEmpty() && (replacesEdits ?: (wasPaused || mapping.pendingSince == null))
+      val isPaused = isPausedByGitEdits(mapping, plan, replacesEdits)
       if (isPaused && !wasPaused) alert = GitAlert(mapping, NotificationType.GIT_UPDATES_PAUSED)
       mapping.changedInGit = false
       mapping.clearFailure()
       if (plan.files.isEmpty()) mapping.syncedCommitSha = plan.targetTip
       if (isPaused) holdForGitEdits(mapping)
-      val waits = plan.files.isNotEmpty() || (wasPaused && mapping.pendingSince != null)
-      if (!isPaused && waits) schedulingService.planWaiting(mapping)
+      val hasChangesToPush = plan.files.isNotEmpty() || (wasPaused && mapping.pendingSince != null)
+      if (!isPaused && hasChangesToPush) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
     }
     alert?.let { alertService.alert(it) }
+  }
+
+  private fun isPausedByGitEdits(
+    mapping: GitBranchMapping,
+    plan: GitPushPlan,
+    replacesEdits: Boolean?,
+  ): Boolean {
+    if (plan.files.isEmpty()) return false
+    val hasSyncedCommit = replacesEdits != null
+    if (hasSyncedCommit) return replacesEdits
+    val nothingWaitsInTolgee = mapping.pendingSince == null
+    return mapping.changedInGit || nothingWaitsInTolgee
   }
 
   private fun storeLookFailure(
@@ -237,7 +245,6 @@ class GitPushService(
           GitPushMethod.PULL_REQUEST, GitPushMethod.PULL_REQUEST_AUTO_MERGE -> planPullRequest(mapping, waited)
           GitPushMethod.COMMIT -> schedulingService.planFirstCommit(mapping)
         }
-        // An open pull request that may be merged by Tolgee from now on is looked at right away.
         if (method == GitPushMethod.PULL_REQUEST_AUTO_MERGE && mapping.pullRequestState?.isOpen == true) {
           mapping.nextCheckAt = currentDateProvider.date
         }
@@ -852,7 +859,6 @@ class GitPushService(
 
     fun lockName(branchMappingId: Long): String = "git_push_$branchMappingId"
 
-    /** The first connection of a repository keeps the name without a number. */
     fun pushBranchName(
       projectId: Long,
       gitBranch: String,

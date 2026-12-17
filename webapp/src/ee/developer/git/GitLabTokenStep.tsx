@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Link,
   styled,
 } from '@mui/material';
@@ -20,7 +18,7 @@ import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
 
-import { StyledHelp } from 'tg.ee.module/developer/git/GitConnectHelp';
+import { StyledHelp } from 'tg.ee.module/developer/git/StyledHelp';
 import { StyledProvider } from 'tg.ee.module/developer/git/GitProviderStep';
 
 const TOKEN_DOCS = 'https://docs.gitlab.com/security/tokens/';
@@ -49,7 +47,7 @@ const StyledName = styled('span')`
   flex: 1;
 `;
 
-type Props = {
+export type GitLabTokenStepProps = {
   /** The kept token to replace. Without it a token is added. */
   changedTokenId?: number;
   /** A token is added from the Connect form, for a repository no kept token reaches. */
@@ -67,7 +65,7 @@ export const GitLabTokenStep = ({
   onBack,
   onClose,
   onDone,
-}: Props) => {
+}: GitLabTokenStepProps) => {
   const { t } = useTranslate();
   const project = useProject();
   const messaging = useMessage();
@@ -274,28 +272,5 @@ export const GitLabTokenStep = ({
         </LoadingButton>
       </DialogActions>
     </>
-  );
-};
-
-/**
- * The token step over what it was opened from: to add a token for a repository no kept one
- * reaches, or to replace a kept one. Cancel closes only this dialog.
- */
-export const GitLabTokenDialog = (props: Props) => {
-  const { t } = useTranslate();
-  return (
-    <Dialog
-      open
-      onClose={props.onClose}
-      maxWidth="md"
-      data-cy="git-gitlab-token-dialog"
-    >
-      <DialogTitle>
-        {props.changedTokenId !== undefined
-          ? t('git_gitlab_change_token_title')
-          : t('git_gitlab_add_token_title')}
-      </DialogTitle>
-      <GitLabTokenStep {...props} />
-    </Dialog>
   );
 };

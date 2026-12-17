@@ -1,69 +1,25 @@
-import { ReactNode, useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  DialogActions,
-  DialogContent,
-  Link,
-  MenuItem,
-  styled,
-  Typography,
-} from '@mui/material';
+import { useState } from 'react';
+import { Button, DialogActions, DialogContent, styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
-import { Formik, useFormikContext } from 'formik';
+import { Formik } from 'formik';
 
-import { Select } from 'tg.component/common/form/fields/Select';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
-import { LabelHint } from 'tg.component/common/LabelHint';
-import { StyledInputLabel } from 'tg.component/common/TextField';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
-import { StateType } from 'tg.constants/translationStates';
-import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
-import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
+import { useApiMutation } from 'tg.service/http/useQueryApi';
 
-import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
-import {
-  GitProviderType,
-  GitRepositoryTarget,
-  useGoToGitHub,
-} from 'tg.ee.module/developer/git/gitConnect';
-import {
-  GitHubLink,
-  StyledHelp,
-} from 'tg.ee.module/developer/git/GitConnectHelp';
+import { GitProviderType } from 'tg.ee.module/developer/git/gitConnect';
+import { GitConnectFields } from 'tg.ee.module/developer/git/GitConnectFields';
+import { GitConnectValues } from 'tg.ee.module/developer/git/gitConnectValues';
 import { useDisconnect } from 'tg.ee.module/developer/git/gitDisconnect';
 import {
   findGitFormat,
   GIT_FORMATS,
 } from 'tg.ee.module/developer/git/gitFormats';
-import {
-  GIT_SCHEDULES,
-  GitPushSchedule,
-  GitScheduleHint,
-  GitScheduleLabel,
-} from 'tg.ee.module/developer/git/gitSchedule';
-import {
-  GitFilesStatus,
-  GitTranslationFiles,
-} from 'tg.ee.module/developer/git/GitTranslationFiles';
-import {
-  confirmPushMethod,
-  GitPushMethod,
-  GitPushMethodField,
-} from 'tg.ee.module/developer/git/GitPushMethodField';
-import {
-  GitRepositoryField,
-  RepositoryOption,
-} from 'tg.ee.module/developer/git/GitRepositoryField';
-import {
-  GitBranchArrow,
-  GitTolgeeBranchChip,
-} from 'tg.ee.module/developer/git/GitTolgeeBranch';
-import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
+import { confirmPushMethod } from 'tg.ee.module/developer/git/GitPushMethodField';
+import { GitFilesStatus } from 'tg.ee.module/developer/git/GitTranslationFiles';
 
 type RepositoryModel = components['schemas']['GitAvailableRepositoryModel'];
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -74,35 +30,13 @@ type SettingsRequest =
 const LIST_URL = '/v2/projects/{projectId}/git-repositories';
 const DEFAULT_FORMAT = 'generic_structured_json';
 
-type Values = {
-  /** Empty until a repository is chosen. Nothing is preselected. */
-  repositoryId: number | '';
-  accessTokenId?: number;
-  gitBranch: string;
-  pushMethod: GitPushMethod;
-  path: string;
-  format: string;
-  pushSchedule: GitPushSchedule;
-  commitMessage: string;
-  languages: string[];
-  states: StateType[];
-  tagsIn: string[];
-  tagsNotIn: string[];
-  pushKeys: ConnectionModel['pushKeys'];
-};
-
 const StyledContent = styled(DialogContent)`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: ${({ theme }) => theme.spacing(2.5, 3)};
-  margin-top: 8px;
+  margin-top: ${({ theme }) => theme.spacing(1)};
   width: 85vw;
   max-width: 700px;
-`;
-
-const StyledWide = styled('div')`
-  grid-column: 1 / span 2;
-  display: grid;
 `;
 
 type Props = {
@@ -164,7 +98,7 @@ export const GitConnectForm = ({
     invalidatePrefix: LIST_URL,
   });
 
-  const initialValues: Values = {
+  const initialValues: GitConnectValues = {
     repositoryId: connection?.repositoryId ?? '',
     accessTokenId: connection?.accessToken?.id,
     gitBranch: defaultRow?.gitBranch ?? '',
@@ -186,7 +120,7 @@ export const GitConnectForm = ({
     pushKeys: connection?.pushKeys ?? 'ALL',
   };
 
-  function settingsOf(values: Values): SettingsRequest {
+  function settingsOf(values: GitConnectValues): SettingsRequest {
     const format = GIT_FORMATS.find((f) => f.id === values.format)!;
     // A format or a delimiter the list does not offer, set through the API, stays as it is stored.
     const keepsStoredFormat =
@@ -212,7 +146,10 @@ export const GitConnectForm = ({
   }
 
   /** The push method belongs to the default branch of the repository, not to its settings. */
-  async function saveMethod(connection: ConnectionModel, values: Values) {
+  async function saveMethod(
+    connection: ConnectionModel,
+    values: GitConnectValues
+  ) {
     if (!defaultRow || values.pushMethod === defaultRow.pushMethod) return;
     await branchMutation.mutateAsync({
       path: {
@@ -229,7 +166,10 @@ export const GitConnectForm = ({
     });
   }
 
-  async function saveEdited(connection: ConnectionModel, values: Values) {
+  async function saveEdited(
+    connection: ConnectionModel,
+    values: GitConnectValues
+  ) {
     const saveSettings = () =>
       updateMutation.mutateAsync({
         path: { projectId: project.id, connectionId: connection.id },
@@ -250,7 +190,7 @@ export const GitConnectForm = ({
     await saveMethod(connection, values);
   }
 
-  function save(values: Values, onSettled: () => void) {
+  function save(values: GitConnectValues, onSettled: () => void) {
     if (connection) {
       saveEdited(connection, values)
         .then(() => {
@@ -287,7 +227,7 @@ export const GitConnectForm = ({
   }
 
   return (
-    <Formik<Values>
+    <Formik<GitConnectValues>
       initialValues={initialValues}
       validationSchema={Validation.GIT_CONNECT_FORM}
       validateOnBlur={false}
@@ -305,7 +245,7 @@ export const GitConnectForm = ({
       {({ handleSubmit, values }) => (
         <>
           <StyledContent>
-            <Fields
+            <GitConnectFields
               provider={provider}
               repositories={repositories}
               languages={languages}
@@ -359,378 +299,5 @@ export const GitConnectForm = ({
         </>
       )}
     </Formik>
-  );
-};
-
-type FieldsProps = {
-  provider: GitProviderType;
-  repositories: RepositoryModel[];
-  languages: LanguageModel[];
-  connection?: ConnectionModel;
-  waiting: boolean;
-  tokensAdded: number;
-  onAddToken: () => void;
-  onChangeToken: () => void;
-  noFiles: boolean;
-  onFilesStatusChange: (status: GitFilesStatus) => void;
-};
-
-const Fields = ({
-  provider,
-  repositories,
-  languages,
-  connection,
-  waiting,
-  tokensAdded,
-  onAddToken,
-  onChangeToken,
-  noFiles,
-  onFilesStatusChange,
-}: FieldsProps) => {
-  const project = useProject();
-  const gitHub = useGoToGitHub();
-  const { values, setFieldValue } = useFormikContext<Values>();
-
-  const repository: GitRepositoryTarget | undefined =
-    values.repositoryId === ''
-      ? undefined
-      : {
-          provider,
-          repositoryId: values.repositoryId,
-          accessTokenId: values.accessTokenId,
-        };
-
-  const branchesLoadable = useApiQuery({
-    url: '/v2/projects/{projectId}/git-integration/available-repositories/{repositoryId}/branches',
-    method: 'get',
-    path: { projectId: project.id, repositoryId: Number(values.repositoryId) },
-    query: { provider, accessTokenId: values.accessTokenId },
-    options: { enabled: values.repositoryId !== '' },
-    // The default branch is already offered, so a failed list must not take over the page.
-    fetchOptions: { disableAutoErrorHandle: true },
-  });
-
-  const branchNames = branchesLoadable.data?.map((branch) => branch.name) ?? [];
-  // The default branch is offered before the list arrives, so the form is usable right away.
-  const branchOptions = branchNames.includes(values.gitBranch)
-    ? branchNames
-    : [values.gitBranch, ...branchNames];
-
-  const repositoryOptions: RepositoryOption[] = connection
-    ? [
-        {
-          id: connection.repositoryId,
-          fullName: connection.repositoryFullName,
-          accessTokenId: connection.accessToken?.id,
-        },
-      ]
-    : repositories;
-
-  // Without files there are no keys to update, and nothing would ever be pushed.
-  useEffect(() => {
-    if (noFiles && values.pushKeys === 'EXISTING') {
-      setFieldValue('pushKeys', 'ALL');
-    }
-  }, [noFiles]);
-
-  function handleRepositoryChange(chosen: RepositoryOption) {
-    const model = repositories.find(
-      (r) => r.id === chosen.id && r.accessTokenId === chosen.accessTokenId
-    );
-    setFieldValue('repositoryId', chosen.id);
-    setFieldValue('accessTokenId', chosen.accessTokenId);
-    setFieldValue('gitBranch', model?.defaultBranch ?? '');
-  }
-
-  return (
-    <>
-      <StyledWide>
-        <GitRepositoryField
-          key={tokensAdded}
-          provider={provider}
-          repositories={repositoryOptions}
-          value={
-            repository && {
-              id: repository.repositoryId,
-              fullName: '',
-              accessTokenId: repository.accessTokenId,
-            }
-          }
-          onChange={handleRepositoryChange}
-          disabled={Boolean(connection)}
-          autoOpen={tokensAdded > 0}
-        />
-        {!connection && provider === 'GITLAB' && (
-          <StyledHelp sx={{ mt: 0.5 }}>
-            <T
-              keyName="git_connect_missing_repository_help_gitlab"
-              params={{
-                add: (
-                  <Link
-                    component="button"
-                    type="button"
-                    onClick={onAddToken}
-                    sx={{ verticalAlign: 'baseline' }}
-                    data-cy="git-connect-add-token"
-                  />
-                ),
-              }}
-            />
-          </StyledHelp>
-        )}
-        {connection?.accessToken && (
-          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-token-info">
-            <GitTokenInfo
-              token={connection.accessToken}
-              onChange={onChangeToken}
-            />
-          </StyledHelp>
-        )}
-        {!connection && provider === 'GITHUB' && (
-          <StyledHelp sx={{ mt: 0.5 }}>
-            <T
-              keyName="git_connect_missing_repository_help"
-              params={{
-                access: <GitHubLink onClick={gitHub.changeAccess} />,
-              }}
-            />
-          </StyledHelp>
-        )}
-        {!connection && waiting && (
-          <Box mt={1.5}>
-            <GitWaitingNotice />
-          </Box>
-        )}
-      </StyledWide>
-
-      {repository && (
-        <ChosenRepositoryFields
-          repository={repository}
-          branchOptions={branchOptions}
-          branchesFailed={branchesLoadable.isError && !connection}
-          isProtected={
-            branchesLoadable.data?.find((b) => b.name === values.gitBranch)
-              ?.isProtected ?? false
-          }
-          languages={languages}
-          connection={connection}
-          noFiles={noFiles}
-          onFilesStatusChange={onFilesStatusChange}
-        />
-      )}
-    </>
-  );
-};
-
-type ChosenRepositoryFieldsProps = {
-  repository: GitRepositoryTarget;
-  branchOptions: string[];
-  branchesFailed: boolean;
-  isProtected: boolean;
-  languages: LanguageModel[];
-  connection?: ConnectionModel;
-  noFiles: boolean;
-  onFilesStatusChange: (status: GitFilesStatus) => void;
-};
-
-/** Everything under the Repository field. It shows once a repository is chosen. */
-const ChosenRepositoryFields = ({
-  repository,
-  branchOptions,
-  branchesFailed,
-  isProtected,
-  languages,
-  connection,
-  noFiles,
-  onFilesStatusChange,
-}: ChosenRepositoryFieldsProps) => {
-  const { t } = useTranslate();
-  const { values, setFieldValue } = useFormikContext<Values>();
-  const project = useProject();
-  const tolgeeBranches = useBranchesService({ projectId: project.id });
-  const defaultTolgeeBranch = tolgeeBranches.default?.name;
-
-  const branchLabel = defaultTolgeeBranch ? (
-    <LabelHint
-      title={
-        connection
-          ? t('git_connect_default_branch_hint_edit')
-          : t('git_connect_default_branch_hint')
-      }
-    >
-      {t('git_connect_default_branch')}
-    </LabelHint>
-  ) : (
-    <LabelHint title={t('git_connect_branch_hint')}>
-      {t('git_connect_branch')}
-    </LabelHint>
-  );
-
-  const branchSelect = (label: ReactNode) => (
-    <Select
-      name="gitBranch"
-      label={label}
-      shrinkable
-      disabled={Boolean(connection)}
-      minHeight={false}
-      data-cy="git-connect-branch-select"
-    >
-      {branchOptions.map((branch) => (
-        <MenuItem key={branch} value={branch} data-cy="git-connect-branch-item">
-          {branch}
-        </MenuItem>
-      ))}
-    </Select>
-  );
-
-  return (
-    <>
-      <Box display="grid" alignContent="start">
-        {defaultTolgeeBranch ? (
-          <>
-            <StyledInputLabel sx={{ mb: 0.5 }}>{branchLabel}</StyledInputLabel>
-            <Box display="flex" alignItems="center" gap={1.5}>
-              <GitTolgeeBranchChip name={defaultTolgeeBranch} size="default" />
-              <GitBranchArrow />
-              <Box flexGrow={1} minWidth={0} display="grid">
-                {branchSelect(undefined)}
-              </Box>
-            </Box>
-          </>
-        ) : (
-          branchSelect(branchLabel)
-        )}
-        {branchesFailed && (
-          <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">
-            {t('git_connect_branches_error', { provider: repository.provider })}
-          </StyledHelp>
-        )}
-      </Box>
-
-      <Box display="grid" alignContent="start">
-        <GitPushMethodField
-          value={values.pushMethod}
-          onChange={(method) => setFieldValue('pushMethod', method)}
-          gitBranch={values.gitBranch}
-          isProtected={isProtected}
-        />
-      </Box>
-      <StyledWide>
-        <GitTranslationFiles
-          key={`${repository.accessTokenId}:${repository.repositoryId}:${values.gitBranch}`}
-          repository={repository}
-          branch={values.gitBranch}
-          detect={!connection}
-          onStatusChange={onFilesStatusChange}
-        />
-      </StyledWide>
-
-      <Select
-        name="pushSchedule"
-        label={
-          <LabelHint title={t('git_connect_schedule_hint')}>
-            {t('git_connect_schedule')}
-          </LabelHint>
-        }
-        minHeight={false}
-        renderValue={(schedule) => <GitScheduleLabel schedule={schedule} />}
-        // As wide as the field, like every other select: the texts wrap inside it.
-        MenuProps={{ PaperProps: { sx: { width: 'min-content' } } }}
-        data-cy="git-connect-schedule-select"
-      >
-        {GIT_SCHEDULES.map((schedule) => (
-          <MenuItem
-            key={schedule}
-            value={schedule}
-            data-cy="git-connect-schedule-item"
-            data-cy-schedule={schedule}
-          >
-            <Box display="grid" whiteSpace="normal">
-              <GitScheduleLabel schedule={schedule} />
-              <Typography variant="body2" color="text.secondary">
-                <GitScheduleHint schedule={schedule} />
-              </Typography>
-            </Box>
-          </MenuItem>
-        ))}
-      </Select>
-
-      <Select
-        name="pushKeys"
-        label={t('git_connect_keys')}
-        minHeight={false}
-        data-cy="git-connect-keys-select"
-      >
-        <MenuItem
-          value="ALL"
-          data-cy="git-connect-keys-item"
-          data-cy-keys="ALL"
-        >
-          {t('git_connect_keys_all')}
-        </MenuItem>
-        <MenuItem
-          value="EXISTING"
-          disabled={noFiles}
-          sx={{ '&.Mui-disabled': { opacity: 1 } }}
-          data-cy="git-connect-keys-item"
-          data-cy-keys="EXISTING"
-        >
-          <Box display="grid">
-            <Box component="span" color={noFiles ? 'text.disabled' : undefined}>
-              {t('git_connect_keys_existing')}
-            </Box>
-            {noFiles && (
-              <Typography variant="caption" color="text.secondary">
-                {t('git_connect_keys_existing_no_files')}
-              </Typography>
-            )}
-          </Box>
-        </MenuItem>
-      </Select>
-
-      <StyledWide>
-        <GitAdvancedSettings languages={languages} />
-      </StyledWide>
-    </>
-  );
-};
-
-type TokenModel = components['schemas']['GitAccessTokenModel'];
-
-/** Names the access token of a connected repository, with the way to replace it. */
-const GitTokenInfo = ({
-  token,
-  onChange,
-}: {
-  token: TokenModel;
-  onChange: () => void;
-}) => {
-  const formatDate = useDateFormatter();
-  const change = (
-    <Link
-      component="button"
-      type="button"
-      onClick={onChange}
-      sx={{ verticalAlign: 'baseline' }}
-      data-cy="git-connect-change-token"
-    />
-  );
-  if (!token.expiresAt) {
-    return (
-      <T
-        keyName="git_connect_token_info"
-        params={{ name: token.name, change }}
-      />
-    );
-  }
-  return (
-    <T
-      keyName="git_connect_token_info_expiring"
-      params={{
-        name: token.name,
-        date: formatDate(token.expiresAt, { dateStyle: 'medium' }),
-        change,
-      }}
-    />
   );
 };
