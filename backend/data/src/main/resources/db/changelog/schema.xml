@@ -7437,4 +7437,9 @@
             <column name="git_branch" type="VARCHAR(255)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="danielkrizan (generated)" id="1797510000000-1">
+        <addColumn tableName="git_branch_mapping">
+            <column name="pause_comment_id" type="BIGINT"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

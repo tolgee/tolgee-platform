@@ -105,6 +105,13 @@ class GitProviderRouter(
     body: String,
   ) = ask(repo) { commentOnPullRequest(repo, number, body) }
 
+  override fun updateComment(
+    repo: GitRepositoryRef,
+    number: Int,
+    commentId: Long,
+    body: String,
+  ) = ask(repo) { updateComment(repo, number, commentId, body) }
+
   override fun findOpenPullRequest(
     repo: GitRepositoryRef,
     head: String,

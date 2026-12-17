@@ -422,6 +422,8 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
         .assert
         .isNotEqualTo(key)
         .contains("the Git tab")
+      val resumeKey = "git-integration.resume-comment.$provider"
+      I18n().translate(resumeKey).assert.isNotEqualTo(resumeKey)
     }
   }
 
@@ -442,20 +444,68 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a pull request paused again after a resume gets a new comment`() {
+  fun `the comment follows every pause and resume`() {
     saveTestData()
     push()
     provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
     check()
+
     push(GitPushConfirmation.REPLACE_COMMITS)
+
+    comments()
+      .single()
+      .assert
+      .isEqualTo("Pushes to this pull request are no longer paused.")
+
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine again"))
+    check()
+
+    comments()
+      .single()
+      .assert
+      .startsWith("Pushes to this pull request are paused")
+  }
+
+  @Test
+  fun `a deleted comment is written again at the next pause and not at a resume`() {
+    saveTestData()
+    push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+    check()
+    provider.pullRequests
+      .single()
+      .comments
+      .clear()
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+    comments().assert.isEmpty()
+
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine again"))
+    check()
+    comments().assert.hasSize(1)
+  }
+
+  @Test
+  fun `a new pull request gets a comment of its own`() {
+    saveTestData()
+    val first = push()
+    provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine"))
+    check()
+    provider.merge(repository, first.pullRequestNumber!!)
+    check()
+    changeEnglish("Hello again")
+    push()
     provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "mine again"))
 
     check()
 
-    provider.pullRequests
-      .single()
-      .comments.assert
-      .hasSize(2)
+    provider.pullRequests.assert.hasSize(2)
+    provider.pullRequests.forEach {
+      it.comments
+        .single()
+        .assert
+        .startsWith("Pushes to this pull request are paused")
+    }
   }
 
   @Test
@@ -1160,6 +1210,8 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .open.assert
       .isTrue()
   }
+
+  private fun comments() = provider.pullRequests.single().comments
 
   private fun check() = pullRequestTracker.checkLocked(testData.branchMapping.self.id)
 

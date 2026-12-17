@@ -371,9 +371,25 @@ class GitHubProvider(
     repo: GitRepositoryRef,
     number: Int,
     body: String,
-  ) {
+  ): Long {
     // A pull request is an issue for GitHub, and its conversation is the comments of that issue.
-    call { http.json(HttpMethod.POST, repoUri(repo, "/issues/$number/comments"), token(repo), mapOf("body" to body)) }
+    return post(repo, "/issues/$number/comments", mapOf("body" to body)).get("id").asLong()
+  }
+
+  override fun updateComment(
+    repo: GitRepositoryRef,
+    number: Int,
+    commentId: Long,
+    body: String,
+  ): Boolean {
+    val token = token(repo)
+    try {
+      http.json(HttpMethod.PATCH, repoUri(repo, "/issues/comments/$commentId"), token, mapOf("body" to body))
+      return true
+    } catch (e: GitHubHttpException) {
+      if (e.status == HttpStatus.NOT_FOUND.value()) return false
+      throw e.toProviderException()
+    }
   }
 
   override fun getPullRequestStatus(

@@ -386,10 +386,27 @@ class InMemoryGitProvider(
     repo: GitRepositoryRef,
     number: Int,
     body: String,
-  ) {
+  ): Long {
     failIfAsked(repo)
     failComment?.let { throw it }
-    pullRequest(number).comments.add(body)
+    val comments = pullRequest(number).comments
+    comments.add(body)
+    return comments.lastIndex.toLong()
+  }
+
+  @Synchronized
+  override fun updateComment(
+    repo: GitRepositoryRef,
+    number: Int,
+    commentId: Long,
+    body: String,
+  ): Boolean {
+    failIfAsked(repo)
+    failComment?.let { throw it }
+    val comments = pullRequest(number).comments
+    if (commentId !in comments.indices) return false
+    comments[commentId.toInt()] = body
+    return true
   }
 
   @Synchronized

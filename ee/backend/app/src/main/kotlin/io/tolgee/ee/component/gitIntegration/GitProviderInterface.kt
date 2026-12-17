@@ -164,12 +164,20 @@ interface GitProviderInterface {
     headSha: String,
   )
 
-  /** Adds a comment to the conversation of the pull request. */
+  /** Adds a comment to the conversation of the pull request and returns its id. */
   fun commentOnPullRequest(
     repo: GitRepositoryRef,
     number: Int,
     body: String,
-  )
+  ): Long
+
+  /** Returns false when the comment does not exist any more. */
+  fun updateComment(
+    repo: GitRepositoryRef,
+    number: Int,
+    commentId: Long,
+    body: String,
+  ): Boolean
 
   fun closePullRequest(
     repo: GitRepositoryRef,

@@ -272,7 +272,20 @@ class GitHubProviderTest {
       .andExpect(content().json("""{"body":"Updates are paused"}"""))
       .andRespond(json("""{"id":1}"""))
 
-    provider.commentOnPullRequest(repo, 7, "Updates are paused")
+    assertThat(provider.commentOnPullRequest(repo, 7, "Updates are paused")).isEqualTo(1)
+    server.verify()
+  }
+
+  @Test
+  fun `updates a comment and tells when it is gone`() {
+    expectInstallationToken()
+    expect(HttpMethod.PATCH, "/repos/tolgee/app/issues/comments/5000000000")
+      .andExpect(content().json("""{"body":"Not paused"}"""))
+      .andRespond(json("""{"id":5000000000}"""))
+    expect(HttpMethod.PATCH, "/repos/tolgee/app/issues/comments/2").andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertThat(provider.updateComment(repo, 7, 5_000_000_000, "Not paused")).isTrue()
+    assertThat(provider.updateComment(repo, 7, 2, "Not paused")).isFalse()
     server.verify()
   }
 

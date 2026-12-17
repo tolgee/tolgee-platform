@@ -360,7 +360,19 @@ class GitLabProviderTest {
       .andExpect(content().json("""{"body":"Updates are paused"}""", true))
       .andRespond(json("""{"id":1}"""))
 
-    provider.commentOnPullRequest(repo, 7, "Updates are paused")
+    assertThat(provider.commentOnPullRequest(repo, 7, "Updates are paused")).isEqualTo(1)
+    server.verify()
+  }
+
+  @Test
+  fun `updates a comment and tells when it is gone`() {
+    expect(HttpMethod.PUT, "/merge_requests/7/notes/1")
+      .andExpect(content().json("""{"body":"Not paused"}""", true))
+      .andRespond(json("""{"id":1}"""))
+    expect(HttpMethod.PUT, "/merge_requests/7/notes/2").andRespond(error(HttpStatus.NOT_FOUND, "404 Not found"))
+
+    assertThat(provider.updateComment(repo, 7, 1, "Not paused")).isTrue()
+    assertThat(provider.updateComment(repo, 7, 2, "Not paused")).isFalse()
     server.verify()
   }
 
