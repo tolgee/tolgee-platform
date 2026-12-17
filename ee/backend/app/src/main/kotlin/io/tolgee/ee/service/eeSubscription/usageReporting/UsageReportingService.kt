@@ -63,39 +63,6 @@ class UsageReportingService(
     }
   }
 
-  private fun reportOrPostponeWhenUnavailable(
-    subscription: EeSubscriptionDto?,
-    keys: Long?,
-    seats: Long?,
-  ) {
-    try {
-      reportAndStore(subscription, keys, seats, words = null)
-    } catch (e: Exception) {
-      if (!isLicenceServerUnavailable(e)) {
-        throw e
-      }
-      logger.warn("Licence server unavailable, the usage will be reported later", e)
-      usageToReportService.storeUsageAndPostponeReporting(keys = keys, seats = seats)
-    }
-  }
-
-  private inline fun reportUnlessAnotherIsInFlight(report: () -> Unit): Boolean {
-    if (!remoteReportInFlight.compareAndSet(false, true)) {
-      return false
-    }
-    try {
-      report()
-    } finally {
-      remoteReportInFlight.set(false)
-    }
-    return true
-  }
-
-  private fun isLicenceServerUnavailable(e: Exception): Boolean =
-    e is HttpServerErrorException ||
-      e is ResourceAccessException ||
-      (e is RestClientResponseException && e.statusCode.is3xxRedirection)
-
   fun markWordUsageChanged() {
     usageToReportService.markWordsDirty()
   }
@@ -133,6 +100,39 @@ class UsageReportingService(
       logger.error("Error while reporting usage", e)
     }
   }
+
+  private fun reportOrPostponeWhenUnavailable(
+    subscription: EeSubscriptionDto?,
+    keys: Long?,
+    seats: Long?,
+  ) {
+    try {
+      reportAndStore(subscription, keys, seats, words = null)
+    } catch (e: Exception) {
+      if (!isLicenceServerUnavailable(e)) {
+        throw e
+      }
+      logger.warn("Licence server unavailable, the usage will be reported later", e)
+      usageToReportService.storeUsageAndPostponeReporting(keys = keys, seats = seats)
+    }
+  }
+
+  private inline fun reportUnlessAnotherIsInFlight(report: () -> Unit): Boolean {
+    if (!remoteReportInFlight.compareAndSet(false, true)) {
+      return false
+    }
+    try {
+      report()
+    } finally {
+      remoteReportInFlight.set(false)
+    }
+    return true
+  }
+
+  private fun isLicenceServerUnavailable(e: Exception): Boolean =
+    e is HttpServerErrorException ||
+      e is ResourceAccessException ||
+      (e is RestClientResponseException && e.statusCode.is3xxRedirection)
 
   private fun reportAndStore(
     subscription: EeSubscriptionDto?,
