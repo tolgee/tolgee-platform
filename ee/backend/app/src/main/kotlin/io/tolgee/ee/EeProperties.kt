@@ -10,6 +10,8 @@ class EeProperties(
   @DocProperty(hidden = true)
   var licenseServer: String = "https://app.tolgee.io",
   @DocProperty(hidden = true)
+  var licenseServerResponseTimeoutInMs: Long = 15_000,
+  @DocProperty(hidden = true)
   var reportUsageFixedDelayInMs: Long = 60_000,
   /**
    * How often the instance word count may be recomputed. Much longer than the keys and seats

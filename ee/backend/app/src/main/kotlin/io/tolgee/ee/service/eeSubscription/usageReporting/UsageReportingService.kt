@@ -19,6 +19,10 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
+import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientResponseException
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Service
 class UsageReportingService(
@@ -41,17 +45,9 @@ class UsageReportingService(
   @Volatile
   private var rejectedWordFigure: Long? = null
 
-  /**
-   * Reports usage to Tolgee Cloud with a 1-minute deferral mechanism.
-   *
-   * If a report was sent less than 1 minute ago, the usage data is stored locally
-   * instead of being sent immediately. This prevents excessive API calls when
-   * multiple actions occur in quick succession.
-   *
-   * @param subscription The current subscription information
-   * @param keys The number of keys to report, or null if unchanged
-   * @param seats The number of seats to report, or null if unchanged
-   */
+  private val remoteReportInFlight = AtomicBoolean(false)
+
+  /** Reports key and seat usage to Tolgee Cloud, or stores it for the scheduled report. */
   fun reportUsage(
     subscription: EeSubscriptionDto?,
     keys: Long? = null,
@@ -61,8 +57,10 @@ class UsageReportingService(
       usageToReportService.storeCurrentUsage(keys = keys, seats = seats)
       return
     }
-
-    reportAndStore(subscription, keys, seats, words = null)
+    val reported = reportUnlessAnotherIsInFlight { reportOrPostponeWhenUnavailable(subscription, keys, seats) }
+    if (!reported) {
+      usageToReportService.storeCurrentUsage(keys = keys, seats = seats)
+    }
   }
 
   fun markWordUsageChanged() {
@@ -92,9 +90,10 @@ class UsageReportingService(
         val words =
           wordsToReport?.takeIf { it != usageToReport.lastReportedWords && it != rejectedWordFigure }
 
-        if (keys != null || seats != null || words != null) {
-          reportAndStore(subscription, keys, seats, words)
+        if (keys == null && seats == null && words == null) {
+          return@withLocking
         }
+        reportUnlessAnotherIsInFlight { reportAndStore(subscription, keys, seats, words) }
       }
     } catch (e: Exception) {
       // Log the exception but don't rethrow to prevent task scheduling from being disrupted
@@ -102,19 +101,39 @@ class UsageReportingService(
     }
   }
 
-  /**
-   * Reports usage to Tolgee Cloud and updates the local storage.
-   *
-   * This method handles the actual reporting process when it's determined that
-   * a report should be sent (i.e., when the 1-minute deferral period has passed).
-   * It sends the report to Tolgee Cloud and then updates the local storage with
-   * the reported data and current timestamp.
-   *
-   * @param subscription The current subscription information
-   * @param keys The number of keys to report, or null if unchanged
-   * @param seats The number of seats to report, or null if unchanged
-   * @param words The number of words to report, or null if unchanged
-   */
+  private fun reportOrPostponeWhenUnavailable(
+    subscription: EeSubscriptionDto?,
+    keys: Long?,
+    seats: Long?,
+  ) {
+    try {
+      reportAndStore(subscription, keys, seats, words = null)
+    } catch (e: Exception) {
+      if (!isLicenceServerUnavailable(e)) {
+        throw e
+      }
+      logger.warn("Licence server unavailable, the usage will be reported later", e)
+      usageToReportService.storeUsageAndPostponeReporting(keys = keys, seats = seats)
+    }
+  }
+
+  private inline fun reportUnlessAnotherIsInFlight(report: () -> Unit): Boolean {
+    if (!remoteReportInFlight.compareAndSet(false, true)) {
+      return false
+    }
+    try {
+      report()
+    } finally {
+      remoteReportInFlight.set(false)
+    }
+    return true
+  }
+
+  private fun isLicenceServerUnavailable(e: Exception): Boolean =
+    e is HttpServerErrorException ||
+      e is ResourceAccessException ||
+      (e is RestClientResponseException && e.statusCode.is3xxRedirection)
+
   private fun reportAndStore(
     subscription: EeSubscriptionDto?,
     keys: Long?,

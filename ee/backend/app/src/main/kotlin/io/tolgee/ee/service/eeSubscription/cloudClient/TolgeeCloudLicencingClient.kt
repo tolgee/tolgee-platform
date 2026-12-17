@@ -18,11 +18,9 @@ import io.tolgee.hateoas.ee.SelfHostedEeSubscriptionModel
 import io.tolgee.hateoas.ee.uasge.current.CurrentUsageModel
 import io.tolgee.publicBilling.MetricType
 import org.springframework.http.HttpMethod
-import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 
-@Component
-class TolgeeCloudLicencingClient(
+open class TolgeeCloudLicencingClient(
   private val httpClient: HttpClient,
   private val eeProperties: EeProperties,
 ) {
@@ -54,7 +52,7 @@ class TolgeeCloudLicencingClient(
     licenseKey: String,
   ) = postRequest<Any>(REPORT_ERROR_PATH, ReportErrorDto(error, licenseKey))
 
-  fun reportUsageRemote(
+  open fun reportUsageRemote(
     subscription: EeSubscriptionDto,
     keys: Long?,
     seats: Long?,

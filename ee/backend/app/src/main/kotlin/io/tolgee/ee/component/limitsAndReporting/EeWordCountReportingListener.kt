@@ -15,7 +15,7 @@ import io.tolgee.util.Logging
 import io.tolgee.util.hasChangeTo
 import io.tolgee.util.hasDeletionStateChangeOf
 import io.tolgee.util.logger
-import io.tolgee.util.runSentryCatching
+import io.tolgee.util.runSentryRethrowing
 import org.springframework.context.event.EventListener
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -40,7 +40,7 @@ class EeWordCountReportingListener(
   @Order(Ordered.LOWEST_PRECEDENCE)
   @EventListener
   fun onActivity(event: OnProjectActivityEvent) {
-    runSentryCatching {
+    runSentryRethrowing {
       if (event.changesWordCount()) {
         onWordCountChanged()
       }
@@ -50,7 +50,7 @@ class EeWordCountReportingListener(
   @Order(Ordered.LOWEST_PRECEDENCE)
   @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
   fun onOrganizationDeleted(event: BeforeOrganizationDeleteEvent) {
-    runSentryCatching { onWordCountChanged() }
+    runSentryRethrowing { onWordCountChanged() }
   }
 
   /**
@@ -60,7 +60,7 @@ class EeWordCountReportingListener(
   @Order(Ordered.LOWEST_PRECEDENCE)
   @EventListener
   fun onBranchDeleted(event: OnBranchSoftDeleted) {
-    runSentryCatching { onWordCountChanged() }
+    runSentryRethrowing { onWordCountChanged() }
   }
 
   /**
@@ -70,7 +70,7 @@ class EeWordCountReportingListener(
   @Order(Ordered.LOWEST_PRECEDENCE)
   @EventListener
   fun onProjectContentReplaced(event: OnProjectContentReplaced) {
-    runSentryCatching { onWordCountChanged() }
+    runSentryRethrowing { onWordCountChanged() }
   }
 
   fun onWordCountChanged() {
