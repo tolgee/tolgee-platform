@@ -168,15 +168,22 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a return from GitHub does not schedule a manual branch`() {
+  fun `a return from GitHub ends the lost access of a manual branch and does not schedule it`() {
     saveTestData(GitPushSchedule.MANUAL) { setFailing() }
 
-    schedulingService.onRepositoriesRefreshed(
-      organizationId,
-      listOf(GitHubRepository(appRepositoryId, "tolgee/app", 99, "main")),
-    )
+    returnFromGitHub()
 
+    mapping().lastError.assert.isNull()
     mapping().nextPushAt.assert.isNull()
+  }
+
+  @Test
+  fun `a return from GitHub keeps another failure of a manual branch`() {
+    saveTestData(GitPushSchedule.MANUAL) { setFailing(error = Message.GIT_BRANCH_PROTECTED) }
+
+    returnFromGitHub()
+
+    mapping().lastError.assert.isEqualTo(Message.GIT_BRANCH_PROTECTED)
   }
 
   @Test
@@ -218,6 +225,13 @@ class GitPushSchedulingServiceTest : AbstractSpringTest() {
 
     schedulingService.findDueIds(2).assert.hasSize(2)
     schedulingService.findDueIds(0).assert.isEmpty()
+  }
+
+  private fun returnFromGitHub() {
+    schedulingService.onRepositoriesRefreshed(
+      organizationId,
+      listOf(GitHubRepository(appRepositoryId, "tolgee/app", 99, "main")),
+    )
   }
 
   private fun saveTestData(
