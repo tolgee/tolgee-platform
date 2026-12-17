@@ -433,7 +433,7 @@ class GitMcpTools(
     )
   }
 
-  /** The order follows the row of the branch in the app, so an agent reads the state a person sees there. */
+  /** Keep the order of `statusOf` in gitBranchState.ts of the webapp: the first match is the state. */
   private fun stateOf(model: GitBranchMappingModel): Pair<String, String> {
     val pullRequest = model.pullRequestState
     if (model.lastError != null) {

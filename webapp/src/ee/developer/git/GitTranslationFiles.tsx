@@ -26,7 +26,7 @@ import {
   GitRepositoryTarget,
   gitRepositoryQuery,
 } from 'tg.ee.module/developer/git/gitConnect';
-import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
+import { MONOSPACE } from 'tg.constants/monospace';
 import {
   findGitFormat,
   findGitFormatByPath,

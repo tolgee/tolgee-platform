@@ -13,10 +13,8 @@ import {
   GitProviderType,
 } from 'tg.ee.module/developer/git/gitConnect';
 import { GitConnectForm } from 'tg.ee.module/developer/git/GitConnectForm';
-import {
-  GitLabTokenDialog,
-  GitLabTokenStep,
-} from 'tg.ee.module/developer/git/GitLabTokenStep';
+import { GitLabTokenDialog } from 'tg.ee.module/developer/git/GitLabTokenDialog';
+import { GitLabTokenStep } from 'tg.ee.module/developer/git/GitLabTokenStep';
 import { GitProviderStep } from 'tg.ee.module/developer/git/GitProviderStep';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];

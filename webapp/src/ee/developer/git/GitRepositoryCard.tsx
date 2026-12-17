@@ -1,57 +1,23 @@
 import { useState } from 'react';
-import {
-  Box,
-  Button,
-  IconButton,
-  Menu,
-  MenuItem,
-  styled,
-  Typography,
-} from '@mui/material';
-import { T, useTranslate } from '@tolgee/react';
-import { DotsVertical, Plus } from '@untitled-ui/icons-react';
+import { Box, Button, styled, Typography } from '@mui/material';
+import { T } from '@tolgee/react';
+import { Plus } from '@untitled-ui/icons-react';
 
 import { useIsBranchingEnabled } from 'tg.component/branching/useIsBranchingEnabled';
-import LoadingButton from 'tg.component/common/form/LoadingButton';
-import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
-import { confirmation } from 'tg.hooks/confirmation';
 import { useProject } from 'tg.hooks/useProject';
-import { useMessage } from 'tg.hooks/useSuccessMessage';
-import { GitBranchNote } from 'tg.ee.module/developer/git/GitBranchNote';
-import { GitBranchStatus } from 'tg.ee.module/developer/git/GitBranchStatus';
-import {
-  isChecked,
-  isOpenState,
-  PushConfirmation,
-  statusOf,
-  StatusKind,
-  wasHeld,
-} from 'tg.ee.module/developer/git/gitBranchState';
+import { GitBranchDialog } from 'tg.ee.module/developer/git/GitBranchDialog';
+import { GitBranchRow } from 'tg.ee.module/developer/git/GitBranchRow';
+import { isChecked } from 'tg.ee.module/developer/git/gitBranchState';
+import { GitProviderContext } from 'tg.ee.module/developer/git/gitConnect';
+import { GitConnectDialog } from 'tg.ee.module/developer/git/GitConnectDialog';
+import { useDisconnect } from 'tg.ee.module/developer/git/gitDisconnect';
+import { findGitFormat } from 'tg.ee.module/developer/git/gitFormats';
+import { GitProviderIcon } from 'tg.ee.module/developer/git/GitProviderIcon';
+import { GitScheduleBadge } from 'tg.ee.module/developer/git/GitScheduleBadge';
 import { components } from 'tg.service/apiSchema.generated';
-import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useBranchesService } from 'tg.views/projects/translations/context/services/useBranchesService';
 
-import { GitBranchChip } from './GitBranchChip';
-import { GitBranchDialog } from './GitBranchDialog';
-import {
-  GitProviderContext,
-  GitProviderType,
-  useGitErrorTranslation,
-  useGoToGitHub,
-} from './gitConnect';
-import { GitLabTokenDialog } from './GitLabTokenStep';
-import { GitProviderIcon } from './GitProviderIcon';
-import { GitConnectDialog } from './GitConnectDialog';
-import { useDisconnect, useDisconnectBranch } from './gitDisconnect';
-import { findGitFormat } from './gitFormats';
-import { GitPreviewDialog } from './GitPreviewDialog';
-import { GitScheduleBadge } from './gitSchedule';
-import { GitBranchArrow, GitTolgeeBranchChip } from './GitTolgeeBranch';
-
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
-type BranchModel = components['schemas']['GitBranchMappingModel'];
-
-const LIST_URL = '/v2/projects/{projectId}/git-repositories';
 
 const StyledCard = styled('div')`
   display: grid;
@@ -71,25 +37,12 @@ const StyledHeader = styled('div')`
   min-height: 46px;
 `;
 
-const StyledRow = styled('div')`
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  padding: ${({ theme }) => theme.spacing(1.25, 2)};
-  border-top: 1px solid ${({ theme }) => theme.palette.divider};
-`;
-
 const StyledFooter = styled('div')`
   grid-column: 1 / -1;
   display: flex;
   padding: ${({ theme }) => theme.spacing(1, 0.75)};
   border-top: 1px solid ${({ theme }) => theme.palette.divider};
 `;
-
-const MENU_BUTTON_SIZE = 34;
-// The horizontal padding of a small text button: the format ends where the texts of the buttons below it end.
-const BUTTON_PADDING = '10px';
 
 type Props = {
   data: ConnectionModel;
@@ -152,7 +105,7 @@ export const GitRepositoryCard = ({
             color="text.secondary"
             noWrap
             justifySelf="end"
-            pr={BUTTON_PADDING}
+            pr={1.25}
           >
             {format?.name ?? data.format}
           </Typography>
@@ -183,7 +136,7 @@ export const GitRepositoryCard = ({
           />
         )}
         {data.branches.map((branch) => (
-          <BranchRow
+          <GitBranchRow
             key={branch.id}
             connection={data}
             branch={branch}
@@ -221,371 +174,3 @@ export const GitRepositoryCard = ({
     </GitProviderContext.Provider>
   );
 };
-
-type BranchRowProps = {
-  connection: ConnectionModel;
-  branch: BranchModel;
-  canPush: boolean;
-  canManage: boolean;
-  checking: boolean;
-  onRefresh: () => void;
-  /** Shown before the Git branch when the project uses branching. */
-  tolgeeBranch: string | undefined;
-  /** The row of another Tolgee branch than the default one can be configured and disconnected. */
-  withMenu: boolean;
-};
-
-const BranchRow = ({
-  connection,
-  branch,
-  canPush,
-  canManage,
-  checking,
-  onRefresh,
-  tolgeeBranch,
-  withMenu,
-}: BranchRowProps) => {
-  const project = useProject();
-  const messaging = useMessage();
-  const { t } = useTranslate();
-  const translateGitError = useGitErrorTranslation();
-  const gitHub = useGoToGitHub();
-  const status = statusOf(branch);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const isHeld =
-    status === 'approved' || status === 'paused' || status === 'changed-in-git';
-  // Only a plain open pull request with nothing waiting has nothing to update. An approved one may
-  // need a rebuild after its target changed, and a push by hand rebuilds one that is behind or
-  // holds other changes.
-  const isRebuilt =
-    branch.mergeBlocker === 'BEHIND' || branch.mergeBlocker === 'OTHER_CHANGES';
-  const showPush =
-    status !== 'up-to-date' && !(status === 'pull-request' && !isRebuilt);
-  // What a push would replace in Git is what the preview of a branch paused for it shows.
-  const showPreview =
-    status === 'changed-in-git' ||
-    !(
-      status === 'up-to-date' ||
-      status === 'pull-request' ||
-      (isHeld && !branch.hasPendingChanges)
-    );
-  const provider = connection.provider;
-  const [changeTokenOpen, setChangeTokenOpen] = useState(false);
-  const pushLabel = pushLabelOf(status, branch, provider, t);
-
-  const pushMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/git-repositories/{connectionId}/branches/{branchMappingId}/push',
-    method: 'post',
-    invalidatePrefix: LIST_URL,
-  });
-
-  function push(confirmed?: PushConfirmation) {
-    pushMutation.mutate(
-      {
-        path: {
-          projectId: project.id,
-          connectionId: connection.id,
-          branchMappingId: branch.id,
-        },
-        query: { confirmed },
-      },
-      {
-        onSuccess(result) {
-          setPreviewOpen(false);
-          if (result.lastError) {
-            messaging.error(translateGitError(result.lastError));
-            return;
-          }
-          if (wasHeld(result, confirmed)) return;
-          messaging.success(
-            <PushResult before={branch} after={result} provider={provider} />
-          );
-        },
-      }
-    );
-  }
-
-  function handlePush() {
-    const held = heldPushOf(status, branch, provider, pushLabel);
-    if (!held) {
-      push();
-      return;
-    }
-    confirmation({
-      title: held.title,
-      message: held.message,
-      onConfirm: () => push(held.confirmed),
-    });
-  }
-
-  return (
-    <StyledRow data-cy="git-branch-row" data-cy-branch={branch.gitBranch}>
-      <Box
-        minWidth={0}
-        display="grid"
-        gridTemplateColumns="minmax(0, 1fr)"
-        gap={0.5}
-      >
-        <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
-          {tolgeeBranch && (
-            <>
-              <GitTolgeeBranchChip name={tolgeeBranch} />
-              <GitBranchArrow />
-            </>
-          )}
-          <GitBranchChip name={branch.gitBranch} />
-          <GitBranchStatus
-            status={status}
-            repository={connection.repositoryFullName}
-            changes={branch.pullRequestChanges}
-            checking={checking}
-          />
-        </Box>
-        <GitBranchNote status={status} branch={branch} />
-      </Box>
-      <Box display="flex" alignItems="center" gap={2} justifySelf="end">
-        {status === 'failing-access' && canManage && connection.accessToken && (
-          <Button
-            size="small"
-            color="primary"
-            onClick={() => setChangeTokenOpen(true)}
-            data-cy="git-change-token-button"
-          >
-            {t('git_change_token_button')}
-          </Button>
-        )}
-        {changeTokenOpen && (
-          <GitLabTokenDialog
-            changedTokenId={connection.accessToken?.id}
-            onClose={() => setChangeTokenOpen(false)}
-            onDone={() => setChangeTokenOpen(false)}
-          />
-        )}
-        {status === 'failing-access' &&
-          canManage &&
-          !connection.accessToken && (
-            <LoadingButton
-              size="small"
-              color="primary"
-              onClick={gitHub.reconnect}
-              loading={gitHub.isLoading}
-              data-cy="git-reconnect-button"
-            >
-              {t('git_reconnect_button')}
-            </LoadingButton>
-          )}
-        {showPreview && (
-          <Button
-            size="small"
-            onClick={() => setPreviewOpen(true)}
-            disabled={!canPush}
-            data-cy="git-preview-button"
-          >
-            {t('git_preview_button')}
-          </Button>
-        )}
-        {status === 'up-to-date' && (
-          <Button
-            size="small"
-            color="inherit"
-            onClick={onRefresh}
-            disabled={!canPush || checking}
-            data-cy="git-refresh-button"
-          >
-            {t('git_refresh_button')}
-          </Button>
-        )}
-        {showPush && (
-          <LoadingButton
-            size="small"
-            color={status === 'approved' ? 'inherit' : 'primary'}
-            onClick={handlePush}
-            loading={pushMutation.isLoading}
-            disabled={!canPush}
-            data-cy="git-push-button"
-          >
-            {pushLabel}
-          </LoadingButton>
-        )}
-      </Box>
-      {withMenu && branch.tolgeeBranchId && (
-        <BranchMenu connection={connection} branch={branch} />
-      )}
-      {previewOpen && (
-        <GitPreviewDialog
-          connection={connection}
-          branch={branch}
-          pushLabel={pushLabel}
-          isPushing={pushMutation.isLoading}
-          withPushButton={!isHeld}
-          onPush={handlePush}
-          onClose={() => setPreviewOpen(false)}
-        />
-      )}
-    </StyledRow>
-  );
-};
-
-type BranchMenuProps = {
-  connection: ConnectionModel;
-  branch: BranchModel;
-};
-
-const BranchMenu = ({ connection, branch }: BranchMenuProps) => {
-  const { t } = useTranslate();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [configureOpen, setConfigureOpen] = useState(false);
-  const disconnect = useDisconnectBranch(connection, branch);
-
-  return (
-    <>
-      <IconButton
-        size="small"
-        sx={{
-          width: MENU_BUTTON_SIZE,
-          height: MENU_BUTTON_SIZE,
-          justifySelf: 'end',
-        }}
-        onClick={(e) => setAnchor(e.currentTarget)}
-        aria-label={t('git_branch_menu_label')}
-        data-cy="git-branch-menu-button"
-      >
-        <DotsVertical width={20} height={20} />
-      </IconButton>
-      <Menu
-        anchorEl={anchor}
-        open={Boolean(anchor)}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
-        <MenuItem
-          onClick={() => {
-            setAnchor(null);
-            setConfigureOpen(true);
-          }}
-          data-cy="git-branch-menu-configure"
-        >
-          {t('git_branch_menu_configure')}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setAnchor(null);
-            disconnect();
-          }}
-          sx={{ color: 'error.main' }}
-          data-cy="git-branch-menu-disconnect"
-        >
-          {t('git_disconnect_button')}
-        </MenuItem>
-      </Menu>
-      {configureOpen && (
-        <GitBranchDialog
-          connection={connection}
-          branch={branch}
-          onClose={() => setConfigureOpen(false)}
-        />
-      )}
-    </>
-  );
-};
-
-function heldPushOf(
-  status: StatusKind,
-  branch: BranchModel,
-  provider: GitProviderType,
-  pushLabel: string
-) {
-  const params = {
-    provider,
-    number: String(branch.pullRequestNumber),
-    link: <PullRequestTextLink href={branch.pullRequestUrl} />,
-  };
-  const updatesApproved = (
-    <T keyName="git_update_approved_dialog_message" params={params} />
-  );
-  if (status === 'approved') {
-    return {
-      confirmed: 'APPROVED' as const,
-      title: (
-        <T keyName="git_update_approved_dialog_title" params={{ provider }} />
-      ),
-      message: updatesApproved,
-    };
-  }
-  const replacesCommits = (
-    <T keyName="git_resume_updates_dialog_message" params={params} />
-  );
-  if (status === 'paused') {
-    return {
-      confirmed: 'REPLACE_COMMITS' as const,
-      title: <T keyName="git_resume_updates_dialog_title" />,
-      message: replacesCommits,
-    };
-  }
-  if (status === 'changed-in-git') {
-    // The same confirmation lets the push through an approval and over other commits.
-    const state = branch.pullRequestState;
-    return {
-      confirmed: 'REPLACE_COMMITS' as const,
-      title: <T keyName="git_resume_updates_dialog_title" />,
-      message: (
-        <Box display="grid" gap={1}>
-          <div>
-            <T keyName="git_resume_git_edits_dialog_message" />
-          </div>
-          {isOpenState(state) && <div>{replacesCommits}</div>}
-          {state === 'APPROVED' && <div>{updatesApproved}</div>}
-        </Box>
-      ),
-    };
-  }
-  if (branch.mergeBlocker === 'OTHER_CHANGES') {
-    return {
-      confirmed: 'REPLACE_COMMITS' as const,
-      title: pushLabel,
-      message: replacesCommits,
-    };
-  }
-  return undefined;
-}
-
-const PushResult = ({
-  before,
-  after,
-  provider,
-}: {
-  before: BranchModel;
-  after: BranchModel;
-  provider: GitProviderType;
-}) => {
-  const number = after.pullRequestNumber;
-  const params = { provider, number: String(number) };
-  if (!number || !isOpenState(after.pullRequestState)) {
-    return <T keyName="git_status_up_to_date" />;
-  }
-  if (number !== before.pullRequestNumber) {
-    return <T keyName="git_push_pull_request_opened" params={params} />;
-  }
-  if (after.lastPushedAt === before.lastPushedAt) {
-    return <T keyName="git_push_pull_request_up_to_date" params={params} />;
-  }
-  return <T keyName="git_push_pull_request_updated" params={params} />;
-};
-
-function pushLabelOf(
-  status: StatusKind,
-  branch: BranchModel,
-  provider: GitProviderType,
-  t: ReturnType<typeof useTranslate>['t']
-) {
-  if (status === 'paused' || status === 'changed-in-git') {
-    return t('git_resume_updates_button');
-  }
-  if (isOpenState(branch.pullRequestState)) {
-    return t('git_update_pull_request_button', {
-      provider,
-    });
-  }
-  return t('git_push_button');
-}

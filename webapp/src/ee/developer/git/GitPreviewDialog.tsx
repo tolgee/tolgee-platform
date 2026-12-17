@@ -16,15 +16,15 @@ import { useProject } from 'tg.hooks/useProject';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { GitBranchChip } from './GitBranchChip';
-import { useGitErrorTranslation } from './gitConnect';
-import { buildGitFileDiff } from './gitDiff';
+import { MONOSPACE } from 'tg.constants/monospace';
+import { GitBranchChip } from 'tg.ee.module/developer/git/GitBranchChip';
+import { useGitErrorTranslation } from 'tg.ee.module/developer/git/gitConnect';
+import { buildGitFileDiff } from 'tg.ee.module/developer/git/gitDiff';
 import {
   GitFileDiff,
-  MONOSPACE,
   StyledAdded,
   StyledRemoved,
-} from './GitFileDiff';
+} from 'tg.ee.module/developer/git/GitFileDiff';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 type BranchModel = components['schemas']['GitBranchMappingModel'];

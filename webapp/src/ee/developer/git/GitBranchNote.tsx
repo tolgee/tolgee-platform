@@ -9,7 +9,8 @@ import {
   isOpenState,
   StatusKind,
 } from 'tg.ee.module/developer/git/gitBranchState';
-import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
+import { GitAutoMergeNote } from 'tg.ee.module/developer/git/GitAutoMergeNote';
+import { MONOSPACE } from 'tg.constants/monospace';
 import {
   pullRequestReference,
   useGitErrorTranslation,
@@ -30,52 +31,6 @@ const StyledPullRequestLink = styled(Link)`
   margin-right: ${({ theme }) => theme.spacing(0.75)};
   color: ${({ theme }) => theme.palette.text.primary};
 `;
-
-const StyledDot = styled('span')`
-  margin: ${({ theme }) => theme.spacing(0, 0.75)};
-`;
-
-const StyledAutoMerge = styled('span')`
-  &[data-cy-blocker='CHECKS_FAILED'] {
-    color: ${({ theme }) => theme.palette.warning.main};
-  }
-`;
-
-/** What an auto-merge pull request waits for, or why it was not merged at the last look. */
-const AutoMergeNote = ({
-  branch,
-  separated = true,
-}: {
-  branch: BranchModel;
-  /** A text stands before the note in the same line. */
-  separated?: boolean;
-}) => {
-  const provider = useGitProvider();
-  const { t } = useTranslate();
-  const texts: Record<NonNullable<BranchModel['mergeBlocker']>, string> = {
-    CHECKS_RUNNING: t('git_auto_merge_waiting'),
-    CHECKS_FAILED: t('git_auto_merge_checks_failed'),
-    NEEDS_APPROVAL: t('git_auto_merge_needs_approval'),
-    CONFLICT: t('git_auto_merge_conflict', { branch: branch.gitBranch }),
-    BEHIND: t('git_auto_merge_behind', {
-      branch: branch.gitBranch,
-    }),
-    OTHER_CHANGES: t('git_auto_merge_other_changes'),
-    OTHER: t('git_auto_merge_blocked', { provider }),
-  };
-  if (branch.pushMethod !== 'PULL_REQUEST_AUTO_MERGE') return null;
-  return (
-    <>
-      {separated && <StyledDot aria-hidden>·</StyledDot>}
-      <StyledAutoMerge
-        data-cy="git-auto-merge-note"
-        data-cy-blocker={branch.mergeBlocker ?? 'CHECKS_RUNNING'}
-      >
-        {texts[branch.mergeBlocker ?? 'CHECKS_RUNNING']}
-      </StyledAutoMerge>
-    </>
-  );
-};
 
 const PullRequestLink = ({ branch }: { branch: BranchModel }) => {
   const provider = useGitProvider();
@@ -139,7 +94,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         ) : (
           <T keyName="git_status_changes_waiting_note" />
         )}
-        <AutoMergeNote branch={branch} />
+        <GitAutoMergeNote branch={branch} />
       </StyledNote>
     );
   }
@@ -206,7 +161,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
           keyName="git_status_updated_at"
           params={{ time: timeDistance(branch.lastPushedAt!) }}
         />
-        <AutoMergeNote branch={branch} />
+        <GitAutoMergeNote branch={branch} />
       </StyledNote>
     );
   }
@@ -218,7 +173,10 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         {branch.hasPendingChanges && (
           <T keyName="git_status_changes_waiting_note" />
         )}
-        <AutoMergeNote branch={branch} separated={branch.hasPendingChanges} />
+        <GitAutoMergeNote
+          branch={branch}
+          separated={branch.hasPendingChanges}
+        />
       </StyledNote>
     );
   }

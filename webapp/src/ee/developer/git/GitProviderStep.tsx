@@ -16,10 +16,8 @@ import {
 } from 'tg.component/CustomIcons';
 
 import { useGoToGitHub } from 'tg.ee.module/developer/git/gitConnect';
-import {
-  GitHubLink,
-  StyledHelp,
-} from 'tg.ee.module/developer/git/GitConnectHelp';
+import { GitHubLink } from 'tg.ee.module/developer/git/GitHubLink';
+import { StyledHelp } from 'tg.ee.module/developer/git/StyledHelp';
 import { GitWaitingNotice } from 'tg.ee.module/developer/git/GitWaitingNotice';
 
 const COMING_PROVIDERS: [string, ComponentType<SVGProps<SVGSVGElement>>][] = [
@@ -77,7 +75,7 @@ const StyledName = styled('span')`
 
 const StyledBadge = styled('span')`
   padding: ${({ theme }) => theme.spacing(0.25, 1)};
-  border-radius: 11px;
+  border-radius: 9999px;
   ${({ theme }) => theme.typography.caption};
   font-weight: 500;
   color: ${({ theme }) => theme.palette.text.secondary};

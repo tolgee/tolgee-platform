@@ -3,9 +3,11 @@ import { alpha, Box, ButtonBase, styled } from '@mui/material';
 import { T } from '@tolgee/react';
 import { ChevronDown, ChevronRight } from '@untitled-ui/icons-react';
 
-import { GitDiffLine, GitFileDiffData } from './gitDiff';
-
-export const MONOSPACE = `ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace`;
+import { MONOSPACE } from 'tg.constants/monospace';
+import {
+  GitDiffLine,
+  GitFileDiffData,
+} from 'tg.ee.module/developer/git/gitDiff';
 
 const StyledFile = styled('div')`
   border: 1px solid ${({ theme }) => theme.palette.divider};

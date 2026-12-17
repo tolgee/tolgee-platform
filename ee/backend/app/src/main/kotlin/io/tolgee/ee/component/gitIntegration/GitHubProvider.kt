@@ -595,7 +595,6 @@ class GitHubProvider(
       mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }
       """.trimIndent()
 
-    /** One commit is merged, so squashing changes nothing but the kind of commit. It keeps the history in a line. */
     private val MERGE_METHODS = listOf("squash", "merge", "rebase")
     private const val METHOD_REFUSED = "not allowed on this repository"
     private val CHECKS_RUNNING = setOf("PENDING", "EXPECTED")

@@ -21,16 +21,14 @@ import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { MONOSPACE } from 'tg.ee.module/developer/git/GitFileDiff';
+import { MONOSPACE } from 'tg.constants/monospace';
 import {
   confirmPushMethod,
   GitPushMethod,
   GitPushMethodField,
 } from 'tg.ee.module/developer/git/GitPushMethodField';
-import {
-  GitBranchArrow,
-  GitTolgeeBranchChip,
-} from 'tg.ee.module/developer/git/GitTolgeeBranch';
+import { GitBranchArrow } from 'tg.ee.module/developer/git/GitBranchArrow';
+import { GitTolgeeBranchChip } from 'tg.ee.module/developer/git/GitTolgeeBranchChip';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
 type BranchModel = components['schemas']['GitBranchMappingModel'];

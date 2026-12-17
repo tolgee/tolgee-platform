@@ -1,6 +1,5 @@
-import { Box, Tooltip, useTheme } from '@mui/material';
+import { Box, Tooltip } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
-import { ArrowRight } from '@untitled-ui/icons-react';
 
 import { BranchNameChip } from 'tg.component/branching/BranchNameChip';
 
@@ -11,7 +10,6 @@ type Props = {
   hint?: string;
 };
 
-/** The Tolgee branch whose translations go to the Git branch next to it. */
 export const GitTolgeeBranchChip = ({ name, size = 'small', hint }: Props) => {
   const { t } = useTranslate();
 
@@ -27,19 +25,5 @@ export const GitTolgeeBranchChip = ({ name, size = 'small', hint }: Props) => {
         <BranchNameChip name={name} size={size} />
       </Box>
     </Tooltip>
-  );
-};
-
-export const GitBranchArrow = () => {
-  const theme = useTheme();
-
-  return (
-    <ArrowRight
-      width={16}
-      height={16}
-      color={theme.palette.text.secondary}
-      style={{ flexShrink: 0 }}
-      aria-hidden
-    />
   );
 };
