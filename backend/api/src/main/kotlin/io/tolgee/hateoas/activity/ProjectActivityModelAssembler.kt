@@ -38,6 +38,16 @@ class ProjectActivityModelAssembler(
       meta = view.meta,
       counts = view.counts,
       params = view.params,
+      impersonatedBy =
+        view.actingAuthorId?.let {
+          ProjectActivityAuthorModel(
+            id = it,
+            name = view.actingAuthorName,
+            username = securityService.maskedMemberField(view.actingAuthorUsername),
+            avatar = avatarService.getAvatarLinks(view.actingAuthorAvatarHash),
+            deleted = view.actingAuthorDeleted,
+          )
+        },
     )
   }
 

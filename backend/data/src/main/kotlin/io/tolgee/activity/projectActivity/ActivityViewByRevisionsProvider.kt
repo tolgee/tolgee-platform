@@ -55,6 +55,7 @@ class ActivityViewByRevisionsProvider(
 
     return revisions.map { revision ->
       val author = authors[revision.authorId]
+      val actingAuthor = authors[revision.actingAuthorId]
       ProjectActivityView(
         revisionId = revision.id,
         projectId = revision.projectId,
@@ -65,6 +66,11 @@ class ActivityViewByRevisionsProvider(
         authorName = author?.name,
         authorAvatarHash = author?.avatarHash,
         authorDeleted = author?.deletedAt != null,
+        actingAuthorId = actingAuthor?.id,
+        actingAuthorName = actingAuthor?.name,
+        actingAuthorUsername = actingAuthor?.username,
+        actingAuthorAvatarHash = actingAuthor?.avatarHash,
+        actingAuthorDeleted = actingAuthor?.deletedAt != null,
         systemActor = revision.systemActor,
         meta = revision.meta,
         modifications = modifiedEntities[revision.id],
@@ -131,7 +137,7 @@ class ActivityViewByRevisionsProvider(
   private fun getAuthors(revisions: Collection<ActivityRevision>) =
     userAccountService
       .getAllByIdsIncludingDeleted(
-        revisions.mapNotNull { it.authorId }.toSet(),
+        revisions.flatMap { listOfNotNull(it.authorId, it.actingAuthorId) }.toSet(),
       ).associateBy { it.id }
 
   private fun getModifiedEntities(): Map<Long, List<ModifiedEntityView>> {

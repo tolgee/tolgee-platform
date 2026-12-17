@@ -1,4 +1,5 @@
 import { Box, styled } from '@mui/material';
+import { useTranslate } from '@tolgee/react';
 
 import { ActorAvatar, ActorName } from 'tg.component/activity/SystemActor';
 import { useDateFormatter } from 'tg.hooks/useLocale';
@@ -24,6 +25,12 @@ const StyledTime = styled('div')`
   font-size: 11px;
 `;
 
+const StyledImpersonator = styled('span')(({ theme }) => ({
+  ...theme.typography.caption,
+  color: theme.palette.text.secondary,
+  marginLeft: theme.spacing(0.5),
+}));
+
 const StyledUser = styled(Box)`
   white-space: nowrap;
   overflow: hidden;
@@ -43,6 +50,7 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
 }) => {
   const date = new Date(item.timestamp);
   const formatDate = useDateFormatter();
+  const { t } = useTranslate();
 
   const systemActor = item.systemActor;
 
@@ -59,6 +67,13 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
           author={item.author}
           full={fullActorLabel}
         />
+        {item.impersonatedBy && (
+          <StyledImpersonator>
+            {t('activity_impersonated_by', {
+              name: item.impersonatedBy.name,
+            })}
+          </StyledImpersonator>
+        )}
       </StyledUser>
       <Box gridArea="time">
         <StyledTime>

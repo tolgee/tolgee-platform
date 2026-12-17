@@ -125,6 +125,7 @@ class ActivityRevision : java.io.Serializable {
       it.projectId = projectId
       it.organizationId = organizationId
       it.authorId = authorId
+      it.actingAuthorId = actingAuthorId
       it.batchJobChunkExecution = batchJobChunkExecution
     }
 
