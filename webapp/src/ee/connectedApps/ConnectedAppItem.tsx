@@ -51,27 +51,15 @@ export function ConnectedAppItem({ app }: Props) {
     invalidatePrefix: '/v2/user/connected-apps',
     options: {
       onSuccess: () => {
-        message.success(
-          <T
-            keyName="connected-app-revoked-message"
-            defaultValue="App disconnected"
-          />
-        );
+        message.success(<T keyName="connected-app-revoked-message" />);
       },
     },
   });
 
   const onRevoke = () => {
     confirmation({
-      confirmButtonText: (
-        <T keyName="connected-app-revoke-button" defaultValue="Disconnect" />
-      ),
-      message: (
-        <T
-          keyName="connected-app-revoke-confirmation-message"
-          defaultValue="Do you really want to disconnect this app? It will lose access to your account until you authorize it again."
-        />
-      ),
+      confirmButtonText: <T keyName="connected-app-revoke-button" />,
+      message: <T keyName="connected-app-revoke-confirmation-message" />,
       onConfirm: () => revokeMutation.mutate({ path: { id: app.id } }),
     });
   };
@@ -86,7 +74,7 @@ export function ConnectedAppItem({ app }: Props) {
       <StyledRowMeta>
         <StyledRowCell sx={{ gridArea: 'access' }}>
           <StyledRowInlineLabel>
-            <T keyName="connected-apps-column-access" defaultValue="Access" />
+            <T keyName="connected-apps-column-access" />
           </StyledRowInlineLabel>
           {app.scopes.join(', ')}
         </StyledRowCell>
@@ -96,16 +84,10 @@ export function ConnectedAppItem({ app }: Props) {
           data-cy="connected-app-projects"
         >
           <StyledRowInlineLabel>
-            <T
-              keyName="connected-apps-column-projects"
-              defaultValue="Projects"
-            />
+            <T keyName="connected-apps-column-projects" />
           </StyledRowInlineLabel>
           {app.allProjects ? (
-            <T
-              keyName="connected-app-all-projects"
-              defaultValue="All projects"
-            />
+            <T keyName="connected-app-all-projects" />
           ) : (
             app.projects.map((project) => project.name).join(', ')
           )}
@@ -113,20 +95,14 @@ export function ConnectedAppItem({ app }: Props) {
 
         <StyledRowCell sx={{ gridArea: 'authorized' }}>
           <StyledRowInlineLabel>
-            <T
-              keyName="connected-apps-column-authorized"
-              defaultValue="Authorized"
-            />
+            <T keyName="connected-apps-column-authorized" />
           </StyledRowInlineLabel>
           <FormatedDateTooltip date={app.authorizedAt} />
         </StyledRowCell>
 
         <StyledRowCell sx={{ gridArea: 'lastActive' }}>
           <StyledRowInlineLabel>
-            <T
-              keyName="connected-apps-column-last-active"
-              defaultValue="Last active"
-            />
+            <T keyName="connected-apps-column-last-active" />
           </StyledRowInlineLabel>
           {app.lastActiveAt ? (
             <FormatedDateTooltip date={app.lastActiveAt} />
@@ -143,7 +119,7 @@ export function ConnectedAppItem({ app }: Props) {
           disabled={revokeMutation.isLoading}
           onClick={onRevoke}
         >
-          <T keyName="connected-app-revoke-button" defaultValue="Disconnect" />
+          <T keyName="connected-app-revoke-button" />
         </StyledRowRevokeButton>
       </StyledRowAction>
     </StyledRoot>

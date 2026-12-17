@@ -17,11 +17,6 @@ class SessionEvictPublisher(
   private val redisTemplate: StringRedisTemplate,
   private val userSessionHotCache: UserSessionHotCache,
 ) : Logging {
-  /**
-   * Tells every instance to drop its cached revocation state for the device. Failing to reach Redis
-   * must not fail the revocation that already committed - the other instances still converge once
-   * their cache entries expire.
-   */
   fun publish(deviceId: String) {
     if (!usingRedisProvider.areWeUsingRedis) {
       return
@@ -33,6 +28,7 @@ class SessionEvictPublisher(
         jacksonObjectMapper().writeValueAsString(deviceId),
       )
     } catch (e: Exception) {
+      // revocation already committed; other instances converge on cache TTL
       logger.warn("Failed to publish session eviction", e)
     }
   }

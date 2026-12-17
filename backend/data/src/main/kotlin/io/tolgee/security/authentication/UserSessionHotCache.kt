@@ -24,7 +24,9 @@ class UserSessionHotCache(
     val expiresAt: Long,
     val superExpiresAt: Long?,
     @Volatile var lastUsedWrittenAt: Long,
-  )
+  ) {
+    fun allowsSuperAt(now: Long) = (superExpiresAt ?: 0) > now
+  }
 
   private val cache =
     Caffeine

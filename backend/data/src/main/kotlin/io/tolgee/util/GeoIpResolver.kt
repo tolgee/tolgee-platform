@@ -10,11 +10,6 @@ import org.springframework.stereotype.Component
 import java.io.File
 import java.net.InetAddress
 
-/**
- * Resolves an IP to a coarse location using a MaxMind-format database. No database file ships with
- * Tolgee: without a configured path this resolver stays disabled and every lookup returns null, so
- * the UI falls back to showing the raw IP.
- */
 @Component
 class GeoIpResolver(
   private val tolgeeProperties: TolgeeProperties,

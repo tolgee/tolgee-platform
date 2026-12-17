@@ -68,24 +68,15 @@ export function SessionListItem({ session }: Props) {
     invalidatePrefix: '/v2/user/sessions',
     options: {
       onSuccess: () => {
-        message.success(
-          <T keyName="session-revoked-message" defaultValue="Session revoked" />
-        );
+        message.success(<T keyName="session-revoked-message" />);
       },
     },
   });
 
   const onRevoke = () => {
     confirmation({
-      confirmButtonText: (
-        <T keyName="session-revoke-button" defaultValue="Revoke" />
-      ),
-      message: (
-        <T
-          keyName="session-revoke-confirmation-message"
-          defaultValue="Do you really want to revoke this session? The device using it will be logged out."
-        />
-      ),
+      confirmButtonText: <T keyName="session-revoke-button" />,
+      message: <T keyName="session-revoke-confirmation-message" />,
       onConfirm: () => revokeMutation.mutate({ path: { id: session.id } }),
     });
   };
@@ -106,10 +97,7 @@ export function SessionListItem({ session }: Props) {
             {device ? (
               device.label
             ) : (
-              <T
-                keyName="session-item-unknown-device"
-                defaultValue="Unknown device"
-              />
+              <T keyName="session-item-unknown-device" />
             )}
           </StyledDeviceLabel>
           {session.isCurrent && (
@@ -117,9 +105,7 @@ export function SessionListItem({ session }: Props) {
               data-cy="session-list-item-current-badge"
               size="small"
               color="primary"
-              label={
-                <T keyName="session-current-badge" defaultValue="This device" />
-              }
+              label={<T keyName="session-current-badge" />}
             />
           )}
         </StyledDeviceName>
@@ -131,7 +117,7 @@ export function SessionListItem({ session }: Props) {
       <StyledRowMeta>
         <StyledRowCell sx={{ gridArea: 'location' }}>
           <StyledRowInlineLabel>
-            <T keyName="sessions-column-location" defaultValue="Location" />
+            <T keyName="sessions-column-location" />
           </StyledRowInlineLabel>
           <SessionLocation session={session} />
         </StyledRowCell>
@@ -141,7 +127,7 @@ export function SessionListItem({ session }: Props) {
           data-cy="session-list-item-created"
         >
           <StyledRowInlineLabel>
-            <T keyName="sessions-column-signed-in" defaultValue="Signed in" />
+            <T keyName="sessions-column-signed-in" />
           </StyledRowInlineLabel>
           <FormatedDateTooltip date={session.createdAt} />
         </StyledRowCell>
@@ -151,10 +137,10 @@ export function SessionListItem({ session }: Props) {
           data-cy="session-list-item-last-used"
         >
           <StyledRowInlineLabel>
-            <T keyName="sessions-column-last-used" defaultValue="Last used" />
+            <T keyName="sessions-column-last-used" />
           </StyledRowInlineLabel>
           {session.isCurrent ? (
-            <T keyName="session-last-used-now" defaultValue="Active now" />
+            <T keyName="session-last-used-now" />
           ) : (
             <FormatedDateTooltip
               date={session.lastUsedAt ?? session.createdAt}
@@ -171,7 +157,7 @@ export function SessionListItem({ session }: Props) {
             variant="text"
             onClick={onRevoke}
           >
-            <T keyName="session-revoke-button" defaultValue="Revoke" />
+            <T keyName="session-revoke-button" />
           </StyledRowRevokeButton>
         )}
       </StyledRowAction>

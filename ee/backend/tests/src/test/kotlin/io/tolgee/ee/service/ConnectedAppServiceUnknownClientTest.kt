@@ -16,7 +16,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.data.domain.Pageable
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
-/** An unknown client is listed by its id, and its grant is still revoked. */
 @SpringBootTest
 class ConnectedAppServiceUnknownClientTest : AbstractSpringTest() {
   @Autowired

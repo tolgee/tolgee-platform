@@ -34,7 +34,6 @@ class UserSession : StandardAuditModel() {
   @Column(name = "device_id", nullable = false, length = 36)
   lateinit var deviceId: String
 
-  // no FK: a token is emitted before the account row is visible to this transaction
   @Column(name = "user_account_id", nullable = false)
   var userAccountId: Long = 0
 

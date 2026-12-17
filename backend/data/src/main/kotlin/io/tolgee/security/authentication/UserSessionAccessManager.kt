@@ -10,11 +10,6 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 
-/**
- * Decides whether the session behind a token is still allowed to authenticate. Sits on every
- * authenticated request, so it answers from memory and only reads the database when it has nothing
- * cached for the device.
- */
 @Component
 class UserSessionAccessManager(
   private val jdbcTemplate: JdbcTemplate,
@@ -26,14 +21,11 @@ class UserSessionAccessManager(
 ) : Logging {
   private val authenticationProperties get() = tolgeeProperties.authentication
 
-  /**
-   * @return Whether the session currently allows a super token.
-   */
-  fun checkSessionAndTrackUsage(
+  fun requireLiveSessionAndTrackUsage(
     deviceId: String,
     userAccountId: Long,
     actingUserAccountId: Long?,
-  ): Boolean {
+  ): UserSessionHotCache.Entry {
     val entry = userSessionHotCache.get(deviceId, ::readSession) ?: throw expired()
     val now = currentDateProvider.date.time
     if (entry.revoked) throw expired()
@@ -41,7 +33,7 @@ class UserSessionAccessManager(
     if (entry.userAccountId != userAccountId) throw expired()
     if (entry.actingUserAccountId != actingUserAccountId) throw expired()
     trackUsage(deviceId, entry)
-    return (entry.superExpiresAt ?: 0) > now
+    return entry
   }
 
   private fun expired() = AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
@@ -59,7 +51,6 @@ class UserSessionAccessManager(
             revoked = rs.getTimestamp("revoked_at") != null,
             expiresAt = rs.getTimestamp("expires_at").time,
             superExpiresAt = rs.getTimestamp("super_expires_at")?.time,
-            // a never-used session is as recent as its creation, so the first write waits an interval
             lastUsedWrittenAt = (rs.getTimestamp("last_used_at") ?: rs.getTimestamp("created_at")).time,
           )
         },

@@ -27,9 +27,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 
 class TolgeeAuthentication(
   private val credentials: Any?,
-  /**
-   * Device id - unique for each token. For activity logging.
-   */
   val deviceId: String?,
   private val userAccount: UserAccountDto,
   /**

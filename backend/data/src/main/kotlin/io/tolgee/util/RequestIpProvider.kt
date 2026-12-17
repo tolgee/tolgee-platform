@@ -10,15 +10,7 @@ import org.springframework.web.context.request.ServletRequestAttributes
 class RequestIpProvider(
   private val tolgeeProperties: TolgeeProperties,
 ) {
-  /**
-   * The address to record as evidence - what the session list shows and the audit log keeps.
-   *
-   * A proxy appends the address it actually observed to `X-Forwarded-For`, while a client can only
-   * prepend entries of its own, so counting from the end of the list is what makes the value
-   * unforgeable. With no proxy configured the connection's own address is used, which is the same
-   * value the rate limiter buckets on. Never the front of the list: that entry is whatever the
-   * caller chose to send.
-   */
+  // proxies append to X-Forwarded-For, clients can only prepend: count from the end, never trust the front
   fun getTrustedClientIp(): String? {
     val request = currentRequest() ?: return null
     val remoteAddr = request.remoteAddr?.take(MAX_IP_LENGTH)

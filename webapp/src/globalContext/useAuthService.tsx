@@ -276,6 +276,28 @@ export const useAuthService = (
     return true;
   }
 
+  async function revokeSessions(adminTokenToRevoke?: string) {
+    const revokes: Promise<unknown>[] = [];
+    if (tokenService.getToken()) {
+      revokes.push(revokeCurrentSessionLoadable.mutateAsync({}));
+    }
+    if (adminTokenToRevoke) {
+      // the HTTP services always send the current (impersonation) token, so the admin's goes by hand
+      revokes.push(
+        fetch(`${import.meta.env.VITE_APP_API_URL}/v2/user/sessions/current`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminTokenToRevoke}` },
+        })
+      );
+    }
+    // Revoking needs the tokens, so it has to happen before they are dropped - but a hung
+    // request must never leave the user looking signed in. Local sign-out wins the race.
+    await Promise.race([
+      Promise.allSettled(revokes),
+      new Promise((resolve) => setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS)),
+    ]);
+  }
+
   function redirectToAfterLoginLink(forUserId: number | undefined) {
     history.replace(getRedirectUrl(forUserId));
     securityService.removeAfterLoginLink();
@@ -438,28 +460,7 @@ export const useAuthService = (
       }
     },
     async logout() {
-      const revokes: Promise<unknown>[] = [];
-      if (tokenService.getToken()) {
-        revokes.push(revokeCurrentSessionLoadable.mutateAsync({}));
-      }
-      if (adminToken) {
-        // the HTTP services always send the current (impersonation) token, so the admin's goes by hand
-        revokes.push(
-          fetch(
-            `${import.meta.env.VITE_APP_API_URL}/v2/user/sessions/current`,
-            {
-              method: 'DELETE',
-              headers: { Authorization: `Bearer ${adminToken}` },
-            }
-          )
-        );
-      }
-      // Revoking needs the tokens, so it has to happen before they are dropped - but a hung
-      // request must never leave the user looking signed in. Local sign-out wins the race.
-      await Promise.race([
-        Promise.allSettled(revokes),
-        new Promise((resolve) => setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS)),
-      ]);
+      await revokeSessions(adminToken);
       setPasskeyPromptEvent(undefined);
       setAdminToken(undefined);
       return setJwtToken(undefined);
@@ -500,10 +501,11 @@ export const useAuthService = (
       setAdminToken(jwtToken);
       setJwtToken(customerJwt);
     },
-    exitDebugCustomerAccount() {
+    async exitDebugCustomerAccount() {
       if (adminToken === undefined) {
         return;
       }
+      await revokeSessions();
       setAdminToken(undefined);
       setJwtToken(adminToken);
     },

@@ -1,12 +1,19 @@
 package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
+import io.tolgee.model.UserAccount
 import io.tolgee.model.UserSession
 import io.tolgee.model.enums.UserSessionType
 import java.util.Date
 
 class UserSessionStatesTestData : ConnectedAppsTestData() {
   private val now = Date()
+  val supporter: UserAccount =
+    root
+      .addUserAccount {
+        username = "session-states-supporter"
+        role = UserAccount.Role.SUPPORTER
+      }.self
 
   val liveSession = addSession(userAccountBuilder) {}
   val staleSession = addSession(userAccountBuilder) { lastRefreshedAt = Date(now.time - 3_600_000) }

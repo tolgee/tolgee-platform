@@ -39,9 +39,9 @@ export function SessionLocation({ session }: Props) {
 
   if (!label) {
     const fallback = !ip ? (
-      <T keyName="session-item-unknown-location" defaultValue="—" />
+      '-'
     ) : isLocalIp(ip) ? (
-      <T keyName="session-location-local" defaultValue="Local network" />
+      <T keyName="session-location-local" />
     ) : (
       ip
     );
@@ -60,11 +60,7 @@ export function SessionLocation({ session }: Props) {
 
   const full =
     city && country ? (
-      <T
-        keyName="session-location"
-        defaultValue="{city}, {country}"
-        params={{ city, country }}
-      />
+      <T keyName="session-location" params={{ city, country }} />
     ) : (
       label
     );

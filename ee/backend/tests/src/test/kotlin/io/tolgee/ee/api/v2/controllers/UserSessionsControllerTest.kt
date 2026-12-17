@@ -117,7 +117,6 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
   fun `hides a session of another user rather than forbidding it`() {
     val foreign = testData.otherUserSession
 
-    // 404, not 403: a distinct status would tell a caller which session ids exist on other accounts
     performAuthDelete("/v2/user/sessions/${foreign.id}").andIsNotFound
   }
 
@@ -138,7 +137,6 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
       .revokedAt.assert
       .isNull()
     revokedEventsFor(foreign.deviceId).assert.isEmpty()
-    // the caller can still use its own token
     performAuthGet("/v2/user/sessions").andIsOk
   }
 

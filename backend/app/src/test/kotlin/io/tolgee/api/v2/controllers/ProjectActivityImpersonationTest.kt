@@ -1,11 +1,10 @@
 package io.tolgee.api.v2.controllers
 
 import io.tolgee.ActivityTestUtil
-import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.development.testDataBuilder.data.ProjectActivityImpersonationTestData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.UserSessionType
 import io.tolgee.testing.AuthorizedControllerTest
 import org.junit.jupiter.api.AfterEach
@@ -22,19 +21,12 @@ class ProjectActivityImpersonationTest : AuthorizedControllerTest() {
   @Autowired
   private lateinit var activityUtil: ActivityTestUtil
 
-  lateinit var testData: BaseTestData
-  lateinit var admin: UserAccount
+  lateinit var testData: ProjectActivityImpersonationTestData
+  private val admin get() = testData.admin
 
   @BeforeEach
   fun setup() {
-    testData = BaseTestData()
-    admin =
-      testData.root
-        .addUserAccount {
-          username = "activity_impersonating_admin"
-          name = "Impersonating Admin"
-          role = UserAccount.Role.ADMIN
-        }.self
+    testData = ProjectActivityImpersonationTestData()
     testDataService.saveTestData(testData.root)
   }
 

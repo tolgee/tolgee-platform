@@ -2,6 +2,8 @@ package io.tolgee.service.security
 
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.SessionBookkeepingExecutor
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.model.UserSession
 import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserSessionType
@@ -87,17 +89,19 @@ class UserSessionService(
   ) {
     val ip = requestIpProvider.getTrustedClientIp()
     val location = geoIpResolver.resolve(ip)
-    userSessionRepository.refreshSession(
-      now = currentDateProvider.date,
-      deviceId = deviceId,
-      ip = ip,
-      userAgent = requestUserAgentProvider.getUserAgent(),
-      expiresAt = expiresAt,
-      superExpiresAt = superExpiresAt,
-      countryCode = location?.countryCode,
-      country = location?.country,
-      city = location?.city,
-    )
+    val refreshed =
+      userSessionRepository.refreshSession(
+        now = currentDateProvider.date,
+        deviceId = deviceId,
+        ip = ip,
+        userAgent = requestUserAgentProvider.getUserAgent(),
+        expiresAt = expiresAt,
+        superExpiresAt = superExpiresAt,
+        countryCode = location?.countryCode,
+        country = location?.country,
+        city = location?.city,
+      )
+    if (refreshed == 0) throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
 
     val session = userSessionRepository.findByDeviceId(deviceId)
     authAuditService.record(
@@ -155,10 +159,6 @@ class UserSessionService(
     return revokeAll(sessions, revokedById)
   }
 
-  /**
-   * For account-wide events (password, MFA, sign-in method): every live session dies, impersonation
-   * included, except the device the caller is using right now, which the caller refreshes.
-   */
   @Transactional
   fun revokeAllLive(
     userAccountId: Long,

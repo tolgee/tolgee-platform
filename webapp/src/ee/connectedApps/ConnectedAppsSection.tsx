@@ -28,14 +28,11 @@ export const ConnectedAppsSection = () => {
   return (
     <Box mt={4} data-cy="account-security-connected-apps">
       <Typography variant="h6">
-        <T keyName="connected-apps-title" defaultValue="Connected apps" />
+        <T keyName="connected-apps-title" />
       </Typography>
 
       <Box sx={{ mt: 1, mb: 2 }}>
-        <T
-          keyName="connected-apps-description"
-          defaultValue="Applications you authorized to access your account on your behalf. Disconnect any you no longer use."
-        />
+        <T keyName="connected-apps-description" />
       </Box>
 
       <StyledListContainer>

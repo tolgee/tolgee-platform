@@ -246,8 +246,6 @@ class UserAccountService(
 
   private fun deleteWithFetchedData(toDelete: UserAccount) {
     oauth2AuthorizationService.revokeAllForUser(toDelete.id)
-    // The audit trail deliberately outlives the account, but a session row is not audit - it
-    // carries the person's IP, user agent and city, and there is nothing left to revoke.
     userSessionRepository.deleteAllByUserAccountId(toDelete.id)
     toDelete.emailVerification?.let {
       entityManager.remove(it)
@@ -334,7 +332,7 @@ class UserAccountService(
     password: String?,
     trigger: AllTokensInvalidatedTrigger,
   ): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount, trigger)
+    revokeSessionsAndOAuthGrants(userAccount, trigger, keepCallersDevice = false)
     userAccount.password = passwordEncoder.encode(password)
     requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
@@ -369,7 +367,7 @@ class UserAccountService(
         ?: throw ValidationException(Message.INVALID_OTP_CODE)
     userAccount.totpKey = key
     userAccount.totpLastUsedTimeStep = matchedStep
-    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_ENABLED)
+    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_ENABLED, keepCallersDevice = true)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_ENABLED)
     return savedUser
@@ -382,7 +380,7 @@ class UserAccountService(
     userAccount.totpLastUsedTimeStep = null
     // note: if support for more MFA methods is added, this should be only done if no other MFA method is enabled
     userAccount.mfaRecoveryCodes = emptyList()
-    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_DISABLED)
+    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_DISABLED, keepCallersDevice = true)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_DISABLED)
     return savedUser
@@ -596,7 +594,7 @@ class UserAccountService(
     val matches = passwordEncoder.matches(dto.currentPassword, userAccount.password)
     if (!matches) throw PermissionException(Message.WRONG_CURRENT_PASSWORD)
 
-    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.PASSWORD_CHANGE)
+    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.PASSWORD_CHANGE, keepCallersDevice = true)
     userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
     requirePasskeysReviewIfAny(userAccount)
@@ -653,21 +651,23 @@ class UserAccountService(
   fun invalidateTokens(
     userAccount: UserAccount,
     trigger: AllTokensInvalidatedTrigger,
+    keepCallersDevice: Boolean = false,
   ): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount, trigger)
+    revokeSessionsAndOAuthGrants(userAccount, trigger, keepCallersDevice)
     return userAccountRepository.save(userAccount)
   }
 
   private fun revokeSessionsAndOAuthGrants(
     userAccount: UserAccount,
     trigger: AllTokensInvalidatedTrigger,
+    keepCallersDevice: Boolean,
   ) {
     userAccount.tokensValidNotBefore = DateUtils.truncate(currentDateProvider.date, Calendar.SECOND)
     val caller = authenticationFacade.authenticatedUserOrNull
     userSessionService.revokeAllLive(
       userAccountId = userAccount.id,
-      // the caller's own device survives because the caller refreshes its token right after
-      exceptDeviceId = authenticationFacade.deviceIdOrNull.takeIf { caller?.id == userAccount.id },
+      // the caller must refresh this device's token right after, as the old one predates tokensValidNotBefore
+      exceptDeviceId = authenticationFacade.deviceIdOrNull.takeIf { keepCallersDevice && caller?.id == userAccount.id },
       revokedById = caller?.id ?: userAccount.id,
     )
     oauth2AuthorizationService.revokeAllForUser(userAccount.id)

@@ -1,6 +1,7 @@
 package io.tolgee.testing
 
 import io.tolgee.development.testDataBuilder.ContributorActivityRecorder
+import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.fixtures.AuthRequestPerformer
 import io.tolgee.fixtures.AuthorizedRequestFactory.init
 import io.tolgee.fixtures.AuthorizedRequestPerformer
@@ -81,7 +82,11 @@ abstract class AuthorizedControllerTest :
   protected fun generateJwtToken(userAccountId: Long): String {
     val deviceId = loginDeviceId
     if (deviceId != null) {
-      return jwtService.emitRefreshToken(userAccountId, deviceId, isSuper = true)
+      try {
+        return jwtService.emitRefreshToken(userAccountId, deviceId, isSuper = true)
+      } catch (_: AuthExpiredException) {
+        // the test revoked this login's session, so sign in again
+      }
     }
     val token = jwtService.emitToken(userAccountId, type = UserSessionType.TEST, isSuper = true)
     loginDeviceId = jwtService.validateToken(token).deviceId
@@ -115,7 +120,7 @@ abstract class AuthorizedControllerTest :
     content: Any?,
     httpHeaders: HttpHeaders,
   ): ResultActions {
-    return requestPerformer.performDelete(url, content)
+    return requestPerformer.performDelete(url, content, httpHeaders)
   }
 
   override fun performGet(
@@ -188,9 +193,9 @@ abstract class AuthorizedControllerTest :
   }
 
   fun refreshJwtToken() {
-    if (_userAccount != null) {
-      init(generateJwtToken(_userAccount!!.id))
-    }
+    val account = _userAccount ?: return
+    if (userAccountService.findActive(account.username) == null) return
+    init(generateJwtToken(account.id))
   }
 
   override fun setForcedDate(date: Date) {

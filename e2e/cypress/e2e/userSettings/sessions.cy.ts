@@ -48,7 +48,7 @@ describe('Active sessions', () => {
     accountSecurity
       .getSessionRow('10.10.0.5')
       .findDcy('session-list-item-device')
-      .contains('Safari · iOS');
+      .contains('Safari · iPhone');
     // an Android user agent also says "Linux", a macOS one also says "Safari"
     accountSecurity
       .getSessionRow('10.10.0.6')

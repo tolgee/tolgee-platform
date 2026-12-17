@@ -55,7 +55,7 @@ export const SessionsSection = () => {
     <Box mt={4} data-cy="account-security-sessions">
       <StyledHeading>
         <Typography variant="h6">
-          <T keyName="sessions-title" defaultValue="Active sessions" />
+          <T keyName="sessions-title" />
         </Typography>
         <RevokeAllOtherSessionsButton />
       </StyledHeading>
@@ -63,7 +63,6 @@ export const SessionsSection = () => {
       <Box sx={{ mt: 1, mb: 2 }}>
         <T
           keyName="sessions-description"
-          defaultValue="These are the devices currently signed in to your account. Revoke any session you don't recognize. Sessions don't cover <apiKeysLink>project API keys</apiKeysLink> and <patsLink>Personal Access Tokens</patsLink>, which are managed separately."
           params={{
             apiKeysLink: <StyledLink to={LINKS.USER_API_KEYS.build()} />,
             patsLink: <StyledLink to={LINKS.USER_PATS.build()} />,
@@ -85,7 +84,6 @@ export const SessionsSection = () => {
         <StyledAttribution>
           <T
             keyName="sessions-geoip-attribution"
-            defaultValue="IP geolocation by <link>DB-IP</link>"
             params={{
               link: (
                 <a href="https://db-ip.com" target="_blank" rel="noreferrer" />

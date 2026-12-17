@@ -1,6 +1,7 @@
 package io.tolgee.security.session
 
 import io.tolgee.development.testDataBuilder.data.UserSessionLifecycleTestData
+import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.AuthAuditEventType
@@ -13,6 +14,7 @@ import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -127,25 +129,30 @@ class UserSessionLifecycleTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `refreshing a device that has no session creates none`() {
+  fun `refreshing a device that has no session is rejected and creates none`() {
     val deviceId = UUID.randomUUID().toString()
 
     withRequestContext {
-      jwtService.emitRefreshToken(testData.user.id, deviceId)
+      assertThrows<AuthExpiredException> { jwtService.emitRefreshToken(testData.user.id, deviceId) }
     }
 
     userSessionRepository.findByDeviceId(deviceId).assert.isNull()
   }
 
   @Test
-  fun `refresh never revives or rewrites a revoked session`() {
+  fun `refresh of a revoked session is rejected and never rewrites it`() {
     val seeded = testData.revokedSession
     val deviceId = seeded.deviceId
     val owner = testData.otherUser
 
     withRequestContext(ip = "2.2.2.2", userAgent = "new-agent") {
-      jwtService.emitRefreshToken(owner.id, deviceId)
+      assertThrows<AuthExpiredException> { jwtService.emitRefreshToken(owner.id, deviceId) }
     }
+    authAuditEventRepository
+      .findAll()
+      .filter { it.type == AuthAuditEventType.TOKEN_REFRESH && it.deviceId == deviceId }
+      .assert
+      .isEmpty()
 
     val row = userSessionRepository.findByDeviceId(deviceId)!!
     row.type.assert.isEqualTo(UserSessionType.LOGIN_GITHUB)

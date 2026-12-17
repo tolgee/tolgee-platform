@@ -93,6 +93,19 @@ class JwtServiceTest {
     Mockito.`when`(authenticationProperties.jwtSuperExpiration).thenReturn(SUPER_JWT_LIFETIME)
 
     Mockito.`when`(currentDateProvider.date).thenReturn(now)
+    Mockito
+      .`when`(
+        userSessionAccessManager.requireLiveSessionAndTrackUsage(Mockito.anyString(), Mockito.anyLong(), Mockito.any()),
+      ).thenReturn(
+        UserSessionHotCache.Entry(
+          userAccountId = TEST_USER_ID,
+          actingUserAccountId = null,
+          revoked = false,
+          expiresAt = Long.MAX_VALUE,
+          superExpiresAt = Long.MAX_VALUE,
+          lastUsedWrittenAt = now.time,
+        ),
+      )
 
     Mockito.`when`(userAccountService.findDto(Mockito.anyLong())).thenReturn(null)
     Mockito.`when`(userAccountService.findDto(TEST_USER_ID)).thenReturn(userAccount)
@@ -167,10 +180,6 @@ class JwtServiceTest {
   fun `it stores the super powers of tokens when it has them`() {
     val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
     val superToken = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isSuper = true)
-    Mockito
-      .`when`(
-        userSessionAccessManager.checkSessionAndTrackUsage(Mockito.anyString(), Mockito.anyLong(), Mockito.isNull()),
-      ).thenReturn(true)
 
     val auth = jwtService.validateToken(token)
     val superAuth = jwtService.validateToken(superToken)

@@ -40,10 +40,12 @@ interface UserSessionRepository : JpaRepository<UserSession, Long> {
   @Query(
     """
     select us from UserSession us
-    where us.userAccountId = :userAccountId
+    where (
+        (us.userAccountId = :userAccountId and us.type <> :impersonationType)
+          or us.actingUserAccountId = :userAccountId
+      )
       and us.revokedAt is null
       and us.expiresAt > :now
-      and us.type <> :impersonationType
       and us.deviceId <> :exceptDeviceId
     """,
   )
@@ -57,7 +59,7 @@ interface UserSessionRepository : JpaRepository<UserSession, Long> {
   @Query(
     """
     select us from UserSession us
-    where us.userAccountId = :userAccountId
+    where (us.userAccountId = :userAccountId or us.actingUserAccountId = :userAccountId)
       and us.revokedAt is null
       and us.expiresAt > :now
       and us.deviceId <> :exceptDeviceId

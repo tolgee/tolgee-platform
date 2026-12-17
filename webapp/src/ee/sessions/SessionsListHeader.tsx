@@ -17,16 +17,16 @@ export function SessionsListHeader() {
   return (
     <StyledRoot data-cy="sessions-list-header">
       <Box>
-        <T keyName="sessions-column-device" defaultValue="Device" />
+        <T keyName="sessions-column-device" />
       </Box>
       <Box>
-        <T keyName="sessions-column-location" defaultValue="Location" />
+        <T keyName="sessions-column-location" />
       </Box>
       <Box>
-        <T keyName="sessions-column-signed-in" defaultValue="Signed in" />
+        <T keyName="sessions-column-signed-in" />
       </Box>
       <Box>
-        <T keyName="sessions-column-last-used" defaultValue="Last used" />
+        <T keyName="sessions-column-last-used" />
       </Box>
       <Box />
     </StyledRoot>

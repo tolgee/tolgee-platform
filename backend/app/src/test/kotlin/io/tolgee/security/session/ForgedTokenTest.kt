@@ -1,7 +1,7 @@
 package io.tolgee.security.session
 
 import io.jsonwebtoken.Jwts
-import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.development.testDataBuilder.data.ForgedTokenTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserAccount
@@ -37,20 +37,13 @@ class ForgedTokenTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var hotCache: UserSessionHotCache
 
-  lateinit var testData: BaseTestData
-  lateinit var attacker: UserAccount
-  lateinit var admin: UserAccount
+  lateinit var testData: ForgedTokenTestData
+  private val attacker get() = testData.attacker
+  private val admin get() = testData.admin
 
   @BeforeEach
   fun setup() {
-    testData = BaseTestData()
-    attacker = testData.root.addUserAccount { username = "forger@tolgee.io" }.self
-    admin =
-      testData.root
-        .addUserAccount {
-          username = "forged-admin@tolgee.io"
-          role = UserAccount.Role.ADMIN
-        }.self
+    testData = ForgedTokenTestData()
     testDataService.saveTestData(testData.root)
     hotCache.invalidateAll()
   }

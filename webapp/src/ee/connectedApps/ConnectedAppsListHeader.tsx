@@ -17,25 +17,19 @@ export function ConnectedAppsListHeader() {
   return (
     <StyledRoot data-cy="connected-apps-list-header">
       <Box>
-        <T keyName="connected-apps-column-app" defaultValue="App" />
+        <T keyName="connected-apps-column-app" />
       </Box>
       <Box>
-        <T keyName="connected-apps-column-access" defaultValue="Access" />
+        <T keyName="connected-apps-column-access" />
       </Box>
       <Box>
-        <T keyName="connected-apps-column-projects" defaultValue="Projects" />
+        <T keyName="connected-apps-column-projects" />
       </Box>
       <Box>
-        <T
-          keyName="connected-apps-column-authorized"
-          defaultValue="Authorized"
-        />
+        <T keyName="connected-apps-column-authorized" />
       </Box>
       <Box>
-        <T
-          keyName="connected-apps-column-last-active"
-          defaultValue="Last active"
-        />
+        <T keyName="connected-apps-column-last-active" />
       </Box>
       <Box />
     </StyledRoot>

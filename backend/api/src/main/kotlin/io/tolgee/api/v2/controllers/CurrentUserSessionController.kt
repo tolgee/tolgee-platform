@@ -24,10 +24,6 @@ class CurrentUserSessionController(
   private val userSessionService: UserSessionService,
   private val authenticationFacade: AuthenticationFacade,
 ) : IController {
-  /**
-   * Revoking your own session only ever reduces your own access, so it stays available to a
-   * read-only (supporter) principal.
-   */
   @DeleteMapping(value = ["/current"])
   @Operation(summary = "Revoke the session of the current token")
   @BypassEmailVerification

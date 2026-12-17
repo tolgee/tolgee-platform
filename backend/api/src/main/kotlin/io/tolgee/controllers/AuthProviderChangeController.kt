@@ -79,7 +79,11 @@ class AuthProviderChangeController(
   ): JwtAuthenticationResponse {
     val user = authenticationFacade.authenticatedUserEntity
     authProviderChangeService.accept(user, request.id)
-    userAccountService.invalidateTokens(user, AllTokensInvalidatedTrigger.AUTH_PROVIDER_CHANGE)
+    userAccountService.invalidateTokens(
+      user,
+      AllTokensInvalidatedTrigger.AUTH_PROVIDER_CHANGE,
+      keepCallersDevice = true,
+    )
     return JwtAuthenticationResponse(jwtService.emitTokenRefreshForCurrentUser(isSuper = true))
   }
 

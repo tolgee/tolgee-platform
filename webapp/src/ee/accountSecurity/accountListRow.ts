@@ -26,7 +26,7 @@ export const StyledHeaderRow = styled(Box)`
     border-bottom: 1px solid ${({ theme }) => theme.palette.divider1};
     font-size: ${({ theme }) => theme.typography.caption.fontSize};
     font-weight: ${({ theme }) => theme.typography.fontWeightMedium};
-    line-height: 1.5;
+    line-height: ${({ theme }) => theme.typography.caption.lineHeight};
     color: ${({ theme }) => theme.palette.text.secondary};
   }
 `;
@@ -80,7 +80,8 @@ export const StyledRowRevokeButton = styled(Button)`
 
   &:hover {
     color: ${({ theme }) => theme.palette.error.main};
-    background: ${({ theme }) => alpha(theme.palette.error.main, 0.08)};
+    background: ${({ theme }) =>
+      alpha(theme.palette.error.main, theme.palette.action.hoverOpacity)};
   }
 `;
 

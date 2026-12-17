@@ -1,8 +1,10 @@
 package io.tolgee.security.session
 
 import io.tolgee.development.testDataBuilder.data.UserSessionStatesTestData
+import io.tolgee.dtos.request.UserUpdatePasswordRequestDto
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
+import io.tolgee.fixtures.bearerHeaders
 import io.tolgee.model.UserSession
 import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserSessionType
@@ -19,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
 import java.util.Date
 
@@ -213,6 +216,61 @@ class SessionRevocationTest : AuthorizedControllerTest() {
 
     // still the very same entry: no cold miss happened in between
     cached(deviceId).assert.isSameAs(before)
+  }
+
+  @Test
+  fun `a password change keeps the caller signed in and ends every other session of the user`() {
+    val callerToken = emitToken()
+    val otherToken = emitToken()
+    warmUp(otherToken)
+
+    val newToken = changePassword(callerToken)
+
+    performWithToken(newToken).andIsOk
+    performWithToken(otherToken).andIsUnauthorized
+    userSessionRepository
+      .findByDeviceId(testData.impersonationSession.deviceId)!!
+      .revokedAt.assert.isNotNull
+  }
+
+  @Test
+  fun `a password change ends the impersonations the user started`() {
+    val supporterToken = jwtService.emitToken(testData.supporter.id, type = UserSessionType.LOGIN_NATIVE)
+    val impersonationToken = impersonateAsSupporter()
+    warmUp(impersonationToken)
+
+    changePassword(supporterToken)
+
+    performWithToken(impersonationToken).andIsUnauthorized
+  }
+
+  @Test
+  fun `a read-only impersonation can sign itself out`() {
+    val token = impersonateAsSupporter()
+
+    performDelete("/v2/user/sessions/current", null, bearerHeaders(token)).andIsOk
+
+    performWithToken(token).andIsUnauthorized
+  }
+
+  private fun impersonateAsSupporter(): String =
+    jwtService.emitToken(
+      testData.user.id,
+      type = UserSessionType.IMPERSONATION,
+      actingAsUserAccountId = testData.supporter.id,
+      isReadOnly = true,
+    )
+
+  private fun changePassword(token: String): String {
+    val body =
+      performPut(
+        "/v2/user/password",
+        UserUpdatePasswordRequestDto(currentPassword = "admin", password = "new password 123"),
+        bearerHeaders(token),
+      ).andIsOk
+        .andReturn()
+        .response.contentAsString
+    return jacksonObjectMapper().readTree(body)["accessToken"].asText()
   }
 
   private fun cached(deviceId: String) = hotCache.get(deviceId) { null }

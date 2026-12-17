@@ -288,13 +288,14 @@ class JwtService(
       }
     }
 
-    val sessionAllowsSuper =
-      userSessionAccessManager.checkSessionAndTrackUsage(
+    val session =
+      userSessionAccessManager.requireLiveSessionAndTrackUsage(
         deviceId = deviceId,
         userAccountId = account.id,
         actingUserAccountId = actor?.id,
       )
-    val hasSuperPowers = sessionAllowsSuper && steClaim != null && steClaim > currentDateProvider.date.time
+    val now = currentDateProvider.date.time
+    val hasSuperPowers = session.allowsSuperAt(now) && steClaim != null && steClaim > now
 
     return TolgeeAuthentication(
       credentials = jws,
