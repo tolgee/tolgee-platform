@@ -159,21 +159,23 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
           </LabelHint>
         </StyledInputLabel>
         <Box display="flex" alignItems="center" gap={1.5}>
-          {branch ? (
-            <GitTolgeeBranchChip
-              name={branch.tolgeeBranchName ?? ''}
-              size="default"
-              hint={t('git_branch_tolgee_fixed')}
-            />
-          ) : (
-            <BranchSelect
-              branch={tolgeeBranch?.id}
-              hideDefault
-              hiddenIds={others.map((b) => b.tolgeeBranchId ?? 0)}
-              onSelect={setTolgeeBranch}
-              onDefaultValue={setTolgeeBranch}
-            />
-          )}
+          <Box display="flex" minWidth={0} maxWidth="50%">
+            {branch ? (
+              <GitTolgeeBranchChip
+                name={branch.tolgeeBranchName ?? ''}
+                size="default"
+                hint={t('git_branch_tolgee_fixed')}
+              />
+            ) : (
+              <BranchSelect
+                branch={tolgeeBranch?.id}
+                hideDefault
+                hiddenIds={others.map((b) => b.tolgeeBranchId ?? 0)}
+                onSelect={setTolgeeBranch}
+                onDefaultValue={setTolgeeBranch}
+              />
+            )}
+          </Box>
           <GitBranchArrow />
           <Box flexGrow={1} minWidth={0} display="grid">
             <Select

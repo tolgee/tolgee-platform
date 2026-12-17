@@ -123,11 +123,42 @@ object GitTranslationFilesFinder {
     val typed = path.trim().let { it.takeIf { !isPlurals } ?: it.removeSuffix("dict") }
     if (typed.isEmpty()) return GitPathReading(null, GitPathProblem.EMPTY)
     if ('\\' in typed || typed.any { it.isISOControl() }) return GitPathReading(null, GitPathProblem.INVALID)
-    val reading = toTemplate(typed, project, extension)
+    val reading = withFlutterLanguage(toTemplate(typed, project, extension), typed, extension)
     val template = reading.template ?: return reading
     if (project.needsNamespace && NAMESPACE !in template) return GitPathReading(null, GitPathProblem.NEEDS_NAMESPACE)
     if (!isValid(template, extension)) return GitPathReading(null, GitPathProblem.INVALID)
     return reading
+  }
+
+  /**
+   * Flutter names a region with an underscore, `app_pt_BR.arb`. A path of a language without a
+   * region does not show which separator is used, so the underscore is taken.
+   */
+  private fun withFlutterLanguage(
+    reading: GitPathReading,
+    typed: String,
+    extension: String,
+  ): GitPathReading {
+    val template = reading.template ?: return reading
+    if (extension != FLUTTER_EXTENSION || hasPlaceholder(typed)) return reading
+    if (reading.language?.contains('-') == true) return reading
+    return GitPathReading(template.replace(LANGUAGE_TAG, SNAKE_LANGUAGE_TAG), reading.problem, reading.language)
+  }
+
+  /**
+   * The files by their pattern. Flutter files that name a region with a dash pull the ones without
+   * a region to their pattern, so one folder is not taken for two places.
+   */
+  private fun byTemplate(
+    readings: List<Pair<String, GitPathReading>>,
+  ): Map<String, List<Pair<String, GitPathReading>>> {
+    val templates = readings.mapNotNull { (_, reading) -> reading.template }.toSet()
+    return readings.groupBy { (path, reading) ->
+      val template = reading.template!!
+      val dashed = template.replace(SNAKE_LANGUAGE_TAG, LANGUAGE_TAG)
+      val hasRegion = reading.language!!.contains('-')
+      dashed.takeIf { extensionOf(path) == FLUTTER_EXTENSION && !hasRegion && it in templates } ?: template
+    }
   }
 
   /** The places that hold translation files, best first. */
@@ -143,8 +174,7 @@ object GitTranslationFilesFinder {
         .filter { (_, reading) -> reading.template != null && reading.language != null }
     val existing = files.toSet()
     val places =
-      readings
-        .groupBy { (_, reading) -> reading.template!! }
+      byTemplate(readings)
         .filter { (template, found) -> isPlace(template, found.map { it.second.language!! }, project) }
         .map { (template, found) ->
           val extension = extensionOf(found.first().first)
@@ -400,7 +430,7 @@ object GitTranslationFilesFinder {
       return GitPathReading("$above$name/$file.$CATALOG_EXTENSION", null)
     }
     if (!isOfProject(name, project)) return withoutLanguage(above + name, project, extension)
-    val language = above + placeholderOf(name, extension)
+    val language = above + placeholderOf(name)
     if (project.needsNamespace) return GitPathReading("$language/$NAMESPACE_FILE", null, normalize(name))
     return GitPathReading("$language.$extension", null, normalize(name))
   }
@@ -562,20 +592,15 @@ object GitTranslationFilesFinder {
     val parts =
       pieces.parts.indices.mapNotNull { index ->
         val match = matches.firstOrNull { index in it.run } ?: return@mapNotNull pieces.parts[index]
-        placeholderOf(match.text, pieces.extension.removePrefix(".")).takeIf { index == match.run.first }
+        placeholderOf(match.text).takeIf { index == match.run.first }
       }
     return parts.joinToString("") + pieces.extension
   }
 
-  private fun placeholderOf(
-    text: String,
-    extension: String = "",
-  ): String {
+  private fun placeholderOf(text: String): String {
     if (text == ANDROID_BASE_FOLDER || ANDROID_LANGUAGE_FOLDER.matches(text)) return ANDROID_FOLDER
     if (text.endsWith(APPLE_FOLDER_END)) return placeholderOf(text.removeSuffix(APPLE_FOLDER_END)) + APPLE_FOLDER_END
     if ('_' in text) return SNAKE_LANGUAGE_TAG
-    // Flutter reads only an underscore, and a language without a region does not show which one is used.
-    if (extension == FLUTTER_EXTENSION && '-' !in text) return SNAKE_LANGUAGE_TAG
     return LANGUAGE_TAG
   }
 
@@ -673,7 +698,12 @@ object GitTranslationFilesFinder {
     project: GitFilesProject,
   ) {
     val files = found.map { it.first }
-    val example = exampleOf(found, expected.map { it.second }, project)
+    val example =
+      exampleOf(
+        found.filter { it.second.template == template }.ifEmpty { found },
+        expected.map { it.second },
+        project,
+      )
     val matchedLanguages =
       expected
         .filter { it.second in existing }

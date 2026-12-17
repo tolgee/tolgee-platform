@@ -118,13 +118,15 @@ class GitRepositoryConnectionService(
     // A return from GitHub may be writing the installation and the name of the same row.
     entityManager.refresh(connection, LockModeType.PESSIMISTIC_WRITE)
     val pushedBefore = connection.whatIsPushed()
+    val scheduleBefore = connection.pushSchedule
     connection.set(dto, template)
     connectionRepository.save(connection)
     if (connection.whatIsPushed() != pushedBefore) {
       schedulingService.markSettingsChanged(connection)
       return connection
     }
-    schedulingService.planAgain(connection)
+    val leavesManual = scheduleBefore == GitPushSchedule.MANUAL && connection.pushSchedule != GitPushSchedule.MANUAL
+    schedulingService.planAgain(connection, leavesManual)
     return connection
   }
 
