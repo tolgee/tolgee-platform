@@ -57,6 +57,7 @@ export const AiReviewPopover = ({
   const failed = status === 'FAILED';
   const pending = status === 'PENDING';
   const scoreOnly = isScoreOnlyStatus(status);
+  const wouldPass = status === 'SCORE_ONLY_PASS';
   const overridden = status === 'OVERRIDDEN';
   const reviewed = state === 'REVIEWED';
   // Below the threshold, but Translation protection keeps the translation Reviewed.
@@ -232,8 +233,17 @@ export const AiReviewPopover = ({
               color="text.primary"
               sx={{ ...OUTCOME, mt: -0.5 }}
               data-cy="ai-review-popover-score-only"
+              data-cy-passes={String(wouldPass)}
             >
-              {t('ai_review_popover_outcome_score_only')}
+              {details.threshold == null
+                ? t('ai_review_popover_outcome_score_only')
+                : wouldPass
+                ? t('ai_review_popover_outcome_would_be_marked', {
+                    threshold: details.threshold,
+                  })
+                : t('ai_review_popover_outcome_would_stay', {
+                    threshold: details.threshold,
+                  })}
             </Typography>
           )}
 

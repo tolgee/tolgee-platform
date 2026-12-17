@@ -101,13 +101,13 @@ describe('AI review rule dialog', () => {
     dialog.getScopeOption('main').should('not.exist');
   });
 
-  it('the threshold shows only for Active rules', () => {
+  it('the threshold and the rule order info show in both modes', () => {
     const dialog = openCreateDialog(projectId);
-    gcy('ai-review-rule-form-threshold-slider').should('not.exist');
+    gcy('ai-review-rule-form-threshold-slider').should('be.visible');
+    gcy('ai-review-rule-form-threshold-order').should('be.visible');
     dialog.selectActiveMode();
     gcy('ai-review-rule-form-threshold-slider').should('be.visible');
-    dialog.selectScoreOnlyMode();
-    gcy('ai-review-rule-form-threshold-slider').should('not.exist');
+    gcy('ai-review-rule-form-threshold-order').should('be.visible');
   });
 
   it('Never hides prompt, mode, threshold and QA and shows the info', () => {

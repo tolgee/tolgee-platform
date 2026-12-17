@@ -24,11 +24,6 @@ export class E2AiReviewRuleDialog {
     return this;
   }
 
-  selectScoreOnlyMode() {
-    gcy('ai-review-rule-form-mode-score-only').click();
-    return this;
-  }
-
   getSaveButton() {
     return gcy('ai-review-rule-form-save');
   }

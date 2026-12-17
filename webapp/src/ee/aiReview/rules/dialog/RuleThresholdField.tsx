@@ -1,4 +1,4 @@
-import { Box, Link, Slider, TextField } from '@mui/material';
+import { Box, Link, Slider, TextField, Typography } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { useFormikContext } from 'formik';
 
@@ -26,9 +26,13 @@ export const RuleThresholdField = () => {
           disableInteractive={false}
           title={
             <>
-              {t('ai_review_rule_form_threshold_info_scoring', {
-                threshold: String(threshold),
-              })}{' '}
+              {values.mode === 'ACTIVE'
+                ? t('ai_review_rule_form_threshold_info_scoring', {
+                    threshold: String(threshold),
+                  })
+                : t('ai_review_rule_form_threshold_info_score_only', {
+                    threshold: String(threshold),
+                  })}{' '}
               <Link
                 target="_blank"
                 rel="noopener noreferrer"
@@ -102,6 +106,13 @@ export const RuleThresholdField = () => {
           }}
         />
       </Box>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        data-cy="ai-review-rule-form-threshold-order"
+      >
+        {t('ai_review_rule_form_threshold_order_info')}
+      </Typography>
     </Box>
   );
 };
