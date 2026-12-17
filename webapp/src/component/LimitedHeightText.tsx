@@ -96,6 +96,7 @@ export const LimitedHeightText: React.FC<React.PropsWithChildren<Props>> = ({
     <StyledContainer
       className="text"
       ref={textRef as RefObject<HTMLDivElement>}
+      data-cy="limited-height-text"
       // when moving mouse, reinitialize timer
       // so it only fires when you stop the mouse
       onMouseMove={reStartTimer}

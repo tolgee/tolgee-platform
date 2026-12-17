@@ -14,6 +14,7 @@ import { ControlsEditorSmall } from '../cell/ControlsEditorSmall';
 import { useTranslationsSelector } from '../context/TranslationsContext';
 import { EditorView } from 'codemirror';
 import { useTranslationCell } from '../useTranslationCell';
+import { useRevealOnMount } from '../cell/useRevealOnMount';
 import { TranslationLanguage } from './TranslationLanguage';
 import { TranslationEditor } from '../TranslationEditor';
 import { MissingPlaceholders } from '../cell/MissingPlaceholders';
@@ -122,6 +123,8 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   const [mode, setMode] = useState<'placeholders' | 'syntax'>('placeholders');
   const editorRef = useRef<EditorView>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  useRevealOnMount(bottomRef);
   const baseLanguage = useTranslationsSelector((c) => c.baseLanguage);
   const nested = Boolean(editVal.value.parameter);
 
@@ -214,7 +217,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </Box>
 
-      <StyledBottom onMouseDown={(e) => e.preventDefault()}>
+      <StyledBottom ref={bottomRef} onMouseDown={(e) => e.preventDefault()}>
         {editEnabled ? (
           <>
             <TaskInfoMessage tasks={tasks} currentTask={prefilteredTask} />
