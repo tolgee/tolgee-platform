@@ -24,6 +24,9 @@ interface NamespaceRepository : JpaRepository<Namespace, Long> {
   )
   fun getKeysInNamespaceCountIncludingSoftDeleted(namespaceIds: Collection<Long>): List<Array<Long>>
 
+  @Query("select p.defaultNamespace.id from Project p where p.defaultNamespace.id in :namespaceIds")
+  fun getIdsUsedAsProjectDefault(namespaceIds: Collection<Long>): Set<Long>
+
   fun getAllByProjectId(id: Long): List<Namespace>
 
   @Query(

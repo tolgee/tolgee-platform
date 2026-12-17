@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.Date
@@ -602,6 +603,14 @@ interface KeyRepository : JpaRepository<Key, Long> {
     ids: Collection<Long>,
     projectId: Long,
   ): List<Key>
+
+  /** Bypasses the persistence context and the activity log. */
+  @Modifying
+  @Query("update Key k set k.name = concat(:prefix, cast(k.id as string)) where k.id in :ids")
+  fun setTemporaryNames(
+    ids: Collection<Long>,
+    prefix: String,
+  )
 }
 
 interface KeyProjectAndDeletion {

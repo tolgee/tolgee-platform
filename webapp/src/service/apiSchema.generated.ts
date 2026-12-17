@@ -594,6 +594,9 @@ export interface paths {
   "/v2/projects/{projectId}/branches/merge/{mergeId}/conflicts": {
     get: operations["getBranchMergeSessionConflicts"];
   };
+  "/v2/projects/{projectId}/branches/merge/{mergeId}/exclude": {
+    put: operations["setChangesExcluded"];
+  };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/preview": {
     get: operations["getBranchMergeSessionPreview"];
   };
@@ -1884,7 +1887,13 @@ export interface components {
       username?: string;
     };
     ApplyBranchMergeRequest: {
-      deleteBranch: boolean;
+      /** @description Delete the source branch after the merge. When omitted, the branch is deleted unless the merge was selective (filters or excluded changes), in which case it is kept so the held-back changes stay pending. The origin of an update, default and protected branches and branches with child branches are never deleted. */
+      deleteBranch?: boolean;
+      /**
+       * Format: int64
+       * @description Version of the preview to apply. When given and somebody has changed the filters, exclusions or resolutions since, the request is rejected.
+       */
+      previewVersion?: number;
     };
     AssignSharedTranslationMemoryRequest: {
       /**
@@ -2054,6 +2063,8 @@ export interface components {
        * @enum {string}
        */
       effectiveResolution?: "SOURCE" | "TARGET";
+      /** @description Change is left out of this merge and stays pending for the next one */
+      excluded: boolean;
       /**
        * Format: int64
        * @description Branch merge change id
@@ -2081,6 +2092,8 @@ export interface components {
        * @enum {string}
        */
       effectiveResolution?: "SOURCE" | "TARGET";
+      /** @description Change is left out of this merge and stays pending for the next one */
+      excluded: boolean;
       /**
        * Format: int64
        * @description Branch merge session id
@@ -2094,6 +2107,17 @@ export interface components {
       resolution?: "SOURCE" | "TARGET";
       sourceKey: components["schemas"]["BranchMergeKeyModel"];
       targetKey: components["schemas"]["BranchMergeKeyModel"];
+    };
+    /** @description Current filters of this merge session */
+    BranchMergeFilters: {
+      /** @description Offer only keys that already exist in the target. New keys are left for a later merge. */
+      existingKeysOnly: boolean;
+      /** @description Offer a key only when every translation that changed on it is in the Reviewed state. Translations that did not change or are disabled do not matter. For a key that the target does not have, all translations count and at least one has to be reviewed. Deletions are always offered. */
+      reviewedOnly: boolean;
+      /** @description Offer only keys carrying this tag. */
+      tag?: string;
+      /** @description Offer only keys not carrying this tag. */
+      withoutTag?: string;
     };
     /** @description Target branch key */
     BranchMergeKeyModel: {
@@ -2116,11 +2140,18 @@ export interface components {
       };
     };
     BranchMergeModel: {
+      /** @description Whether applying can delete the source branch. The origin of an update, default and protected branches and branches with child branches are always kept */
+      canDeleteSourceBranch: boolean;
+      filters: components["schemas"]["BranchMergeFilters"];
       /**
        * Format: int64
        * @description Branch merge id
        */
       id: number;
+      /** @description Whether a filter is set or a change is excluded */
+      isSelective: boolean;
+      /** @description The target branch is the source's child, so this session updates it from its origin */
+      isUpdate: boolean;
       /**
        * Format: int32
        * @description Key additions count
@@ -2131,6 +2162,31 @@ export interface components {
        * @description Key deletions count
        */
       keyDeletionsCount: number;
+      /**
+       * Format: int32
+       * @description Excluded key additions count
+       */
+      keyExcludedAdditionsCount: number;
+      /**
+       * Format: int32
+       * @description Excluded key conflicts count, resolved or not
+       */
+      keyExcludedConflictsCount: number;
+      /**
+       * Format: int32
+       * @description Count of changes excluded from the merge
+       */
+      keyExcludedCount: number;
+      /**
+       * Format: int32
+       * @description Excluded key deletions count
+       */
+      keyExcludedDeletionsCount: number;
+      /**
+       * Format: int32
+       * @description Excluded key updates count
+       */
+      keyExcludedModificationsCount: number;
       /**
        * Format: int32
        * @description Key updates count
@@ -2155,6 +2211,11 @@ export interface components {
       outdated: boolean;
       /**
        * Format: int64
+       * @description Grows by one with every change of the filters, exclusions or resolutions of this session. Send it when applying the merge
+       */
+      previewVersion: number;
+      /**
+       * Format: int64
        * @description Source branch id
        */
       sourceBranchId: number;
@@ -2173,8 +2234,9 @@ export interface components {
        */
       uncompletedTasksCount: number;
     };
-    /** @description Ongoing (or applied) merge operation related to this branch. Null when the branch is not being merged yet */
+    /** @description Last update session of this branch from its origin, pending or applied */
     BranchMergeRefModel: {
+      filters: components["schemas"]["BranchMergeFilters"];
       /**
        * Format: int64
        * @description Branch merge ID
@@ -2185,6 +2247,8 @@ export interface components {
        * @description Date of merge. If null, merge was not applied yet
        */
       mergedAt?: number;
+      /** @description Source branch name */
+      sourceBranchName: string;
       /** @description Target branch name */
       targetBranchName: string;
     };
@@ -2228,8 +2292,14 @@ export interface components {
       merge?: components["schemas"]["BranchMergeRefModel"];
       /** @description Human-readable name of the branch. Similar to Git branch names, it identifies the feature or purpose of this branch (e.g. 'feature-login-page') */
       name: string;
+      /**
+       * Format: int64
+       * @description Id of the origin branch, null for the default branch
+       */
+      originBranchId?: number;
       /** @description Name of the branch this branch was created from */
       originBranchName?: string;
+      update?: components["schemas"]["BranchMergeRefModel"];
     };
     Bucket: {
       /** Format: int64 */
@@ -3185,6 +3255,8 @@ export interface components {
       scopes: string[];
     };
     CreateBranchModel: {
+      /** @description Create the branch protected: edits, imports, merges and updates into it then require BRANCH_PROTECTED_MODIFY */
+      isProtected?: boolean;
       /**
        * @description Branch name
        * @example feature/new-branch
@@ -3407,6 +3479,7 @@ export interface components {
       state: string;
     };
     DryRunMergeBranchRequest: {
+      filters?: components["schemas"]["BranchMergeFilters"];
       /**
        * Format: int64
        * @description Source branch id
@@ -3851,6 +3924,7 @@ export interface components {
         | "branch_merge_conflicts_not_resolved"
         | "branch_merge_already_merged"
         | "branch_merge_branches_not_related"
+        | "branch_merge_key_name_collision"
         | "feature_not_enabled_for_project"
         | "export_key_plural_suffix_collision"
         | "translation_exceeds_char_limit"
@@ -7313,6 +7387,9 @@ export interface components {
       finished: boolean;
       open: boolean;
     };
+    RefreshBranchMergeRequest: {
+      filters?: components["schemas"]["BranchMergeFilters"];
+    };
     RegenerateApiKeyDto: {
       /**
        * Format: int64
@@ -7505,6 +7582,13 @@ export interface components {
       nonCommercial: boolean;
       prices: components["schemas"]["PlanPricesModel"];
       public: boolean;
+    };
+    SetBranchMergeChangesExcludedRequest: {
+      /** @description Changes to mark. Null means every change the current filters show, narrowed by `type` when given. Changes hidden by the filters keep their state. */
+      changeIds?: number[];
+      excluded: boolean;
+      /** @enum {string} */
+      type?: "ADD" | "UPDATE" | "DELETE" | "CONFLICT";
     };
     SetBranchProtectedModel: {
       /**
@@ -8276,6 +8360,7 @@ export interface components {
         | "branch_merge_conflicts_not_resolved"
         | "branch_merge_already_merged"
         | "branch_merge_branches_not_related"
+        | "branch_merge_key_name_collision"
         | "feature_not_enabled_for_project"
         | "export_key_plural_suffix_collision"
         | "translation_exceeds_char_limit"
@@ -19062,6 +19147,55 @@ export interface operations {
       };
     };
   };
+  setChangesExcluded: {
+    parameters: {
+      path: {
+        mergeId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetBranchMergeChangesExcludedRequest"];
+      };
+    };
+  };
   getBranchMergeSessionPreview: {
     parameters: {
       path: {
@@ -19155,6 +19289,11 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RefreshBranchMergeRequest"];
       };
     };
   };

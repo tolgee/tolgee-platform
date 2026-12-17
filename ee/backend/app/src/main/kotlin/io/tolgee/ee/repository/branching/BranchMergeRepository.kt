@@ -54,11 +54,16 @@ interface BranchMergeRepository : BranchMergeRepositoryOss {
       tb,
       bm.mergedAt,
       case when sb.revision = bm.sourceRevision and tb.revision = bm.targetRevision then true else false end,
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NULL then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NOT NULL then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NULL and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NOT NULL and ch.excluded = false then 1 end),
+      count(case when ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.excluded = true then 1 end),
       (
         select count(t)
         from Task t
@@ -70,12 +75,15 @@ interface BranchMergeRepository : BranchMergeRepositoryOss {
             io.tolgee.model.enums.TaskState.NEW,
             io.tolgee.model.enums.TaskState.IN_PROGRESS
           )
-      )
+      ),
+      bm.filters,
+      exists (select 1 from Branch child where child.originBranch.id = sb.id and child.deletedAt is null),
+      bm.previewVersion
     )
     from BranchMerge bm
       join bm.sourceBranch sb
       join bm.targetBranch tb
-      left join bm.changes ch
+      left join bm.changes ch on ch.hiddenByFilters = false
     where sb.project.id = :projectId
       and bm.id = :branchMergeId
     group by bm.id, sb, tb
@@ -94,11 +102,16 @@ interface BranchMergeRepository : BranchMergeRepositoryOss {
       tb,
       bm.mergedAt,
       case when sb.revision = bm.sourceRevision and tb.revision = bm.targetRevision then true else false end,
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NULL then 1 end),
-      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NOT NULL then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NULL and ch.excluded = false then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.resolution IS NOT NULL and ch.excluded = false then 1 end),
+      count(case when ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.ADD and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.DELETE and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.UPDATE and ch.excluded = true then 1 end),
+      count(case when ch.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT and ch.excluded = true then 1 end),
       (
         select count(t)
         from Task t
@@ -110,12 +123,15 @@ interface BranchMergeRepository : BranchMergeRepositoryOss {
             io.tolgee.model.enums.TaskState.NEW,
             io.tolgee.model.enums.TaskState.IN_PROGRESS
           )
-      )
+      ),
+      bm.filters,
+      exists (select 1 from Branch child where child.originBranch.id = sb.id and child.deletedAt is null),
+      bm.previewVersion
     )
     from BranchMerge bm
       join bm.sourceBranch sb
       join bm.targetBranch tb
-      left join bm.changes ch
+      left join bm.changes ch on ch.hiddenByFilters = false
     where sb.project.id = :projectId
     group by bm.id, sb, tb
     order by bm.createdAt desc
@@ -131,6 +147,21 @@ interface BranchMergeRepository : BranchMergeRepositoryOss {
     projectId: Long,
     pageable: Pageable,
   ): Page<BranchMergeView>
+
+  /** Load the merge only after this: an entity loaded before would miss what the previous owner of the lock did. */
+  @Query(
+    nativeQuery = true,
+    value = """
+    select bm.id from branch_merge bm
+    join branch b on b.id = bm.source_branch_id
+    where bm.id = :mergeId and b.project_id = :projectId
+    for update of bm
+    """,
+  )
+  fun lock(
+    projectId: Long,
+    mergeId: Long,
+  ): Long?
 
   fun findAllBySourceBranchIdOrTargetBranchId(
     sourceBranchId: Long,

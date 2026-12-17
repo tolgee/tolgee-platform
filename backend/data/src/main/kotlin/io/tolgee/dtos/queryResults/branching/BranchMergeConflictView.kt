@@ -8,6 +8,8 @@ data class BranchMergeConflictView(
   val sourceBranchKeyId: Long,
   val targetBranchKeyId: Long,
   val resolutionType: BranchKeyMergeResolutionType?,
+  val excluded: Boolean,
+  val keySnapshotId: Long?,
 ) {
   lateinit var sourceBranchKey: Key
   lateinit var targetBranchKey: Key

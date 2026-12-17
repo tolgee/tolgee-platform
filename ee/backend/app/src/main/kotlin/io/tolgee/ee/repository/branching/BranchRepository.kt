@@ -1,9 +1,11 @@
 package io.tolgee.ee.repository.branching
 
+import io.tolgee.ee.data.branching.KeySignature
 import io.tolgee.model.branching.Branch
 import io.tolgee.repository.branching.BranchRepositoryOss
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 
@@ -63,4 +65,26 @@ interface BranchRepository : BranchRepositoryOss {
     """,
   )
   fun existsActiveByOriginBranchId(branchId: Long): Boolean
+
+  @Modifying
+  @Query("update Branch b set b.revision = b.revision + 1 where b.id in :branchIds")
+  fun incrementRevisions(branchIds: Collection<Long>)
+
+  @Query(
+    """
+    select new io.tolgee.ee.data.branching.KeySignature(ns.name, k.name)
+    from Key k
+    left join k.namespace ns
+    where k.project.id = :projectId
+      and k.name in :names
+      and k.deletedAt is null
+      and (k.branch.id = :branchId or (:isDefault = true and k.branch is null))
+    """,
+  )
+  fun findLiveKeySignatures(
+    projectId: Long,
+    branchId: Long,
+    isDefault: Boolean,
+    names: Collection<String>,
+  ): List<KeySignature>
 }
