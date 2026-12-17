@@ -71,6 +71,7 @@ class OrganizationRoleService(
     organizationId: Long,
   ): Boolean {
     val user = userAccountService.findDto(userId) ?: return false
+    if (authenticationFacade.isServerRoleSuspendedFor(userId)) return canUserViewStrictOrPublic(userId, organizationId)
     return canUserViewOrPublic(user, organizationId)
   }
 

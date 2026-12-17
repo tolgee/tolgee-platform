@@ -98,6 +98,12 @@ class AuthenticationFacade(
       return authentication.actingAsUserAccount
     }
 
+  /** Must be consulted wherever the server role is read from the database instead of [authenticatedUser]. */
+  fun isServerRoleSuspendedFor(userAccountId: Long): Boolean {
+    val current = signedInAuthenticationOrNull ?: return false
+    return current.isServerRoleSuspended && current.principal.id == userAccountId
+  }
+
   // -- AUTHENTICATION METHOD AND DETAILS
   val deviceId: String?
     get() = authentication.deviceId

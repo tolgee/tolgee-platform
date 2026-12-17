@@ -30,19 +30,26 @@ export const useHasPublicContribution = () =>
 export const useEmailAwaitingVerification = () =>
   useGlobalContext((c) => c.initialData.userInfo?.emailAwaitingVerification);
 
-export const useIsAdmin = () =>
-  useGlobalContext((c) => c.initialData.userInfo?.globalServerRole === 'ADMIN');
-
-export const useIsSupporter = () =>
-  useGlobalContext(
-    (c) => c.initialData.userInfo?.globalServerRole === 'SUPPORTER'
+export const useIsAdminAccessBlocked = () =>
+  useGlobalContext((c) =>
+    Boolean(c.initialData.authInfo?.isAdminAccessBlocked)
   );
 
-export const useIsAdminOrSupporter = () =>
-  useGlobalContext((c) => {
-    const role = c.initialData.userInfo?.globalServerRole;
-    return role === 'ADMIN' || role === 'SUPPORTER';
-  });
+const useUsableServerRole = () =>
+  useGlobalContext((c) =>
+    c.initialData.authInfo?.isAdminAccessBlocked
+      ? undefined
+      : c.initialData.userInfo?.globalServerRole
+  );
+
+export const useIsAdmin = () => useUsableServerRole() === 'ADMIN';
+
+export const useIsSupporter = () => useUsableServerRole() === 'SUPPORTER';
+
+export const useIsAdminOrSupporter = () => {
+  const role = useUsableServerRole();
+  return role === 'ADMIN' || role === 'SUPPORTER';
+};
 
 export const useIsBeingImpersonated = () =>
   useGlobalContext((c) => Boolean(c.auth.adminToken));

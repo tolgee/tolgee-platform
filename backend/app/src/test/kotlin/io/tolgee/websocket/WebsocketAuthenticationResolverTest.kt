@@ -1,7 +1,10 @@
 package io.tolgee.websocket
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.AuthenticationException
+import io.tolgee.security.ClientIpResolver
+import io.tolgee.security.authentication.AdminIpGuard
 import io.tolgee.security.authentication.DisabledAuthenticationResolver
 import io.tolgee.security.oauth2.OAuth2AccessTokenResolver
 import io.tolgee.security.oauth2.OAuth2Audience
@@ -28,6 +31,7 @@ class WebsocketAuthenticationResolverTest {
       disabledAuthenticationResolver = disabledAuthenticationResolver,
       userAccountService = mock(),
       currentDateProvider = mock(),
+      adminIpGuard = TolgeeProperties().let { AdminIpGuard(it, ClientIpResolver(it)) },
     )
 
   @Test

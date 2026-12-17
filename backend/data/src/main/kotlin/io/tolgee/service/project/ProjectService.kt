@@ -536,6 +536,7 @@ class ProjectService(
         filters ?: ProjectFilters(),
         literalSearch,
         credentialOrganizationId,
+        serverRoleSuspended = authenticationFacade.isServerRoleSuspendedFor(userAccountId),
       )
     return addPermittedLanguagesToProjects(withoutPermittedLanguages, userAccountId)
   }

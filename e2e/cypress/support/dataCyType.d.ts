@@ -27,6 +27,8 @@ declare namespace DataCy {
         "activity-detail-dialog": true;
         "activity-started-by": true;
         "activity-system-actor": true;
+        "admin-access-blocked": true;
+        "admin-access-blocked-retry": true;
         "administration-access-message": true;
         "administration-debug-customer-account-message": true;
         "administration-debug-customer-exit-button": true;

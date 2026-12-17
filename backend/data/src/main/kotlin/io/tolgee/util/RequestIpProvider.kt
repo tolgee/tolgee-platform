@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 
+/** The client can forge this address. Use [io.tolgee.security.ClientIpResolver] for access decisions. */
 @Component
 class RequestIpProvider(
   private val tolgeeProperties: TolgeeProperties,

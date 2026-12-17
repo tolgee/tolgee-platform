@@ -63,6 +63,8 @@ class AuthenticationFilter(
   private val disabledAuthenticationResolver: DisabledAuthenticationResolver,
   @Lazy
   private val ssoDelegate: SsoDelegate,
+  @Lazy
+  private val adminIpGuard: AdminIpGuard,
 ) : OncePerRequestFilter() {
   private val internalProperties
     get() = tolgeeProperties.internal
@@ -83,7 +85,15 @@ class AuthenticationFilter(
       }
     }
 
+    restrictAdminAccess(request)
+
     filterChain.doFilter(request, response)
+  }
+
+  private fun restrictAdminAccess(request: HttpServletRequest) {
+    val context = SecurityContextHolder.getContext()
+    val authentication = context.authentication as? TolgeeAuthentication ?: return
+    context.authentication = adminIpGuard.restrict(authentication, request)
   }
 
   override fun shouldNotFilter(request: HttpServletRequest): Boolean {

@@ -1,6 +1,7 @@
 package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.model.Language
+import io.tolgee.model.Pat
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProjectPermissionType
 
@@ -10,12 +11,13 @@ import io.tolgee.model.enums.ProjectPermissionType
  * apart from what its owner's server role would reach.
  */
 class ProjectApiKeyAdminRightsTestData : BaseTestData() {
-  val outsideAdmin =
-    root
-      .addUserAccount {
-        username = "pak_outside_admin"
-        role = UserAccount.Role.ADMIN
-      }.self
+  private val outsideAdminBuilder =
+    root.addUserAccount {
+      username = "pak_outside_admin"
+      role = UserAccount.Role.ADMIN
+    }
+
+  val outsideAdmin = outsideAdminBuilder.self
 
   val outsideSupporter =
     root
@@ -69,6 +71,33 @@ class ProjectApiKeyAdminRightsTestData : BaseTestData() {
         }
       }
   }
+
+  fun addPrivateProjectNextToPublicOne() {
+    projectBuilder.self.public = true
+    root.addProject {
+      name = "Private project"
+      organizationOwner = projectBuilder.self.organizationOwner
+    }
+  }
+
+  fun preferProjectOrganizationByOutsideAdmin() {
+    outsideAdminBuilder.setUserPreferences {
+      preferredOrganization = projectBuilder.self.organizationOwner
+    }
+  }
+
+  fun addOutsideAdminPat(): Pat =
+    outsideAdminBuilder
+      .addPat {
+        description = "Outside admin PAT"
+      }.self
+
+  fun addAdminWithoutOrganization(): UserAccount =
+    root
+      .addUserAccountWithoutOrganization {
+        username = "pak_admin_without_organization"
+        role = UserAccount.Role.ADMIN
+      }.self
 
   companion object {
     const val EXISTING_KEY = "pak-admin-rights-key"

@@ -201,6 +201,20 @@ class SlackTestData {
           }.self
     }
 
+  fun connectOutsideAdmin() {
+    root
+      .addUserAccount {
+        username = "slack_outside_admin"
+        role = UserAccount.Role.ADMIN
+      }.apply {
+        addSlackUserConnection {
+          userAccount = this@apply.self
+          slackUserId = "slackOutsideAdminId"
+          slackTeamId = "slackTeamId"
+        }
+      }
+  }
+
   fun addMoreLanguages() {
     projectBuilder.addGerman()
     listOf("es" to "Spanish", "it" to "Italian", "pl" to "Polish").forEach { (languageTag, languageName) ->

@@ -20,6 +20,7 @@ import io.tolgee.component.ExceptionHandlerFilter
 import io.tolgee.component.TransferEncodingHeaderDebugFilter
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.security.authentication.AdminAccessInterceptor
+import io.tolgee.security.authentication.AdminIpGuard
 import io.tolgee.security.authentication.AuthenticationFilter
 import io.tolgee.security.authentication.AuthenticationInterceptor
 import io.tolgee.security.authentication.EmailValidationInterceptor
@@ -39,6 +40,8 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Lazy
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
+import org.springframework.security.authorization.AuthorityAuthorizationManager
+import org.springframework.security.authorization.AuthorizationManager
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.ObjectPostProcessor
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -46,6 +49,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.AuthorizationFilter
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
@@ -81,6 +85,7 @@ class WebSecurityConfig(
   @Lazy
   private val featureAuthorizationInterceptor: FeatureAuthorizationInterceptor,
   private val exceptionHandlerFilter: ExceptionHandlerFilter,
+  private val adminIpGuard: AdminIpGuard,
   private val tolgeeProperties: TolgeeProperties,
 ) : WebMvcConfigurer {
   @Bean
@@ -105,7 +110,7 @@ class WebSecurityConfig(
           },
         )
         it.requestMatchers(*PUBLIC_ENDPOINTS).permitAll()
-        it.requestMatchers(*ADMIN_ENDPOINTS).hasRole("SUPPORTER")
+        it.requestMatchers(*ADMIN_ENDPOINTS).access(adminEndpointAuthorizationManager)
         it.requestMatchers("/api/**", "/v2/**").authenticated()
         it.anyRequest().permitAll()
       }.headers { headers ->
@@ -119,6 +124,12 @@ class WebSecurityConfig(
         }
       }.build()
   }
+
+  private val adminEndpointAuthorizationManager =
+    AuthorizationManager<RequestAuthorizationContext> { authentication, context ->
+      adminIpGuard.refuseSuspendedServerRole(authentication.get(), context.request)
+      supporterAuthorizationManager.authorize(authentication, context)
+    }
 
   @Bean
   @Order(10)
@@ -180,6 +191,9 @@ class WebSecurityConfig(
   }
 
   companion object {
+    private val supporterAuthorizationManager =
+      AuthorityAuthorizationManager.hasRole<RequestAuthorizationContext>("SUPPORTER")
+
     private val PUBLIC_ENDPOINTS =
       arrayOf(
         "/api/public/**",

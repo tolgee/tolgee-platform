@@ -145,19 +145,15 @@ class UserPreferencesService(
    * Sets different organization as preferred if user has no access to the current one
    */
   fun refreshPreferredOrganization(preferences: UserPreferences): Organization? {
-    val canUserView =
-      preferences.preferredOrganization?.let { po ->
-        organizationRoleService.canUserViewOrPublic(preferences.userAccount.id, po.id)
-      } ?: false
+    val userId = preferences.userAccount.id
+    val current = preferences.preferredOrganization
+    if (current != null && organizationRoleService.canUserViewOrPublic(userId, current.id)) return current
 
-    if (!canUserView) {
-      preferences.preferredOrganization =
-        organizationService.findOrCreatePreferred(
-          userAccount = preferences.userAccount,
-        )
-      save(preferences)
-    }
+    val isLossTemporary = current != null && authenticationFacade.isServerRoleSuspendedFor(userId)
+    if (isLossTemporary) return organizationService.findPreferred(userId)
 
+    preferences.preferredOrganization = organizationService.findOrCreatePreferred(preferences.userAccount)
+    save(preferences)
     return preferences.preferredOrganization
   }
 

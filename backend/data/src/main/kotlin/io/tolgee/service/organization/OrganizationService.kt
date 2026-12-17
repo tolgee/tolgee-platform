@@ -172,7 +172,9 @@ class OrganizationService(
         tolgeeProperties.authentication.userCanCreateOrganizations &&
           userAccount.thirdPartyAuthType !== ThirdPartyAuthType.SSO
 
-      if (canCreateOrganizations || userAccount.isAdmin()) {
+      val hasUsableAdminRole =
+        userAccount.isAdmin() && !authenticationFacade.isServerRoleSuspendedFor(userAccount.id)
+      if (canCreateOrganizations || hasUsableAdminRole) {
         return@let createPreferred(userAccount)
       }
       null

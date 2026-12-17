@@ -198,4 +198,6 @@ class AuthenticationProperties(
   var ssoGlobal: SsoGlobalProperties = SsoGlobalProperties(),
   @NestedConfigurationProperty
   var ssoOrganizations: SsoOrganizationsProperties = SsoOrganizationsProperties(),
+  @NestedConfigurationProperty
+  var adminAccess: AdminAccessProperties = AdminAccessProperties(),
 )

@@ -37,6 +37,7 @@ vi.mock('tg.service/TokenService', () => ({
   tokenService: {
     getToken: () => undefined,
     setToken: mocks.setToken,
+    getAdminToken: () => localStorage.getItem('adminJwtToken'),
     disposeToken: () => {},
     getUserId: (token: string | undefined) => token && Number(token),
   },
@@ -77,6 +78,15 @@ describe('useAuthService', () => {
   afterEach(() => {
     act(() => root?.unmount());
     root = undefined;
+  });
+
+  it('returns to the admin account when impersonation started in another tab', () => {
+    localStorage.setItem('adminJwtToken', '1');
+
+    act(() => service.actions.exitDebugCustomerAccountOrLogout());
+
+    expect(mocks.setToken).toHaveBeenCalledWith('1');
+    expect(localStorage.getItem('adminJwtToken')).toBeNull();
   });
 
   it('ignores a password sign-in that completes after a newer passkey sign-in', async () => {

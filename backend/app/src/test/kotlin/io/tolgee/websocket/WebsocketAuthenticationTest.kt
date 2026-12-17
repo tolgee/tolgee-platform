@@ -72,6 +72,8 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
 
   @AfterEach
   fun cleanUp() {
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
+    tolgeeProperties.trustedProxies = listOf()
     oauthTokens.deleteAll()
     testDataService.cleanTestData(testData.root)
   }
@@ -193,6 +195,60 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
 
     assertProjectSubscribeForbidden(
       auth = Auth(apiKey = adminKey.key),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an admin connecting from a disallowed address cannot subscribe to a project of others`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertProjectSubscribeForbidden(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an admin connecting from an allowed address can subscribe to a project of others`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("127.0.0.1", "::1")
+    assertProjectEventsReceived(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the address forwarded on the handshake is ignored when the proxy is not trusted`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertProjectSubscribeForbidden(
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)),
+      handshakeForwardedFor = "203.0.113.7",
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the address forwarded on the handshake by a trusted proxy is used`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    tolgeeProperties.trustedProxies = listOf("127.0.0.1", "::1")
+    assertProjectEventsReceived(
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)),
+      handshakeForwardedFor = "203.0.113.7",
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an impersonation token from a disallowed address is unauthenticated`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertSocketClosedAsUnauthenticated(
+      Auth(jwtToken = jwtService.emitToken(testData.user.id, actingAsUserAccountId = outsideAdmin.id)),
     )
   }
 
@@ -567,8 +623,11 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     )
   }
 
-  private fun assertProjectEventsReceived(auth: Auth) {
-    val socket = socketSubscribedToProjectTopic(auth)
+  private fun assertProjectEventsReceived(
+    auth: Auth,
+    handshakeForwardedFor: String? = null,
+  ) {
+    val socket = socketSubscribedToProjectTopic(auth, handshakeForwardedFor = handshakeForwardedFor)
     try {
       socket.assertNotified({ createKey() }) {
         assertThatJson(it.poll()).node("data").isObject
@@ -578,8 +637,11 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     }
   }
 
-  private fun assertProjectSubscribeForbidden(auth: Auth) {
-    val forbiddenSocket = socketSubscribedToProjectTopic(auth)
+  private fun assertProjectSubscribeForbidden(
+    auth: Auth,
+    handshakeForwardedFor: String? = null,
+  ) {
+    val forbiddenSocket = socketSubscribedToProjectTopic(auth, handshakeForwardedFor = handshakeForwardedFor)
     val deliveryWitness = socketSubscribedToProjectTopic(ownerAuth())
     try {
       deliveryWitness.assertNotified({ createKey() }) {
@@ -668,13 +730,17 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
   private fun socketSubscribedToProjectTopic(
     auth: Auth,
     handshakeAuthorization: String? = null,
-  ): WebsocketTestHelper = socketFor(auth, handshakeAuthorization).also { it.listenForTranslationDataModified() }
+    handshakeForwardedFor: String? = null,
+  ): WebsocketTestHelper =
+    socketFor(auth, handshakeAuthorization, handshakeForwardedFor = handshakeForwardedFor)
+      .also { it.listenForTranslationDataModified() }
 
   private fun socketFor(
     auth: Auth,
     handshakeAuthorization: String? = null,
     useHttpTransport: Boolean = false,
     userId: Long = testData.user.id,
+    handshakeForwardedFor: String? = null,
   ): WebsocketTestHelper =
     WebsocketTestHelper(
       port,
@@ -683,6 +749,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
       userId,
       handshakeAuthorization,
       useHttpTransport,
+      handshakeForwardedFor,
     )
 
   private fun createKey() {

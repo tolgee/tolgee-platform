@@ -58,6 +58,7 @@ class ProjectRepositoryTest {
         users[3].id,
         PageRequest.of(0, 20, Sort.by(Sort.Order.asc("id"))),
         filters = ProjectFilters(),
+        serverRoleSuspended = false,
       )
     assertThat(result).hasSize(10)
     assertThat(result.content[0].organizationOwner.name).isNotNull
