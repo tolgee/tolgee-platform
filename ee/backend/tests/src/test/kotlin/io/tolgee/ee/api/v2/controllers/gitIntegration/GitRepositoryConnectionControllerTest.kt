@@ -490,6 +490,30 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `another setting does not plan a first push that was held`() {
+    var id = 0L
+    val hourly = request(repositoryId = webRepositoryId) + mapOf("pushSchedule" to "HOURLY")
+    performProjectAuthPost("git-repositories", hourly).andIsOk.andAssertThatJson {
+      node("id").isNumber.satisfies({ id = it.toLong() })
+    }
+    executeInNewTransaction {
+      val mapping =
+        connectionRepository
+          .findById(id)
+          .get()
+          .branches
+          .single()
+      mapping.nextPushAt = null
+      branchMappingRepository.save(mapping)
+    }
+
+    performProjectAuthPut("git-repositories/$id", hourly + mapOf("commitMessage" to "i18n: new"))
+      .andIsOk
+      .andAssertThatJson { node("branches[0].nextPushAt").isNull() }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `refuses an unknown rhythm`() {
     performProjectAuthPost(
       "git-repositories",

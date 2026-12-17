@@ -57,19 +57,22 @@ class GitPushSchedulingService(
    * rhythm stops being manual.
    */
   @Transactional
-  fun planAgain(connection: GitRepositoryConnection) {
+  fun planAgain(
+    connection: GitRepositoryConnection,
+    leavesManual: Boolean,
+  ) {
     connection.branches.forEach { mapping ->
       lockFresh(mapping)
       if (mapping.pendingSince != null) planWaiting(mapping)
       if (connection.pushSchedule == GitPushSchedule.MANUAL) mapping.nextPushAt = null
-      if (missesFirstPush(mapping)) mapping.nextPushAt = currentDateProvider.date
+      if (leavesManual && missesFirstPush(mapping)) mapping.nextPushAt = currentDateProvider.date
       branchMappingRepository.save(mapping)
     }
   }
 
   private fun missesFirstPush(mapping: GitBranchMapping): Boolean {
-    if (mapping.connection.pushSchedule == GitPushSchedule.MANUAL) return false
-    return mapping.lastPushedAt == null && mapping.nextPushAt == null && !mapping.changedInGit
+    val isNew = mapping.lastPushedAt == null && mapping.pullRequestState == null && !mapping.changedInGit
+    return isNew && mapping.nextPushAt == null
   }
 
   private fun mark(mappings: Collection<GitBranchMapping>) {

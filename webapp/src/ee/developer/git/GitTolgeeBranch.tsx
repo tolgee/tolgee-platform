@@ -19,6 +19,8 @@ export const GitTolgeeBranchChip = ({ name, size = 'small', hint }: Props) => {
     <Tooltip title={hint ?? t('git_tolgee_branch_tooltip')}>
       <Box
         display="inline-flex"
+        minWidth={0}
+        maxWidth="100%"
         data-cy="git-tolgee-branch"
         data-cy-name={name}
       >

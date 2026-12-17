@@ -212,18 +212,18 @@ export const GitConnectForm = ({
   }
 
   /**
-   * The push method belongs to the default branch of the repository, not to its settings. The
-   * dialog stays open until it is stored: a closed dialog would not show why it failed.
+   * The push method belongs to the default branch of the repository, not to its settings. It is
+   * stored before them: a new schedule can make the branch due at once, and it would be pushed
+   * with the old method.
    */
   function saveMethod(
     values: Values,
     onSuccess: () => void,
-    onSettled: () => void
+    onError: () => void
   ) {
     const unchanged = values.pushMethod === defaultRow?.pushMethod;
     if (!connection || !defaultRow || unchanged) {
       onSuccess();
-      onSettled();
       return;
     }
     branchMutation.mutate(
@@ -240,29 +240,28 @@ export const GitConnectForm = ({
           },
         },
       },
-      { onSuccess, onSettled }
+      { onSuccess, onError }
     );
   }
 
   function save(values: Values, onSettled: () => void) {
     const settings = settingsOf(values);
     if (connection) {
-      updateMutation.mutate(
-        {
-          path: { projectId: project.id, connectionId: connection.id },
-          content: { 'application/json': settings },
-        },
-        {
-          onSuccess() {
-            const saved = () => {
+      const saveSettings = () =>
+        updateMutation.mutate(
+          {
+            path: { projectId: project.id, connectionId: connection.id },
+            content: { 'application/json': settings },
+          },
+          {
+            onSuccess() {
               onClose();
               messaging.success(<T keyName="git_edit_success" />);
-            };
-            saveMethod(values, saved, onSettled);
-          },
-          onError: onSettled,
-        }
-      );
+            },
+            onSettled,
+          }
+        );
+      saveMethod(values, saveSettings, onSettled);
       return;
     }
     createMutation.mutate(
