@@ -80,7 +80,7 @@ class SummaryScheduler(
   private fun startSummaryEmails(userIds: List<Long>) {
     if (userIds.isEmpty()) return
     batchJobService.startJob(
-      request = NotificationEmailRequest(userIds.map { NotificationEmailTarget(userId = it) }),
+      request = NotificationEmailRequest(userIds.map { NotificationEmailTarget.summary(it) }),
       type = BatchJobType.NOTIFICATION_EMAIL,
       isHidden = true,
     )

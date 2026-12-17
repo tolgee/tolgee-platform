@@ -3,12 +3,20 @@ package io.tolgee.service.notification.summary
 import com.posthog.server.PostHog
 import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.AbstractSpringTest
+import io.tolgee.batch.BatchJobService
+import io.tolgee.batch.data.BatchJobType
+import io.tolgee.batch.request.NotificationEmailRequest
+import io.tolgee.batch.request.NotificationEmailTarget
 import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
+import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.fixtures.EmailTestUtil
 import io.tolgee.fixtures.assertPostHogEventReported
+import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.work.NotificationWorkRunner
@@ -30,6 +38,8 @@ import org.springframework.mail.MailSendException
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 @Import(TestEmailConfiguration::class)
 class SummaryEmailSenderTest : AbstractSpringTest() {
@@ -37,6 +47,9 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var jdbcTemplate: JdbcTemplate
+
+  @Autowired
+  lateinit var batchJobService: BatchJobService
 
   @Autowired
   lateinit var postHog: PostHog
@@ -68,6 +81,11 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
 
   @AfterEach
   fun cleanup() {
+    jdbcTemplate.update(
+      "delete from tolgee_batch_job_chunk_execution where batch_job_id in " +
+        "(select id from tolgee_batch_job where type = 'NOTIFICATION_EMAIL')",
+    )
+    jdbcTemplate.update("delete from tolgee_batch_job where type = 'NOTIFICATION_EMAIL'")
     clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
@@ -219,6 +237,72 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
     send(testData.anna.id)
 
     numbersOf(testData.anna.id).assert.containsExactly(0)
+  }
+
+  @Test
+  fun `a summary waits until a running work run of the project commits`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    val locked = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val run =
+      thread {
+        executeInNewTransaction {
+          jdbcTemplate.queryForObject(
+            "select pg_try_advisory_xact_lock(hashtextextended(?, 0))",
+            Boolean::class.java,
+            "${NotificationWorkRunner.PROJECT_LOCK_PREFIX}${testData.project.id}",
+          )
+          locked.countDown()
+          release.await()
+        }
+      }
+    locked.await()
+
+    val summary = thread { send(testData.anna.id) }
+    try {
+      summary.join(1000)
+      summary.isAlive.assert.isTrue()
+      emailTestUtil.verifyTimesEmailSent(0)
+    } finally {
+      release.countDown()
+      run.join(10_000)
+      summary.join(10_000)
+    }
+    emailTestUtil.verifyTimesEmailSent(1)
+  }
+
+  @Test
+  fun `a notification email job sends the summary and the comment email of its targets`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    val tom = testData.tom.self
+    val commentId =
+      executeInNewTransaction {
+        translationCommentService
+          .create(
+            TranslationCommentDto("Is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
+            translationService.get(testData.project.id, testData.cartTotalDe.self.id),
+            testData.anna,
+          ).id
+      }
+
+    executeInNewTransaction {
+      batchJobService.startJob(
+        request =
+          NotificationEmailRequest(
+            listOf(
+              NotificationEmailTarget.summary(testData.anna.id),
+              NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_REPLY),
+            ),
+          ),
+        type = BatchJobType.NOTIFICATION_EMAIL,
+        isHidden = true,
+      )
+    }
+
+    waitForNotThrowing(pollTime = 100, timeout = 10_000) {
+      emailTo(testData.anna.username).assert.contains("NEW_KEYS")
+      emailTestUtil.findEmail(tom.username).assert.isNotNull()
+    }
   }
 
   private fun send(userId: Long) = executeInNewTransaction { summaryEmailSender.send(userId) }

@@ -42,16 +42,15 @@ class Metrics(
       .register(meterRegistry)
   }
 
-  /** [kind]: SUMMARY or the comment notification type; [outcome]: sent, skipped or failed. */
   fun notificationEmailCounter(
     kind: String,
-    outcome: String,
+    outcome: EmailOutcome,
   ): Counter =
     Counter
       .builder("tolgee.notifications.email")
       .description("Notification emails by kind and outcome")
       .tag("kind", kind)
-      .tag("outcome", outcome)
+      .tag("outcome", outcome.name.lowercase())
       .register(meterRegistry)
 
   /** [reason]: click or away. */
@@ -62,12 +61,11 @@ class Metrics(
       .tag("reason", reason)
       .register(meterRegistry)
 
-  /** [stage]: revision, classify or count. */
-  fun workNotificationDroppedCounter(stage: String): Counter =
+  fun workNotificationDroppedCounter(stage: DropStage): Counter =
     Counter
       .builder("tolgee.notifications.work.dropped")
       .description("Pending revisions or items that failed and were dropped")
-      .tag("stage", stage)
+      .tag("stage", stage.name.lowercase())
       .register(meterRegistry)
 
   // ==========================================================================
@@ -376,3 +374,9 @@ class Metrics(
       .publishPercentileHistogram()
       .register(meterRegistry)
 }
+
+enum class EmailOutcome { SENT, SKIPPED, FAILED }
+
+enum class WorkEndReason { CLICK, AWAY }
+
+enum class DropStage { REVISION, CLASSIFY, COUNT }

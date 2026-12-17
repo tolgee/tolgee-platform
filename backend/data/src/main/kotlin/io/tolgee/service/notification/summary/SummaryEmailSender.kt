@@ -1,25 +1,30 @@
 package io.tolgee.service.notification.summary
 
+import io.tolgee.EmailOutcome
 import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.FrontendUrlProvider
 import io.tolgee.component.reporting.BusinessEventPublisher
 import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.email.EmailService
+import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
 import io.tolgee.service.language.LanguageService
-import io.tolgee.service.notification.comment.CommentEmailSender
+import io.tolgee.service.notification.NotificationEmails
+import io.tolgee.service.notification.work.NotificationWorkRunner.Companion.PROJECT_LOCK_PREFIX
 import io.tolgee.service.notification.work.WorkNotificationLink
 import io.tolgee.service.notification.work.WorkRecipient
 import io.tolgee.service.notification.work.WorkRecipients
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
+import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.getJson
 import io.tolgee.util.logger
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
 import tools.jackson.databind.ObjectMapper
 import java.sql.Timestamp
 import java.util.Date
@@ -38,22 +43,61 @@ class SummaryEmailSender(
   private val objectMapper: ObjectMapper,
   private val metrics: Metrics,
   private val businessEventPublisher: BusinessEventPublisher,
+  private val transactionManager: PlatformTransactionManager,
 ) : Logging {
   fun send(userId: Long) {
     val user = userAccountService.findActive(userId) ?: return
-    if (!CommentEmailSender.hasEmailAddress(user.username)) return skipped()
+    if (!NotificationEmails.hasEmailAddress(user.username)) return skipped()
     val frontendUrl =
-      frontendUrlProvider.stableUrl ?: return skipped().also { logger.warn(CommentEmailSender.MISSING_FRONTEND_URL) }
-    val readAt = currentDateProvider.date
-    val projects =
-      loadCounters(userId)
-        .groupBy { it.projectId }
-        .mapNotNull { (projectId, counters) ->
-          val recipient = workRecipients.load(projectId, userId).singleOrNull()
-          val included = dropCountersOutsideSummary(userId, projectId, recipient, counters)
-          recipient?.let { buildProjectBlock(projectId, it, included, readAt, frontendUrl) }
-        }
+      frontendUrlProvider.stableUrl ?: return skipped().also { logger.warn(NotificationEmails.MISSING_FRONTEND_URL) }
+    val (readAt, counters) = readAfterRunningWork(userId)
+    val projects = buildProjectBlocksAndDropOtherCounters(userId, counters, readAt, frontendUrl)
     if (projects.isEmpty()) return
+    sendEmail(user, projects)
+    val sent = projects.flatMap { it.sent }
+    subtract(userId, sent, readAt)
+    metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.SENT).increment()
+    reportSent(user, sent)
+  }
+
+  /**
+   * Reads while the locks are held, so a run that starts after them stores a later time and is not counted yet.
+   * Counters of a project that got its first counter after the locks wait for the next summary.
+   */
+  private fun readAfterRunningWork(userId: Long): Pair<Date, List<Counter>> =
+    executeInNewTransaction(transactionManager) {
+      val lockedProjectIds =
+        jdbcTemplate.query(
+          """
+          select project_id, pg_advisory_xact_lock_shared(hashtextextended('$PROJECT_LOCK_PREFIX' || project_id, 0))
+          from (select distinct project_id from notification_summary_counter where user_id = ? order by project_id) p
+          """,
+          { rs, _ -> rs.getLong("project_id") },
+          userId,
+        )
+      currentDateProvider.date to loadCounters(userId, lockedProjectIds)
+    }
+
+  private fun buildProjectBlocksAndDropOtherCounters(
+    userId: Long,
+    counters: List<Counter>,
+    readAt: Date,
+    frontendUrl: String,
+  ): List<ProjectBlock> {
+    val blocks = mutableListOf<ProjectBlock>()
+    counters.groupBy { it.projectId }.forEach { (projectId, projectCounters) ->
+      val recipient = workRecipients.loadOne(projectId, userId)
+      val included = dropCountersOutsideSummary(userId, projectId, recipient, projectCounters)
+      if (recipient == null) return@forEach
+      buildProjectBlock(projectId, recipient, included, readAt, frontendUrl)?.let { blocks.add(it) }
+    }
+    return blocks
+  }
+
+  private fun sendEmail(
+    user: UserAccount,
+    projects: List<ProjectBlock>,
+  ) {
     try {
       emailService.sendEmailTemplate(
         recipient = user.username,
@@ -67,31 +111,30 @@ class SummaryEmailSender(
           ),
       )
     } catch (e: Exception) {
-      metrics.notificationEmailCounter(EMAIL_KIND, "failed").increment()
+      metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.FAILED).increment()
       throw e
     }
-    subtract(userId, projects.flatMap { it.sent }, readAt)
-    metrics.notificationEmailCounter(EMAIL_KIND, "sent").increment()
+  }
+
+  private fun reportSent(
+    user: UserAccount,
+    sent: List<Counter>,
+  ) {
     businessEventPublisher.publish(
       OnBusinessEventToCaptureEvent(
         eventName = "NOTIFICATION_EMAIL_SENT",
-        userAccountId = userId,
+        userAccountId = user.id,
         data =
           mapOf(
             "emailKind" to EMAIL_KIND,
             "frequency" to user.summaryFrequency.name,
-            "notificationTypes" to
-              projects
-                .flatMap { it.sent }
-                .map { it.type.name }
-                .distinct()
-                .sorted(),
+            "notificationTypes" to sent.map { it.type.name }.distinct().sorted(),
           ),
       ),
     )
   }
 
-  private fun skipped() = metrics.notificationEmailCounter(EMAIL_KIND, "skipped").increment()
+  private fun skipped() = metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.SKIPPED).increment()
 
   /** Without the delete, a counter of a project left out of the summary would come back when it is included again. */
   private fun dropCountersOutsideSummary(
@@ -120,26 +163,29 @@ class SummaryEmailSender(
         recipient.workLanguageIds,
       )
     val lines =
-      sent.map {
+      sent.map { counter ->
         SummaryLine(
-          type = it.type.name,
-          number = it.number,
+          type = counter.type.name,
+          number = counter.number,
           link =
             frontendUrl +
-              WorkNotificationLink.ofSummary(it.type, projectId, tags, it.since, readAt),
+              WorkNotificationLink.ofSummary(counter.type, projectId, tags, counter.since, readAt),
           reasons =
             WorkReason.entries
-              .mapNotNull { reason -> it.reasons[reason.name]?.let { SummaryReason(reason.name, it) } },
+              .mapNotNull { reason -> counter.reasons[reason.name]?.let { SummaryReason(reason.name, it) } },
         )
       }
     return ProjectBlock(SummaryProject(projectService.getDto(projectId).name, lines), sent)
   }
 
-  private fun loadCounters(userId: Long): List<Counter> =
+  private fun loadCounters(
+    userId: Long,
+    projectIds: List<Long>,
+  ): List<Counter> =
     jdbcTemplate.query(
       """
       select project_id, type, number, reason_counts::text as reason_counts, since
-      from notification_summary_counter where user_id = ?
+      from notification_summary_counter where user_id = ? and project_id = any(?)
       order by project_id, type
       """,
       { rs, _ ->
@@ -152,6 +198,7 @@ class SummaryEmailSender(
         )
       },
       userId,
+      projectIds.toTypedArray(),
     )
 
   private fun delete(

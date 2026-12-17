@@ -74,7 +74,7 @@ class NotificationWorkRunnerTest : ProjectAuthControllerTest("/v2/projects/") {
     executeInNewTransaction {
       entityManager
         .createNativeQuery("select pg_try_advisory_xact_lock(hashtextextended(:key, 0))")
-        .setParameter("key", "notification-work-${testData.project.id}")
+        .setParameter("key", "${NotificationWorkRunner.PROJECT_LOCK_PREFIX}${testData.project.id}")
         .singleResult
       executeInNewTransaction { runner.run(testData.project.id) }
       pendingRevisionIds().assert.hasSize(2)

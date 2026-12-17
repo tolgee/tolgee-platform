@@ -68,7 +68,7 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     val tom = testData.tom.self
     val commentId = comment("@[user:${tom.id}] is <this> formal enough? @[user:999999999]")
 
-    commentEmailSender.send(NotificationEmailTarget(tom.id, commentId, NotificationType.COMMENT_MENTION))
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
 
     emailTestUtil.verifyEmailSent()
     emailTestUtil.assertEmailTo.isEqualTo(tom.username)
@@ -88,7 +88,9 @@ class CommentEmailSenderTest : AbstractSpringTest() {
   fun `a reply email says it is a reply`() {
     val commentId = comment("Thanks")
 
-    commentEmailSender.send(NotificationEmailTarget(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY))
+    commentEmailSender.send(
+      NotificationEmailTarget.comment(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY),
+    )
 
     emailTestUtil.singleEmailContent.assert.contains("<b>Anna Owner</b> replied in a comment thread on key")
     emailTestUtil.messageArgumentCaptor.firstValue.subject.assert
@@ -101,7 +103,9 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     val frontEndUrl = tolgeeProperties.frontEndUrl
     tolgeeProperties.frontEndUrl = null
     try {
-      commentEmailSender.send(NotificationEmailTarget(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY))
+      commentEmailSender.send(
+        NotificationEmailTarget.comment(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY),
+      )
     } finally {
       tolgeeProperties.frontEndUrl = frontEndUrl
     }
@@ -131,7 +135,7 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     jdbcTemplate.update("update user_account set username = 'tom' where id = ?", tom.id)
     val commentId = comment("@[user:${tom.id}] hi")
 
-    commentEmailSender.send(NotificationEmailTarget(tom.id, commentId, NotificationType.COMMENT_MENTION))
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
 
     emailTestUtil.verifyTimesEmailSent(0)
   }
@@ -142,7 +146,7 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     val before = counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "sent")
     val commentId = comment("@[user:${tom.id}] hi")
 
-    commentEmailSender.send(NotificationEmailTarget(tom.id, commentId, NotificationType.COMMENT_MENTION))
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
 
     emailTestUtil.singleEmailContent.assert.contains("notificationSource=email&amp;notificationType=COMMENT_MENTION")
     assertPostHogEventReported(postHog, "NOTIFICATION_EMAIL_SENT") {
@@ -159,7 +163,9 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     val commentId = comment("Thanks")
     jdbcTemplate.update("delete from translation_comment where id = ?", commentId)
 
-    commentEmailSender.send(NotificationEmailTarget(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY))
+    commentEmailSender.send(
+      NotificationEmailTarget.comment(testData.tom.self.id, commentId, NotificationType.COMMENT_REPLY),
+    )
 
     emailTestUtil.verifyTimesEmailSent(0)
   }

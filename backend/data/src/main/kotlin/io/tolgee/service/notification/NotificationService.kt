@@ -87,7 +87,7 @@ class NotificationService(
     val emailTargets =
       notifications
         .filter { it.type.group == NotificationTypeGroup.MENTIONS && isOn(it, NotificationChannel.EMAIL) }
-        .map { NotificationEmailTarget(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
+        .map { NotificationEmailTarget.comment(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
     if (emailTargets.isEmpty()) return
     batchJobService.startJob(
       request = NotificationEmailRequest(emailTargets),

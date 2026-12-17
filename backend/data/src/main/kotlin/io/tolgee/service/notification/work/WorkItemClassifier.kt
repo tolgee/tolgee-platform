@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
+import io.tolgee.DropStage
 import io.tolgee.Metrics
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.TranslationSuggestionState
@@ -46,7 +47,7 @@ class WorkItemClassifier(
     } catch (e: Exception) {
       logger.error("Cannot classify pending notification item ${item.id}, dropping it", e)
       Sentry.captureException(e)
-      metrics.workNotificationDroppedCounter("classify").increment()
+      metrics.workNotificationDroppedCounter(DropStage.CLASSIFY).increment()
       return null
     }
   }

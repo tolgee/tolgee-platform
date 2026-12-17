@@ -24,8 +24,8 @@ class NotificationEmailChunkProcessor(
   ) {
     coroutineContext.ensureActive()
     chunk.forEach {
-      when (it.commentId) {
-        null -> summaryEmailSender.send(it.userId)
+      when {
+        it.isSummary -> summaryEmailSender.send(it.userId)
         else -> commentEmailSender.send(it)
       }
     }

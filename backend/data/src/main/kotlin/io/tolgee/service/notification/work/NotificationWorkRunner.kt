@@ -1,6 +1,7 @@
 package io.tolgee.service.notification.work
 
 import io.sentry.Sentry
+import io.tolgee.DropStage
 import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
@@ -103,7 +104,7 @@ class NotificationWorkRunner(
       if (isDatabaseError(e)) throw e
       logger.error("Cannot process pending revision ${revision.revisionId}, dropping it", e)
       Sentry.captureException(e)
-      metrics.workNotificationDroppedCounter("revision").increment()
+      metrics.workNotificationDroppedCounter(DropStage.REVISION).increment()
       notificationPendingRepository.deletePendingRevision(revision.revisionId)
     }
   }
@@ -119,10 +120,12 @@ class NotificationWorkRunner(
   private fun tryLockProject(projectId: Long): Boolean =
     entityManager
       .createNativeQuery("select pg_try_advisory_xact_lock(hashtextextended(:key, 0))")
-      .setParameter("key", "notification-work-$projectId")
+      .setParameter("key", "$PROJECT_LOCK_PREFIX$projectId")
       .singleResult as Boolean
 
   companion object {
+    const val PROJECT_LOCK_PREFIX = "notification-work-"
+
     /** The rest of the run counts what is expanded, so steady changes cannot use up every run on expansion. */
     private const val EXPANSION_SHARE_PERCENT = 60
   }
