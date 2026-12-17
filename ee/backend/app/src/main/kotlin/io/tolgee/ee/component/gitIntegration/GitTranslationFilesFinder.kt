@@ -146,20 +146,25 @@ object GitTranslationFilesFinder {
   }
 
   /**
-   * The files by their pattern. Flutter files that name a region with a dash pull the ones without
-   * a region to their pattern, so one folder is not taken for two places.
+   * The files by their pattern. A Flutter file of a language without a region does not show which
+   * separators are used, so it belongs to the pattern of the files next to it that do.
    */
   private fun byTemplate(
     readings: List<Pair<String, GitPathReading>>,
   ): Map<String, List<Pair<String, GitPathReading>>> {
-    val templates = readings.mapNotNull { (_, reading) -> reading.template }.toSet()
+    val ofRegions =
+      readings
+        .filter { (path, reading) -> extensionOf(path) == FLUTTER_EXTENSION && reading.language!!.contains('-') }
+        .map { (_, reading) -> reading.template!! }
+        .distinct()
     return readings.groupBy { (path, reading) ->
       val template = reading.template!!
-      val dashed = template.replace(SNAKE_LANGUAGE_TAG, LANGUAGE_TAG)
-      val hasRegion = reading.language!!.contains('-')
-      dashed.takeIf { extensionOf(path) == FLUTTER_EXTENSION && !hasRegion && it in templates } ?: template
+      if (extensionOf(path) != FLUTTER_EXTENSION || template in ofRegions) return@groupBy template
+      ofRegions.firstOrNull { withOneSeparator(it) == withOneSeparator(template) } ?: template
     }
   }
+
+  private fun withOneSeparator(template: String) = template.replace(SNAKE_LANGUAGE_TAG, LANGUAGE_TAG)
 
   /** The places that hold translation files, best first. */
   fun findPlaces(
