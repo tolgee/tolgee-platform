@@ -137,6 +137,11 @@ enum class ActivityType(
     paramsProvider = BranchMergeActivityParamsProvider::class,
     hideWithoutChanges = false,
   ),
+  BRANCH_UPDATE(
+    onlyCountsInList = true,
+    paramsProvider = BranchMergeActivityParamsProvider::class,
+    hideWithoutChanges = false,
+  ),
   QA_ISSUE_IGNORE,
   QA_ISSUE_UNIGNORE,
   ;

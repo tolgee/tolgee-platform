@@ -2635,6 +2635,7 @@ export interface components {
         | "BRANCH_DELETE"
         | "BRANCH_PROTECTION_CHANGE"
         | "BRANCH_MERGE"
+        | "BRANCH_UPDATE"
         | "QA_ISSUE_IGNORE"
         | "QA_ISSUE_UNIGNORE";
     };
@@ -6593,6 +6594,7 @@ export interface components {
         | "BRANCH_DELETE"
         | "BRANCH_PROTECTION_CHANGE"
         | "BRANCH_MERGE"
+        | "BRANCH_UPDATE"
         | "QA_ISSUE_IGNORE"
         | "QA_ISSUE_UNIGNORE";
     };
@@ -14208,6 +14210,7 @@ export interface operations {
           | "BRANCH_DELETE"
           | "BRANCH_PROTECTION_CHANGE"
           | "BRANCH_MERGE"
+          | "BRANCH_UPDATE"
           | "QA_ISSUE_IGNORE"
           | "QA_ISSUE_UNIGNORE"
         )[];
