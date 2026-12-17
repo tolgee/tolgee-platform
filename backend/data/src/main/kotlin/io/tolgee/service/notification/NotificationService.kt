@@ -16,7 +16,6 @@ import jakarta.transaction.Transactional
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
-import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import java.sql.Timestamp
@@ -50,14 +49,7 @@ class NotificationService(
     notificationId: Long,
   ): Notification? = notificationRepository.findByIdAndUserId(notificationId, userId)
 
-  fun getCountOfUnseenNotifications(userId: Long): Int =
-    notificationRepository
-      .fetchNotificationsByUserId(
-        userId,
-        PageRequest.of(0, 1),
-        NotificationFilters(false),
-      ).totalElements
-      .toInt()
+  fun getCountOfUnseenNotifications(userId: Long): Int = notificationRepository.countUnseenByUserId(userId).toInt()
 
   fun deleteNotificationsOfUser(userId: Long) {
     getNotifications(userId).forEach {

@@ -131,14 +131,20 @@ class NotificationPendingRepository(
     after: ExpansionCursor,
     pageSize: Int,
     now: Date,
-  ): ExpandedPage =
-    NamedParameterJdbcTemplate(jdbcTemplate).queryForObject(
+  ): ExpandedPage {
+    // With `= any(...)` the cursor cannot start the index scan, so each page of a big revision gets slower.
+    val revisionFilter =
+      when (revisionIds.size) {
+        1 -> "me.activity_revision_id = :firstRevisionId"
+        else -> "me.activity_revision_id = any(cast(:revisionIds as bigint[]))"
+      }
+    return NamedParameterJdbcTemplate(jdbcTemplate).queryForObject(
       """
       with page as (
         select me.activity_revision_id as revision_id, me.entity_class, me.entity_id, me.revision_type,
           me.modifications, me.branch_id
         from activity_modified_entity me
-        where me.activity_revision_id = any(cast(:revisionIds as bigint[]))
+        where $revisionFilter
         and (me.activity_revision_id, me.entity_class, me.entity_id) > (:cursorRevisionId, :cursorClass, :cursorId)
         order by me.activity_revision_id, me.entity_class, me.entity_id
         limit :pageSize
@@ -215,6 +221,7 @@ class NotificationPendingRepository(
       """,
       mapOf(
         "revisionIds" to revisionIds.toTypedArray(),
+        "firstRevisionId" to revisionIds.first(),
         "projectId" to projectId,
         "cursorRevisionId" to after.revisionId,
         "cursorClass" to after.entityClass,
@@ -230,6 +237,7 @@ class NotificationPendingRepository(
         lastEntityId = rs.getLongOrNull("last_id"),
       )
     }!!
+  }
 
   fun findDueItems(
     projectId: Long,
@@ -246,12 +254,23 @@ class NotificationPendingRepository(
           select 1 from translation_ai_review r
           where r.translation_id = t.id and (r.status = 'PENDING' or r.re_review_requested)
         ) as ai_review_pending
-      from notification_pending_item i
+      from (
+        (
+          select id from notification_pending_item
+          where project_id = ? and recheck_after <= ?
+          order by recheck_after, id
+          limit ?
+        )
+        union
+        (
+          select id from notification_pending_item
+          where project_id = ? and waiting_for_job_id = any(?)
+          limit ?
+        )
+        limit ?
+      ) due
+      join notification_pending_item i on i.id = due.id
       left join translation t on i.type = 'TRANSLATIONS_TO_CHECK' and t.id = i.item_id
-      where i.project_id = ?
-      and (i.recheck_after <= ? or i.waiting_for_job_id = any(?))
-      order by i.id
-      limit ?
       """,
       { rs, _ ->
         DueItem(
@@ -271,7 +290,10 @@ class NotificationPendingRepository(
       },
       projectId,
       Timestamp(now.time),
+      limit,
+      projectId,
       endedJobIds.toTypedArray(),
+      limit,
       limit,
     )
 

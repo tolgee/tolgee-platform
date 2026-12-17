@@ -7116,4 +7116,22 @@
             </sql>
         </rollback>
     </changeSet>
+    <changeSet author="bdshadow" id="notification-work-job-index">
+        <comment>Partial on purpose: the project_id index covers every job of a project, but the notification
+            guards only look for open or recently failed NOTIFICATION_WORK jobs.</comment>
+        <sql>
+            CREATE INDEX tolgee_batch_job_notification_work_idx ON tolgee_batch_job (project_id)
+                WHERE type = 'NOTIFICATION_WORK' AND status IN ('PENDING', 'RUNNING', 'FAILED');
+        </sql>
+        <rollback>
+            <sql>DROP INDEX tolgee_batch_job_notification_work_idx;</sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-project-type-last-added-at-index">
+        <createIndex tableName="notification_item" indexName="notification_item_project_type_last_added_at_idx">
+            <column name="project_id"/>
+            <column name="type"/>
+            <column name="last_added_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

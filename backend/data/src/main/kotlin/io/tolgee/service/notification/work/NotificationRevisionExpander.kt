@@ -50,7 +50,7 @@ class NotificationRevisionExpander(
       val page =
         notificationPendingRepository.expandRevisionsPage(
           projectId,
-          revisionIds,
+          revisionIds.filter { it >= after.revisionId },
           after,
           pageSize,
           currentDateProvider.date,

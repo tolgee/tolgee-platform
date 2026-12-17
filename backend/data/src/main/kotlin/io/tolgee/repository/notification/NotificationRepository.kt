@@ -16,6 +16,20 @@ import java.sql.Timestamp
 interface NotificationRepository : JpaRepository<Notification, Long> {
   @Query(
     """
+    SELECT count(n)
+     FROM Notification n
+     LEFT JOIN n.project p
+     WHERE n.user.id = :userId
+        AND n.seen = false
+        AND n.user.deletedAt is null
+        AND n.user.disabledAt is null
+        AND (p.id is null OR p.deletedAt is null)
+    """,
+  )
+  fun countUnseenByUserId(userId: Long): Long
+
+  @Query(
+    """
     SELECT n
      FROM Notification n
      LEFT JOIN FETCH n.user AS u
