@@ -635,6 +635,7 @@ declare namespace DataCy {
         "languages-modify-apply-button": true;
         "languages-modify-cancel-button": true;
         "languages-prepared-language-box": true;
+        "limited-height-text": true;
         "llm-machine-translation-customize": true;
         "llm-provider-create-dialog-submit": true;
         "llm-provider-create-dialog-update": true;

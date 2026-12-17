@@ -7,6 +7,7 @@ import { ControlsEditorMain } from '../cell/editorMainActions/ControlsEditorMain
 import { ControlsEditorSmall } from '../cell/ControlsEditorSmall';
 import { useTranslationsSelector } from '../context/TranslationsContext';
 import { useTranslationCell } from '../useTranslationCell';
+import { useRevealOnMount } from '../cell/useRevealOnMount';
 import { TranslationEditor } from '../TranslationEditor';
 import { MissingPlaceholders } from '../cell/MissingPlaceholders';
 import { useMissingPlaceholders } from '../cell/useMissingPlaceholders';
@@ -25,6 +26,7 @@ import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;
+  grid-template-rows: 1fr auto auto;
 `;
 
 const StyledSuggestions = styled('div')`
@@ -34,6 +36,11 @@ const StyledSuggestions = styled('div')`
 
 const StyledEditor = styled('div')`
   padding: 12px 12px 12px 16px;
+  display: grid;
+
+  &.fill > * {
+    grid-template-rows: 1fr;
+  }
 `;
 
 const StyledBottom = styled('div')`
@@ -86,6 +93,8 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   const [mode, setMode] = useState<'placeholders' | 'syntax'>('placeholders');
   const editorRef = useRef<EditorView>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  useRevealOnMount(bottomRef);
   const baseLanguage = useTranslationsSelector((c) => c.baseLanguage);
   const nested = Boolean(editVal.value.parameter);
   const prefilteredTask = useTranslationsSelector((c) =>
@@ -134,7 +143,10 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   return (
     <StyledContainer>
-      <StyledEditor onMouseDown={(e) => e.preventDefault()}>
+      <StyledEditor
+        className={nested ? undefined : 'fill'}
+        onMouseDown={(e) => e.preventDefault()}
+      >
         {editEnabled ? (
           <TranslationEditor
             tools={tools}
@@ -153,7 +165,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </StyledEditor>
 
-      <StyledBottom>
+      <StyledBottom ref={bottomRef}>
         {editEnabled && (
           <TaskInfoMessage
             tasks={translationTasks}
