@@ -222,6 +222,14 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
 
   @Modifying
   @Transactional
+  @Query(nativeQuery = true, value = "update user_account set next_summary_at = :at where id = :id")
+  fun setNextSummaryAt(
+    id: Long,
+    at: Date?,
+  )
+
+  @Modifying
+  @Transactional
   @Query("update UserAccount ua set ua.passkeysReviewRequired = :required where ua.id = :id")
   fun setPasskeysReviewRequired(
     id: Long,

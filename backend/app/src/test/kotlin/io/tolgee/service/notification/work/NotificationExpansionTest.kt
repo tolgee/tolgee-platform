@@ -6,6 +6,7 @@ import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach

@@ -200,6 +200,33 @@ class NotificationWorkSweeperTest : ProjectAuthControllerTest("/v2/projects/") {
       .containsExactly(now.time)
   }
 
+  @Test
+  fun `moving the test clock back leaves an empty flag wait empty`() {
+    save()
+    val now = currentDateProvider.date
+    val tomorrow = java.sql.Timestamp(now.time + Duration.ofDays(1).toMillis())
+    jdbcTemplate.update(
+      "insert into notification_pending_item (project_id, type, item_id, key_id, language_id, author_id, " +
+        "recheck_after, created_at) values (?, 'NEW_KEYS', ?, ?, 0, ?, ?, ?)",
+      testData.project.id,
+      testData.cartTotal.self.id,
+      testData.cartTotal.self.id,
+      testData.anna.id,
+      tomorrow,
+      tomorrow,
+    )
+
+    setForcedDate(now)
+
+    jdbcTemplate
+      .queryForObject(
+        "select flag_wait_since from notification_pending_item where item_id = ?",
+        java.sql.Timestamp::class.java,
+        testData.cartTotal.self.id,
+      ).assert
+      .isNull()
+  }
+
   private fun save() {
     testDataService.saveTestData(testData.root)
     userAccount = testData.anna

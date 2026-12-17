@@ -4,6 +4,7 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.UserPreferencesRepository
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -20,6 +21,7 @@ class SummaryScheduleService(
   private val jdbcTemplate: JdbcTemplate,
   private val currentDateProvider: CurrentDateProvider,
   private val userAccountRepository: UserAccountRepository,
+  private val userPreferencesRepository: UserPreferencesRepository,
 ) {
   @Transactional
   fun setFrequency(
@@ -46,11 +48,7 @@ class SummaryScheduleService(
     userId: Long,
     at: Date?,
   ) {
-    jdbcTemplate.update(
-      "update user_account set next_summary_at = ? where id = ?",
-      at?.let { Timestamp(it.time) },
-      userId,
-    )
+    userAccountRepository.setNextSummaryAt(userId, at)
   }
 
   /** See [SummaryScheduler.isOnTime]. */
@@ -70,16 +68,7 @@ class SummaryScheduleService(
     )
   }
 
-  fun zoneOf(userId: Long): ZoneId {
-    val name =
-      jdbcTemplate
-        .queryForList(
-          "select time_zone from user_preferences where user_account_id = ?",
-          String::class.java,
-          userId,
-        ).singleOrNull()
-    return zoneOf(name)
-  }
+  fun zoneOf(userId: Long): ZoneId = zoneOf(userPreferencesRepository.findTimeZone(userId))
 
   companion object {
     fun zoneOf(name: String?): ZoneId = name?.let { ZoneId.of(it) } ?: ZoneId.of("UTC")

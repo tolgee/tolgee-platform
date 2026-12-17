@@ -3,9 +3,10 @@ package io.tolgee.service.notification.work
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.notifications.NotificationType
-import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
-import io.tolgee.service.notification.work.NotificationPendingRepository.FlagWait
-import io.tolgee.service.notification.work.NotificationPendingRepository.JobWait
+import io.tolgee.repository.notification.DueItem
+import io.tolgee.repository.notification.FlagWait
+import io.tolgee.repository.notification.JobWait
+import io.tolgee.repository.notification.NotificationPendingRepository
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.Date

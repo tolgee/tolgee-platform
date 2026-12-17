@@ -7,7 +7,7 @@ import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.data.translationSuggestion.CreateTranslationSuggestionRequest
 import io.tolgee.fixtures.andIsOk
-import io.tolgee.service.notification.work.NotificationPendingRepository
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.service.notification.work.NotificationRevisionExpander
 import io.tolgee.service.notification.work.NotificationWorkBudget
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod

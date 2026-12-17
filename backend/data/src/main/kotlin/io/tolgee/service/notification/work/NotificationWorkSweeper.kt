@@ -9,6 +9,8 @@ import io.tolgee.component.LockingProvider
 import io.tolgee.component.SchedulingManager
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.Project
+import io.tolgee.repository.notification.NotificationPendingRepository
+import io.tolgee.repository.notification.ProjectPendingTimes
 import io.tolgee.util.Logging
 import io.tolgee.util.executeInNewTransaction
 import io.tolgee.util.logger
@@ -89,7 +91,7 @@ class NotificationWorkSweeper(
   }
 
   private fun isDue(
-    times: NotificationPendingRepository.ProjectPendingTimes,
+    times: ProjectPendingTimes,
     now: Date,
   ): Boolean {
     val quietSince = now.time - notificationsProperties.quietTimeInMs
@@ -108,7 +110,7 @@ class NotificationWorkSweeper(
   }
 
   private fun warnWhenBacklogIsOld(
-    times: List<NotificationPendingRepository.ProjectPendingTimes>,
+    times: List<ProjectPendingTimes>,
     now: Date,
   ) {
     val oldest = times.minByOrNull { it.oldest } ?: return

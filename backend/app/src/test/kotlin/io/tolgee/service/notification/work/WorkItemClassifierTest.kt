@@ -11,7 +11,8 @@ import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
-import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
+import io.tolgee.repository.notification.DueItem
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach

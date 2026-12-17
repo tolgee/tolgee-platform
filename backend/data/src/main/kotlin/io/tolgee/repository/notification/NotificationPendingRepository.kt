@@ -1,6 +1,7 @@
-package io.tolgee.service.notification.work
+package io.tolgee.repository.notification
 
 import io.tolgee.model.batch.BatchJobStatus
+import io.tolgee.service.notification.work.KEY_LEVEL_LANGUAGE_ID
 import io.tolgee.util.getLongOrNull
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -29,11 +30,6 @@ class NotificationPendingRepository(
     )
   }
 
-  fun deleteAllByProjectId(projectId: Long) {
-    jdbcTemplate.update("delete from notification_pending_revision where project_id = ?", projectId)
-    jdbcTemplate.update("delete from notification_pending_item where project_id = ?", projectId)
-  }
-
   fun deletePendingRevision(revisionId: Long) {
     jdbcTemplate.update("delete from notification_pending_revision where revision_id = ?", revisionId)
   }
@@ -44,6 +40,11 @@ class NotificationPendingRepository(
       "delete from notification_pending_revision where revision_id = any(?)",
       revisionIds.toTypedArray(),
     )
+  }
+
+  fun deleteAllByProjectId(projectId: Long) {
+    jdbcTemplate.update("delete from notification_pending_revision where project_id = ?", projectId)
+    jdbcTemplate.update("delete from notification_pending_item where project_id = ?", projectId)
   }
 
   fun findPendingRevisions(
@@ -110,23 +111,17 @@ class NotificationPendingRepository(
     )
   }
 
-  fun findBlockedProjectIds(
-    projectIds: List<Long>,
-    failedAfter: Date,
-  ): Set<Long> {
-    if (projectIds.isEmpty()) return emptySet()
-    return jdbcTemplate
-      .queryForList(
-        """
-        select distinct project_id from tolgee_batch_job
-        where type = 'NOTIFICATION_WORK' and project_id = any(?)
-        and (status in ('PENDING', 'RUNNING') or (status = 'FAILED' and updated_at > ?))
-        """,
-        Long::class.java,
-        projectIds.toTypedArray(),
-        Timestamp(failedAfter.time),
-      ).filterNotNull()
-      .toSet()
+  fun updateCursor(
+    revisionId: Long,
+    entityClass: String,
+    entityId: Long,
+  ) {
+    jdbcTemplate.update(
+      "update notification_pending_revision set cursor_entity_class = ?, cursor_entity_id = ? where revision_id = ?",
+      entityClass,
+      entityId,
+      revisionId,
+    )
   }
 
   /** `rowCount` counts every row read, also the ones that make no item: the caller pages on it. */
@@ -237,57 +232,6 @@ class NotificationPendingRepository(
       )
     }!!
 
-  fun updateCursor(
-    revisionId: Long,
-    entityClass: String,
-    entityId: Long,
-  ) {
-    jdbcTemplate.update(
-      "update notification_pending_revision set cursor_entity_class = ?, cursor_entity_id = ? where revision_id = ?",
-      entityClass,
-      entityId,
-      revisionId,
-    )
-  }
-
-  /** Jobs the project's items wait for that are completed or whose row is gone. Loose index scan. */
-  fun findEndedWaitingJobIds(projectId: Long): List<Long> =
-    jdbcTemplate
-      .queryForList(
-        """
-        with recursive w(job_id) as (
-          (select waiting_for_job_id from notification_pending_item
-           where project_id = ? and waiting_for_job_id is not null order by waiting_for_job_id limit 1)
-          union all
-          select (
-            select waiting_for_job_id from notification_pending_item
-            where project_id = ? and waiting_for_job_id is not null and waiting_for_job_id > w.job_id
-            order by waiting_for_job_id limit 1
-          )
-          from w where w.job_id is not null
-        )
-        select w.job_id from w
-        where w.job_id is not null
-        and not exists (select 1 from tolgee_batch_job b where b.id = w.job_id and b.status = any(?))
-        """,
-        Long::class.java,
-        projectId,
-        projectId,
-        UNFINISHED_JOB_STATUSES,
-      ).filterNotNull()
-
-  fun findUnfinishedJobs(
-    projectId: Long,
-    types: Collection<String>,
-  ): List<Pair<Long, String>> =
-    jdbcTemplate.query(
-      "select id, type from tolgee_batch_job where project_id = ? and type = any(?) and status = any(?)",
-      { rs, _ -> rs.getLong("id") to rs.getString("type") },
-      projectId,
-      types.toTypedArray(),
-      UNFINISHED_JOB_STATUSES,
-    )
-
   fun findDueItems(
     projectId: Long,
     now: Date,
@@ -391,6 +335,63 @@ class NotificationPendingRepository(
       ProjectRecheck(rs.getLong("project_id"), Date(rs.getTimestamp("earliest").time))
     }
 
+  fun findBlockedProjectIds(
+    projectIds: List<Long>,
+    failedAfter: Date,
+  ): Set<Long> {
+    if (projectIds.isEmpty()) return emptySet()
+    return jdbcTemplate
+      .queryForList(
+        """
+        select distinct project_id from tolgee_batch_job
+        where type = 'NOTIFICATION_WORK' and project_id = any(?)
+        and (status in ('PENDING', 'RUNNING') or (status = 'FAILED' and updated_at > ?))
+        """,
+        Long::class.java,
+        projectIds.toTypedArray(),
+        Timestamp(failedAfter.time),
+      ).filterNotNull()
+      .toSet()
+  }
+
+  fun findUnfinishedJobs(
+    projectId: Long,
+    types: Collection<String>,
+  ): List<Pair<Long, String>> =
+    jdbcTemplate.query(
+      "select id, type from tolgee_batch_job where project_id = ? and type = any(?) and status = any(?)",
+      { rs, _ -> rs.getLong("id") to rs.getString("type") },
+      projectId,
+      types.toTypedArray(),
+      UNFINISHED_JOB_STATUSES,
+    )
+
+  /** Jobs the project's items wait for that are completed or whose row is gone. Loose index scan. */
+  fun findEndedWaitingJobIds(projectId: Long): List<Long> =
+    jdbcTemplate
+      .queryForList(
+        """
+        with recursive w(job_id) as (
+          (select waiting_for_job_id from notification_pending_item
+           where project_id = ? and waiting_for_job_id is not null order by waiting_for_job_id limit 1)
+          union all
+          select (
+            select waiting_for_job_id from notification_pending_item
+            where project_id = ? and waiting_for_job_id is not null and waiting_for_job_id > w.job_id
+            order by waiting_for_job_id limit 1
+          )
+          from w where w.job_id is not null
+        )
+        select w.job_id from w
+        where w.job_id is not null
+        and not exists (select 1 from tolgee_batch_job b where b.id = w.job_id and b.status = any(?))
+        """,
+        Long::class.java,
+        projectId,
+        projectId,
+        UNFINISHED_JOB_STATUSES,
+      ).filterNotNull()
+
   /** Projects with an item waiting for a completed or missing job. Loose index scan over the waiting index. */
   fun findProjectIdsWithEndedJobWaits(): Set<Long> =
     jdbcTemplate
@@ -415,62 +416,17 @@ class NotificationPendingRepository(
       ).filterNotNull()
       .toSet()
 
-  data class DueItem(
-    val id: Long,
-    val type: String,
-    val itemId: Long,
-    val keyId: Long,
-    val languageId: Long,
-    val createdAt: Date,
-    val flagWaitSince: Date?,
-    val qaStale: Boolean,
-    val aiReviewPending: Boolean,
-    val cleared: Boolean,
-    val authorId: Long?,
-    val systemActor: String?,
-  )
-
-  data class FlagWait(
-    val id: Long,
-    val since: Date,
-    val recheckAfter: Date,
-  )
-
-  data class JobWait(
-    val id: Long,
-    val jobId: Long,
-    val limitAt: Date,
-  )
-
-  data class ProjectRecheck(
-    val projectId: Long,
-    val earliest: Date,
-  )
-
-  data class ExpandedPage(
-    val rowCount: Int,
-    val lastRevisionId: Long?,
-    val lastEntityClass: String?,
-    val lastEntityId: Long?,
-  )
-
-  /** Expansion goes in (revision, entity class, entity id) order; [START] is before every row. */
-  data class ExpansionCursor(
-    val revisionId: Long,
-    val entityClass: String,
-    val entityId: Long,
-  ) {
-    companion object {
-      val START = ExpansionCursor(Long.MIN_VALUE, "", Long.MIN_VALUE)
+  /**
+   * Times written while the test clock was ahead would stay in the future after it moves back or is
+   * released, and the project would wait until then.
+   */
+  fun moveTimesBackTo(now: Date) {
+    val at = Timestamp(now.time)
+    jdbcTemplate.update("update notification_pending_revision set created_at = ? where created_at > ?", at, at)
+    listOf("created_at", "recheck_after", "flag_wait_since").forEach { column ->
+      jdbcTemplate.update("update notification_pending_item set $column = ? where $column > ?", at, at)
     }
   }
-
-  data class ProjectPendingTimes(
-    val projectId: Long,
-    val oldest: Date,
-    val newest: Date,
-    val revisions: Long,
-  )
 
   companion object {
     private val UNFINISHED_JOB_STATUSES =

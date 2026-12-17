@@ -4,6 +4,8 @@ import io.sentry.Sentry
 import io.tolgee.Metrics
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.repository.notification.NotificationPendingRepository
+import io.tolgee.repository.notification.PendingRevision
 import io.tolgee.service.project.ProjectService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger

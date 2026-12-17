@@ -2,10 +2,10 @@ package io.tolgee.controllers.internal
 
 import io.swagger.v3.oas.annotations.Hidden
 import io.tolgee.component.CurrentDateProvider
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.service.notification.summary.SummaryScheduleCalculator
 import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.notification.summary.SummaryScheduler
-import io.tolgee.service.notification.work.NotificationPendingRepository
 import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.service.notification.work.WorkNotificationActivityService
 import io.tolgee.service.security.UserAccountService

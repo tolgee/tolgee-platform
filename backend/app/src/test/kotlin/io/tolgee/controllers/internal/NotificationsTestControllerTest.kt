@@ -5,9 +5,9 @@ import io.tolgee.batch.BatchJobConcurrentLauncher
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.notification.summary.SummaryScheduler
-import io.tolgee.service.notification.work.NotificationPendingRepository
 import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.service.notification.work.WorkNotificationActivityService
 import io.tolgee.testing.assert

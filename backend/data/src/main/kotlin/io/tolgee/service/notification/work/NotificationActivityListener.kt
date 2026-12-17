@@ -8,6 +8,7 @@ import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
 import io.tolgee.model.translation.TranslationComment
+import io.tolgee.repository.notification.NotificationPendingRepository
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 

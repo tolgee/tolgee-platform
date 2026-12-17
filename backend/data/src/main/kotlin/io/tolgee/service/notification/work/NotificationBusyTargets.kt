@@ -5,6 +5,7 @@ import io.tolgee.batch.BatchJobTargetProvider
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.batch.data.BatchTranslationTargetItem
 import io.tolgee.batch.data.TranslationTargetProduct
+import io.tolgee.repository.notification.NotificationPendingRepository
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import org.springframework.stereotype.Component

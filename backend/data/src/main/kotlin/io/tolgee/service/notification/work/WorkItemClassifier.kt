@@ -8,7 +8,7 @@ import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
-import io.tolgee.service.notification.work.NotificationPendingRepository.DueItem
+import io.tolgee.repository.notification.DueItem
 import io.tolgee.service.translation.CommentMentions
 import io.tolgee.util.Logging
 import io.tolgee.util.getLongOrNull

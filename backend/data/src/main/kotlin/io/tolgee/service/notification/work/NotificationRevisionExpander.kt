@@ -2,7 +2,9 @@ package io.tolgee.service.notification.work
 
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
-import io.tolgee.service.notification.work.NotificationPendingRepository.ExpansionCursor
+import io.tolgee.repository.notification.ExpansionCursor
+import io.tolgee.repository.notification.NotificationPendingRepository
+import io.tolgee.repository.notification.PendingRevision
 import org.springframework.stereotype.Component
 
 @Component

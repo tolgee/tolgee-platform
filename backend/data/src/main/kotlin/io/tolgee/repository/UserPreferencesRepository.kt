@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 @Lazy
 interface UserPreferencesRepository : JpaRepository<UserPreferences, Long> {
+  @Query("select p.timeZone from UserPreferences p where p.userAccount.id = :userAccountId")
+  fun findTimeZone(userAccountId: Long): String?
+
   @Query(
     nativeQuery = true,
     value = """
