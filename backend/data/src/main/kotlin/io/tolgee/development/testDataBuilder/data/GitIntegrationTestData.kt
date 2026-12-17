@@ -171,9 +171,10 @@ class GitIntegrationTestData : BaseTestData() {
   fun setFailing(
     attempts: Int = 1,
     failedAt: Date? = null,
+    error: Message = Message.GIT_PROVIDER_ACCESS_LOST,
   ) {
     branchMapping.self.apply {
-      lastError = Message.GIT_PROVIDER_ACCESS_LOST
+      lastError = error
       failedAttempts = attempts
       lastFailedAt = failedAt
     }
