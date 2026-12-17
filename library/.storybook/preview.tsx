@@ -34,6 +34,8 @@ const preview: Preview = {
             'Spacing',
             'Breakpoints',
             'Radius and elevation',
+            'Icons',
+            'Illustrations',
             'Component styles',
           ],
           '*',

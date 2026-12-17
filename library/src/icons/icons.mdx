@@ -1,0 +1,73 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { IconGrid } from '../../.storybook/docs/IconGrid';
+import { IconMeanings } from '../../.storybook/docs/IconMeanings';
+import { IconSizes } from '../../.storybook/docs/IconSizes';
+
+<Meta title="Foundations/Icons" />
+
+# Icons
+
+Two sets are in use. Most glyphs come from [Untitled UI](https://www.untitledui.com/free-icons) —
+about a thousand exist, and this page lists the ones Tolgee and its billing use. The rest were drawn
+for Tolgee, because the set had nothing for them; about half of those are not used anywhere yet and
+say so.
+
+An icon is drawn on a 24×24 grid. Anything with its own, larger size is not an icon and lives on
+**Foundations → Illustrations**.
+
+## General rules
+
+1. **Import from the library** in new code:
+
+   ```
+   import { Plus } from '@tginternal/library/icons';
+   import { Slack } from '@tginternal/library/icons/custom';
+   ```
+
+   Existing code still imports from `@untitled-ui/icons-react` and `tg.component/CustomIcons`. Until
+   it moves over, an Untitled UI icon imported directly must also be added to
+   `library/src/icons/index.ts`, or this page does not know about it.
+
+2. **Never set a color.** An icon inherits it from the surrounding text, which is what makes it
+   follow the Light and Dark switch. An icon that needs its own color is a sign the surrounding
+   text color is wrong.
+3. **Use one of the three sizes below.** Nothing else.
+4. **Look through the vocabulary before adding.** The meaning you need often already has a glyph,
+   under a name that does not suggest it.
+5. **Do not draw a new glyph if Untitled UI has one.** A drawing of ours is a drawing we maintain
+   forever, in every size and both modes.
+6. **Every icon carries a meaning.** One exported without a description is marked in red below.
+
+## Sizes
+
+Three sizes, passed as `width` and `height` at the call site:
+
+<IconSizes />
+
+## Adding an icon
+
+1. Check the vocabulary below.
+2. If it is genuinely missing, take it from the
+   [Untitled UI catalogue](https://www.untitledui.com/free-icons) and add the export to
+   `library/src/icons/index.ts`.
+3. Give it a meaning in `.storybook/docs/iconMeta.ts`.
+
+## The vocabulary
+
+Every glyph in the library, at a glance. Click one to jump to what it means.
+
+### From Untitled UI
+
+<IconGrid source="untitled" />
+
+### Tolgee custom icons
+
+<IconGrid source="custom" />
+
+## Usage and meaning
+
+The glyph is generic, the meaning is ours. `ShieldTick` is not "a shield" — here it is a protected
+branch, and in another product the same drawing would mean something else. The name cannot carry
+that, so the description does.
+
+<IconMeanings />
