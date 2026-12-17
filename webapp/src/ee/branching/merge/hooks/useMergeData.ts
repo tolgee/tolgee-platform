@@ -1,15 +1,25 @@
+import { useEffect, useRef } from 'react';
+import { useQueryClient } from 'react-query';
+import { apiSchemaHttpService } from 'tg.service/http/ApiSchemaHttpService';
 import {
   useApiInfiniteQuery,
   useApiMutation,
   useApiQuery,
 } from 'tg.service/http/useQueryApi';
-import { BranchMergeChangeModel, BranchMergeChangeType } from '../types';
+import {
+  BranchMergeChangeModel,
+  BranchMergeChangeType,
+} from 'tg.ee.module/branching/merge/types';
+
+const CHANGES_URL = '/v2/projects/{projectId}/branches/merge/{mergeId}/changes';
 
 export const useMergeData = (
   projectId: number,
   mergeId: number,
   selectedTab: BranchMergeChangeType
 ) => {
+  const queryClient = useQueryClient();
+
   const previewLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/branches/merge/{mergeId}/preview',
     method: 'get',
@@ -17,7 +27,7 @@ export const useMergeData = (
   });
 
   const changesLoadable = useApiInfiniteQuery({
-    url: '/v2/projects/{projectId}/branches/merge/{mergeId}/changes',
+    url: CHANGES_URL,
     method: 'get',
     path: { projectId, mergeId },
     query: { size: 10, type: selectedTab },
@@ -44,30 +54,78 @@ export const useMergeData = (
     },
   });
 
-  const resolveMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/branches/merge/{mergeId}/resolve',
-    method: 'put',
-  });
-
-  const resolveAllMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/branches/merge/{mergeId}/resolve-all',
-    method: 'put',
-  });
-
   const applyMutation = useApiMutation({
     url: '/v2/projects/{projectId}/branches/merge/{mergeId}/apply',
     method: 'post',
-  });
-
-  const deleteMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/branches/merge/{mergeId}',
-    method: 'delete',
   });
 
   const refreshPreviewMutation = useApiMutation({
     url: '/v2/projects/{projectId}/branches/merge/{mergeId}/refresh',
     method: 'post',
   });
+
+  const refetchPreview = () => previewLoadable.refetch({ cancelRefetch: true });
+
+  // The list has to show the same version of the preview as the counts, whoever changed it.
+  const previewVersion = previewLoadable.data?.previewVersion;
+  const listedVersion = useRef<number>();
+  useEffect(() => {
+    if (previewVersion === undefined) return;
+    if (previewVersion === listedVersion.current) return;
+    const isFirst = listedVersion.current === undefined;
+    listedVersion.current = previewVersion;
+    queryClient.invalidateQueries(
+      [CHANGES_URL, { projectId, mergeId }],
+      {},
+      { cancelRefetch: !isFirst }
+    );
+  }, [previewVersion]);
+
+  const refetchChange = async (changeId: number) => {
+    const updatedChange = await apiSchemaHttpService.schemaRequest(
+      '/v2/projects/{projectId}/branches/merge/{mergeId}/changes/{changeId}',
+      'get'
+    )({ path: { projectId, mergeId, changeId } });
+
+    const queryKey = [
+      CHANGES_URL,
+      { projectId, mergeId },
+      { size: 10, type: selectedTab },
+    ];
+    queryClient.setQueryData(queryKey, (oldData: any) => {
+      if (!oldData?.pages) return oldData;
+      return {
+        ...oldData,
+        pages: oldData.pages.map((page: any) => ({
+          ...page,
+          _embedded: {
+            ...page._embedded,
+            branchMergeChanges: page._embedded?.branchMergeChanges?.map(
+              (change: any) => (change.id === changeId ? updatedChange : change)
+            ),
+          },
+        })),
+      };
+    });
+  };
+
+  // When the preview grew by exactly one version, only the user's own action changed it, so one row is enough.
+  const refetchAfterAction = async (
+    versionBefore: number | undefined,
+    changeId?: number
+  ) => {
+    const ownVersion =
+      versionBefore === undefined || changeId === undefined
+        ? undefined
+        : versionBefore + 1;
+    if (ownVersion !== undefined) {
+      listedVersion.current = ownVersion;
+    }
+    const { data } = await refetchPreview();
+    if (changeId !== undefined && data?.previewVersion === ownVersion) {
+      await refetchChange(changeId);
+    }
+  };
 
   const changes: BranchMergeChangeModel[] =
     changesLoadable.data?.pages.flatMap(
@@ -76,13 +134,12 @@ export const useMergeData = (
 
   return {
     previewLoadable,
+    refetchPreview,
+    refetchAfterAction,
     merge: previewLoadable.data,
     changesLoadable,
     changes,
-    resolveMutation,
-    resolveAllMutation,
     applyMutation,
-    deleteMutation,
     refreshPreviewMutation,
   };
 };
