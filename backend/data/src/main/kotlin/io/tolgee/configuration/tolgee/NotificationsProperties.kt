@@ -35,7 +35,8 @@ class NotificationsProperties {
   @DocProperty(
     description =
       "How long a change waits for a QA or AI review flag to clear when no job works on it. " +
-        "After this time it is notified anyway.",
+        "After this time it is notified anyway. The same time also ends a wait for any unfinished batch job " +
+        "on the change, counted from when the change was collected.",
   )
   var flagWaitLimitInMs: Long = 4 * 60 * 60 * 1000L
 

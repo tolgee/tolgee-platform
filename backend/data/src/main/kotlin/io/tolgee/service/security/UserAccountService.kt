@@ -929,7 +929,6 @@ class UserAccountService(
   }
 
   companion object {
-    /** People who can see translations, so they can see the comments they are mentioned in. */
     private val MENTION_ACCESS =
       UserAccountPermissionsFilters().apply {
         filterMinimalScope =

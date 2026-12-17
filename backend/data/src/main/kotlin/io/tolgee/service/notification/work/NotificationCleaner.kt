@@ -67,7 +67,6 @@ class NotificationCleaner(
     const val BATCH_SIZE = 10_000
     private const val LOCK_NAME = "notification_cleanup_lock"
 
-    /** Bell rows and the memory rows their links read must live equally long. */
     private val MAX_AGE = Duration.ofDays(90)
 
     private val SECURITY_TYPES_SQL =

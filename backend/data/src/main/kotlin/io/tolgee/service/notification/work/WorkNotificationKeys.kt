@@ -72,6 +72,7 @@ class WorkNotificationKeys(
       ).filterNotNull()
   }
 
+  /** Pass these last: they fill the `?` of [INCLUDED] or [INCLUDED_BY_ITEM], which must be the last predicate of the query. */
   private fun includedArgs(recipient: WorkRecipient): Array<Any> {
     val languageLists: List<Any> = NotificationAudience.entries.map { recipient.languageIdsOf(it).toTypedArray() }
     return (listOf<Any>(recipient.chosenEditLanguageIds.isNotEmpty()) + languageLists).toTypedArray()

@@ -98,7 +98,7 @@ class WorkRecipients(
       granular = scopes.isNotEmpty(),
       viewLanguageIds = parseIds(row.viewLanguages),
       stateChangeLanguageIds = parseIds(row.stateLanguages),
-      // Work notifications check only edit and state-change rights.
+      // Work notifications check only edit, state-change and view rights.
       suggestLanguageIds = null,
       suggestManageLanguageIds = null,
     )

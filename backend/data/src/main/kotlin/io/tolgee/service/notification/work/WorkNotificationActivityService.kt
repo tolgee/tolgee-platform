@@ -33,7 +33,6 @@ class WorkNotificationActivityService(
     if (wasAway) closeOpen(userId, now)
   }
 
-  /** Null when the user does not exist. */
   private fun recordActivity(
     userId: Long,
     now: Date,

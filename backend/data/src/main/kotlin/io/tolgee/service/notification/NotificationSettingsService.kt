@@ -36,7 +36,6 @@ class NotificationSettingsService(
         .any { it.enabled != SettingsSnapshot.isOnByDefault(it.group, it.channel) } ||
       notificationProjectSettingRepository.findByUserId(user.id).isNotEmpty()
 
-  /** "Never" switches the summary emails off, and picking a frequency later does not switch them back on. */
   @Transactional
   fun setSummaryFrequency(
     user: UserAccount,
@@ -51,7 +50,6 @@ class NotificationSettingsService(
     summaryScheduleService.setFrequency(user, frequency)
   }
 
-  /** The global switches. A global `false` turns the channel off in every project. */
   fun getSettings(user: UserAccount): List<NotificationSetting> {
     val dbData = notificationSettingRepository.findByUserId(user.id)
 

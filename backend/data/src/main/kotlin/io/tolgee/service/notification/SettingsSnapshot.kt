@@ -20,6 +20,7 @@ class SettingsSnapshot(
     channel: NotificationChannel,
   ): Boolean {
     val global = globalValues[Triple(userId, group, channel)] ?: isOnByDefault(group, channel)
+    // a project can turn summary emails on
     if (!global && !isSummaryEmail(group, channel)) return false
     if (group == NotificationTypeGroup.ACCOUNT_SECURITY) return true
     val rule = projectRuleByUser[userId] ?: return global
@@ -39,17 +40,12 @@ class SettingsSnapshot(
     NotificationChannel.entries.any { isEnabled(userId, NotificationTypeGroup.MENTIONS, it) }
 
   companion object {
-    /** For callers that read only permissions: no settings are loaded or applied. */
     val PERMISSIONS_ONLY = SettingsSnapshot(emptyMap(), emptyMap())
 
     val WORK_GROUPS = NotificationType.WORK_TYPES.map { it.group }.toSet()
 
     val SUMMARY_GROUPS = WORK_GROUPS
 
-    /**
-     * A project can turn these on although they are off globally. The summary frequency is their global
-     * switch: Never clears such project overrides, see [NotificationSettingsService.setSummaryFrequency].
-     */
     fun isSummaryEmail(
       group: NotificationTypeGroup,
       channel: NotificationChannel,

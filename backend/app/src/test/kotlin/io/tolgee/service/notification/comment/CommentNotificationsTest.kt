@@ -387,15 +387,12 @@ class CommentNotificationsTest : AbstractSpringTest() {
         .id
     }
 
-  /**
-   * Outside a request the revision gets its project, type and author only from the holders, as a request sets them.
-   * A logged-in user wins over [author], and earlier test classes (StoredDataImporterTest) leave one on the thread.
-   */
   private fun <T> asProjectActivity(
     type: ActivityType,
     author: UserAccount = testData.user,
     fn: () -> T,
   ): T {
+    // earlier test classes (StoredDataImporterTest) leave a logged-in user, and it wins over author
     SecurityContextHolder.clearContext()
     return executeInNewTransaction {
       projectHolder.project = ProjectDto.fromEntity(testData.project)

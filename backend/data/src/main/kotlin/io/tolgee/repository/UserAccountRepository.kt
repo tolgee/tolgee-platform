@@ -101,7 +101,6 @@ private const val PROJECT_PERMISSIONS_MAIN = """
     )
 """
 
-/** Lets the planner start from the project's members, not from every user of the instance. */
 private const val PROJECT_MEMBER_IDS = """
     select pm.user_id from permission pm where pm.project_id = :projectId and pm.user_id is not null
     union

@@ -87,7 +87,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 13. Four work kinds, one enum
 
-- **Decision:** `NEW_KEYS`, `TRANSLATIONS_TO_CHECK`, `SUGGESTIONS` and `COMMENT_ADDED` are `NotificationType` values (`NotificationType.WORK_TYPES`). They have the same names as the settings groups. Every new table calls the column `type`, like `notification.type`. The bell, the summary email and the settings call `TRANSLATIONS_TO_CHECK` "Strings to check" and `SUGGESTIONS` "Suggestions to decide". The code keeps the enum names.
+- **Decision:** `NEW_KEYS`, `TRANSLATIONS_TO_CHECK`, `SUGGESTIONS` and `COMMENT_ADDED` are `NotificationType` values (`NotificationType.WORK_TYPES`). The first three have the same names as their settings groups; `COMMENT_ADDED` belongs to the `COMMENTS` group. Every new table calls the column `type`, like `notification.type`. The bell, the summary email and the settings call `TRANSLATIONS_TO_CHECK` "Strings to check" and `SUGGESTIONS` "Suggestions to decide". The code keeps the enum names.
 - **Why:** One name everywhere in the code. Tables join on `type = type` with no mapping.
 - **Example:** Without this, `notification_item.kind = 'TO_CHECK'` would need a mapping to `notification.type = 'TRANSLATIONS_TO_CHECK'`, and a new kind would need both changed.
 
@@ -212,7 +212,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 30. The batch debounce bug is fixed separately
 
-- **Decision:** `tryDebounceJob` updates only `last_debouncing_event`, with `WHERE status = 'PENDING'`. When no row changes, it creates a new job.
+- **Decision:** `tryDebounceJob` updates only `last_debouncing_event` and `debounce_duration_in_ms`, with `WHERE status = 'PENDING'`. When no row changes, it creates a new job.
 - **Why:** It used to save the whole row, so a job that had just started could go back to `PENDING`. Our job does not use debounce. We fix the bug because we work in this area.
 - **Example:** An auto-translate job starts on a node. At the same moment a new change debounces the same job and saves its old `PENDING` status over the new one. The running job then looks pending again. With the fix, the second change creates a new job.
 
@@ -287,7 +287,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 41. A notification ends on a click or after 30 minutes away from the web app
 
-- **Decision:** A work notification ends when the person clicks it, or when they come back after at least 30 minutes without web activity (`tolgee.notifications.away-time`). The next item opens a new notification. Only the web app reports activity: at most once a minute, and only from a visible tab. API, CLI and MCP calls are not activity, and neither is an administrator who acts as the user (the admin "log in as" feature).
+- **Decision:** A work notification ends when the person clicks it, or when they come back after at least 30 minutes without web activity (`tolgee.notifications.away-time-in-ms`). The next item opens a new notification. Only the web app reports activity: at most once a minute, and only from a visible tab. API, CLI and MCP calls are not activity, and neither is an administrator who acts as the user (the admin "log in as" feature).
 - **Why:** A notification means "what happened while you were away". Once you have seen it or worked in the app, old items should not stay in the number. You can't see the bell from the CLI, and a background tab is not a person at work. Once a minute keeps the write load small.
 - **Example:** Anna works until 12:00 and comes back at 13:00. Her "8 strings to check" ends. A change at 13:05 starts a new notification at 1. Marek uses only the CLI: his notification keeps growing, and an administrator who opens his account to help him does not end it.
 
@@ -367,7 +367,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 52. Mentions with @-autocomplete, saved as user IDs
 
-- **Decision:** The comment text stores tokens like `@[user:123]`. There is no mention table. The UI shows the current name. People you can mention: everybody with access to the project, plus contributors of a community project. Editing a comment notifies only newly added mentions.
+- **Decision:** The comment text stores tokens like `@[user:123]`. There is no mention table. The UI shows the current name. People you can mention: everybody with access to the project, plus contributors of a community project. Editing a comment notifies only newly added mentions. Saving drops tokens of people who cannot be mentioned; reading does not filter again, so a token typed into a comment before this release, or brought in by a project import, shows that user's name and avatar. We accept this small risk.
 - **Why:** Two people can share a name, and names change. A thread has a few comments, so reading the tokens from the text is cheap.
 - **Example:** There are two people called "Tom Novák". Anna picks the right one in the autocomplete, and only he is notified. When he changes his name, old comments show the new one.
 

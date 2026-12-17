@@ -80,13 +80,14 @@ class NotificationDueItems(
     notificationPendingRepository.deleteItems(items.map { it.id })
   }
 
-  /** A job holds the item until it ends, but at most the flag wait limit after the item was created. */
+  private val jobWaitLimitMs get() = notificationsProperties.flagWaitLimitInMs
+
   private fun jobWait(
     item: DueItem,
     context: RunContext,
     now: Date,
   ): JobWait? {
-    val limitAt = Date(item.createdAt.time + notificationsProperties.flagWaitLimitInMs)
+    val limitAt = Date(item.createdAt.time + jobWaitLimitMs)
     if (!now.before(limitAt)) return null
     val newKey = item.type == NotificationType.NEW_KEYS.name
     val jobId =
