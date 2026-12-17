@@ -5,18 +5,18 @@ import { Box } from '@mui/material';
 import { BranchMergeModel } from 'tg.ee.module/branching/merge/types';
 
 export const MergeTitle = ({ merge }: { merge: BranchMergeModel }) => {
+  const params = {
+    branch: <BranchNameChipNode />,
+    sourceName: merge.sourceBranchName,
+    targetName: merge.targetBranchName,
+  };
   return (
-    <>
-      <Box>
-        <T
-          keyName="branch_merging_into_title"
-          params={{
-            branch: <BranchNameChipNode />,
-            sourceName: merge.sourceBranchName,
-            targetName: merge.targetBranchName,
-          }}
-        />
-      </Box>
-    </>
+    <Box>
+      {merge.isUpdate ? (
+        <T keyName="branch_updating_from_title" params={params} />
+      ) : (
+        <T keyName="branch_merging_into_title" params={params} />
+      )}
+    </Box>
   );
 };

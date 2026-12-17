@@ -10,6 +10,7 @@ import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
+import jakarta.persistence.Index
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
@@ -23,7 +24,12 @@ import java.util.Date
  * about the source and target branches of the merge, along with their respective revision numbers.
  */
 @Entity
-@Table()
+@Table(
+  indexes = [
+    Index(name = "branch_merge_source_branch_id", columnList = "source_branch_id"),
+    Index(name = "branch_merge_target_branch_id", columnList = "target_branch_id"),
+  ],
+)
 @ActivityLoggedEntity
 @ActivityEntityDescribingPaths(["sourceBranch", "targetBranch"])
 class BranchMerge :

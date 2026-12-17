@@ -7165,6 +7165,14 @@
             <column name="without_tag_filter" type="VARCHAR(255)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-3">
+        <createIndex indexName="branch_merge_source_branch_id" tableName="branch_merge">
+            <column name="source_branch_id"/>
+        </createIndex>
+        <createIndex indexName="branch_merge_target_branch_id" tableName="branch_merge">
+            <column name="target_branch_id"/>
+        </createIndex>
+    </changeSet>
     <changeSet author="dkrizan" id="1793600000000-4">
         <comment>
             A branch created while its origin had an active and a trashed key of one name got a snapshot row for

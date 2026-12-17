@@ -112,6 +112,24 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `branch list resolves each branch's own latest update`() {
+    val updateOfFeature = branchService.dryRunMerge(testData.mainBranch.refresh(), testData.featureBranch.refresh())
+    val updateOfConflicts = branchService.dryRunMerge(testData.mainBranch.refresh(), testData.conflictsBranch.refresh())
+    val branches = branchService.getBranches(testData.project.id, PageRequest.of(0, 20), null)
+    branches.content
+      .filter { it.lastUpdate != null }
+      .associate { it.id to it.lastUpdate!!.id }
+      .assert
+      .isEqualTo(
+        mapOf(
+          testData.featureBranch.id to updateOfFeature.id,
+          testData.conflictsBranch.id to updateOfConflicts.id,
+        ),
+      )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `resolves merge conflict`() {
     val keys = createConflictKeys()
     val change = createMergeWithConflict(keys.second, keys.first)
@@ -217,6 +235,19 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `applying an update records BRANCH_UPDATE with origin as source`() {
+    applyUpdateFromOrigin()
+    waitForNotThrowing(timeout = 5000, pollTime = 250) {
+      performProjectAuthGet("activity").andIsOk.andAssertThatJson {
+        node("_embedded.activities[0].type").isEqualTo("BRANCH_UPDATE")
+        node("_embedded.activities[0].params.source").isEqualTo(testData.mainBranch.name)
+        node("_embedded.activities[0].params.target").isEqualTo(testData.featureBranch.name)
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `activity of a merge that swaps key names has the original names`() {
     createInitialSnapshot()
     val (keyA, keyB) = testData.featureShopKeyA to testData.featureShopKeyB
@@ -236,6 +267,40 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
         )
       }
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  @Suppress("UNCHECKED_CAST")
+  fun `branch list shows the update on the child and not as the origin's merge`() {
+    applyUpdateFromOrigin()
+    val branches =
+      performProjectAuthGet("branches")
+        .andIsOk
+        .andReturn()
+        .mapResponseTo<Map<String, Any>>()
+        .let { (it["_embedded"] as Map<*, *>)["branches"] as List<Map<String, Any?>> }
+    val feature = branches.first { it["name"] == testData.featureBranch.name }
+    val update = feature["update"] as Map<*, *>
+    update["sourceBranchName"].assert.isEqualTo(testData.mainBranch.name)
+    update["mergedAt"].assert.isNotNull
+    branches.first { it["name"] == testData.mainBranch.name }["merge"].assert.isNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  @Suppress("UNCHECKED_CAST")
+  fun `branch list shows a pending update on the child`() {
+    val previewId = createMergePreview(testData.mainBranch.id, testData.featureBranch.id)
+    val branches =
+      performProjectAuthGet("branches")
+        .andIsOk
+        .andReturn()
+        .mapResponseTo<Map<String, Any>>()
+        .let { (it["_embedded"] as Map<*, *>)["branches"] as List<Map<String, Any?>> }
+    val update = branches.first { it["name"] == testData.featureBranch.name }["update"] as Map<*, *>
+    (update["id"] as Number).toLong().assert.isEqualTo(previewId)
+    update["mergedAt"].assert.isNull()
   }
 
   @Test
@@ -781,6 +846,12 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   private fun Branch.refresh(): Branch {
     return branchRepository.findByIdOrNull(this.id)!!
+  }
+
+  private fun applyUpdateFromOrigin() {
+    val mergeId = createMergePreview(testData.mainBranch.id, testData.featureBranch.id)
+    performProjectAuthPut("branches/merge/$mergeId/resolve-all", mapOf("resolve" to "SOURCE")).andIsOk
+    performProjectAuthPost("branches/merge/$mergeId/apply", mapOf("deleteBranch" to false)).andIsOk
   }
 
   private fun createMergePreview(
