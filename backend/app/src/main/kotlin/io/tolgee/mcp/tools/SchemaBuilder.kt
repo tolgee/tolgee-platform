@@ -107,6 +107,13 @@ class SchemaBuilder {
     if (required) requiredFields += name
   }
 
+  fun keyRefs(description: String) {
+    objectArray("keys", description, required = true) {
+      string("name", "Key name", required = true)
+      string("namespace", "Optional: namespace of the key")
+    }
+  }
+
   @Suppress("UNCHECKED_CAST")
   fun build(): JsonSchema =
     JsonSchema(

@@ -626,6 +626,12 @@ export function useErrorTranslation() {
           'review_prompt_cannot_translate',
           'A review prompt cannot be used to translate'
         );
+      case 'find_replace_too_many_matches':
+        return t(
+          'assistant_find_replace_too_many_matches',
+          'Too many translations to replace at once. Narrow the search or deselect some, at most {max} at a time.',
+          { max: params?.[0] || '' }
+        );
       default:
         return code;
     }

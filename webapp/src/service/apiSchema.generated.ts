@@ -217,6 +217,19 @@ export interface paths {
     /** Returns all users in organization. The result also contains users who are only members of projects in the organization. */
     get: operations["getAllUsers_1"];
   };
+  "/v2/organizations/{organizationId}/assistant/conversations": {
+    get: operations["getConversations"];
+  };
+  "/v2/organizations/{organizationId}/assistant/conversations/{conversationId}": {
+    get: operations["getConversation"];
+  };
+  "/v2/organizations/{organizationId}/assistant/info": {
+    get: operations["getAssistantInfo"];
+  };
+  "/v2/organizations/{organizationId}/assistant/messages": {
+    /** Runs one assistant turn and streams its events as NDJSON */
+    post: operations["sendMessage"];
+  };
   "/v2/organizations/{organizationId}/base-languages": {
     /** Returns all base languages in use by projects owned by specified organization */
     get: operations["getAllBaseLanguagesInUse"];
@@ -501,6 +514,12 @@ export interface paths {
   "/v2/projects/{projectId}/api-keys": {
     /** Returns all API keys for specified project */
     get: operations["allByProject"];
+  };
+  "/v2/projects/{projectId}/assistant/find-replace/apply": {
+    post: operations["apply"];
+  };
+  "/v2/projects/{projectId}/assistant/find-replace/matches": {
+    get: operations["getMatches"];
   };
   "/v2/projects/{projectId}/auto-translation-settings": {
     /** Returns default auto translation settings for project (deprecated: use per language config with null language id) */
@@ -1771,6 +1790,71 @@ export interface components {
       readAccess: boolean;
       /** @description Whether this project writes new translations to the TM */
       writeAccess: boolean;
+    };
+    AssistantApproval: {
+      approved: boolean;
+      toolCallId: string;
+    };
+    AssistantConversationModel: {
+      /** Format: int64 */
+      id: number;
+      messages: components["schemas"]["AssistantMessage"][];
+      /** Format: int64 */
+      projectId?: number;
+      provider?: string;
+      title: string;
+    };
+    AssistantConversationSimpleModel: {
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      projectId?: number;
+      title: string;
+      /** Format: int64 */
+      updatedAt?: number;
+    };
+    AssistantInfoModel: {
+      /** Format: int64 */
+      creditLimit?: number;
+      enabled: boolean;
+      providers: components["schemas"]["AssistantProviderModel"][];
+      /** Format: int64 */
+      usedCredits: number;
+    };
+    AssistantMessage: {
+      /** @enum {string} */
+      role: "USER" | "ASSISTANT";
+      text?: string;
+      toolCalls: components["schemas"]["AssistantToolCall"][];
+    };
+    AssistantMessageRequest: {
+      approval?: components["schemas"]["AssistantApproval"];
+      /** Format: int64 */
+      conversationId?: number;
+      message?: string;
+      /** Format: int64 */
+      projectId?: number;
+      provider?: string;
+    };
+    AssistantProviderModel: {
+      name: string;
+      /** @enum {string} */
+      type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
+    };
+    AssistantToolCall: {
+      arguments: { [key: string]: { [key: string]: unknown } };
+      id: string;
+      name: string;
+      result?: string;
+      /** @enum {string} */
+      status:
+        | "QUEUED"
+        | "PENDING_APPROVAL"
+        | "RUNNING"
+        | "DONE"
+        | "ERROR"
+        | "DECLINED";
+      title: string;
     };
     AuthInfoModel: {
       isReadOnly: boolean;
@@ -3671,7 +3755,9 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "llm_provider_does_not_support_chat"
+        | "find_replace_too_many_matches";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3824,6 +3910,29 @@ export interface components {
        */
       supportArrays: boolean;
       zip: boolean;
+    };
+    FindReplaceApplyModel: {
+      /** Format: int32 */
+      replacedCount: number;
+    };
+    FindReplaceApplyRequest: {
+      caseSensitive: boolean;
+      excludedKeyIds: number[];
+      find: string;
+      languageTag: string;
+      replace: string;
+    };
+    FindReplaceMatch: {
+      /** Format: int64 */
+      keyId: number;
+      keyName: string;
+      keyNamespace?: string;
+      text?: string;
+    };
+    FindReplaceMatchesModel: {
+      matches: components["schemas"]["FindReplaceMatch"][];
+      /** Format: int64 */
+      total: number;
     };
     GenerateSlugDto: {
       name: string;
@@ -5187,6 +5296,12 @@ export interface components {
     PagedModelApiKeyModel: {
       _embedded?: {
         apiKeys?: components["schemas"]["ApiKeyModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
+    PagedModelAssistantConversationSimpleModel: {
+      _embedded?: {
+        assistantConversationSimpleModelList?: components["schemas"]["AssistantConversationSimpleModel"][];
       };
       page?: components["schemas"]["PageMetadata"];
     };
@@ -7755,7 +7870,9 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "llm_provider_does_not_support_chat"
+        | "find_replace_too_many_matches";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -11862,6 +11979,209 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  getConversations: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelAssistantConversationSimpleModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getConversation: {
+    parameters: {
+      path: {
+        organizationId: number;
+        conversationId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AssistantConversationModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getAssistantInfo: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AssistantInfoModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Runs one assistant turn and streams its events as NDJSON */
+  sendMessage: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/x-ndjson": components["schemas"]["StreamingResponseBody"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssistantMessageRequest"];
       };
     };
   };
@@ -16846,6 +17166,112 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PagedModelApiKeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  apply: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["FindReplaceApplyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FindReplaceApplyRequest"];
+      };
+    };
+  };
+  getMatches: {
+    parameters: {
+      query: {
+        languageTag: string;
+        find: string;
+        caseSensitive?: boolean;
+        page?: number;
+        size?: number;
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["FindReplaceMatchesModel"];
         };
       };
       /** Bad Request */

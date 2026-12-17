@@ -15,6 +15,7 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useInitialDataService } from './useInitialDataService';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { messageService } from 'tg.service/MessageService';
+import { getSignUpAfterLoginLink } from 'tg.ee';
 import { useLocalStorageState } from 'tg.hooks/useLocalStorageState';
 
 type LoginRequest = components['schemas']['LoginRequest'];
@@ -338,7 +339,19 @@ export const useAuthService = (
             }
           },
           onSuccess(data) {
+            const invited = Boolean(getInvitationCode());
             setInvitationCode(undefined);
+            const afterSignUpLink = getSignUpAfterLoginLink();
+            if (
+              afterSignUpLink &&
+              data.accessToken &&
+              !invited &&
+              !securityService.getAfterLoginLink() &&
+              initialData.state?.serverConfiguration.llm.enabled
+            ) {
+              // shortcut: decided on the client at sign-up only, move to a server flag if it must survive the email verification round trip
+              securityService.saveAfterLoginLink({ url: afterSignUpLink });
+            }
             handleAfterLogin(data);
             messageService.success(<T keyName="sign_up_success_message" />);
           },

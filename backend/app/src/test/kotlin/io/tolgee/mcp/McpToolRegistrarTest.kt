@@ -5,6 +5,7 @@ import io.modelcontextprotocol.server.McpStatelessSyncServer
 import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.mcp.tools.McpToolEffect
 import io.tolgee.mcp.tools.McpToolRegistrar
+import io.tolgee.mcp.tools.addToolsToServer
 import io.tolgee.mcp.tools.textResult
 import io.tolgee.mcp.tools.toolSchema
 import io.tolgee.model.enums.OrganizationRoleType
@@ -47,12 +48,14 @@ class McpToolRegistrarTest {
             .build(),
         ).build()
     servers += server
-    val registrar = McpToolRegistrar(server, oauthOnly)
+    val registrar = McpToolRegistrar()
 
     registrar.addTestTool("any_token", spec(AuthTokenType.ANY))
     registrar.addTestTool("pat_only", spec(AuthTokenType.ONLY_PAT))
     registrar.addTestTool("pat_only_opted_in", spec(AuthTokenType.ONLY_PAT).copy(allowsOAuthToken = true))
     registrar.addTestTool("org_role", spec(AuthTokenType.ANY, OrganizationRoleType.OWNER))
+
+    addToolsToServer(server, registrar.tools, oauthOnly)
 
     return server.listTools().map { it.name() }.toSet()
   }

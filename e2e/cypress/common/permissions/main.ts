@@ -21,12 +21,16 @@ import {
 } from './shared';
 import { testTranslations } from './translations';
 
+const ASSISTANT_MENU_ITEM: DataCy.Value = 'project-menu-item-assistant';
+
 export const SKIP = false;
 export const RUN = true;
 
 export function checkNumberOfMenuItems(items: MenuItem[]) {
   cy.gcy('project-menu-items')
     .findDcy('project-menu-item')
+    // the assistant item depends on organization membership, not on project permissions
+    .filter(`:not(:has([data-cy="${ASSISTANT_MENU_ITEM}"]))`)
     // there is an extra item "projects"
     .should('have.length', items.length + 1);
   items.forEach((item) => {

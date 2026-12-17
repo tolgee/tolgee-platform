@@ -2,7 +2,11 @@
 import { OrganizationSsoView } from '../views/organizations/sso/OrganizationSsoView';
 import { RecaptchaProvider } from '../component/common/RecaptchaProvider';
 import { T, useTranslate } from '@tolgee/react';
-import { BookClosed, ClipboardCheck } from '@untitled-ui/icons-react';
+import {
+  BookClosed,
+  ClipboardCheck,
+  MessageChatSquare,
+} from '@untitled-ui/icons-react';
 import { Link, Route, Switch, useRouteMatch } from 'react-router-dom';
 import { Badge, Box, MenuItem } from '@mui/material';
 
@@ -37,7 +41,10 @@ import { tasksCount, TasksPanel } from '../ee/task/components/TasksPanel';
 import { addDeveloperViewItems } from '../views/projects/developer/developerViewItems';
 import { StorageList } from '../ee/developer/storage/StorageList';
 import { WebhookList } from '../ee/developer/webhook/WebhookList';
-import { addProjectMenuItems } from '../views/projects/projectMenu/ProjectMenu';
+import {
+  addProjectMenuItems,
+  ProjectMenuItem,
+} from 'tg.views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
 import { OperationOrderTranslation } from '../views/projects/translations/BatchOperations/OperationOrderTranslation';
@@ -83,12 +90,16 @@ import { OperationQaRecheck } from '../ee/qa/components/OperationQaRecheck';
 import { OperationAiReview } from 'tg.ee.module/aiReview/batch/OperationAiReview';
 import { BranchesView } from '../ee/branching/BranchesView';
 import { BranchMergePage } from '../ee/branching/BranchMergePage';
+import { AssistantView } from 'tg.ee.module/assistant/AssistantView';
+import { ProjectAssistantView } from 'tg.ee.module/assistant/ProjectAssistantView';
+import { useAssistantInfo } from 'tg.ee.module/assistant/useAssistantInfo';
 import { Branch } from '../component/CustomIcons';
 import { QaCheck } from '../component/CustomIcons';
 
 export { ProjectSettingsTranslationMemory } from '../ee/translationMemory/components/projectSettings/ProjectSettingsTranslationMemory';
 export { SourceChangeSettings as ProjectSettingsSourceChange } from 'tg.ee.module/aiReview/settings/SourceChangeSettings';
 export { TaskReference } from '../ee/task/components/TaskReference';
+export { AssistantTopBarButton } from 'tg.ee.module/assistant/components/AssistantTopBarButton';
 export { BranchReference } from '../ee/branching/components/BranchReference';
 export { TranslationTaskIndicator } from '../ee/task/components/TranslationTaskIndicator';
 export { PermissionsAdvancedEe } from '../ee/PermissionsAdvanced/PermissionsAdvancedEe';
@@ -130,12 +141,21 @@ moduleErrorTranslator.translate = billingModule.translateError;
 export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
+export const getSignUpAfterLoginLink = (): string | undefined =>
+  LINKS.ASSISTANT.build();
+
 export const apps = [SlackApp] as React.FC<React.PropsWithChildren<unknown>>[];
 
 export const routes = {
   Root: () => {
+    const config = useConfig();
     return (
       <Switch>
+        {config.llm.enabled && (
+          <PrivateRoute exact path={LINKS.ASSISTANT.template}>
+            <AssistantView />
+          </PrivateRoute>
+        )}
         <PublicOnlyRoute exact path={LINKS.SSO_LOGIN.template}>
           <RecaptchaProvider>
             <SsoLoginView />
@@ -191,19 +211,27 @@ export const routes = {
       </>
     );
   },
-  Project: () => (
-    <Switch>
-      <Route path={LINKS.PROJECT_TASKS.template}>
-        <ProjectTasksView />
-      </Route>
-      <Route path={LINKS.PROJECT_BRANCHES_MERGE.template}>
-        <BranchMergePage />
-      </Route>
-      <Route path={LINKS.PROJECT_BRANCHES.template}>
-        <BranchesView />
-      </Route>
-    </Switch>
-  ),
+  Project: () => {
+    const config = useConfig();
+    return (
+      <Switch>
+        {config.llm.enabled && (
+          <Route path={LINKS.PROJECT_ASSISTANT.template}>
+            <ProjectAssistantView />
+          </Route>
+        )}
+        <Route path={LINKS.PROJECT_TASKS.template}>
+          <ProjectTasksView />
+        </Route>
+        <Route path={LINKS.PROJECT_BRANCHES_MERGE.template}>
+          <BranchMergePage />
+        </Route>
+        <Route path={LINKS.PROJECT_BRANCHES.template}>
+          <BranchesView />
+        </Route>
+      </Switch>
+    );
+  },
 };
 
 export function useUserTaskCount() {
@@ -429,8 +457,24 @@ export const useAddUserMenuItems = () => {
 
 export const useAddProjectMenuItems = () => {
   const { t } = useTranslate();
+  const project = useProject();
+  const assistantInfo = useAssistantInfo(project.organizationOwner?.id);
 
-  return addProjectMenuItems(
+  const addAssistant = addProjectMenuItems(
+    [
+      {
+        id: 'assistant',
+        condition: () => Boolean(assistantInfo.data?.enabled),
+        link: LINKS.PROJECT_ASSISTANT,
+        icon: MessageChatSquare,
+        text: t('assistant_project_menu_item', 'AI assistant'),
+        dataCy: 'project-menu-item-assistant',
+      },
+    ],
+    { position: 'after', value: 'dashboard' }
+  );
+
+  const addOthers = addProjectMenuItems(
     [
       {
         id: 'branches',
@@ -457,6 +501,8 @@ export const useAddProjectMenuItems = () => {
       value: 'translations',
     }
   );
+
+  return (items: ProjectMenuItem[]) => addAssistant(addOthers(items));
 };
 
 export const useAddAdministrationMenuItems = () => {

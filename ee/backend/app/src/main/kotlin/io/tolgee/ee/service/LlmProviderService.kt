@@ -7,6 +7,8 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.constants.Caches
 import io.tolgee.constants.Message
+import io.tolgee.dtos.LlmChatParams
+import io.tolgee.dtos.LlmChatResult
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.LlmProviderDto
 import io.tolgee.dtos.PromptResult
@@ -81,19 +83,75 @@ class LlmProviderService(
     params: LlmParams,
     attempts: List<Int>? = null,
   ): PromptResult {
-    val result =
-      repeatWhileProvidersRateLimited(organizationId, provider, params.priority) { providerConfig ->
-        val providerService = getProviderService(providerConfig.type)
-        val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
-        repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
-          val result = getProviderResponse(providerService, params, providerConfig, restTemplate)
-          result.price = if (result.price != 0) result.price else calculatePrice(providerConfig, result.usage)
-          result.providerName = providerConfig.name
-          result.model = providerConfig.model
-          result
+    return callWithFailover(organizationId, provider, params.priority, attempts) { providerService, config, rt ->
+      getProviderResponse(providerService, params, config, rt).apply {
+        if (price == 0) price = calculatePrice(config, usage)
+        providerName = config.name
+        model = config.model
+      }
+    }
+  }
+
+  fun callChat(
+    organizationId: Long,
+    provider: String,
+    params: LlmChatParams,
+    attempts: List<Int>? = null,
+    onTextDelta: ((String) -> Unit)? = null,
+  ): LlmChatResult {
+    val resolvedProvider = llmProviderResolver.resolveProviderName(organizationId, provider)
+    var emitted = false
+    val trackedOnTextDelta =
+      onTextDelta?.let { delegate ->
+        { text: String ->
+          emitted = true
+          delegate(text)
         }
       }
-    return result
+    return callWithFailover(
+      organizationId,
+      resolvedProvider,
+      params.priority,
+      attempts,
+    ) { providerService, config, rt ->
+      try {
+        getChatResponse(providerService, params, config, rt, trackedOnTextDelta)
+      } catch (e: Exception) {
+        // a retry would stream the answer again after the text the client already shows
+        if (emitted) throw FailedDependencyException(Message.LLM_PROVIDER_ERROR, listOf(e.message), e)
+        throw e
+      }.apply {
+        price = calculatePrice(config, usage)
+        providerName = config.name
+        model = config.model
+      }
+    }
+  }
+
+  fun getChatProviders(organizationId: Long): List<LlmProviderDto> {
+    val serverProviders = getAllServerProviders()
+    if (adminMtServiceFilter.shouldSkipOrgLlmProviders(organizationId)) return serverProviders.chatCapable()
+    return (getAll(organizationId) + serverProviders).chatCapable()
+  }
+
+  // an org provider shadows a server provider of the same name (see getProvidersByName), so dedupe before filtering
+  private fun List<LlmProviderDto>.chatCapable() =
+    distinctBy { it.name }.filter { getProviderService(it.type).supportsChat }
+
+  private fun <T> callWithFailover(
+    organizationId: Long,
+    provider: String,
+    priority: LlmProviderPriority,
+    attempts: List<Int>?,
+    call: (providerService: AbstractLlmApiService, config: LlmProviderDto, restTemplate: RestTemplate) -> T,
+  ): T {
+    return repeatWhileProvidersRateLimited(organizationId, provider, priority) { providerConfig ->
+      val providerService = getProviderService(providerConfig.type)
+      val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
+      repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
+        call(providerService, providerConfig, restTemplate)
+      }
+    }
   }
 
   fun createProvider(
@@ -317,6 +375,25 @@ class LlmProviderService(
       return getFakedResponse(config)
     }
     return providerService.translate(params, config, restTemplate)
+  }
+
+  private fun getChatResponse(
+    providerService: AbstractLlmApiService,
+    params: LlmChatParams,
+    config: LlmProviderInterface,
+    restTemplate: RestTemplate,
+    onTextDelta: ((String) -> Unit)?,
+  ): LlmChatResult {
+    if (internalProperties.fakeLlmProviders) {
+      val text = "Fake assistant response"
+      onTextDelta?.invoke(text)
+      return LlmChatResult(
+        text = text,
+        toolCalls = emptyList(),
+        usage = PromptResult.Usage(inputTokens = 42, outputTokens = 21, cachedTokens = 1),
+      )
+    }
+    return providerService.chat(params, config, restTemplate, onTextDelta)
   }
 
   fun getProviderService(providerType: LlmProviderType): AbstractLlmApiService {

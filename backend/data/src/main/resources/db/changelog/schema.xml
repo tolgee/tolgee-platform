@@ -6589,4 +6589,78 @@
             </update>
         </rollback>
     </changeSet>
+    <changeSet author="jancizmar" id="1796741820000-1">
+        <createTable tableName="assistant_conversation">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="assistant_conversationPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="provider" type="VARCHAR(255)"/>
+            <column name="messages" type="JSONB">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="project_id" type="BIGINT"/>
+        </createTable>
+        <createIndex indexName="assistant_conversation_user_account_id_organization_id" tableName="assistant_conversation">
+            <column name="user_account_id"/>
+            <column name="organization_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="assistant_conversation"
+                                 constraintName="fk_assistant_conversation_user_account"
+                                 onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account"/>
+        <addForeignKeyConstraint baseColumnNames="organization_id" baseTableName="assistant_conversation"
+                                 constraintName="fk_assistant_conversation_organization"
+                                 onDelete="CASCADE" referencedColumnNames="id" referencedTableName="organization"/>
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="assistant_conversation"
+                                 constraintName="fk_assistant_conversation_project"
+                                 onDelete="SET NULL" referencedColumnNames="id" referencedTableName="project"/>
+        <createTable tableName="assistant_usage">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="assistant_usagePK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credits" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="organization_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint columnNames="user_account_id, organization_id, period" tableName="assistant_usage"
+                             constraintName="assistant_usage_user_organization_period_key"/>
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="assistant_usage"
+                                 constraintName="fk_assistant_usage_user_account"
+                                 onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account"/>
+        <addForeignKeyConstraint baseColumnNames="organization_id" baseTableName="assistant_usage"
+                                 constraintName="fk_assistant_usage_organization"
+                                 onDelete="CASCADE" referencedColumnNames="id" referencedTableName="organization"/>
+    </changeSet>
 </databaseChangeLog>

@@ -18,7 +18,7 @@ import { LanguageMenu } from 'tg.component/layout/TopBar/LanguageMenu';
 import { TopBarAnnouncements } from './announcements/TopBarAnnouncements';
 import { TopBarTestClockInfo } from './TopBarTestClockInfo';
 import React, { FC } from 'react';
-import { TrialChip } from 'tg.ee';
+import { AssistantTopBarButton, TrialChip } from 'tg.ee';
 import { NotificationsTopBarButton } from 'tg.component/layout/Notifications/NotificationsTopBarButton';
 import { LoginSignUpButtons } from 'tg.component/layout/TopBar/LoginSignUpButtons';
 import { LINKS } from 'tg.constants/links';
@@ -149,6 +149,7 @@ export const TopBar: FC<React.PropsWithChildren<Props>> = ({
         </Box>
         {appNavigation && (
           <>
+            {user && isEmailVerified && <AssistantTopBarButton />}
             {user && isEmailVerified && <NotificationsTopBarButton />}
             <TopBarTestClockInfo />
             {quickStartEnabled && !hideQuickStart && <QuickStartTopBarButton />}

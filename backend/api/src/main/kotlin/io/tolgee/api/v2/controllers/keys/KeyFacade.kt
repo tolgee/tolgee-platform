@@ -13,6 +13,7 @@ import io.tolgee.model.key.Key
 import io.tolgee.security.ProjectHolder
 import io.tolgee.service.key.KeySearchResultView
 import io.tolgee.service.key.KeyService
+import io.tolgee.service.key.TagService
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.withoutSort
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service
 @Service
 class KeyFacade(
   private val keyService: KeyService,
+  private val tagService: TagService,
   private val securityService: SecurityService,
   private val projectHolder: ProjectHolder,
   private val projectFeatureGuard: ProjectFeatureGuard,
@@ -101,6 +103,18 @@ class KeyFacade(
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
     return keyService.resolveKeysByName(projectHolder.project.id, keyNames, namespace, branch)
   }
+
+  /** Like [resolveKeysByName], for (name, namespace) pairs in the default branch. */
+  fun resolveKeys(namesWithNamespaces: List<Pair<String, String?>>): Pair<List<Key>, List<String>> {
+    val resolved =
+      namesWithNamespaces.groupBy({ it.second }, { it.first }).map { (namespace, names) ->
+        keyService.resolveKeysByName(projectHolder.project.id, names, namespace, null)
+      }
+    return resolved.flatMap { it.first } to resolved.flatMap { it.second }
+  }
+
+  fun getTagNames(keyIds: Collection<Long>): Map<Long, List<String>> =
+    tagService.getTagsForKeyIds(keyIds).mapValues { (_, tags) -> tags.map { it.name } }
 
   fun checkNamespaceFeature(namespace: String?) {
     if (projectHolder.projectEntity.useNamespaces) return

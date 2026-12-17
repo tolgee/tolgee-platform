@@ -6,6 +6,7 @@ import io.tolgee.api.v2.controllers.project.ProjectsController
 import io.tolgee.api.v2.controllers.project.ProjectsFacade
 import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.project.CreateProjectRequest
+import io.tolgee.dtos.request.project.ProjectFilters
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
 import io.tolgee.mcp.buildSpec
@@ -25,6 +26,7 @@ class ProjectMcpTools(
 ) : McpToolsProvider {
   private val listProjectsSpec =
     buildSpec(ProjectsController::getAll, "list_projects").copy(allowsOAuthToken = true)
+  private val showProjectsSpec = buildSpec(ProjectsController::getAll, "show_projects")
   private val createProjectSpec = buildSpec(ProjectsController::createProject, "create_project")
   private val getLanguageStatsSpec =
     buildSpec(ProjectStatsController::getProjectStats, "get_project_language_statistics")
@@ -39,13 +41,20 @@ class ProjectMcpTools(
       toolSchema {
         string("search", "Optional search query to filter projects by name")
         number("page", "Optional: page number (0-based, default 0)")
+        number("organizationId", "Optional: only projects of this organization")
       },
       spec = listProjectsSpec,
     ) { request ->
       mcpRequestContext.executeAs(listProjectsSpec) {
         val search = request.arguments?.getString("search")
         val pageNum = request.arguments?.getInt("page") ?: 0
-        val projects = projectsFacade.findPermitted(PageRequest.of(pageNum, 100), search)
+        val organizationId = request.arguments?.getLong("organizationId")
+        val projects =
+          projectsFacade.findPermitted(
+            PageRequest.of(pageNum, 100),
+            search,
+            organizationId = organizationId,
+          )
         val result =
           pagedResponse(projects) { p ->
             mapOf(
@@ -58,6 +67,41 @@ class ProjectMcpTools(
             )
           }
         textResult(objectMapper.writeValueAsString(result))
+      }
+    }
+
+    registrar.addTool(
+      "show_projects",
+      "Show projects",
+      McpToolEffect.READ_ONLY,
+      "Show the user the given projects as cards in the chat, so they can open one. Changes nothing.",
+      toolSchema {
+        numberArray("projectIds", "IDs of the projects to show, 1 to $MAX_SHOWN_PROJECTS", required = true)
+      },
+      spec = showProjectsSpec,
+      assistantOnly = true,
+    ) { request ->
+      mcpRequestContext.executeAs(showProjectsSpec) {
+        val ids =
+          request.arguments
+            .getLongList("projectIds")
+            .orEmpty()
+            .distinct()
+        if (ids.isEmpty() || ids.size > MAX_SHOWN_PROJECTS) {
+          return@executeAs errorResult("Give 1 to $MAX_SHOWN_PROJECTS project ids")
+        }
+        val filters = ProjectFilters().apply { filterId = ids }
+        val visible = projectsFacade.findPermitted(PageRequest.of(0, ids.size), null, filters).content.map { it.id }
+        val notVisible = ids - visible.toSet()
+        if (notVisible.isNotEmpty()) {
+          return@executeAs errorResult("Projects not found: ${notVisible.joinToString(", ")}")
+        }
+        val noun =
+          when (ids.size) {
+            1 -> "project"
+            else -> "projects"
+          }
+        textResult("Shown ${ids.size} $noun")
       }
     }
 
@@ -141,5 +185,9 @@ class ProjectMcpTools(
         textResult(objectMapper.writeValueAsString(result))
       }
     }
+  }
+
+  companion object {
+    private const val MAX_SHOWN_PROJECTS = 10
   }
 }

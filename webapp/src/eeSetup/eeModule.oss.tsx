@@ -36,6 +36,8 @@ export const TaskReference = NotIncludedInOss('TaskReference');
 export const BranchReference = NotIncludedInOss('BranchReference');
 export const PermissionsAdvancedEe = NotIncludedInOss('PermissionsAdvancedEe');
 export const GlobalLimitPopover = Empty;
+export const AssistantTopBarButton = Empty;
+export const getSignUpAfterLoginLink = (): string | undefined => undefined;
 export const billingMenuItems = [] as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];

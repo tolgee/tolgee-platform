@@ -23,6 +23,7 @@ class TagMcpTools(
 ) : McpToolsProvider {
   private val listTagsSpec = buildSpec(TagsController::getAll, "list_tags")
   private val tagKeysSpec = buildSpec(TagsController::tagKey, "tag_keys")
+  private val untagKeysSpec = buildSpec(TagsController::removeTag, "untag_keys")
 
   override fun register(registrar: McpToolRegistrar) {
     registrar.addTool(
@@ -93,6 +94,31 @@ class TagMcpTools(
               ),
             )
           }
+        }
+      }
+    }
+
+    registrar.addTool(
+      "untag_keys",
+      "Untag keys",
+      McpToolEffect.DESTRUCTIVE,
+      "Remove tags from translation keys. A tag a key does not have is ignored.",
+      toolSchema {
+        projectId()
+        keyRefs("Keys to remove the tags from")
+        stringArray("tags", "Names of the tags to remove", required = true)
+      },
+      spec = untagKeysSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(untagKeysSpec, request.arguments.getProjectId()) {
+        val tags = request.arguments.requireStringList("tags")
+        executeInNewTransaction(transactionManager) {
+          val (keys, notFound) = keyFacade.resolveKeys(request.arguments.requireKeyRefs())
+          if (notFound.isNotEmpty()) {
+            return@executeInNewTransaction errorResult("Keys not found: ${notFound.joinToString(", ")}")
+          }
+          tagsFacade.untagKeys(keys, tags)
+          textResult(objectMapper.writeValueAsString(mapOf("untagged" to true, "keyCount" to keys.size)))
         }
       }
     }

@@ -5,6 +5,7 @@ import io.modelcontextprotocol.server.McpStatelessSyncServer
 import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.mcp.tools.McpToolRegistrar
+import io.tolgee.mcp.tools.addToolsToServer
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.oauth2.OAuth2BearerChallengeProvider
 import io.tolgee.util.VersionProvider
@@ -29,13 +30,13 @@ class McpConfig {
   @Bean
   fun mcpRouterFunction(
     versionProvider: VersionProvider,
-    toolsProviders: List<McpToolsProvider>,
+    registry: McpToolRegistry,
     authenticationFacade: AuthenticationFacade,
   ): RouterFunction<ServerResponse> {
     val fullTransport = createTransport()
     val oauthTransport = createTransport()
-    val fullServer = createServer(fullTransport, versionProvider, toolsProviders, oauthOnly = false)
-    val oauthServer = createServer(oauthTransport, versionProvider, toolsProviders, oauthOnly = true)
+    val fullServer = createServer(fullTransport, versionProvider, registry, oauthOnly = false)
+    val oauthServer = createServer(oauthTransport, versionProvider, registry, oauthOnly = true)
     servers.addAll(listOf(fullServer, oauthServer))
 
     return RouterFunction { request ->
@@ -68,7 +69,7 @@ class McpConfig {
   private fun createServer(
     transport: WebMvcStatelessServerTransport,
     versionProvider: VersionProvider,
-    toolsProviders: List<McpToolsProvider>,
+    registry: McpToolRegistry,
     oauthOnly: Boolean,
   ): McpStatelessSyncServer {
     val server =
@@ -83,8 +84,7 @@ class McpConfig {
         ).immediateExecution(true)
         .build()
 
-    val registrar = McpToolRegistrar(server, oauthOnly)
-    toolsProviders.forEach { it.register(registrar) }
+    addToolsToServer(server, registry.registered, oauthOnly)
 
     return server
   }

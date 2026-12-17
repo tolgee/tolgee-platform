@@ -1,7 +1,9 @@
 package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.client.McpSyncClient
+import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.AbstractMcpTest
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -110,5 +112,65 @@ class McpTranslationToolsTest : AbstractMcpTest() {
     val languageTags = (0 until translations.size()).map { translations[it]["languageTag"].asString() }
     assertThat(languageTags).contains("de")
     assertThat(languageTags).doesNotContain("en")
+  }
+
+  @Test
+  fun `set_translation_state sets the state and counts keys without a translation`() {
+    callTool(
+      client,
+      "create_keys",
+      mapOf("projectId" to data.projectId, "keys" to listOf(mapOf("name" to "untranslated"))),
+    )
+
+    val json =
+      callToolAndGetJson(
+        client,
+        "set_translation_state",
+        mapOf(
+          "projectId" to data.projectId,
+          "keys" to listOf(mapOf("name" to "greeting"), mapOf("name" to "untranslated")),
+          "languages" to listOf("en"),
+          "state" to "REVIEWED",
+        ),
+      )
+
+    assertThat(json["set"].asInt()).isEqualTo(1)
+    assertThat(json["skippedWithoutTranslation"].asInt()).isEqualTo(1)
+    val key = keyService.find(data.projectId, "greeting", null)!!
+    val en = languageService.findByTag("en", data.projectId)!!
+    assertThat(translationService.find(key, en).get().state).isEqualTo(TranslationState.REVIEWED)
+  }
+
+  @Test
+  fun `set_translation_state refuses more than 1000 keys`() {
+    val result =
+      callTool(
+        client,
+        "set_translation_state",
+        mapOf(
+          "projectId" to data.projectId,
+          "keys" to (0..1000).map { mapOf("name" to "key$it") },
+          "languages" to listOf("en"),
+          "state" to "REVIEWED",
+        ),
+      )
+
+    assertThat(result.isError).isTrue()
+    assertThat((result.content().first() as McpSchema.TextContent).text()).contains("1000")
+  }
+
+  @Test
+  fun `set_translation_state refuses an unknown language`() {
+    assertToolFails(
+      client,
+      "set_translation_state",
+      mapOf(
+        "projectId" to data.projectId,
+        "keys" to listOf(mapOf("name" to "greeting")),
+        "languages" to listOf("xx"),
+        "state" to "REVIEWED",
+      ),
+      expectedError = "language_not_found",
+    )
   }
 }

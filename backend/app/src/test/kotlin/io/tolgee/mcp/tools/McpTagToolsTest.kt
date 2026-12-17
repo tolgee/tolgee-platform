@@ -161,4 +161,80 @@ class McpTagToolsTest : AbstractMcpTest() {
       )
     assertThat(dbTags.content.map { it.name }).contains("alpha-tag", "beta-tag")
   }
+
+  @Test
+  fun `untag_keys removes only the named tags`() {
+    callTool(
+      client,
+      "create_keys",
+      mapOf(
+        "projectId" to data.projectId,
+        "keys" to listOf(mapOf("name" to "untag.key", "tags" to listOf("keep", "drop"))),
+      ),
+    )
+
+    val result =
+      callTool(
+        client,
+        "untag_keys",
+        mapOf(
+          "projectId" to data.projectId,
+          "keys" to listOf(mapOf("name" to "untag.key")),
+          "tags" to listOf("drop", "never-had"),
+        ),
+      )
+
+    assertThat(result.isError).isFalse()
+    val json = callToolAndGetJson(client, "get_key", mapOf("projectId" to data.projectId, "keyName" to "untag.key"))
+    assertThat(json["tags"].toList().map { it.asString() }).containsExactly("keep")
+  }
+
+  @Test
+  fun `untag_keys reports keys that do not exist`() {
+    val result =
+      callTool(
+        client,
+        "untag_keys",
+        mapOf(
+          "projectId" to data.projectId,
+          "keys" to listOf(mapOf("name" to "missing.key")),
+          "tags" to listOf("drop"),
+        ),
+      )
+
+    assertThat(result.isError).isTrue()
+  }
+
+  @Test
+  fun `list_keys and search_keys show tags`() {
+    callTool(
+      client,
+      "create_keys",
+      mapOf(
+        "projectId" to data.projectId,
+        "keys" to listOf(mapOf("name" to "shown.key", "tags" to listOf("visible"))),
+      ),
+    )
+
+    val listed = callToolAndGetJson(client, "list_keys", mapOf("projectId" to data.projectId))
+    assertThat(
+      listed["items"]
+        .toList()
+        .first {
+          it["keyName"].asString() == "shown.key"
+        }["tags"]
+        .toList()
+        .map { it.asString() },
+    ).containsExactly("visible")
+    val found = callToolAndGetJson(client, "search_keys", mapOf("projectId" to data.projectId, "query" to "shown"))
+    assertThat(
+      found["items"]
+        .toList()
+        .first {
+          it["keyName"].asString() == "shown.key"
+        }["tags"]
+        .toList()
+        .map { it.asString() },
+    ).containsExactly("visible")
+  }
 }

@@ -118,6 +118,9 @@ class LlmProperties : MachineTranslationServiceProperties {
   )
   var fallbacks: MutableMap<String, String> = mutableMapOf()
 
+  @DocProperty(description = "Credits per user and calendar month for the AI assistant, -1 = no cap.")
+  var assistantUserMonthlyCredits: Long = -1
+
   class LlmProvider(
     @DocProperty(description = "Enable/disable provider")
     var enabled: Boolean = true,

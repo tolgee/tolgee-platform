@@ -189,6 +189,8 @@ export class LINKS {
 
   static MY_TASKS = Link.ofRoot('my-tasks');
 
+  static ASSISTANT = Link.ofRoot('assistant');
+
   /**
    * Administration
    */
@@ -350,6 +352,8 @@ export class LINKS {
   );
 
   static PROJECT_TASKS = Link.ofParent(LINKS.PROJECT, 'tasks');
+
+  static PROJECT_ASSISTANT = Link.ofParent(LINKS.PROJECT, 'assistant');
 
   static PROJECT_BRANCHES = Link.ofParent(LINKS.PROJECT, 'branches');
 

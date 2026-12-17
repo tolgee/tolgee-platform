@@ -63,12 +63,14 @@ class KeyMcpTools(
             request.arguments.getString("branch"),
             PageRequest.of(pageNum, 100),
           )
+        val tags = keyFacade.getTagNames(page.content.map { it.id })
         val result =
           pagedResponse(page) { key ->
             mapOf(
               "keyId" to key.id,
               "keyName" to key.name,
               "keyNamespace" to key.namespace,
+              "tags" to tags[key.id].orEmpty(),
             )
           }
         textResult(objectMapper.writeValueAsString(result))
@@ -101,6 +103,7 @@ class KeyMcpTools(
               branch = request.arguments.getString("branch"),
               pageable = PageRequest.of(pageNum, 50),
             )
+          val tags = keyFacade.getTagNames(results.content.map { it.id })
           val result =
             pagedResponse(results) { r ->
               mapOf(
@@ -109,6 +112,7 @@ class KeyMcpTools(
                 "keyNamespace" to r.namespace,
                 "baseTranslation" to r.baseTranslation,
                 "translation" to r.translation,
+                "tags" to tags[r.id].orEmpty(),
               )
             }
           textResult(objectMapper.writeValueAsString(result))
@@ -160,7 +164,7 @@ class KeyMcpTools(
       "get_key",
       "Get key",
       McpToolEffect.READ_ONLY,
-      "Get a translation key's metadata (name, namespace, description) by its name. To get the key's translations, use get_translations.",
+      "Get a translation key's metadata (name, namespace, description, tags) by its name. To get the key's translations, use get_translations.",
       toolSchema {
         projectId()
         string("keyName", "The translation key name", required = true)
@@ -186,6 +190,11 @@ class KeyMcpTools(
                 "keyName" to key.name,
                 "namespace" to key.namespace?.name,
                 "description" to key.keyMeta?.description,
+                "tags" to
+                  key.keyMeta
+                    ?.tags
+                    ?.map { it.name }
+                    .orEmpty(),
               )
             textResult(objectMapper.writeValueAsString(result))
           }

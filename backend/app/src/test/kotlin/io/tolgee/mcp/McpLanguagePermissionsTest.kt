@@ -4,8 +4,10 @@ import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
 import io.tolgee.model.ApiKey
+import io.tolgee.model.Language
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -108,5 +110,38 @@ class McpLanguagePermissionsTest : AbstractMcpTest() {
       "set_translation",
       mapOf("keyName" to "key", "translations" to mapOf("en" to "updated")),
     )
+  }
+
+  @Test
+  fun `set_translation_state denies languages outside the user's state change languages`() {
+    val client = clientFor({ reviewUser }, Scope.TRANSLATIONS_STATE_EDIT, Scope.KEYS_VIEW)
+
+    assertToolFails(
+      client,
+      "set_translation_state",
+      mapOf("keys" to listOf(mapOf("name" to "key")), "languages" to listOf("en", "de"), "state" to "REVIEWED"),
+      expectedError = "language_not_permitted",
+    )
+
+    stateOf(testData.germanLanguage).assert.isEqualTo(TranslationState.TRANSLATED)
+    stateOf(testData.englishLanguage).assert.isEqualTo(TranslationState.TRANSLATED)
+  }
+
+  @Test
+  fun `set_translation_state allows the user's state change languages`() {
+    val client = clientFor({ reviewUser }, Scope.TRANSLATIONS_STATE_EDIT, Scope.KEYS_VIEW)
+
+    assertToolSucceeds(
+      client,
+      "set_translation_state",
+      mapOf("keys" to listOf(mapOf("name" to "key")), "languages" to listOf("en"), "state" to "REVIEWED"),
+    )
+
+    stateOf(testData.englishLanguage).assert.isEqualTo(TranslationState.REVIEWED)
+  }
+
+  private fun stateOf(language: Language): TranslationState {
+    val key = keyService.find(testData.project.id, "key", null)!!
+    return translationService.find(key, language).get().state
   }
 }

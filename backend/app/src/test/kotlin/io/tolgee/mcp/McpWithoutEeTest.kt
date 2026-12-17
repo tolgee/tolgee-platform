@@ -36,6 +36,8 @@ class McpWithoutEeTest : AbstractMcpTest() {
       "set_translation",
       "list_tags",
       "tag_keys",
+      "untag_keys",
+      "set_translation_state",
       "list_namespaces",
       "get_batch_job_status",
       "machine_translate",

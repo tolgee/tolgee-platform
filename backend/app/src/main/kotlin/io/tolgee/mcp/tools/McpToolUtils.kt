@@ -10,6 +10,7 @@ import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ExceptionWithCode
+import io.tolgee.mcp.RegisteredMcpTool
 import io.tolgee.mcp.ToolEndpointSpec
 import org.springframework.data.domain.Page
 
@@ -38,14 +39,10 @@ enum class McpToolEffect(
   DESTRUCTIVE(readOnly = false, destructive = true),
 }
 
-/**
- * Adds tools to one MCP server. The server for OAuth clients ([oauthOnly]) skips every tool whose spec refuses an
- * OAuth token, so such a client is never offered a tool it cannot run.
- */
-class McpToolRegistrar(
-  private val server: McpStatelessSyncServer,
-  private val oauthOnly: Boolean,
-) {
+/** Collects the tools of every [io.tolgee.mcp.McpToolsProvider]; see [io.tolgee.mcp.McpToolRegistry]. */
+class McpToolRegistrar {
+  val tools = mutableListOf<RegisteredMcpTool>()
+
   fun addTool(
     name: String,
     title: String,
@@ -54,10 +51,9 @@ class McpToolRegistrar(
     schema: JsonSchema,
     spec: ToolEndpointSpec,
     openWorld: Boolean = false,
+    assistantOnly: Boolean = false,
     handler: (McpSchema.CallToolRequest) -> CallToolResult,
   ) {
-    if (oauthOnly && !spec.isAvailableToOAuth) return
-
     val tool =
       McpSchema.Tool
         .builder()
@@ -75,9 +71,24 @@ class McpToolRegistrar(
             .build(),
         ).build()
 
+    tools += RegisteredMcpTool(tool, effect, spec, handler, assistantOnly)
+  }
+}
+
+/**
+ * Adds [tools] to one MCP server. The server for OAuth clients ([oauthOnly]) skips every tool whose spec refuses an
+ * OAuth token, so such a client is never offered a tool it cannot run. Tools marked assistantOnly are never added:
+ * only the in-app assistant offers them.
+ */
+internal fun addToolsToServer(
+  server: McpStatelessSyncServer,
+  tools: List<RegisteredMcpTool>,
+  oauthOnly: Boolean,
+) {
+  tools.filter { !it.assistantOnly && (!oauthOnly || it.spec.isAvailableToOAuth) }.forEach { registered ->
     server.addTool(
-      McpStatelessServerFeatures.SyncToolSpecification(tool) { _, request ->
-        withNonNullErrorMessage { handler(request) }
+      McpStatelessServerFeatures.SyncToolSpecification(registered.tool) { _, request ->
+        withNonNullErrorMessage { registered.handler(request) }
       },
     )
   }
@@ -138,6 +149,10 @@ fun Map<String, Any?>.requireStringMap(key: String): Map<String, String?> = getS
 fun Map<String, Any?>.getList(key: String): List<Map<String, Any?>>? = this[key] as? List<Map<String, Any?>>
 
 fun Map<String, Any?>.requireList(key: String): List<Map<String, Any?>> = getList(key) ?: missingParam(key)
+
+/** Reads the `keys` argument of shape `[{name, namespace?}]` as (name, namespace) pairs. */
+fun Map<String, Any?>.requireKeyRefs(): List<Pair<String, String?>> =
+  requireList("keys").map { it.requireString("name") to it.getString("namespace") }
 
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getLongList(key: String): List<Long>? =

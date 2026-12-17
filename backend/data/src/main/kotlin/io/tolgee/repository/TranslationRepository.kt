@@ -1,5 +1,6 @@
 package io.tolgee.repository
 
+import io.tolgee.dtos.FindReplaceMatch
 import io.tolgee.dtos.queryResults.qa.KeyLanguagePairView
 import io.tolgee.jobs.migration.translationStats.StatsMigrationTranslationView
 import io.tolgee.model.Project
@@ -21,6 +22,36 @@ import java.util.Optional
 @Repository
 @Lazy
 interface TranslationRepository : JpaRepository<Translation, Long> {
+  @Query(
+    value = """
+      select new io.tolgee.dtos.FindReplaceMatch(k.id, k.name, ns.name, t.text)
+      from Translation t join t.key k $FIND_REPLACE_FILTER
+      order by k.name, k.id
+    """,
+    countQuery = "select count(t) from Translation t join t.key k $FIND_REPLACE_FILTER",
+  )
+  fun findFindReplaceMatches(
+    projectId: Long,
+    languageId: Long,
+    pattern: String,
+    caseSensitive: Boolean,
+    pageable: Pageable,
+  ): Page<FindReplaceMatch>
+
+  @Query(
+    """
+      select t from Translation t join fetch t.key k $FIND_REPLACE_FILTER
+      order by k.id
+    """,
+  )
+  fun findFindReplaceTranslations(
+    projectId: Long,
+    languageId: Long,
+    pattern: String,
+    caseSensitive: Boolean,
+    pageable: Pageable,
+  ): List<Translation>
+
   @Query(
     """select t.text as text, l.tag as languageTag, k.name as key
         from Translation t
@@ -429,3 +460,18 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     baseLanguageId: Long,
   )
 }
+
+// soft-deleted keys, keys of non-default branches and disabled translations cannot be edited in the translations view
+private const val FIND_REPLACE_FILTER = """
+  left join k.namespace ns
+  left join k.branch b
+  where k.project.id = :projectId
+    and t.language.id = :languageId
+    and k.deletedAt is null
+    and (b.id is null or b.isDefault = true)
+    and t.state <> io.tolgee.model.enums.TranslationState.DISABLED
+    and (
+      (:caseSensitive = true and t.text like :pattern escape '\')
+      or (:caseSensitive = false and lower(t.text) like lower(:pattern) escape '\')
+    )
+"""

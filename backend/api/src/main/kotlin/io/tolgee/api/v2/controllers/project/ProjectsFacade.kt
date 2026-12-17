@@ -29,8 +29,9 @@ class ProjectsFacade(
     pageable: Pageable,
     search: String?,
     filters: ProjectFilters? = null,
+    organizationId: Long? = null,
   ): Page<ProjectWithLanguagesView> =
-    projectService.findPermittedInOrganizationPaged(pageable, search, filters = filters)
+    projectService.findPermittedInOrganizationPaged(pageable, search, organizationId, filters)
 
   fun createProject(dto: CreateProjectRequest): ProjectWithLanguagesView {
     validator.checkValid(dto)
