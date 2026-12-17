@@ -72,14 +72,21 @@ class GitProviderRouter(
     ref: String,
   ) = ask(repo) { getFile(repo, path, ref) }
 
+  override fun getFiles(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ) = ask(repo) { getFiles(repo, paths, ref) }
+
   override fun pushCommit(
     repo: GitRepositoryRef,
     branch: String,
     parentSha: String,
     files: Map<String, String>,
+    newPaths: Set<String>,
     message: String,
     expectedTip: String?,
-  ) = ask(repo) { pushCommit(repo, branch, parentSha, files, message, expectedTip) }
+  ) = ask(repo) { pushCommit(repo, branch, parentSha, files, newPaths, message, expectedTip) }
 
   override fun findMergeBlocker(
     repo: GitRepositoryRef,

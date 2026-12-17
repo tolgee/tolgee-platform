@@ -250,14 +250,27 @@ class InMemoryGitProvider(
   }
 
   @Synchronized
+  override fun getFiles(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ): Map<String, String> {
+    failIfAsked(repo)
+    return commits.getValue(ref).files.filterKeys { it in paths }
+  }
+
+  @Synchronized
   override fun pushCommit(
     repo: GitRepositoryRef,
     branch: String,
     parentSha: String,
     files: Map<String, String>,
+    newPaths: Set<String>,
     message: String,
     expectedTip: String?,
   ): String? {
+    val present = files.keys.filter { it in commits.getValue(parentSha).files }
+    check(files.keys - newPaths == present.toSet()) { "The new files of the push are not the ones missing in Git" }
     val commit = commitFiles(repo, parentSha, files, message)
     if (expectedTip != null) return commit.takeIf { moveBranchFrom(repo, branch, expectedTip, commit) }
     setBranch(repo, branch, commit)

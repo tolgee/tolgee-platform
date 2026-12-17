@@ -16,9 +16,11 @@ import org.springframework.test.web.client.ResponseActions
 import org.springframework.test.web.client.ResponseCreator
 import org.springframework.test.web.client.match.MockRestRequestMatchers.content
 import org.springframework.test.web.client.match.MockRestRequestMatchers.header
+import org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestTemplate
+import tools.jackson.databind.json.JsonMapper
 import java.util.Date
 
 class GitLabProviderTest {
@@ -173,15 +175,15 @@ class GitLabProviderTest {
 
   @Test
   fun `a token that works and is not allowed to push fails with GitLab's reason`() {
-    expect(HttpMethod.HEAD, "/repository/files/a.json?ref=target1").andRespond(withStatus(HttpStatus.NOT_FOUND))
     expect(HttpMethod.POST, "/repository/commits")
       .andRespond(error(HttpStatus.FORBIDDEN, "403 Forbidden - You are not allowed to push into this branch"))
 
-    assertThatThrownBy { provider.pushCommit(repo, "tolgee/1/main", "target1", mapOf("a.json" to "{}"), "i18n", null) }
-      .isInstanceOfSatisfying(GitProviderException::class.java) {
-        assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
-        assertThat(it.detail).isEqualTo("403 Forbidden - You are not allowed to push into this branch")
-      }
+    assertThatThrownBy {
+      provider.pushCommit(repo, "tolgee/1/main", "target1", mapOf("a.json" to "{}"), setOf(), "i18n", null)
+    }.isInstanceOfSatisfying(GitProviderException::class.java) {
+      assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+      assertThat(it.detail).isEqualTo("403 Forbidden - You are not allowed to push into this branch")
+    }
   }
 
   @Test
@@ -225,8 +227,6 @@ class GitLabProviderTest {
 
   @Test
   fun `a commit for a Tolgee branch starts from the parent and replaces the branch`() {
-    expect(HttpMethod.HEAD, "/repository/files/i18n%2Fen.json?ref=target1").andRespond(lastCommit("c1"))
-    expect(HttpMethod.HEAD, "/repository/files/i18n%2Fde.json?ref=target1").andRespond(withStatus(HttpStatus.NOT_FOUND))
     expect(HttpMethod.POST, "/repository/commits")
       .andExpect(
         content().json(
@@ -244,7 +244,7 @@ class GitLabProviderTest {
     val files = mapOf("i18n/en.json" to "{}", "i18n/de.json" to "{}")
 
     assertThat(
-      provider.pushCommit(repo, "tolgee/1/main", "target1", files, "i18n", expectedTip = null),
+      provider.pushCommit(repo, "tolgee/1/main", "target1", files, setOf("i18n/de.json"), "i18n", expectedTip = null),
     ).isEqualTo("new1")
     server.verify()
   }
@@ -253,7 +253,7 @@ class GitLabProviderTest {
   fun `a Tolgee branch that someone moved is left alone`() {
     expect(HttpMethod.GET, "/repository/branches/tolgee%2F1%2Fmain").andRespond(json("""{"commit":{"id":"theirs"}}"""))
 
-    val pushed = provider.pushCommit(repo, "tolgee/1/main", "target1", mapOf("a.json" to "{}"), "i18n", "ours")
+    val pushed = provider.pushCommit(repo, "tolgee/1/main", "target1", mapOf("a.json" to "{}"), setOf(), "i18n", "ours")
 
     assertThat(pushed).isNull()
     server.verify()
@@ -262,7 +262,10 @@ class GitLabProviderTest {
   @Test
   fun `a commit onto a branch names the last version of the file it replaces`() {
     expect(HttpMethod.GET, "/repository/branches/main").andRespond(json("""{"commit":{"id":"tip1"}}"""))
-    expect(HttpMethod.HEAD, "/repository/files/i18n%2Fen.json?ref=tip1").andRespond(lastCommit("c1"))
+    expectGraphQl()
+      .andExpect(jsonPath("$.variables.ref").value("tip1"))
+      .andExpect(jsonPath("$.variables.file0").value("i18n/en.json"))
+      .andRespond(json("""{"data":{"projects":{"nodes":[{"repository":{"file0":{"lastCommit":{"sha":"c1"}}}}]}}}"""))
     expect(HttpMethod.POST, "/repository/commits")
       .andExpect(
         content().json(
@@ -274,7 +277,7 @@ class GitLabProviderTest {
         ),
       ).andRespond(json("""{"id":"new1","parent_ids":["tip1"]}"""))
 
-    val pushed = provider.pushCommit(repo, "main", "tip1", mapOf("i18n/en.json" to "{}"), "i18n", "tip1")
+    val pushed = provider.pushCommit(repo, "main", "tip1", mapOf("i18n/en.json" to "{}"), setOf(), "i18n", "tip1")
 
     assertThat(pushed).isEqualTo("new1")
     server.verify()
@@ -283,12 +286,15 @@ class GitLabProviderTest {
   @Test
   fun `a commit GitLab refuses because someone pushed in between changes nothing`() {
     expect(HttpMethod.GET, "/repository/branches/main").andRespond(json("""{"commit":{"id":"tip1"}}"""))
+    // The last commit GitLab does not tell for a group is asked for alone.
+    expectGraphQl().andRespond(json("""{"errors":[{"message":"Query has complexity of 260"}]}"""))
     expect(HttpMethod.HEAD, "/repository/files/i18n%2Fen.json?ref=tip1").andRespond(lastCommit("c1"))
     expect(HttpMethod.POST, "/repository/commits")
+      .andExpect(jsonPath("$.actions[0].last_commit_id").value("c1"))
       .andRespond(error(HttpStatus.BAD_REQUEST, "The file has changed since you started editing it"))
     expect(HttpMethod.GET, "/repository/branches/main").andRespond(json("""{"commit":{"id":"theirs"}}"""))
 
-    val pushed = provider.pushCommit(repo, "main", "tip1", mapOf("i18n/en.json" to "{}"), "i18n", "tip1")
+    val pushed = provider.pushCommit(repo, "main", "tip1", mapOf("i18n/en.json" to "{}"), setOf(), "i18n", "tip1")
 
     assertThat(pushed).isNull()
   }
@@ -296,16 +302,17 @@ class GitLabProviderTest {
   @Test
   fun `a commit GitLab refuses for another reason fails with GitLab's words`() {
     expect(HttpMethod.GET, "/repository/branches/main").andRespond(json("""{"commit":{"id":"tip1"}}"""))
-    expect(HttpMethod.HEAD, "/repository/files/a.json?ref=tip1").andRespond(withStatus(HttpStatus.NOT_FOUND))
     expect(HttpMethod.POST, "/repository/commits")
+      .andExpect(jsonPath("$.actions[0].action").value("create"))
       .andRespond(error(HttpStatus.BAD_REQUEST, "You are not allowed to push into this branch"))
     expect(HttpMethod.GET, "/repository/branches/main").andRespond(json("""{"commit":{"id":"tip1"}}"""))
 
-    assertThatThrownBy { provider.pushCommit(repo, "main", "tip1", mapOf("a.json" to "{}"), "i18n", "tip1") }
-      .isInstanceOfSatisfying(GitProviderException::class.java) {
-        assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
-        assertThat(it.detail).isEqualTo("You are not allowed to push into this branch")
-      }
+    assertThatThrownBy {
+      provider.pushCommit(repo, "main", "tip1", mapOf("a.json" to "{}"), setOf("a.json"), "i18n", "tip1")
+    }.isInstanceOfSatisfying(GitProviderException::class.java) {
+      assertThat(it.messageCode).isEqualTo(Message.GIT_PROVIDER_REQUEST_FAILED)
+      assertThat(it.detail).isEqualTo("You are not allowed to push into this branch")
+    }
   }
 
   @Test
@@ -524,6 +531,109 @@ class GitLabProviderTest {
   }
 
   @Test
+  fun `reads files in groups`() {
+    val paths = (1..51).map { "i18n/$it.json" }
+    expectGraphQl()
+      .andExpect(jsonPath("$.variables.id").value("gid://gitlab/Project/501"))
+      .andExpect(jsonPath("$.variables.ref").value("abc"))
+      .andExpect(jsonPath("$.variables.paths.length()").value(50))
+      .andRespond(json(filesAnswer(paths.take(50).map { blob(it, """{"a":"Položky"}""") })))
+    expectGraphQl()
+      .andExpect(jsonPath("$.variables.paths[0]").value("i18n/51.json"))
+      .andRespond(json(filesAnswer(listOf(blob("i18n/51.json", "{}")))))
+
+    val files = provider.getFiles(repo, paths, "abc")
+
+    assertThat(files.keys).containsExactlyInAnyOrderElementsOf(paths)
+    assertThat(files["i18n/50.json"]).isEqualTo("""{"a":"Položky"}""")
+    server.verify()
+  }
+
+  @Test
+  fun `a few files GitLab leaves out are asked for alone`() {
+    expectGraphQl().andRespond(json(filesAnswer(listOf(blob("en.json", "{}")))))
+    expect(HttpMethod.GET, "/repository/files/cs.json/raw?ref=abc")
+      .andRespond(withSuccess("""{"a":"b"}""", MediaType.TEXT_PLAIN))
+    expect(HttpMethod.GET, "/repository/files/de.json/raw?ref=abc").andRespond(withStatus(HttpStatus.NOT_FOUND))
+
+    val files = provider.getFiles(repo, listOf("en.json", "cs.json", "de.json"), "abc")
+
+    assertThat(files).isEqualTo(mapOf("en.json" to "{}", "cs.json" to """{"a":"b"}"""))
+    server.verify()
+  }
+
+  @Test
+  fun `of many files GitLab leaves out the ones their folder lists are read`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    expectFolder().andRespond(json("""[{"type":"tree","path":"i18n/web"},{"type":"blob","path":"i18n/app/1.json"}]"""))
+    expect(HttpMethod.GET, "/repository/files/i18n%2Fapp%2F1.json/raw?ref=abc")
+      .andRespond(withSuccess("{}", MediaType.TEXT_PLAIN))
+
+    assertThat(provider.getFiles(repo, manyPaths, "abc")).isEqualTo(mapOf("i18n/app/1.json" to "{}"))
+    server.verify()
+  }
+
+  @Test
+  fun `a folder that does not exist has no files`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    expectFolder().andRespond(error(HttpStatus.NOT_FOUND, "404 Tree Not Found"))
+
+    assertThat(provider.getFiles(repo, manyPaths, "abc")).isEmpty()
+    server.verify()
+  }
+
+  @Test
+  fun `a file the folder lists and GitLab does not give is not taken for a missing one`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    expectFolder().andRespond(json("""[{"type":"blob","path":"i18n/app/1.json"}]"""))
+    expect(HttpMethod.GET, "/repository/files/i18n%2Fapp%2F1.json/raw?ref=abc")
+      .andRespond(withStatus(HttpStatus.NOT_FOUND))
+
+    assertFails(Message.GIT_REPOSITORY_FILE_INVALID) { provider.getFiles(repo, manyPaths, "abc") }
+  }
+
+  @Test
+  fun `files are asked for alone when their folder cannot be listed`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    expectFolder().andRespond(withStatus(HttpStatus.GATEWAY_TIMEOUT))
+    manyPaths.forEach {
+      expect(HttpMethod.GET, "/repository/files/${it.replace("/", "%2F")}/raw?ref=abc")
+        .andRespond(withStatus(HttpStatus.NOT_FOUND))
+    }
+
+    assertThat(provider.getFiles(repo, manyPaths, "abc")).isEmpty()
+    server.verify()
+  }
+
+  @Test
+  fun `an empty file exists`() {
+    expectGraphQl().andRespond(json(filesAnswer(listOf(blob("en.json", "")))))
+
+    assertThat(provider.getFiles(repo, listOf("en.json"), "abc")).isEqualTo(mapOf("en.json" to ""))
+    server.verify()
+  }
+
+  @Test
+  fun `a GitLab that gives no answer for one group is not asked for the next one`() {
+    expectGraphQl().andRespond(withStatus(HttpStatus.GATEWAY_TIMEOUT))
+    expect(HttpMethod.GET, "/repository/tree?ref=abc&recursive=true&path=i18n&per_page=100&page=1")
+      .andRespond(json("[]"))
+
+    assertThat(provider.getFiles(repo, (1..120).map { "i18n/$it.json" }, "abc")).isEmpty()
+    server.verify()
+  }
+
+  @Test
+  fun `a GitLab that does not know the question is asked file by file`() {
+    expectGraphQl().andRespond(json("""{"errors":[{"message":"Field 'blobs' doesn't exist on type 'Repository'"}]}"""))
+    expect(HttpMethod.GET, "/repository/files/en.json/raw?ref=abc")
+      .andRespond(withSuccess("{}", MediaType.TEXT_PLAIN))
+
+    assertThat(provider.getFiles(repo, listOf("en.json"), "abc")).isEqualTo(mapOf("en.json" to "{}"))
+    server.verify()
+  }
+
+  @Test
   fun `deleting a branch that is gone is fine`() {
     expect(HttpMethod.DELETE, "/repository/branches/tolgee%2F1%2Fmain").andRespond(withStatus(HttpStatus.NO_CONTENT))
     expect(
@@ -558,6 +668,30 @@ class GitLabProviderTest {
         assertThat(request.headers.getFirst("PRIVATE-TOKEN")).isEqualTo("glpat-secret")
       },
     )
+  }
+
+  private val manyPaths = (1..6).flatMap { listOf("i18n/app/$it.json", "i18n/web/$it.json") }
+
+  private fun expectFolder() =
+    expect(HttpMethod.GET, "/repository/tree?ref=abc&recursive=true&path=i18n&per_page=100&page=1")
+
+  private fun expectGraphQl(): ResponseActions {
+    return server.expect(
+      RequestMatcher { request ->
+        assertThat(request.method).isEqualTo(HttpMethod.POST)
+        assertThat(request.uri.toString()).isEqualTo("https://gitlab.example.com/api/graphql")
+        assertThat(request.headers.getFirst("PRIVATE-TOKEN")).isEqualTo("glpat-secret")
+      },
+    )
+  }
+
+  private fun blob(
+    path: String,
+    text: String,
+  ) = JsonMapper().writeValueAsString(mapOf("path" to path, "oid" to gitSha(text), "rawTextBlob" to text))
+
+  private fun filesAnswer(files: List<String>): String {
+    return """{"data":{"projects":{"nodes":[{"repository":{"blobs":{"nodes":[${files.joinToString(",")}]}}}]}}}"""
   }
 
   private fun json(body: String) = withSuccess(body, MediaType.APPLICATION_JSON)

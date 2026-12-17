@@ -104,9 +104,16 @@ interface GitProviderInterface {
     ref: String,
   ): String?
 
+  /** Returns the files that exist at the given commit, by their path, with few requests. */
+  fun getFiles(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ): Map<String, String>
+
   /**
    * Puts one commit with [files] on top of [parentSha] and points [branch] at it. Returns the
-   * commit.
+   * commit. [newPaths] are the files that were not there when [parentSha] was read.
    *
    * With [expectedTip] the branch is moved only when it still points there. When it does not, null
    * is returned and the branch is as it was. Without it the branch is created, or moved by force.
@@ -116,6 +123,7 @@ interface GitProviderInterface {
     branch: String,
     parentSha: String,
     files: Map<String, String>,
+    newPaths: Set<String>,
     message: String,
     expectedTip: String?,
   ): String?

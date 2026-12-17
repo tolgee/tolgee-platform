@@ -35,9 +35,9 @@ class InMemoryGitProviderTest {
     val seeded = provider.seedBranch("tolgee/app", "main", mapOf("README.md" to "one")).sha
     val files = mapOf("i18n/en.json" to "{}")
 
-    val created = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "first", expectedTip = null)!!
-    val refused = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "second", expectedTip = seeded)
-    val moved = provider.pushCommit(repo, "tolgee/1/main", seeded, files, "third", expectedTip = created)
+    val created = provider.pushCommit(repo, "tolgee/1/main", seeded, files, files.keys, "first", expectedTip = null)!!
+    val refused = provider.pushCommit(repo, "tolgee/1/main", seeded, files, files.keys, "second", expectedTip = seeded)
+    val moved = provider.pushCommit(repo, "tolgee/1/main", seeded, files, files.keys, "third", expectedTip = created)
 
     refused.assert.isNull()
     provider.getBranchTip(repo, "tolgee/1/main").assert.isEqualTo(moved)
