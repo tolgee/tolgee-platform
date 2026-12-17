@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Button, DialogActions, DialogContent, styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { Formik } from 'formik';
+import { useQueryClient } from 'react-query';
 
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
-import { useApiMutation } from 'tg.service/http/useQueryApi';
+import { matchUrlPrefix, useApiMutation } from 'tg.service/http/useQueryApi';
 
 import { GitProviderType } from 'tg.ee.module/developer/git/gitConnect';
 import { GitConnectFields } from 'tg.ee.module/developer/git/GitConnectFields';
@@ -71,6 +72,7 @@ export const GitConnectForm = ({
   const { t } = useTranslate();
   const project = useProject();
   const messaging = useMessage();
+  const queryClient = useQueryClient();
   const allLanguages = languages.map((language) => language.tag);
   const [files, setFiles] = useState<GitFilesStatus>({
     ready: false,
@@ -190,9 +192,19 @@ export const GitConnectForm = ({
     await saveMethod(connection, values);
   }
 
+  /**
+   * The list that is being loaded since the first of the two requests does not know the second one,
+   * and a refresh would only wait for it. With the old values the dialog would offer them again.
+   */
+  async function refreshList() {
+    await queryClient.cancelQueries(matchUrlPrefix(LIST_URL));
+    await queryClient.invalidateQueries(matchUrlPrefix(LIST_URL));
+  }
+
   function save(values: GitConnectValues, onSettled: () => void) {
     if (connection) {
       saveEdited(connection, values)
+        .then(refreshList)
         .then(() => {
           onClose();
           messaging.success(<T keyName="git_edit_success" />);
@@ -242,7 +254,7 @@ export const GitConnectForm = ({
         );
       }}
     >
-      {({ handleSubmit, values }) => (
+      {({ handleSubmit, isSubmitting, values }) => (
         <>
           <StyledContent>
             <GitConnectFields
@@ -285,11 +297,7 @@ export const GitConnectForm = ({
               onClick={() => handleSubmit()}
               color="primary"
               variant="contained"
-              loading={
-                createMutation.isLoading ||
-                updateMutation.isLoading ||
-                branchMutation.isLoading
-              }
+              loading={isSubmitting}
               disabled={!files.ready || values.languages.length === 0}
               data-cy="git-connect-save"
             >
