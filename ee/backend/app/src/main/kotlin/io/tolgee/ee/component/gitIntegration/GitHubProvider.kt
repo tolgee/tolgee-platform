@@ -84,12 +84,16 @@ class GitHubProvider(
     repo: GitRepositoryRef,
     branch: String,
   ): GitProviderException {
+    checkAccess(repo)
+    return GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
+  }
+
+  override fun checkAccess(repo: GitRepositoryRef) {
     try {
       http.json(HttpMethod.GET, repoUri(repo, ""), token(repo))
     } catch (e: GitHubHttpException) {
-      return e.toProviderException(notFound = Message.GIT_PROVIDER_ACCESS_LOST)
+      throw e.toProviderException(notFound = Message.GIT_PROVIDER_ACCESS_LOST)
     }
-    return GitProviderException(Message.GIT_BRANCH_NOT_FOUND, branch)
   }
 
   override fun getFile(
