@@ -45,28 +45,26 @@ describe('Notification settings', () => {
   });
 
   it('turns on a summary email for one project, and never turns it off', () => {
-    const dialogToggle = () =>
-      cy
-        .gcy('notifications-project-dialog')
-        .findDcyAdvanced({
-          value: 'notifications-settings-toggle',
-          type: 'NEW_KEYS',
-          channel: 'EMAIL',
-        })
-        .find('input');
     page.getToggleInput('NEW_KEYS', 'EMAIL').should('not.be.checked');
 
     page.openProjectDialog(projectId);
-    dialogToggle().should('be.enabled').should('not.be.checked').click();
+    page
+      .getDialogToggleInput('NEW_KEYS', 'EMAIL')
+      .should('be.enabled')
+      .should('not.be.checked')
+      .click();
     cy.gcy('notifications-project-dialog-save').click();
     cy.gcy('notifications-project-dialog').should('not.exist');
     page.openProjectDialog(projectId);
-    dialogToggle().should('be.checked');
+    page.getDialogToggleInput('NEW_KEYS', 'EMAIL').should('be.checked');
     cy.get('body').type('{esc}');
 
     page.chooseSummaryFrequency('OFF');
     page.openProjectDialog(projectId);
-    dialogToggle().should('be.disabled').should('not.be.checked');
+    page
+      .getDialogToggleInput('NEW_KEYS', 'EMAIL')
+      .should('be.disabled')
+      .should('not.be.checked');
   });
 
   it('mutes a project', () => {
@@ -108,22 +106,16 @@ describe('Notification settings', () => {
 
   it('resets to global and to defaults', () => {
     page.openProjectDialog(projectId);
-    cy.gcy('notifications-project-dialog').within(() =>
-      page.getToggleInput('SUGGESTIONS', 'IN_APP').click()
-    );
+    page.getDialogToggleInput('SUGGESTIONS', 'IN_APP').click();
     cy.gcy('notifications-project-dialog-save').click();
     cy.gcy('notifications-project-dialog-save').should('not.exist');
 
     page.openProjectDialog(projectId);
-    cy.gcy('notifications-project-dialog').within(() =>
-      page.getToggleInput('SUGGESTIONS', 'IN_APP').should('not.be.checked')
-    );
+    page.getDialogToggleInput('SUGGESTIONS', 'IN_APP').should('not.be.checked');
     cy.gcy('notifications-project-dialog-reset').click();
     cy.gcy('notifications-project-dialog-reset').should('not.exist');
     page.openProjectDialog(projectId);
-    cy.gcy('notifications-project-dialog').within(() =>
-      page.getToggleInput('SUGGESTIONS', 'IN_APP').should('be.checked')
-    );
+    page.getDialogToggleInput('SUGGESTIONS', 'IN_APP').should('be.checked');
     cy.gcy('notifications-project-dialog-inherited-banner').should('exist');
     cy.get('body').type('{esc}');
 

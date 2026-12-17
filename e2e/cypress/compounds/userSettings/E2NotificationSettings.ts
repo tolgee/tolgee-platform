@@ -26,6 +26,17 @@ export class E2NotificationSettings {
     return this.getToggle(type, channel).find('input');
   }
 
+  getDialogToggleInput(type: string, channel: Channel) {
+    return cy
+      .gcy('notifications-project-dialog')
+      .findDcyAdvanced({
+        value: 'notifications-settings-toggle',
+        type,
+        channel,
+      })
+      .find('input');
+  }
+
   getProjectElement(value: ProjectElement, projectId: number) {
     return gcyAdvanced({ value, 'project-id': String(projectId) });
   }
