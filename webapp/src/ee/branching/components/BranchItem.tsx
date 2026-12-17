@@ -1,6 +1,5 @@
 import { components } from 'tg.service/apiSchema.generated';
 import {
-  Badge,
   Box,
   IconButton,
   Menu,
@@ -10,15 +9,20 @@ import {
   Typography,
 } from '@mui/material';
 import React, { useState } from 'react';
-import { DotsVertical, GitMerge, ShieldTick } from '@untitled-ui/icons-react';
+import {
+  DotsVertical,
+  GitMerge,
+  RefreshCcw01,
+  ShieldTick,
+} from '@untitled-ui/icons-react';
 import { DefaultBranchChip } from 'tg.component/branching/DefaultBranchChip';
 import { BranchNameLink } from 'tg.ee.module/branching/components/BranchNameLink';
 import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useTimeDistance } from 'tg.hooks/useTimeDistance';
-import { DefaultChip } from 'tg.component/common/chips/DefaultChip';
+import { BranchAction } from 'tg.ee.module/branching/components/BranchAction';
+import { BranchEventChip } from 'tg.ee.module/branching/components/BranchEventChip';
 import { T } from '@tolgee/react';
-import { PointerLink } from 'tg.component/layout/QuickStartGuide/StyledComponents';
 import { LabelHint } from 'tg.component/common/LabelHint';
 
 const StyledListItem = styled('div')`
@@ -60,7 +64,7 @@ type Props = {
   onRename?: (branch: BranchModel) => void;
   onSetProtected?: (branch: BranchModel) => void;
   onMergeInto?: () => void;
-  onMergeDetail: () => void;
+  onUpdateFrom?: () => void;
 };
 
 export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
@@ -69,10 +73,12 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
   onRename,
   onSetProtected,
   onMergeInto,
-  onMergeDetail,
+  onUpdateFrom,
 }) => {
   const timeDistance = useTimeDistance();
   const formatDate = useDateFormatter();
+  const formatDateTime = (date: number) =>
+    formatDate(date, { dateStyle: 'long', timeStyle: 'short' });
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const openMenu = Boolean(menuAnchor);
 
@@ -120,38 +126,50 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
             </LabelHint>
           )}
           {branch.merge?.mergedAt && (
-            <PointerLink onClick={onMergeDetail}>
-              <Tooltip
-                title={
-                  <T
-                    keyName="branch_merge_merged_into_branch_full_text"
-                    noWrap
-                    params={{
-                      b: <b />,
-                      branch: branch.merge.targetBranchName,
-                      date: formatDate(branch.merge.mergedAt, {
-                        dateStyle: 'long',
-                        timeStyle: 'short',
-                      }),
-                    }}
-                  />
-                }
-              >
-                <DefaultChip
-                  label={
-                    <Typography variant="caption">
-                      <T
-                        keyName="branch_merge_merged_into_branch"
-                        params={{
-                          b: <b />,
-                          date: formatDate(branch.merge.mergedAt),
-                        }}
-                      />
-                    </Typography>
-                  }
+            <BranchEventChip
+              label={
+                <T
+                  keyName="branch_merge_merged_into_branch"
+                  params={{ b: <b />, date: formatDate(branch.merge.mergedAt) }}
                 />
-              </Tooltip>
-            </PointerLink>
+              }
+              tooltip={
+                <T
+                  keyName="branch_merge_merged_into_branch_full_text"
+                  noWrap
+                  params={{
+                    b: <b />,
+                    branch: branch.merge.targetBranchName,
+                    date: formatDateTime(branch.merge.mergedAt),
+                  }}
+                />
+              }
+            />
+          )}
+          {branch.update?.mergedAt && (
+            <BranchEventChip
+              label={
+                <T
+                  keyName="branch_updated_from_branch"
+                  params={{
+                    b: <b />,
+                    branch: branch.update.sourceBranchName,
+                    date: formatDate(branch.update.mergedAt),
+                  }}
+                />
+              }
+              tooltip={
+                <T
+                  keyName="branch_updated_from_branch_full_text"
+                  noWrap
+                  params={{
+                    b: <b />,
+                    branch: branch.update.sourceBranchName,
+                    date: formatDateTime(branch.update.mergedAt),
+                  }}
+                />
+              }
+            />
           )}
         </Box>
       </StyledItemText>
@@ -183,40 +201,49 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </StyledItemText>
       <StyledItemActions>
-        {!branch.isDefault &&
-          onMergeInto &&
-          (branch.merge && !branch.merge.mergedAt ? (
-            <Tooltip title={<T keyName="branch_merge_into_warning_tooltip" />}>
-              <Badge variant="dot" color="warning">
-                <IconButton
-                  data-cy="project-settings-branches-merge-into-button"
-                  size="medium"
-                  onClick={onMergeInto}
-                >
-                  <GitMerge width={20} height={20} />
-                </IconButton>
-              </Badge>
-            </Tooltip>
-          ) : (
-            branch.active && (
-              <Tooltip
-                title={
-                  <T
-                    keyName="branch_merge_into_tooltip"
-                    params={{ target: branch.originBranchName!, b: <b /> }}
-                  />
-                }
-              >
-                <IconButton
-                  data-cy="project-settings-branches-merge-into-button"
-                  size="medium"
-                  onClick={onMergeInto}
-                >
-                  <GitMerge width={20} height={20} />
-                </IconButton>
-              </Tooltip>
-            )
-          ))}
+        {!branch.isDefault && onUpdateFrom && (
+          <BranchAction
+            pending={Boolean(branch.update && !branch.update.mergedAt)}
+            active={branch.active}
+            tooltip={
+              <T
+                keyName="branch_update_from_tooltip"
+                params={{ origin: branch.originBranchName!, b: <b /> }}
+              />
+            }
+            pendingTooltip={<T keyName="branch_update_from_warning_tooltip" />}
+          >
+            <IconButton
+              data-cy="project-settings-branches-update-from-button"
+              size="medium"
+              onClick={onUpdateFrom}
+            >
+              <RefreshCcw01 width={20} height={20} />
+            </IconButton>
+          </BranchAction>
+        )}
+
+        {!branch.isDefault && onMergeInto && (
+          <BranchAction
+            pending={Boolean(branch.merge && !branch.merge.mergedAt)}
+            active={branch.active}
+            tooltip={
+              <T
+                keyName="branch_merge_into_tooltip"
+                params={{ target: branch.originBranchName!, b: <b /> }}
+              />
+            }
+            pendingTooltip={<T keyName="branch_merge_into_warning_tooltip" />}
+          >
+            <IconButton
+              data-cy="project-settings-branches-merge-into-button"
+              size="medium"
+              onClick={onMergeInto}
+            >
+              <GitMerge width={20} height={20} />
+            </IconButton>
+          </BranchAction>
+        )}
 
         {hasMenuItems && (
           <>
