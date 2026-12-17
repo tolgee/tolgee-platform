@@ -2,6 +2,7 @@ package io.tolgee.service.notification.work
 
 import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.repository.notification.NotificationRepository
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import java.sql.Timestamp
@@ -11,20 +12,14 @@ import java.util.Date
 class WorkNotificationKeys(
   private val jdbcTemplate: JdbcTemplate,
   private val workRecipients: WorkRecipients,
+  private val notificationRepository: NotificationRepository,
 ) {
   fun getKeyIds(
     userId: Long,
     notificationId: Long,
   ): List<Long> {
-    val projectId =
-      jdbcTemplate
-        .queryForList(
-          "select project_id from notification where id = ? and user_id = ?",
-          Long::class.java,
-          notificationId,
-          userId,
-        ).singleOrNull() ?: return emptyList()
-    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
+    val projectId = notificationRepository.findByIdAndUserId(notificationId, userId)?.project?.id ?: return emptyList()
+    val recipient = workRecipients.loadOne(projectId, userId) ?: return emptyList()
     return jdbcTemplate
       .queryForList(
         "select distinct k.key_id $COUNTED_ITEMS where n.id = ? and k.key_id is not null and $INCLUDED",
@@ -34,22 +29,19 @@ class WorkNotificationKeys(
       ).filterNotNull()
   }
 
-  /** Languages of the items the notifications counted for the user; New keys have none. */
-  fun getLanguageIds(
-    userId: Long,
-    projectId: Long,
+  fun getFlagLanguageIds(
+    recipient: WorkRecipient,
     notificationIds: Collection<Long>,
   ): Map<Long, Set<Long>> {
-    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyMap()
     return jdbcTemplate
       .query(
         """
-        select distinct n.id, k.language_id $COUNTED_ITEMS
-        where n.id = any(?::bigint[]) and n.user_id = ? and k.key_id is not null and i.type <> 'NEW_KEYS' and $INCLUDED
+        select distinct n.id, i.language_id $COUNTED_WINDOW
+        where n.id = any(?::bigint[]) and n.user_id = ? and i.type <> 'NEW_KEYS' and $INCLUDED_BY_ITEM
         """,
         { rs, _ -> rs.getLong(1) to rs.getLong(2) },
         notificationIds.toTypedArray(),
-        userId,
+        recipient.userId,
         *includedArgs(recipient),
       ).groupBy({ it.first }, { it.second })
       .mapValues { it.value.toSet() }
@@ -62,7 +54,7 @@ class WorkNotificationKeys(
     from: Date,
     to: Date,
   ): List<Long> {
-    val recipient = workRecipients.load(projectId, userId).singleOrNull() ?: return emptyList()
+    val recipient = workRecipients.loadOne(projectId, userId) ?: return emptyList()
     return jdbcTemplate
       .queryForList(
         """
@@ -107,16 +99,19 @@ class WorkNotificationKeys(
       ) k
     """
 
-    private const val COUNTED_ITEMS = """
+    private const val COUNTED_WINDOW = """
       from notification n
       join notification_item i on i.project_id = n.project_id and i.type = n.type
         and i.last_added_at >= n.started_at
         and (n.ended_at is null or i.last_added_at <= n.ended_at)
         and i.skipped_user_id is distinct from n.user_id
-      $ITEM_KEYS
     """
 
+    private const val COUNTED_ITEMS = "$COUNTED_WINDOW $ITEM_KEYS"
+
     private val INCLUDED = includedSql("i.audience", "k.language_id")
+
+    private val INCLUDED_BY_ITEM = includedSql("i.audience", "i.language_id")
 
     /** [WorkRecipient.includes] applied in SQL; the language lists come from the recipient, see [includedArgs]. */
     private fun includedSql(

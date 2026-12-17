@@ -28,6 +28,12 @@ class WorkRecipients(
   private val languageService: LanguageService,
   private val notificationSettingsService: NotificationSettingsService,
 ) {
+  fun loadOne(
+    projectId: Long,
+    userId: Long,
+    settings: SettingsSnapshot? = null,
+  ): WorkRecipient? = load(projectId, userId, settings).singleOrNull()
+
   fun load(
     projectId: Long,
     userId: Long? = null,

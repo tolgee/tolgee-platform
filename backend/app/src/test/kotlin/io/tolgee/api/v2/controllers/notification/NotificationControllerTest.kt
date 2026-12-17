@@ -18,8 +18,9 @@ import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.translation.Translation
 import io.tolgee.repository.notification.NotificationRepository
-import io.tolgee.service.notification.NotificationSettingsService
+import io.tolgee.service.notification.work.KEY_LEVEL_LANGUAGE_ID
 import io.tolgee.service.notification.work.WorkNotificationWriter
 import io.tolgee.service.notification.work.WorkRun
 import io.tolgee.testing.AuthorizedControllerTest
@@ -426,10 +427,10 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     val toCheck = testData.addWorkNotification(testData.eva, NotificationType.TRANSLATIONS_TO_CHECK, started)
     save(testData.root)
     val counted = Timestamp(started.time + 60_000)
-    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalFr.self.id, "REVIEW", counted)
-    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self.id, "EDIT", counted)
-    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartEmptyDe.self.id, "EDIT", counted)
-    addItem(testData, "NEW_KEYS", testData.cartPay.self.id, "EDIT", counted)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalFr.self, "REVIEW", counted)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self, "EDIT", counted)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartEmptyDe.self, "EDIT", counted)
+    addNewKeyItem(testData, testData.cartPay.self.id, counted)
     loginAsUser(testData.eva.self.username)
 
     performAuthGet("/v2/notification/${toCheck.id}").andIsOk.andAssertThatJson {
@@ -446,16 +447,32 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   private fun addItem(
     testData: WorkNotificationsTestData,
     type: String,
+    translation: Translation,
+    audience: String,
+    lastAddedAt: Timestamp,
+  ) = insertItem(testData, type, translation.id, translation.language.id, audience, lastAddedAt)
+
+  private fun addNewKeyItem(
+    testData: WorkNotificationsTestData,
+    keyId: Long,
+    lastAddedAt: Timestamp,
+  ) = insertItem(testData, "NEW_KEYS", keyId, KEY_LEVEL_LANGUAGE_ID, "EDIT", lastAddedAt)
+
+  private fun insertItem(
+    testData: WorkNotificationsTestData,
+    type: String,
     itemId: Long,
+    languageId: Long,
     audience: String,
     lastAddedAt: Timestamp,
   ) {
     jdbcTemplate.update(
       "insert into notification_item (project_id, type, item_id, language_id, audience, last_added_at) " +
-        "values (?, ?, ?, 0, ?, ?)",
+        "values (?, ?, ?, ?, ?, ?)",
       testData.project.id,
       type,
       itemId,
+      languageId,
       audience,
       lastAddedAt,
     )

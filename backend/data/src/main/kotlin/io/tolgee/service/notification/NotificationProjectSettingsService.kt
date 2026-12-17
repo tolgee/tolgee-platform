@@ -19,7 +19,7 @@ class NotificationProjectSettingsService(
     val stored = notificationSettingsService.getProjectSettings(user.id)
     return projectService.findAllPermitted(user).map { project ->
       val projectId = project.id!!
-      val recipient = workRecipients.load(projectId, user.id, SettingsSnapshot.PERMISSIONS_ONLY).singleOrNull()
+      val recipient = workRecipients.loadOne(projectId, user.id, SettingsSnapshot.PERMISSIONS_ONLY)
       ProjectNotificationSettings(
         projectId = projectId,
         projectName = project.name ?: "",
