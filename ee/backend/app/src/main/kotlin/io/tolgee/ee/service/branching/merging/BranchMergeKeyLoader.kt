@@ -127,7 +127,7 @@ class BranchMergeKeyLoader(
       select t.key_id, t.id, t.text, t.state, l.id as language_id, l.tag
       from key k
       join translation t on t.key_id = k.id
-      join language l on l.id = t.language_id
+      join language l on l.id = t.language_id and l.deleted_at is null
       where $where
       """,
       params,

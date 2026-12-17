@@ -10,6 +10,7 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeView
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.ee.repository.branching.BranchRepository
 import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.ee.service.TaskService
@@ -22,6 +23,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.repository.branching.KeyMetaSnapshotRepository
 import io.tolgee.repository.branching.TranslationSnapshotRepository
@@ -194,7 +196,20 @@ class BranchServiceImpl(
     request: DryRunMergeBranchRequest,
   ): BranchMerge {
     val sourceBranch = getActiveBranch(projectId, request.sourceBranchId)
-    return dryRunMerge(sourceBranch, resolveMergeTarget(projectId, sourceBranch, request.targetBranchId))
+    return dryRunMerge(
+      sourceBranch,
+      resolveMergeTarget(projectId, sourceBranch, request.targetBranchId),
+      request.filters.withoutBlankTags(),
+    )
+  }
+
+  @Transactional
+  fun dryRunMerge(
+    sourceBranch: Branch,
+    targetBranch: Branch,
+    filters: BranchMergeFilters = BranchMergeFilters(),
+  ): BranchMerge {
+    return branchMergeService.dryRun(sourceBranch, targetBranch, filters)
   }
 
   private fun resolveMergeTarget(
@@ -214,22 +229,16 @@ class BranchServiceImpl(
   }
 
   @Transactional
-  fun dryRunMerge(
-    sourceBranch: Branch,
-    targetBranch: Branch,
-  ): BranchMerge {
-    return branchMergeService.dryRun(sourceBranch, targetBranch)
-  }
-
-  @Transactional
   override fun applyMerge(
     projectId: Long,
     mergeId: Long,
     deleteBranch: Boolean?,
+    previewVersion: Long?,
   ) {
-    val merge =
-      branchMergeService.findActiveMergeFull(projectId, mergeId)
-        ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
+    val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    if (previewVersion != null && previewVersion != merge.previewVersion) {
+      throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
+    }
     if (!merge.isReadyToMerge) {
       if (!merge.isRevisionValid) {
         throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
@@ -238,16 +247,14 @@ class BranchServiceImpl(
         throw BadRequestException(Message.BRANCH_MERGE_CONFLICTS_NOT_RESOLVED)
       }
     }
-    val mergedMerge = branchMergeService.applyMerge(merge)
-    val source = mergedMerge.sourceBranch
-    val shouldDelete = deleteBranch == true && !mergedMerge.isUpdate && !source.isDefault && !source.isProtected
+    val view = branchMergeService.getMergeView(projectId, mergeId)
+    val shouldDelete = (deleteBranch ?: !view.isSelective) && view.canDeleteSourceBranch
+    branchMergeService.applyMerge(merge, keepsSourceBranch = !shouldDelete)
     if (!shouldDelete) {
-      entityManager.flush()
-      branchSnapshotService.rebuildSnapshotFromSource(projectId, mergedMerge.childBranch, mergedMerge.originBranch)
       return
     }
-    taskService.moveTasksAfterMerge(projectId, source, mergedMerge.targetBranch)
-    deleteBranch(projectId, source.id)
+    taskService.moveTasksAfterMerge(projectId, merge.sourceBranch, merge.targetBranch)
+    deleteBranch(projectId, merge.sourceBranch.id)
   }
 
   override fun getBranchMergeView(
@@ -261,11 +268,10 @@ class BranchServiceImpl(
   override fun refreshMerge(
     projectId: Long,
     mergeId: Long,
+    filters: BranchMergeFilters?,
   ): BranchMergeView {
-    val merge =
-      branchMergeService.findActiveMergeFull(projectId, mergeId)
-        ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
-    branchMergeService.refresh(merge)
+    val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    branchMergeService.refresh(merge, filters?.withoutBlankTags())
     return branchMergeService.getMergeView(projectId, mergeId)
   }
 
@@ -326,6 +332,15 @@ class BranchServiceImpl(
     request: ResolveAllBranchMergeConflictsRequest,
   ) {
     branchMergeService.resolveAllConflicts(projectId, mergeId, request.resolve)
+  }
+
+  @Transactional
+  override fun setChangesExcluded(
+    projectId: Long,
+    mergeId: Long,
+    request: SetBranchMergeChangesExcludedRequest,
+  ) {
+    branchMergeService.setChangesExcluded(projectId, mergeId, request)
   }
 
   @Transactional

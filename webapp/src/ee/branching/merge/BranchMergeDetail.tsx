@@ -130,6 +130,7 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
       refreshPreviewMutation
         .mutateAsync({
           path: { projectId: project.id, mergeId: numericMergeId },
+          content: { 'application/json': {} },
         })
         .then(() => {
           Promise.all([

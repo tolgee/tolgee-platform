@@ -18,7 +18,9 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
         bmc.id,
         bmc.sourceKey.id,
         bmc.targetKey.id,
-        bmc.resolution
+        bmc.resolution,
+        bmc.excluded,
+        bmc.keySnapshot.id
       )
     from BranchMergeChange bmc
     join bmc.branchMerge bm
@@ -26,6 +28,7 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
       bm.id = :mergeId
       and bm.sourceBranch.project.id = :projectId
       and bmc.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT
+      and bmc.hiddenByFilters = false
     order by bmc.id asc
   """,
   )
@@ -42,13 +45,16 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
         bmc.change,
         bmc.resolution,
         bmc.sourceKey.id,
-        bmc.targetKey.id
+        bmc.targetKey.id,
+        bmc.excluded,
+        bmc.keySnapshot.id
       )
     from BranchMergeChange bmc
     join bmc.branchMerge bm
     where bm.id = :mergeId
       and bm.sourceBranch.project.id = :projectId
       and (:type is null or bmc.change = :type)
+      and bmc.hiddenByFilters = false
     order by bmc.id asc
     """,
   )
@@ -83,11 +89,30 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
       set bmc.resolution = :resolution
     where bmc.branchMerge.id = :mergeId
       and bmc.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT
+      and bmc.hiddenByFilters = false
     """,
   )
   fun resolveAllConflicts(
     mergeId: Long,
     resolution: BranchKeyMergeResolutionType,
+  ): Int
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+    """
+    update BranchMergeChange bmc
+      set bmc.excluded = :excluded
+    where bmc.branchMerge.id = :mergeId
+      and (:changeIds is null or bmc.id in :changeIds)
+      and (:type is null or bmc.change = :type)
+      and bmc.hiddenByFilters = false
+    """,
+  )
+  fun setExcluded(
+    mergeId: Long,
+    changeIds: Collection<Long>?,
+    type: BranchKeyMergeChangeType?,
+    excluded: Boolean,
   ): Int
 
   @Query(
@@ -97,7 +122,9 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
         bmc.change,
         bmc.resolution,
         bmc.sourceKey.id,
-        bmc.targetKey.id
+        bmc.targetKey.id,
+        bmc.excluded,
+        bmc.keySnapshot.id
       )
     from BranchMergeChange bmc
     join bmc.branchMerge bm

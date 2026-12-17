@@ -5,14 +5,17 @@ import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.model.EntityWithId
 import io.tolgee.model.StandardAuditModel
 import io.tolgee.model.branching.snapshot.KeySnapshot
+import io.tolgee.model.key.Key
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
+import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
 import jakarta.validation.constraints.NotNull
+import org.hibernate.annotations.ColumnDefault
 import java.util.Date
 
 /**
@@ -45,6 +48,14 @@ class BranchMerge :
   @Column(nullable = true)
   var mergedAt: Date? = null
 
+  /** Grows with every change of the filters, exclusions and resolutions, so a client can apply what it shows. */
+  @Column(nullable = false)
+  @ColumnDefault("0")
+  var previewVersion: Long = 0
+
+  @Embedded
+  var filters: BranchMergeFilters = BranchMergeFilters()
+
   @OneToMany(
     targetEntity = BranchMergeChange::class,
     orphanRemoval = true,
@@ -56,14 +67,20 @@ class BranchMerge :
   val isRevisionValid: Boolean
     get() = sourceRevision == sourceBranch.revision && targetRevision == targetBranch.revision
 
+  val offeredChanges: List<BranchMergeChange>
+    get() = changes.filter { !it.hiddenByFilters }
+
+  val includedChanges: List<BranchMergeChange>
+    get() = offeredChanges.filter { !it.excluded && !it.isDeclined }
+
   val isResolved: Boolean
-    get() = changes.none { !it.isResolved }
+    get() = includedChanges.all { it.isResolved }
 
   val isReadyToMerge: Boolean
     get() = isRevisionValid && isResolved
 
   val isUpdate: Boolean
-    get() = targetBranch.originBranch?.id == sourceBranch.id
+    get() = isUpdate(sourceBranch, targetBranch)
 
   val childBranch: Branch
     get() {
@@ -71,11 +88,21 @@ class BranchMerge :
       return sourceBranch
     }
 
-  val originBranch: Branch
-    get() {
-      if (isUpdate) return sourceBranch
-      return targetBranch
-    }
+  fun originKeyIdOf(
+    sourceKey: Key,
+    targetKey: Key,
+  ): Long {
+    if (isUpdate) return sourceKey.id
+    return targetKey.id
+  }
+
+  fun childKeyIdOf(
+    sourceKey: Key,
+    targetKey: Key,
+  ): Long {
+    if (isUpdate) return targetKey.id
+    return sourceKey.id
+  }
 
   fun sourceKeyIdOf(snapshot: KeySnapshot): Long {
     if (isUpdate) return snapshot.originalKeyId
@@ -90,8 +117,19 @@ class BranchMerge :
   val isMerged: Boolean
     get() = mergedAt != null
 
+  fun markPreviewChanged() {
+    previewVersion++
+  }
+
   fun markMerged(at: Date) {
     changes.clear()
     mergedAt = at
+  }
+
+  companion object {
+    fun isUpdate(
+      sourceBranch: Branch,
+      targetBranch: Branch,
+    ): Boolean = targetBranch.originBranch?.id == sourceBranch.id
   }
 }

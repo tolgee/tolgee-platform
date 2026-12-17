@@ -10,6 +10,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.translation.Label
 import io.tolgee.model.translation.Translation
 import io.tolgee.repository.TranslationRepository
+import io.tolgee.repository.branching.TranslationSnapshotRepository
 import io.tolgee.service.label.LabelService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
@@ -32,6 +33,7 @@ class LabelServiceImpl(
   private val activityHolder: ActivityHolder,
   @Lazy
   private val securityService: SecurityService,
+  private val translationSnapshotRepository: TranslationSnapshotRepository,
 ) : LabelService {
   override fun getProjectLabels(
     projectId: Long,
@@ -104,10 +106,14 @@ class LabelServiceImpl(
         throw BadRequestException(Message.LABEL_ALREADY_EXISTS, listOf(request.name))
       }
     }
+    val oldName = label.name
     updateFromRequest(label, request)
     activityHolder.businessEventData["name"] = label.name
 
     labelRepository.save(label)
+    if (label.name != oldName) {
+      translationSnapshotRepository.renameLabel(projectId, oldName, label.name)
+    }
     return label
   }
 
@@ -128,6 +134,7 @@ class LabelServiceImpl(
     val label = getByProjectIdAndId(projectId, labelId)
     label.clearTranslations()
     labelRepository.delete(label)
+    translationSnapshotRepository.removeLabel(projectId, label.name)
   }
 
   @Transactional

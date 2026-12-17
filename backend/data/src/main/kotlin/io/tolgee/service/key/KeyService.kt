@@ -338,7 +338,7 @@ class KeyService(
         .filterNotNull()
         .distinctBy { it.id }
 
-    namespaceService.deleteIfUnused(modifiedNamespaces)
+    namespaceService.deleteUnusedNamespaces(modifiedNamespaces)
     keyRepository.saveAll(keys)
   }
 

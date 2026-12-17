@@ -15,6 +15,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import org.hibernate.annotations.Type
@@ -22,6 +23,9 @@ import org.hibernate.annotations.Type
 @Entity
 @Table(
   name = "branch_key_snapshot",
+  uniqueConstraints = [
+    UniqueConstraint(columnNames = ["branch_id", "branch_key_id"], name = "branch_key_snapshot_branch_key_unique"),
+  ],
   indexes = [
     Index(columnList = "branch_id"),
     Index(columnList = "project_id"),
