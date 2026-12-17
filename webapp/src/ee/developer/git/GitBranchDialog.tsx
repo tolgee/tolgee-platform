@@ -6,7 +6,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  MenuItem,
   Typography,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
@@ -14,20 +13,19 @@ import { T, useTranslate } from '@tolgee/react';
 import { BranchSelect } from 'tg.component/branching/BranchSelect';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { LabelHint } from 'tg.component/common/LabelHint';
-import { Select } from 'tg.component/common/Select';
 import { StyledInputLabel } from 'tg.component/common/TextField';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 
-import { MONOSPACE } from 'tg.constants/monospace';
 import {
   confirmPushMethod,
   GitPushMethod,
   GitPushMethodField,
 } from 'tg.ee.module/developer/git/GitPushMethodField';
 import { GitBranchArrow } from 'tg.ee.module/developer/git/GitBranchArrow';
+import { GitBranchField } from 'tg.ee.module/developer/git/GitBranchField';
 import { GitTolgeeBranchChip } from 'tg.ee.module/developer/git/GitTolgeeBranchChip';
 
 type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
@@ -176,31 +174,14 @@ export const GitBranchDialog = ({ connection, branch, onClose }: Props) => {
           </Box>
           <GitBranchArrow />
           <Box flexGrow={1} minWidth={0} display="grid">
-            <Select
+            <GitBranchField
+              branches={[...options, ...free]}
               value={gitBranch}
-              onChange={(e) => {
+              onChange={(name) => {
                 picked.current = true;
-                setGitBranch(e.target.value as string);
+                setGitBranch(name);
               }}
-              minHeight={false}
-              displayEmpty
-              shrinkable
-              sx={{ '& .MuiSelect-select': { fontFamily: MONOSPACE } }}
-              data-cy="git-branch-dialog-git-branch"
-              data-cy-branch={gitBranch}
-            >
-              {[...options, ...free].map((name) => (
-                <MenuItem
-                  key={name}
-                  value={name}
-                  sx={{ fontFamily: MONOSPACE }}
-                  data-cy="git-branch-dialog-git-branch-item"
-                  data-cy-branch={name}
-                >
-                  {name}
-                </MenuItem>
-              ))}
-            </Select>
+            />
           </Box>
         </Box>
         {branchesLoadable.isError && (

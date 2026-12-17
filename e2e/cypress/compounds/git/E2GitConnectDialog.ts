@@ -47,7 +47,7 @@ export class E2GitConnectDialog {
 
   shouldAskForRepositoryFirst() {
     gcy('git-connect-repository-select').should('be.visible');
-    gcy('git-connect-branch-select').should('not.exist');
+    gcy('git-branch-select').should('not.exist');
     gcy('git-connect-save').should('be.disabled');
     return this;
   }
@@ -206,7 +206,7 @@ export class E2GitConnectDialog {
 
   shouldLockRepositoryAndBranch() {
     gcy('git-connect-repository-select').find('input').should('be.disabled');
-    gcy('git-connect-branch-select').find('input').should('be.disabled');
+    gcy('git-branch-select').find('input').should('be.disabled');
     return this;
   }
 
