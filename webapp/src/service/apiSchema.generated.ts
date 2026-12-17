@@ -3796,7 +3796,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "glossary_not_empty";
+        | "glossary_not_empty"
+        | "invalid_export_language_mappings";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8105,7 +8106,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "glossary_not_empty";
+        | "glossary_not_empty"
+        | "invalid_export_language_mappings";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

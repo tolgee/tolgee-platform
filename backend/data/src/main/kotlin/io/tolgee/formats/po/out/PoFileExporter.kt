@@ -45,7 +45,7 @@ class PoFileExporter(
   private fun convertMessage(translation: ExportTranslationView): ToPoConversionResult {
     return IcuToPoMessageConvertor(
       message = translation.text ?: "",
-      languageTag = translation.languageTag,
+      languageTag = translation.localeTag,
       placeholderConvertorFactory = messageFormat.paramConvertorFactory,
       forceIsPlural = translation.key.isPlural,
       projectIcuPlaceholdersSupport = projectIcuPlaceholdersSupport,
@@ -75,10 +75,10 @@ class PoFileExporter(
 
   private fun initPoFile(translation: ExportTranslationView): StringBuilder {
     val builder = StringBuilder()
-    val pluralData = getPluralData(translation.languageTag)
+    val pluralData = getPluralData(translation.localeTag)
     builder.appendLine("msgid \"\"")
     builder.appendLine("msgstr \"\"")
-    builder.appendLine("\"Language: ${translation.languageTag}\\n\"")
+    builder.appendLine("\"Language: ${escapePoHeaderValue(translation.languageTag)}\\n\"")
     builder.appendLine("\"MIME-Version: 1.0\\n\"")
     builder.appendLine("\"Content-Type: text/plain; charset=UTF-8\\n\"")
     builder.appendLine("\"Content-Transfer-Encoding: 8bit\\n\"")
@@ -86,6 +86,13 @@ class PoFileExporter(
     builder.appendLine("\"X-Generator: Tolgee\\n\"")
     return builder
   }
+
+  private fun escapePoHeaderValue(value: String): String =
+    value
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+      .replace("\r", "")
+      .replace("\n", "\\n")
 
   private fun StringBuilder.writeMsgStr(converted: ToPoConversionResult) {
     if (converted.isPlural()) {

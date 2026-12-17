@@ -103,7 +103,7 @@ class V2ExportController(
           .toList()
           .map { language -> language.tag }
           .toSet()
-      val exported = exportService.export(projectHolder.project.id, params)
+      val exported = exportService.export(projectHolder.project.id, params, params.languageMappings)
       checkExportNotEmpty(exported)
       val preparedResponse = getExportResponse(params, exported)
       headersBuilder.headers(preparedResponse.headers)

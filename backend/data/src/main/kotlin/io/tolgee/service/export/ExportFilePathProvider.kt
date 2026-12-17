@@ -84,7 +84,7 @@ class ExportFilePathProvider(
   }
 
   private fun convertBCP47ToAndroidResourceFormat(languageTag: String): String {
-    val uLocale = ULocale.forLanguageTag(languageTag)
+    val uLocale = ULocale.forLanguageTag(languageTag.replace('_', '-'))
     val language = uLocale.language
     val country = uLocale.country // assuming you have a region in your bcp47Tag
 

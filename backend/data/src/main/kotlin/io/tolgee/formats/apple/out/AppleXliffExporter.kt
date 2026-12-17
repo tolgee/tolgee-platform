@@ -39,6 +39,11 @@ class AppleXliffExporter(
   private lateinit var allLanguages: Set<String>
 
   /**
+   * Exported language tag -> project language tag, for plural rules
+   */
+  private lateinit var localeTags: Map<String, String>
+
+  /**
    * Path -> Xliff Model
    */
   val models = mutableMapOf<String, XliffModel>()
@@ -56,6 +61,7 @@ class AppleXliffExporter(
 
   private fun prepare() {
     allLanguages = translations.map { it.languageTag }.toSet()
+    localeTags = translations.associate { it.languageTag to it.localeTag }
     addTargetTranslations()
     addSourceTranslations()
     addAllFromStringsdictToStrings()
@@ -168,7 +174,7 @@ class AppleXliffExporter(
         }
     }
 
-    val pluralFormVariants = populateForms(targetLanguageTag, converted)
+    val pluralFormVariants = populateForms(localeTags[targetLanguageTag] ?: targetLanguageTag, converted)
 
     pluralFormVariants.keys.forEach { keyword ->
       resultFile

@@ -139,7 +139,7 @@ class XmlResourcesExporter(
   ) {
     // Assuming your translation view contain a map of plural forms as value
     val pluralMap =
-      populateForms(translation.languageTag, pluralForms)
+      populateForms(translation.localeTag, pluralForms)
         .map {
           it.key to XmlResourcesStringValue(it.value, translation.isWrappedWithCdata())
         }.toMap()

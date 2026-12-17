@@ -30,12 +30,25 @@ class ExportService(
   fun export(
     projectId: Long,
     exportParams: IExportParams,
+    languageMappings: Map<String, String>? = null,
   ): Map<String, InputStream> {
     traceLogExportInfo(exportParams, projectId)
     validateBranch(projectId, exportParams)
     return traceLogMeasureTime("Export project $projectId data") {
+      val languageTagMapper = ExportLanguageTagMapper(languageMappings)
       val data = getDataForExport(projectId, exportParams)
       val baseLanguage = getProjectBaseLanguage(projectId)
+      val exportedTags = data.map { it.languageTag } + exportParams.languages.orEmpty()
+      languageTagMapper.validate(exportedTags)
+      val mappedData = languageTagMapper.map(data)
+      val mappedExportParams = languageTagMapper.map(exportParams)
+      if (!languageTagMapper.isEmpty) {
+        val filePathProvider = fileExporterFactory.getFilePathProvider(mappedExportParams, mappedData)
+        val exportedFiles = data.map { it.key.namespace to it.languageTag }
+        languageTagMapper.validateFilePaths(exportedFiles) { namespace, tag ->
+          filePathProvider.getFilePath(namespace = namespace, languageTag = tag)
+        }
+      }
       val project = projectService.get(projectId)
       val baseTranslationsProvider =
         getBaseTranslationsProvider(
@@ -46,10 +59,10 @@ class ExportService(
 
       fileExporterFactory
         .create(
-          data = data,
-          exportParams = exportParams,
-          baseTranslationsProvider = baseTranslationsProvider,
-          baseLanguage,
+          data = mappedData,
+          exportParams = mappedExportParams,
+          baseTranslationsProvider = { languageTagMapper.map(baseTranslationsProvider()) },
+          languageTagMapper.map(baseLanguage),
           projectIcuPlaceholdersSupport = project.icuPlaceholders,
         ).produceFiles()
         .also {
