@@ -12,6 +12,7 @@ import { useBranchesService } from 'tg.views/projects/translations/context/servi
 
 import { GitAdvancedSettings } from 'tg.ee.module/developer/git/GitAdvancedSettings';
 import { GitBranchArrow } from 'tg.ee.module/developer/git/GitBranchArrow';
+import { GitBranchField } from 'tg.ee.module/developer/git/GitBranchField';
 import { GitRepositoryTarget } from 'tg.ee.module/developer/git/gitConnect';
 import { GitConnectValues } from 'tg.ee.module/developer/git/gitConnectValues';
 import { GitPushMethodField } from 'tg.ee.module/developer/git/GitPushMethodField';
@@ -76,21 +77,14 @@ export const GitChosenRepositoryFields = ({
     </LabelHint>
   );
 
-  const branchSelect = (label: ReactNode) => (
-    <Select
-      name="gitBranch"
+  const branchField = (label?: ReactNode) => (
+    <GitBranchField
       label={label}
-      shrinkable
+      branches={branchOptions}
+      value={values.gitBranch}
+      onChange={(branch) => setFieldValue('gitBranch', branch)}
       disabled={Boolean(connection)}
-      minHeight={false}
-      data-cy="git-connect-branch-select"
-    >
-      {branchOptions.map((branch) => (
-        <MenuItem key={branch} value={branch} data-cy="git-connect-branch-item">
-          {branch}
-        </MenuItem>
-      ))}
-    </Select>
+    />
   );
 
   return (
@@ -103,12 +97,12 @@ export const GitChosenRepositoryFields = ({
               <GitTolgeeBranchChip name={defaultTolgeeBranch} size="default" />
               <GitBranchArrow />
               <Box flexGrow={1} minWidth={0} display="grid">
-                {branchSelect(undefined)}
+                {branchField()}
               </Box>
             </Box>
           </>
         ) : (
-          branchSelect(branchLabel)
+          branchField(branchLabel)
         )}
         {branchesFailed && (
           <StyledHelp sx={{ mt: 0.5 }} data-cy="git-connect-branches-error">

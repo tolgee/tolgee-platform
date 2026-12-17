@@ -475,13 +475,13 @@ declare namespace DataCy {
         "git-auto-merge-note": true;
         "git-branch-dialog": true;
         "git-branch-dialog-cancel": true;
-        "git-branch-dialog-git-branch": true;
-        "git-branch-dialog-git-branch-item": true;
         "git-branch-dialog-submit": true;
         "git-branch-menu-button": true;
         "git-branch-menu-configure": true;
         "git-branch-menu-disconnect": true;
         "git-branch-row": true;
+        "git-branch-select": true;
+        "git-branch-select-item": true;
         "git-branch-status": true;
         "git-change-token-button": true;
         "git-commit-link": true;
@@ -489,8 +489,6 @@ declare namespace DataCy {
         "git-connect-advanced-toggle": true;
         "git-connect-another-button": true;
         "git-connect-back": true;
-        "git-connect-branch-item": true;
-        "git-connect-branch-select": true;
         "git-connect-branches-error": true;
         "git-connect-button": true;
         "git-connect-cancel": true;
