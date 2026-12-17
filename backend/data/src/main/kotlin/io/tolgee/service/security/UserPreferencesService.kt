@@ -42,16 +42,17 @@ class UserPreferencesService(
     onlyIfEmpty: Boolean,
     userAccount: UserAccount,
   ) {
-    try {
-      ZoneId.of(timeZone)
-    } catch (e: DateTimeException) {
-      throw BadRequestException(Message.INVALID_TIME_ZONE)
-    }
+    val zone =
+      try {
+        ZoneId.of(timeZone)
+      } catch (e: DateTimeException) {
+        throw BadRequestException(Message.INVALID_TIME_ZONE)
+      }
     val preferences = findOrCreate(userAccount.id)
     if (onlyIfEmpty && preferences.timeZone != null) return
     preferences.timeZone = timeZone
     userPreferencesRepository.save(preferences)
-    summaryScheduleService.recalculate(userAccount.id, userAccount.summaryFrequency, ZoneId.of(timeZone))
+    summaryScheduleService.recalculate(userAccount.id, userAccount.summaryFrequency, zone)
   }
 
   fun setPreferredOrganization(

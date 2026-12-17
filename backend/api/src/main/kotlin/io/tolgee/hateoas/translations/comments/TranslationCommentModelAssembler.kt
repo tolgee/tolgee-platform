@@ -42,9 +42,8 @@ class TranslationCommentModelAssembler(
       updatedAt = entity.updatedAt ?: Date(),
       mentionedUsers =
         CommentMentions
-          .userIds(
-            entity.text,
-          ).mapNotNull { users[it] }
+          .userIds(entity.text)
+          .mapNotNull { users[it] }
           .map { simpleUserAccountModelAssembler.toModel(it) },
     )
   }

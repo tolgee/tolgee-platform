@@ -47,8 +47,7 @@ class SettingsSnapshot(
 
     val WORK_GROUPS = NotificationType.WORK_TYPES.map { it.group }.toSet()
 
-    /** Their email goes only into the summary, so it is off until the person picks a summary frequency. */
-    val SUMMARY_GROUPS = WORK_GROUPS + NotificationTypeGroup.COMMENTS
+    val SUMMARY_GROUPS = WORK_GROUPS
 
     /**
      * A project can turn these on although they are off globally. The summary frequency is their global

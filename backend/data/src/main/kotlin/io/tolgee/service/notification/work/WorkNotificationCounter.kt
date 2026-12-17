@@ -31,14 +31,17 @@ class WorkNotificationCounter(
     val memory = loadMemory(run.projectId, items)
     val counted = linkedMapOf<List<Any>, MemoryRow>()
     items.forEach { item ->
-      val row = countSafely(run, item, memory[item.type.name to item.itemId].orEmpty(), now) ?: return@forEach
-      counted[row.key] = row
-      memory.merge(row.type to row.itemId, listOf(row)) { old, new -> old.filter { it.key != row.key } + new }
+      val memoryRow =
+        countIntoRunSafely(run, item, memory[item.type.name to item.itemId].orEmpty(), now) ?: return@forEach
+      counted[memoryRow.key] = memoryRow
+      memory.merge(memoryRow.type to memoryRow.itemId, listOf(memoryRow)) { old, new ->
+        old.filter { it.key != memoryRow.key } + new
+      }
     }
     upsertMemory(run.projectId, counted.values.toList(), now)
   }
 
-  private fun countSafely(
+  private fun countIntoRunSafely(
     run: WorkRun,
     item: ClassifiedItem,
     previous: List<MemoryRow>,

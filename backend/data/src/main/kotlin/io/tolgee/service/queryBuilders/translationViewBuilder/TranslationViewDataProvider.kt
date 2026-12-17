@@ -109,7 +109,7 @@ class TranslationViewDataProvider(
     // The main query returns only key-level data. Translations are fetched separately below.
     val views = query.resultList.map { KeyWithTranslationsView.of(it, trashed = params.trashed) }
 
-    deleteFailedKeysInJobTempTable()
+    dropJobTempTables()
 
     val keyIds = views.map { it.keyId }
     populateTranslationsWithCounts(keyIds, languages, views, qaEnabled, qaDisabledLanguageIds)
@@ -398,7 +398,7 @@ class TranslationViewDataProvider(
       .executeUpdate()
   }
 
-  private fun deleteFailedKeysInJobTempTable() {
+  private fun dropJobTempTables() {
     em
       .createNativeQuery("DROP TABLE IF EXISTS temp_unsuccessful_job_keys, temp_notification_keys")
       .executeUpdate()
@@ -431,7 +431,7 @@ class TranslationViewDataProvider(
         tasksEnabled = tasksEnabled,
       )
     val result = em.createQuery(translationsViewQueryBuilder.keyIdsQuery).resultList
-    deleteFailedKeysInJobTempTable()
+    dropJobTempTables()
     return result
   }
 
