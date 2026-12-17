@@ -12,6 +12,8 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
+import io.tolgee.hateoas.notification.NotificationEnhancer
+import io.tolgee.hateoas.notification.NotificationModelAssembler
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
@@ -26,6 +28,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.domain.PageImpl
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActions
 import tools.jackson.databind.ObjectMapper
@@ -43,7 +46,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   lateinit var workNotificationWriter: WorkNotificationWriter
 
   @Autowired
-  lateinit var notificationSettingsService: NotificationSettingsService
+  lateinit var enhancers: List<NotificationEnhancer>
 
   private var savedRoot: TestDataBuilder? = null
 
@@ -83,6 +86,57 @@ class NotificationControllerTest : AuthorizedControllerTest() {
         )
       }
     }
+  }
+
+  @Test
+  fun `a comment notification hides emails from a recipient who cannot view members`() {
+    val testData = CommentMentionsTestData()
+    save(testData.root)
+    val tom = testData.tom.self
+    executeInNewTransaction {
+      val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+      translationCommentService.create(
+        TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
+        translation,
+        testData.user,
+      )
+    }
+    loginAsUser(tom.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0]") {
+        node("originatingUser.name").isEqualTo("Anna Owner")
+        node("originatingUser.username").isEqualTo("")
+        node("linkedComment.mentionedUsers[0].name").isEqualTo("Tom Novak")
+        node("linkedComment.mentionedUsers[0].username").isEqualTo("")
+      }
+    }
+  }
+
+  @Test
+  fun `the websocket push, built in the author's request, hides emails from the recipient`() {
+    val testData = CommentMentionsTestData()
+    save(testData.root)
+    val tom = testData.tom.self
+    executeInNewTransaction {
+      val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+      translationCommentService.create(
+        TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
+        translation,
+        testData.user,
+      )
+    }
+    setSecurityContext(testData.user)
+
+    val model =
+      executeInNewTransaction {
+        val notification = notificationRepository.findAll().single { it.user.id == tom.id }
+        NotificationModelAssembler(enhancers, PageImpl(listOf(notification))).toModel(notification)
+      }
+
+    assertThat(model.originatingUser!!.username).isEmpty()
+    val mentioned = model.linkedComment!!.mentionedUsers.single()
+    assertThat(mentioned.username).isEmpty()
   }
 
   @Test

@@ -1,7 +1,6 @@
 package io.tolgee.hateoas.notification
 
 import io.tolgee.dtos.ComputedPermissionDto
-import io.tolgee.hateoas.userAccount.SimpleUserAccountModelAssembler
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.translation.TranslationComment
@@ -16,7 +15,7 @@ import org.springframework.stereotype.Component
 class CommentNotificationEnhancer(
   private val translationCommentService: TranslationCommentService,
   private val userAccountService: UserAccountService,
-  private val simpleUserAccountModelAssembler: SimpleUserAccountModelAssembler,
+  private val notificationUserModelAssembler: NotificationUserModelAssembler,
   private val permissionService: PermissionService,
 ) : NotificationEnhancer {
   override fun enhanceNotifications(notifications: Map<Notification, NotificationModel>) {
@@ -28,8 +27,10 @@ class CommentNotificationEnhancer(
 
     notifications.forEach { (source, target) ->
       val comment = source.linkedComment?.id?.let { comments[it] } ?: return@forEach
-      if (!canView(source.user.id, comment, permissions)) return@forEach
+      val computed = permissionsOf(source.user.id, comment, permissions)
       val translation = comment.translation
+      if (!computed.canViewTranslations(translation.language.id)) return@forEach
+      val seesMembers = Scope.MEMBERS_VIEW in computed.expandedScopes
       target.linkedComment =
         LinkedCommentModel(
           id = comment.id,
@@ -42,23 +43,20 @@ class CommentNotificationEnhancer(
             CommentMentions
               .userIds(comment.text)
               .mapNotNull { users[it] }
-              .map { simpleUserAccountModelAssembler.toModel(it) },
+              .map { notificationUserModelAssembler.toModel(it, seesMembers) },
         )
       target.link = CommentNotificationLink.of(comment)
     }
   }
 
-  private fun canView(
+  private fun permissionsOf(
     userId: Long,
     comment: TranslationComment,
     permissions: MutableMap<Pair<Long, Long>, ComputedPermissionDto>,
-  ): Boolean {
+  ): ComputedPermissionDto {
     val projectId = comment.translation.key.project.id
-    val computed =
-      permissions.getOrPut(projectId to userId) {
-        permissionService.getProjectPermissionData(projectId, userId).computedPermissions
-      }
-    if (Scope.TRANSLATIONS_VIEW !in computed.expandedScopes) return false
-    return runCatching { computed.checkViewPermitted(comment.translation.language.id) }.isSuccess
+    return permissions.getOrPut(projectId to userId) {
+      permissionService.getProjectPermissionData(projectId, userId).computedPermissions
+    }
   }
 }
