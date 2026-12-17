@@ -254,8 +254,14 @@ class Translation(
     source: Translation,
     snapshot: TranslationSnapshot,
   ): Boolean {
-    return isConflictingThreeWay(source.text.orEmpty(), this.text.orEmpty(), snapshot.value) ||
-      isConflictingThreeWay(source.state, this.state, snapshot.state)
+    if (isConflictingThreeWay(source.text.orEmpty(), this.text.orEmpty(), snapshot.value)) {
+      return true
+    }
+    val sameText = source.text.orEmpty() == this.text.orEmpty()
+    if (!sameText && !isOneDisabled(source)) return false
+    // Both sides typed the same new text, so the baseline state was given to another text.
+    if (sameText && snapshot.value != this.text.orEmpty()) return source.state != this.state
+    return isConflictingThreeWay(source.state, this.state, snapshot.state)
   }
 
   override fun merge(
@@ -263,11 +269,15 @@ class Translation(
     snapshot: TranslationSnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ) {
-    this.text = chooseThreeWay(source.text, this.text, snapshot?.value, resolution)
-    this.state = chooseThreeWay(source.state, this.state, snapshot?.state, resolution) ?: this.state
-    this.outdated = chooseThreeWay(source.outdated, this.outdated, null, resolution) ?: false
-    this.auto = chooseThreeWay(source.auto, this.auto, null, resolution) ?: false
-    this.mtProvider = chooseThreeWay(source.mtProvider, this.mtProvider, null, resolution)
+    val (text, state) = mergeTextAndState(source, snapshot, resolution)
+    val textOrStateMoved = text != this.text || state != this.state
+    this.text = text
+    this.state = state
+    if (textOrStateMoved && text.orEmpty() == source.text.orEmpty()) {
+      this.outdated = source.outdated
+      this.auto = source.auto
+      this.mtProvider = source.mtProvider
+    }
 
     val snapshotLabels = snapshot?.labels?.toSet() ?: emptySet()
     val sourceByName = source.labels.associateBy { it.name }
@@ -280,4 +290,31 @@ class Translation(
     this.labels.clear()
     this.labels.addAll(finalLabels)
   }
+
+  private fun mergeTextAndState(
+    source: Translation,
+    snapshot: TranslationSnapshot?,
+    resolution: BranchKeyMergeResolutionType,
+  ): Pair<String?, TranslationState> {
+    val sourceSide = source.text.orEmpty() to source.state
+    val targetSide = this.text.orEmpty() to this.state
+    val base = snapshot?.value.orEmpty() to (snapshot?.state ?: TranslationState.UNTRANSLATED)
+    if (isOneDisabled(source)) {
+      val (text, state) = chooseThreeWay(sourceSide, targetSide, base, resolution) ?: targetSide
+      return text.ifEmpty { null } to state
+    }
+    if (sourceSide.first == targetSide.first) {
+      val baseState = snapshot?.state?.takeIf { snapshot.value == sourceSide.first }
+      return this.text to (chooseThreeWay(source.state, this.state, baseState, resolution) ?: this.state)
+    }
+    // A review is valid only for the text it was done on, so the state always comes from the side of the text.
+    val text = chooseThreeWay(sourceSide.first, targetSide.first, base.first, resolution)
+    if (text == sourceSide.first) {
+      return source.text to source.state
+    }
+    return this.text to this.state
+  }
+
+  private fun isOneDisabled(other: Translation) =
+    this.state == TranslationState.DISABLED || other.state == TranslationState.DISABLED
 }
