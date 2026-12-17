@@ -84,7 +84,7 @@ class WorkNotificationCounter(
   ) = MemoryRow(
     type = item.type.name,
     itemId = item.itemId,
-    languageId = rowLanguageId(item),
+    languageId = item.languageId,
     audience = item.audience,
     lastAddedAt = now,
     skippedUserId = skippedAuthor(item) { hasBellItem(run, it, item, previous) },
@@ -122,7 +122,6 @@ class WorkNotificationCounter(
     return hasItem(
       run,
       userId,
-      item,
       previous.filter { it.skippedUserId != userId },
       run.bellStartedAt(userId, item.type),
     )
@@ -138,7 +137,6 @@ class WorkNotificationCounter(
     return hasItem(
       run,
       userId,
-      item,
       previous.filter { it.skippedSummaryUserId != userId },
       run.summarySince(userId, item.type),
     )
@@ -147,27 +145,13 @@ class WorkNotificationCounter(
   private fun hasItem(
     run: WorkRun,
     userId: Long,
-    item: ClassifiedItem,
     rows: List<MemoryRow>,
     since: Date,
   ): Boolean {
     val recipient = run.recipients.getValue(userId)
     return rows.any { row ->
-      !row.lastAddedAt.before(since) && recipient.includes(row.audience, includedLanguageId(row, item))
+      !row.lastAddedAt.before(since) && recipient.includes(row.audience, row.languageId)
     }
-  }
-
-  private fun includedLanguageId(
-    row: MemoryRow,
-    item: ClassifiedItem,
-  ): Long {
-    if (row.languageId != LANGUAGE_OF_ITEM || item.type == NotificationType.NEW_KEYS) return row.languageId
-    return item.languageId
-  }
-
-  private fun rowLanguageId(item: ClassifiedItem): Long {
-    if (item.type == NotificationType.NEW_KEYS) return item.languageId
-    return LANGUAGE_OF_ITEM
   }
 
   private fun userTypeDates(

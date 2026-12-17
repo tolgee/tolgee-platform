@@ -125,6 +125,23 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  fun `AI-approved translation whose source changed is outdated work`() {
+    val approvedOutdated =
+      testData.addGermanCase(
+        "c.approved.outdated",
+        "A",
+        state = TranslationState.REVIEWED,
+        aiReviewStatus = AiReviewStatus.APPROVED,
+        outdated = true,
+      )
+    save()
+
+    val result = classify(flags(), approvedOutdated).single()
+    result.reason.assert.isEqualTo(WorkReason.OUTDATED)
+    result.audience.assert.isEqualTo(NotificationAudience.EDIT)
+  }
+
+  @Test
   fun `empty translation without clear is not work`() {
     val empty = testData.addGermanCase("c.empty", "", outdated = true)
     val missingText = testData.addGermanCase("c.null", null, outdated = true)
@@ -224,7 +241,6 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
           flags(),
         ).single()
 
-    result.pendingIds.assert.hasSize(2)
     result.authorIds.assert.containsExactly(testData.tom.self.id)
     result.hasSystemActor.assert.isTrue()
   }

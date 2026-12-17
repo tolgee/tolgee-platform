@@ -161,7 +161,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 23. Audience: memory rows per group of people
 
-- **Decision:** A memory row is `(project, type, item, language, audience)`. The audience is `EDIT`, `REVIEW`, `ACCEPT` or `WORK` (edit or review, for plain comments). The language is set only for a key that became new because one translation was cleared; otherwise it is 0. A person has the item when any row whose audience includes them is new enough and does not name them as skipped.
+- **Decision:** A memory row is `(project, type, item, language, audience)`. The audience is `EDIT`, `REVIEW`, `ACCEPT` or `WORK` (edit or review, for plain comments). The language is the item's language. A created or restored key has 0 (no language); a key that became new because one translation was cleared has that translation's language. A person has the item when any row whose audience includes them is new enough and does not name them as skipped.
 - **Why:** One item can go to different people at different times. One row per item would hide the item from the people who never got it.
 - **Example:** Tom saves X, and the reviewers get it as "not reviewed" (`REVIEW`). An hour later the base text changes, and X becomes outdated. Jana (edit, no review) gets +1 through the `EDIT` row. A reviewer with edit access already has X through the `REVIEW` row, so they don't get it twice. In the same way, French translators still get a key after its German translation was cleared.
 

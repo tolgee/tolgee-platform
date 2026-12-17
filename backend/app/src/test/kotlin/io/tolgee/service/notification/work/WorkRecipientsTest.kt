@@ -177,10 +177,8 @@ class WorkRecipientsTest : AbstractSpringTest() {
     audience: NotificationAudience,
     reason: WorkReason?,
   ) = ClassifiedItem(
-    pendingIds = listOf(1),
     type = type,
     itemId = 1,
-    keyId = testData.cartTotal.self.id,
     languageId = languageId,
     audience = audience,
     reason = reason,

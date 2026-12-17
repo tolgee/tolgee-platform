@@ -65,7 +65,6 @@ class WorkItemClassifier(
         Work(
           type = NotificationType.NEW_KEYS,
           itemId = item.keyId,
-          keyId = item.keyId,
           languageId = KEY_LEVEL_LANGUAGE_ID,
           audience = NotificationAudience.EDIT,
           reason = null,
@@ -84,17 +83,13 @@ class WorkItemClassifier(
     val languageId = state.languageId ?: return null
     if (!state.languageExists) return null
     if (state.text.isNullOrEmpty()) return clearedAsNewKey(item, languageId)
-    if (state.aiReviewStatus == AiReviewStatus.APPROVED && state.translationState == TranslationState.REVIEWED) {
-      return null
-    }
     val reason = reason(state, languageId, flags) ?: return null
     return Work(
-      NotificationType.TRANSLATIONS_TO_CHECK,
-      item.itemId,
-      item.keyId,
-      languageId,
-      audienceOf(reason),
-      reason,
+      type = NotificationType.TRANSLATIONS_TO_CHECK,
+      itemId = item.itemId,
+      languageId = languageId,
+      audience = audienceOf(reason),
+      reason = reason,
     )
   }
 
@@ -103,7 +98,13 @@ class WorkItemClassifier(
     languageId: Long,
   ): Work? {
     if (!item.cleared) return null
-    return Work(NotificationType.NEW_KEYS, item.keyId, item.keyId, languageId, NotificationAudience.EDIT, null)
+    return Work(
+      type = NotificationType.NEW_KEYS,
+      itemId = item.keyId,
+      languageId = languageId,
+      audience = NotificationAudience.EDIT,
+      reason = null,
+    )
   }
 
   private fun reason(
@@ -112,6 +113,9 @@ class WorkItemClassifier(
     flags: ProjectFlags,
   ): WorkReason? {
     if (state.outdated) return WorkReason.OUTDATED
+    if (state.aiReviewStatus == AiReviewStatus.APPROVED && state.translationState == TranslationState.REVIEWED) {
+      return null
+    }
     if (state.openQaIssue && flags.isQaOn(languageId)) return WorkReason.QA_ISSUE
     if (state.aiReviewStatus in LOW_SCORE_STATUSES) return WorkReason.LOW_SCORE
     if (state.translationState == TranslationState.TRANSLATED && languageId != flags.baseLanguageId) {
@@ -132,7 +136,13 @@ class WorkItemClassifier(
   ): Work? {
     val languageId = state.languageId ?: return null
     if (!state.languageExists || state.suggestionState != TranslationSuggestionState.ACTIVE) return null
-    return Work(NotificationType.SUGGESTIONS, item.itemId, item.keyId, languageId, NotificationAudience.ACCEPT, null)
+    return Work(
+      type = NotificationType.SUGGESTIONS,
+      itemId = item.itemId,
+      languageId = languageId,
+      audience = NotificationAudience.ACCEPT,
+      reason = null,
+    )
   }
 
   /** Comments count in every branch, so the key may live in any branch that is not deleted. */
@@ -144,13 +154,12 @@ class WorkItemClassifier(
     val languageId = state.languageId ?: return null
     if (!state.commentExists || !state.languageExists) return null
     return Work(
-      NotificationType.COMMENT_ADDED,
-      item.itemId,
-      item.keyId,
-      languageId,
-      NotificationAudience.WORK,
-      null,
-      threads[item.itemId].orEmpty(),
+      type = NotificationType.COMMENT_ADDED,
+      itemId = item.itemId,
+      languageId = languageId,
+      audience = NotificationAudience.WORK,
+      reason = null,
+      threadUserIds = threads[item.itemId].orEmpty(),
     )
   }
 
@@ -261,7 +270,6 @@ class WorkItemClassifier(
   private data class Work(
     val type: NotificationType,
     val itemId: Long,
-    val keyId: Long,
     val languageId: Long,
     val audience: NotificationAudience,
     val reason: WorkReason?,
@@ -269,10 +277,8 @@ class WorkItemClassifier(
   ) {
     fun toClassifiedItem(pending: List<DueItem>) =
       ClassifiedItem(
-        pendingIds = pending.map { it.id },
         type = type,
         itemId = itemId,
-        keyId = keyId,
         languageId = languageId,
         audience = audience,
         reason = reason,
@@ -288,10 +294,8 @@ class WorkItemClassifier(
 }
 
 data class ClassifiedItem(
-  val pendingIds: List<Long>,
   val type: NotificationType,
   val itemId: Long,
-  val keyId: Long,
   val languageId: Long,
   val audience: NotificationAudience,
   val reason: WorkReason?,
