@@ -1,3 +1,10 @@
+## [3.263.1](https://github.com/tolgee/tolgee-platform/compare/v3.263.0...v3.263.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* self-hosted key and user changes keep working while the licence server is down ([#4210](https://github.com/tolgee/tolgee-platform/issues/4210)) ([d3d4367](https://github.com/tolgee/tolgee-platform/commit/d3d4367c8e6ba0acca2f9c2aebb83bcadacf8365))
+
 # [3.263.0](https://github.com/tolgee/tolgee-platform/compare/v3.262.0...v3.263.0) (2026-12-17)
 
 
