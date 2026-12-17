@@ -22,6 +22,7 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.service.dataImport.ImportService
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -51,6 +52,7 @@ class V2ImportLanguagesController(
   private val pagedTranslationsResourcesAssembler: PagedResourcesAssembler<ImportTranslationView>,
   private val projectHolder: ProjectHolder,
   private val languageService: LanguageService,
+  private val securityService: SecurityService,
 ) : Logging {
   @GetMapping("/result/languages/{languageId}")
   @Operation(description = "Returns language prepared to import.", summary = "Get import language")
@@ -92,7 +94,8 @@ class V2ImportLanguagesController(
     @SortDefault("keyName")
     pageable: Pageable,
   ): PagedModel<ImportTranslationModel> {
-    getOwnImportLanguage(languageId)
+    val importLanguage = getOwnImportLanguage(languageId)
+    importLanguage.existingLanguage?.let { checkViewPermitted(it) }
     val translations =
       importService.getTranslationsView(
         languageId,
@@ -183,6 +186,7 @@ class V2ImportLanguagesController(
     @PathVariable("existingLanguageId") existingLanguageId: Long,
   ) {
     val existingLanguage = checkLanguageFromProject(existingLanguageId)
+    checkViewPermitted(existingLanguage)
     val importLanguage = getOwnImportLanguage(importLanguageId)
     this.importService.selectExistingLanguage(importLanguage, existingLanguage)
   }
@@ -224,6 +228,10 @@ class V2ImportLanguagesController(
       throw BadRequestException(io.tolgee.constants.Message.IMPORT_LANGUAGE_NOT_FROM_PROJECT)
     }
     return existingLanguage
+  }
+
+  private fun checkViewPermitted(language: Language) {
+    securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(language.id))
   }
 
   private fun getOwnImportLanguage(languageId: Long): ImportLanguage {
