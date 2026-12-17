@@ -122,17 +122,6 @@ class NotificationSettingsController(
     )
   }
 
-  /** The weekly release default is set once by a changeset and sends no event; see README decision 34. */
-  private fun reportChange(
-    eventName: String,
-    userId: Long,
-    data: Map<String, Any?>,
-  ) {
-    businessEventPublisher.publish(
-      OnBusinessEventToCaptureEvent(eventName = eventName, userAccountId = userId, data = data + ("setBy" to "USER")),
-    )
-  }
-
   @GetMapping("/projects")
   @Operation(
     summary = "Get project notification settings",
@@ -164,10 +153,7 @@ class NotificationSettingsController(
       ProjectNotificationRule(
         muted = request.muted,
         languageIds = request.languageIds,
-        overrides =
-          request.overrides?.entries?.associate { (group, channels) ->
-            group.name to channels.mapKeys { it.key.name }
-          },
+        overrides = request.overrides,
       ),
     )
   }
@@ -179,5 +165,15 @@ class NotificationSettingsController(
     @PathVariable projectId: Long,
   ) {
     notificationSettingsService.deleteProjectSetting(authenticationFacade.authenticatedUser.id, projectId)
+  }
+
+  private fun reportChange(
+    eventName: String,
+    userId: Long,
+    data: Map<String, Any?>,
+  ) {
+    businessEventPublisher.publish(
+      OnBusinessEventToCaptureEvent(eventName = eventName, userAccountId = userId, data = data + ("setBy" to "USER")),
+    )
   }
 }

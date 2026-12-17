@@ -10,7 +10,7 @@ export type ProjectSettings =
   components['schemas']['NotificationProjectSettingsModel'];
 export type Overrides = Record<string, Record<string, boolean>>;
 
-export const isGlobalProject = (project: ProjectSettings) =>
+export const followsGlobalSettings = (project: ProjectSettings) =>
   !project.muted &&
   !project.languageIds &&
   Object.keys(project.overrides ?? {}).length === 0;
@@ -25,6 +25,7 @@ export const selectedLanguages = (project: ProjectSettings) =>
 export const isSummaryEmail = (kind: NotificationKind, channel: Channel) =>
   channel === 'EMAIL' && kind.emailedInSummary;
 
+/** The same rule as SettingsSnapshot.isEnabled on the server. */
 export const effectiveValue = (
   kind: NotificationKind,
   channel: Channel,

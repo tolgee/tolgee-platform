@@ -48,7 +48,7 @@ class CommentNotifier(
     val recipientIds = mentioned + participants - comment.author.id
     if (recipientIds.isEmpty()) return
 
-    val settings = notificationSettingsService.loadForRun(project.id, recipientIds)
+    val settings = notificationSettingsService.loadSnapshot(project.id, recipientIds)
     val notifications =
       userAccountService
         .getAllByIdsIncludingDeleted(recipientIds)

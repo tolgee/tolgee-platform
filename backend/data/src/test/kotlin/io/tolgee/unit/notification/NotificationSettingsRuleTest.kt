@@ -65,7 +65,7 @@ class NotificationSettingsRuleTest {
         NEW_KEYS,
         EMAIL,
         false,
-        project = ProjectNotificationRule(muted = true, overrides = mapOf(NEW_KEYS.name to mapOf(EMAIL.name to true))),
+        project = ProjectNotificationRule(muted = true, overrides = mapOf(NEW_KEYS to mapOf(EMAIL to true))),
       ),
       Case(
         "global off beats a project override of an instant email",
@@ -113,5 +113,5 @@ class NotificationSettingsRuleTest {
     group: NotificationTypeGroup,
     channel: NotificationChannel,
     value: Boolean,
-  ) = ProjectNotificationRule(overrides = mapOf(group.name to mapOf(channel.name to value)))
+  ) = ProjectNotificationRule(overrides = mapOf(group to mapOf(channel to value)))
 }

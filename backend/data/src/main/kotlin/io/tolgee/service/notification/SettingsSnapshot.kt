@@ -1,14 +1,13 @@
 package io.tolgee.service.notification
 
 import io.tolgee.model.notifications.NotificationChannel
-import io.tolgee.model.notifications.NotificationOverrides
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
 
 data class ProjectNotificationRule(
   val muted: Boolean = false,
   val languageIds: List<Long>? = null,
-  val overrides: NotificationOverrides? = null,
+  val overrides: Map<NotificationTypeGroup, Map<NotificationChannel, Boolean>>? = null,
 )
 
 class SettingsSnapshot(
@@ -25,9 +24,7 @@ class SettingsSnapshot(
     if (group == NotificationTypeGroup.ACCOUNT_SECURITY) return true
     val rule = projectRuleByUser[userId] ?: return global
     if (rule.muted) return false
-    return rule.overrides
-      ?.get(group.name)
-      ?.get(channel.name) ?: global
+    return rule.overrides?.get(group)?.get(channel) ?: global
   }
 
   fun notificationLanguageIds(

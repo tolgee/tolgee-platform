@@ -13,7 +13,7 @@ import { LanguageFlags } from 'tg.component/languages/LanguageFlags';
 import { ProjectSettingsDialog } from 'tg.views/userSettings/notifications/ProjectSettingsDialog';
 import {
   effectiveValue,
-  isGlobalProject,
+  followsGlobalSettings,
   ProjectSettings,
   selectedLanguages,
 } from 'tg.views/userSettings/notifications/projectSettingsRules';
@@ -67,7 +67,7 @@ export const NotificationProjectRow = ({ project }: Props) => {
     if (project.muted) {
       return t('settings_notifications_project_muted', 'Muted');
     }
-    if (isGlobalProject(project)) {
+    if (followsGlobalSettings(project)) {
       return t(
         'settings_notifications_project_inherited',
         'Inherited global settings'

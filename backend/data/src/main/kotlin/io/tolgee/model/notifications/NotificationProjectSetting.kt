@@ -13,9 +13,6 @@ import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Type
 import java.io.Serializable
 
-/** Group name → channel name → on. */
-typealias NotificationOverrides = Map<String, Map<String, Boolean>>
-
 @Entity
 @IdClass(NotificationProjectSettingId::class)
 class NotificationProjectSetting(
@@ -33,9 +30,13 @@ class NotificationProjectSetting(
   @Column(columnDefinition = "jsonb")
   var languageIds: List<Long>? = null
 
+  /**
+   * Group name → channel name → on. Not enum keys: Jackson reads an enum-keyed map as `EnumMap`, and
+   * JsonBinaryType then fails to copy it ("Cannot construct EnumMap; generic (key) type not available").
+   */
   @Type(JsonBinaryType::class)
   @Column(columnDefinition = "jsonb")
-  var overrides: NotificationOverrides? = null
+  var overrides: Map<String, Map<String, Boolean>>? = null
 }
 
 data class NotificationProjectSettingId(

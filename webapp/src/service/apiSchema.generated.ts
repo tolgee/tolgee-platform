@@ -5304,13 +5304,14 @@ export interface components {
       /** @description Chosen languages; null means all available languages */
       languageIds?: number[];
       muted: boolean;
-      /** @description Only the switches that differ from the global settings */
+      /** @description Switches set for this project; a switch that is not here follows the global settings */
       overrides?: { [key: string]: { [key: string]: boolean } };
       /** Format: int64 */
       projectId: number;
       projectName: string;
     };
     NotificationProjectSettingsRequest: {
+      /** @description Chosen languages; null means all available languages */
       languageIds?: number[];
       muted: boolean;
       overrides?: { [key: string]: { [key: string]: boolean } };

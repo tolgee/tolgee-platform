@@ -67,9 +67,9 @@ class NotificationSettingsService(
     projectId: Long?,
     group: NotificationTypeGroup,
     channel: NotificationChannel,
-  ): Boolean = loadForRun(projectId, listOf(userId)).isEnabled(userId, group, channel)
+  ): Boolean = loadSnapshot(projectId, listOf(userId)).isEnabled(userId, group, channel)
 
-  fun loadForRun(
+  fun loadSnapshot(
     projectId: Long?,
     userIds: Collection<Long>,
   ): SettingsSnapshot {
@@ -82,35 +82,8 @@ class NotificationSettingsService(
     return SettingsSnapshot(loadGlobalValues(userIds), projectRules)
   }
 
-  private fun loadGlobalValues(userIds: Collection<Long>) =
-    notificationSettingRepository
-      .findByUserIdIn(userIds)
-      .associate { Triple(it.user.id, it.group, it.channel) to it.enabled }
-
-  private fun NotificationProjectSetting.toRule() = ProjectNotificationRule(muted, languageIds, overrides)
-
-  private fun ProjectNotificationRule.withoutSummaryEmails() =
-    copy(
-      overrides =
-        overrides
-          ?.mapValues { (group, channels) ->
-            channels.filterKeys {
-              !SettingsSnapshot.isSummaryEmail(NotificationTypeGroup.valueOf(group), NotificationChannel.valueOf(it))
-            }
-          }?.filterValues { it.isNotEmpty() }
-          ?.ifEmpty { null },
-    )
-
-  private fun ProjectNotificationRule.turnsOnSummaryEmail() =
-    overrides.orEmpty().any { (group, channels) ->
-      channels.any { (channel, on) ->
-        on &&
-          SettingsSnapshot.isSummaryEmail(NotificationTypeGroup.valueOf(group), NotificationChannel.valueOf(channel))
-      }
-    }
-
-  fun getProjectSettings(userId: Long): Map<Long, NotificationProjectSetting> =
-    notificationProjectSettingRepository.findByUserId(userId).associateBy { it.project.id }
+  fun getProjectSettings(userId: Long): Map<Long, ProjectNotificationRule> =
+    notificationProjectSettingRepository.findByUserId(userId).associate { it.project.id to it.toRule() }
 
   @Transactional
   fun saveProjectSetting(
@@ -131,28 +104,16 @@ class NotificationSettingsService(
         .orElse(null) ?: NotificationProjectSetting(user, project)
     entity.muted = rule.muted
     entity.languageIds = rule.languageIds
-    entity.overrides = rule.overrides
+    entity.overrides =
+      rule.overrides?.entries?.associate { (group, channels) -> group.name to channels.mapKeys { it.key.name } }
     notificationProjectSettingRepository.save(entity)
   }
-
-  private fun ProjectNotificationRule.changesAnything() = muted || languageIds != null || !overrides.isNullOrEmpty()
 
   @Transactional
   fun deleteProjectSetting(
     userId: Long,
     projectId: Long,
   ) = notificationProjectSettingRepository.deleteByUserIdAndProjectId(userId, projectId)
-
-  private fun getDefaultSettings(
-    user: UserAccount,
-    group: NotificationTypeGroup,
-    channel: NotificationChannel,
-  ) = NotificationSetting().apply {
-    this.user = user
-    this.group = group
-    this.channel = channel
-    this.enabled = SettingsSnapshot.isOnByDefault(group, channel)
-  }
 
   fun save(
     user: UserAccount,
@@ -170,5 +131,49 @@ class NotificationSettingsService(
         ?: getDefaultSettings(user, group, channel)
     setting.enabled = enabled
     notificationSettingRepository.save(setting)
+  }
+
+  private fun loadGlobalValues(userIds: Collection<Long>) =
+    notificationSettingRepository
+      .findByUserIdIn(userIds)
+      .associate { Triple(it.user.id, it.group, it.channel) to it.enabled }
+
+  private fun NotificationProjectSetting.toRule() =
+    ProjectNotificationRule(
+      muted,
+      languageIds,
+      overrides?.entries?.associate { (group, channels) ->
+        NotificationTypeGroup.valueOf(group) to channels.mapKeys { NotificationChannel.valueOf(it.key) }
+      },
+    )
+
+  private fun ProjectNotificationRule.withoutSummaryEmails() =
+    copy(
+      overrides =
+        overrides
+          ?.mapValues { (group, channels) ->
+            channels.filterKeys { !SettingsSnapshot.isSummaryEmail(group, it) }
+          }?.filterValues { it.isNotEmpty() }
+          ?.ifEmpty { null },
+    )
+
+  private fun ProjectNotificationRule.turnsOnSummaryEmail() =
+    overrides.orEmpty().any { (group, channels) ->
+      channels.any { (channel, on) ->
+        on && SettingsSnapshot.isSummaryEmail(group, channel)
+      }
+    }
+
+  private fun ProjectNotificationRule.changesAnything() = muted || languageIds != null || !overrides.isNullOrEmpty()
+
+  private fun getDefaultSettings(
+    user: UserAccount,
+    group: NotificationTypeGroup,
+    channel: NotificationChannel,
+  ) = NotificationSetting().apply {
+    this.user = user
+    this.group = group
+    this.channel = channel
+    this.enabled = SettingsSnapshot.isOnByDefault(group, channel)
   }
 }

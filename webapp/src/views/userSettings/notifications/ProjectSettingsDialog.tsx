@@ -33,7 +33,7 @@ import {
 } from 'tg.views/userSettings/notifications/useNotificationSettings';
 import {
   effectiveValue,
-  isGlobalProject,
+  followsGlobalSettings,
   isSummaryEmail,
   Overrides,
   ProjectSettings,
@@ -102,7 +102,7 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
           .map((l) => l.id),
     overrides: hasOverrides ? overrides : undefined,
   };
-  const isCustom = !isGlobalProject({ ...project, ...draft });
+  const isCustom = !followsGlobalSettings({ ...project, ...draft });
 
   const setOverride = (
     kind: NotificationKind,
@@ -267,7 +267,7 @@ export const ProjectSettingsDialog = ({ project, onClose }: DialogProps) => {
       </DialogContent>
       <Box display="flex" justifyContent="space-between">
         <DialogActions>
-          {!isGlobalProject(project) && (
+          {!followsGlobalSettings(project) && (
             <Button
               variant="outlined"
               color="secondary"

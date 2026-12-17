@@ -2,7 +2,6 @@ package io.tolgee.service.notification
 
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.model.UserAccount
-import io.tolgee.model.notifications.NotificationProjectSetting
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.notification.work.WorkRecipients
@@ -46,5 +45,5 @@ class ProjectNotificationSettings(
   /** The languages the person can edit or review, the base language first. */
   val availableLanguages: List<LanguageDto>,
   val availableGroups: List<NotificationTypeGroup>,
-  val stored: NotificationProjectSetting?,
+  val stored: ProjectNotificationRule?,
 )

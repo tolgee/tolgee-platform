@@ -417,7 +417,10 @@ class WorkNotificationCounterTest : AbstractSpringTest() {
     }
     projectSetting(
       testData.eva.self,
-      ProjectNotificationRule(overrides = mapOf("TRANSLATIONS_TO_CHECK" to mapOf("EMAIL" to true))),
+      ProjectNotificationRule(
+        overrides =
+          mapOf(NotificationTypeGroup.TRANSLATIONS_TO_CHECK to mapOf(NotificationChannel.EMAIL to true)),
+      ),
     )
 
     changed(testData.cartTotalDe, testData.jana)

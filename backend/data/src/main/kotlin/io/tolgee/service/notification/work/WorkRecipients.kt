@@ -44,7 +44,7 @@ class WorkRecipients(
         .findWorkRecipientRows(projectId, userId)
         .distinctBy { it.userId }
         .map { row -> toRecipient(row, project, basePermission, languageIds) }
-    val snapshot = settings ?: notificationSettingsService.loadForRun(projectId, recipients.map { it.userId })
+    val snapshot = settings ?: notificationSettingsService.loadSnapshot(projectId, recipients.map { it.userId })
     return recipients.map { it.withSettings(snapshot) }
   }
 
