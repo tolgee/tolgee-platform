@@ -488,10 +488,14 @@ class InMemoryGitProvider(
     throw exception
   }
 
-  private fun failIfAsked(repo: GitRepositoryRef) {
+  override fun checkAccess(repo: GitRepositoryRef) {
     if (repo.fullName in unreachableRepositories) {
       throw GitProviderException(Message.GIT_PROVIDER_ACCESS_LOST, "Not Found")
     }
+  }
+
+  private fun failIfAsked(repo: GitRepositoryRef) {
+    checkAccess(repo)
     val failure = failNextCall ?: return
     failNextCall = null
     throw failure

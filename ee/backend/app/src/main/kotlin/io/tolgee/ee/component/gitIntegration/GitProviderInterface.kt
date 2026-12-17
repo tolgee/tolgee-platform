@@ -77,6 +77,9 @@ class GitProviderException(
 ) : RuntimeException(messageCode.code)
 
 interface GitProviderInterface {
+  /** Throws with lost access when the repository can no longer be reached. */
+  fun checkAccess(repo: GitRepositoryRef)
+
   /** Returns the commit the branch points at. */
   fun getBranchTip(
     repo: GitRepositoryRef,
