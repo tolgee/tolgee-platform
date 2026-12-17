@@ -131,60 +131,67 @@ class GitHubProvider(
     paths: List<String>,
     ref: String,
   ): Map<String, String> {
-    val answers = askForFiles(repo, paths, ref)
+    val answer = askForFiles(repo, paths, ref)
+    val missing = answer?.fieldsNotFound().orEmpty()
     return paths
       .mapIndexedNotNull { index, path ->
-        val answer = answers?.get("file$index")
-        val isMissing = answer != null && answer.isNull
-        if (isMissing) return@mapIndexedNotNull null
-        val blob = answer?.toBlob()
-        val text = blob?.exactText()?.takeUnless { mayBeLink(it) } ?: getFile(repo, path, ref)
-        if (text == null && blob != null) throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
+        val field = "file$index"
+        if (field in missing) return@mapIndexedNotNull null
+        val entry = answer?.at("/data/repository/object/$field")?.takeIf { it.isObject }
+        val text = entry?.toBlob()?.exactText() ?: getFile(repo, path, ref)
+        if (text == null && entry != null) throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
         text?.let { path to it }
       }.toMap()
   }
 
-  /**
-   * The content of a symbolic link is the path it points to, and the answer does not say that the
-   * file is one. [getFile] follows the link.
-   */
-  private fun mayBeLink(text: String): Boolean {
-    return text.isNotEmpty() && '\n' !in text && text.first() !in "{[<"
+  /** GitHub names every path that does not exist. An empty field without that can be a file it failed to read. */
+  private fun JsonNode.fieldsNotFound(): Set<String> {
+    return get("errors")
+      ?.toList()
+      .orEmpty()
+      .filter { it.get("type")?.asString() == "NOT_FOUND" }
+      .mapNotNull {
+        it
+          .get("path")
+          ?.lastOrNull()
+          ?.asString()
+      }.toSet()
   }
 
+  /** The content of a symbolic link is the path it points to. [getFile] follows the link. */
   private fun JsonNode.toBlob(): GitBlob? {
-    val sha = get("oid") ?: return null
-    return GitBlob(get("text")?.takeUnless { it.isNull }?.asString(), sha.asString())
+    val blob = get("object")?.takeIf { it.has("oid") } ?: return null
+    val text = blob.get("text")?.takeUnless { it.isNull || get("mode")?.asInt() == LINK_MODE }
+    return GitBlob(text?.asString(), blob.get("oid").asString())
   }
 
-  /** One field for every path, in their order. Null when GitHub could not answer for all of them. */
+  /** One field for every path, in their order. Null when GitHub gave no answer. */
   private fun askForFiles(
     repo: GitRepositoryRef,
     paths: List<String>,
     ref: String,
   ): JsonNode? {
     paths.forEach { requirePlainPath(it) }
-    val variables =
-      mapOf("owner" to repo.fullName.substringBefore('/'), "name" to repo.fullName.substringAfter('/')) +
-        paths.mapIndexed { index, path -> "file$index" to "$ref:$path" }
-    val answer =
-      try {
-        graphQl(repo, filesQuery(paths.size), variables)
-      } catch (e: GitProviderException) {
-        return null
-      }
-    if (answer.firstError() != null) return null
-    return answer.get("data")?.get("repository")
+    val names = mapOf("owner" to repo.fullName.substringBefore('/'), "name" to repo.fullName.substringAfter('/'))
+    val variables = names + ("ref" to ref) + paths.mapIndexed { index, path -> "file$index" to path }
+    try {
+      return graphQl(repo, filesQuery(paths.size), variables)
+    } catch (e: GitProviderException) {
+      return null
+    }
   }
 
   private fun filesQuery(count: Int): String {
     val parameters = (0 until count).joinToString("") { $$", $file$$it: String!" }
-    val fields = (0 until count).joinToString(" ") { $$"file$$it: object(expression: $file$$it) { ...file }" }
-    return $$"""
-      query($owner: String!, $name: String!$$parameters) {
-        repository(owner: $owner, name: $name) { $$fields }
+    val fields =
+      (0 until count).joinToString(" ") { index ->
+        $$"file$$index: file(path: $file$$index) { mode object { ...content } }"
       }
-      fragment file on Blob { oid text }
+    return $$"""
+      query($owner: String!, $name: String!, $ref: String!$$parameters) {
+        repository(owner: $owner, name: $name) { object(expression: $ref) { ... on Commit { $$fields } } }
+      }
+      fragment content on Blob { oid text }
       """.trimIndent()
   }
 
@@ -661,6 +668,7 @@ class GitHubProvider(
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORIES = 500
     private const val FILES_PER_REQUEST = 50
+    private const val LINK_MODE = 40960
 
     /** GitHub lists at most this many files in a comparison and does not say when it cut the list. */
     private const val COMPARE_FILE_LIMIT = 300
