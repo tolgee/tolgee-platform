@@ -1,12 +1,9 @@
 package io.tolgee.ee.selfHostedLimitsAndReporting
 
 import io.tolgee.AbstractSpringTest
-import io.tolgee.api.SubscriptionStatus
-import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.ee.EeLicensingMockRequestUtil
-import io.tolgee.ee.model.EeSubscription
 import io.tolgee.ee.repository.EeSubscriptionRepository
 import io.tolgee.ee.service.eeSubscription.usageReporting.UsageReportingService
 import io.tolgee.ee.service.eeSubscription.usageReporting.UsageToReportService
@@ -32,9 +29,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.RestTemplate
 import java.time.Duration
-import java.util.Date
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -63,13 +60,7 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
   fun setup() {
     usageToReportService.delete()
     eeSubscriptionRepository.save(
-      EeSubscription().apply {
-        licenseKey = "mock"
-        name = "Plaaan"
-        status = SubscriptionStatus.ACTIVE
-        currentPeriodEnd = Date()
-        enabledFeatures = Feature.entries.toTypedArray()
-        lastValidCheck = Date()
+      SelfHostedSubscriptionFixture.activeSubscription {
         isPayAsYouGo = true
         includedKeys = 10
         includedSeats = 10
@@ -104,6 +95,16 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
   @Test
   fun `key creation succeeds when the licence server cannot be reached`() {
     mockReportUsageFailingWith(ResourceAccessException("Connect timed out")) {
+      keyService.create(testData.project, "key1", null)
+      allValues.assert.hasSize(1)
+      keyService.find(testData.project.id, "key1", null).assert.isNotNull
+    }
+  }
+
+  @Test
+  fun `key creation succeeds when the licence server answers a redirect`() {
+    val redirect = RestClientResponseException("Moved", HttpStatus.MOVED_PERMANENTLY, "Moved", null, null, null)
+    mockReportUsageFailingWith(redirect) {
       keyService.create(testData.project, "key1", null)
       allValues.assert.hasSize(1)
       keyService.find(testData.project.id, "key1", null).assert.isNotNull

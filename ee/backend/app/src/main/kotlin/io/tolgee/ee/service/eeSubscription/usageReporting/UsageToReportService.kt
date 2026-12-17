@@ -22,7 +22,7 @@ import java.util.Date
  * Service for managing usage data that needs to be reported to Tolgee Cloud.
  *
  * This service is a key part of the deferred reporting mechanism. It stores
- * usage data locally when immediate reporting is deferred (due to the 1-minute rule),
+ * usage data locally when immediate reporting is deferred or fails,
  * and provides access to this data when it's time to send a report.
  */
 @Service
@@ -145,11 +145,6 @@ class UsageToReportService(
       .executeUpdate()
   }
 
-  /**
-   * @param keys The current number of keys, or null if unchanged
-   * @param seats The current number of seats, or null if unchanged
-   * @param words The current number of words, or null if unchanged
-   */
   @Transactional
   @CacheEvict(Caches.EE_LAST_REPORTED_USAGE, key = "1")
   fun storeCurrentUsage(
