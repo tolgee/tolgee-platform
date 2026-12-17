@@ -31,6 +31,7 @@ import io.tolgee.repository.KeyRepository
 import io.tolgee.repository.KeyScreenshotReferenceRepository
 import io.tolgee.repository.ScreenshotRepository
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -91,6 +92,48 @@ class BranchMergeServiceTest : AbstractSpringTest() {
       testData.mainBranch,
       testData.featureBranch,
     )
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `dry-run update from origin offers the origin change as an update on the child`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    merge.isUpdate.assert.isTrue()
+    val updates = merge.changes.filter { it.change == BranchKeyMergeChangeType.UPDATE }
+    updates.assert.hasSize(1)
+    updates
+      .single()
+      .sourceKey!!
+      .id.assert
+      .isEqualTo(testData.mainKeyToUpdate.id)
+    updates
+      .single()
+      .targetKey!!
+      .id.assert
+      .isEqualTo(testData.featureKeyToUpdate.id)
+    merge.changes
+      .filter { it.change != BranchKeyMergeChangeType.UPDATE }
+      .assert
+      .isEmpty()
+  }
+
+  @Test
+  fun `dry-run update from origin leaves a child-only key alone`() {
+    createFeatureOnlyKey()
+    val merge = dryRunUpdateFromMain()
+    merge.changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `dry-run update from origin does not resurrect a key deleted on the child`() {
+    deleteFeatureKey()
+    val merge = dryRunUpdateFromMain()
+    merge.changes.assert.isEmpty()
   }
 
   @Test
@@ -251,6 +294,90 @@ class BranchMergeServiceTest : AbstractSpringTest() {
     val newMerge = dryRunFeatureBranchMerge()
     newMerge.changes.size.assert
       .isEqualTo(0)
+  }
+
+  @Test
+  fun `apply merge - soft-deletes the target key so it can be restored`() {
+    val merge = prepareMergeScenario()
+    applyMerge(merge)
+    val deleted = keyRepository.findById(testData.mainKeyToDelete.id).orElseThrow()
+    deleted.deletedAt.assert.isNotNull()
+    testData.mainBranch
+      .findKey(testData.mainKeyToDelete.name)
+      .assert
+      .isNull()
+  }
+
+  @Test
+  fun `apply merge - a restored key is not deleted again by the next merge`() {
+    branchService.applyMerge(testData.project.id, prepareMergeScenario().id, false)
+    keyService.restoreKeys(listOf(testData.mainKeyToDelete.id), testData.project.id)
+    val next = dryRunFeatureBranchMerge()
+    next.changes
+      .filter { it.change == BranchKeyMergeChangeType.DELETE }
+      .assert
+      .isEmpty()
+  }
+
+  @Test
+  fun `apply merge - never deletes a protected source branch`() {
+    val merge = prepareMergeScenario()
+    branchService.setProtected(testData.project.id, testData.featureBranch.id, true)
+    branchService.refreshMerge(testData.project.id, merge.id)
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
+  fun `apply merge - update from origin never deletes a branch`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.mainBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    testData.featureKeyToUpdate
+      .refresh()
+      .enTranslation()
+      .assert
+      .isEqualTo("Hotfix on main")
+  }
+
+  @Test
+  fun `apply merge - update from origin rebuilds the child snapshot`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    dryRunUpdateFromMain().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - update of a nested branch never deletes its non-default origin`() {
+    val sub = branchService.createBranch(testData.project.id, "sub", testData.featureBranch.id, testData.user)
+    updateKeyTranslation(testData.featureKeyToUpdate, "Feature hotfix")
+    val merge = branchService.dryRunMerge(testData.featureBranch.refresh()!!, sub.refresh()!!)
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    sub
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    sub
+      .findKey(testData.featureKeyToUpdate.name)!!
+      .enTranslation()
+      .assert
+      .isEqualTo("Feature hotfix")
   }
 
   @Test
@@ -658,6 +785,9 @@ class BranchMergeServiceTest : AbstractSpringTest() {
     )
   }
 
+  private fun dryRunUpdateFromMain() =
+    branchService.dryRunMerge(testData.mainBranch.refresh()!!, testData.featureBranch.refresh()!!)
+
   private fun applyMerge(merge: BranchMerge) = branchService.applyMerge(testData.project.id, merge.id)
 
   private fun dryRunAndMergeFeatureBranch() {
@@ -801,7 +931,7 @@ class BranchMergeServiceTest : AbstractSpringTest() {
   }
 
   private fun Branch.findKey(name: String): Key? {
-    return keyRepository.findAllByBranchId(this.id).firstOrNull { it.name == name }
+    return keyRepository.findAllByBranchId(this.id).firstOrNull { it.name == name && it.deletedAt == null }
   }
 
   private fun Branch.refresh(): Branch? {

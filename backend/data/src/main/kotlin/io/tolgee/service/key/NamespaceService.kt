@@ -21,15 +21,6 @@ class NamespaceService(
   private val namespaceRepository: NamespaceRepository,
   private val applicationEventPublisher: ApplicationEventPublisher,
 ) {
-  private fun getKeysInNamespaceCount(namespace: Namespace?): Long? {
-    namespace ?: return null
-    return getKeysInNamespaceCount(listOf(namespace.id)).values.firstOrNull()
-  }
-
-  private fun getKeysInNamespaceCount(namespaceIds: List<Long>): Map<Long, Long> {
-    return namespaceRepository.getKeysInNamespaceCount(namespaceIds).associate { it[0] to it[1] }
-  }
-
   fun deleteUnusedNamespaces(namespaces: List<Namespace?>) {
     val namespaceIds = namespaces.mapNotNull { it?.id }.toSet()
     if (namespaceIds.isEmpty()) return
@@ -60,12 +51,7 @@ class NamespaceService(
   }
 
   fun deleteIfUnused(namespaces: List<Namespace>) {
-    val counts = getKeysInNamespaceCount(namespaces.map { it.id })
-    namespaces.forEach {
-      if (counts[it.id] == 0L || counts[it.id] == null) {
-        delete(it)
-      }
-    }
+    deleteUnusedNamespaces(namespaces)
   }
 
   fun save(namespace: Namespace) {
