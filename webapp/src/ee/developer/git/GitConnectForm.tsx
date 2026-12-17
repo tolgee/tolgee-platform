@@ -211,57 +211,55 @@ export const GitConnectForm = ({
     };
   }
 
-  /**
-   * The push method belongs to the default branch of the repository, not to its settings. It is
-   * stored before them: a new schedule can make the branch due at once, and it would be pushed
-   * with the old method.
-   */
-  function saveMethod(
-    values: Values,
-    onSuccess: () => void,
-    onError: () => void
-  ) {
-    const unchanged = values.pushMethod === defaultRow?.pushMethod;
-    if (!connection || !defaultRow || unchanged) {
-      onSuccess();
-      return;
-    }
-    branchMutation.mutate(
-      {
-        path: {
-          projectId: project.id,
-          connectionId: connection.id,
-          branchMappingId: defaultRow.id,
-        },
-        content: {
-          'application/json': {
-            gitBranch: defaultRow.gitBranch,
-            pushMethod: values.pushMethod,
-          },
+  /** The push method belongs to the default branch of the repository, not to its settings. */
+  async function saveMethod(connection: ConnectionModel, values: Values) {
+    if (!defaultRow || values.pushMethod === defaultRow.pushMethod) return;
+    await branchMutation.mutateAsync({
+      path: {
+        projectId: project.id,
+        connectionId: connection.id,
+        branchMappingId: defaultRow.id,
+      },
+      content: {
+        'application/json': {
+          gitBranch: defaultRow.gitBranch,
+          pushMethod: values.pushMethod,
         },
       },
-      { onSuccess, onError }
-    );
+    });
+  }
+
+  async function saveEdited(connection: ConnectionModel, values: Values) {
+    const saveSettings = () =>
+      updateMutation.mutateAsync({
+        path: { projectId: project.id, connectionId: connection.id },
+        content: { 'application/json': settingsOf(values) },
+      });
+    const plansFirstPush =
+      !defaultRow?.lastPushedAt &&
+      connection.pushSchedule === 'MANUAL' &&
+      values.pushSchedule !== 'MANUAL';
+    // The settings can be refused, and a new method can close the open pull request, so the
+    // settings go first. But they also start the first push, which must not use the old method.
+    if (plansFirstPush) {
+      await saveMethod(connection, values);
+      await saveSettings();
+      return;
+    }
+    await saveSettings();
+    await saveMethod(connection, values);
   }
 
   function save(values: Values, onSettled: () => void) {
-    const settings = settingsOf(values);
     if (connection) {
-      const saveSettings = () =>
-        updateMutation.mutate(
-          {
-            path: { projectId: project.id, connectionId: connection.id },
-            content: { 'application/json': settings },
-          },
-          {
-            onSuccess() {
-              onClose();
-              messaging.success(<T keyName="git_edit_success" />);
-            },
-            onSettled,
-          }
-        );
-      saveMethod(values, saveSettings, onSettled);
+      saveEdited(connection, values)
+        .then(() => {
+          onClose();
+          messaging.success(<T keyName="git_edit_success" />);
+        })
+        // The failed request has shown its error.
+        .catch(() => undefined)
+        .finally(onSettled);
       return;
     }
     createMutation.mutate(
@@ -269,7 +267,7 @@ export const GitConnectForm = ({
         path: { projectId: project.id },
         content: {
           'application/json': {
-            ...settings,
+            ...settingsOf(values),
             provider,
             accessTokenId: values.accessTokenId,
             repositoryId: Number(values.repositoryId),
@@ -347,7 +345,11 @@ export const GitConnectForm = ({
               onClick={() => handleSubmit()}
               color="primary"
               variant="contained"
-              loading={createMutation.isLoading || updateMutation.isLoading}
+              loading={
+                createMutation.isLoading ||
+                updateMutation.isLoading ||
+                branchMutation.isLoading
+              }
               disabled={!files.ready || values.languages.length === 0}
               data-cy="git-connect-save"
             >

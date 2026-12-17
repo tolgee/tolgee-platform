@@ -15,6 +15,7 @@ type Props = {
 
 const StyledShieldTick = styled(ShieldTick)`
   margin-left: 4px;
+  flex-shrink: 0;
 `;
 
 const StyledName = styled('span')`
@@ -50,7 +51,7 @@ export const BranchNameChip = ({
             <ArrowDropDown
               width={dropdownIconSize}
               height={dropdownIconSize}
-              style={{ marginRight: -4 }}
+              style={{ marginRight: -4, flexShrink: 0 }}
             />
           )}
         </Box>
