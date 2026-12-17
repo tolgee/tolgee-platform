@@ -350,6 +350,24 @@ class GitTranslationFilesFinderTest {
     read("lib/l10n/app_en.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/app_{snakeLanguageTag}.arb")
     read("lib/l10n/en.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/{snakeLanguageTag}.arb")
     read("lib/l10n/app_pt-BR.arb", extension = "arb").template.assert.isEqualTo("lib/l10n/app_{languageTag}.arb")
+    read("lib/l10n/", extension = "arb").template.assert.isEqualTo("lib/l10n/{snakeLanguageTag}.arb")
+    read("l10n/en/app_en.arb", extension = "arb")
+      .template.assert
+      .isEqualTo("l10n/{snakeLanguageTag}/app_{snakeLanguageTag}.arb")
+  }
+
+  @Test
+  fun `a typed Flutter folder is shown again as the file of the base language`() {
+    val template = read("lib/l10n/", extension = "arb").template!!
+    GitTranslationFilesFinder.pathOf(template, plain, "arb").assert.isEqualTo("lib/l10n/en.arb")
+  }
+
+  @Test
+  fun `Flutter files that already use a dash are one place and keep it`() {
+    val place = places("lib/l10n/app_en.arb", "lib/l10n/app_pt-BR.arb").single()
+
+    place.template.assert.isEqualTo("lib/l10n/app_{languageTag}.arb")
+    read(place.examplePath, extension = "arb").template.assert.isEqualTo(place.template)
   }
 
   @Test

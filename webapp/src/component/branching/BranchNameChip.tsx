@@ -17,6 +17,11 @@ const StyledShieldTick = styled(ShieldTick)`
   margin-left: 4px;
 `;
 
+const StyledName = styled('span')`
+  overflow: hidden;
+  text-overflow: ellipsis;
+`;
+
 export const BranchNameChip = ({
   name,
   as: ChipComponent = DefaultChip,
@@ -34,7 +39,7 @@ export const BranchNameChip = ({
       size={size === 'small' ? 'small' : undefined}
       label={
         <Box display="flex" alignItems="center" flexWrap="nowrap">
-          <span>{name}</span>
+          <StyledName>{name}</StyledName>
           {isProtected && (
             <StyledShieldTick
               width={protectedIconSize}
@@ -50,7 +55,9 @@ export const BranchNameChip = ({
           )}
         </Box>
       }
-      icon={<Branch width={iconSize} height={iconSize} />}
+      icon={
+        <Branch width={iconSize} height={iconSize} style={{ flexShrink: 0 }} />
+      }
     />
   );
 };
