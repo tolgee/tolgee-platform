@@ -574,6 +574,43 @@ class GitLabProviderTest {
   }
 
   @Test
+  fun `a list of the folder that ends early proves nothing`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    expectFolder().andRespond(
+      json((1..100).joinToString(",", "[", "]") { """{"type":"blob","path":"i18n/$it.txt"}""" }),
+    )
+    expect(HttpMethod.GET, "/repository/tree?ref=abc&recursive=true&path=i18n&per_page=100&page=2")
+      .andRespond(withStatus(HttpStatus.NOT_FOUND))
+    manyPaths.forEach { expectFile(it).andRespond(withSuccess("{}", MediaType.TEXT_PLAIN)) }
+
+    assertThat(provider.getFiles(repo, manyPaths, "abc").keys).containsExactlyInAnyOrderElementsOf(manyPaths)
+    server.verify()
+  }
+
+  @Test
+  fun `a folder is not listed for longer than asking for each file takes`() {
+    expectGraphQl().andRespond(json(filesAnswer(emptyList())))
+    manyPaths.indices.forEach { page ->
+      expect(HttpMethod.GET, "/repository/tree?ref=abc&recursive=true&path=i18n&per_page=100&page=${page + 1}")
+        .andRespond(json((1..100).joinToString(",", "[", "]") { """{"type":"blob","path":"i18n/$page-$it.txt"}""" }))
+    }
+    manyPaths.forEach { expectFile(it).andRespond(withStatus(HttpStatus.NOT_FOUND)) }
+
+    assertThat(provider.getFiles(repo, manyPaths, "abc")).isEmpty()
+    server.verify()
+  }
+
+  @Test
+  fun `a file GitLab failed to read in a group is read alone`() {
+    expectGraphQl().andRespond(json(filesAnswer(listOf("null", blob("b.json", "{}")))))
+    expectFile("a.json").andRespond(withSuccess("""{"a":"b"}""", MediaType.TEXT_PLAIN))
+
+    assertThat(provider.getFiles(repo, listOf("a.json", "b.json"), "abc"))
+      .isEqualTo(mapOf("a.json" to """{"a":"b"}""", "b.json" to "{}"))
+    server.verify()
+  }
+
+  @Test
   fun `a folder that does not exist has no files`() {
     expectGraphQl().andRespond(json(filesAnswer(emptyList())))
     expectFolder().andRespond(error(HttpStatus.NOT_FOUND, "404 Tree Not Found"))
@@ -596,10 +633,7 @@ class GitLabProviderTest {
   fun `files are asked for alone when their folder cannot be listed`() {
     expectGraphQl().andRespond(json(filesAnswer(emptyList())))
     expectFolder().andRespond(withStatus(HttpStatus.GATEWAY_TIMEOUT))
-    manyPaths.forEach {
-      expect(HttpMethod.GET, "/repository/files/${it.replace("/", "%2F")}/raw?ref=abc")
-        .andRespond(withStatus(HttpStatus.NOT_FOUND))
-    }
+    manyPaths.forEach { expectFile(it).andRespond(withStatus(HttpStatus.NOT_FOUND)) }
 
     assertThat(provider.getFiles(repo, manyPaths, "abc")).isEmpty()
     server.verify()
@@ -671,6 +705,9 @@ class GitLabProviderTest {
   }
 
   private val manyPaths = (1..6).flatMap { listOf("i18n/app/$it.json", "i18n/web/$it.json") }
+
+  private fun expectFile(path: String) =
+    expect(HttpMethod.GET, "/repository/files/${path.replace("/", "%2F")}/raw?ref=abc")
 
   private fun expectFolder() =
     expect(HttpMethod.GET, "/repository/tree?ref=abc&recursive=true&path=i18n&per_page=100&page=1")
