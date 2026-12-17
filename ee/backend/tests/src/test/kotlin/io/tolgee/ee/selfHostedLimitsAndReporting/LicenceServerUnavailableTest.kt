@@ -154,6 +154,22 @@ class LicenceServerUnavailableTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `the scheduled report does not call a licence server a writer is already waiting on`() {
+    val release = CountDownLatch(1)
+    mockReportUsageAccepted(answer = { release.await(20, TimeUnit.SECONDS) }) {
+      val hangingWriter = thread { keyService.create(testData.project, "key1", null) }
+      waitForNotThrowing(timeout = 10_000) { allValues.assert.hasSize(1) }
+
+      currentDateProvider.move(Duration.ofDays(1))
+      usageReportingService.reportIfNeeded()
+
+      allValues.assert.hasSize(1)
+      release.countDown()
+      hangingWriter.join()
+    }
+  }
+
+  @Test
   fun `reports the stored usage once the licence server is back`() {
     mockReportUsageFailingWith(serviceUnavailable()) {
       keyService.create(testData.project, "key1", null)

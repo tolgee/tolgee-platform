@@ -92,11 +92,11 @@ class WebhookAutoDisableCheckerTest : AbstractSpringTest() {
     testData.setWebhookFailingSince(currentDateProvider.date.addMinutes(-420))
     testData.addSecondOrganizationOwner()
     testDataService.saveTestData(testData.root)
-    emailTestUtil.failSendingTo(testData.user.username)
+    emailTestUtil.failFirstSend()
 
     webhookAutoDisableChecker.checkAfterFailure(testData.webhookConfig.self)
 
-    emailTestUtil.findEmail("second_owner").assert.isNotNull
+    emailTestUtil.verifyTimesEmailSent(2)
     webhookConfigService
       .get(testData.webhookConfig.self.id)
       .autoDisableNotified.assert.isTrue

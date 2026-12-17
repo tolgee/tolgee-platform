@@ -110,8 +110,16 @@ class UsageReportingService(
         val words =
           wordsToReport?.takeIf { it != usageToReport.lastReportedWords && it != rejectedWordFigure }
 
-        if (keys != null || seats != null || words != null) {
+        if (keys == null && seats == null && words == null) {
+          return@withLocking
+        }
+        if (!remoteReportInFlight.compareAndSet(false, true)) {
+          return@withLocking
+        }
+        try {
           reportAndStore(subscription, keys, seats, words)
+        } finally {
+          remoteReportInFlight.set(false)
         }
       }
     } catch (e: Exception) {

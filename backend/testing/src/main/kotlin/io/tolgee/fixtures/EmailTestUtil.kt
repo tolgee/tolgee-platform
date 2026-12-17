@@ -11,6 +11,7 @@ import org.mockito.kotlin.KArgumentCaptor
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -38,7 +39,7 @@ class EmailTestUtil {
     whenever(javaMailSender.createMimeMessage()).thenAnswer {
       JavaMailSenderImpl().createMimeMessage()
     }
-    whenever(javaMailSender.send(messageArgumentCaptor.capture())).thenAnswer { }
+    doAnswer { }.whenever(javaMailSender).send(messageArgumentCaptor.capture())
   }
 
   val firstMessageContent: String
@@ -88,12 +89,10 @@ class EmailTestUtil {
     return messageArgumentCaptor.allValues.find { it.getHeader("To")[0] == to }
   }
 
-  fun failSendingTo(recipient: String) {
-    doAnswer {
-      val message = it.getArgument<MimeMessage>(0)
-      if (message.getHeader("To")[0] == recipient) {
-        throw MailSendException("Sending to $recipient failed")
-      }
-    }.whenever(javaMailSender).send(messageArgumentCaptor.capture())
+  fun failFirstSend() {
+    doThrow(MailSendException("First send failed"))
+      .doAnswer { }
+      .whenever(javaMailSender)
+      .send(messageArgumentCaptor.capture())
   }
 }
