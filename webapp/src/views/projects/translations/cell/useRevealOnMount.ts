@@ -9,7 +9,7 @@ export const useRevealOnMount = (ref: RefObject<HTMLElement>) => {
       controller.abort();
       const rect = ref.current?.getBoundingClientRect();
       if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) {
-        ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        ref.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
       }
     };
 

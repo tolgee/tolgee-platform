@@ -9,6 +9,11 @@ import { createKey, deleteProject } from '../../common/apiCalls/common';
 
 const KEY = 'long-source';
 const FIRST_KEY = 'first-key';
+const PLACEHOLDERS_KEY = 'many-placeholders';
+const MANY_PLACEHOLDERS = Array.from(
+  { length: 200 },
+  (_, i) => `{placeholder${i}}`
+).join(' ');
 const LONG_TEXT = Array.from(
   { length: 30 },
   (_, i) => `Sentence ${i + 1} of a long source text.`
@@ -22,6 +27,7 @@ describe('Long source text', () => {
       project = p;
       createKey(p.id, FIRST_KEY, { en: 'First' });
       createKey(p.id, KEY, { en: LONG_TEXT });
+      createKey(p.id, PLACEHOLDERS_KEY, { en: MANY_PLACEHOLDERS });
       for (let i = 0; i < 8; i++) {
         createKey(p.id, `short-${i}`, { en: `Short ${i}` });
       }
@@ -55,6 +61,14 @@ describe('Long source text', () => {
         ($el) => expect(isInViewport($el[0])).to.be.true
       );
     });
+  });
+
+  it('shows the save button below a long list of missing placeholders', () => {
+    cy.viewport(1024, 500);
+    getTranslationCell(PLACEHOLDERS_KEY, 'cs').click();
+    cy.gcy('translations-cell-main-action-button').should(
+      ($el) => expect(isInViewport($el[0])).to.be.true
+    );
   });
 
   it('does not scroll back when the user scrolls away from the editor', () => {
