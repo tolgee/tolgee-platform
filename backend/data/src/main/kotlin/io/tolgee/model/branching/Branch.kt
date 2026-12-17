@@ -59,8 +59,7 @@ class Branch(
   @Column(name = "revision")
   @ColumnDefault("0")
   var revision: Int = 0,
-  // Restricted to the single latest merge (see lastMerge); a fetch join can't filter its collection
-  // in Hibernate 7, so the restriction lives here instead of in the repository query.
+  // Hibernate 7 cannot filter a fetch-joined collection, so the restriction has to stay here, not in the query.
   @OneToMany(targetEntity = BranchMerge::class, mappedBy = "sourceBranch", fetch = FetchType.LAZY)
   @OrderBy("createdAt DESC")
   @SQLRestriction("id = (select max(m.id) from branch_merge m where m.source_branch_id = source_branch_id)")

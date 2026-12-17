@@ -2,6 +2,7 @@ package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.ProjectBuilder
+import io.tolgee.model.Language
 import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
@@ -48,6 +49,13 @@ class BranchMergeTestData : BaseTestData("branch_merge", "Project prepared for b
   lateinit var testNamespace: Namespace
   lateinit var mainNamespacedKey: Key
   lateinit var featureNamespacedKey: Key
+  lateinit var germanLanguage: Language
+  lateinit var mainGermanKey: Key
+  lateinit var featureGermanKey: Key
+  lateinit var mainShopKeyA: Key
+  lateinit var featureShopKeyA: Key
+  lateinit var mainShopKeyB: Key
+  lateinit var featureShopKeyB: Key
 
   companion object {
     const val UPDATE_KEY_NAME = "shared-update-key"
@@ -56,6 +64,8 @@ class BranchMergeTestData : BaseTestData("branch_merge", "Project prepared for b
     const val STABLE_KEY_NAME = "stable-key"
     const val NAMESPACED_KEY_NAME = "namespaced-key"
     const val TEST_NAMESPACE_NAME = "test-namespace"
+    const val GERMAN_KEY_NAME = "german-key"
+    const val SHOP_NAMESPACE_NAME = "shop"
   }
 
   init {
@@ -71,6 +81,35 @@ class BranchMergeTestData : BaseTestData("branch_merge", "Project prepared for b
       }
     }
   }
+
+  /** Plain keys without labels and metadata, so that a key created again with the same texts equals the old one. */
+  fun addBaselineKeys() {
+    projectBuilder.apply {
+      germanLanguage = addGerman().self
+      val shop = addNamespace { name = SHOP_NAMESPACE_NAME }.self
+      mainGermanKey = addPlainKey(GERMAN_KEY_NAME, mainBranch, german = "Basis")
+      featureGermanKey = addPlainKey(GERMAN_KEY_NAME, featureBranch, german = "Basis")
+      mainShopKeyA = addPlainKey("a", mainBranch, shop)
+      featureShopKeyA = addPlainKey("a", featureBranch, shop)
+      mainShopKeyB = addPlainKey("b", mainBranch, shop)
+      featureShopKeyB = addPlainKey("b", featureBranch, shop)
+    }
+  }
+
+  private fun ProjectBuilder.addPlainKey(
+    name: String,
+    branch: Branch,
+    namespace: Namespace? = null,
+    german: String? = null,
+  ): Key =
+    addKey {
+      this.name = name
+      this.branch = branch
+      this.namespace = namespace
+    }.build {
+      addTranslation("en", "Base")
+      german?.let { addTranslation("de", it) }
+    }.self
 
   private fun ProjectBuilder.addBranches() {
     mainBranch =

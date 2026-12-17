@@ -11,6 +11,7 @@ class BranchMergeRefModelAssembler : RepresentationModelAssembler<BranchMerge, B
     return BranchMergeRefModel(
       id = entity.id,
       targetBranchName = entity.targetBranch.name,
+      filters = entity.filters,
       mergedAt = entity.mergedAt?.time,
     )
   }

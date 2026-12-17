@@ -16,6 +16,7 @@ import io.tolgee.model.Language.Companion.fromRequestDTO
 import io.tolgee.model.Project
 import io.tolgee.model.enums.Scope
 import io.tolgee.repository.LanguageRepository
+import io.tolgee.repository.branching.TranslationSnapshotRepository
 import io.tolgee.repository.qa.LanguageQaConfigRepository
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.dataImport.ImportService
@@ -58,6 +59,7 @@ class LanguageService(
   private val authenticationFacade: AuthenticationFacade,
   private val applicationContext: ApplicationContext,
   private val languageQaConfigRepository: LanguageQaConfigRepository,
+  private val translationSnapshotRepository: TranslationSnapshotRepository,
 ) {
   @Lazy
   @Autowired
@@ -102,6 +104,7 @@ class LanguageService(
     permissionService.removeLanguageFromPermissions(language)
     applicationContext.publishEvent(OnLanguageSoftDeleted(language.project.id, language.id))
     save(language)
+    translationSnapshotRepository.deleteAllByLanguage(language.project.id, language.tag)
     self.hardDeleteLanguageAsync(language, authenticationFacade.authenticatedUserOrNull?.id)
   }
 
@@ -135,8 +138,12 @@ class LanguageService(
     dto: LanguageRequest,
   ): Language {
     val language = getEntity(languageId, projectId)
+    val oldTag = language.tag
     language.updateByDTO(dto)
     entityManager.persist(language)
+    if (language.tag != oldTag) {
+      translationSnapshotRepository.renameLanguage(projectId, oldTag, language.tag)
+    }
     evictCache(language)
     return language
   }

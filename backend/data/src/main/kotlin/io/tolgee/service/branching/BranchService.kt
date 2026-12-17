@@ -6,9 +6,11 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeView
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -80,6 +82,7 @@ interface BranchService {
   fun refreshMerge(
     projectId: Long,
     mergeId: Long,
+    filters: BranchMergeFilters? = null,
   ): BranchMergeView
 
   fun getBranchMergeConflicts(
@@ -113,10 +116,17 @@ interface BranchService {
     request: ResolveAllBranchMergeConflictsRequest,
   )
 
+  fun setChangesExcluded(
+    projectId: Long,
+    mergeId: Long,
+    request: SetBranchMergeChangesExcludedRequest,
+  )
+
   fun applyMerge(
     projectId: Long,
     mergeId: Long,
-    deleteBranch: Boolean? = true,
+    deleteBranch: Boolean? = null,
+    previewVersion: Long? = null,
   )
 
   fun deleteMerge(

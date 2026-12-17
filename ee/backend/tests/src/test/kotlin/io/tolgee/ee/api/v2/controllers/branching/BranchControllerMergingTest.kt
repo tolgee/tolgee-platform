@@ -6,10 +6,12 @@ import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BranchMergeTestData
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.repository.branching.BranchMergeChangeRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
 import io.tolgee.ee.repository.branching.BranchRepository
+import io.tolgee.ee.service.branching.BranchServiceImpl
 import io.tolgee.ee.service.branching.BranchSnapshotService
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -20,21 +22,23 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMergeChange
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.key.Key
-import io.tolgee.service.branching.BranchService
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.test.web.servlet.ResultActions
 
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
 class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
@@ -56,15 +60,21 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
 
   @Autowired
-  lateinit var branchService: BranchService
+  lateinit var branchService: BranchServiceImpl
 
   @BeforeEach
   fun setup() {
     testData = BranchMergeTestData()
+    testData.addBaselineKeys()
     projectSupplier = { testData.projectBuilder.self }
     testDataService.saveTestData(testData.root)
     userAccount = testData.user
     enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -207,6 +217,29 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `activity of a merge that swaps key names has the original names`() {
+    createInitialSnapshot()
+    val (keyA, keyB) = testData.featureShopKeyA to testData.featureShopKeyB
+    renameInShop(keyA, "temporary")
+    renameInShop(keyB, "a")
+    renameInShop(keyA, "b")
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthPost("branches/merge/$mergeId/apply", mapOf("deleteBranch" to false)).andIsOk
+
+    waitForNotThrowing(timeout = 5000, pollTime = 250) {
+      executeInNewTransaction {
+        renamesInLastRevision().assert.isEqualTo(
+          mapOf(
+            testData.mainShopKeyA.id to ("a" to "b"),
+            testData.mainShopKeyB.id to ("b" to "a"),
+          ),
+        )
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `refreshes merge preview without losing resolved conflicts`() {
     branchSnapshotService.createInitialSnapshot(
       testData.project.id,
@@ -244,11 +277,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `merge changes include merged key and changed translations`() {
-    branchSnapshotService.createInitialSnapshot(
-      testData.project.id,
-      testData.mainBranch,
-      testData.featureBranch,
-    )
+    createInitialSnapshot()
     updateKeyTranslation(testData.featureKeyToUpdate, "Updated text")
 
     val mergeId = createMergePreview(testData.featureBranch.id)
@@ -265,6 +294,108 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
           node("[0].effectiveResolution").isEqualTo("SOURCE")
         }
       }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `merge changes show a rename in the merged key`() {
+    createInitialSnapshot()
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE").andAssertThatJson {
+      node("_embedded.branchMergeChanges[0].mergedKey.keyName").isEqualTo("renamed-key")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `merged key of a re-created target key keeps the edits of the target`() {
+    createInitialSnapshot()
+    keyService.hardDelete(testData.mainGermanKey.id)
+    val translations = mapOf("en" to "Base", "de" to "Main edit")
+    val dto = CreateKeyDto(BranchMergeTestData.GERMAN_KEY_NAME, translations = translations, branch = "main")
+    keyService.create(testData.project, dto)
+    updateKeyTranslation(testData.featureGermanKey, "Feature edit")
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE").andAssertThatJson {
+      node("_embedded.branchMergeChanges[0].mergedKey.translations") {
+        node("en.text").isEqualTo("Feature edit")
+        node("de.text").isEqualTo("Main edit")
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `merged key of a key created on both branches stays as the target when the target is kept`() {
+    createInitialSnapshot()
+    val (mainKey, featureKey) = createConflictKeys()
+    val german = translationService.getOrCreate(keyService.get(featureKey.id), testData.germanLanguage)
+    translationService.setTranslationText(german, "Only on feature")
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthPut("branches/merge/$mergeId/resolve-all", mapOf("resolve" to "TARGET")).andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/conflicts").andAssertThatJson {
+      node("_embedded.branchMergeConflicts[0].mergedKey") {
+        node("keyName").isEqualTo(mainKey.name)
+        node("translations.de.text").isEqualTo(null)
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `apply with an older preview version is rejected`() {
+    val mergeId = createPreviewWithModifiedKey()
+    val changesOfThePreview =
+      listOf<() -> ResultActions>(
+        { performProjectAuthPost("branches/merge/$mergeId/refresh", mapOf("filters" to mapOf("tag" to "none"))) },
+        { performProjectAuthPost("branches/merge/$mergeId/refresh", mapOf("filters" to mapOf<String, Any>())) },
+        { performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("excluded" to false)) },
+      )
+    changesOfThePreview.forEach { change ->
+      val shownVersion = previewVersionOf(mergeId)
+      change().andIsOk
+      performProjectAuthPost("branches/merge/$mergeId/apply", mapOf("previewVersion" to shownVersion))
+        .andIsBadRequest
+        .andHasErrorMessage(Message.BRANCH_MERGE_REVISION_NOT_VALID)
+    }
+    performProjectAuthPost(
+      "branches/merge/$mergeId/apply",
+      mapOf("previewVersion" to previewVersionOf(mergeId)),
+    ).andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `exclude is not possible on an applied merge`() {
+    val mergeId = testData.mergedConflictBranchMerge.id
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("excluded" to true))
+      .andIsNotFound
+      .andHasErrorMessage(Message.BRANCH_MERGE_NOT_FOUND)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `exclude request without the excluded flag is rejected`() {
+    val mergeId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "ADD")).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview rejects a tag filter longer than a tag can be`() {
+    previewWithTagFilter("a".repeat(256)).andIsBadRequest
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview ignores an empty tag filter`() {
+    createInitialSnapshot()
+    updateKeyTranslation(testData.featureKeyToUpdate, "Updated text")
+    val mergeId = previewWithTagFilter("").andIsOk.andReturn().mapResponseTo<Map<String, Any>>()["id"]
+    performProjectAuthGet("branches/merge/$mergeId/preview").andAssertThatJson {
+      node("keyModificationsCount").isEqualTo(1)
+    }
   }
 
   @Test
@@ -298,11 +429,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `identical values are not marked as changed`() {
-    branchSnapshotService.createInitialSnapshot(
-      testData.project.id,
-      testData.mainBranch,
-      testData.featureBranch,
-    )
+    createInitialSnapshot()
     updateKeyTranslation(testData.mainKeyToUpdate, "Same text")
     updateKeyTranslation(testData.featureKeyToUpdate, "Same text")
 
@@ -383,6 +510,180 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     val keys = createConflictKeys()
     val change = createMergeWithConflict(keys.second, keys.first, BranchKeyMergeResolutionType.SOURCE)
     performProjectAuthPost("branches/merge/${change.branchMerge.id}/apply").andIsOk
+    branchMergeRepository
+      .findByIdOrNull(change.branchMerge.id)!!
+      .mergedAt.assert
+      .isNotNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview with target branch builds an update from origin`() {
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.mainBranch.id, "targetBranchId" to testData.featureBranch.id),
+    ).andIsOk.andAssertThatJson { node("targetBranchName").isEqualTo("feature") }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview of an update is flagged as update, a promote is not`() {
+    val updateId = createMergePreview(testData.mainBranch.id, targetBranchId = testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$updateId/preview").andIsOk.andAssertThatJson {
+      node("isUpdate").isEqualTo(true)
+    }
+    val promoteId = createMergePreview(testData.featureBranch.id)
+    performProjectAuthGet("branches/merge/$promoteId/preview").andIsOk.andAssertThatJson {
+      node("isUpdate").isEqualTo(false)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview without target branch still merges into the origin`() {
+    performProjectAuthPost("branches/merge/preview", mapOf("sourceBranchId" to testData.featureBranch.id))
+      .andIsOk
+      .andAssertThatJson { node("targetBranchName").isEqualTo("main") }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview rejects two branches that are not origin and child`() {
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.featureBranch.id, "targetBranchId" to testData.conflictsBranch.id),
+    ).andIsBadRequest.andHasErrorMessage(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  @Suppress("UNCHECKED_CAST")
+  fun `exclude endpoint marks changes and the preview counts them`() {
+    val mergeId = createPreviewWithModifiedKey()
+    val updateId =
+      performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE")
+        .andIsOk
+        .andReturn()
+        .mapResponseTo<Map<String, Any>>()
+        .let { ((it["_embedded"] as Map<*, *>)["branchMergeChanges"] as List<Map<String, Any>>).first()["id"] }
+    performProjectAuthPut(
+      "branches/merge/$mergeId/exclude",
+      mapOf("changeIds" to listOf(updateId), "excluded" to true),
+    ).andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/changes?type=UPDATE").andIsOk.andAssertThatJson {
+      node("_embedded.branchMergeChanges[0].excluded").isEqualTo(true)
+    }
+    performProjectAuthGet("branches/merge/$mergeId/preview").andIsOk.andAssertThatJson {
+      node("keyExcludedCount").isEqualTo(1)
+      node("keyExcludedModificationsCount").isEqualTo(1)
+      node("keyExcludedAdditionsCount").isEqualTo(0)
+      node("keyModificationsCount").isEqualTo(0)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `exclude endpoint without ids marks a whole type and null type means all`() {
+    val mergeId = createPreviewWithModifiedKey()
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "UPDATE", "excluded" to true)).andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/preview").andIsOk.andAssertThatJson {
+      node("keyModificationsCount").isEqualTo(0)
+      node("keyExcludedCount").isEqualTo(1)
+    }
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("excluded" to false)).andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/preview").andIsOk.andAssertThatJson {
+      node("keyExcludedCount").isEqualTo(0)
+      node("keyExcludedModificationsCount").isEqualTo(0)
+      node("keyModificationsCount").isEqualTo(1)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `preview stores the filters and refresh keeps them`() {
+    val mergeId =
+      createMergePreview(
+        testData.featureBranch.id,
+        filters = mapOf("reviewedOnly" to true, "tag" to "release"),
+      )
+    performProjectAuthPost("branches/merge/$mergeId/refresh").andIsOk
+    performProjectAuthGet("branches/merge/$mergeId/preview").andIsOk.andAssertThatJson {
+      node("filters.reviewedOnly").isEqualTo(true)
+      node("filters.existingKeysOnly").isEqualTo(false)
+      node("filters.tag").isEqualTo("release")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `apply without deleteBranch keeps the source branch of a selective merge`() {
+    val mergeId = createPreviewWithModifiedKey()
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "UPDATE", "excluded" to true)).andIsOk
+    performProjectAuthPost("branches/merge/$mergeId/apply").andIsOk
+    testData.featureBranch
+      .refresh()
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `apply with deleteBranch deletes the source branch of a selective merge`() {
+    val mergeId = createPreviewWithModifiedKey()
+    performProjectAuthPut("branches/merge/$mergeId/exclude", mapOf("type" to "UPDATE", "excluded" to true)).andIsOk
+    performProjectAuthPost("branches/merge/$mergeId/apply", mapOf("deleteBranch" to true)).andIsOk
+    testData.featureBranch
+      .refresh()
+      .deletedAt.assert
+      .isNotNull()
+  }
+
+  private fun previewWithTagFilter(tag: String) =
+    performProjectAuthPost(
+      "branches/merge/preview",
+      mapOf("sourceBranchId" to testData.featureBranch.id, "filters" to mapOf("tag" to tag)),
+    )
+
+  private fun renameInShop(
+    key: Key,
+    name: String,
+  ) {
+    executeInNewTransaction {
+      val current = keyService.get(key.id)
+      keyService.edit(current, name, BranchMergeTestData.SHOP_NAMESPACE_NAME, current.branch!!.name)
+    }
+  }
+
+  private fun renamesInLastRevision(): Map<Long, Pair<Any?, Any?>> =
+    entityManager
+      .createQuery(
+        """
+        from ActivityModifiedEntity e
+        where e.entityClass = 'Key'
+          and e.activityRevision.id = (select max(r.id) from ActivityRevision r where r.projectId = :projectId)
+        """,
+        ActivityModifiedEntity::class.java,
+      ).setParameter("projectId", testData.project.id)
+      .resultList
+      .filter { "name" in it.modifications }
+      .associate { it.entityId to it.modifications.getValue("name").let { name -> name.old to name.new } }
+
+  private fun previewVersionOf(mergeId: Long): Long =
+    (
+      performProjectAuthGet("branches/merge/$mergeId/preview")
+        .andIsOk
+        .andReturn()
+        .mapResponseTo<Map<String, Any?>>()["previewVersion"] as Number
+    ).toLong()
+
+  private fun createInitialSnapshot() {
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+  }
+
+  private fun createPreviewWithModifiedKey(): Long {
+    createInitialSnapshot()
+    updateKeyTranslation(testData.featureKeyToUpdate, "Updated text")
+    return createMergePreview(testData.featureBranch.id)
   }
 
   private fun createMergeWithConflict(
@@ -467,11 +768,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   private fun initConflicts(): Pair<Key, Key> {
     val keys = createConflictKeys()
-    branchSnapshotService.createInitialSnapshot(
-      testData.project.id,
-      testData.mainBranch,
-      testData.featureBranch,
-    )
+    createInitialSnapshot()
     waitForNotThrowing(timeout = 10000, pollTime = 250) {
       testData.featureBranch
         .refresh()
@@ -486,13 +783,19 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     return branchRepository.findByIdOrNull(this.id)!!
   }
 
-  private fun createMergePreview(sourceBranchId: Long): Long {
+  private fun createMergePreview(
+    sourceBranchId: Long,
+    targetBranchId: Long? = null,
+    filters: Map<String, Any>? = null,
+  ): Long {
     val response =
       performProjectAuthPost(
         "branches/merge/preview",
         mapOf(
           "sourceBranchId" to sourceBranchId,
-        ),
+          "targetBranchId" to targetBranchId,
+          "filters" to filters,
+        ).filterValues { it != null },
       ).andIsOk
         .andReturn()
         .mapResponseTo<Map<String, Any>>()
@@ -516,31 +819,5 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
       .findAll()
       .first { it.branchMerge.id == mergeId && it.change == BranchKeyMergeChangeType.CONFLICT }
       .id
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview with target branch builds an update from origin`() {
-    performProjectAuthPost(
-      "branches/merge/preview",
-      mapOf("sourceBranchId" to testData.mainBranch.id, "targetBranchId" to testData.featureBranch.id),
-    ).andIsOk.andAssertThatJson { node("targetBranchName").isEqualTo("feature") }
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview without target branch still merges into the origin`() {
-    performProjectAuthPost("branches/merge/preview", mapOf("sourceBranchId" to testData.featureBranch.id))
-      .andIsOk
-      .andAssertThatJson { node("targetBranchName").isEqualTo("main") }
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `preview rejects two branches that are not origin and child`() {
-    performProjectAuthPost(
-      "branches/merge/preview",
-      mapOf("sourceBranchId" to testData.featureBranch.id, "targetBranchId" to testData.conflictsBranch.id),
-    ).andIsBadRequest.andHasErrorMessage(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
   }
 }
