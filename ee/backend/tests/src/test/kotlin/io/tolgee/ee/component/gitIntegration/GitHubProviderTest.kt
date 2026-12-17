@@ -23,6 +23,7 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestTemplate
 import org.springframework.web.util.UriComponentsBuilder
+import tools.jackson.databind.json.JsonMapper
 import java.net.URLDecoder
 import java.time.Duration
 import java.time.Instant
@@ -104,6 +105,93 @@ class GitHubProviderTest {
 
     assertThat(provider.getFile(repo, "i18n/cs.json", "abc")).isEqualTo("""{"a":"Položky"}""")
     assertThat(provider.getFile(repo, "i18n/de.json", "abc")).isNull()
+  }
+
+  @Test
+  fun `reads files in groups and leaves out the ones that do not exist`() {
+    val paths = (1..51).map { "i18n/$it.json" }
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql")
+      .andExpect(jsonPath("$.variables.owner").value("tolgee"))
+      .andExpect(jsonPath("$.variables.name").value("app"))
+      .andExpect(jsonPath("$.variables.file0").value("abc:i18n/1.json"))
+      .andExpect(jsonPath("$.variables.file49").value("abc:i18n/50.json"))
+      .andRespond(json(filesAnswer((1..50).map { if (it == 2) "null" else blob("""{"a":"Položky $it"}""") })))
+    expect(HttpMethod.POST, "/graphql")
+      .andExpect(jsonPath("$.variables.file0").value("abc:i18n/51.json"))
+      .andRespond(json(filesAnswer(listOf(blob("{}")))))
+
+    val files = provider.getFiles(repo, paths, "abc")
+
+    assertThat(files).hasSize(50).doesNotContainKey("i18n/2.json")
+    assertThat(files["i18n/50.json"]).isEqualTo("""{"a":"Položky 50"}""")
+    assertThat(files["i18n/51.json"]).isEqualTo("{}")
+    server.verify()
+  }
+
+  @Test
+  fun `a file GitHub does not send as it is stored is read alone`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(
+      json(filesAnswer(listOf(blob("cut", sha = gitSha("cut off")), """{"oid":"1","text":null}""", blob("{}")))),
+    )
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/a.json", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("cut off", MediaType.APPLICATION_OCTET_STREAM))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/b.strings", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("\"a\" = \"Položky\";".toByteArray(Charsets.UTF_16), MediaType.APPLICATION_OCTET_STREAM))
+
+    val files = provider.getFiles(repo, listOf("a.json", "b.strings", "c.json"), "abc")
+
+    assertThat(files)
+      .containsExactlyInAnyOrderEntriesOf(
+        mapOf("a.json" to "cut off", "b.strings" to "\"a\" = \"Položky\";", "c.json" to "{}"),
+      )
+    server.verify()
+  }
+
+  @Test
+  fun `the content of a linked file is read and not the path the link holds`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf(blob("../shared/en.json")))))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/en.json", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("{}", MediaType.APPLICATION_OCTET_STREAM))
+
+    assertThat(provider.getFiles(repo, listOf("i18n/en.json"), "abc")).isEqualTo(mapOf("i18n/en.json" to "{}"))
+    server.verify()
+  }
+
+  @Test
+  fun `an empty file exists`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf(blob("")))))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/en.json", mapOf("ref" to "abc"))
+      .andRespond(withSuccess(ByteArray(0), MediaType.APPLICATION_OCTET_STREAM))
+
+    assertThat(provider.getFiles(repo, listOf("en.json"), "abc")).isEqualTo(mapOf("en.json" to ""))
+    assertThat(provider.getFile(repo, "en.json", "abc")).isEqualTo("")
+    server.verify()
+  }
+
+  @Test
+  fun `a file GitHub knows and does not give is not taken for a missing one`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf("""{"oid":"1","text":null}"""))))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/en.json", mapOf("ref" to "abc"))
+      .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
+
+    assertFails(Message.GIT_REPOSITORY_FILE_INVALID, "en.json") { provider.getFiles(repo, listOf("en.json"), "abc") }
+  }
+
+  @Test
+  fun `a group that fails is read file by file`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql")
+      .andRespond(json("""{"data":{"repository":{"file0":null}},"errors":[{"message":"Something went wrong"}]}"""))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/a.json", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("{}", MediaType.APPLICATION_OCTET_STREAM))
+
+    assertThat(provider.getFiles(repo, listOf("a.json"), "abc")).isEqualTo(mapOf("a.json" to "{}"))
+    server.verify()
   }
 
   @Test
@@ -801,6 +889,16 @@ class GitHubProviderTest {
   }
 
   private fun json(body: String) = withSuccess(body, MediaType.APPLICATION_JSON)
+
+  private fun blob(
+    text: String,
+    sha: String = gitSha(text),
+  ) = JsonMapper().writeValueAsString(mapOf("oid" to sha, "text" to text))
+
+  private fun filesAnswer(files: List<String>): String {
+    val fields = files.mapIndexed { index, file -> """"file$index":$file""" }.joinToString(",")
+    return """{"data":{"repository":{$fields}}}"""
+  }
 
   private fun statusAnswer(
     pullRequest: String,

@@ -76,9 +76,10 @@ class GitPushPlanner(
         .filter { (path, content) -> content == null && format.companionOf(path)?.let { baseFiles[it] } == null }
         .keys
     val paths = (exported.keys + exported.keys.mapNotNull { format.companionOf(it) }).distinct()
+    val existing = gitProvider.getFiles(request.repo, paths, tip)
     val files =
       paths.mapNotNull { path ->
-        planFile(request.repo, tip, path, exported[path], format.companionOf(path)?.let { exported[it] }, format)
+        planFile(existing[path], path, exported[path], format.companionOf(path)?.let { exported[it] }, format)
       }
     return GitPushPlan(
       targetTip = tip,
@@ -95,16 +96,15 @@ class GitPushPlanner(
     repo: GitRepositoryRef,
     tip: String,
   ): List<GitPlannedFile> {
-    return plan.afterByPath.mapNotNull { (path, after) ->
-      compare(path, gitProvider.getFile(repo, path, tip), after, plan.format)
-    }
+    val before = gitProvider.getFiles(repo, plan.afterByPath.keys, tip)
+    return plan.afterByPath.mapNotNull { (path, after) -> compare(path, before[path], after, plan.format) }
   }
 
   fun differsFrom(
     plan: GitPushPlan,
     repo: GitRepositoryRef,
     tip: String,
-  ): Boolean = plan.afterByPath.any { (path, after) -> gitProvider.getFile(repo, path, tip) != after }
+  ): Boolean = gitProvider.getFiles(repo, plan.afterByPath.keys, tip) != plan.afterByPath
 
   /**
    * True when the commit Tolgee pushed changed a file the plan no longer writes: a language, a
@@ -133,14 +133,14 @@ class GitPushPlanner(
   ): Boolean {
     if (syncedSha == null || syncedSha == plan.targetTip) return false
     val changed = gitProvider.compare(repo, syncedSha, plan.targetTip).changedPaths
-    return plan.files
-      // A renamed file is not listed under its old path by every provider.
-      .filter { changed == null || it.path in changed || it.before == null }
-      .any { file ->
-        val exported = file.exported ?: return@any false
-        val synced = gitProvider.getFile(repo, file.path, syncedSha) ?: return@any false
-        plan.format.wasEditedInGit(synced, file.before, exported)
-      }
+    // A renamed file is not listed under its old path by every provider.
+    val candidates = plan.files.filter { changed == null || it.path in changed || it.before == null }
+    val syncedFiles = gitProvider.getFiles(repo, candidates.map { it.path }, syncedSha)
+    return candidates.any { file ->
+      val exported = file.exported ?: return@any false
+      val synced = syncedFiles[file.path]?.ifBlank { null } ?: return@any false
+      plan.format.wasEditedInGit(synced, file.before?.ifBlank { null }, exported)
+    }
   }
 
   private fun compare(
@@ -178,7 +178,8 @@ class GitPushPlanner(
         ?.values
         .orEmpty()
         .distinct()
-    return paths.associateWith { gitProvider.getFile(request.repo, it, tip) }
+    val contents = gitProvider.getFiles(request.repo, paths, tip)
+    return paths.associateWith { contents[it]?.ifBlank { null } }
   }
 
   /** A file is left out when its base language file is not in the repository or shares no key with it. */
@@ -201,15 +202,14 @@ class GitPushPlanner(
    * written again only when a key moved from it to [companion].
    */
   private fun planFile(
-    repo: GitRepositoryRef,
-    tip: String,
+    existing: String?,
     path: String,
     exported: String?,
     companion: String?,
     format: GitFileFormatInterface,
   ): GitPlannedFile? {
-    val existing = gitProvider.getFile(repo, path, tip)
-    val remaining = existing?.let { content -> companion?.let { format.withoutKeysOf(content, it) } ?: content }
+    val content = existing?.ifBlank { null }
+    val remaining = content?.let { text -> companion?.let { format.withoutKeysOf(text, it) } ?: text }
     if (exported == null) {
       if (remaining == null || remaining == existing) return null
       return GitPlannedFile(path, existing, remaining, changedKeys = 0, addedKeys = 0)
@@ -225,7 +225,7 @@ class GitPushPlanner(
     exported: String,
   ): GitMergedFile {
     try {
-      return format.merge(existing, exported)
+      return format.merge(existing?.ifBlank { null }, exported)
     } catch (e: GitFileMergeException) {
       throw GitProviderException(e.messageCode, path)
     }

@@ -143,7 +143,7 @@ class GitPullRequestTracker(
     val pushedPaths = gitProvider.compare(repo, builtOn, pushed).changedPaths ?: return false
     val broughtPaths = gitProvider.compare(repo, parents[1], headSha).changedPaths ?: return false
     if (!pushedPaths.containsAll(broughtPaths)) return false
-    return broughtPaths.all { gitProvider.getFile(repo, it, headSha) == gitProvider.getFile(repo, it, pushed) }
+    return gitProvider.getFiles(repo, broughtPaths, headSha) == gitProvider.getFiles(repo, broughtPaths, pushed)
   }
 
   /**

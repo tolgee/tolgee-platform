@@ -107,6 +107,18 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an empty file is filled like a missing one`() {
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "", "i18n/cs.json" to "\n"))
+
+    val mapping = push()
+
+    mapping.lastError.assert.isNull()
+    val head = provider.tip(repository, headBranch)!!
+    head.files["i18n/en.json"].assert.contains("\"hello\": \"Hello\"")
+    head.files["i18n/cs.json"].assert.contains("\"hello\": \"Ahoj\"")
+  }
+
+  @Test
   fun `nothing changed means no commit`() {
     provider.seedBranch(
       repository,

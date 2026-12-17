@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.JsonNodeFactory
 import java.net.URI
 import java.nio.charset.CharacterCodingException
 import java.time.Duration
@@ -142,7 +143,7 @@ class GitLabProvider(
   ): String? {
     val uri = projectUri(repo, "/repository/files/${encodeFile(path)}/raw", mapOf("ref" to ref))
     try {
-      val bytes = http.bytes(HttpMethod.GET, uri, token(repo)) ?: return null
+      val bytes = http.bytes(HttpMethod.GET, uri, token(repo)) ?: return ""
       return GitFileText.decode(bytes)
     } catch (e: GitLabHttpException) {
       if (e.status == HttpStatus.NOT_FOUND.value()) return null
@@ -152,17 +153,113 @@ class GitLabProvider(
     }
   }
 
+  override fun getFiles(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ): Map<String, String> {
+    val blobs = askInGroups(paths, FILES_PER_REQUEST) { askForFiles(repo, it, ref) }.toMap()
+    val listed = listed(repo, paths.filter { it !in blobs }, ref)
+    return paths
+      .distinct()
+      .mapNotNull { path ->
+        val exists = path in blobs || listed?.contains(path) == true
+        if (!exists && listed != null) return@mapNotNull null
+        val text = blobs[path]?.exactText() ?: getFile(repo, path, ref)
+        if (text == null && exists) throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
+        text?.let { path to it }
+      }.toMap()
+  }
+
+  /**
+   * A GitLab that gave no answer once is not asked for the next group: each could take as long as
+   * the timeout. What is left out of the result has to be asked for alone.
+   */
+  private fun <T> askInGroups(
+    paths: Collection<String>,
+    size: Int,
+    ask: (List<String>) -> List<T>?,
+  ): List<T> {
+    val answers = mutableListOf<T>()
+    paths.distinct().chunked(size).forEach { group -> answers += ask(group) ?: return answers }
+    return answers
+  }
+
+  private fun askForFiles(
+    repo: GitRepositoryRef,
+    paths: List<String>,
+    ref: String,
+  ): List<Pair<String, GitBlob>>? {
+    val repository = askAboutRepository(repo, FILES_QUERY, mapOf("ref" to ref, "paths" to paths)) ?: return null
+    return repository.at("/blobs/nodes").toList().map {
+      val text = it.get("rawTextBlob").takeUnless { text -> text.isNull }
+      it.get("path").asString() to GitBlob(text?.asString(), it.get("oid").asString())
+    }
+  }
+
+  /** Null when GitLab could not answer: an older one does not know the question. */
+  private fun askAboutRepository(
+    repo: GitRepositoryRef,
+    query: String,
+    variables: Map<String, Any>,
+  ): JsonNode? {
+    val id = "gid://gitlab/Project/${checkNotNull(repo.repositoryId)}"
+    val body = mapOf("query" to query, "variables" to variables + ("id" to id))
+    try {
+      val answer = http.json(HttpMethod.POST, uri("${access(repo).baseUrl}/api/graphql"), token(repo), body)
+      return answer.at("/data/projects/nodes/0/repository").takeIf { it.isObject }
+    } catch (e: GitLabHttpException) {
+      return null
+    }
+  }
+
+  /**
+   * Which of the [paths] exist, or null when only a question for each can tell. GitLab at times
+   * leaves existing files out of an answer for many files and reports no error. Taken as missing,
+   * they would be written as new files, without the keys only Git has.
+   */
+  private fun listed(
+    repo: GitRepositoryRef,
+    paths: List<String>,
+    ref: String,
+  ): Set<String>? {
+    if (paths.size <= FILES_ASKED_ALONE) return null
+    val query = listOf("ref" to ref, "recursive" to "true") + listOfNotNull(commonFolder(paths)?.let { "path" to it })
+    val list =
+      try {
+        pages(MAX_TREE_PAGES) { page ->
+          find(repo, "/repository/tree", query + pageQuery(page).toList()) ?: JsonNodeFactory.instance.arrayNode()
+        }
+      } catch (e: GitProviderException) {
+        return null
+      }
+    if (list.cut) return null
+    return list.items.map { it.get("path").asString() }.toSet() intersect paths.toSet()
+  }
+
+  private fun commonFolder(paths: List<String>): String? {
+    return paths
+      .map { it.split('/').dropLast(1) }
+      .reduce { common, folders ->
+        common.zip(folders).takeWhile { (first, second) -> first == second }.map { it.first }
+      }.joinToString("/")
+      .ifEmpty { null }
+  }
+
   override fun pushCommit(
     repo: GitRepositoryRef,
     branch: String,
     parentSha: String,
     files: Map<String, String>,
+    newPaths: Set<String>,
     message: String,
     expectedTip: String?,
   ): String? {
     if (expectedTip != null && findBranchTip(repo, branch) != expectedTip) return null
     val ontoBranch = expectedTip == parentSha
-    val actions = files.map { (path, content) -> action(repo, path, content, parentSha, guarded = ontoBranch) }
+    val existing = files.keys - newPaths
+    val lastCommits = existing.takeIf { ontoBranch }?.let { lastCommitsOf(repo, it, parentSha) }.orEmpty()
+    val actions = files.map { (path, content) -> action(path, content, path in newPaths, lastCommits[path]) }
     val commit = mutableMapOf<String, Any>("branch" to branch, "commit_message" to message, "actions" to actions)
     if (!ontoBranch) {
       commit["start_sha"] = parentSha
@@ -189,18 +286,51 @@ class GitLabProvider(
   }
 
   private fun action(
-    repo: GitRepositoryRef,
     path: String,
     content: String,
-    parentSha: String,
-    guarded: Boolean,
+    isNew: Boolean,
+    lastCommit: String?,
   ): Map<String, String> {
-    val lastCommit =
-      lastCommitOf(repo, path, parentSha)
-        ?: return mapOf("action" to "create", "file_path" to path, "content" to content)
+    if (isNew) return mapOf("action" to "create", "file_path" to path, "content" to content)
     val update = mapOf("action" to "update", "file_path" to path, "content" to content)
-    if (!guarded) return update
+    if (lastCommit == null) return update
     return update + ("last_commit_id" to lastCommit)
+  }
+
+  private fun lastCommitsOf(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ): Map<String, String> {
+    val known = askInGroups(paths, LAST_COMMITS_PER_REQUEST) { askForLastCommits(repo, it, ref) }.toMap()
+    return paths.associateWith { path ->
+      known[path] ?: lastCommitOf(repo, path, ref)
+        ?: throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, path)
+    }
+  }
+
+  private fun askForLastCommits(
+    repo: GitRepositoryRef,
+    paths: List<String>,
+    ref: String,
+  ): List<Pair<String, String>>? {
+    val repository =
+      askAboutRepository(repo, lastCommitsQuery(paths.size), lastCommitsVariables(paths, ref)) ?: return null
+    return paths.mapIndexedNotNull { index, path ->
+      repository.at("/file$index/lastCommit/sha").textOrNull()?.let { path to it }
+    }
+  }
+
+  private fun lastCommitsVariables(
+    paths: List<String>,
+    ref: String,
+  ): Map<String, Any> = mapOf("ref" to ref) + paths.mapIndexed { index, path -> "file$index" to path }
+
+  private fun lastCommitsQuery(count: Int): String {
+    val parameters = (0 until count).joinToString("") { $$", $file$$it: String!" }
+    val fields =
+      (0 until count).joinToString(" ") { $$"file$$it: tree(ref: $ref, path: $file$$it) { lastCommit { sha } }" }
+    return $$"query($id: ID!, $ref: String!$$parameters) { projects(ids: [$id]) { nodes { repository { $$fields } } } }"
   }
 
   /** The last commit that changed the file, or null when the commit has no such file. */
@@ -536,6 +666,23 @@ class GitLabProvider(
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORY_PAGES = 5
     private const val MAX_TREE_PAGES = 100
+
+    /** GitLab refuses a question above a complexity of 200, and every file adds about two to it. */
+    private const val FILES_PER_REQUEST = 50
+
+    /** Up to this many files are not worth a list of their folder, which can be the whole repository. */
+    private const val FILES_ASKED_ALONE = 10
+
+    /** The last commit of a file adds about 26 to the complexity. */
+    private const val LAST_COMMITS_PER_REQUEST = 7
+    private val FILES_QUERY =
+      $$"""
+      query($id: ID!, $ref: String!, $paths: [String!]!) {
+        projects(ids: [$id]) {
+          nodes { repository { blobs(ref: $ref, paths: $paths) { nodes { path oid rawTextBlob } } } }
+        }
+      }
+      """.trimIndent()
     private val PAGING_TIME: Duration = Duration.ofSeconds(90)
 
     /** GitLab may cut a long list of changed files and does not say so. */
