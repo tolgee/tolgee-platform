@@ -168,21 +168,19 @@ export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
                     <RulePromptSelect />
                     <Box display="grid" gap={0.5}>
                       <RuleModeSelect />
-                      {values.mode === 'ACTIVE' && (
-                        <Box
-                          display="grid"
-                          gap={1}
-                          mt={0.5}
-                          px={2}
-                          py={1.5}
-                          sx={(theme) => ({
-                            borderRadius: `${theme.shape.borderRadius * 2}px`,
-                            background: theme.palette.tokens.text._states.hover,
-                          })}
-                        >
-                          <RuleThresholdField />
-                        </Box>
-                      )}
+                      <Box
+                        display="grid"
+                        gap={1}
+                        mt={0.5}
+                        px={2}
+                        py={1.5}
+                        sx={(theme) => ({
+                          borderRadius: `${theme.shape.borderRadius * 2}px`,
+                          background: theme.palette.tokens.text._states.hover,
+                        })}
+                      >
+                        <RuleThresholdField />
+                      </Box>
                       <RuleQaCheckbox />
                     </Box>
                   </>

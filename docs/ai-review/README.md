@@ -66,6 +66,12 @@ stay.
   Score only rule wins over an Active one, then the lowest rule id.
   *Why:* adding a tag can only make auto-review harder, so tagging a key `legal` is a reliable off
   switch for the next review. Results that already exist stay (see 3.4).
+- **The threshold of a Score only rule is visible and has a meaning.** It takes part in the rule
+  order, and the review card shows if the translation would have passed it. The text under the
+  threshold in the rule dialog explains the order in both modes. *Why:* while it was hidden, the
+  "Default rule" (Score only, 85) silently blocked a new Active rule with the preselected 85. To only
+  score some keys and never approve them, set the threshold of their Score only rule to 100. Known
+  limit: the card shows the threshold at the time of the review.
 - **Never is a blocker, not a mode.** It is checked across all matching rules, in every mode.
   *Why:* a Score only rule with Never would otherwise contradict itself ("score it" vs "never
   look").

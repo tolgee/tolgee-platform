@@ -167,6 +167,7 @@ declare namespace DataCy {
         "ai-review-rule-form-skip-qa": true;
         "ai-review-rule-form-threshold-docs": true;
         "ai-review-rule-form-threshold-input": true;
+        "ai-review-rule-form-threshold-order": true;
         "ai-review-rule-form-threshold-slider": true;
         "ai-review-rule-item": true;
         "ai-review-rule-label": true;
