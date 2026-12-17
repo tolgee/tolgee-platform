@@ -191,7 +191,8 @@ class GitLabProvider(
     ref: String,
   ): List<Pair<String, GitBlob>>? {
     val repository = askAboutRepository(repo, FILES_QUERY, mapOf("ref" to ref, "paths" to paths)) ?: return null
-    return repository.at("/blobs/nodes").toList().map {
+    // An entry GitLab failed to read is null.
+    return repository.at("/blobs/nodes").toList().filter { it.isObject }.map {
       val text = it.get("rawTextBlob").takeUnless { text -> text.isNull }
       it.get("path").asString() to GitBlob(text?.asString(), it.get("oid").asString())
     }
@@ -227,14 +228,22 @@ class GitLabProvider(
     val query = listOf("ref" to ref, "recursive" to "true") + listOfNotNull(commonFolder(paths)?.let { "path" to it })
     val list =
       try {
-        pages(MAX_TREE_PAGES) { page ->
-          find(repo, "/repository/tree", query + pageQuery(page).toList()) ?: JsonNodeFactory.instance.arrayNode()
-        }
+        pages(minOf(paths.size, MAX_TREE_PAGES)) { page -> folderPage(repo, query, page) }
       } catch (e: GitProviderException) {
         return null
       }
     if (list.cut) return null
     return list.items.map { it.get("path").asString() }.toSet() intersect paths.toSet()
+  }
+
+  private fun folderPage(
+    repo: GitRepositoryRef,
+    query: List<Pair<String, String>>,
+    page: Int,
+  ): JsonNode {
+    find(repo, "/repository/tree", query + pageQuery(page).toList())?.let { return it }
+    if (page == 1) return JsonNodeFactory.instance.arrayNode()
+    throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "The list of the files ended early")
   }
 
   private fun commonFolder(paths: List<String>): String? {

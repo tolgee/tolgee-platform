@@ -114,11 +114,12 @@ class GitHubProviderTest {
     expect(HttpMethod.POST, "/graphql")
       .andExpect(jsonPath("$.variables.owner").value("tolgee"))
       .andExpect(jsonPath("$.variables.name").value("app"))
-      .andExpect(jsonPath("$.variables.file0").value("abc:i18n/1.json"))
-      .andExpect(jsonPath("$.variables.file49").value("abc:i18n/50.json"))
-      .andRespond(json(filesAnswer((1..50).map { if (it == 2) "null" else blob("""{"a":"Položky $it"}""") })))
+      .andExpect(jsonPath("$.variables.ref").value("abc"))
+      .andExpect(jsonPath("$.variables.file0").value("i18n/1.json"))
+      .andExpect(jsonPath("$.variables.file49").value("i18n/50.json"))
+      .andRespond(json(filesAnswer((1..50).map { blob("""{"a":"Položky $it"}""") }, missing = setOf(1))))
     expect(HttpMethod.POST, "/graphql")
-      .andExpect(jsonPath("$.variables.file0").value("abc:i18n/51.json"))
+      .andExpect(jsonPath("$.variables.file0").value("i18n/51.json"))
       .andRespond(json(filesAnswer(listOf(blob("{}")))))
 
     val files = provider.getFiles(repo, paths, "abc")
@@ -133,7 +134,15 @@ class GitHubProviderTest {
   fun `a file GitHub does not send as it is stored is read alone`() {
     expectInstallationToken()
     expect(HttpMethod.POST, "/graphql").andRespond(
-      json(filesAnswer(listOf(blob("cut", sha = gitSha("cut off")), """{"oid":"1","text":null}""", blob("{}")))),
+      json(
+        filesAnswer(
+          listOf(
+            blob("cut", sha = gitSha("cut off")),
+            """{"mode":33188,"object":{"oid":"1","text":null}}""",
+            blob("{}"),
+          ),
+        ),
+      ),
     )
     expect(HttpMethod.GET, "/repos/tolgee/app/contents/a.json", mapOf("ref" to "abc"))
       .andRespond(withSuccess("cut off", MediaType.APPLICATION_OCTET_STREAM))
@@ -152,7 +161,7 @@ class GitHubProviderTest {
   @Test
   fun `the content of a linked file is read and not the path the link holds`() {
     expectInstallationToken()
-    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf(blob("../shared/en.json")))))
+    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf(blob("[shared]/en.json", mode = 40960)))))
     expect(HttpMethod.GET, "/repos/tolgee/app/contents/i18n/en.json", mapOf("ref" to "abc"))
       .andRespond(withSuccess("{}", MediaType.APPLICATION_OCTET_STREAM))
 
@@ -175,7 +184,10 @@ class GitHubProviderTest {
   @Test
   fun `a file GitHub knows and does not give is not taken for a missing one`() {
     expectInstallationToken()
-    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf("""{"oid":"1","text":null}"""))))
+    expect(
+      HttpMethod.POST,
+      "/graphql",
+    ).andRespond(json(filesAnswer(listOf("""{"mode":33188,"object":{"oid":"1","text":null}}"""))))
     expect(HttpMethod.GET, "/repos/tolgee/app/contents/en.json", mapOf("ref" to "abc"))
       .andRespond(error(HttpStatus.NOT_FOUND, "Not Found"))
 
@@ -183,10 +195,24 @@ class GitHubProviderTest {
   }
 
   @Test
+  fun `a file GitHub does not call missing is read alone`() {
+    expectInstallationToken()
+    expect(HttpMethod.POST, "/graphql").andRespond(json(filesAnswer(listOf("null", blob("{}")))))
+    expect(HttpMethod.GET, "/repos/tolgee/app/contents/a.json", mapOf("ref" to "abc"))
+      .andRespond(withSuccess("""{"only":"in Git"}""", MediaType.APPLICATION_OCTET_STREAM))
+
+    assertThat(provider.getFiles(repo, listOf("a.json", "b.json"), "abc"))
+      .isEqualTo(mapOf("a.json" to """{"only":"in Git"}""", "b.json" to "{}"))
+    server.verify()
+  }
+
+  @Test
   fun `a group that fails is read file by file`() {
     expectInstallationToken()
     expect(HttpMethod.POST, "/graphql")
-      .andRespond(json("""{"data":{"repository":{"file0":null}},"errors":[{"message":"Something went wrong"}]}"""))
+      .andRespond(
+        json("""{"data":{"repository":{"object":{"file0":null}}},"errors":[{"message":"Something went wrong"}]}"""),
+      )
     expect(HttpMethod.GET, "/repos/tolgee/app/contents/a.json", mapOf("ref" to "abc"))
       .andRespond(withSuccess("{}", MediaType.APPLICATION_OCTET_STREAM))
 
@@ -893,11 +919,17 @@ class GitHubProviderTest {
   private fun blob(
     text: String,
     sha: String = gitSha(text),
-  ) = JsonMapper().writeValueAsString(mapOf("oid" to sha, "text" to text))
+    mode: Int = 33188,
+  ) = JsonMapper().writeValueAsString(mapOf("mode" to mode, "object" to mapOf("oid" to sha, "text" to text)))
 
-  private fun filesAnswer(files: List<String>): String {
-    val fields = files.mapIndexed { index, file -> """"file$index":$file""" }.joinToString(",")
-    return """{"data":{"repository":{$fields}}}"""
+  private fun filesAnswer(
+    files: List<String>,
+    missing: Set<Int> = emptySet(),
+  ): String {
+    val fields =
+      files.mapIndexed { index, file -> """"file$index":${file.takeUnless { index in missing }}""" }.joinToString(",")
+    val errors = missing.joinToString(",") { """{"type":"NOT_FOUND","path":["repository","object","file$it"]}""" }
+    return """{"data":{"repository":{"object":{$fields}}},"errors":[$errors]}"""
   }
 
   private fun statusAnswer(
