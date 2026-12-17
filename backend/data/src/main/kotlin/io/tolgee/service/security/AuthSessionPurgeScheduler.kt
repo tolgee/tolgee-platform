@@ -3,7 +3,7 @@ package io.tolgee.service.security
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.LockingProvider
 import io.tolgee.component.SchedulingManager
-import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.repository.UserSessionRepository
 import io.tolgee.util.Logging
@@ -23,12 +23,14 @@ import java.util.Date
 class AuthSessionPurgeScheduler(
   private val userSessionRepository: UserSessionRepository,
   private val authAuditEventRepository: AuthAuditEventRepository,
-  private val authenticationProperties: AuthenticationProperties,
+  private val tolgeeProperties: TolgeeProperties,
   private val currentDateProvider: CurrentDateProvider,
   private val lockingProvider: LockingProvider,
   private val transactionManager: PlatformTransactionManager,
   private val schedulingManager: SchedulingManager,
 ) : Logging {
+  private val authenticationProperties get() = tolgeeProperties.authentication
+
   @EventListener(ApplicationReadyEvent::class)
   fun schedulePurge() {
     if (!authenticationProperties.sessionAudit.purgeEnabled) {
@@ -54,10 +56,6 @@ class AuthSessionPurgeScheduler(
     }
   }
 
-  /**
-   * Sessions age out by expiry only. Purging by revocation date would drop a revoked-but-unexpired
-   * session, and the next request with its token would backfill it as active again.
-   */
   private fun purgeSessions() {
     val cutoff =
       currentDateProvider.date.addDays(

@@ -15,7 +15,6 @@ import io.tolgee.util.RequestIpProvider
 import io.tolgee.util.RequestUserAgentProvider
 import io.tolgee.util.logger
 import io.tolgee.util.runSentryCatching
-import jakarta.persistence.EntityManager
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.scheduling.annotation.Async
@@ -37,7 +36,6 @@ class UserSessionService(
   private val userSessionHotCache: UserSessionHotCache,
   private val sequenceIdProvider: HibernateSequenceIdProvider,
   private val sessionEvictPublisher: SessionEvictPublisher,
-  private val entityManager: EntityManager,
 ) : Logging {
   /**
    * Records the session a freshly emitted token belongs to. Joins the caller's transaction so a
@@ -83,48 +81,6 @@ class UserSessionService(
     )
   }
 
-  /**
-   * Creates the missing session row for a token that predates session tracking.
-   *
-   * In its own transaction, for two reasons. The filter can run inside a transaction the request
-   * already opened - and a statement that fails here, which the lock timeout below makes routine,
-   * aborts the whole Postgres transaction it runs in: catching the exception does not un-poison it,
-   * and every later statement in the caller's work would fail. Suspending the caller also means the
-   * lock wait cannot be on a row the caller itself is holding.
-   */
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
-  fun backfillSession(
-    deviceId: String,
-    userAccountId: Long,
-    expiresAt: Date,
-    actingUserAccountId: Long?,
-    ip: String?,
-    userAgent: String?,
-  ) {
-    // `on conflict` still has to wait for a conflicting row's transaction to resolve, and the row
-    // this collides with is the one a concurrent registerToken has not committed yet - a token used
-    // inside the request that minted it. Waiting for it is pointless: that transaction is about to
-    // create the very row this would insert, and blocking here holds locks that a truncating test
-    // run or a schema change then queues behind. Give up quickly instead.
-    entityManager.createNativeQuery("set local lock_timeout = '250ms'").executeUpdate()
-
-    val location = geoIpResolver.resolve(ip)
-    userSessionRepository.insertIfAbsent(
-      id = sequenceIdProvider.next(),
-      now = currentDateProvider.date,
-      deviceId = deviceId,
-      userAccountId = userAccountId,
-      type = backfillType(actingUserAccountId).name,
-      ip = ip,
-      userAgent = userAgent,
-      expiresAt = expiresAt,
-      actingUserAccountId = actingUserAccountId,
-      countryCode = location?.countryCode,
-      country = location?.country,
-      city = location?.city,
-    )
-  }
-
   fun findActive(
     userAccountId: Long,
     tokensValidNotBefore: Date?,
@@ -152,8 +108,7 @@ class UserSessionService(
   }
 
   /**
-   * Revokes every session of the user except the one the caller is using. Deliberately sweeps
-   * expired and otherwise-dead rows too, so they cannot linger or be resurrected by a backfill.
+   * Revokes every session of the user except the one the caller is using, expired and otherwise-dead rows included.
    */
   @Transactional
   fun revokeAllOthers(
@@ -240,11 +195,6 @@ class UserSessionService(
   ): UserSessionType {
     if (isRefresh) return UserSessionType.UNKNOWN
     return type
-  }
-
-  private fun backfillType(actingUserAccountId: Long?): UserSessionType {
-    if (actingUserAccountId != null) return UserSessionType.IMPERSONATION
-    return UserSessionType.UNKNOWN
   }
 
   private fun refreshedAt(

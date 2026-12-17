@@ -1,18 +1,14 @@
 package io.tolgee.security.authentication
 
 import io.tolgee.component.CurrentDateProvider
-import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.service.security.UserSessionService
 import io.tolgee.util.Logging
-import io.tolgee.util.RequestIpProvider
-import io.tolgee.util.RequestUserAgentProvider
-import io.tolgee.util.logger
 import org.springframework.context.annotation.Lazy
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import java.util.Date
 
 /**
  * Decides whether the session behind a token is still allowed to authenticate. Sits on every
@@ -26,79 +22,38 @@ class UserSessionAccessManager(
   private val userSessionService: UserSessionService,
   private val userSessionHotCache: UserSessionHotCache,
   private val currentDateProvider: CurrentDateProvider,
-  private val authenticationProperties: AuthenticationProperties,
-  private val requestIpProvider: RequestIpProvider,
-  private val requestUserAgentProvider: RequestUserAgentProvider,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
+  private val authenticationProperties get() = tolgeeProperties.authentication
+
   fun checkSessionAndTrackUsage(
     deviceId: String,
     userAccountId: Long,
-    expiresAt: Date,
     actingUserAccountId: Long?,
   ) {
-    val cached = userSessionHotCache.get(deviceId)
-    if (cached != null) {
-      if (cached.revoked) {
-        throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
-      }
-      trackUsage(deviceId, cached)
-      return
-    }
+    val entry = userSessionHotCache.get(deviceId) ?: loadEntry(deviceId) ?: throw expired()
+    if (entry.revoked) throw expired()
+    if (entry.userAccountId != userAccountId) throw expired()
+    if (entry.actingUserAccountId != actingUserAccountId) throw expired()
+    trackUsage(deviceId, entry)
+  }
 
-    val session = readSession(deviceId)
-
-    if (session == null) {
-      backfill(deviceId, userAccountId, expiresAt, actingUserAccountId)
-      userSessionHotCache.put(
-        deviceId,
-        UserSessionHotCache.Entry(revoked = false, lastUsedWrittenAt = currentDateProvider.date.time),
-      )
-      return
-    }
-
-    if (session.userAccountId != userAccountId) {
-      throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
-    }
-
-    if (session.revoked) {
-      userSessionHotCache.put(deviceId, UserSessionHotCache.Entry(revoked = true, lastUsedWrittenAt = 0))
-      throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
-    }
-
+  private fun loadEntry(deviceId: String): UserSessionHotCache.Entry? {
+    val session = readSession(deviceId) ?: return null
     val entry =
       UserSessionHotCache.Entry(
-        revoked = false,
+        userAccountId = session.userAccountId,
+        actingUserAccountId = session.actingUserAccountId,
+        revoked = session.revoked,
         // a session that was never used yet is as recent as its creation, so the first write can
         // wait for the interval instead of landing on every fresh login
         lastUsedWrittenAt = session.lastUsedAt ?: session.createdAt,
       )
     userSessionHotCache.put(deviceId, entry)
-    trackUsage(deviceId, entry)
+    return entry
   }
 
-  private fun backfill(
-    deviceId: String,
-    userAccountId: Long,
-    expiresAt: Date,
-    actingUserAccountId: Long?,
-  ) {
-    try {
-      userSessionService.backfillSession(
-        deviceId = deviceId,
-        userAccountId = userAccountId,
-        expiresAt = expiresAt,
-        actingUserAccountId = actingUserAccountId,
-        ip = requestIpProvider.getTrustedClientIp(),
-        userAgent = requestUserAgentProvider.getUserAgent(),
-      )
-    } catch (e: Exception) {
-      // Outside the transaction on purpose: the row this collides with belongs to a registration
-      // that has not committed, so the insert waits, hits the lock timeout and aborts its own
-      // transaction. That transaction is about to create the very row this wanted, and the caller's
-      // work must not be affected by it - which it would be if the catch were any deeper.
-      logger.debug("Session $deviceId is being written elsewhere; skipping backfill", e)
-    }
-  }
+  private fun expired() = AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
 
   /**
    * Deliberately not a JPA query. This runs on the authentication filter, inside whatever
@@ -110,10 +65,12 @@ class UserSessionAccessManager(
   private fun readSession(deviceId: String): SessionRow? =
     jdbcTemplate
       .query(
-        "select user_account_id, revoked_at, last_used_at, created_at from user_session where device_id = ?",
+        "select user_account_id, acting_user_account_id, revoked_at, last_used_at, created_at from user_session " +
+          "where device_id = ?",
         { rs, _ ->
           SessionRow(
             userAccountId = rs.getLong("user_account_id"),
+            actingUserAccountId = rs.getObject("acting_user_account_id") as Long?,
             revoked = rs.getTimestamp("revoked_at") != null,
             lastUsedAt = rs.getTimestamp("last_used_at")?.time,
             createdAt = rs.getTimestamp("created_at")?.time ?: 0,
@@ -124,6 +81,7 @@ class UserSessionAccessManager(
 
   private data class SessionRow(
     val userAccountId: Long,
+    val actingUserAccountId: Long?,
     val revoked: Boolean,
     val lastUsedAt: Long?,
     val createdAt: Long,

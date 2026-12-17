@@ -54,8 +54,7 @@ interface UserSessionRepository : JpaRepository<UserSession, Long> {
   ): Page<UserSession>
 
   /**
-   * Everything `DELETE /other` sweeps. Unlike the listing this ignores expiry and
-   * `tokensValidNotBefore`, so dead rows cannot linger or be resurrected by a backfill.
+   * Everything `DELETE /other` sweeps. Unlike the listing this ignores expiry and `tokensValidNotBefore`.
    */
   @Query(
     """
@@ -134,34 +133,6 @@ interface UserSessionRepository : JpaRepository<UserSession, Long> {
     @Param("userAgent") userAgent: String?,
     @Param("expiresAt") expiresAt: Date,
     @Param("lastRefreshedAt") lastRefreshedAt: Date?,
-    @Param("actingUserAccountId") actingUserAccountId: Long?,
-    @Param("countryCode") countryCode: String?,
-    @Param("country") country: String?,
-    @Param("city") city: String?,
-  )
-
-  @Modifying(flushAutomatically = true)
-  @Query(
-    value = """
-    insert into user_session
-      (id, created_at, updated_at, device_id, user_account_id, type, ip, user_agent, expires_at,
-       acting_user_account_id, country_code, country, city)
-    values
-      (:id, :now, :now, :deviceId, :userAccountId, :type, :ip, :userAgent, :expiresAt,
-       :actingUserAccountId, :countryCode, :country, :city)
-    on conflict (device_id) do nothing
-    """,
-    nativeQuery = true,
-  )
-  fun insertIfAbsent(
-    @Param("id") id: Long,
-    @Param("now") now: Date,
-    @Param("deviceId") deviceId: String,
-    @Param("userAccountId") userAccountId: Long,
-    @Param("type") type: String,
-    @Param("ip") ip: String?,
-    @Param("userAgent") userAgent: String?,
-    @Param("expiresAt") expiresAt: Date,
     @Param("actingUserAccountId") actingUserAccountId: Long?,
     @Param("countryCode") countryCode: String?,
     @Param("country") country: String?,

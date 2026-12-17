@@ -240,9 +240,9 @@ class JwtService(
 
     val actor = validateActor(jws.payload)
 
-    // to avoid mass sign-out on update, we allow tokens without a device id
-    // maybe we should consider changing this later on
-    val deviceId = jws.payload[JWT_TOKEN_DEVICE_ID_CLAIM] as? String
+    val deviceId =
+      jws.payload[JWT_TOKEN_DEVICE_ID_CLAIM] as? String
+        ?: throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
 
     val steClaim = jws.payload[SUPER_JWT_TOKEN_EXPIRATION_CLAIM] as? Long
     val hasSuperPowers = steClaim != null && steClaim > currentDateProvider.date.time
@@ -262,14 +262,11 @@ class JwtService(
       }
     }
 
-    if (deviceId != null) {
-      userSessionAccessManager.checkSessionAndTrackUsage(
-        deviceId = deviceId,
-        userAccountId = account.id,
-        expiresAt = jws.body.expiration,
-        actingUserAccountId = actor?.id,
-      )
-    }
+    userSessionAccessManager.checkSessionAndTrackUsage(
+      deviceId = deviceId,
+      userAccountId = account.id,
+      actingUserAccountId = actor?.id,
+    )
 
     return TolgeeAuthentication(
       credentials = jws,

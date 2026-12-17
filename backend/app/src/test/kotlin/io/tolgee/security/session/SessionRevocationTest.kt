@@ -167,24 +167,6 @@ class SessionRevocationTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `backfill leaves an already revoked session revoked`() {
-    val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, revoked = true)
-
-    userSessionService.backfillSession(
-      deviceId = session.deviceId,
-      userAccountId = testData.user.id,
-      expiresAt = Date(currentDateProvider.date.time + 100000),
-      actingUserAccountId = null,
-      ip = null,
-      userAgent = null,
-    )
-
-    userSessionRepository
-      .findByDeviceId(session.deviceId)!!
-      .revokedAt.assert.isNotNull
-  }
-
-  @Test
   fun `session with a mismatched subject is rejected`() {
     val token = emitToken()
     val session = sessionOf(token)

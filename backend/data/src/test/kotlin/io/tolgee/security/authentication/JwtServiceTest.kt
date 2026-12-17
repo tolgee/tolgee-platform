@@ -134,7 +134,8 @@ class JwtServiceTest {
     val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
     val claimsJson =
       """{"iat":${now.time / 1000},"aud":"${JwtService.JWT_TOKEN_AUDIENCE}",""" +
-        """"sub":"$TEST_USER_ID","exp":${(now.time + JWT_LIFETIME) / 1000}}"""
+        """"sub":"$TEST_USER_ID","exp":${(now.time + JWT_LIFETIME) / 1000},""" +
+        """"${JwtService.JWT_TOKEN_DEVICE_ID_CLAIM}":"device"}"""
     val payload = encoder.encodeToString(claimsJson.toByteArray())
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(testSigningKey)

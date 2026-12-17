@@ -2,7 +2,7 @@ package io.tolgee.security.authentication
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import io.tolgee.component.CurrentDateProvider
-import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.concurrent.TimeUnit
@@ -14,10 +14,12 @@ import java.util.concurrent.TimeUnit
  */
 @Component
 class UserSessionHotCache(
-  authenticationProperties: AuthenticationProperties,
+  tolgeeProperties: TolgeeProperties,
   currentDateProvider: CurrentDateProvider,
 ) {
   class Entry(
+    val userAccountId: Long,
+    val actingUserAccountId: Long?,
     val revoked: Boolean,
     @Volatile var lastUsedWrittenAt: Long,
   )
@@ -25,8 +27,8 @@ class UserSessionHotCache(
   private val cache =
     Caffeine
       .newBuilder()
-      .maximumSize(authenticationProperties.sessionAudit.sessionCacheMaxSize)
-      .expireAfterWrite(Duration.ofMillis(authenticationProperties.sessionAudit.sessionCacheTtlMs))
+      .maximumSize(tolgeeProperties.authentication.sessionAudit.sessionCacheMaxSize)
+      .expireAfterWrite(Duration.ofMillis(tolgeeProperties.authentication.sessionAudit.sessionCacheTtlMs))
       .ticker { TimeUnit.MILLISECONDS.toNanos(currentDateProvider.date.time) }
       .build<String, Entry>()
 
