@@ -71,7 +71,7 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
           >
             {workCountLabel(notification.type, notification.number)}
           </StyledCount>
-          {notification.languages && notification.languages.length > 0 && (
+          {!!notification.languages?.length && (
             <LanguageFlags languages={notification.languages} />
           )}
         </StyledCountLine>

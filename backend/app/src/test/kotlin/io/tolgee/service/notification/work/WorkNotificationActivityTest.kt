@@ -155,6 +155,20 @@ class WorkNotificationActivityTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `a second click on an ended notification is not counted and does not tell the bell again`() {
+    performAuthPut("/v2/notifications/${toCheck.id}/close", null).andIsOk
+    val clicks = counterCount("tolgee.notifications.work.ended", "reason", "click")
+    val firstEnd = endedAt(toCheck)
+    workEventUserIds.clear()
+
+    performAuthPut("/v2/notifications/${toCheck.id}/close", null).andIsOk
+
+    counterCount("tolgee.notifications.work.ended", "reason", "click").assert.isEqualTo(clicks)
+    endedAt(toCheck).assert.isEqualTo(firstEnd)
+    workEventUserIds.assert.isEmpty()
+  }
+
+  @Test
   fun `a ping within the away time does not tell the bell anything`() {
     setLastActivity(Duration.ofMinutes(5))
 

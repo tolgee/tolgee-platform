@@ -2,6 +2,7 @@ package io.tolgee.repository.notification
 
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationType
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.sql.Timestamp
+import java.util.Date
 
 @Repository
 @Lazy
@@ -74,6 +76,39 @@ interface NotificationRepository : JpaRepository<Notification, Long> {
     id: Long,
     userId: Long,
   ): Notification?
+
+  fun existsByIdAndUserIdAndTypeIn(
+    id: Long,
+    userId: Long,
+    types: Collection<NotificationType>,
+  ): Boolean
+
+  @Modifying
+  @Query(
+    """
+    UPDATE Notification n SET n.endedAt = :at
+    WHERE n.id = :id AND n.user.id = :userId AND n.endedAt IS NULL AND n.type IN :types
+    """,
+  )
+  fun endOpen(
+    id: Long,
+    userId: Long,
+    types: Collection<NotificationType>,
+    at: Date,
+  ): Int
+
+  @Modifying
+  @Query(
+    """
+    UPDATE Notification n SET n.endedAt = :at
+    WHERE n.user.id = :userId AND n.endedAt IS NULL AND n.type IN :types
+    """,
+  )
+  fun endAllOpen(
+    userId: Long,
+    types: Collection<NotificationType>,
+    at: Date,
+  ): Int
 
   @Query(
     """

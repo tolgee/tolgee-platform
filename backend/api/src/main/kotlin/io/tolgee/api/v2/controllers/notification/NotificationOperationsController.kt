@@ -46,7 +46,7 @@ class NotificationOperationsController(
   fun closeNotification(
     @PathVariable id: Long,
   ) {
-    if (!workNotificationActivityService.close(authenticationFacade.authenticatedUser.id, id)) {
+    if (!workNotificationActivityService.closeOnClick(authenticationFacade.authenticatedUser.id, id)) {
       throw NotFoundException()
     }
   }

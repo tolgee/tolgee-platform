@@ -1,10 +1,12 @@
 package io.tolgee.service.notification.work
 
 import io.tolgee.Metrics
+import io.tolgee.WorkEndReason
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.events.OnNotificationsChangedForUser
-import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.notifications.NotificationType.Companion.WORK_TYPES
+import io.tolgee.repository.notification.NotificationRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -19,6 +21,7 @@ class WorkNotificationActivityService(
   private val currentDateProvider: CurrentDateProvider,
   private val applicationEventPublisher: ApplicationEventPublisher,
   private val metrics: Metrics,
+  private val notificationRepository: NotificationRepository,
 ) {
   private val notificationsProperties get() = tolgeeProperties.notifications
 
@@ -56,22 +59,13 @@ class WorkNotificationActivityService(
   fun closeOpen(userId: Long) = closeOpen(userId, currentDateProvider.date)
 
   @Transactional
-  fun close(
+  fun closeOnClick(
     userId: Long,
     notificationId: Long,
   ): Boolean {
-    val closed =
-      jdbcTemplate.update(
-        """
-        update notification set ended_at = coalesce(ended_at, ?)
-        where id = ? and user_id = ? and type in ${NotificationType.WORK_TYPES_SQL}
-        """,
-        Timestamp(currentDateProvider.date.time),
-        notificationId,
-        userId,
-      ) > 0
-    if (!closed) return false
-    metrics.workNotificationEndedCounter("click").increment()
+    val ended = notificationRepository.endOpen(notificationId, userId, WORK_TYPES, currentDateProvider.date) > 0
+    if (!ended) return notificationRepository.existsByIdAndUserIdAndTypeIn(notificationId, userId, WORK_TYPES)
+    metrics.workNotificationEndedCounter(WorkEndReason.CLICK).increment()
     publishWorkChanged(userId)
     return true
   }
@@ -80,15 +74,9 @@ class WorkNotificationActivityService(
     userId: Long,
     now: Date,
   ) {
-    val closed =
-      jdbcTemplate.update(
-        "update notification set ended_at = ? where user_id = ? and ended_at is null and type in " +
-          NotificationType.WORK_TYPES_SQL,
-        Timestamp(now.time),
-        userId,
-      )
+    val closed = notificationRepository.endAllOpen(userId, WORK_TYPES, now)
     if (closed == 0) return
-    metrics.workNotificationEndedCounter("away").increment(closed.toDouble())
+    metrics.workNotificationEndedCounter(WorkEndReason.AWAY).increment(closed.toDouble())
     publishWorkChanged(userId)
   }
 

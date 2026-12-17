@@ -1,12 +1,11 @@
 import { Box, Link, MenuItem, Select, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { useId } from 'react';
-import { useQueryClient } from 'react-query';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { LINKS } from 'tg.constants/links';
 import { components } from 'tg.service/apiSchema.generated';
-import { matchUrlPrefix, useApiMutation } from 'tg.service/http/useQueryApi';
+import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { messageService } from 'tg.service/MessageService';
 import { NOTIFICATION_SETTINGS_PREFIX } from 'tg.views/userSettings/notifications/useNotificationSettings';
 import { EmailSentLabel } from 'tg.views/userSettings/notifications/EmailSentLabel';
@@ -63,10 +62,10 @@ type Props = {
 
 export const WorkEmailFrequencyRow = ({ value, timeZone }: Props) => {
   const { t } = useTranslate();
-  const queryClient = useQueryClient();
   const mutation = useApiMutation({
     url: '/v2/notification-settings/summary',
     method: 'put',
+    invalidatePrefix: NOTIFICATION_SETTINGS_PREFIX,
   });
 
   const change = async (frequency: Frequency) => {
@@ -75,9 +74,6 @@ export const WorkEmailFrequencyRow = ({ value, timeZone }: Props) => {
     });
     messageService.success(
       <T keyName="settings_notifications_message_saved" />
-    );
-    await queryClient.invalidateQueries(
-      matchUrlPrefix(NOTIFICATION_SETTINGS_PREFIX)
     );
   };
 

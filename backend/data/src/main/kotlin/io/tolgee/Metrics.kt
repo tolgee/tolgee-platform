@@ -53,12 +53,11 @@ class Metrics(
       .tag("outcome", outcome.name.lowercase())
       .register(meterRegistry)
 
-  /** [reason]: click or away. */
-  fun workNotificationEndedCounter(reason: String): Counter =
+  fun workNotificationEndedCounter(reason: WorkEndReason): Counter =
     Counter
       .builder("tolgee.notifications.work.ended")
       .description("Work notifications ended by a click or by coming back after time away")
-      .tag("reason", reason)
+      .tag("reason", reason.name.lowercase())
       .register(meterRegistry)
 
   fun workNotificationDroppedCounter(stage: DropStage): Counter =

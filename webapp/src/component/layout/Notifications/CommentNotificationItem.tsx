@@ -46,6 +46,9 @@ export const CommentNotificationItem: FunctionComponent<
 > = ({ notification, ...props }) => {
   const comment = notification.linkedComment;
   const flag = comment && languageInfo[comment.languageTag]?.flags?.[0];
+  const commentText = comment && (
+    <CommentText text={comment.text} mentionedUsers={comment.mentionedUsers} />
+  );
   const params = {
     name: notification.originatingUser?.name ?? '',
     b: <b />,
@@ -93,18 +96,10 @@ export const CommentNotificationItem: FunctionComponent<
             <Tooltip
               components={{ Tooltip: StyledCommentTooltip }}
               disableInteractive
-              title={
-                <CommentText
-                  text={comment.text}
-                  mentionedUsers={comment.mentionedUsers}
-                />
-              }
+              title={commentText}
             >
               <StyledPreview data-cy="notifications-comment-preview">
-                <CommentText
-                  text={comment.text}
-                  mentionedUsers={comment.mentionedUsers}
-                />
+                {commentText}
               </StyledPreview>
             </Tooltip>
           </>

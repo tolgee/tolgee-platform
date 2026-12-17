@@ -121,12 +121,11 @@ export const NotificationsPopup: React.FC<
       return client.subscribe(
         `/users/${user.id}/notifications-changed`,
         (event) => {
-          if (openRef.current && event.data.workNotificationsChanged) {
-            notificationsLoadable.refetch();
-          } else if (
-            event.data.newNotification ||
-            event.data.workNotificationsChanged
-          ) {
+          const changed =
+            event.data.newNotification || event.data.workNotificationsChanged;
+          if (changed && openRef.current) {
+            notificationsLoadable.refetch({ cancelRefetch: true });
+          } else if (changed) {
             notificationsLoadable.remove();
           }
           onNotificationsChanged(event);
