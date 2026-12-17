@@ -371,6 +371,14 @@ class GitTranslationFilesFinderTest {
   }
 
   @Test
+  fun `Flutter files in folders with a dash are one place and keep both separators`() {
+    val place = places("l10n/en/app_en.arb", "l10n/pt-BR/app_pt_BR.arb").single()
+
+    place.template.assert.isEqualTo("l10n/{languageTag}/app_{snakeLanguageTag}.arb")
+    read(place.examplePath, extension = "arb").template.assert.isEqualTo(place.template)
+  }
+
+  @Test
   fun `the place with more project languages comes first`() {
     val places =
       places(
