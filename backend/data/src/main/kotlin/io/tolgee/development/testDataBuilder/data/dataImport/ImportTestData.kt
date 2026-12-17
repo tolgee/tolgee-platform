@@ -214,6 +214,28 @@ class ImportTestData {
     return user.self
   }
 
+  fun addViewOnlyMember(): UserAccount {
+    val user =
+      this.root.addUserAccount {
+        name = "View only member"
+        username = "view_only_member"
+      }
+    this.projectBuilder.addPermission {
+      this.user = user.self
+      this.type = ProjectPermissionType.VIEW
+    }
+    return user.self
+  }
+
+  fun makeProjectPublicAndAddNonMember(): UserAccount {
+    project.public = true
+    return this.root
+      .addUserAccount {
+        name = "Non member"
+        username = "non_member"
+      }.self
+  }
+
   fun addImportSettingsOfTwoMembers() {
     val secondMember =
       this.root.addUserAccount {
