@@ -104,7 +104,7 @@ class GitHubProvider(
     val uri = repoUri(repo, "/contents/${encodePath(path)}", mapOf("ref" to ref))
     val token = token(repo)
     try {
-      val bytes = http.bytes(HttpMethod.GET, uri, token, accept = GitHubHttp.ACCEPT_RAW) ?: return null
+      val bytes = http.bytes(HttpMethod.GET, uri, token, accept = GitHubHttp.ACCEPT_RAW) ?: return ""
       return GitFileText.decode(bytes)
     } catch (e: GitHubHttpException) {
       if (e.status == HttpStatus.NOT_FOUND.value()) return null
@@ -114,11 +114,86 @@ class GitHubProvider(
     }
   }
 
+  override fun getFiles(
+    repo: GitRepositoryRef,
+    paths: Collection<String>,
+    ref: String,
+  ): Map<String, String> {
+    return paths
+      .distinct()
+      .chunked(FILES_PER_REQUEST)
+      .map { group -> readGroup(repo, group, ref) }
+      .fold(emptyMap()) { all, group -> all + group }
+  }
+
+  private fun readGroup(
+    repo: GitRepositoryRef,
+    paths: List<String>,
+    ref: String,
+  ): Map<String, String> {
+    val answers = askForFiles(repo, paths, ref)
+    return paths
+      .mapIndexedNotNull { index, path ->
+        val answer = answers?.get("file$index")
+        val isMissing = answer != null && answer.isNull
+        if (isMissing) return@mapIndexedNotNull null
+        val blob = answer?.toBlob()
+        val text = blob?.exactText()?.takeUnless { mayBeLink(it) } ?: getFile(repo, path, ref)
+        if (text == null && blob != null) throw GitProviderException(Message.GIT_REPOSITORY_FILE_INVALID, path)
+        text?.let { path to it }
+      }.toMap()
+  }
+
+  /**
+   * The content of a symbolic link is the path it points to, and the answer does not say that the
+   * file is one. [getFile] follows the link.
+   */
+  private fun mayBeLink(text: String): Boolean {
+    return text.isNotEmpty() && '\n' !in text && text.first() !in "{[<"
+  }
+
+  private fun JsonNode.toBlob(): GitBlob? {
+    val sha = get("oid") ?: return null
+    return GitBlob(get("text")?.takeUnless { it.isNull }?.asString(), sha.asString())
+  }
+
+  /** One field for every path, in their order. Null when GitHub could not answer for all of them. */
+  private fun askForFiles(
+    repo: GitRepositoryRef,
+    paths: List<String>,
+    ref: String,
+  ): JsonNode? {
+    paths.forEach { requirePlainPath(it) }
+    val variables =
+      mapOf("owner" to repo.fullName.substringBefore('/'), "name" to repo.fullName.substringAfter('/')) +
+        paths.mapIndexed { index, path -> "file$index" to "$ref:$path" }
+    val answer =
+      try {
+        graphQl(repo, filesQuery(paths.size), variables)
+      } catch (e: GitProviderException) {
+        return null
+      }
+    if (answer.firstError() != null) return null
+    return answer.get("data")?.get("repository")
+  }
+
+  private fun filesQuery(count: Int): String {
+    val parameters = (0 until count).joinToString("") { $$", $file$$it: String!" }
+    val fields = (0 until count).joinToString(" ") { $$"file$$it: object(expression: $file$$it) { ...file }" }
+    return $$"""
+      query($owner: String!, $name: String!$$parameters) {
+        repository(owner: $owner, name: $name) { $$fields }
+      }
+      fragment file on Blob { oid text }
+      """.trimIndent()
+  }
+
   override fun pushCommit(
     repo: GitRepositoryRef,
     branch: String,
     parentSha: String,
     files: Map<String, String>,
+    newPaths: Set<String>,
     message: String,
     expectedTip: String?,
   ): String? {
@@ -569,9 +644,13 @@ class GitHubProvider(
    * repository.
    */
   private fun encodePath(path: String): String {
-    val segments = path.split('/')
-    if (segments.any { it == "." || it == ".." }) throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, path)
-    return segments.joinToString("/") { UriUtils.encodePathSegment(it, Charsets.UTF_8) }
+    requirePlainPath(path)
+    return path.split('/').joinToString("/") { UriUtils.encodePathSegment(it, Charsets.UTF_8) }
+  }
+
+  private fun requirePlainPath(path: String) {
+    if (path.split('/').none { it == "." || it == ".." }) return
+    throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, path)
   }
 
   companion object {
@@ -581,6 +660,7 @@ class GitHubProvider(
     private const val PAGE_SIZE = 100
     private const val MAX_PAGES = 10
     private const val MAX_REPOSITORIES = 500
+    private const val FILES_PER_REQUEST = 50
 
     /** GitHub lists at most this many files in a comparison and does not say when it cut the list. */
     private const val COMPARE_FILE_LIMIT = 300

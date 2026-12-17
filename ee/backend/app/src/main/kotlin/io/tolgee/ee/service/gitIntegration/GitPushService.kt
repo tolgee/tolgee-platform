@@ -360,8 +360,7 @@ class GitPushService(
       val changes = plan.files
       if (changes.isEmpty()) return Outcome.NothingToPush(plan.targetTip)
       if (replacesGitEdits(job, plan)) return Outcome.ChangedInGit
-      val files = changes.associate { it.path to it.after }
-      commitToTarget(job, plan.targetTip, files)?.let { return Outcome.Committed(it) }
+      commitToTarget(job, plan.targetTip, changes)?.let { return Outcome.Committed(it) }
     }
     throw GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "The branch keeps changing")
   }
@@ -373,10 +372,12 @@ class GitPushService(
   private fun commitToTarget(
     job: PushJob,
     tip: String,
-    files: Map<String, String>,
+    changes: List<GitPlannedFile>,
   ): String? {
+    val files = contentsOf(changes)
     try {
-      return gitProvider.pushCommit(job.repo, job.gitBranch, tip, files, job.commitMessage, expectedTip = tip)
+      val newPaths = newPathsOf(changes)
+      return gitProvider.pushCommit(job.repo, job.gitBranch, tip, files, newPaths, job.commitMessage, expectedTip = tip)
     } catch (e: GitProviderException) {
       landedCommit(job.repo, job.gitBranch, parent = tip, expectedTip = tip, files)?.let { return it }
       val isProtected = runCatching { gitProvider.isBranchProtected(job.repo, job.gitBranch) }.getOrDefault(false)
@@ -402,7 +403,7 @@ class GitPushService(
     val isThatCommit =
       runCatching {
         gitProvider.getCommit(repo, tip).parentShas == listOf(parent) &&
-          files.all { (path, content) -> gitProvider.getFile(repo, path, tip) == content }
+          gitProvider.getFiles(repo, files.keys, tip) == files
       }.getOrDefault(false)
     return tip.takeIf { isThatCommit }
   }
@@ -439,9 +440,8 @@ class GitPushService(
         return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision), tip)
       }
     }
-    val files = changes.associate { it.path to it.after }
     val commit =
-      commitToHead(job, tip, files, expectedTip = head?.sha, progress)
+      commitToHead(job, tip, changes, expectedTip = head?.sha, progress)
         ?: return lookAgain(job, progress, mayLookAgain)
 
     val description = describe(changes)
@@ -494,13 +494,15 @@ class GitPushService(
   private fun commitToHead(
     job: PushJob,
     targetTip: String,
-    files: Map<String, String>,
+    changes: List<GitPlannedFile>,
     expectedTip: String?,
     progress: Progress,
   ): String? {
+    val files = contentsOf(changes)
+    val newPaths = newPathsOf(changes)
     val commit =
       try {
-        gitProvider.pushCommit(job.repo, job.headBranch, targetTip, files, job.commitMessage, expectedTip)
+        gitProvider.pushCommit(job.repo, job.headBranch, targetTip, files, newPaths, job.commitMessage, expectedTip)
       } catch (e: Exception) {
         landedCommit(job.repo, job.headBranch, targetTip, expectedTip, files)?.let {
           progress.moved = Moved(it, targetTip)
@@ -510,6 +512,10 @@ class GitPushService(
     if (commit != null) progress.moved = Moved(commit, targetTip)
     return commit
   }
+
+  private fun contentsOf(changes: List<GitPlannedFile>) = changes.associate { it.path to it.after }
+
+  private fun newPathsOf(changes: List<GitPlannedFile>) = changes.filter { it.before == null }.map { it.path }.toSet()
 
   private fun currentPullRequest(job: PushJob): CurrentPullRequest {
     val listed = gitProvider.findOpenPullRequest(job.repo, job.headBranch, job.gitBranch)
