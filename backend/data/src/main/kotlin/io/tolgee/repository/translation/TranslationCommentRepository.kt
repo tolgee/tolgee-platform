@@ -37,11 +37,11 @@ interface TranslationCommentRepository : JpaRepository<TranslationComment, Long>
   fun findAllForNotifications(ids: Collection<Long>): List<TranslationComment>
 
   @Query(
-    "select tc.author.id, tc.text from TranslationComment tc where tc.translation.id = :translationId and tc.id <> :exceptId",
+    "select tc.author.id, tc.text from TranslationComment tc where tc.translation.id = :translationId and tc.id < :commentId",
   )
-  fun findAuthorsAndTexts(
+  fun findEarlierAuthorsAndTexts(
     translationId: Long,
-    exceptId: Long,
+    commentId: Long,
   ): List<Array<Any>>
 
   @Query(

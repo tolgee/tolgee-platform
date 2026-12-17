@@ -1,6 +1,5 @@
 package io.tolgee.service.notification.comment
 
-import io.tolgee.model.enums.Scope
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.translation.TranslationComment
@@ -22,11 +21,15 @@ class CommentNotifier(
   private val notificationSettingsService: NotificationSettingsService,
 ) {
   fun notify(comment: TranslationComment) {
-    val participants =
-      translationCommentRepository.findAuthorsAndTexts(comment.translation.id, comment.id).flatMap { (authorId, text) ->
-        CommentMentions.userIds(text as String) + authorId as Long
-      }
-    notifyRecipients(comment, mentioned = CommentMentions.userIds(comment.text), participants = participants.toSet())
+    val earlier =
+      translationCommentRepository
+        .findEarlierAuthorsAndTexts(comment.translation.id, comment.id)
+        .map { (authorId, text) -> authorId as Long? to text as String }
+    notifyRecipients(
+      comment,
+      mentioned = CommentMentions.userIds(comment.text),
+      participants = CommentMentions.threadUserIds(comment.text, earlier),
+    )
   }
 
   fun notifyNewMentions(
@@ -35,7 +38,7 @@ class CommentNotifier(
   ) {
     val added = CommentMentions.userIds(comment.text) - CommentMentions.userIds(previousText)
     if (added.isEmpty()) return
-    notifyRecipients(comment, added, emptySet())
+    notifyRecipients(comment, mentioned = added, participants = emptySet())
   }
 
   private fun notifyRecipients(
@@ -58,7 +61,7 @@ class CommentNotifier(
           Notification().apply {
             user = recipient
             this.project = project
-            type = if (recipient.id in mentioned) NotificationType.COMMENT_MENTION else NotificationType.COMMENT_REPLY
+            type = typeFor(recipient.id, mentioned)
             originatingUser = comment.author
             linkedComment = comment
           }
@@ -66,13 +69,17 @@ class CommentNotifier(
     notificationService.notifyAboutComment(notifications, settings)
   }
 
+  private fun typeFor(
+    recipientId: Long,
+    mentioned: Set<Long>,
+  ): NotificationType {
+    if (recipientId in mentioned) return NotificationType.COMMENT_MENTION
+    return NotificationType.COMMENT_REPLY
+  }
+
   private fun canSee(
     projectId: Long,
     userId: Long,
     languageId: Long,
-  ): Boolean {
-    val permissions = permissionService.getProjectPermissionData(projectId, userId).computedPermissions
-    if (Scope.TRANSLATIONS_VIEW !in permissions.expandedScopes) return false
-    return runCatching { permissions.checkViewPermitted(languageId) }.isSuccess
-  }
+  ) = permissionService.getProjectPermissionData(projectId, userId).computedPermissions.canViewTranslations(languageId)
 }

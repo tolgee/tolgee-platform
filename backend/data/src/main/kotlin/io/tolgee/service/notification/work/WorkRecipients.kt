@@ -4,7 +4,6 @@ import io.tolgee.dtos.ComputedPermissionDto
 import io.tolgee.dtos.cacheable.IPermission
 import io.tolgee.dtos.cacheable.PermissionDto
 import io.tolgee.dtos.cacheable.ProjectDto
-import io.tolgee.exceptions.LanguageNotPermittedException
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
@@ -67,18 +66,9 @@ class WorkRecipients(
     return WorkRecipient(
       userId = userId,
       hasSummary = row.summaryFrequency != SummaryFrequency.OFF.name,
-      editLanguageIds =
-        permittedLanguages(permission, Scope.TRANSLATIONS_EDIT, languageIds) {
-          permission.checkTranslatePermitted(it)
-        },
-      reviewLanguageIds =
-        permittedLanguages(permission, Scope.TRANSLATIONS_STATE_EDIT, languageIds) {
-          permission.checkStateChangePermitted(it)
-        },
-      viewLanguageIds =
-        permittedLanguages(permission, Scope.TRANSLATIONS_VIEW, languageIds) {
-          permission.checkViewPermitted(it)
-        },
+      editLanguageIds = languageIds.filter { permission.canTranslate(it) }.toSet(),
+      reviewLanguageIds = languageIds.filter { permission.canChangeState(it) }.toSet(),
+      viewLanguageIds = languageIds.filter { permission.canViewTranslations(it) }.toSet(),
     )
   }
 
@@ -106,28 +96,6 @@ class WorkRecipients(
       suggestLanguageIds = null,
       suggestManageLanguageIds = null,
     )
-  }
-
-  private fun permittedLanguages(
-    permission: ComputedPermissionDto,
-    scope: Scope,
-    languageIds: List<Long>,
-    check: (Long) -> Unit,
-  ): Set<Long> {
-    if (scope !in permission.expandedScopes) return emptySet()
-    return languageIds.filter { isPermitted(it, check) }.toSet()
-  }
-
-  private fun isPermitted(
-    languageId: Long,
-    check: (Long) -> Unit,
-  ): Boolean {
-    try {
-      check(languageId)
-      return true
-    } catch (e: LanguageNotPermittedException) {
-      return false
-    }
   }
 
   private fun parseList(value: String?): List<String> = value?.split(",")?.filter { it.isNotBlank() }.orEmpty()
