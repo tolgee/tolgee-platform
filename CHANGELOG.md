@@ -1,3 +1,16 @@
+# [3.262.0](https://github.com/tolgee/tolgee-platform/compare/v3.261.0...v3.262.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* release the email message rendering and verification code fixes ([#4211](https://github.com/tolgee/tolgee-platform/issues/4211)) ([39d2852](https://github.com/tolgee/tolgee-platform/commit/39d2852137951bc4746481d28aafcb5d112be241))
+* render the library Storybook with the app theme, and add Foundations pages ([#4202](https://github.com/tolgee/tolgee-platform/issues/4202)) ([43a1f30](https://github.com/tolgee/tolgee-platform/commit/43a1f3025cab57d7768c08f67440d1eabe2e6240)), closes [#3812](https://github.com/tolgee/tolgee-platform/issues/3812)
+
+
+### Features
+
+* move icons and illustrations into the library, and show the sleepy mouse in every empty list ([#4207](https://github.com/tolgee/tolgee-platform/issues/4207)) ([5a99354](https://github.com/tolgee/tolgee-platform/commit/5a99354402c54edd140316a4081fe8475f3a466e)), closes [#4202](https://github.com/tolgee/tolgee-platform/issues/4202) [#4202](https://github.com/tolgee/tolgee-platform/issues/4202)
+
 # [3.261.0](https://github.com/tolgee/tolgee-platform/compare/v3.260.4...v3.261.0) (2026-12-15)
 
 
