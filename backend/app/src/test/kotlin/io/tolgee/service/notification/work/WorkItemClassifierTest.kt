@@ -2,6 +2,7 @@ package io.tolgee.service.notification.work
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
+import io.tolgee.development.testDataBuilder.builders.TranslationCommentBuilder
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.enums.SystemActor
@@ -193,6 +194,22 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  fun `a comment counts only on a key of the default branch`() {
+    testData.addBranches()
+    val mainComment = testData.addComment(testData.mainKeyDe, "Is this formal enough?")
+    val featureComment = testData.addComment(testData.featureKeyDe, "Is this formal enough?")
+    save()
+
+    classifier
+      .classify(
+        listOf(commentItem(mainComment, testData.mainKeyDe), commentItem(featureComment, testData.featureKeyDe)),
+        flags(),
+      ).map { it.itemId }
+      .assert
+      .containsExactly(mainComment.self.id)
+  }
+
+  @Test
   fun `deleted language drops the item without error`() {
     val german = testData.addGermanCase("c.german", "A", outdated = true)
     save()
@@ -244,6 +261,11 @@ class WorkItemClassifierTest : ProjectAuthControllerTest("/v2/projects/") {
     result.authorIds.assert.containsExactly(testData.tom.self.id)
     result.hasSystemActor.assert.isTrue()
   }
+
+  private fun commentItem(
+    comment: TranslationCommentBuilder,
+    translation: TranslationBuilder,
+  ) = dueItem("COMMENT_ADDED", comment.self.id, translation.self.key.id, translation.self.language.id)
 
   private fun save() {
     testDataService.saveTestData(testData.root)

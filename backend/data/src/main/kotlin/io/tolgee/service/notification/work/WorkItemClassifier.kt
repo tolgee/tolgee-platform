@@ -58,9 +58,9 @@ class WorkItemClassifier(
     threads: Map<Long, Set<Long>>,
   ): Work? {
     if (state == null) return null
-    if (item.type == NotificationType.COMMENT_ADDED.name) return classifyComment(item, state, threads)
-    if (!state.keyExists) return null
+    if (!state.keyInDefaultBranch) return null
     return when (item.type) {
+      NotificationType.COMMENT_ADDED.name -> classifyComment(item, state, threads)
       NotificationType.NEW_KEYS.name ->
         Work(
           type = NotificationType.NEW_KEYS,
@@ -145,7 +145,6 @@ class WorkItemClassifier(
     )
   }
 
-  /** Comments count in every branch, so the key may live in any branch that is not deleted. */
   private fun classifyComment(
     item: DueItem,
     state: ItemState,
@@ -208,9 +207,8 @@ class WorkItemClassifier(
         """
         select i.pending_id,
           k.id is not null and k.deleted_at is null
-            and (k.branch_id is null or (b.is_default and b.deleted_at is null)) as key_exists,
-          c.id is not null and k.id is not null and k.deleted_at is null
-            and (b.id is null or b.deleted_at is null) as comment_exists,
+            and (k.branch_id is null or (b.is_default and b.deleted_at is null)) as key_in_default_branch,
+          c.id is not null as comment_exists,
           coalesce(t.language_id, s.language_id, ct.language_id) as language_id,
           l.id is not null and l.deleted_at is null as language_exists,
           t.text, t.state, coalesce(t.outdated, false) as outdated, r.status as ai_review_status,
@@ -237,7 +235,7 @@ class WorkItemClassifier(
 
   private fun toItemState(rs: ResultSet) =
     ItemState(
-      keyExists = rs.getBoolean("key_exists"),
+      keyInDefaultBranch = rs.getBoolean("key_in_default_branch"),
       commentExists = rs.getBoolean("comment_exists"),
       languageId = rs.getLongOrNull("language_id"),
       languageExists = rs.getBoolean("language_exists"),
@@ -251,7 +249,7 @@ class WorkItemClassifier(
 
   /** Raw enum values are parsed on use, inside the per-item error handling, so one bad row drops only its item. */
   private class ItemState(
-    val keyExists: Boolean,
+    val keyInDefaultBranch: Boolean,
     val commentExists: Boolean,
     val languageId: Long?,
     val languageExists: Boolean,

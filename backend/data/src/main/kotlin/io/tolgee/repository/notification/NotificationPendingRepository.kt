@@ -147,8 +147,7 @@ class NotificationPendingRepository(
         select * from page
         where page.revision_type <> 2
         and (
-          page.entity_class = 'TranslationComment'
-          or page.branch_id is null
+          page.branch_id is null
           or page.branch_id = (
             select b.id from branch b
             where b.project_id = :projectId and b.is_default and b.deleted_at is null

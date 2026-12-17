@@ -100,27 +100,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `a comment in another branch is an item too`() {
-    testDataService.cleanTestData(testData.root)
-    testData = WorkNotificationsTestData().apply { addBranches() }
-    testDataService.saveTestData(testData.root)
-    userAccount = testData.anna
-    projectSupplier = { testData.project }
-    val featureTranslationId =
-      jdbcTemplate.queryForObject(
-        "select t.id from translation t join key k on k.id = t.key_id where k.name = 'feature.key'",
-        Long::class.java,
-      )!!
-
-    val commentId = addComment(featureTranslationId)
-    processPending()
-
-    items().map { it.type to it.itemId }.assert.containsExactly("COMMENT_ADDED" to commentId)
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `translation text changed`() {
+  fun `a changed translation text makes the translation an item`() {
     setText("de", "Gesamt")
     processPending()
 

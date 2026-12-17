@@ -37,6 +37,8 @@ class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
   lateinit var cartPayDe: TranslationBuilder
   lateinit var mainBranch: Branch
   lateinit var featureBranch: Branch
+  lateinit var mainKeyDe: TranslationBuilder
+  lateinit var featureKeyDe: TranslationBuilder
   val anna get() = user
   val tom: UserAccountBuilder = root.addUserAccount { username = "tom@work.test" }
   val eva: UserAccountBuilder = root.addUserAccount { username = "eva@work.test" }
@@ -256,15 +258,17 @@ class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
 
   fun addBranches() {
     project.useBranching = true
-    mainBranch = addBranchWithKey("main", isDefault = true, keyName = "main.key")
-    featureBranch = addBranchWithKey("feature", isDefault = false, keyName = "feature.key")
+    mainKeyDe = addGermanTranslationInBranch("main", isDefault = true, keyName = "main.key")
+    featureKeyDe = addGermanTranslationInBranch("feature", isDefault = false, keyName = "feature.key")
+    mainBranch = mainKeyDe.self.key.branch!!
+    featureBranch = featureKeyDe.self.key.branch!!
   }
 
-  private fun addBranchWithKey(
+  private fun addGermanTranslationInBranch(
     branchName: String,
     isDefault: Boolean,
     keyName: String,
-  ): Branch {
+  ): TranslationBuilder {
     val branch =
       projectBuilder
         .addBranch {
@@ -272,12 +276,13 @@ class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
           project = this@WorkNotificationsTestData.project
           this.isDefault = isDefault
         }.self
+    lateinit var translation: TranslationBuilder
     projectBuilder
       .addKey {
         name = keyName
         this.branch = branch
-      }.build { addTranslation("de", "Text") }
-    return branch
+      }.build { translation = addTranslation("de", "Text") }
+    return translation
   }
 
   fun chooseProjectLanguages(

@@ -43,9 +43,9 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 6. Only the default branch sends work notifications
 
-- **Decision:** Work in other branches is not counted. A branch merge counts like an import. Comments and mentions work in every branch.
-- **Why:** Work in a feature branch is not ready for translators yet. A comment is a direct question, wherever it is.
-- **Example:** A developer adds 50 keys in branch `checkout-v2`. Nobody is notified. When the branch is merged, the 50 keys count as new keys. A mention in that branch notifies at once.
+- **Decision:** Work in other branches is not counted, and that includes Comments. A branch merge counts like an import. Mentions and replies work in every branch: their link opens the key in its branch.
+- **Why:** Work in a feature branch is not ready for translators yet. A mention or reply is a direct question, wherever it is.
+- **Example:** A developer adds 50 keys in branch `checkout-v2`. Nobody is notified. When the branch is merged, the 50 keys count as new keys. A mention in that branch notifies at once. A plain comment there is not counted, because the link of a work notification opens the default branch.
 
 ## What counts as work
 
@@ -376,8 +376,8 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 - **Decision:** A thread is all comments on one translation.
   - **Mentions** (`COMMENT_MENTION`, `COMMENT_REPLY`): a mention of you, or a reply in a thread you wrote in or were mentioned in. The comment request writes them, and needs view access to the translation's language, checked with the computed project permission of these few people.
   - **Comments** (`COMMENT_ADDED`): every new comment on a translation in your languages, with audience `WORK` (your edit and review languages after the project language choice). The work run counts them, like the other work types.
-  - The author never gets anything. A thread person with Mentions on gets the mention or reply and is not counted for Comments; with Mentions off, they count like any reader of the language. `CommentMentions.threadUserIds` defines the thread for both places.
-  - Comments count in every branch, never wait for jobs or QA, and a comment deleted before the run is not counted. Editing a comment does not count it again.
+  - The author never gets anything. A thread person with Mentions on gets the mention or reply and is not counted for Comments; with Mentions off, they count like any reader of the language. `CommentMentions.threadUserIds` defines the thread for both places: the people in the comment and in the comments before it.
+  - Comments count only on keys of the default branch (decision 6), never wait for jobs or QA, and a comment deleted before the run is not counted. Editing a comment does not count it again.
   - **Team decision.**
 - **Why:** Mentions and replies are the two problems of the pitch. Reviewers also want to know about every comment in their languages, not only in threads they joined. Counting plain comments in the run keeps the comment request cheap: under 50 parallel users the request-side counter waited on row locks (p95 7 s). The pending row is written with the comment, so no comment is lost.
 - **Example:** Jana translates German. Anna comments on a German translation: Jana's "new comments" row counts 1. Anna then writes "@Vera can you check?": Vera, a viewer, gets the mention, and Jana's row counts 2. A community contributor mentioned in a public project gets the mention too.
