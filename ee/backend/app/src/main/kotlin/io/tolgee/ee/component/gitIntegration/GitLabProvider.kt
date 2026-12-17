@@ -447,9 +447,24 @@ class GitLabProvider(
     repo: GitRepositoryRef,
     number: Int,
     body: String,
-  ) {
-    call {
-      http.json(HttpMethod.POST, projectUri(repo, "/merge_requests/$number/notes"), token(repo), mapOf("body" to body))
+  ): Long {
+    val uri = projectUri(repo, "/merge_requests/$number/notes")
+    return call { http.json(HttpMethod.POST, uri, token(repo), mapOf("body" to body)) }.get("id").asLong()
+  }
+
+  override fun updateComment(
+    repo: GitRepositoryRef,
+    number: Int,
+    commentId: Long,
+    body: String,
+  ): Boolean {
+    val uri = projectUri(repo, "/merge_requests/$number/notes/$commentId")
+    try {
+      http.json(HttpMethod.PUT, uri, token(repo), mapOf("body" to body))
+      return true
+    } catch (e: GitLabHttpException) {
+      if (e.status == HttpStatus.NOT_FOUND.value()) return false
+      throw e.toProviderException()
     }
   }
 

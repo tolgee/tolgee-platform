@@ -18,6 +18,7 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitMergeBlocker
+import io.tolgee.model.gitIntegration.GitPauseChange
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushKeys
 import io.tolgee.model.gitIntegration.GitPushMethod
@@ -600,7 +601,7 @@ class GitPushService(
     job: PushJob,
     outcome: Outcome,
   ) {
-    var paused: GitPullRequestTracker.PausedPullRequest? = null
+    var announcement: GitPullRequestTracker.PauseAnnouncement? = null
     var alert: GitAlert? = null
     executeInNewTransaction(transactionManager) {
       val mapping = schedulingService.findLocked(job.mappingId) ?: return@executeInNewTransaction
@@ -612,26 +613,28 @@ class GitPushService(
 
         is Outcome.Pushed -> {
           storeSuccess(mapping, job, outcome.pullRequest, outcome.changes, now)
-          mapping.storeOpenPullRequest(
-            GitPullRequestState.OPEN,
-            outcome.commit,
-            outcome.targetTip,
-            tracker.nextCheckAt(),
-          )
+          val change =
+            mapping.storeOpenPullRequest(
+              GitPullRequestState.OPEN,
+              outcome.commit,
+              outcome.targetTip,
+              tracker.nextCheckAt(),
+            )
+          announcement = tracker.announcementOf(mapping, change)
           mapping.syncedCommitSha = outcome.targetTip
         }
 
         is Outcome.AlreadyCurrent -> {
           val decision = outcome.open.decision
           storeSuccess(mapping, job, outcome.open.pullRequest, outcome.changes, mapping.lastPushedAt ?: now)
-          val becamePaused =
+          val change =
             mapping.storeOpenPullRequest(
               decision.state,
               decision.pushedCommitSha,
               outcome.checkedTargetSha,
               tracker.nextCheckAt(),
             )
-          if (becamePaused) paused = tracker.pausedOf(mapping)
+          announcement = tracker.announcementOf(mapping, change)
           mapping.syncedCommitSha = outcome.targetTip
         }
 
@@ -657,7 +660,7 @@ class GitPushService(
         }
 
         is Outcome.Held -> {
-          if (storeHeld(mapping, outcome.open)) paused = tracker.pausedOf(mapping)
+          announcement = tracker.announcementOf(mapping, storeHeld(mapping, outcome.open))
         }
 
         Outcome.LeftClosed -> {
@@ -666,7 +669,7 @@ class GitPushService(
       }
       branchMappingRepository.save(mapping)
     }
-    paused?.let { tracker.announcePause(it) }
+    announcement?.let { tracker.announce(it) }
     alert?.let { alertService.alert(it) }
   }
 
@@ -680,8 +683,7 @@ class GitPushService(
     mapping.pullRequestChanges = pullRequestChanges
     // A merged pull request keeps its number, so the row can still link to it.
     if (pullRequest != null || mapping.pullRequestState != GitPullRequestState.MERGED) {
-      mapping.pullRequestNumber = pullRequest?.number
-      mapping.pullRequestUrl = pullRequest?.url
+      mapping.linkPullRequest(pullRequest?.number, pullRequest?.url)
     }
     if (pullRequest == null) {
       mapping.nextCheckAt = null
@@ -711,15 +713,13 @@ class GitPushService(
     )
   }
 
-  /** Returns true when the pull request became paused. */
   private fun storeHeld(
     mapping: GitBranchMapping,
     held: OpenPullRequest,
-  ): Boolean {
-    mapping.pullRequestNumber = held.pullRequest.number
-    mapping.pullRequestUrl = held.pullRequest.url
+  ): GitPauseChange? {
+    mapping.linkPullRequest(held.pullRequest.number, held.pullRequest.url)
     val decision = held.decision
-    val becamePaused =
+    val change =
       mapping.storeOpenPullRequest(
         decision.state,
         decision.pushedCommitSha,
@@ -729,7 +729,7 @@ class GitPushService(
     // Left due, the checker would come back every minute and be held again.
     mapping.nextPushAt = null
     mapping.clearFailure()
-    return becamePaused
+    return change
   }
 
   /** Returns the alert to send when this failure is the one people are to hear of. */

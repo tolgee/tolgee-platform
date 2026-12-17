@@ -15,6 +15,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.gitIntegration.GitBranchMapping
 import io.tolgee.model.gitIntegration.GitMergeBlocker
+import io.tolgee.model.gitIntegration.GitPauseChange
 import io.tolgee.model.gitIntegration.GitPullRequestState
 import io.tolgee.model.gitIntegration.GitPushMethod
 import io.tolgee.model.gitIntegration.GitRepositoryConnection
@@ -258,56 +259,83 @@ class GitPullRequestTracker(
     when (decision) {
       is GitPullRequestDecision.Ended -> storeEndedAndRemoveMergedBranch(branchMappingId, decision)
       GitPullRequestDecision.HeadBranchGone -> storeNextCheck(branchMappingId)
-      is GitPullRequestDecision.Open -> storeOpen(branchMappingId, decision)?.let { announcePause(it) }
+      is GitPullRequestDecision.Open -> storeOpen(branchMappingId, decision)?.let { announce(it) }
     }
   }
 
-  /** Returns the pull request when it became paused with this call. */
+  /** Returns what to announce when the pull request was paused or resumed with this call. */
   private fun storeOpen(
     branchMappingId: Long,
     decision: GitPullRequestDecision.Open,
-  ): PausedPullRequest? {
+  ): PauseAnnouncement? {
     return executeInNewTransaction(transactionManager) {
       val mapping = findLockedOpen(branchMappingId) ?: return@executeInNewTransaction null
       val previous = mapping.pullRequestState
-      val becamePaused =
+      val change =
         mapping.storeOpenPullRequest(decision.state, decision.pushedCommitSha, decision.checkedTargetSha, nextCheckAt())
       mapping.mergeBlocker = decision.mergeBlocker
       if (hasSomethingToPlan(mapping, previous, decision)) schedulingService.planWaiting(mapping)
       branchMappingRepository.save(mapping)
-      pausedOf(mapping).takeIf { becamePaused }
+      announcementOf(mapping, change)
     }
   }
 
-  fun pausedOf(mapping: GitBranchMapping): PausedPullRequest? {
+  fun announcementOf(
+    mapping: GitBranchMapping,
+    change: GitPauseChange?,
+  ): PauseAnnouncement? {
+    if (change == null) return null
     val number = mapping.pullRequestNumber ?: return null
     val connection = mapping.connection
-    return PausedPullRequest(
+    return PauseAnnouncement(
+      change,
+      mapping.id,
       GitPushService.repoOf(connection),
       number,
+      mapping.pauseCommentId,
       connection.project.id,
       GitAlert(mapping, NotificationType.GIT_UPDATES_PAUSED),
     )
   }
 
   /** Asks the provider, so the caller must not have a transaction open. */
-  fun announcePause(paused: PausedPullRequest) {
+  fun announce(announcement: PauseAnnouncement) {
     try {
-      gitProvider.commentOnPullRequest(paused.repo, paused.number, pauseComment(paused))
+      comment(announcement)
     } catch (e: Exception) {
-      logger.warn("Could not comment on the paused pull request ${paused.number} of project ${paused.projectId}", e)
+      val number = announcement.number
+      logger.warn("Could not comment on the pull request $number of project ${announcement.projectId}", e)
     }
-    alertService.alert(paused.alert)
+    if (announcement.change == GitPauseChange.PAUSED) alertService.alert(announcement.alert)
   }
 
-  private fun pauseComment(paused: PausedPullRequest): String {
+  /** One comment per pull request says whether its pushes are paused now. */
+  private fun comment(announcement: PauseAnnouncement) {
+    val text = textOf(announcement)
+    val isUpdated =
+      announcement.commentId?.let { gitProvider.updateComment(announcement.repo, announcement.number, it, text) }
+    if (isUpdated == true || announcement.change == GitPauseChange.RESUMED) return
+    val commentId = gitProvider.commentOnPullRequest(announcement.repo, announcement.number, text)
+    executeInNewTransaction(transactionManager) {
+      val mapping = schedulingService.findLocked(announcement.branchMappingId) ?: return@executeInNewTransaction
+      if (mapping.pullRequestNumber != announcement.number) return@executeInNewTransaction
+      mapping.pauseCommentId = commentId
+      branchMappingRepository.save(mapping)
+    }
+  }
+
+  private fun textOf(announcement: PauseAnnouncement): String {
+    val provider = announcement.repo.provider
+    if (announcement.change == GitPauseChange.RESUMED) {
+      return i18n.translate("git-integration.resume-comment.$provider")
+    }
     val gitTabText = i18n.translate("git-integration.pause-comment.git-tab")
     val gitTab =
       frontendUrlProvider.stableUrl
         ?.trimEnd('/')
-        ?.let { "[$gitTabText]($it/projects/${paused.projectId}/developer/git)" }
+        ?.let { "[$gitTabText]($it/projects/${announcement.projectId}/developer/git)" }
         ?: gitTabText
-    return i18n.translate("git-integration.pause-comment.${paused.repo.provider}", gitTab)
+    return i18n.translate("git-integration.pause-comment.$provider", gitTab)
   }
 
   /** Never moves a push that is planned already: that would push a busy target branch's update out forever. */
@@ -379,9 +407,12 @@ class GitPullRequestTracker(
     val activity: SystemActivity,
   )
 
-  class PausedPullRequest(
+  class PauseAnnouncement(
+    val change: GitPauseChange,
+    val branchMappingId: Long,
     val repo: GitRepositoryRef,
     val number: Int,
+    val commentId: Long?,
     val projectId: Long,
     val alert: GitAlert,
   )
