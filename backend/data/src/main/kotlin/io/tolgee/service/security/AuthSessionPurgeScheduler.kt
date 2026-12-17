@@ -17,7 +17,6 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import java.time.Duration
-import java.util.Date
 
 @Component
 class AuthSessionPurgeScheduler(
@@ -63,8 +62,7 @@ class AuthSessionPurgeScheduler(
       )
     val purged =
       purgeInBatches(
-        cutoff = cutoff,
-        findBatch = { c, afterId -> userSessionRepository.findIdsToPurge(c, afterId, PageRequest.of(0, BATCH_SIZE)) },
+        findBatch = { afterId -> userSessionRepository.findIdsToPurge(cutoff, afterId, PageRequest.of(0, BATCH_SIZE)) },
         deleteBatch = { ids -> userSessionRepository.deleteAllByIdIn(ids) },
       )
 
@@ -80,12 +78,8 @@ class AuthSessionPurgeScheduler(
       )
     val purged =
       purgeInBatches(
-        cutoff = cutoff,
-        findBatch = {
-          c,
-          afterId,
-          ->
-          authAuditEventRepository.findIdsToPurge(c, afterId, PageRequest.of(0, BATCH_SIZE))
+        findBatch = { afterId ->
+          authAuditEventRepository.findIdsToPurge(cutoff, afterId, PageRequest.of(0, BATCH_SIZE))
         },
         deleteBatch = { ids -> authAuditEventRepository.deleteAllByIdIn(ids) },
       )
@@ -96,15 +90,14 @@ class AuthSessionPurgeScheduler(
   }
 
   private fun purgeInBatches(
-    cutoff: Date,
-    findBatch: (Date, Long) -> List<Long>,
+    findBatch: (afterId: Long) -> List<Long>,
     deleteBatch: (List<Long>) -> Unit,
   ): Int {
     var afterId = 0L
     var total = 0
 
     while (true) {
-      val batch = executeInNewTransaction(transactionManager) { findBatch(cutoff, afterId) }
+      val batch = executeInNewTransaction(transactionManager) { findBatch(afterId) }
       if (batch.isEmpty()) return total
 
       // Advance past every id we attempted, deleted or not, so a row that cannot be deleted is

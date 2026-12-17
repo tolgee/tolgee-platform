@@ -1,23 +1,12 @@
 import { useState } from 'react';
-import { Box, styled, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
-import { ConnectedAppItem } from './ConnectedAppItem';
-import { ConnectedAppsListHeader } from './ConnectedAppsListHeader';
-
-/**
- * The rows switch between a table and a stacked card on the width of the list itself, which in a
- * settings page is far narrower than the viewport - so the container context has to start here.
- */
-const StyledContainer = styled(Box)`
-  container-type: inline-size;
-
-  & .listWrapper ul {
-    padding: 0;
-  }
-`;
+import { ConnectedAppItem } from 'tg.ee.module/connectedApps/ConnectedAppItem';
+import { ConnectedAppsListHeader } from 'tg.ee.module/connectedApps/ConnectedAppsListHeader';
+import { StyledListContainer } from 'tg.ee.module/accountSecurity/accountListRow';
 
 export const ConnectedAppsSection = () => {
   const [page, setPage] = useState(0);
@@ -49,7 +38,7 @@ export const ConnectedAppsSection = () => {
         />
       </Box>
 
-      <StyledContainer>
+      <StyledListContainer>
         <PaginatedHateoasList
           wrapperComponentProps={{ className: 'listWrapper' }}
           onPageChange={setPage}
@@ -57,7 +46,7 @@ export const ConnectedAppsSection = () => {
           listComponentProps={{ subheader: <ConnectedAppsListHeader /> }}
           renderItem={(app) => <ConnectedAppItem app={app} />}
         />
-      </StyledContainer>
+      </StyledListContainer>
     </Box>
   );
 };

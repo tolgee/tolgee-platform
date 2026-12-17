@@ -61,8 +61,8 @@ class AuthAuditService(
         this.type = type
         this.userAccountId = userAccountId
         this.attemptedUsername = attemptedUsername?.take(MAX_ATTEMPTED_USERNAME_LENGTH)
-        this.actingUserAccountId = actingUserAccountId ?: currentActingUserId()
-        this.deviceId = deviceId ?: currentDeviceId()
+        this.actingUserAccountId = actingUserAccountId ?: authenticationFacade.actingUserOrNull?.id
+        this.deviceId = deviceId ?: authenticationFacade.deviceIdOrNull
         this.targetId = targetId
         this.ip = requestIpProvider.getTrustedClientIp()
         this.userAgent = requestUserAgentProvider.getUserAgent()
@@ -78,16 +78,6 @@ class AuthAuditService(
       event.data,
     )
     return authAuditEventRepository.save(event)
-  }
-
-  private fun currentActingUserId(): Long? {
-    if (!authenticationFacade.isAuthenticated) return null
-    return authenticationFacade.actingUser?.id
-  }
-
-  private fun currentDeviceId(): String? {
-    if (!authenticationFacade.isAuthenticated) return null
-    return authenticationFacade.deviceId
   }
 
   companion object {

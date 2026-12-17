@@ -1,6 +1,7 @@
 package io.tolgee.util
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
@@ -20,8 +21,9 @@ class RequestIpProvider(
    */
   fun getTrustedClientIp(): String? {
     val request = currentRequest() ?: return null
+    val remoteAddr = request.remoteAddr?.take(MAX_IP_LENGTH)
     val hops = tolgeeProperties.authentication.sessionAudit.trustedProxyCount
-    if (hops <= 0) return request.remoteAddr?.take(MAX_IP_LENGTH)
+    if (hops <= 0) return remoteAddr
 
     val forwarded =
       request
@@ -29,25 +31,21 @@ class RequestIpProvider(
         ?.split(",")
         ?.map { it.trim() }
         ?.filter { it.isNotEmpty() }
-        ?: return request.remoteAddr?.take(MAX_IP_LENGTH)
+        ?: return remoteAddr
 
     return forwarded
       .getOrNull(forwarded.size - hops)
       ?.take(MAX_IP_LENGTH)
-      ?: request.remoteAddr?.take(MAX_IP_LENGTH)
+      ?: remoteAddr
   }
 
-  private fun currentRequest(): jakarta.servlet.http.HttpServletRequest? {
+  private fun currentRequest(): HttpServletRequest? {
     val attributes = RequestContextHolder.getRequestAttributes() ?: return null
     return (attributes as ServletRequestAttributes).request
   }
 
   fun getClientIp(): String? {
-    if (RequestContextHolder.getRequestAttributes() == null) {
-      return null
-    }
-
-    val request = (RequestContextHolder.getRequestAttributes() as ServletRequestAttributes).request
+    val request = currentRequest() ?: return null
     for (header in IP_HEADER_CANDIDATES) {
       val ipList = request.getHeader(header)
       if (ipList != null && ipList.isNotEmpty() && !"unknown".equals(ipList, ignoreCase = true)) {

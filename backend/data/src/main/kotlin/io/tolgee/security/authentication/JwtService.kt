@@ -65,17 +65,13 @@ class JwtService(
       .build()
 
   /**
-   * Emits an authentication token for the given user.
+   * Emits an authentication token for the given user, starting a new session.
    *
    * @param userAccountId The user account ID this token belongs to.
    * @param type How the session this token belongs to was started.
    * @param actingAsUserAccountId The user account ID of the actor who initiated impersonation.
    * @param isReadOnly Whether the token allows read-only access or full read-write access.
    * @param isSuper Whether to emit a super-powered token or not.
-   * @param refreshedDeviceId Device of the session being refreshed. A new device is minted when null.
-   * @param isRefresh Whether this token continues an existing session rather than starting one.
-   *                  Not derivable from [refreshedDeviceId]: refreshing a token issued before
-   *                  sessions existed has no device to carry over, yet is still a refresh.
    * @return An authentication token.
    */
   fun emitToken(
@@ -84,9 +80,72 @@ class JwtService(
     actingAsUserAccountId: Long? = null,
     isReadOnly: Boolean = false,
     isSuper: Boolean = false,
-    refreshedDeviceId: String? = null,
-    isRefresh: Boolean = false,
   ): String {
+    val token = buildToken(userAccountId, UUID.randomUUID().toString(), actingAsUserAccountId, isReadOnly, isSuper)
+    userSessionService.startSession(
+      deviceId = token.deviceId,
+      userAccountId = userAccountId,
+      type = type,
+      actingUserAccountId = actingAsUserAccountId,
+      expiresAt = token.expiresAt,
+      superExpiresAt = token.superExpiresAt,
+    )
+    return token.value
+  }
+
+  /**
+   * Emits a new token for an existing session, keeping its device.
+   */
+  fun emitRefreshToken(
+    userAccountId: Long,
+    deviceId: String,
+    actingAsUserAccountId: Long? = null,
+    isReadOnly: Boolean = false,
+    isSuper: Boolean = false,
+  ): String {
+    val token = buildToken(userAccountId, deviceId, actingAsUserAccountId, isReadOnly, isSuper)
+    userSessionService.refreshSession(
+      deviceId = deviceId,
+      userAccountId = userAccountId,
+      actingUserAccountId = actingAsUserAccountId,
+      expiresAt = token.expiresAt,
+      superExpiresAt = token.superExpiresAt,
+    )
+    return token.value
+  }
+
+  /**
+   * Emits a refreshed authentication token for the currently authenticated user, propagating existing
+   * authentication flags if applicable.
+   *
+   * @param isSuper Whether to emit a super-powered token. Pass `null` to inherit the current
+   *                authentication's super-token state. Defaults to `false`.
+   * @return A refreshed authentication token.
+   */
+  fun emitTokenRefreshForCurrentUser(isSuper: Boolean? = false): String {
+    return emitRefreshToken(
+      userAccountId = authenticationFacade.authenticatedUser.id,
+      deviceId = authenticationFacade.deviceId ?: throw AuthenticationException(Message.INVALID_JWT_TOKEN),
+      actingAsUserAccountId = authenticationFacade.actingUser?.id,
+      isReadOnly = authenticationFacade.isReadOnly,
+      isSuper = isSuper ?: authenticationFacade.isUserSuperAuthenticated,
+    )
+  }
+
+  private class BuiltToken(
+    val value: String,
+    val deviceId: String,
+    val expiresAt: Date,
+    val superExpiresAt: Date?,
+  )
+
+  private fun buildToken(
+    userAccountId: Long,
+    deviceId: String,
+    actingAsUserAccountId: Long?,
+    isReadOnly: Boolean,
+    isSuper: Boolean,
+  ): BuiltToken {
     val now = currentDateProvider.date
     val expiration = Date(now.time + authenticationProperties.jwtExpiration)
 
@@ -100,54 +159,22 @@ class JwtService(
         .and()
         .subject(userAccountId.toString())
         .expiration(expiration)
+        .claim(JWT_TOKEN_DEVICE_ID_CLAIM, deviceId)
 
     if (actingAsUserAccountId != null) {
       builder.claim(JWT_TOKEN_ACTING_USER_ID_CLAIM, actingAsUserAccountId.toString())
     }
 
-    val deviceId = refreshedDeviceId ?: UUID.randomUUID().toString()
-    builder.claim(JWT_TOKEN_DEVICE_ID_CLAIM, deviceId)
-
     if (isReadOnly) {
       builder.claim(JWT_TOKEN_READ_ONLY_CLAIM, true)
     }
 
-    if (isSuper) {
-      val superExpiration = Date(now.time + authenticationProperties.jwtSuperExpiration)
+    val superExpiration = Date(now.time + authenticationProperties.jwtSuperExpiration).takeIf { isSuper }
+    if (superExpiration != null) {
       builder.claim(SUPER_JWT_TOKEN_EXPIRATION_CLAIM, superExpiration)
     }
 
-    userSessionService.registerToken(
-      deviceId = deviceId,
-      userAccountId = userAccountId,
-      type = type,
-      actingUserAccountId = actingAsUserAccountId,
-      expiresAt = expiration,
-      isRefresh = isRefresh,
-    )
-
-    return builder.compact()
-  }
-
-  /**
-   * Emits a refreshed authentication token for the currently authenticated user, propagating existing
-   * authentication flags if applicable.
-   *
-   * @param isSuper Whether to emit a super-powered token. Pass `null` to inherit the current
-   *                authentication's super-token state. Defaults to `false`.
-   * @return A refreshed authentication token.
-   */
-  fun emitTokenRefreshForCurrentUser(isSuper: Boolean? = false): String {
-    return emitToken(
-      userAccountId = authenticationFacade.authenticatedUser.id,
-      // the session keeps the type it was created with; the upsert never overwrites it
-      type = UserSessionType.UNKNOWN,
-      actingAsUserAccountId = authenticationFacade.actingUser?.id,
-      isReadOnly = authenticationFacade.isReadOnly,
-      isSuper = isSuper ?: authenticationFacade.isUserSuperAuthenticated,
-      refreshedDeviceId = authenticationFacade.deviceId,
-      isRefresh = true,
-    )
+    return BuiltToken(builder.compact(), deviceId, expiration, superExpiration)
   }
 
   fun emitAdminImpersonationToken(userAccountId: Long): String {
@@ -245,7 +272,6 @@ class JwtService(
         ?: throw AuthExpiredException(Message.EXPIRED_JWT_TOKEN)
 
     val steClaim = jws.payload[SUPER_JWT_TOKEN_EXPIRATION_CLAIM] as? Long
-    val hasSuperPowers = steClaim != null && steClaim > currentDateProvider.date.time
 
     val roClaim = jws.payload[JWT_TOKEN_READ_ONLY_CLAIM] as? Boolean ?: false
 
@@ -262,11 +288,13 @@ class JwtService(
       }
     }
 
-    userSessionAccessManager.checkSessionAndTrackUsage(
-      deviceId = deviceId,
-      userAccountId = account.id,
-      actingUserAccountId = actor?.id,
-    )
+    val sessionAllowsSuper =
+      userSessionAccessManager.checkSessionAndTrackUsage(
+        deviceId = deviceId,
+        userAccountId = account.id,
+        actingUserAccountId = actor?.id,
+      )
+    val hasSuperPowers = sessionAllowsSuper && steClaim != null && steClaim > currentDateProvider.date.time
 
     return TolgeeAuthentication(
       credentials = jws,

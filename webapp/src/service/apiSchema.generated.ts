@@ -1442,7 +1442,7 @@ export interface paths {
     delete: operations["revokeCurrent"];
   };
   "/v2/user/sessions/other": {
-    delete: operations["revokeAllOthers"];
+    delete: operations["revokeOtherSessionsAndDisconnectApps"];
   };
   "/v2/user/sessions/{id}": {
     delete: operations["revoke"];
@@ -6249,6 +6249,7 @@ export interface components {
     ProjectActivityModel: {
       author?: components["schemas"]["ProjectActivityAuthorModel"];
       counts?: { [key: string]: number };
+      impersonatedBy?: components["schemas"]["ProjectActivityAuthorModel"];
       meta?: { [key: string]: { [key: string]: unknown } };
       modifiedEntities?: {
         [key: string]: components["schemas"]["ModifiedEntityModel"][];
@@ -33714,7 +33715,7 @@ export interface operations {
       };
     };
   };
-  revokeAllOthers: {
+  revokeOtherSessionsAndDisconnectApps: {
     responses: {
       /** OK */
       200: unknown;

@@ -152,19 +152,4 @@ interface OAuth2GrantRepository : JpaRepository<OAuth2Grant, Long> {
     @Param("now") now: Date,
     pageable: Pageable,
   ): Page<OAuth2Grant>
-
-  @Query(
-    """
-    select g from OAuth2Grant g
-    where g.userAccount.id = :userAccountId
-      and g.projectSelection is not null
-      and g.refreshTokenHash is not null
-      and g.refreshTokenExpiresAt > :now
-    order by g.createdAt desc
-    """,
-  )
-  fun findConnected(
-    @Param("userAccountId") userAccountId: Long,
-    @Param("now") now: Date,
-  ): List<OAuth2Grant>
 }

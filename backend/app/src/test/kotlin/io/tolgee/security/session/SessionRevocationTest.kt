@@ -1,6 +1,6 @@
 package io.tolgee.security.session
 
-import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.development.testDataBuilder.data.UserSessionStatesTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserSession
@@ -21,7 +21,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
 import java.time.Duration
 import java.util.Date
-import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,11 +37,11 @@ class SessionRevocationTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var hotCache: UserSessionHotCache
 
-  lateinit var testData: BaseTestData
+  lateinit var testData: UserSessionStatesTestData
 
   @BeforeEach
   fun setup() {
-    testData = BaseTestData()
+    testData = UserSessionStatesTestData()
     testDataService.saveTestData(testData.root)
     // frozen clock: an entry may then only disappear through an explicit eviction
     setForcedDate(Date())
@@ -51,6 +50,7 @@ class SessionRevocationTest : AuthorizedControllerTest() {
   @AfterEach
   fun cleanup() {
     clearForcedDate()
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -78,14 +78,13 @@ class SessionRevocationTest : AuthorizedControllerTest() {
 
     executeInNewTransaction {
       userSessionService.revoke(userSessionRepository.findByDeviceId(deviceId)!!, testData.user.id)
-      hotCache.get(deviceId).assert.isNotNull
-      hotCache
-        .get(deviceId)!!
+      cached(deviceId).assert.isNotNull
+      cached(deviceId)!!
         .revoked.assert
         .isFalse()
     }
 
-    hotCache.get(deviceId).assert.isNull()
+    cached(deviceId).assert.isNull()
   }
 
   @Test
@@ -96,10 +95,9 @@ class SessionRevocationTest : AuthorizedControllerTest() {
     otherTokens.forEach { warmUp(it) }
     val otherDeviceIds = otherTokens.map { sessionOf(it).deviceId }
 
-    val impersonation = seedSession(testData.user.id, UserSessionType.IMPERSONATION)
-    val otherUser = dbPopulator.createUserIfNotExists("session-isolation@tolgee.io")
-    val foreign = seedSession(otherUser.id, UserSessionType.LOGIN_NATIVE)
-    val alreadyRevoked = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, revoked = true)
+    val impersonation = testData.impersonationSession
+    val foreign = testData.otherUserSession
+    val alreadyRevoked = testData.revokedSession
     val originalRevokedAt = alreadyRevoked.revokedAt!!.time
 
     userSessionService.revokeAllOthers(
@@ -132,10 +130,10 @@ class SessionRevocationTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `revoking others also sweeps expired and not-before-dead sessions`() {
+  fun `revoking others ends the live sessions from before the watermark and skips expired ones`() {
     val currentToken = emitToken()
-    val expired = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, expired = true)
-    val dead = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, createdLongAgo = true)
+    val expired = testData.expiredSession
+    val dead = testData.staleSession
 
     userSessionService.revokeAllOthers(
       userAccountId = testData.user.id,
@@ -145,7 +143,8 @@ class SessionRevocationTest : AuthorizedControllerTest() {
 
     userSessionRepository
       .findByDeviceId(expired.deviceId)!!
-      .revokedAt.assert.isNotNull
+      .revokedAt.assert
+      .isNull()
     userSessionRepository
       .findByDeviceId(dead.deviceId)!!
       .revokedAt.assert.isNotNull
@@ -153,7 +152,7 @@ class SessionRevocationTest : AuthorizedControllerTest() {
 
   @Test
   fun `last used writer never resurrects a revoked session`() {
-    val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, revoked = true)
+    val session = testData.revokedSession
     val originalLastUsed = session.lastUsedAt!!.time
 
     userSessionService.updateLastUsedAsync(session.deviceId, Date(currentDateProvider.date.time + 100000))
@@ -171,10 +170,9 @@ class SessionRevocationTest : AuthorizedControllerTest() {
     val token = emitToken()
     val session = sessionOf(token)
 
-    val otherUser = dbPopulator.createUserIfNotExists("session-mismatch@tolgee.io")
     executeInNewTransaction {
       val row = userSessionRepository.findByDeviceId(session.deviceId)!!
-      row.userAccountId = otherUser.id
+      row.userAccountId = testData.otherUser.id
       userSessionRepository.save(row)
     }
     hotCache.invalidateAll()
@@ -208,14 +206,16 @@ class SessionRevocationTest : AuthorizedControllerTest() {
     warmUp(token)
     val deviceId = sessionOf(token).deviceId
 
-    val before = hotCache.get(deviceId)
+    val before = cached(deviceId)
     before.assert.isNotNull
 
     repeat(3) { performWithToken(token).andIsOk }
 
     // still the very same entry: no cold miss happened in between
-    hotCache.get(deviceId).assert.isSameAs(before)
+    cached(deviceId).assert.isSameAs(before)
   }
+
+  private fun cached(deviceId: String) = hotCache.get(deviceId) { null }
 
   private fun emitToken(): String = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE)
 
@@ -235,40 +235,4 @@ class SessionRevocationTest : AuthorizedControllerTest() {
     authAuditEventRepository.findAll().filter {
       it.type == AuthAuditEventType.SESSION_REVOKED && it.deviceId == deviceId
     }
-
-  private fun seedSession(
-    userAccountId: Long,
-    type: UserSessionType,
-    revoked: Boolean = false,
-    expired: Boolean = false,
-    createdLongAgo: Boolean = false,
-  ): UserSession {
-    val now = currentDateProvider.date
-    return executeInNewTransaction {
-      userSessionRepository.save(
-        UserSession().apply {
-          this.deviceId = UUID.randomUUID().toString()
-          this.userAccountId = userAccountId
-          this.type = type
-          this.expiresAt = expiredOrFuture(expired, now)
-          this.lastUsedAt = now
-          if (revoked) {
-            this.revokedAt = Date(now.time - 60000)
-            this.revokedById = userAccountId
-          }
-          if (createdLongAgo) {
-            this.lastRefreshedAt = Date(now.time - 3600000)
-          }
-        },
-      )
-    }
-  }
-
-  private fun expiredOrFuture(
-    expired: Boolean,
-    now: Date,
-  ): Date {
-    if (expired) return Date(now.time - 60000)
-    return Date(now.time + 3600000)
-  }
 }

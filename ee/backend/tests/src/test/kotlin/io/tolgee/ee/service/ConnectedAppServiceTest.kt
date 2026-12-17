@@ -4,12 +4,10 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.development.testDataBuilder.data.ConnectedAppsTestData
 import io.tolgee.ee.service.connectedApps.ConnectedAppProject
 import io.tolgee.ee.service.connectedApps.ConnectedAppService
-import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
 import io.tolgee.testing.assert
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -113,23 +111,12 @@ class ConnectedAppServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `revoking a foreign or missing grant is reported as missing`() {
-    val foreign = testData.addConnectedGrant(accountBuilder = testData.otherUserAccountBuilder)
-    testDataService.saveTestData(testData.root)
-
-    assertThatThrownBy { connectedAppService.revoke(foreign.id, testData.user.id) }
-      .isInstanceOf(NotFoundException::class.java)
-    assertThatThrownBy { connectedAppService.revoke(foreign.id + 999999, testData.user.id) }
-      .isInstanceOf(NotFoundException::class.java)
-  }
-
-  @Test
   fun `revoking all deletes every grant of the caller and leaves other users alone`() {
     val mine = testData.addConnectedGrant()
     val foreign = testData.addConnectedGrant(accountBuilder = testData.otherUserAccountBuilder)
     testDataService.saveTestData(testData.root)
 
-    connectedAppService.revokeAllForUser(testData.user.id).assert.isEqualTo(1)
+    connectedAppService.disconnectAll(testData.user.id).assert.isEqualTo(1)
 
     grantRepository.existsById(mine.id).assert.isFalse()
     grantRepository.existsById(foreign.id).assert.isTrue()
@@ -141,7 +128,7 @@ class ConnectedAppServiceTest : AbstractSpringTest() {
     val pending = testData.addPendingGrant()
     testDataService.saveTestData(testData.root)
 
-    connectedAppService.revokeAllForUser(testData.user.id).assert.isEqualTo(2)
+    connectedAppService.disconnectAll(testData.user.id).assert.isEqualTo(2)
 
     grantRepository.existsById(pending.id).assert.isFalse()
     val pendingEvents =

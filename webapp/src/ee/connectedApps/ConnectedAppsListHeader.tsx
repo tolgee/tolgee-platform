@@ -3,29 +3,19 @@ import { T } from '@tolgee/react';
 
 import {
   CONNECTED_APPS_GRID_COLUMNS,
-  CONNECTED_APPS_ROW_PADDING,
-  CONNECTED_APPS_WIDE_LAYOUT,
-} from './connectedAppsGrid';
+  StyledHeaderRow,
+  WIDE_LAYOUT,
+} from 'tg.ee.module/accountSecurity/accountListRow';
 
-const StyledHeaderRow = styled(Box)`
-  display: none;
-
-  @container (min-width: ${CONNECTED_APPS_WIDE_LAYOUT}) {
-    display: grid;
+const StyledRoot = styled(StyledHeaderRow)`
+  @container (min-width: ${WIDE_LAYOUT}) {
     grid-template-columns: ${CONNECTED_APPS_GRID_COLUMNS};
-    gap: 8px;
-    padding: ${CONNECTED_APPS_ROW_PADDING};
-    border-bottom: 1px solid ${({ theme }) => theme.palette.divider1};
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.5;
-    color: ${({ theme }) => theme.palette.text.secondary};
   }
 `;
 
 export function ConnectedAppsListHeader() {
   return (
-    <StyledHeaderRow data-cy="connected-apps-list-header">
+    <StyledRoot data-cy="connected-apps-list-header">
       <Box>
         <T keyName="connected-apps-column-app" defaultValue="App" />
       </Box>
@@ -48,6 +38,6 @@ export function ConnectedAppsListHeader() {
         />
       </Box>
       <Box />
-    </StyledHeaderRow>
+    </StyledRoot>
   );
 }

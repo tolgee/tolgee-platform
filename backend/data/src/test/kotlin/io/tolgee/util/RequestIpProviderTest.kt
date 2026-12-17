@@ -23,10 +23,6 @@ class RequestIpProviderTest {
     provider(trustedProxyCount = 0).getTrustedClientIp().assert.isEqualTo("203.0.113.7")
   }
 
-  /**
-   * The whole point of counting from the end: a client that prepends its own entry cannot push
-   * itself into the position the proxy writes.
-   */
   @Test
   fun `behind one proxy a forged entry cannot displace the observed address`() {
     request(remoteAddr = "10.0.0.1", forwardedFor = "8.8.8.8, 203.0.113.7")

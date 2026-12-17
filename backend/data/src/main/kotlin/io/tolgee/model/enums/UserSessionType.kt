@@ -12,8 +12,5 @@ enum class UserSessionType {
   IMPERSONATION,
   TEST,
 
-  /**
-   * Placeholder a refresh passes: the stored session keeps the type it was created with.
-   */
   UNKNOWN,
 }

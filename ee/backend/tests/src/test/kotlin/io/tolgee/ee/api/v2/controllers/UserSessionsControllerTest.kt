@@ -1,12 +1,11 @@
 package io.tolgee.ee.api.v2.controllers
 
-import io.tolgee.development.testDataBuilder.data.ConnectedAppsTestData
+import io.tolgee.development.testDataBuilder.data.UserSessionStatesTestData
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.node
-import io.tolgee.model.UserSession
 import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserSessionType
 import io.tolgee.model.oauth2.OAuth2Grant
@@ -23,7 +22,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
 import java.util.Date
-import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,13 +35,13 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var grantRepository: OAuth2GrantRepository
 
-  lateinit var testData: ConnectedAppsTestData
+  lateinit var testData: UserSessionStatesTestData
   lateinit var grant: OAuth2Grant
   lateinit var foreignGrant: OAuth2Grant
 
   @BeforeEach
   fun setup() {
-    testData = ConnectedAppsTestData()
+    testData = UserSessionStatesTestData()
     grant = testData.addConnectedGrant()
     foreignGrant = testData.addConnectedGrant(testData.otherUserAccountBuilder)
     testDataService.saveTestData(testData.root)
@@ -59,16 +57,14 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `lists only the callers own live sessions`() {
-    val listed = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
-    val revoked = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, revoked = true)
-    val expired = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE, expired = true)
-    val impersonation = seedSession(testData.user.id, UserSessionType.IMPERSONATION)
-    val otherUser = dbPopulator.createUserIfNotExists("sessions-controller-other@tolgee.io")
-    val foreign = seedSession(otherUser.id, UserSessionType.LOGIN_NATIVE)
-
     val ids = listedIds()
-    ids.assert.contains(listed.id)
-    ids.assert.doesNotContain(revoked.id, expired.id, impersonation.id, foreign.id)
+    ids.assert.contains(testData.liveSession.id)
+    ids.assert.doesNotContain(
+      testData.revokedSession.id,
+      testData.expiredSession.id,
+      testData.impersonationSession.id,
+      testData.otherUserSession.id,
+    )
   }
 
   @Test
@@ -82,7 +78,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `exposes the expiry of a session`() {
-    val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
+    val session = testData.liveSession
 
     performAuthGet("/v2/user/sessions").andIsOk.andAssertThatJson {
       node("_embedded.sessions").isArray.anySatisfy {
@@ -93,7 +89,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `revokes a session and stays idempotent`() {
-    val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
+    val session = testData.liveSession
 
     performAuthDelete("/v2/user/sessions/${session.id}").andIsOk
     val revokedAt = userSessionRepository.findById(session.id).get().revokedAt
@@ -111,7 +107,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `reports impersonation sessions and unknown ids as missing`() {
-    val impersonation = seedSession(testData.user.id, UserSessionType.IMPERSONATION)
+    val impersonation = testData.impersonationSession
 
     performAuthDelete("/v2/user/sessions/${impersonation.id}").andIsNotFound
     performAuthDelete("/v2/user/sessions/${impersonation.id + 999999}").andIsNotFound
@@ -119,8 +115,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `hides a session of another user rather than forbidding it`() {
-    val otherUser = dbPopulator.createUserIfNotExists("sessions-controller-foreign@tolgee.io")
-    val foreign = seedSession(otherUser.id, UserSessionType.LOGIN_NATIVE)
+    val foreign = testData.otherUserSession
 
     // 404, not 403: a distinct status would tell a caller which session ids exist on other accounts
     performAuthDelete("/v2/user/sessions/${foreign.id}").andIsNotFound
@@ -128,9 +123,8 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `revoking others keeps the current session and leaves other users alone`() {
-    val mine = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
-    val otherUser = dbPopulator.createUserIfNotExists("sessions-controller-untouched@tolgee.io")
-    val foreign = seedSession(otherUser.id, UserSessionType.LOGIN_NATIVE)
+    val mine = testData.liveSession
+    val foreign = testData.otherUserSession
 
     performAuthDelete("/v2/user/sessions/other").andIsOk
 
@@ -172,7 +166,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
   @Test
   fun `listing and revoking both work without a super token`() {
     val token = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE, isSuper = false)
-    val session = seedSession(testData.user.id, UserSessionType.LOGIN_NATIVE)
+    val session = testData.liveSession
 
     performWithToken(org.springframework.http.HttpMethod.GET, "/v2/user/sessions", token).andIsOk
 
@@ -188,13 +182,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `sessions dropped by a password change disappear from the listing`() {
-    val stale =
-      seedSession(
-        testData.user.id,
-        UserSessionType.LOGIN_NATIVE,
-        createdAt =
-          Date(currentDateProvider.date.time - 3600000),
-      )
+    val stale = testData.staleSession
     listedIds().assert.contains(stale.id)
 
     executeInNewTransaction {
@@ -203,8 +191,7 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
         io.tolgee.model.enums.AllTokensInvalidatedTrigger.PASSWORD_CHANGE,
       )
     }
-    // the caller's own token has to survive the bump to keep listing
-    moveCurrentDate(java.time.Duration.ofSeconds(2))
+    loginAsUser(testData.user.username)
 
     listedIds().assert.doesNotContain(stale.id)
     authAuditEventRepository
@@ -239,46 +226,4 @@ class UserSessionsControllerTest : AuthorizedControllerTest() {
       .request(method, url)
       .header(HttpHeaders.AUTHORIZATION, "Bearer $token"),
   )
-
-  private fun seedSession(
-    userAccountId: Long,
-    type: UserSessionType,
-    revoked: Boolean = false,
-    expired: Boolean = false,
-    createdAt: Date? = null,
-  ): UserSession {
-    val now = currentDateProvider.date
-    return executeInNewTransaction {
-      val saved =
-        userSessionRepository.save(
-          UserSession().apply {
-            this.deviceId = UUID.randomUUID().toString()
-            this.userAccountId = userAccountId
-            this.type = type
-            this.expiresAt = expiryFor(expired, now)
-            this.lastUsedAt = now
-            if (revoked) {
-              this.revokedAt = now
-              this.revokedById = userAccountId
-            }
-          },
-        )
-      createdAt?.let {
-        entityManager
-          .createNativeQuery("update user_session set created_at = :date where id = :id")
-          .setParameter("date", it)
-          .setParameter("id", saved.id)
-          .executeUpdate()
-      }
-      saved
-    }
-  }
-
-  private fun expiryFor(
-    expired: Boolean,
-    now: Date,
-  ): Date {
-    if (expired) return Date(now.time - 60000)
-    return Date(now.time + 3600000)
-  }
 }

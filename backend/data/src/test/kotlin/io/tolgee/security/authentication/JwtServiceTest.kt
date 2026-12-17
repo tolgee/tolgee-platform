@@ -115,7 +115,14 @@ class JwtServiceTest {
 
   @AfterEach
   fun resetMocks() {
-    Mockito.reset(authenticationProperties, currentDateProvider, userAccountService, authenticationFacade, userAccount)
+    Mockito.reset(
+      authenticationProperties,
+      currentDateProvider,
+      userAccountService,
+      authenticationFacade,
+      userAccount,
+      userSessionAccessManager,
+    )
   }
 
   @Test
@@ -160,6 +167,10 @@ class JwtServiceTest {
   fun `it stores the super powers of tokens when it has them`() {
     val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
     val superToken = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isSuper = true)
+    Mockito
+      .`when`(
+        userSessionAccessManager.checkSessionAndTrackUsage(Mockito.anyString(), Mockito.anyLong(), Mockito.isNull()),
+      ).thenReturn(true)
 
     val auth = jwtService.validateToken(token)
     val superAuth = jwtService.validateToken(superToken)
@@ -363,6 +374,7 @@ class JwtServiceTest {
     Mockito.`when`(authenticationFacade.actingUser).thenReturn(supporterActor)
     Mockito.`when`(authenticationFacade.isReadOnly).thenReturn(true)
     Mockito.`when`(authenticationFacade.isUserSuperAuthenticated).thenReturn(false)
+    Mockito.`when`(authenticationFacade.deviceId).thenReturn("device")
 
     val token = jwtService.emitTokenRefreshForCurrentUser(isSuper = null)
     val auth = jwtService.validateToken(token)

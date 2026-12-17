@@ -13,13 +13,11 @@ import io.tolgee.util.HibernateSequenceIdProvider
 import io.tolgee.util.Logging
 import io.tolgee.util.RequestIpProvider
 import io.tolgee.util.RequestUserAgentProvider
-import io.tolgee.util.logger
 import io.tolgee.util.runSentryCatching
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -38,59 +36,89 @@ class UserSessionService(
   private val sessionEvictPublisher: SessionEvictPublisher,
 ) : Logging {
   /**
-   * Records the session a freshly emitted token belongs to. Joins the caller's transaction so a
-   * rolled-back sign-up leaves no session behind.
+   * Joins the caller's transaction so a rolled-back sign-up leaves no session behind.
    */
   @Transactional
-  fun registerToken(
+  fun startSession(
     deviceId: String,
     userAccountId: Long,
     type: UserSessionType,
     actingUserAccountId: Long?,
     expiresAt: Date,
-    isRefresh: Boolean,
+    superExpiresAt: Date?,
   ) {
     val now = currentDateProvider.date
     val ip = requestIpProvider.getTrustedClientIp()
     val location = geoIpResolver.resolve(ip)
-    userSessionRepository.upsert(
-      id = sequenceIdProvider.next(),
+    val id = sequenceIdProvider.next()
+    userSessionRepository.insertSession(
+      id = id,
       now = now,
       deviceId = deviceId,
       userAccountId = userAccountId,
-      type = insertType(type, isRefresh).name,
+      type = type.name,
       ip = ip,
       userAgent = requestUserAgentProvider.getUserAgent(),
       expiresAt = expiresAt,
-      lastRefreshedAt = refreshedAt(now, isRefresh),
+      superExpiresAt = superExpiresAt,
       actingUserAccountId = actingUserAccountId,
       countryCode = location?.countryCode,
       country = location?.country,
       city = location?.city,
     )
 
-    val session = userSessionRepository.findByDeviceId(deviceId)
-
     authAuditService.record(
-      type = loginEventType(isRefresh, actingUserAccountId),
+      type = startEventType(actingUserAccountId),
+      userAccountId = userAccountId,
+      actingUserAccountId = actingUserAccountId,
+      deviceId = deviceId,
+      targetId = id,
+      data = mutableMapOf("sessionType" to type.name),
+    )
+  }
+
+  @Transactional
+  fun refreshSession(
+    deviceId: String,
+    userAccountId: Long,
+    actingUserAccountId: Long?,
+    expiresAt: Date,
+    superExpiresAt: Date?,
+  ) {
+    val ip = requestIpProvider.getTrustedClientIp()
+    val location = geoIpResolver.resolve(ip)
+    userSessionRepository.refreshSession(
+      now = currentDateProvider.date,
+      deviceId = deviceId,
+      ip = ip,
+      userAgent = requestUserAgentProvider.getUserAgent(),
+      expiresAt = expiresAt,
+      superExpiresAt = superExpiresAt,
+      countryCode = location?.countryCode,
+      country = location?.country,
+      city = location?.city,
+    )
+
+    val session = userSessionRepository.findByDeviceId(deviceId)
+    authAuditService.record(
+      type = AuthAuditEventType.TOKEN_REFRESH,
       userAccountId = userAccountId,
       actingUserAccountId = actingUserAccountId,
       deviceId = deviceId,
       targetId = session?.id,
-      data = mutableMapOf("sessionType" to (session?.type ?: insertType(type, isRefresh)).name),
+      data = mutableMapOf("sessionType" to session?.type?.name),
     )
+    // cached entries hold the old expiry and super-token window
+    scheduleEviction(listOf(deviceId))
   }
 
   fun findActive(
     userAccountId: Long,
-    tokensValidNotBefore: Date?,
     pageable: Pageable,
   ): Page<UserSession> =
     userSessionRepository.findActive(
       userAccountId = userAccountId,
       now = currentDateProvider.date,
-      // no watermark means nothing has ever been invalidated, so let every session through
-      tokensValidNotBefore = tokensValidNotBefore ?: Date(0),
       impersonationType = UserSessionType.IMPERSONATION,
       pageable = pageable,
     )
@@ -108,7 +136,7 @@ class UserSessionService(
   }
 
   /**
-   * Revokes every session of the user except the one the caller is using, expired and otherwise-dead rows included.
+   * Leaves impersonation sessions alive: the owner never sees them, so cannot ask to end them.
    */
   @Transactional
   fun revokeAllOthers(
@@ -117,11 +145,31 @@ class UserSessionService(
     revokedById: Long,
   ): Int {
     val sessions =
-      userSessionRepository.findRevocable(
+      userSessionRepository.findRevocableByOwner(
         userAccountId = userAccountId,
-        // a legacy token has no device of its own, so nothing is exempt from the sweep
+        // a PAT or OAuth access token has no device of its own, so nothing is exempt from the sweep
         exceptDeviceId = currentDeviceId ?: "",
         impersonationType = UserSessionType.IMPERSONATION,
+        now = currentDateProvider.date,
+      )
+    return revokeAll(sessions, revokedById)
+  }
+
+  /**
+   * For account-wide events (password, MFA, sign-in method): every live session dies, impersonation
+   * included, except the device the caller is using right now, which the caller refreshes.
+   */
+  @Transactional
+  fun revokeAllLive(
+    userAccountId: Long,
+    exceptDeviceId: String?,
+    revokedById: Long,
+  ): Int {
+    val sessions =
+      userSessionRepository.findAllLiveExcept(
+        userAccountId = userAccountId,
+        exceptDeviceId = exceptDeviceId ?: "",
+        now = currentDateProvider.date,
       )
     return revokeAll(sessions, revokedById)
   }
@@ -189,27 +237,7 @@ class UserSessionService(
     )
   }
 
-  private fun insertType(
-    type: UserSessionType,
-    isRefresh: Boolean,
-  ): UserSessionType {
-    if (isRefresh) return UserSessionType.UNKNOWN
-    return type
-  }
-
-  private fun refreshedAt(
-    now: Date,
-    isRefresh: Boolean,
-  ): Date? {
-    if (isRefresh) return now
-    return null
-  }
-
-  private fun loginEventType(
-    isRefresh: Boolean,
-    actingUserAccountId: Long?,
-  ): AuthAuditEventType {
-    if (isRefresh) return AuthAuditEventType.TOKEN_REFRESH
+  private fun startEventType(actingUserAccountId: Long?): AuthAuditEventType {
     if (actingUserAccountId != null) return AuthAuditEventType.IMPERSONATION
     return AuthAuditEventType.LOGIN
   }

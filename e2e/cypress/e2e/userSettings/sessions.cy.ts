@@ -1,12 +1,8 @@
 import { HOST, API_URL } from '../../common/constants';
 import { sessionsTestData } from '../../common/apiCalls/testData/testData';
 import { login } from '../../common/apiCalls/common';
-import {
-  assertMessage,
-  confirmStandard,
-  gcy,
-  gcyAdvanced,
-} from '../../common/shared';
+import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
+import { E2AccountSecurity } from '../../compounds/userSettings/E2AccountSecurity';
 
 describe('Active sessions', () => {
   beforeEach(() => {
@@ -20,51 +16,53 @@ describe('Active sessions', () => {
     sessionsTestData.clean();
   });
 
-  const row = (ip: string) =>
-    gcyAdvanced({ value: 'session-list-item', 'session-ip': ip });
-
-  const visitSessions = () => {
-    cy.visit(`${HOST}/account/security`);
-    gcy('session-list-item').should('exist');
-  };
+  const accountSecurity = new E2AccountSecurity();
 
   it('is part of the account security screen', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     gcy('account-security-sessions').should('exist');
     gcy('session-list-item').should('exist');
   });
 
   it('lists the live sessions only', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     // ten seeded live sessions plus the one this test just logged in with
     gcy('session-list-item').should('have.length', 11);
 
     // revoked, expired and impersonation sessions are never shown
-    row('10.10.0.12').should('not.exist');
-    row('10.10.0.13').should('not.exist');
-    row('10.10.0.8').should('not.exist');
+    accountSecurity.getSessionRow('10.10.0.12').should('not.exist');
+    accountSecurity.getSessionRow('10.10.0.13').should('not.exist');
+    accountSecurity.getSessionRow('10.10.0.8').should('not.exist');
   });
 
   it('describes each device from its user agent', () => {
-    visitSessions();
-    row('10.10.0.1')
+    accountSecurity.visitSessions();
+    accountSecurity
+      .getSessionRow('10.10.0.1')
       .findDcy('session-list-item-device')
       .contains('Edge · Windows');
-    row('10.10.0.2')
+    accountSecurity
+      .getSessionRow('10.10.0.2')
       .findDcy('session-list-item-device')
       .contains('Opera · Linux');
-    row('10.10.0.5')
+    accountSecurity
+      .getSessionRow('10.10.0.5')
       .findDcy('session-list-item-device')
       .contains('Safari · iOS');
     // an Android user agent also says "Linux", a macOS one also says "Safari"
-    row('10.10.0.6')
+    accountSecurity
+      .getSessionRow('10.10.0.6')
       .findDcy('session-list-item-device')
       .contains('Chrome · Android');
-    row('10.10.0.7')
+    accountSecurity
+      .getSessionRow('10.10.0.7')
       .findDcy('session-list-item-device')
       .contains('Chrome · macOS');
     // unparseable and missing user agents still render something
-    row('10.10.0.9').findDcy('session-list-item-device').should('not.be.empty');
+    accountSecurity
+      .getSessionRow('10.10.0.9')
+      .findDcy('session-list-item-device')
+      .should('not.be.empty');
     gcyAdvanced({
       value: 'session-list-item-device',
       'device-known': 'false',
@@ -72,14 +70,19 @@ describe('Active sessions', () => {
   });
 
   it('shows the location, falling back to the IP when there is none', () => {
-    visitSessions();
-    row('10.10.0.1').findDcy('session-list-item-location').contains('Prague');
+    accountSecurity.visitSessions();
+    accountSecurity
+      .getSessionRow('10.10.0.1')
+      .findDcy('session-list-item-location')
+      .contains('Prague');
     // a session located to a country but no city shows the country alone
-    row('10.10.0.11')
+    accountSecurity
+      .getSessionRow('10.10.0.11')
       .findDcy('session-list-item-location')
       .contains('Netherlands');
     // no location resolved - a private address reads as local rather than as a raw IP
-    row('10.10.0.9')
+    accountSecurity
+      .getSessionRow('10.10.0.9')
       .findDcyAdvanced({
         value: 'session-list-item-location',
         'location-kind': 'local',
@@ -88,20 +91,23 @@ describe('Active sessions', () => {
   });
 
   it('marks exactly one session as the current one', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     gcy('session-list-item-current-badge').should('have.length', 1);
     // none of the seeded sessions is the one this browser is using
-    row('10.10.0.1')
+    accountSecurity
+      .getSessionRow('10.10.0.1')
       .findDcy('session-list-item-current-badge')
       .should('not.exist');
   });
 
   it('revokes a single session', () => {
-    visitSessions();
-    row('10.10.0.1').findDcy('session-list-item-revoke-button').click();
+    accountSecurity.visitSessions();
+    accountSecurity
+      .getSessionRow('10.10.0.1')
+      .findDcy('session-list-item-revoke-button')
+      .click();
     confirmStandard();
-    assertMessage('Session revoked');
-    row('10.10.0.1').should('not.exist');
+    accountSecurity.getSessionRow('10.10.0.1').should('not.exist');
     gcy('session-list-item').should('have.length', 10);
   });
 
@@ -122,12 +128,9 @@ describe('Active sessions', () => {
         .its('status')
         .should('eq', 200);
 
-      visitSessions();
+      accountSecurity.visitSessions();
       gcy('sessions-revoke-all-others-button').click();
       confirmStandard();
-      assertMessage(
-        'All other sessions were revoked and all apps disconnected'
-      );
 
       gcy('session-list-item').should('have.length', 1);
       gcy('session-list-item-current-badge').should('have.length', 1);
@@ -143,7 +146,7 @@ describe('Active sessions', () => {
   });
 
   it('offers no revoke button for the current session', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     gcy('session-list-item-current-badge')
       .closestDcy('session-list-item')
       .findDcy('session-list-item-revoke-button')
@@ -151,7 +154,7 @@ describe('Active sessions', () => {
   });
 
   it('drops the session of a signed-out browser', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     gcy('session-list-item').should('have.length', 11);
 
     gcy('global-user-menu-button').click();
@@ -159,14 +162,14 @@ describe('Active sessions', () => {
     cy.url().should('include', '/login');
 
     login('user@user.com');
-    visitSessions();
+    accountSecurity.visitSessions();
     // the signed-out session is gone, the fresh login replaces it
     gcy('session-list-item').should('have.length', 11);
     gcy('session-list-item-current-badge').should('have.length', 1);
   });
 
   it('still lands on the login screen when the sign-out call fails', () => {
-    visitSessions();
+    accountSecurity.visitSessions();
     cy.intercept('DELETE', '**/v2/user/sessions/current', {
       forceNetworkError: true,
     });

@@ -35,6 +35,7 @@ import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.repository.UserSessionRepository
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
@@ -107,6 +108,14 @@ class UserAccountService(
 
   @Autowired
   private lateinit var userPasskeyRepository: UserPasskeyRepository
+
+  @Autowired
+  @Lazy
+  private lateinit var userSessionService: UserSessionService
+
+  @Autowired
+  @Lazy
+  private lateinit var authenticationFacade: AuthenticationFacade
 
   private val emailValidator = EmailValidator()
 
@@ -654,6 +663,13 @@ class UserAccountService(
     trigger: AllTokensInvalidatedTrigger,
   ) {
     userAccount.tokensValidNotBefore = DateUtils.truncate(currentDateProvider.date, Calendar.SECOND)
+    val caller = authenticationFacade.authenticatedUserOrNull
+    userSessionService.revokeAllLive(
+      userAccountId = userAccount.id,
+      // the caller's own device survives because the caller refreshes its token right after
+      exceptDeviceId = authenticationFacade.deviceIdOrNull.takeIf { caller?.id == userAccount.id },
+      revokedById = caller?.id ?: userAccount.id,
+    )
     oauth2AuthorizationService.revokeAllForUser(userAccount.id)
     authAuditService.record(
       type = AuthAuditEventType.ALL_TOKENS_INVALIDATED,

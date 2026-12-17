@@ -1,25 +1,22 @@
 package io.tolgee.ee.service.connectedApps
 
 import io.tolgee.component.CurrentDateProvider
-import io.tolgee.exceptions.NotFoundException
-import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
+import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.security.oauth2.OAuth2ClientRegistry
 import io.tolgee.service.project.ProjectService
-import io.tolgee.service.security.AuthAuditService
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 @Service
 class ConnectedAppService(
   private val grantRepository: OAuth2GrantRepository,
   private val clientRegistry: OAuth2ClientRegistry,
   private val projectService: ProjectService,
-  private val authAuditService: AuthAuditService,
+  private val oauth2AuthorizationService: OAuth2AuthorizationService,
   private val currentDateProvider: CurrentDateProvider,
 ) {
   fun find(
@@ -30,44 +27,12 @@ class ConnectedAppService(
     return PageImpl(toViews(page.content), pageable, page.totalElements)
   }
 
-  @Transactional
   fun revoke(
     id: Long,
     userAccountId: Long,
-  ) {
-    val grant = ownGrant(id, userAccountId)
-    record(grant)
-    grantRepository.delete(grant)
-  }
+  ) = oauth2AuthorizationService.revokeOwnGrant(id, userAccountId)
 
-  @Transactional
-  fun revokeAllForUser(userAccountId: Long): Int {
-    grantRepository.findConnected(userAccountId, currentDateProvider.date).forEach { record(it) }
-    return grantRepository.deleteAllByUserAccountId(userAccountId)
-  }
-
-  /**
-   * Revocation deletes the row, so ownership cannot be re-checked afterwards. Missing, foreign and
-   * already-revoked are therefore all reported the same way: a distinct status would tell a caller
-   * which grant ids exist on other accounts.
-   */
-  private fun ownGrant(
-    id: Long,
-    userAccountId: Long,
-  ): OAuth2Grant {
-    val grant = grantRepository.findById(id).orElse(null) ?: throw NotFoundException()
-    if (grant.userAccount.id != userAccountId) throw NotFoundException()
-    return grant
-  }
-
-  private fun record(grant: OAuth2Grant) {
-    authAuditService.record(
-      type = AuthAuditEventType.OAUTH_GRANT_REVOKED,
-      userAccountId = grant.userAccount.id,
-      targetId = grant.id,
-      data = mutableMapOf("clientId" to grant.clientId, "initiator" to "USER"),
-    )
-  }
+  fun disconnectAll(userAccountId: Long): Int = oauth2AuthorizationService.disconnectAllForUser(userAccountId)
 
   private fun toViews(grants: List<OAuth2Grant>): List<ConnectedAppView> {
     val boundIds = grants.mapNotNull { it.boundProjectIds() }.flatten().toSet()

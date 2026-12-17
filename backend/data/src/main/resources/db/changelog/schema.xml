@@ -6829,4 +6829,9 @@
             <column name="city" type="VARCHAR(255)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-12">
+        <addColumn tableName="user_session">
+            <column name="super_expires_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

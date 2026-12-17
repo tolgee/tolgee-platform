@@ -21,6 +21,8 @@ class UserSessionHotCache(
     val userAccountId: Long,
     val actingUserAccountId: Long?,
     val revoked: Boolean,
+    val expiresAt: Long,
+    val superExpiresAt: Long?,
     @Volatile var lastUsedWrittenAt: Long,
   )
 
@@ -30,16 +32,17 @@ class UserSessionHotCache(
       .maximumSize(tolgeeProperties.authentication.sessionAudit.sessionCacheMaxSize)
       .expireAfterWrite(Duration.ofMillis(tolgeeProperties.authentication.sessionAudit.sessionCacheTtlMs))
       .ticker { TimeUnit.MILLISECONDS.toNanos(currentDateProvider.date.time) }
-      .build<String, Entry>()
+      .build<String, Entry?>()
 
-  fun get(deviceId: String): Entry? = cache.getIfPresent(deviceId)
-
-  fun put(
+  /**
+   * Loads atomically per device: an eviction that arrives while the row is being read waits for the
+   * load and then removes its result, so a revocation can never be overwritten by a stale read.
+   * Nothing is cached when [load] returns null.
+   */
+  fun get(
     deviceId: String,
-    entry: Entry,
-  ) {
-    cache.put(deviceId, entry)
-  }
+    load: (String) -> Entry?,
+  ): Entry? = cache.get(deviceId) { key: String -> load(key) }
 
   fun evict(deviceId: String) {
     cache.invalidate(deviceId)

@@ -16,12 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.data.domain.Pageable
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
-/**
- * `ConnectedAppService.find` and `.revokeAllForUser` both guard on an empty
- * `OAuth2ClientRegistry.clients` before ever calling `findConnected` with an empty `clientIds`
- * collection, which JPQL's `in ()` cannot execute. Isolated in its own class so the mocked
- * registry does not affect `ConnectedAppServiceTest`'s other cases.
- */
+/** An unknown client is listed by its id, and its grant is still revoked. */
 @SpringBootTest
 class ConnectedAppServiceUnknownClientTest : AbstractSpringTest() {
   @Autowired
@@ -65,7 +60,7 @@ class ConnectedAppServiceUnknownClientTest : AbstractSpringTest() {
     val grant = testData.addConnectedGrant()
     testDataService.saveTestData(testData.root)
 
-    connectedAppService.revokeAllForUser(testData.user.id).assert.isEqualTo(1)
+    connectedAppService.disconnectAll(testData.user.id).assert.isEqualTo(1)
 
     grantRepository.existsById(grant.id).assert.isFalse()
   }

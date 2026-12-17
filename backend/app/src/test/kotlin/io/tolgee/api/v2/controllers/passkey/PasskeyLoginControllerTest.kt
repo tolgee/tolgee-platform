@@ -11,7 +11,11 @@ import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.enums.UserSessionType
+import io.tolgee.repository.AuthAuditEventRepository
+import io.tolgee.repository.UserSessionRepository
 import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
@@ -24,6 +28,12 @@ import java.util.concurrent.TimeUnit
 class PasskeyLoginControllerTest : AbstractPasskeyTest() {
   @Autowired
   private lateinit var passkeyAuthenticationService: PasskeyAuthenticationService
+
+  @Autowired
+  private lateinit var userSessionRepository: UserSessionRepository
+
+  @Autowired
+  private lateinit var authAuditEventRepository: AuthAuditEventRepository
 
   @Test
   fun `returns sign-in options not bound to any credential`() {
@@ -102,6 +112,38 @@ class PasskeyLoginControllerTest : AbstractPasskeyTest() {
     performPost("/api/public/passkey/login", assertion)
       .andIsUnauthorized
       .andHasErrorMessage(Message.PASSKEY_NOT_FOUND)
+  }
+
+  @Test
+  fun `a passkey sign-in starts a passkey session`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+
+    val token = login(loginAssertion(authenticator))
+
+    userSessionRepository
+      .findByDeviceId(jwtService.validateToken(token).deviceId!!)!!
+      .type.assert
+      .isEqualTo(UserSessionType.LOGIN_PASSKEY)
+  }
+
+  @Test
+  fun `a failed passkey sign-in is recorded with its reason`() {
+    val authenticator = PasskeyTestAuthenticator()
+    register(authenticator)
+    val assertion = loginAssertion(authenticator)
+    executeInNewTransaction {
+      passkeyRepository.deleteAll(passkeyRepository.findAllByUserAccountId(user.id))
+    }
+
+    performPost("/api/public/passkey/login", assertion).andIsUnauthorized
+
+    authAuditEventRepository
+      .findAll()
+      .single { it.type == AuthAuditEventType.LOGIN_FAILED_PASSKEY }
+      .data!!["reason"]
+      .assert
+      .isEqualTo(Message.PASSKEY_NOT_FOUND.name)
   }
 
   @Test

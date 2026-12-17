@@ -32,11 +32,6 @@ class ConnectedAppsController(
   private val pagedResourcesAssembler: PagedResourcesAssembler<ConnectedAppView>,
   private val authenticationFacade: AuthenticationFacade,
 ) : IController {
-  /**
-   * Unlike the session listing this is not behind super authentication: it discloses a client name,
-   * a scope set and a project binding, all of which the user picked on a consent screen, and none of
-   * the location history that gate exists to protect.
-   */
   @GetMapping(value = [""])
   @Operation(summary = "Get apps connected to the current user's account")
   @BypassEmailVerification

@@ -1,16 +1,15 @@
 import { Box, styled, Tooltip } from '@mui/material';
 import { T } from '@tolgee/react';
 import { FlagImage } from '@tginternal/library/components/languages/FlagImage';
+import countryFlagEmoji from 'country-flag-emoji';
 
 import { components } from 'tg.service/apiSchema.generated';
-
-import { countryCodeToFlagEmoji } from './countryCodeToFlagEmoji';
-import { isLocalIp } from './isLocalIp';
+import { isLocalIp } from 'tg.ee.module/sessions/isLocalIp';
 
 const StyledRoot = styled(Box)`
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: ${({ theme }) => theme.spacing(1)};
   min-width: 0;
 `;
 
@@ -29,16 +28,11 @@ type Props = {
   session: components['schemas']['UserSessionModel'];
 };
 
-/**
- * Location is only present when the instance is configured with a GeoIP database, so the IP stays
- * the fallback rather than the primary display. The flag carries the country, which keeps long
- * country names out of a column that has to stay narrow - the tooltip spells it out.
- */
 export function SessionLocation({ session }: Props) {
   const { city, country, countryCode, ip } = session;
 
   const flagEmoji = countryCode
-    ? countryCodeToFlagEmoji(countryCode)
+    ? countryFlagEmoji.get(countryCode)?.emoji
     : undefined;
 
   const label = city || country;

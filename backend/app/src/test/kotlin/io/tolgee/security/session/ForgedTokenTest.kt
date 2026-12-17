@@ -5,12 +5,15 @@ import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AllTokensInvalidatedTrigger
 import io.tolgee.model.enums.UserSessionType
 import io.tolgee.security.authentication.JwtService.Companion.JWT_TOKEN_ACTING_USER_ID_CLAIM
 import io.tolgee.security.authentication.JwtService.Companion.JWT_TOKEN_AUDIENCE
 import io.tolgee.security.authentication.JwtService.Companion.JWT_TOKEN_DEVICE_ID_CLAIM
+import io.tolgee.security.authentication.JwtService.Companion.SUPER_JWT_TOKEN_EXPIRATION_CLAIM
 import io.tolgee.security.authentication.UserSessionHotCache
 import io.tolgee.testing.AuthorizedControllerTest
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,14 +22,11 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
+import java.time.Duration
 import java.util.Date
 import java.util.UUID
 import javax.crypto.SecretKey
 
-/**
- * Someone holding the signing secret can mint a validly signed token for any user. Only a session row created by a
- * real sign-in may make such a token work.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ForgedTokenTest : AuthorizedControllerTest() {
@@ -57,6 +57,7 @@ class ForgedTokenTest : AuthorizedControllerTest() {
 
   @AfterEach
   fun cleanup() {
+    clearForcedDate()
     testDataService.cleanTestData(testData.root)
   }
 
@@ -92,10 +93,56 @@ class ForgedTokenTest : AuthorizedControllerTest() {
     performWithToken(forged).andIsUnauthorized
   }
 
+  @Test
+  fun `a forged expiry does not outlive the session`() {
+    setForcedDate()
+    val token = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE)
+    val device = jwtService.validateToken(token).deviceId!!
+
+    moveCurrentDate(Duration.ofMillis(tolgeeProperties.authentication.jwtExpiration + 1000))
+
+    performWithToken(forge(subject = testData.user.id, deviceId = device)).andIsUnauthorized
+  }
+
+  @Test
+  fun `a forged super claim gives no super powers the session was never granted`() {
+    val token = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE)
+    val device = jwtService.validateToken(token).deviceId!!
+
+    jwtService
+      .validateToken(forge(subject = testData.user.id, deviceId = device, superToken = true))
+      .isSuperToken.assert
+      .isFalse()
+
+    val superToken = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE, isSuper = true)
+    jwtService
+      .validateToken(superToken)
+      .isSuperToken.assert
+      .isTrue()
+  }
+
+  @Test
+  fun `invalidating all tokens kills the sessions, so a fresh forged issue time does not help`() {
+    setForcedDate()
+    val token = jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE)
+    val device = jwtService.validateToken(token).deviceId!!
+
+    executeInNewTransaction {
+      userAccountService.invalidateTokens(
+        userAccountService.get(testData.user.id),
+        AllTokensInvalidatedTrigger.PASSWORD_RESET,
+      )
+    }
+    moveCurrentDate(Duration.ofSeconds(5))
+
+    performWithToken(forge(subject = testData.user.id, deviceId = device)).andIsUnauthorized
+  }
+
   private fun forge(
     subject: Long,
     deviceId: String?,
     actingUserId: Long? = null,
+    superToken: Boolean = false,
   ): String {
     val now = currentDateProvider.date
     val builder =
@@ -110,6 +157,9 @@ class ForgedTokenTest : AuthorizedControllerTest() {
         .expiration(Date(now.time + 60_000))
     deviceId?.let { builder.claim(JWT_TOKEN_DEVICE_ID_CLAIM, it) }
     actingUserId?.let { builder.claim(JWT_TOKEN_ACTING_USER_ID_CLAIM, it.toString()) }
+    if (superToken) {
+      builder.claim(SUPER_JWT_TOKEN_EXPIRATION_CLAIM, Date(now.time + 60_000))
+    }
     return builder.compact()
   }
 

@@ -25,13 +25,7 @@ class ConnectedAppsE2eDataController : AbstractE2eDataController() {
       return data.root
     }
 
-  /**
-   * The CLI grant is bound to the project once its id exists: `data.project.id` reads as `0` while
-   * the graph is still unsaved, since [io.tolgee.model.StandardAuditModel.id] is only assigned on
-   * persist. `saveTestData` also runs the user/grant save in its own transaction and clears the
-   * persistence context afterwards, so the grant is detached here - an explicit `save` is required,
-   * a plain field mutation would never be flushed.
-   */
+  // saveTestData leaves the grant detached, so binding the project needs an explicit save
   override fun afterTestDataStored(data: TestDataBuilder) {
     val projectId = currentTestData?.project?.id ?: return
     val grant = cliGrant ?: return

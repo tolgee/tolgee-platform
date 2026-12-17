@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import java.time.Duration
 import java.util.Date
-import java.util.UUID
 
 abstract class AuthorizedControllerTest :
   AbstractControllerTest(),
@@ -71,7 +70,7 @@ abstract class AuthorizedControllerTest :
 
   fun loginAsUser(userAccount: UserAccount) {
     _userAccount = userAccount
-    loginDeviceId = UUID.randomUUID().toString()
+    loginDeviceId = null
     init(generateJwtToken(_userAccount!!.id))
   }
 
@@ -79,14 +78,15 @@ abstract class AuthorizedControllerTest :
    * Reuses the device of the current login so that moving the clock refreshes that session instead
    * of piling up a new one on every move.
    */
-  protected fun generateJwtToken(userAccountId: Long) =
-    jwtService.emitToken(
-      userAccountId,
-      type = UserSessionType.TEST,
-      isSuper = true,
-      refreshedDeviceId = loginDeviceId,
-      isRefresh = loginDeviceId != null,
-    )
+  protected fun generateJwtToken(userAccountId: Long): String {
+    val deviceId = loginDeviceId
+    if (deviceId != null) {
+      return jwtService.emitRefreshToken(userAccountId, deviceId, isSuper = true)
+    }
+    val token = jwtService.emitToken(userAccountId, type = UserSessionType.TEST, isSuper = true)
+    loginDeviceId = jwtService.validateToken(token).deviceId
+    return token
+  }
 
   protected fun setSecurityContext(userAccount: UserAccount) {
     val token = jwtService.emitToken(userAccount.id, type = UserSessionType.TEST, isSuper = true)

@@ -126,6 +126,7 @@ class TestDataService(
         generateSlugsForOrganizations(builder)
         saveAllUsers(builder)
         saveOrganizationData(builder)
+        builder.data.authAuditEvents.forEach { entityManager.persist(it.self) }
       }
 
       executeInNewTransaction(transactionManager) {

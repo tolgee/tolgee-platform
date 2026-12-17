@@ -1,6 +1,8 @@
 package io.tolgee.security.oauth2
 
 import io.tolgee.Metrics
+import io.tolgee.model.enums.AuthAuditEventType
+import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,6 +16,9 @@ import java.time.Duration
 class OAuth2RefreshConformanceTest : AbstractOAuth2ConformanceTest() {
   @Autowired
   private lateinit var metrics: Metrics
+
+  @Autowired
+  private lateinit var authAuditEventRepository: AuthAuditEventRepository
 
   @Test
   fun `a refresh answers with a fresh token response carrying the same scope`() {
@@ -203,6 +208,12 @@ class OAuth2RefreshConformanceTest : AbstractOAuth2ConformanceTest() {
 
     assertOAuthError(driver.refresh(refreshToken, OTHER_CLIENT_ID).andReturn(), "invalid_grant")
     assertOAuthError(driver.refresh(refreshToken, CLIENT_ID).andReturn(), "invalid_grant")
+    authAuditEventRepository
+      .findAll()
+      .single { it.type == AuthAuditEventType.OAUTH_GRANT_REVOKED }
+      .data!!["initiator"]
+      .assert
+      .isEqualTo("REFRESH_TOKEN_CLIENT_MISMATCH")
   }
 
   private fun twoScopeGrant(): JsonNode =

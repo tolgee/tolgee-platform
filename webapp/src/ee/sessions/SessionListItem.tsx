@@ -1,55 +1,33 @@
-import { Box, Button, Chip, styled } from '@mui/material';
+import { Box, Chip, styled } from '@mui/material';
 import { T } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { confirmation } from 'tg.hooks/confirmation';
-import { getUserAgentDisplay } from './getUserAgentDisplay';
-import { SessionAuthTypeLabel } from './SessionAuthTypeLabel';
-import { SessionLocation } from './SessionLocation';
-import { SessionDate } from './SessionDate';
+import { FormatedDateTooltip } from 'tg.component/common/tooltip/FormatedDateTooltip';
+import { getUserAgentDisplay } from 'tg.ee.module/sessions/getUserAgentDisplay';
+import { SessionAuthTypeLabel } from 'tg.ee.module/sessions/SessionAuthTypeLabel';
+import { SessionLocation } from 'tg.ee.module/sessions/SessionLocation';
 import {
   SESSIONS_GRID_COLUMNS,
-  SESSIONS_ROW_PADDING,
-  SESSIONS_WIDE_LAYOUT,
-} from './sessionsGrid';
+  StyledRow,
+  StyledRowAction,
+  StyledRowCell,
+  StyledRowInlineLabel,
+  StyledRowMeta,
+  StyledRowRevokeButton,
+  WIDE_LAYOUT,
+} from 'tg.ee.module/accountSecurity/accountListRow';
 
-const StyledRoot = styled(Box)`
-  display: grid;
-  gap: 4px 8px;
-  align-items: center;
-  padding: ${SESSIONS_ROW_PADDING};
-  border-bottom: 1px solid ${({ theme }) => theme.palette.divider1};
+const StyledRoot = styled(StyledRow)`
   grid-template-areas:
     'device action'
     'meta   meta';
-  grid-template-columns: 1fr auto;
 
-  &:last-of-type {
-    border-bottom: none;
-  }
-
-  @container (min-width: ${SESSIONS_WIDE_LAYOUT}) {
+  @container (min-width: ${WIDE_LAYOUT}) {
     grid-template-areas: 'device location created lastUsed action';
     grid-template-columns: ${SESSIONS_GRID_COLUMNS};
-    align-items: center;
-  }
-`;
-
-/**
- * Narrow: one wrapping line of labelled facts. Wide: `display: contents` dissolves this wrapper so
- * the three cells become columns of the row's own grid.
- */
-const StyledMeta = styled(Box)`
-  grid-area: meta;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-
-  @container (min-width: ${SESSIONS_WIDE_LAYOUT}) {
-    display: contents;
   }
 `;
 
@@ -61,8 +39,8 @@ const StyledDevice = styled(Box)`
 const StyledDeviceName = styled(Box)`
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 500;
+  gap: ${({ theme }) => theme.spacing(1)};
+  font-weight: ${({ theme }) => theme.typography.fontWeightMedium};
   color: ${({ theme }) => theme.palette.text.primary};
 `;
 
@@ -73,43 +51,8 @@ const StyledDeviceLabel = styled('span')`
 `;
 
 const StyledCaption = styled(Box)`
-  font-size: 13px;
+  font-size: ${({ theme }) => theme.typography.caption.fontSize};
   color: ${({ theme }) => theme.palette.text.secondary};
-`;
-
-const StyledCell = styled(Box)`
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  font-size: 14px;
-  color: ${({ theme }) => theme.palette.text.secondary};
-`;
-
-/** The column headings only exist in the wide layout, so narrow rows label themselves. */
-const StyledInlineLabel = styled('span')`
-  flex-shrink: 0;
-  font-size: 13px;
-  color: ${({ theme }) => theme.palette.text.disabled};
-
-  @container (min-width: ${SESSIONS_WIDE_LAYOUT}) {
-    display: none;
-  }
-`;
-
-/** One row per session means a wall of buttons - kept quiet until hovered. */
-const StyledRevokeButton = styled(Button)`
-  color: ${({ theme }) => theme.palette.text.secondary};
-
-  &:hover {
-    color: ${({ theme }) => theme.palette.error.main};
-    background: ${({ theme }) => theme.palette.error.main}14;
-  }
-`;
-
-const StyledAction = styled(Box)`
-  grid-area: action;
-  justify-self: end;
 `;
 
 type Props = {
@@ -185,54 +128,53 @@ export function SessionListItem({ session }: Props) {
         </StyledCaption>
       </StyledDevice>
 
-      <StyledMeta>
-        <StyledCell sx={{ gridArea: 'location' }}>
-          <StyledInlineLabel>
+      <StyledRowMeta>
+        <StyledRowCell sx={{ gridArea: 'location' }}>
+          <StyledRowInlineLabel>
             <T keyName="sessions-column-location" defaultValue="Location" />
-          </StyledInlineLabel>
+          </StyledRowInlineLabel>
           <SessionLocation session={session} />
-        </StyledCell>
+        </StyledRowCell>
 
-        <StyledCell
+        <StyledRowCell
           sx={{ gridArea: 'created' }}
           data-cy="session-list-item-created"
         >
-          <StyledInlineLabel>
+          <StyledRowInlineLabel>
             <T keyName="sessions-column-signed-in" defaultValue="Signed in" />
-          </StyledInlineLabel>
-          <SessionDate date={session.createdAt} />
-        </StyledCell>
+          </StyledRowInlineLabel>
+          <FormatedDateTooltip date={session.createdAt} />
+        </StyledRowCell>
 
-        <StyledCell
+        <StyledRowCell
           sx={{ gridArea: 'lastUsed' }}
           data-cy="session-list-item-last-used"
         >
-          <StyledInlineLabel>
+          <StyledRowInlineLabel>
             <T keyName="sessions-column-last-used" defaultValue="Last used" />
-          </StyledInlineLabel>
+          </StyledRowInlineLabel>
           {session.isCurrent ? (
-            // The stamp is debounced, so for the session making this very request any timestamp
-            // is stale on arrival.
             <T keyName="session-last-used-now" defaultValue="Active now" />
           ) : (
-            // A session exists because someone signed in, so it was used at least once.
-            <SessionDate date={session.lastUsedAt ?? session.createdAt} />
+            <FormatedDateTooltip
+              date={session.lastUsedAt ?? session.createdAt}
+            />
           )}
-        </StyledCell>
-      </StyledMeta>
+        </StyledRowCell>
+      </StyledRowMeta>
 
-      <StyledAction>
+      <StyledRowAction>
         {!session.isCurrent && (
-          <StyledRevokeButton
+          <StyledRowRevokeButton
             data-cy="session-list-item-revoke-button"
             size="small"
             variant="text"
             onClick={onRevoke}
           >
             <T keyName="session-revoke-button" defaultValue="Revoke" />
-          </StyledRevokeButton>
+          </StyledRowRevokeButton>
         )}
-      </StyledAction>
+      </StyledRowAction>
     </StyledRoot>
   );
 }

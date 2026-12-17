@@ -6,31 +6,20 @@ import { Link } from 'react-router-dom';
 import { LINKS } from 'tg.constants/links';
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
-import { SessionListItem } from './SessionListItem';
-import { SessionsListHeader } from './SessionsListHeader';
-import { RevokeAllOtherSessionsButton } from './RevokeAllOtherSessionsButton';
+import { SessionListItem } from 'tg.ee.module/sessions/SessionListItem';
+import { SessionsListHeader } from 'tg.ee.module/sessions/SessionsListHeader';
+import { RevokeAllOtherSessionsButton } from 'tg.ee.module/sessions/RevokeAllOtherSessionsButton';
+import { StyledListContainer } from 'tg.ee.module/accountSecurity/accountListRow';
 
 const StyledLink = styled(Link)`
   color: ${({ theme }) => theme.palette.primary.main};
   text-decoration: none;
 `;
 
-/**
- * The rows switch between a table and a stacked card on the width of the list itself, which in a
- * settings page is far narrower than the viewport - so the container context has to start here.
- */
-const StyledContainer = styled(Box)`
-  container-type: inline-size;
-
-  & .listWrapper ul {
-    padding: 0;
-  }
-`;
-
 /** DB-IP City Lite is CC-BY-4.0; using it obliges us to credit it wherever the data is shown. */
 const StyledAttribution = styled(Box)`
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: ${({ theme }) => theme.spacing(1)};
+  font-size: ${({ theme }) => theme.typography.caption.fontSize};
   color: ${({ theme }) => theme.palette.text.disabled};
 
   & a {
@@ -42,7 +31,7 @@ const StyledHeading = styled(Box)`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: ${({ theme }) => theme.spacing(2)};
   flex-wrap: wrap;
 `;
 
@@ -57,6 +46,10 @@ export const SessionsSection = () => {
       page,
     },
   });
+
+  const hasLocation = list.data?._embedded?.sessions?.some(
+    (session) => session.country || session.city
+  );
 
   return (
     <Box mt={4} data-cy="account-security-sessions">
@@ -78,7 +71,7 @@ export const SessionsSection = () => {
         />
       </Box>
 
-      <StyledContainer>
+      <StyledListContainer>
         <PaginatedHateoasList
           wrapperComponentProps={{ className: 'listWrapper' }}
           onPageChange={setPage}
@@ -86,19 +79,21 @@ export const SessionsSection = () => {
           listComponentProps={{ subheader: <SessionsListHeader /> }}
           renderItem={(session) => <SessionListItem session={session} />}
         />
-      </StyledContainer>
+      </StyledListContainer>
 
-      <StyledAttribution>
-        <T
-          keyName="sessions-geoip-attribution"
-          defaultValue="IP geolocation by <link>DB-IP</link>"
-          params={{
-            link: (
-              <a href="https://db-ip.com" target="_blank" rel="noreferrer" />
-            ),
-          }}
-        />
-      </StyledAttribution>
+      {hasLocation && (
+        <StyledAttribution>
+          <T
+            keyName="sessions-geoip-attribution"
+            defaultValue="IP geolocation by <link>DB-IP</link>"
+            params={{
+              link: (
+                <a href="https://db-ip.com" target="_blank" rel="noreferrer" />
+              ),
+            }}
+          />
+        </StyledAttribution>
+      )}
     </Box>
   );
 };

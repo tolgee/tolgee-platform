@@ -34,12 +34,7 @@ class UserSession : StandardAuditModel() {
   @Column(name = "device_id", nullable = false, length = 36)
   lateinit var deviceId: String
 
-  /**
-   * Plain column rather than a relation - the row is written by native upserts on the auth hot path,
-   * and no foreign key backs it: emitting a token must not require the account row to be visible to
-   * this transaction yet. Orphans age out with the purge, the same way `activity_revision.author_id`
-   * is handled.
-   */
+  // no FK: a token is emitted before the account row is visible to this transaction
   @Column(name = "user_account_id", nullable = false)
   var userAccountId: Long = 0
 
@@ -53,10 +48,6 @@ class UserSession : StandardAuditModel() {
   @Column(name = "user_agent", length = 255)
   var userAgent: String? = null
 
-  /**
-   * Resolved from [ip] when the session is written, so the location stays the one the login was made
-   * from even after the GeoIP database is updated.
-   */
   @Column(name = "country_code", length = 2)
   var countryCode: String? = null
 
@@ -69,6 +60,14 @@ class UserSession : StandardAuditModel() {
   @Temporal(TemporalType.TIMESTAMP)
   @Column(name = "expires_at", nullable = false)
   lateinit var expiresAt: Date
+
+  /**
+   * The token's super-token claim counts only until this moment: a token forged with a leaked signing
+   * key cannot grant itself super powers the server never handed out.
+   */
+  @Temporal(TemporalType.TIMESTAMP)
+  @Column(name = "super_expires_at")
+  var superExpiresAt: Date? = null
 
   @Temporal(TemporalType.TIMESTAMP)
   @Column(name = "last_refreshed_at")

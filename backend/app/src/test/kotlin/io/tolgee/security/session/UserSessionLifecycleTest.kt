@@ -1,6 +1,6 @@
 package io.tolgee.security.session
 
-import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.development.testDataBuilder.data.UserSessionLifecycleTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.AuthAuditEventType
@@ -34,11 +34,11 @@ class UserSessionLifecycleTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var userSessionService: UserSessionService
 
-  lateinit var testData: BaseTestData
+  lateinit var testData: UserSessionLifecycleTestData
 
   @BeforeEach
   fun setup() {
-    testData = BaseTestData()
+    testData = UserSessionLifecycleTestData()
     testDataService.saveTestData(testData.root)
   }
 
@@ -46,6 +46,7 @@ class UserSessionLifecycleTest : AuthorizedControllerTest() {
   fun cleanup() {
     RequestContextHolder.resetRequestAttributes()
     clearForcedDate()
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -94,22 +95,17 @@ class UserSessionLifecycleTest : AuthorizedControllerTest() {
 
   @Test
   fun `refresh updates the same session and keeps its type`() {
-    val deviceId = UUID.randomUUID().toString()
-    withRequestContext {
-      jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_GITHUB, refreshedDeviceId = deviceId)
-    }
+    val deviceId =
+      withRequestContext {
+        jwtService.validateToken(jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_GITHUB)).deviceId!!
+      }
 
     val created = userSessionRepository.findByDeviceId(deviceId)!!
     val originalExpiry = created.expiresAt
 
     moveCurrentDate(java.time.Duration.ofMinutes(5))
     withRequestContext {
-      jwtService.emitToken(
-        testData.user.id,
-        type = UserSessionType.UNKNOWN,
-        refreshedDeviceId = deviceId,
-        isRefresh = true,
-      )
+      jwtService.emitRefreshToken(testData.user.id, deviceId)
     }
 
     val sessions = userSessionRepository.findAll().filter { it.deviceId == deviceId }
@@ -131,108 +127,64 @@ class UserSessionLifecycleTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `refresh with no existing row inserts it as unknown`() {
+  fun `refreshing a device that has no session creates none`() {
     val deviceId = UUID.randomUUID().toString()
 
     withRequestContext {
-      userSessionService.registerToken(
-        deviceId = deviceId,
-        userAccountId = testData.user.id,
-        // deliberately not UNKNOWN - the insert must ignore it on the refresh path
-        type = UserSessionType.LOGIN_NATIVE,
-        actingUserAccountId = null,
-        expiresAt = Date(currentDateProvider.date.time + 10000),
-        isRefresh = true,
-      )
+      jwtService.emitRefreshToken(testData.user.id, deviceId)
     }
 
-    userSessionRepository
-      .findByDeviceId(deviceId)!!
-      .type.assert
-      .isEqualTo(UserSessionType.UNKNOWN)
-    eventsOf(testData.user.id, AuthAuditEventType.TOKEN_REFRESH)
-      .first()
-      .data
-      ?.get("sessionType")
-      .assert
-      .isEqualTo(UserSessionType.UNKNOWN.name)
+    userSessionRepository.findByDeviceId(deviceId).assert.isNull()
   }
 
   @Test
-  fun `upsert never overwrites type, creation, revocation or last used`() {
-    val deviceId = UUID.randomUUID().toString()
-    val createdAtMark = Date(currentDateProvider.date.time - 100000)
-    executeInNewTransaction {
-      val session =
-        io.tolgee.model.UserSession().apply {
-          this.deviceId = deviceId
-          this.userAccountId = testData.user.id
-          this.type = UserSessionType.LOGIN_GITHUB
-          this.ip = "1.1.1.1"
-          this.userAgent = "old-agent"
-          this.expiresAt = Date(currentDateProvider.date.time + 1000)
-          this.lastUsedAt = createdAtMark
-          this.revokedAt = createdAtMark
-          this.revokedById = testData.user.id
-          this.actingUserAccountId = testData.user.id
-        }
-      userSessionRepository.save(session)
-    }
+  fun `refresh never revives or rewrites a revoked session`() {
+    val seeded = testData.revokedSession
+    val deviceId = seeded.deviceId
+    val owner = testData.otherUser
 
-    val newExpiry = Date(currentDateProvider.date.time + 999000)
     withRequestContext(ip = "2.2.2.2", userAgent = "new-agent") {
-      userSessionService.registerToken(
-        deviceId = deviceId,
-        userAccountId = testData.user.id,
-        type = UserSessionType.LOGIN_NATIVE,
-        actingUserAccountId = null,
-        expiresAt = newExpiry,
-        isRefresh = false,
-      )
+      jwtService.emitRefreshToken(owner.id, deviceId)
     }
 
-    val rows = userSessionRepository.findAll().filter { it.deviceId == deviceId }
-    rows.assert.hasSize(1)
-    val row = rows.first()
+    val row = userSessionRepository.findByDeviceId(deviceId)!!
     row.type.assert.isEqualTo(UserSessionType.LOGIN_GITHUB)
     row.revokedAt.assert.isNotNull
-    row.revokedById.assert.isEqualTo(testData.user.id)
-    row.actingUserAccountId.assert.isEqualTo(testData.user.id)
-    row.lastUsedAt!!
-      .time.assert
-      .isEqualTo(createdAtMark.time)
-    // not a refresh, so the refresh stamp must stay untouched
+    row.revokedById.assert.isEqualTo(owner.id)
     row.lastRefreshedAt.assert.isNull()
-    row.ip.assert.isEqualTo("2.2.2.2")
-    row.userAgent.assert.isEqualTo("new-agent")
+    row.ip.assert.isNotEqualTo("2.2.2.2")
     row.expiresAt.time.assert
-      .isEqualTo(newExpiry.time)
+      .isEqualTo(seeded.expiresAt.time)
   }
 
   @Test
   fun `rolled back token emission leaves no session and no event`() {
-    val deviceId = UUID.randomUUID().toString()
+    val userId = testData.user.id
 
     val thrown =
       runCatching {
         executeInNewTransaction {
-          jwtService.emitToken(testData.user.id, type = UserSessionType.LOGIN_NATIVE, refreshedDeviceId = deviceId)
+          jwtService.emitToken(userId, type = UserSessionType.LOGIN_NATIVE)
           throw TestRollbackException()
         }
       }
     thrown.isFailure.assert.isTrue()
 
-    userSessionRepository.findByDeviceId(deviceId).assert.isNull()
+    userSessionRepository
+      .findAll()
+      .filter { it.userAccountId == userId }
+      .assert
+      .isEmpty()
     authAuditEventRepository
       .findAll()
-      .filter { it.deviceId == deviceId }
+      .filter { it.userAccountId == userId }
       .assert
       .isEmpty()
   }
 
   @Test
   fun `deleting the user drops their sessions while audit events survive`() {
-    val user = dbPopulator.createUserIfNotExists("audit-survivor@tolgee.io")
+    val user = testData.otherUser
     withRequestContext {
       jwtService.emitToken(user.id, type = UserSessionType.LOGIN_NATIVE)
     }

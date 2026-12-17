@@ -46,7 +46,6 @@ class UserSessionsController(
     val sessions =
       userSessionService.findActive(
         userAccountId = authenticationFacade.authenticatedUser.id,
-        tokensValidNotBefore = authenticationFacade.authenticatedUser.tokensValidNotBefore,
         pageable = pageable,
       )
     return pagedResourcesAssembler.toModel(sessions, userSessionModelAssembler)
@@ -59,7 +58,7 @@ class UserSessionsController(
   fun revoke(
     @PathVariable id: Long,
   ) {
-    val session = checkOwner(id)
+    val session = findOwnRevocableSession(id)
     userSessionService.revoke(session, authenticationFacade.authenticatedUser.id)
   }
 
@@ -67,20 +66,15 @@ class UserSessionsController(
   @Operation(summary = "Revoke all sessions except the current one and disconnect all apps")
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
-  fun revokeAllOthers() {
-    accountRevocationService.revokeAllOthers(
+  fun revokeOtherSessionsAndDisconnectApps() {
+    accountRevocationService.revokeOtherSessionsAndDisconnectApps(
       userAccountId = authenticationFacade.authenticatedUser.id,
       currentDeviceId = authenticationFacade.deviceIdOrNull,
       revokedById = authenticationFacade.authenticatedUser.id,
     )
   }
 
-  /**
-   * Everything the caller may not act on is reported as missing rather than forbidden: a distinct
-   * 403 would turn this endpoint into an oracle for which session ids exist on other accounts, and
-   * would reveal the impersonation sessions the listing deliberately hides.
-   */
-  private fun checkOwner(id: Long): UserSession {
+  private fun findOwnRevocableSession(id: Long): UserSession {
     val session = userSessionService.find(id) ?: throw NotFoundException()
     if (session.type == UserSessionType.IMPERSONATION) {
       throw NotFoundException()

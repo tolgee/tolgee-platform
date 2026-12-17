@@ -8,14 +8,7 @@ import io.tolgee.security.oauth2.OAuth2Constants
 import java.util.Date
 import java.util.UUID
 
-/**
- * OAuth grants covering the states `ConnectedAppService` distinguishes: a connected grant needs a
- * consented `projectSelection` and a live refresh token together — a pending consent (neither set)
- * or a lapsed refresh token (expired) each silently drop the grant from the connected-apps listing.
- * Also seeds a second user account for foreign-grant / cross-user checks. Each test adds only the
- * grants it asserts on.
- */
-class ConnectedAppsTestData(
+open class ConnectedAppsTestData(
   primaryUsername: String = "test_username",
 ) : BaseTestData(userName = primaryUsername) {
   val otherUserAccountBuilder: UserAccountBuilder = root.addUserAccount { username = "connected-apps-other" }

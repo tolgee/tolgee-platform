@@ -39,6 +39,7 @@ import io.tolgee.service.security.AuthAuditService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -326,6 +327,29 @@ class OAuth2AuthorizationService(
 
   @Transactional
   fun revokeAllForUser(userId: Long): Int = repository.deleteAllByUserAccountId(userId)
+
+  /**
+   * Missing and foreign grants are reported the same way, so grant ids of other accounts stay hidden.
+   */
+  @Transactional
+  fun revokeOwnGrant(
+    grantId: Long,
+    userId: Long,
+  ) {
+    val grant =
+      repository.findById(grantId).orElse(null)?.takeIf { it.userAccount.id == userId }
+        ?: throw NotFoundException()
+    recordRevocation(grant, "USER")
+    repository.delete(grant)
+  }
+
+  @Transactional
+  fun disconnectAllForUser(userId: Long): Int {
+    repository.findConnected(userId, currentDateProvider.date, Pageable.unpaged()).forEach {
+      recordRevocation(it, "USER")
+    }
+    return repository.deleteAllByUserAccountId(userId)
+  }
 
   @Transactional
   fun deleteExpiredBefore(cutoff: Instant): Int = repository.deleteExpiredBefore(Date.from(cutoff))

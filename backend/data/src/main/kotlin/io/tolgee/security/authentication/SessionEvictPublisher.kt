@@ -33,7 +33,7 @@ class SessionEvictPublisher(
         jacksonObjectMapper().writeValueAsString(deviceId),
       )
     } catch (e: Exception) {
-      logger.warn("Failed to publish session eviction for device $deviceId", e)
+      logger.warn("Failed to publish session eviction", e)
     }
   }
 

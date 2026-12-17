@@ -1,5 +1,6 @@
 package io.tolgee.util
 
+import com.google.common.net.InetAddresses
 import com.maxmind.db.CHMCache
 import com.maxmind.db.Reader
 import com.maxmind.geoip2.DatabaseReader
@@ -8,7 +9,6 @@ import jakarta.annotation.PreDestroy
 import org.springframework.stereotype.Component
 import java.io.File
 import java.net.InetAddress
-import java.net.UnknownHostException
 
 /**
  * Resolves an IP to a coarse location using a MaxMind-format database. No database file ships with
@@ -33,8 +33,6 @@ class GeoIpResolver(
         city = response.city?.name,
       )
     } catch (e: Exception) {
-      // Private, loopback and unknown addresses are the common case here, not an error worth
-      // logging on every authenticated request.
       logger.debug("GeoIP lookup failed for $ip", e)
       null
     }
@@ -68,46 +66,14 @@ class GeoIpResolver(
     }
   }
 
-  /**
-   * `InetAddress.getByName` resolves anything that is not a literal, and the address comes from
-   * attacker-controlled forwarding headers - so a hostname there would turn every authenticated
-   * request into a DNS lookup. A colon cannot appear in a hostname, and the IPv4 branch is
-   * digits-only, so neither form can reach a resolver.
-   */
+  // never InetAddress.getByName: the value comes from forwarding headers and it would resolve hostnames
   private fun parseLiteral(ip: String?): InetAddress? {
     val value = ip?.trim()
     if (value.isNullOrEmpty()) return null
-    if (!isIpLiteral(value)) return null
-
     return try {
-      InetAddress.getByName(value)
-    } catch (e: UnknownHostException) {
-      logger.debug("Not an IP literal: $value", e)
+      InetAddresses.forString(value)
+    } catch (e: IllegalArgumentException) {
       null
-    }
-  }
-
-  /**
-   * `getByName` resolves anything it cannot parse as a literal, and the address arrives from
-   * attacker-controlled forwarding headers - so anything reaching it must already be known to be a
-   * literal. Two ways it would otherwise resolve, both measured against the JDK: a dotted string
-   * with an out-of-range octet (`999.999.999.999`), and any value containing a colon whose first
-   * character is not a hex digit (`x:1`), since the JDK only short-circuits to literal parsing on
-   * that first character.
-   */
-  private fun isIpLiteral(value: String): Boolean {
-    if (!value.contains(':')) return isIpv4Literal(value)
-    // an IPv6 literal is hex digits, separators and an optional zone index
-    val address = value.substringBefore('%')
-    return address.isNotEmpty() &&
-      address.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }
-  }
-
-  private fun isIpv4Literal(value: String): Boolean {
-    val parts = value.split('.')
-    if (parts.size != 4) return false
-    return parts.all { part ->
-      part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) && part.toInt() <= 255
     }
   }
 

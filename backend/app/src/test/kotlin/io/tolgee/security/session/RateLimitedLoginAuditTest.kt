@@ -41,6 +41,7 @@ class RateLimitedLoginAuditTest : AuthorizedControllerTest() {
   fun cleanup() {
     cacheManager.getCache(Caches.RATE_LIMITS)?.clear()
     clearForcedDate()
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test

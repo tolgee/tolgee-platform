@@ -3,15 +3,11 @@ package io.tolgee.security.session
 import io.tolgee.AbstractSpringTest
 import io.tolgee.component.SchedulingManager
 import io.tolgee.configuration.tolgee.TolgeeProperties
-import io.tolgee.model.AuthAuditEvent
-import io.tolgee.model.UserSession
-import io.tolgee.model.enums.AuthAuditEventType
-import io.tolgee.model.enums.UserSessionType
+import io.tolgee.development.testDataBuilder.data.AuthSessionPurgeTestData
 import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.repository.UserSessionRepository
 import io.tolgee.service.security.AuthSessionPurgeScheduler
 import io.tolgee.testing.assert
-import io.tolgee.util.addDays
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,7 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.time.Duration
 import java.util.Date
-import java.util.UUID
 
 /**
  * Deliberately not an [io.tolgee.testing.AuthorizedControllerTest]: its clock overrides refresh the
@@ -48,66 +43,46 @@ class AuthSessionPurgeSchedulerTest : AbstractSpringTest() {
 
   private var originalPurgeEnabled: Boolean = true
 
+  lateinit var testData: AuthSessionPurgeTestData
+
   @BeforeEach
   fun setup() {
     originalPurgeEnabled = tolgeeProperties.authentication.sessionAudit.purgeEnabled
     setForcedDate(Date())
+    val sessionAudit = tolgeeProperties.authentication.sessionAudit
+    testData =
+      AuthSessionPurgeTestData(
+        now = currentDateProvider.date,
+        sessionRetentionDays = sessionAudit.expiredSessionRetentionDays.toInt(),
+        auditEventRetentionDays = sessionAudit.auditEventRetentionDays.toInt(),
+        oldAuditEventCount = AuthSessionPurgeScheduler.BATCH_SIZE + 1,
+      )
+    testDataService.saveTestData(testData.root)
   }
 
   @AfterEach
   fun cleanup() {
     tolgeeProperties.authentication.sessionAudit.purgeEnabled = originalPurgeEnabled
     clearForcedDate()
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
   fun `purges only what is past retention`() {
-    val user = dbPopulator.createUserIfNotExists("purge-target@tolgee.io")
-    val retention =
-      tolgeeProperties.authentication.sessionAudit.expiredSessionRetentionDays
-        .toInt()
-
-    val oldExpired = seedSession(user.id, currentDateProvider.date.addDays(-retention - 1))
-    val recentlyExpired = seedSession(user.id, currentDateProvider.date.addDays(-1))
-    val revokedButUnexpired =
-      seedSession(user.id, currentDateProvider.date.addDays(10), revoked = true)
-
     scheduler.purge()
 
-    userSessionRepository.findByDeviceId(oldExpired).assert.isNull()
-    userSessionRepository.findByDeviceId(recentlyExpired).assert.isNotNull
-    userSessionRepository.findByDeviceId(revokedButUnexpired).assert.isNotNull
+    userSessionRepository.findByDeviceId(testData.expiredPastRetentionSession.deviceId).assert.isNull()
+    userSessionRepository.findByDeviceId(testData.recentlyExpiredSession.deviceId).assert.isNotNull
+    userSessionRepository.findByDeviceId(testData.revokedUnexpiredSession.deviceId).assert.isNotNull
   }
 
   @Test
   fun `purges audit events past retention across more than one batch`() {
-    val retention =
-      tolgeeProperties.authentication.sessionAudit.auditEventRetentionDays
-        .toInt()
-    val old = currentDateProvider.date.addDays(-retention - 1)
-    val count = AuthSessionPurgeScheduler.BATCH_SIZE + 1
-
-    executeInNewTransaction {
-      repeat(count) {
-        val event =
-          AuthAuditEvent().apply {
-            type = AuthAuditEventType.LOGIN
-            attemptedUsername = "purge-me"
-          }
-        authAuditEventRepository.save(event)
-        entityManager
-          .createNativeQuery("update auth_audit_event set created_at = :date where id = :id")
-          .setParameter("date", old)
-          .setParameter("id", event.id)
-          .executeUpdate()
-      }
-    }
-
     scheduler.purge()
 
     authAuditEventRepository
       .findAll()
-      .filter { it.attemptedUsername == "purge-me" }
+      .filter { it.attemptedUsername == AuthSessionPurgeTestData.OLD_AUDIT_EVENT_USERNAME }
       .assert
       .isEmpty()
   }
@@ -141,28 +116,5 @@ class AuthSessionPurgeSchedulerTest : AbstractSpringTest() {
       platformTransactionManager,
       schedulingManager,
     )
-  }
-
-  private fun seedSession(
-    userAccountId: Long,
-    expiresAt: Date,
-    revoked: Boolean = false,
-  ): String {
-    val deviceId = UUID.randomUUID().toString()
-    executeInNewTransaction {
-      userSessionRepository.save(
-        UserSession().apply {
-          this.deviceId = deviceId
-          this.userAccountId = userAccountId
-          this.type = UserSessionType.LOGIN_NATIVE
-          this.expiresAt = expiresAt
-          if (revoked) {
-            this.revokedAt = currentDateProvider.date
-            this.revokedById = userAccountId
-          }
-        },
-      )
-    }
-    return deviceId
   }
 }

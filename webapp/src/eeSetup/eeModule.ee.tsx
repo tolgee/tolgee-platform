@@ -15,8 +15,8 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
-import { SessionsSection } from '../ee/sessions/SessionsSection';
-import { ConnectedAppsSection } from '../ee/connectedApps/ConnectedAppsSection';
+import { SessionsSection } from 'tg.ee.module/sessions/SessionsSection';
+import { ConnectedAppsSection } from 'tg.ee.module/connectedApps/ConnectedAppsSection';
 import {
   useConfig,
   useEnabledFeatures,
