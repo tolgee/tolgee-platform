@@ -24,8 +24,8 @@ const ICONS: Record<StatusKind, [typeof Clock, string | undefined]> = {
   'failing-access': [AlertCircle, undefined],
   failing: [AlertCircle, undefined],
   never: [Clock, 'text.secondary'],
-  paused: [PauseCircle, 'text.secondary'],
-  'changed-in-git': [PauseCircle, 'text.secondary'],
+  paused: [PauseCircle, undefined],
+  'changed-in-git': [PauseCircle, undefined],
   approved: [CheckVerified01, 'success.main'],
   closed: [SlashCircle01, 'text.secondary'],
   'waiting-pull-request': [GitPullRequest, 'info.main'],
@@ -73,7 +73,12 @@ export const GitBranchStatus = ({
 
   return (
     <StyledStatus
-      sx={{ color: isFailing ? 'error.main' : undefined }}
+      sx={{
+        color:
+          (isFailing && 'error.main') ||
+          (isPaused && 'warning.main') ||
+          undefined,
+      }}
       data-cy="git-branch-status"
       data-cy-status={status}
       data-cy-changes={changes}
