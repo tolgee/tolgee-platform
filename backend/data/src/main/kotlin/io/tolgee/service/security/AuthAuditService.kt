@@ -4,8 +4,10 @@ import io.tolgee.model.AuthAuditEvent
 import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.util.Logging
 import io.tolgee.util.RequestIpProvider
 import io.tolgee.util.RequestUserAgentProvider
+import io.tolgee.util.logger
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -18,7 +20,7 @@ class AuthAuditService(
   private val requestUserAgentProvider: RequestUserAgentProvider,
   @Lazy
   private val authenticationFacade: AuthenticationFacade,
-) {
+) : Logging {
   @Transactional
   fun record(
     type: AuthAuditEventType,
@@ -66,6 +68,15 @@ class AuthAuditService(
         this.userAgent = requestUserAgentProvider.getUserAgent()
         this.data = data
       }
+    logger.info(
+      "Auth audit event: type={} userAccountId={} actingUserAccountId={} targetId={} ip={} data={}",
+      event.type,
+      event.userAccountId,
+      event.actingUserAccountId,
+      event.targetId,
+      event.ip,
+      event.data,
+    )
     return authAuditEventRepository.save(event)
   }
 
