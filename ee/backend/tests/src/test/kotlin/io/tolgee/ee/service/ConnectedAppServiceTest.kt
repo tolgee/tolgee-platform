@@ -73,14 +73,13 @@ class ConnectedAppServiceTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `hides grants of another user and of an unregistered client`() {
-    val unregistered = testData.addConnectedGrant(clientId = "no-such-client")
+  fun `hides grants of another user`() {
     val foreign = testData.addConnectedGrant(accountBuilder = testData.otherUserAccountBuilder)
     testDataService.saveTestData(testData.root)
 
     val ids = connectedAppService.find(testData.user.id, Pageable.ofSize(20)).content.map { it.grant.id }
 
-    ids.assert.doesNotContain(unregistered.id, foreign.id)
+    ids.assert.doesNotContain(foreign.id)
   }
 
   @Test

@@ -21,6 +21,9 @@ const LABELS: Record<UserSessionType, ReactElement> = {
   LOGIN_SSO: (
     <T keyName="session-auth-type-login_sso" defaultValue="SSO login" />
   ),
+  LOGIN_PASSKEY: (
+    <T keyName="session-auth-type-login_passkey" defaultValue="Passkey login" />
+  ),
   SIGN_UP: <T keyName="session-auth-type-sign_up" defaultValue="Sign up" />,
   EMAIL_VERIFICATION: (
     <T

@@ -6,9 +6,12 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.security.passkey.PasskeyAssertionDto
 import io.tolgee.dtos.security.passkey.PasskeyAuthenticationOptionsModel
 import io.tolgee.exceptions.AuthenticationException
+import io.tolgee.model.enums.AuthAuditEventType
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.payload.JwtAuthenticationResponse
 import io.tolgee.security.ratelimit.RateLimited
+import io.tolgee.service.security.AuthAuditService
 import io.tolgee.service.security.passkey.PasskeyAuthenticationService
 import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.CrossOrigin
@@ -25,6 +28,7 @@ class PasskeyLoginController(
   private val tolgeeProperties: TolgeeProperties,
   private val passkeyAuthenticationService: PasskeyAuthenticationService,
   private val jwtService: JwtService,
+  private val authAuditService: AuthAuditService,
 ) {
   @Operation(
     summary = "Get passkey sign-in options",
@@ -47,8 +51,19 @@ class PasskeyLoginController(
     assertion: PasskeyAssertionDto,
   ): JwtAuthenticationResponse {
     checkNativeAuthenticationEnabled()
-    val userAccount = passkeyAuthenticationService.verifyLoginAssertion(assertion)
-    return JwtAuthenticationResponse(jwtService.emitToken(userAccount.id, isSuper = true))
+    val userAccount =
+      try {
+        passkeyAuthenticationService.verifyLoginAssertion(assertion)
+      } catch (e: AuthenticationException) {
+        authAuditService.recordIndependently(
+          type = AuthAuditEventType.LOGIN_FAILED_PASSKEY,
+          data = mutableMapOf("reason" to e.tolgeeMessage?.name),
+        )
+        throw e
+      }
+    return JwtAuthenticationResponse(
+      jwtService.emitToken(userAccount.id, type = UserSessionType.LOGIN_PASSKEY, isSuper = true),
+    )
   }
 
   private fun checkNativeAuthenticationEnabled() {

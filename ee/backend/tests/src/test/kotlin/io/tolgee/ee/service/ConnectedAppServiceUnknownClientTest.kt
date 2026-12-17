@@ -9,6 +9,7 @@ import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -22,7 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
  * registry does not affect `ConnectedAppServiceTest`'s other cases.
  */
 @SpringBootTest
-class ConnectedAppServiceEmptyRegistryTest : AbstractSpringTest() {
+class ConnectedAppServiceUnknownClientTest : AbstractSpringTest() {
   @Autowired
   lateinit var connectedAppService: ConnectedAppService
 
@@ -38,7 +39,7 @@ class ConnectedAppServiceEmptyRegistryTest : AbstractSpringTest() {
   @BeforeEach
   fun setup() {
     testData = ConnectedAppsTestData()
-    whenever(clientRegistry.clients).thenReturn(emptyList())
+    whenever(clientRegistry.findForExistingGrant(any())).thenReturn(null)
   }
 
   @AfterEach
@@ -47,18 +48,20 @@ class ConnectedAppServiceEmptyRegistryTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `find returns an empty page when no client is registered`() {
-    testData.addConnectedGrant()
+  fun `find lists a grant of a client this server does not know, named by its id`() {
+    val grant = testData.addConnectedGrant()
     testDataService.saveTestData(testData.root)
 
     val page = connectedAppService.find(testData.user.id, Pageable.ofSize(20))
 
-    page.content.assert.isEmpty()
-    page.totalElements.assert.isEqualTo(0)
+    page.content
+      .map { it.clientName }
+      .assert
+      .containsExactly(grant.clientId)
   }
 
   @Test
-  fun `revokeAllForUser still deletes when no client is registered`() {
+  fun `revokeAllForUser deletes a grant of a client this server does not know`() {
     val grant = testData.addConnectedGrant()
     testDataService.saveTestData(testData.root)
 

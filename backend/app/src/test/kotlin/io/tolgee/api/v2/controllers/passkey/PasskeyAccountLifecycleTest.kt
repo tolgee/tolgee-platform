@@ -5,6 +5,7 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AllTokensInvalidatedTrigger
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.service.security.AuthProviderChangeService
@@ -149,7 +150,11 @@ class PasskeyAccountLifecycleTest : AbstractPasskeyTest() {
     notificationUtil.init()
 
     executeInNewTransaction {
-      userAccountService.setUserPassword(userAccountService.get(user.id), "another new password")
+      userAccountService.setUserPassword(
+        userAccountService.get(user.id),
+        "another new password",
+        AllTokensInvalidatedTrigger.PASSWORD_CHANGE,
+      )
     }
 
     passkeyCount(user).assert.isEqualTo(1)

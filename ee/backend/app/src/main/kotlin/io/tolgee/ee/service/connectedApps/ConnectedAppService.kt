@@ -26,9 +26,7 @@ class ConnectedAppService(
     userAccountId: Long,
     pageable: Pageable,
   ): Page<ConnectedAppView> {
-    val clientIds = clientRegistry.clients.map { it.clientId }
-    if (clientIds.isEmpty()) return Page.empty<ConnectedAppView>(pageable)
-    val page = grantRepository.findConnected(userAccountId, clientIds, currentDateProvider.date, pageable)
+    val page = grantRepository.findConnected(userAccountId, currentDateProvider.date, pageable)
     return PageImpl(toViews(page.content), pageable, page.totalElements)
   }
 
@@ -44,10 +42,7 @@ class ConnectedAppService(
 
   @Transactional
   fun revokeAllForUser(userAccountId: Long): Int {
-    val clientIds = clientRegistry.clients.map { it.clientId }
-    if (clientIds.isNotEmpty()) {
-      grantRepository.findConnected(userAccountId, clientIds, currentDateProvider.date).forEach { record(it) }
-    }
+    grantRepository.findConnected(userAccountId, currentDateProvider.date).forEach { record(it) }
     return grantRepository.deleteAllByUserAccountId(userAccountId)
   }
 
@@ -81,7 +76,7 @@ class ConnectedAppService(
       val ids = grant.boundProjectIds()
       ConnectedAppView(
         grant = grant,
-        clientName = clientRegistry.find(grant.clientId)?.name ?: grant.clientId,
+        clientName = clientRegistry.findForExistingGrant(grant.clientId)?.name ?: grant.clientId,
         allProjects = ids == null,
         projects = ids.orEmpty().map { ConnectedAppProject(it, names[it] ?: it.toString()) },
       )

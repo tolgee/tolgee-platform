@@ -2,7 +2,7 @@ package io.tolgee.security.session
 
 import io.tolgee.AbstractSpringTest
 import io.tolgee.component.SchedulingManager
-import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.AuthAuditEvent
 import io.tolgee.model.UserSession
 import io.tolgee.model.enums.AuthAuditEventType
@@ -129,9 +129,9 @@ class AuthSessionPurgeSchedulerTest : AbstractSpringTest() {
     schedulingManager: SchedulingManager,
     purgeEnabled: Boolean,
   ): AuthSessionPurgeScheduler {
-    val properties = AuthenticationProperties()
-    properties.sessionAudit.purgeEnabled = purgeEnabled
-    properties.sessionAudit.purgeDelayMs = tolgeeProperties.authentication.sessionAudit.purgeDelayMs
+    val properties = TolgeeProperties()
+    properties.authentication.sessionAudit.purgeEnabled = purgeEnabled
+    properties.authentication.sessionAudit.purgeDelayMs = tolgeeProperties.authentication.sessionAudit.purgeDelayMs
     return AuthSessionPurgeScheduler(
       userSessionRepository,
       authAuditEventRepository,

@@ -6,13 +6,14 @@ enum class UserSessionType {
   LOGIN_GOOGLE,
   LOGIN_OAUTH2,
   LOGIN_SSO,
+  LOGIN_PASSKEY,
   SIGN_UP,
   EMAIL_VERIFICATION,
   IMPERSONATION,
   TEST,
 
   /**
-   * Session backfilled for a token that predates session tracking, so its origin is unrecoverable.
+   * Placeholder a refresh passes: the stored session keeps the type it was created with.
    */
   UNKNOWN,
 }

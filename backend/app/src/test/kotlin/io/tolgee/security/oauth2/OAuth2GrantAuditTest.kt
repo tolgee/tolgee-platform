@@ -6,6 +6,7 @@ import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.Duration
 
 class OAuth2GrantAuditTest : AbstractOAuth2FlowTest() {
   @Autowired
@@ -47,5 +48,25 @@ class OAuth2GrantAuditTest : AbstractOAuth2FlowTest() {
       .data!!["initiator"]
       .assert
       .isEqualTo("CLIENT")
+  }
+
+  @Test
+  fun `a refresh token replayed after the grace window records the revocation as a replay`() {
+    val superseded = completeFlow(testData.project.id).get("refresh_token").asString()
+    driver.refresh(superseded, CLIENT_ID).andIsOk
+    currentDateProvider.move(Duration.ofSeconds(tolgeeProperties.oauth2.refreshTokenGraceSeconds + 5))
+
+    driver.refresh(superseded, CLIENT_ID)
+
+    val events =
+      authAuditEventRepository.findAll().filter {
+        it.type == AuthAuditEventType.OAUTH_GRANT_REVOKED
+      }
+    events.assert.hasSize(1)
+    events
+      .first()
+      .data!!["initiator"]
+      .assert
+      .isEqualTo("REFRESH_TOKEN_REPLAY")
   }
 }

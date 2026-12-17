@@ -6,6 +6,7 @@ import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.repository.passkey.UserPasskeyRepository
 import io.tolgee.repository.passkey.WebauthnChallengeRepository
 import io.tolgee.testing.AuthorizedControllerTest
@@ -53,14 +54,14 @@ abstract class AbstractPasskeyTest : AuthorizedControllerTest() {
   protected fun tokenIssuedEarlier(userId: Long = user.id): String {
     val current = AuthorizedRequestFactory.token
     setForcedDate(Date(System.currentTimeMillis() - 10_000))
-    val earlier = jwtService.emitToken(userId, isSuper = true)
+    val earlier = jwtService.emitToken(userId, type = UserSessionType.TEST, isSuper = true)
     clearForcedDate()
     AuthorizedRequestFactory.init(current)
     return earlier
   }
 
   protected fun useNonSuperToken() {
-    AuthorizedRequestFactory.init(jwtService.emitToken(userAccount!!.id, isSuper = false))
+    AuthorizedRequestFactory.init(jwtService.emitToken(userAccount!!.id, type = UserSessionType.TEST, isSuper = false))
   }
 
   protected fun persistedUser(userId: Long = user.id): UserAccount = userAccountService.get(userId)

@@ -136,11 +136,11 @@ interface OAuth2GrantRepository : JpaRepository<OAuth2Grant, Long> {
     @Param("currentHash") currentHash: String,
     @Param("reproducibleHashPattern") reproducibleHashPattern: String,
   ): Int
+
   @Query(
     """
     select g from OAuth2Grant g
     where g.userAccount.id = :userAccountId
-      and g.clientId in :clientIds
       and g.projectSelection is not null
       and g.refreshTokenHash is not null
       and g.refreshTokenExpiresAt > :now
@@ -149,7 +149,6 @@ interface OAuth2GrantRepository : JpaRepository<OAuth2Grant, Long> {
   )
   fun findConnected(
     @Param("userAccountId") userAccountId: Long,
-    @Param("clientIds") clientIds: Collection<String>,
     @Param("now") now: Date,
     pageable: Pageable,
   ): Page<OAuth2Grant>
@@ -158,7 +157,6 @@ interface OAuth2GrantRepository : JpaRepository<OAuth2Grant, Long> {
     """
     select g from OAuth2Grant g
     where g.userAccount.id = :userAccountId
-      and g.clientId in :clientIds
       and g.projectSelection is not null
       and g.refreshTokenHash is not null
       and g.refreshTokenExpiresAt > :now
@@ -167,7 +165,6 @@ interface OAuth2GrantRepository : JpaRepository<OAuth2Grant, Long> {
   )
   fun findConnected(
     @Param("userAccountId") userAccountId: Long,
-    @Param("clientIds") clientIds: Collection<String>,
     @Param("now") now: Date,
   ): List<OAuth2Grant>
 }
