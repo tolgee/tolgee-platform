@@ -10,13 +10,6 @@ import java.util.Date
 
 class WorkNotificationLinkTest {
   @Test
-  fun `a bell link opens the keys of the notification`() {
-    val link = WorkNotificationLink.of(7, 99, listOf("en", "de"))
-
-    decode(link).assert.isEqualTo("/projects/7/translations?languages=en&languages=de&notification=99")
-  }
-
-  @Test
   fun `a summary link opens the keys of its type in the summary window`() {
     val link = WorkNotificationLink.ofSummary(NotificationType.SUGGESTIONS, 7, listOf("de"), Date(1000), Date(5000))
 

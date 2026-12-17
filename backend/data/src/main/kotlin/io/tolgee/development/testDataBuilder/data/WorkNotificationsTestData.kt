@@ -4,6 +4,7 @@ import io.tolgee.batch.data.BatchJobType
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
 import io.tolgee.development.testDataBuilder.builders.LanguageBuilder
 import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
+import io.tolgee.development.testDataBuilder.builders.TranslationCommentBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.batch.BatchJob
@@ -119,6 +120,26 @@ class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
         endedAt = ended
         reasonCounts = reasons
       }.self
+
+  fun addAccountNotification(
+    recipient: UserAccountBuilder,
+    isSeen: Boolean,
+  ): Notification =
+    recipient
+      .addNotification {
+        user = recipient.self
+        type = NotificationType.PASSWORD_CHANGED
+        seen = isSeen
+      }.self
+
+  fun addComment(
+    translation: TranslationBuilder,
+    commentText: String,
+  ): TranslationCommentBuilder =
+    translation.addComment {
+      text = commentText
+      author = anna
+    }
 
   fun addKeys(count: Int): List<KeyBuilder> = (1..count).map { projectBuilder.addKey("bulk.key.$it") }
 
@@ -258,4 +279,9 @@ class WorkNotificationsTestData : BaseTestData("anna@work.test", "work") {
       }.build { addTranslation("de", "Text") }
     return branch
   }
+
+  fun chooseProjectLanguages(
+    user: UserAccountBuilder,
+    vararg languages: LanguageBuilder,
+  ) = projectBuilder.addNotificationProjectSetting(user.self) { this.languages = languages.map { it.self } }
 }

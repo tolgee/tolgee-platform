@@ -413,6 +413,14 @@ class TestDataService(
     saveSuggestions(builder)
     saveAiReviewRules(builder)
     saveAiReviews(builder)
+    saveNotificationProjectSettings(builder)
+  }
+
+  private fun saveNotificationProjectSettings(builder: ProjectBuilder) {
+    builder.data.notificationProjectSettings.forEach {
+      it.self.languageIds = it.languages?.map { language -> language.id }
+      entityManager.persist(it.self)
+    }
   }
 
   private fun saveAiReviewRules(builder: ProjectBuilder) {

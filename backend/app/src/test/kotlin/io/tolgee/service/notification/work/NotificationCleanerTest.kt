@@ -84,11 +84,11 @@ class NotificationCleanerTest : AbstractSpringTest() {
     lateinit var security: Notification
     lateinit var openWork: Notification
     save {
-      readOld = other(seen = true)
-      readNew = other(seen = true)
-      unreadOld = other(seen = false)
-      unreadNew = other(seen = false)
-      security = other(seen = true)
+      readOld = addAccountNotification(eva, isSeen = true)
+      readNew = addAccountNotification(eva, isSeen = true)
+      unreadOld = addAccountNotification(eva, isSeen = false)
+      unreadNew = addAccountNotification(eva, isSeen = false)
+      security = addAccountNotification(eva, isSeen = true)
       openWork = addWorkNotification(eva, NotificationType.NEW_KEYS, daysAgo(200))
     }
     setReadAndUpdated(readOld, daysAgo(91), type = NotificationType.COMMENT_MENTION)
@@ -107,14 +107,6 @@ class NotificationCleanerTest : AbstractSpringTest() {
   }
 
   private fun daysAgo(days: Long) = Date.from(now - Duration.ofDays(days))
-
-  private fun WorkNotificationsTestData.other(seen: Boolean): Notification =
-    eva
-      .addNotification {
-        user = eva.self
-        type = NotificationType.PASSWORD_CHANGED
-        this.seen = seen
-      }.self
 
   private fun setReadAndUpdated(
     notification: Notification,

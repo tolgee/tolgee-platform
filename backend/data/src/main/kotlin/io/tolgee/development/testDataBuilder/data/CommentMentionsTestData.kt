@@ -5,6 +5,9 @@ import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
 import java.util.Date
 
 class CommentMentionsTestData(
@@ -116,4 +119,36 @@ class CommentMentionsTestData(
     }
     return dora
   }
+
+  fun UserAccountBuilder.sendDailySummary(commentEmails: Boolean) {
+    self.summaryFrequency = SummaryFrequency.DAILY
+    setNotification(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, commentEmails)
+  }
+
+  fun UserAccountBuilder.switchOff(group: NotificationTypeGroup) =
+    NotificationChannel.entries.forEach { setNotification(group, it, false) }
+
+  fun UserAccountBuilder.setNotification(
+    group: NotificationTypeGroup,
+    channel: NotificationChannel,
+    enabled: Boolean,
+  ) {
+    val existing = data.notificationSettings.find { it.self.group == group && it.self.channel == channel }
+    if (existing != null) {
+      existing.self.enabled = enabled
+      return
+    }
+    addNotificationSetting {
+      this.group = group
+      this.channel = channel
+      this.enabled = enabled
+    }
+  }
+
+  fun UserAccountBuilder.muteProject() = projectBuilder.addNotificationProjectSetting(self) { self.muted = true }
+
+  fun UserAccountBuilder.chooseProjectLanguages(vararg tags: String) =
+    projectBuilder.addNotificationProjectSetting(self) {
+      languages = tags.map { projectBuilder.getLanguageByTag(it)!!.self }
+    }
 }

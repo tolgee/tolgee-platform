@@ -57,10 +57,10 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   @Test
   fun `a comment notification carries the comment and links to its thread`() {
     val testData = CommentMentionsTestData()
+    with(testData) { tom.setNotification(NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, false) }
     save(testData.root)
     val tom = testData.tom.self
     executeInNewTransaction {
-      notificationSettingsService.save(tom, NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, false)
       val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
       translationCommentService.create(
         TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
@@ -119,7 +119,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     }
     testData.generateNotificationWithTask(104).seen = true
 
-    testDataService.saveTestData(testData.root)
+    save(testData.root)
     loginAsUser(testData.user.username)
 
     performAuthGet("/v2/notification?filterSeen=false").andAssertThatJson {
@@ -145,7 +145,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
       testData.generateNotificationWithTask(taskNumber)
     }
 
-    testDataService.saveTestData(testData.root)
+    save(testData.root)
     loginAsUser(testData.user.username)
 
     var nextCursor: String? = null
@@ -178,12 +178,9 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     val testData = NotificationsTestData()
     val currentUserNotification1 = testData.generateNotificationWithTask(101)
     val currentUserNotification2 = testData.generateNotificationWithTask(102)
-    val differentUserNotification =
-      testData.generateNotificationWithTask(103).apply {
-        user = testData.root.addUserAccountWithoutOrganization { username = "Different User" }.self
-      }
+    val differentUserNotification = testData.generateNotificationOfAnotherUser(103)
 
-    testDataService.saveTestData(testData.root)
+    save(testData.root)
     loginAsUser(testData.user.username)
 
     performAuthPut(
@@ -291,10 +288,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   fun `gets one notification and not another user's`() {
     val testData = NotificationsTestData()
     val own = testData.generateNotificationWithTask(101)
-    val other =
-      testData.generateNotificationWithTask(102).apply {
-        user = testData.root.addUserAccountWithoutOrganization { username = "Different User" }.self
-      }
+    val other = testData.generateNotificationOfAnotherUser(102)
     save(testData.root)
     loginAsUser(testData.user.username)
 

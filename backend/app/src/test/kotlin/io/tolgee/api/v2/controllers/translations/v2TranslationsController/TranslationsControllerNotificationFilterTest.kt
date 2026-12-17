@@ -135,11 +135,7 @@ class TranslationsControllerNotificationFilterTest : ProjectAuthControllerTest("
     testDataService.cleanTestData(testData.root)
     testData = WorkNotificationsTestData()
     val comments = testData.addWorkNotification(testData.eva, NotificationType.COMMENT_ADDED, started)
-    val comment =
-      testData.cartPayDe.addComment {
-        text = "Formal?"
-        author = testData.anna
-      }
+    val comment = testData.addComment(testData.cartPayDe, "Formal?")
     testDataService.saveTestData(testData.root)
     addItem("COMMENT_ADDED", comment.self.id, "WORK", Timestamp(started.time + 60_000), null)
     userAccount = testData.eva.self

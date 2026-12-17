@@ -6,10 +6,7 @@ import io.tolgee.model.notifications.NotificationAudience
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.WorkReason
 import io.tolgee.repository.UserAccountRepository
-import io.tolgee.service.notification.NotificationSettingsService
-import io.tolgee.service.notification.ProjectNotificationRule
 import io.tolgee.testing.assert
-import io.tolgee.util.executeInNewTransaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -23,9 +20,6 @@ class WorkRecipientsTest : AbstractSpringTest() {
 
   @Autowired
   lateinit var userAccountRepository: UserAccountRepository
-
-  @Autowired
-  lateinit var notificationSettingsService: NotificationSettingsService
 
   @BeforeEach
   fun setup() {
@@ -89,14 +83,8 @@ class WorkRecipientsTest : AbstractSpringTest() {
   @Test
   fun `the project language choice narrows review-only languages`() {
     val rita = testData.addReviewOnlyMember()
+    testData.chooseProjectLanguages(rita, testData.french)
     testDataService.saveTestData(testData.root)
-    executeInNewTransaction {
-      notificationSettingsService.saveProjectSetting(
-        rita.self,
-        testData.project,
-        ProjectNotificationRule(languageIds = listOf(testData.french.self.id)),
-      )
-    }
 
     workRecipients
       .load(testData.project.id)

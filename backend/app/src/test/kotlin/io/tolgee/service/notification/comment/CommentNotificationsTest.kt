@@ -11,11 +11,7 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationTypeGroup
-import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.security.ProjectHolder
-import io.tolgee.service.notification.NotificationSettingsService
-import io.tolgee.service.notification.ProjectNotificationRule
-import io.tolgee.service.notification.summary.SummaryScheduleService
 import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
@@ -32,13 +28,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
   lateinit var jdbcTemplate: JdbcTemplate
 
   @Autowired
-  lateinit var notificationSettingsService: NotificationSettingsService
-
-  @Autowired
   lateinit var batchJobConcurrentLauncher: BatchJobConcurrentLauncher
-
-  @Autowired
-  lateinit var summaryScheduleService: SummaryScheduleService
 
   @Autowired
   lateinit var notificationWorkRunner: NotificationWorkRunner
@@ -104,15 +94,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `email off sends no email`() {
-    save()
-    executeInNewTransaction {
-      notificationSettingsService.save(
-        testData.tom.self,
-        NotificationTypeGroup.MENTIONS,
-        NotificationChannel.EMAIL,
-        false,
-      )
-    }
+    save { tom.setNotification(NotificationTypeGroup.MENTIONS, NotificationChannel.EMAIL, false) }
     comment(testData.user, "${mention(testData.tom.self)} hello")
 
     notifications().map { it.userId }.assert.containsExactly(testData.tom.self.id)
@@ -151,15 +133,8 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `project mute`() {
-    save()
-    executeInNewTransaction {
-      notificationSettingsService.saveProjectSetting(
-        testData.tom.self,
-        testData.project,
-        ProjectNotificationRule(muted = true, languageIds = null, overrides = emptyMap()),
-      )
-    }
+  fun `a muted project gets no mention notification and no email`() {
+    save { tom.muteProject() }
     comment(testData.user, "${mention(testData.tom.self)} hello")
 
     notifications().assert.isEmpty()
@@ -180,8 +155,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `comments off still notifies a mention`() {
-    save()
-    switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
+    save { tom.switchOff(NotificationTypeGroup.COMMENTS) }
 
     val commentId = comment(testData.user, "${mention(testData.tom.self)} can you check?")
 
@@ -191,9 +165,8 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `comments off still notifies a reply`() {
-    save()
+    save { tom.switchOff(NotificationTypeGroup.COMMENTS) }
     comment(testData.tom.self, "First")
-    switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
     clearNotifications()
 
     val reply = comment(testData.user, "Thanks!")
@@ -204,9 +177,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `plain comments of a language are grouped for its translators by the work run, not in the request`() {
-    lateinit var gerd: UserAccount
-    save { gerd = addGermanTranslator().self }
-    listOf(testData.tom.self, gerd, testData.vera.self).forEach { summary(it, SummaryFrequency.DAILY, true) }
+    save { listOf(tom, addGermanTranslator(), vera).forEach { it.sendDailySummary(commentEmails = true) } }
 
     comment(testData.user, "Is this formal enough?")
     comment(testData.user, "And this?")
@@ -222,8 +193,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `a mentioned reader gets the mention and no plain comment`() {
-    save()
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
+    save { tom.sendDailySummary(commentEmails = true) }
 
     val commentId = comment(testData.user, "${mention(testData.tom.self)} can you check?")
     countWork()
@@ -281,8 +251,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `plain comments are not counted without comment emails`() {
-    save()
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = false)
+    save { tom.sendDailySummary(commentEmails = false) }
 
     comment(testData.user, "Is this formal enough?")
     countWork()
@@ -292,8 +261,7 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `a comment after an empty summary slot waits for the next slot`() {
-    save()
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
+    save { tom.sendDailySummary(commentEmails = true) }
     jdbcTemplate.update(
       "update user_account set next_summary_at = ? where id = ?",
       java.sql.Timestamp(currentDateProvider.date.time - 40 * 60 * 1000),
@@ -314,9 +282,10 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `comments off stops plain comments`() {
-    save()
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
-    switchOff(testData.tom.self, NotificationTypeGroup.COMMENTS)
+    save {
+      tom.sendDailySummary(commentEmails = true)
+      tom.switchOff(NotificationTypeGroup.COMMENTS)
+    }
 
     comment(testData.user, "Is this formal enough?")
     countWork()
@@ -327,18 +296,10 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `the project language setting narrows plain comments`() {
-    save { addGermanTranslator() }
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
-    val german =
-      testData.projectBuilder
-        .getLanguageByTag("de")!!
-        .self.id
-    executeInNewTransaction {
-      notificationSettingsService.saveProjectSetting(
-        testData.tom.self,
-        testData.project,
-        ProjectNotificationRule(languageIds = listOf(german)),
-      )
+    save {
+      addGermanTranslator()
+      tom.sendDailySummary(commentEmails = true)
+      tom.chooseProjectLanguages("de")
     }
 
     comment(testData.user, "Is this formal enough?")
@@ -350,9 +311,10 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `mentions off turns a mention into a plain comment for a translator of the language`() {
-    save()
-    summary(testData.tom.self, SummaryFrequency.DAILY, commentEmails = true)
-    switchOff(testData.tom.self, NotificationTypeGroup.MENTIONS)
+    save {
+      tom.sendDailySummary(commentEmails = true)
+      tom.switchOff(NotificationTypeGroup.MENTIONS)
+    }
 
     comment(testData.user, "${mention(testData.tom.self)} hello")
     countWork()
@@ -365,9 +327,8 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   @Test
   fun `mentions off sends nothing to a viewer`() {
-    save()
+    save { vera.switchOff(NotificationTypeGroup.MENTIONS) }
     comment(testData.tom.self, "Looks fine, ${mention(testData.vera.self)} can you check?")
-    switchOff(testData.vera.self, NotificationTypeGroup.MENTIONS)
     clearNotifications()
 
     comment(testData.user, "${mention(testData.vera.self)} thanks")
@@ -408,33 +369,12 @@ class CommentNotificationsTest : AbstractSpringTest() {
 
   private fun mention(user: UserAccount) = "@[user:${user.id}]"
 
-  private fun summary(
-    user: UserAccount,
-    frequency: SummaryFrequency,
-    commentEmails: Boolean,
-  ) {
-    executeInNewTransaction {
-      val entity = userAccountService.get(user.id)
-      summaryScheduleService.setFrequency(entity, frequency)
-      notificationSettingsService.save(entity, NotificationTypeGroup.COMMENTS, NotificationChannel.EMAIL, commentEmails)
-    }
-  }
-
   private fun summaryCounters(): List<Pair<Long, Int>> =
     jdbcTemplate.query(
       "select user_id, number from notification_summary_counter where project_id = ? and type = 'COMMENT_ADDED'",
       { rs, _ -> rs.getLong(1) to rs.getInt(2) },
       testData.project.id,
     )
-
-  private fun switchOff(
-    user: UserAccount,
-    group: NotificationTypeGroup,
-  ) {
-    executeInNewTransaction {
-      NotificationChannel.entries.forEach { notificationSettingsService.save(user, group, it, false) }
-    }
-  }
 
   private fun comment(
     author: UserAccount,

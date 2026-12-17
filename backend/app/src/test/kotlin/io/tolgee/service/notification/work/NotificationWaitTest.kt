@@ -164,11 +164,7 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   fun `a comment item waits neither for a job nor for QA on its key`() {
     val autoTranslate = testData.addJob(BatchJobType.AUTO_TRANSLATE)
-    val comment =
-      testData.cartTotalDe.addComment {
-        text = "Is this formal enough?"
-        author = testData.anna
-      }
+    val comment = testData.addComment(testData.cartTotalDe, "Is this formal enough?")
     save()
     setTargetOnCartTotalDe(autoTranslate, BatchJobType.AUTO_TRANSLATE)
     jdbcTemplate.update("update translation set qa_checks_stale = true where id = ?", testData.cartTotalDe.self.id)
@@ -299,7 +295,7 @@ class NotificationWaitTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
-  fun `more waiting items than one budget`() {
+  fun `items left after a budget stop are counted later and waiting items get a later recheck`() {
     listOf(testData.cartTotalDe, testData.cartTotalFr, testData.cartEmptyDe, testData.cartPayDe)
       .forEach { testData.addPendingAiReview(it) }
     save()

@@ -56,28 +56,28 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `created key`() {
+  fun `a created key is a new-key item without a language`() {
     createKeyWithTranslations("new.key", mapOf("en" to "New"))
     processPending()
 
     val keyId = keyService.get(testData.project.id, "new.key", null).id
-    items().assert.contains(Item("NEW_KEYS", keyId, keyId, 0, false, testData.anna.id))
+    items().assert.contains(newKeyItem(keyId))
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `restored key`() {
+  fun `a restored key is a new-key item again`() {
     val keyId = testData.cartEmpty.self.id
     performProjectAuthDelete("keys/$keyId").andIsOk
     performProjectAuthPut("keys/trash/$keyId/restore").andIsOk
     processPending()
 
-    items().assert.containsExactly(Item("NEW_KEYS", keyId, keyId, 0, false, testData.anna.id))
+    items().assert.containsExactly(newKeyItem(keyId))
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `added comment`() {
+  fun `an added comment is an item in the language of its translation`() {
     val translationId = translationId("de")
     val commentId = addComment(translationId)
     processPending()
@@ -87,7 +87,14 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
         .getLanguageByTag("de")!!
         .self.id
     items().assert.containsExactly(
-      Item("COMMENT_ADDED", commentId, testData.cartTotal.self.id, german, false, testData.anna.id),
+      Item(
+        type = "COMMENT_ADDED",
+        itemId = commentId,
+        keyId = testData.cartTotal.self.id,
+        languageId = german,
+        cleared = false,
+        authorId = testData.anna.id,
+      ),
     )
   }
 
@@ -122,7 +129,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `translation state changed`() {
+  fun `a changed translation state makes the translation an item`() {
     val translationId = translationId("de")
     performProjectAuthPut("translations/$translationId/set-state/REVIEWED").andIsOk
     processPending()
@@ -132,7 +139,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `translation outdated changed`() {
+  fun `a base text change makes the outdated translations items`() {
     setText("en", "Sum")
     processPending()
 
@@ -150,7 +157,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `translation cleared`() {
+  fun `a cleared translation is an item marked as cleared`() {
     setText("de", "")
     processPending()
 
@@ -180,7 +187,7 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
     processPendingTogether()
 
     val annaKeyId = keyService.get(testData.project.id, "anna.key", null).id
-    items().assert.contains(Item("NEW_KEYS", annaKeyId, annaKeyId, 0, false, testData.anna.id))
+    items().assert.contains(newKeyItem(annaKeyId))
     items().assert.contains(translationItem("de", cleared = false).copy(authorId = testData.tom.self.id))
     pendingRevisionCount().assert.isEqualTo(0)
   }
@@ -205,12 +212,17 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `a revision bigger than a page`() {
+  fun `a revision bigger than a page is expanded in full`() {
     notificationsProperties.pageSize = 2
     createKeyWithTranslations("big.key", mapOf("en" to "Big", "de" to "Groß", "fr" to "Grand"))
     processPending()
 
-    items().assert.hasSize(4)
+    items().map { it.type }.assert.containsExactlyInAnyOrder(
+      "NEW_KEYS",
+      "TRANSLATIONS_TO_CHECK",
+      "TRANSLATIONS_TO_CHECK",
+      "TRANSLATIONS_TO_CHECK",
+    )
     pendingRevisionCount().assert.isEqualTo(0)
   }
 
@@ -246,14 +258,24 @@ class NotificationExpansionTest : ProjectAuthControllerTest("/v2/projects/") {
   ): Item {
     val language = testData.projectBuilder.getLanguageByTag(languageTag)!!.self
     return Item(
-      "TRANSLATIONS_TO_CHECK",
-      translationId(languageTag),
-      testData.cartTotal.self.id,
-      language.id,
-      cleared,
-      testData.anna.id,
+      type = "TRANSLATIONS_TO_CHECK",
+      itemId = translationId(languageTag),
+      keyId = testData.cartTotal.self.id,
+      languageId = language.id,
+      cleared = cleared,
+      authorId = testData.anna.id,
     )
   }
+
+  private fun newKeyItem(keyId: Long) =
+    Item(
+      type = "NEW_KEYS",
+      itemId = keyId,
+      keyId = keyId,
+      languageId = KEY_LEVEL_LANGUAGE_ID,
+      cleared = false,
+      authorId = testData.anna.id,
+    )
 
   private fun translationId(languageTag: String): Long =
     jdbcTemplate.queryForObject(
