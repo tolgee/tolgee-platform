@@ -82,38 +82,78 @@ export default function WorkSummaryEmail() {
                 <span>
                   <If condition="${reason.type == 'OUTDATED'}">
                     <If.Then>
-                      <LocalizedText
-                        keyName="work-summary-reason-outdated"
-                        defaultValue="{reason__number} outdated"
-                        demoParams={{ reason__number: 6 }}
-                      />
+                      <If condition="${reason.number == line.number}">
+                        <If.Then>
+                          <LocalizedText
+                            keyName="work-summary-reason-outdated-only"
+                            defaultValue="outdated"
+                          />
+                        </If.Then>
+                        <If.Else>
+                          <LocalizedText
+                            keyName="work-summary-reason-outdated"
+                            defaultValue="{reason__number, plural, one {# outdated} other {# outdated}}"
+                            demoParams={{ reason__number: 6 }}
+                          />
+                        </If.Else>
+                      </If>
                     </If.Then>
                   </If>
                   <If condition="${reason.type == 'QA_ISSUE'}">
                     <If.Then>
-                      <LocalizedText
-                        keyName="work-summary-reason-qa-issue"
-                        defaultValue="{reason__number, plural, one {# QA issue} other {# QA issues}}"
-                        demoParams={{ reason__number: 6 }}
-                      />
+                      <If condition="${reason.number == line.number}">
+                        <If.Then>
+                          <LocalizedText
+                            keyName="work-summary-reason-qa-issue-only"
+                            defaultValue="QA issues"
+                          />
+                        </If.Then>
+                        <If.Else>
+                          <LocalizedText
+                            keyName="work-summary-reason-qa-issue"
+                            defaultValue="{reason__number, plural, one {# QA issue} other {# QA issues}}"
+                            demoParams={{ reason__number: 6 }}
+                          />
+                        </If.Else>
+                      </If>
                     </If.Then>
                   </If>
                   <If condition="${reason.type == 'LOW_SCORE'}">
                     <If.Then>
-                      <LocalizedText
-                        keyName="work-summary-reason-low-score"
-                        defaultValue="{reason__number} low score"
-                        demoParams={{ reason__number: 6 }}
-                      />
+                      <If condition="${reason.number == line.number}">
+                        <If.Then>
+                          <LocalizedText
+                            keyName="work-summary-reason-low-score-only"
+                            defaultValue="low score"
+                          />
+                        </If.Then>
+                        <If.Else>
+                          <LocalizedText
+                            keyName="work-summary-reason-low-score"
+                            defaultValue="{reason__number, plural, one {# low score} other {# low score}}"
+                            demoParams={{ reason__number: 6 }}
+                          />
+                        </If.Else>
+                      </If>
                     </If.Then>
                   </If>
                   <If condition="${reason.type == 'NOT_REVIEWED'}">
                     <If.Then>
-                      <LocalizedText
-                        keyName="work-summary-reason-not-reviewed"
-                        defaultValue="{reason__number} not reviewed"
-                        demoParams={{ reason__number: 6 }}
-                      />
+                      <If condition="${reason.number == line.number}">
+                        <If.Then>
+                          <LocalizedText
+                            keyName="work-summary-reason-not-reviewed-only"
+                            defaultValue="not reviewed"
+                          />
+                        </If.Then>
+                        <If.Else>
+                          <LocalizedText
+                            keyName="work-summary-reason-not-reviewed"
+                            defaultValue="{reason__number, plural, one {# not reviewed} other {# not reviewed}}"
+                            demoParams={{ reason__number: 6 }}
+                          />
+                        </If.Else>
+                      </If>
                     </If.Then>
                   </If>
 

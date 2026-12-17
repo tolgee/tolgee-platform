@@ -118,6 +118,27 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a line with only one reason shows the reason without a number`() {
+    counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 6, """{"OUTDATED": 6}""")
+
+    send(testData.anna.id)
+
+    val anna = emailTo(testData.anna.username)
+    anna.assert.contains("6 strings to check")
+    anna.assert.contains("outdated")
+    anna.assert.doesNotContain("6 outdated")
+  }
+
+  @Test
+  fun `a reason that covers only part of the line keeps its number`() {
+    counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 14, """{"OUTDATED": 6}""")
+
+    send(testData.anna.id)
+
+    emailTo(testData.anna.username).assert.contains("6 outdated")
+  }
+
+  @Test
   fun `the summary includes only people who turned the email on`() {
     counter(testData.anna.id, "NEW_KEYS", 3)
     counter(testData.anna.id, "TRANSLATIONS_TO_CHECK", 14, """{"OUTDATED": 6, "QA_ISSUE": 8}""")

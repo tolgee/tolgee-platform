@@ -74,6 +74,54 @@ const REASON_LABELS: Record<WorkReason, (count: number) => ReactNode> = {
   ),
 };
 
+const ONLY_REASON_LABELS: Record<WorkReason, ReactNode> = {
+  OUTDATED: (
+    <T keyName="notification_reason_outdated_only" defaultValue="Outdated" />
+  ),
+  QA_ISSUE: (
+    <T keyName="notification_reason_qa_issue_only" defaultValue="QA issues" />
+  ),
+  LOW_SCORE: (
+    <T keyName="notification_reason_low_score_only" defaultValue="Low score" />
+  ),
+  NOT_REVIEWED: (
+    <T
+      keyName="notification_reason_not_reviewed_only"
+      defaultValue="Not reviewed"
+    />
+  ),
+};
+
+const SUMMARY_LABELS: Record<WorkType, ReactNode> = {
+  NEW_KEYS: (
+    <T
+      keyName="summary_filter_indicator_new_keys"
+      defaultValue="New keys from your summary email"
+    />
+  ),
+  TRANSLATIONS_TO_CHECK: (
+    <T
+      keyName="summary_filter_indicator_translations_to_check"
+      defaultValue="Strings to check from your summary email"
+    />
+  ),
+  SUGGESTIONS: (
+    <T
+      keyName="summary_filter_indicator_suggestions"
+      defaultValue="Suggestions to decide from your summary email"
+    />
+  ),
+  COMMENT_ADDED: (
+    <T
+      keyName="summary_filter_indicator_comments"
+      defaultValue="Comments from your summary email"
+    />
+  ),
+};
+
+export const workSummaryLabel = (type: string) =>
+  SUMMARY_LABELS[type as WorkType];
+
 export const workCountLabel = (
   type: NotificationModel['type'],
   count: number
@@ -81,6 +129,9 @@ export const workCountLabel = (
 
 export const workReasonLabel = (reason: WorkReason, count: number) =>
   REASON_LABELS[reason](count);
+
+export const workOnlyReasonLabel = (reason: WorkReason) =>
+  ONLY_REASON_LABELS[reason];
 
 export const workReasons = (notification: NotificationModel): WorkReason[] =>
   REASONS.filter((r) => notification.reasonCounts?.[r]);

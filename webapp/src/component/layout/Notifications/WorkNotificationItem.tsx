@@ -14,6 +14,7 @@ import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { LanguageFlags } from 'tg.component/languages/LanguageFlags';
 import {
   workCountLabel,
+  workOnlyReasonLabel,
   workReasonLabel,
   workReasons,
 } from 'tg.component/layout/Notifications/WorkNotificationLabels';
@@ -77,16 +78,21 @@ export const WorkNotificationItem: FunctionComponent<NotificationItemProps> = ({
         </StyledCountLine>
         {reasons.length > 0 && (
           <StyledReasons>
-            {reasons.map((reason) => (
-              <Box
-                key={reason}
-                data-cy="notifications-work-reason"
-                data-cy-reason={reason}
-                data-cy-count={notification.reasonCounts![reason]}
-              >
-                {workReasonLabel(reason, notification.reasonCounts![reason])}
-              </Box>
-            ))}
+            {reasons.map((reason) => {
+              const count = notification.reasonCounts![reason];
+              return (
+                <Box
+                  key={reason}
+                  data-cy="notifications-work-reason"
+                  data-cy-reason={reason}
+                  data-cy-count={count}
+                >
+                  {count === notification.number
+                    ? workOnlyReasonLabel(reason)
+                    : workReasonLabel(reason, count)}
+                </Box>
+              );
+            })}
           </StyledReasons>
         )}
       </Box>
