@@ -8,6 +8,7 @@ import io.tolgee.hateoas.notification.NotificationSettingModel
 import io.tolgee.hateoas.notification.NotificationSettingsModelAssembler
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationSettingsService
 import jakarta.validation.Valid
@@ -36,7 +37,7 @@ class NotificationSettingsController(
     summary = "Get notification settings",
     description = "Returns notification settings of the currently logged in user",
   )
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getNotificationsSettings(): NotificationSettingModel {
     val data = notificationSettingsService.getSettings(authenticationFacade.authenticatedUserEntity)
     return notificationSettingsModelAssembler.toModel(data)
@@ -44,7 +45,7 @@ class NotificationSettingsController(
 
   @PutMapping
   @Operation(summary = "Save notification setting", description = "Saves new value for given parameters")
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun putNotificationSetting(
     @RequestBody @Valid request: NotificationSettingsRequest,
   ) {

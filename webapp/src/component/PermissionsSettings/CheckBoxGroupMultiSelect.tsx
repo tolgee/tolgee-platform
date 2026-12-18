@@ -53,6 +53,7 @@ export const CheckBoxGroupMultiSelect: FunctionComponent<
       <FormLabel error={!!meta.error} component="legend">
         {props.label}
       </FormLabel>
+      {props.children}
       {dependenciesLoadable.isLoading ? (
         <SpinnerProgress />
       ) : (

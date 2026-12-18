@@ -828,18 +828,11 @@ These are known gaps, deferred to the client rounds that first exercise them:
   is authenticated, and so its own PR rather than part of this one.
 
 - **Account-level endpoints apply no scope narrowing to any API credential.** An OAuth token is gated by
-  `@AllowApiAccess.tokenType` exactly as a project API key is, so it reaches `/v2/user`, `/v2/notification`,
-  `/v2/notification-settings`, `/v2/notifications-mark-seen`, `/v2/user-tasks` and `/v2/image-upload`. None of
-  these resolves a project, so `SecurityService.getCurrentPermittedScopes` never runs and neither the token's
-  scopes nor its project set is consulted — a project API key reads them today for the same reason. `/v2/user`
-  is the one worth weighing: it returns the account's email and server role to any API credential. Making these
-  `ONLY_PAT` is the likely answer, but it is a question about every API credential rather than about OAuth, so it
-  belongs in its own PR.
-
-  A security review of this branch narrowed these for OAuth alone, with a per-endpoint `allowOAuth` flag, and that
-  was backed out again: it would have special-cased an OAuth grant against the project API key this design
-  deliberately keeps it level with, and it narrowed one of the two credentials that reach these endpoints. The
-  next reader gets the same gap and the same two options above, for both credentials at once.
+  `@AllowApiAccess.tokenType` exactly as a project API key is, so both reach `/v2/user`, `/v2/user/sso` and
+  `/v2/image-upload`. None of these resolves a project, so `SecurityService.getCurrentPermittedScopes` never runs
+  and neither the token's scopes nor its project set is consulted. `/v2/user` returns the account's email and
+  server role to any API credential; the API key dialogs show this as an always-included row. The notification,
+  notification settings and user task endpoints are `ONLY_PAT`.
 
 - **The "may an OAuth token reach this endpoint" rule still has two implementations.**
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP

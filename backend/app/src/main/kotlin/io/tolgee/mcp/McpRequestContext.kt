@@ -177,6 +177,9 @@ class McpRequestContext(
       "MCP tool ${spec.mcpOperation} mirrors an organization route but no organization was resolved"
     }
     if (spec.requiredOrgScopes == null && !spec.isOrganizationRoute) return
+    if (spec.isOrganizationRoute && authenticationFacade.isProjectApiKeyAuth) {
+      throw PermissionException(Message.PAK_ACCESS_NOT_ALLOWED)
+    }
     val requiredScopes = spec.requiredOrgScopes.orEmpty().toSet()
     if (authenticationFacade.isOAuthTokenAuth && !oauthTokenGrants(spec, requiredScopes, orgId)) {
       throw PermissionException(Message.OAUTH_ACCESS_NOT_ALLOWED)

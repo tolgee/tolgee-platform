@@ -7,6 +7,7 @@ import io.tolgee.hateoas.machineTranslation.CreditBalanceModel
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.service.machineTranslation.mtCreditsConsumption.MtCreditsService
@@ -45,7 +46,7 @@ class MtCreditsController(
     description = "Returns machine translation credit balance for organization",
   )
   @RequiresOrganizationScopes([Scope.ORGANIZATION_USAGE_VIEW])
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getOrganizationCredits(
     @PathVariable organizationId: Long,
   ): CreditBalanceModel {
