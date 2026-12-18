@@ -1130,6 +1130,23 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a push by hand rebuilds a pull request that is not merged for a conflict`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    val target = provider.seedBranch(repository, "main", mapOf("i18n/en.json" to "{\"hello\":\"By a developer\"}"))
+    provider.mergeBlockers[first.pullRequestNumber!!] = GitMergeBlocker.CONFLICT
+    letChecksStart()
+    check()
+
+    push()
+
+    provider
+      .tip(repository, headBranch)!!
+      .parent.assert
+      .isEqualTo(target.sha)
+  }
+
+  @Test
   fun `other changes a pull request is not merged for are replaced only with a confirmation`() {
     saveTestData { setAutoMerge() }
     val first = push()

@@ -116,7 +116,12 @@ export const GitBranchStatus = ({
       {status === 'waiting' && !pushesByItself && (
         <T keyName="git_status_ready_to_push" />
       )}
-      {status === 'never' && <T keyName="git_status_not_pushed" />}
+      {status === 'never' && pushesByItself && (
+        <T keyName="git_status_not_pushed" />
+      )}
+      {status === 'never' && !pushesByItself && (
+        <T keyName="git_status_ready_for_first_push" />
+      )}
     </StyledStatus>
   );
 };

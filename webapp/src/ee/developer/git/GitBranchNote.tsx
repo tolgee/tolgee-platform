@@ -76,7 +76,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
                 cause,
                 time: nextPush,
               })
-            : cause}
+            : t('git_status_failing_reason', { cause })}
         </StyledNote>
         {status === 'failing' && branch.lastErrorDetail && (
           <StyledNote>{branch.lastErrorDetail}</StyledNote>
@@ -170,6 +170,10 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         {branch.hasPendingChanges && (
           <T keyName="git_status_new_changes_ready" />
         )}
+        {!branch.hasPendingChanges &&
+          branch.pushMethod !== 'PULL_REQUEST_AUTO_MERGE' && (
+            <T keyName="git_status_ready_to_merge" />
+          )}
         <GitAutoMergeNote
           branch={branch}
           separated={branch.hasPendingChanges}
@@ -190,10 +194,14 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   if (status === 'changed-in-git') {
     return (
       <StyledNote>
-        {isOpenState(branch.pullRequestState) && (
-          <PullRequestLink branch={branch} />
+        {isOpenState(branch.pullRequestState) ? (
+          <>
+            <PullRequestLink branch={branch} />
+            <T keyName="git_status_changed_in_git_pr_note" />
+          </>
+        ) : (
+          <T keyName="git_status_changed_in_git_note" />
         )}
-        <T keyName="git_status_changed_in_git_note" />
       </StyledNote>
     );
   }
