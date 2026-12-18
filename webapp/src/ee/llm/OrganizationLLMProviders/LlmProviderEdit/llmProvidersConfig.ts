@@ -119,16 +119,16 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
 
 export type KeepsStoredApiKey = (apiUrl: string | undefined) => boolean;
 
-const withoutTrailingSlash = (url: string | undefined) =>
-  (url ?? '').replace(/\/$/, '');
-
-/** Mirrors LlmProviderService.resolveUpdatedApiKey: an empty key keeps the stored one. */
+/** Mirrors LlmProviderService.resolveUpdatedApiKey. */
 export const keepsStoredApiKey =
   (provider: LlmProviderModel, type: LlmProviderType): KeepsStoredApiKey =>
   (apiUrl) =>
     provider.apiKeySet &&
     provider.type === type &&
     withoutTrailingSlash(apiUrl) === withoutTrailingSlash(provider.apiUrl);
+
+const withoutTrailingSlash = (url: string | undefined) =>
+  (url ?? '').replace(/\/$/, '');
 
 export const getValidationSchema = (
   type: LlmProviderType,

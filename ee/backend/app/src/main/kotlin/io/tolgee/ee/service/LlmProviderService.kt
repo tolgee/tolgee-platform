@@ -129,7 +129,6 @@ class LlmProviderService(
     val provider =
       llmProviderRepository.findByIdAndOrganizationId(providerId, organizationId) ?: throw NotFoundException()
     validateApiUrl(dto.apiUrl)
-    // before the type and URL are overwritten, which it compares against
     provider.apiKey = resolveUpdatedApiKey(provider, dto)
     provider.name = dto.name
     provider.type = dto.type
@@ -150,7 +149,6 @@ class LlmProviderService(
     dto: LlmProviderRequest,
   ): String? {
     if (!dto.apiKey.isNullOrBlank()) return dto.apiKey
-    // an editor must not be able to send the stored key to another server or another API format
     if (dto.apiUrl.removeSuffix("/") != provider.apiUrl.removeSuffix("/")) return null
     if (dto.type != provider.type) return null
     return provider.apiKey

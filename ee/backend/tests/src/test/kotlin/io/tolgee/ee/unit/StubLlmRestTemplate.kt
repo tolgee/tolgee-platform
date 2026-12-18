@@ -24,11 +24,12 @@ import java.net.URI
  */
 fun stubLlmRestTemplate(
   responseJson: String,
+  onRequest: (URI, HttpHeaders) -> Unit = { _, _ -> },
   onRequestBody: (String) -> Unit = {},
 ): RestTemplate {
   val factory =
     ClientHttpRequestFactory { uri, httpMethod ->
-      StubClientHttpRequest(uri, httpMethod, responseJson, onRequestBody)
+      StubClientHttpRequest(uri, httpMethod, responseJson, onRequestBody, onRequest)
     }
 
   val restTemplate = RestTemplate(factory)
@@ -45,6 +46,7 @@ private class StubClientHttpRequest(
   private val httpMethod: HttpMethod,
   private val responseJson: String,
   private val onRequestBody: (String) -> Unit,
+  private val onRequest: (URI, HttpHeaders) -> Unit,
 ) : ClientHttpRequest {
   private val outputStream = ByteArrayOutputStream()
   private val headers = HttpHeaders()
@@ -61,6 +63,7 @@ private class StubClientHttpRequest(
 
   override fun execute(): ClientHttpResponse {
     onRequestBody(outputStream.toString(Charsets.UTF_8))
+    onRequest(uri, headers)
     return StubClientHttpResponse(responseJson)
   }
 }
