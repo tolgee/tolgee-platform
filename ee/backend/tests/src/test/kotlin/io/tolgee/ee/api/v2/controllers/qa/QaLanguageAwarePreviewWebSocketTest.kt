@@ -3,6 +3,7 @@ package io.tolgee.ee.api.v2.controllers.qa
 import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.QaLanguageAwareChecksTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.WebsocketTest
 import io.tolgee.testing.assert
@@ -98,7 +99,12 @@ class QaLanguageAwarePreviewWebSocketTest : AuthorizedControllerTest() {
   ): List<Map<String, Any?>> {
     val key = testData.translations.getValue(keyName to languageTag).key
     ws.connect()
-    ws.sendInit(jwtService.emitToken(testData.user.id), testData.project.id, key.id, languageTag)
+    ws.sendInit(
+      jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
+      testData.project.id,
+      key.id,
+      languageTag,
+    )
     ws.sendText(text)
     ws.waitForDone()
     return ws.collectAllIssues()

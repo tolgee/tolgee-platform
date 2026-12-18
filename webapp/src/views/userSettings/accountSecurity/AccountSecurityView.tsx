@@ -23,6 +23,7 @@ import { DisableMfaDialog } from './DisableMfaDialog';
 import { ChangeAuthProvider } from './ChangeAuthProvider';
 import { PasskeysSettings } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysSettings';
 import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
+import { AccountConnectedApps, AccountSessions } from 'tg.ee';
 
 export const AccountSecurityView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -101,6 +102,8 @@ export const AccountSecurityView: FunctionComponent<
             <T keyName="account-security-set-password" />
           </LoadingButton>
         </Box>
+        <AccountSessions />
+        <AccountConnectedApps />
       </BaseUserSettingsView>
     );
   }
@@ -133,6 +136,9 @@ export const AccountSecurityView: FunctionComponent<
           <ChangeAuthProvider />
         </>
       )}
+
+      <AccountSessions />
+      <AccountConnectedApps />
 
       {isEmailVerified && (
         <>

@@ -1,29 +1,61 @@
 package io.tolgee.util
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 
 @Component
-class RequestIpProvider {
-  fun getClientIp(): String? {
-    if (RequestContextHolder.getRequestAttributes() == null) {
-      return null
-    }
+class RequestIpProvider(
+  private val tolgeeProperties: TolgeeProperties,
+) {
+  // proxies append to X-Forwarded-For, clients can only prepend: count from the end, never trust the front
+  fun getTrustedClientIp(): String? {
+    val request = currentRequest() ?: return null
+    val remoteAddr = request.remoteAddr?.take(MAX_IP_LENGTH)
+    val hops = tolgeeProperties.authentication.sessionAudit.trustedProxyCount
+    if (hops <= 0) return remoteAddr
 
-    val request = (RequestContextHolder.getRequestAttributes() as ServletRequestAttributes).request
+    val forwarded =
+      request
+        .getHeader("X-Forwarded-For")
+        ?.split(",")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?: return remoteAddr
+
+    return forwarded
+      .getOrNull(forwarded.size - hops)
+      ?.take(MAX_IP_LENGTH)
+      ?: remoteAddr
+  }
+
+  private fun currentRequest(): HttpServletRequest? {
+    val attributes = RequestContextHolder.getRequestAttributes() ?: return null
+    return (attributes as ServletRequestAttributes).request
+  }
+
+  fun getClientIp(): String? {
+    val request = currentRequest() ?: return null
     for (header in IP_HEADER_CANDIDATES) {
       val ipList = request.getHeader(header)
       if (ipList != null && ipList.isNotEmpty() && !"unknown".equals(ipList, ignoreCase = true)) {
         val ip = ipList.split(",".toRegex()).dropLastWhile { it.isEmpty() }.firstOrNull()
-        return ip
+        return ip?.take(MAX_IP_LENGTH)
       }
     }
 
-    return request.remoteAddr
+    return request.remoteAddr?.take(MAX_IP_LENGTH)
   }
 
   companion object {
+    /**
+     * Forwarding headers are attacker-controlled, while the longest genuine IPv6 literal is 45
+     * characters. Truncating here keeps over-long values from breaking every consumer's column.
+     */
+    const val MAX_IP_LENGTH = 64
+
     private val IP_HEADER_CANDIDATES =
       arrayOf(
         "X-Forwarded-For",

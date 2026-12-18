@@ -22,6 +22,8 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AllTokensInvalidatedTrigger
+import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.model.isSupporterOrAdmin
@@ -31,7 +33,9 @@ import io.tolgee.model.views.ExtendedUserAccountInProject
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.UserSessionRepository
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
@@ -79,6 +83,10 @@ class UserAccountService(
   private val self: UserAccountService,
   @Lazy
   private val mfaService: MfaService,
+  @Lazy
+  private val authAuditService: AuthAuditService,
+  @Lazy
+  private val userSessionRepository: UserSessionRepository,
 ) : Logging {
   @Autowired
   @Lazy
@@ -100,6 +108,14 @@ class UserAccountService(
 
   @Autowired
   private lateinit var userPasskeyRepository: UserPasskeyRepository
+
+  @Autowired
+  @Lazy
+  private lateinit var userSessionService: UserSessionService
+
+  @Autowired
+  @Lazy
+  private lateinit var authenticationFacade: AuthenticationFacade
 
   private val emailValidator = EmailValidator()
 
@@ -230,6 +246,7 @@ class UserAccountService(
 
   private fun deleteWithFetchedData(toDelete: UserAccount) {
     oauth2AuthorizationService.revokeAllForUser(toDelete.id)
+    userSessionRepository.deleteAllByUserAccountId(toDelete.id)
     toDelete.emailVerification?.let {
       entityManager.remove(it)
     }
@@ -313,8 +330,9 @@ class UserAccountService(
   fun setUserPassword(
     userAccount: UserAccount,
     password: String?,
+    trigger: AllTokensInvalidatedTrigger,
   ): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter = false)
     userAccount.password = passwordEncoder.encode(password)
     requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
@@ -349,7 +367,7 @@ class UserAccountService(
         ?: throw ValidationException(Message.INVALID_OTP_CODE)
     userAccount.totpKey = key
     userAccount.totpLastUsedTimeStep = matchedStep
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_ENABLED, callerRefreshesTokenAfter = true)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_ENABLED)
     return savedUser
@@ -362,7 +380,11 @@ class UserAccountService(
     userAccount.totpLastUsedTimeStep = null
     // note: if support for more MFA methods is added, this should be only done if no other MFA method is enabled
     userAccount.mfaRecoveryCodes = emptyList()
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(
+      userAccount,
+      AllTokensInvalidatedTrigger.MFA_DISABLED,
+      callerRefreshesTokenAfter = true,
+    )
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_DISABLED)
     return savedUser
@@ -576,7 +598,11 @@ class UserAccountService(
     val matches = passwordEncoder.matches(dto.currentPassword, userAccount.password)
     if (!matches) throw PermissionException(Message.WRONG_CURRENT_PASSWORD)
 
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(
+      userAccount,
+      AllTokensInvalidatedTrigger.PASSWORD_CHANGE,
+      callerRefreshesTokenAfter = true,
+    )
     userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
     requirePasskeysReviewIfAny(userAccount)
@@ -630,14 +656,37 @@ class UserAccountService(
   }
 
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
-  fun invalidateTokens(userAccount: UserAccount): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount)
+  fun invalidateTokens(
+    userAccount: UserAccount,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean = false,
+  ): UserAccount {
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
     return userAccountRepository.save(userAccount)
   }
 
-  private fun revokeSessionsAndOAuthGrants(userAccount: UserAccount) {
+  private fun revokeSessionsAndOAuthGrants(
+    userAccount: UserAccount,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean,
+  ) {
     userAccount.tokensValidNotBefore = DateUtils.truncate(currentDateProvider.date, Calendar.SECOND)
+    val caller = authenticationFacade.authenticatedUserOrNull
+    userSessionService.revokeAllLive(
+      userAccountId = userAccount.id,
+      exceptDeviceId =
+        authenticationFacade.deviceIdOrNull.takeIf {
+          callerRefreshesTokenAfter &&
+            caller?.id == userAccount.id
+        },
+      revokedById = caller?.id ?: userAccount.id,
+    )
     oauth2AuthorizationService.revokeAllForUser(userAccount.id)
+    authAuditService.record(
+      type = AuthAuditEventType.ALL_TOKENS_INVALIDATED,
+      userAccountId = userAccount.id,
+      data = mutableMapOf("trigger" to trigger.name),
+    )
   }
 
   private fun publishUserInfoUpdatedEvent(

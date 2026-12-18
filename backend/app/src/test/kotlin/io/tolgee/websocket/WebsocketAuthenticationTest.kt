@@ -10,6 +10,7 @@ import io.tolgee.fixtures.waitFor
 import io.tolgee.model.Pat
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
@@ -108,7 +109,9 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
   fun `forbidden with insufficient scopes on user with JWT`() {
     val user2 = testData.addSecondUser()
     saveTestData()
-    assertProjectSubscribeForbidden(auth = Auth(jwtToken = jwtService.emitToken(user2.self.id)))
+    assertProjectSubscribeForbidden(
+      auth = Auth(jwtToken = jwtService.emitToken(user2.self.id, type = UserSessionType.TEST)),
+    )
   }
 
   @Test
@@ -360,7 +363,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     assertSocketClosedAsUnauthenticated(
       auth = Auth(jwtToken = "not-a-jwt"),
-      handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+      handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
     )
   }
 
@@ -369,7 +372,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
   fun `works with a JWT presented as a bearer token`() {
     saveTestData()
     assertProjectEventsReceived(
-      auth = Auth(bearerToken = jwtService.emitToken(testData.user.id)),
+      auth = Auth(bearerToken = jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)),
     )
   }
 
@@ -419,7 +422,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val socket =
       socketFor(
         Auth(jwtToken = "not-a-jwt"),
-        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
         useHttpTransport = true,
       )
     try {
@@ -455,7 +458,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     assertUserTopicSubscribeForbidden(
       auth = ownerAuth(),
       topicOwner = user2.self,
-      witnessAuth = Auth(jwtToken = jwtService.emitToken(user2.self.id)),
+      witnessAuth = Auth(jwtToken = jwtService.emitToken(user2.self.id, type = UserSessionType.TEST)),
     )
   }
 
@@ -490,7 +493,10 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     val topic = WebsocketEventType.TRANSLATION_DATA_MODIFIED.projectDestinationFor(testData.projectBuilder.self.id)
     val witness = socketSubscribedToProjectTopic(ownerAuth())
-    val forger = RawStompClient(port!!).connect("Bearer ${jwtService.emitToken(testData.user.id)}")
+    val forger =
+      RawStompClient(
+        port!!,
+      ).connect("Bearer ${jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)}")
     try {
       witness.assertNotified({
         forger.sendFrame("MESSAGE", mapOf("destination" to topic), """{"forged":true}""")
@@ -512,7 +518,9 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     val topic = WebsocketEventType.TRANSLATION_DATA_MODIFIED.projectDestinationFor(testData.projectBuilder.self.id)
     val socket =
-      RawStompClient(port!!).connect("Bearer ${jwtService.emitToken(testData.user.id)}", command = "STOMP")
+      RawStompClient(
+        port!!,
+      ).connect("Bearer ${jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)}", command = "STOMP")
     try {
       // The barrier only completes for an allowed SUBSCRIBE, which needs a CONNECT verdict on the session.
       assertDoesNotThrow { socket.subscribeBarrierAndAwaitProcessing(topic) }
@@ -528,7 +536,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val socket =
       socketFor(
         Auth(jwtToken = "not-a-jwt"),
-        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
         useHttpTransport = true,
       )
     try {
@@ -653,7 +661,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     scopes: List<String> = listOf(Scope.TRANSLATIONS_VIEW.value, Scope.KEYS_VIEW.value),
   ): String = oauthTokens.issue(subject = testData.user.id, scopes = scopes, projectIds = listOf(projectId))
 
-  private fun ownerAuth(): Auth = Auth(jwtToken = jwtService.emitToken(testData.user.id))
+  private fun ownerAuth(): Auth = Auth(jwtToken = jwtService.emitToken(testData.user.id, type = UserSessionType.TEST))
 
   private fun ownerSocket(): WebsocketTestHelper = socketFor(ownerAuth())
 

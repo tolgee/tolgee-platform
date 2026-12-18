@@ -15,6 +15,8 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
+import { SessionsSection } from 'tg.ee.module/sessions/SessionsSection';
+import { ConnectedAppsSection } from 'tg.ee.module/connectedApps/ConnectedAppsSection';
 import {
   useConfig,
   useEnabledFeatures,
@@ -131,6 +133,8 @@ export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
 export const apps = [SlackApp] as React.FC<React.PropsWithChildren<unknown>>[];
+export const AccountSessions = SessionsSection;
+export const AccountConnectedApps = ConnectedAppsSection;
 
 export const routes = {
   Root: () => {

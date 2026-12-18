@@ -10,11 +10,13 @@ import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.DisabledFunctionalityException
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AllTokensInvalidatedTrigger
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
 import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.UserAccountService
 import jakarta.validation.Valid
 import org.springframework.context.ApplicationContext
+import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
+@CrossOrigin(origins = ["*"])
 @RequestMapping("/api/public")
 @AuthenticationTag
 class PasswordResetController(
@@ -73,7 +76,7 @@ class PasswordResetController(
     if (userAccount.accountType === UserAccount.AccountType.THIRD_PARTY) {
       userAccountService.setAccountType(userAccount, UserAccount.AccountType.LOCAL)
     }
-    userAccountService.setUserPassword(userAccount, request.password)
+    userAccountService.setUserPassword(userAccount, request.password, AllTokensInvalidatedTrigger.PASSWORD_RESET)
     userAccountService.removeResetCode(userAccount)
   }
 

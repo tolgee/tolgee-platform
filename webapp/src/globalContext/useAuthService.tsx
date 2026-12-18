@@ -67,6 +67,8 @@ export function getRedirectUrl(userId?: number) {
   }
 }
 
+const LOGOUT_REVOKE_TIMEOUT_MS = 3000;
+
 export const useAuthService = (
   initialData: ReturnType<typeof useInitialDataService>
 ) => {
@@ -92,6 +94,20 @@ export const useAuthService = (
     url: '/api/public/authorize_oauth/sso/authentication-url',
     method: 'post',
     fetchOptions: PUBLIC_AUTH_FETCH_OPTIONS,
+  });
+
+  const revokeCurrentSessionLoadable = useApiMutation({
+    url: '/v2/user/sessions/current',
+    method: 'delete',
+    fetchOptions: {
+      disableAuthRedirect: true,
+      disableErrorNotification: true,
+      disable404Redirect: true,
+      disableAutoErrorHandle: true,
+    },
+    options: {
+      noGlobalLoading: true,
+    },
   });
 
   const acceptInvitationLoadable = useApiMutation({
@@ -260,6 +276,27 @@ export const useAuthService = (
     return true;
   }
 
+  async function revokeCurrentSession(alsoRevokeToken?: string) {
+    const revokes: Promise<unknown>[] = [];
+    if (tokenService.getToken()) {
+      revokes.push(revokeCurrentSessionLoadable.mutateAsync({}));
+    }
+    if (alsoRevokeToken) {
+      // the HTTP services always send the current (impersonation) token, so the admin's goes by hand
+      revokes.push(
+        fetch(`${import.meta.env.VITE_APP_API_URL}/v2/user/sessions/current`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${alsoRevokeToken}` },
+        })
+      );
+    }
+    // a hung revoke must never block dropping or swapping the local token: the timeout wins the race
+    await Promise.race([
+      Promise.allSettled(revokes),
+      new Promise((resolve) => setTimeout(resolve, LOGOUT_REVOKE_TIMEOUT_MS)),
+    ]);
+  }
+
   function redirectToAfterLoginLink(forUserId: number | undefined) {
     history.replace(getRedirectUrl(forUserId));
     securityService.removeAfterLoginLink();
@@ -421,7 +458,8 @@ export const useAuthService = (
         securityService.saveAfterLoginLink({ url: location, userId });
       }
     },
-    logout() {
+    async logout() {
+      await revokeCurrentSession(adminToken);
       setPasskeyPromptEvent(undefined);
       setAdminToken(undefined);
       return setJwtToken(undefined);
@@ -462,10 +500,11 @@ export const useAuthService = (
       setAdminToken(jwtToken);
       setJwtToken(customerJwt);
     },
-    exitDebugCustomerAccount() {
+    async exitDebugCustomerAccount() {
       if (adminToken === undefined) {
         return;
       }
+      await revokeCurrentSession();
       setAdminToken(undefined);
       setJwtToken(adminToken);
     },

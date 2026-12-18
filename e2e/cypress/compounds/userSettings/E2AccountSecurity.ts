@@ -1,5 +1,5 @@
 import { HOST } from '../../common/constants';
-import { gcy } from '../../common/shared';
+import { gcy, gcyAdvanced } from '../../common/shared';
 import { E2AddPasskeyDialog } from './E2AddPasskeyDialog';
 
 export class E2AccountSecurity {
@@ -8,6 +8,22 @@ export class E2AccountSecurity {
   visit() {
     cy.visit(HOST + '/account/security');
     gcy('passkeys-settings').should('be.visible');
+  }
+
+  visitSessions() {
+    cy.visit(HOST + '/account/security');
+    gcy('session-list-item').should('exist');
+  }
+
+  getSessionRow(ip: string) {
+    return gcyAdvanced({ value: 'session-list-item', 'session-ip': ip });
+  }
+
+  getConnectedAppRow(clientId: string) {
+    return gcyAdvanced({
+      value: 'connected-app-list-item',
+      'client-id': clientId,
+    });
   }
 
   registerPasskey(password: string, getOtp?: () => Cypress.Chainable<string>) {

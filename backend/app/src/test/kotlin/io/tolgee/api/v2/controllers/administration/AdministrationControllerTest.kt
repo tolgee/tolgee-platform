@@ -13,13 +13,16 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.node
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.repository.AuthAuditEventRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
@@ -27,6 +30,9 @@ import org.springframework.http.HttpHeaders
 @SpringBootTest
 @AutoConfigureMockMvc
 class AdministrationControllerTest : AuthorizedControllerTest() {
+  @Autowired
+  lateinit var authAuditEventRepository: AuthAuditEventRepository
+
   lateinit var testData: AdministrationTestData
 
   @BeforeEach
@@ -222,5 +228,40 @@ class AdministrationControllerTest : AuthorizedControllerTest() {
 
     performAuthPut("/v2/administration/users/${testData.user.id}/enable", null).andIsOk
     assertThat(userAccountService.findActiveOrDisabled(testData.user.id)!!.disabledBy).isNull()
+  }
+
+  @Test
+  fun `granting a role records the granting admin, the target and both roles in the audit log`() {
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.admin
+
+    performAuthPut("/v2/administration/users/${testData.user.id}/set-role/ADMIN", null).andIsOk
+
+    val event = authAuditEventRepository.findAll().single { it.type == AuthAuditEventType.USER_ROLE_CHANGED }
+    event.userAccountId.assert.isEqualTo(testData.admin.id)
+    event.targetId.assert.isEqualTo(testData.user.id)
+    event.data!!["from"].assert.isEqualTo("USER")
+    event.data!!["to"].assert.isEqualTo("ADMIN")
+  }
+
+  @Test
+  fun `disabling, enabling and deleting a user are recorded in the audit log`() {
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.admin
+
+    performAuthPut("/v2/administration/users/${testData.user.id}/disable", null).andIsOk
+    performAuthPut("/v2/administration/users/${testData.user.id}/enable", null).andIsOk
+    performAuthDelete("/v2/administration/users/${testData.user.id}").andIsOk
+
+    authAuditEventRepository
+      .findAll()
+      .filter { it.targetId == testData.user.id && it.userAccountId == testData.admin.id }
+      .map { it.type }
+      .assert
+      .containsExactly(
+        AuthAuditEventType.USER_DISABLED,
+        AuthAuditEventType.USER_ENABLED,
+        AuthAuditEventType.USER_DELETED,
+      )
   }
 }

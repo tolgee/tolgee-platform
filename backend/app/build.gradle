@@ -112,6 +112,7 @@ dependencies {
      * TESTING
      */
     testImplementation libs.assertJCore
+    testImplementation libs.jjwtApi
     testImplementation libs.redissonSpringCache
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation('org.springframework.boot:spring-boot-starter-test')

@@ -5,6 +5,7 @@ import io.tolgee.controllers.internal.InternalController
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.PasskeysTestData
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.repository.UserAccountRepository
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.service.security.MfaService
@@ -29,7 +30,7 @@ class PasskeysE2eDataController(
     @RequestParam username: String,
   ): Map<String, String> {
     val user = userAccountRepository.findActive(username)!!
-    return mapOf("accessToken" to jwtService.emitToken(user.id, isSuper = false))
+    return mapOf("accessToken" to jwtService.emitToken(user.id, type = UserSessionType.TEST, isSuper = false))
   }
 
   @GetMapping(value = ["/disable-user"])

@@ -24,6 +24,8 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isTokenInvalidated
 import io.tolgee.exceptions.NotFoundException
+import io.tolgee.model.enums.AuthAuditEventType
+import io.tolgee.model.enums.OAuthGrantRevocationInitiator
 import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
@@ -34,9 +36,11 @@ import io.tolgee.security.OAUTH_REFRESH_TOKEN_PREFIX
 import io.tolgee.security.oauth2.cimd.CimdClientLifecycleService
 import io.tolgee.security.oauth2.cimd.CimdDocumentCheck
 import io.tolgee.security.oauth2.cimd.CimdMetadataFetcher
+import io.tolgee.service.security.AuthAuditService
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -61,6 +65,7 @@ class OAuth2AuthorizationService(
   private val cimdDocumentCheck: CimdDocumentCheck,
   private val oauth2Resources: OAuth2Resources,
   private val metrics: Metrics,
+  private val authAuditService: AuthAuditService,
 ) : Logging {
   private val properties get() = tolgeeProperties.oauth2
 
@@ -281,6 +286,7 @@ class OAuth2AuthorizationService(
     // RFC 9700 §4.14.2: a refresh token surfacing under a client it was not issued to is the same compromise signal
     // as a code doing so, and exchangeCode kills the grant for it. Probing the other registered client must not be free.
     if (grant.clientId != client.clientId || metadataDrifted(grant, client)) {
+      recordRevocation(grant, OAuthGrantRevocationInitiator.REFRESH_TOKEN_CLIENT_MISMATCH)
       repository.delete(grant)
       throw OAuth2Error(OAuth2Error.INVALID_GRANT)
     }
@@ -316,11 +322,35 @@ class OAuth2AuthorizationService(
         ?: oauth2SupersededRefreshTokenRepository.findAndLockByTokenHash(hash)?.grant
         ?: return
     if (grant.clientId != client.clientId) throw OAuth2Error(OAuth2Error.INVALID_GRANT)
+    recordRevocation(grant, OAuthGrantRevocationInitiator.CLIENT)
     repository.delete(grant)
   }
 
   @Transactional
   fun revokeAllForUser(userId: Long): Int = repository.deleteAllByUserAccountId(userId)
+
+  /**
+   * Missing and foreign grants are reported the same way, so grant ids of other accounts stay hidden.
+   */
+  @Transactional
+  fun revokeOwnGrant(
+    grantId: Long,
+    userId: Long,
+  ) {
+    val grant =
+      repository.findById(grantId).orElse(null)?.takeIf { it.userAccount.id == userId }
+        ?: throw NotFoundException()
+    recordRevocation(grant, OAuthGrantRevocationInitiator.USER)
+    repository.delete(grant)
+  }
+
+  @Transactional
+  fun disconnectAllForUser(userId: Long): Int {
+    repository.findConnected(userId, currentDateProvider.date, Pageable.unpaged()).forEach {
+      recordRevocation(it, OAuthGrantRevocationInitiator.USER)
+    }
+    return repository.deleteAllByUserAccountId(userId)
+  }
 
   @Transactional
   fun deleteExpiredBefore(cutoff: Instant): Int = repository.deleteExpiredBefore(Date.from(cutoff))
@@ -441,6 +471,17 @@ class OAuth2AuthorizationService(
     grant.codeHash = keyGenerator.hash(code)
     grant.codeExpiresAt = nowPlus(Duration.ofSeconds(properties.authorizationCodeValiditySeconds))
     repository.save(grant)
+    authAuditService.record(
+      type = AuthAuditEventType.OAUTH_GRANT_AUTHORIZED,
+      userAccountId = grant.userAccount.id,
+      targetId = grant.id,
+      data =
+        mutableMapOf(
+          "clientId" to grant.clientId,
+          "scopes" to granted,
+          "projectSelection" to grant.projectSelection,
+        ),
+    )
     return code
   }
 
@@ -493,6 +534,7 @@ class OAuth2AuthorizationService(
         "Revoking OAuth2 grant {}: its previous refresh token was replayed after the grace window",
         justRotated.id,
       )
+      recordRevocation(justRotated, OAuthGrantRevocationInitiator.REFRESH_TOKEN_REPLAY)
       repository.delete(justRotated)
       return
     }
@@ -502,6 +544,7 @@ class OAuth2AuthorizationService(
       return
     }
     logger.warn("Revoking OAuth2 grant {}: a refresh token from an earlier rotation was replayed", superseded.grant.id)
+    recordRevocation(superseded.grant, OAuthGrantRevocationInitiator.REFRESH_TOKEN_REPLAY)
     repository.delete(superseded.grant)
   }
 
@@ -625,6 +668,18 @@ class OAuth2AuthorizationService(
   private fun nowPlus(duration: Duration): Date = Date.from(currentDateProvider.date.toInstant().plus(duration))
 
   private fun isExpiredOrUnset(deadline: Date?): Boolean = deadline == null || !deadline.after(currentDateProvider.date)
+
+  private fun recordRevocation(
+    grant: OAuth2Grant,
+    initiator: OAuthGrantRevocationInitiator,
+  ) {
+    authAuditService.record(
+      type = AuthAuditEventType.OAUTH_GRANT_REVOKED,
+      userAccountId = grant.userAccount.id,
+      targetId = grant.id,
+      data = mutableMapOf("clientId" to grant.clientId, "initiator" to initiator.name),
+    )
+  }
 
   companion object {
     /** Matches the `client_state` column width; a longer state cannot be stored, so it must be refused up front. */
