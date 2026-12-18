@@ -4,7 +4,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use common::fake_provider::Behaviour;
 use common::*;
-use hmac::{Hmac, KeyInit, Mac};
+use hmac::{Hmac, Mac};
 use reqwest::StatusCode;
 use secrets_proxy::config::Config;
 use sha2::{Digest, Sha256};

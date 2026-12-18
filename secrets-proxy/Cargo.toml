@@ -7,7 +7,6 @@ edition = "2024"
 anyhow = "1.0.105"
 aws-credential-types = { version = "1.2.11", features = ["hardcoded-credentials"] }
 aws-sigv4 = "1.3.8"
-aws-smithy-runtime-api = "1.11.3"
 axum = "0.8.9"
 futures-util = { version = "0.3.34", default-features = false }
 http = "1.6.0"
@@ -25,5 +24,5 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json"] }
 
 [dev-dependencies]
-hmac = "0.13.0"
-sha2 = "0.11.3"
+hmac = "0.12.1"
+sha2 = "0.10.9"

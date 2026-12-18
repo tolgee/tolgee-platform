@@ -94,7 +94,11 @@ async fn no_key_in_response_log_or_metric() {
         }
         let echoed = rec.requests().len();
         assert_eq!(echoed, ROUTES.len());
-        let aws_auth = rec.last().headers["authorization"]
+        let aws = ROUTES
+            .iter()
+            .position(|r| r.path == "/aws-translate")
+            .unwrap();
+        let aws_auth = rec.requests()[aws].headers["authorization"]
             .to_str()
             .unwrap()
             .to_string();
