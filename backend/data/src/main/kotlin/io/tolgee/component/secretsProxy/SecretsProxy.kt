@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component
 import java.net.URI
 
 @Component
-class SecretsProxyMatcher(
+class SecretsProxy(
   private val tolgeeProperties: TolgeeProperties,
 ) {
   private val proxy get() = tolgeeProperties.secretsProxy

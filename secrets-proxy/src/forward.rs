@@ -12,7 +12,7 @@ use crate::aws;
 use crate::config::{Config, valid_key_name};
 use crate::metrics::CallLog;
 use crate::routes::{self, Reject, RouteId};
-use crate::upstream::{NoKey, find, read_capped, upstream};
+use crate::upstream::{NoKey, find, insert_key_headers, read_capped, upstream};
 
 pub const BODY_LIMIT: usize = 50 * 1024 * 1024;
 const AWS_TARGET: &str = "AWSShineFrontendService_20170701.TranslateText";
@@ -156,11 +156,7 @@ fn outgoing_headers(
     {
         return Err(error(StatusCode::BAD_REQUEST, "bad request"));
     }
-    for (name, value) in key_headers {
-        let mut value = HeaderValue::try_from(value).map_err(|_| upstream_unreachable())?;
-        value.set_sensitive(true);
-        headers.insert(name, value);
-    }
+    insert_key_headers(&mut headers, key_headers).map_err(|_| upstream_unreachable())?;
     Ok(headers)
 }
 

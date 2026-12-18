@@ -1,6 +1,6 @@
 package io.tolgee.ee.secretsProxy
 
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.PromptTestData
@@ -222,7 +222,7 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
 
   companion object {
     private const val SECRET = "llm-proxy-secret-llm-proxy-secret-0123456789"
-    private const val SECRET_HEADER = SecretsProxyMatcher.HEADER
+    private const val SECRET_HEADER = SecretsProxy.HEADER
     private val fake = FakeSecretsProxy()
     private val other = FakeSecretsProxy(enforceRoutes = false)
 

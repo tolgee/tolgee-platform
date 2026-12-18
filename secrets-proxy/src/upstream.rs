@@ -1,11 +1,26 @@
 use std::collections::BTreeMap;
 
+use axum::http::header::InvalidHeaderValue;
+use axum::http::{HeaderMap, HeaderValue};
+
 use crate::config::{ApiKey, Config, NamedKeys, Upstreams};
 use crate::routes::RouteId;
 
 const ERROR_BODY_LIMIT: usize = 1024 * 1024;
 
 pub type Upstream = (String, Vec<(&'static str, String)>);
+
+pub fn insert_key_headers(
+    headers: &mut HeaderMap,
+    key_headers: Vec<(&'static str, String)>,
+) -> Result<(), InvalidHeaderValue> {
+    for (name, value) in key_headers {
+        let mut value = HeaderValue::try_from(value)?;
+        value.set_sensitive(true);
+        headers.insert(name, value);
+    }
+    Ok(())
+}
 
 pub enum NoKey {
     Route,

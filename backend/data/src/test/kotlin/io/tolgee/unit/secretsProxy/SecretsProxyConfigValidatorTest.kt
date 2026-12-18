@@ -1,7 +1,7 @@
 package io.tolgee.unit.secretsProxy
 
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyConfigValidator
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.SecretsProxyProperties.PrecheckEntry
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
@@ -20,7 +20,7 @@ class SecretsProxyConfigValidatorTest {
   private fun validate() =
     SecretsProxyConfigValidator(
       properties,
-      SecretsProxyMatcher(properties),
+      SecretsProxy(properties),
       LlmPropertiesService(properties, null),
     ).afterPropertiesSet()
 

@@ -1,7 +1,7 @@
 package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.config.ConfigurableBeanFactory
@@ -22,14 +22,14 @@ import java.util.LinkedList
 class AzureCognitiveApiService(
   private val tolgeeProperties: TolgeeProperties,
   private val restTemplate: RestTemplate,
-  private val secretsProxyMatcher: SecretsProxyMatcher,
+  private val secretsProxy: SecretsProxy,
   @Lazy @Qualifier("secretsProxyRestTemplate") private val secretsProxyRestTemplate: RestTemplate,
 ) {
   private val azureCognitiveTranslationProperties get() = tolgeeProperties.machineTranslation.azurecognitive
   private val useSecretsProxy get() = azureCognitiveTranslationProperties.useSecretsProxy
   private val endpoint: String
     get() {
-      if (useSecretsProxy) return secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_AZURE_TRANSLATE)
+      if (useSecretsProxy) return secretsProxy.routeUrl(SecretsProxy.ROUTE_AZURE_TRANSLATE)
       return "https://api.cognitive.microsofttranslator.com"
     }
   private val template: RestTemplate

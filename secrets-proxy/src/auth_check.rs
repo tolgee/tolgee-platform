@@ -159,43 +159,10 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
         return CheckResult::Error;
     };
     let mut headers = HeaderMap::new();
-    for (header, value) in key_headers {
-        let Ok(mut value) = HeaderValue::try_from(value) else {
-            return CheckResult::Error;
-        };
-        value.set_sensitive(true);
-        headers.insert(header, value);
+    if upstream::insert_key_headers(&mut headers, key_headers).is_err() {
+        return CheckResult::Error;
     }
-    let (post, path, body, content_type): (bool, String, &str, &str) = match route {
-        RouteId::OpenAi | RouteId::Anthropic => (
-            false,
-            format!("/v1/models/{}", model.as_deref().unwrap_or_default()),
-            "",
-            "",
-        ),
-        RouteId::GoogleAi => (
-            false,
-            format!("/v1beta/models/{}", model.as_deref().unwrap_or_default()),
-            "",
-            "",
-        ),
-        // shortcut: checks the key only, not that the deployment exists; probe the deployment if misconfigured deployments become a real failure mode
-        RouteId::AzureOpenAi => (
-            false,
-            "/openai/models?api-version=2024-10-21".into(),
-            "",
-            "",
-        ),
-        RouteId::Deepl => (false, "/v2/usage".into(), "", ""),
-        RouteId::GoogleTranslate => (false, "/language/translate/v2/languages".into(), "", ""),
-        RouteId::AzureTranslate => (
-            true,
-            "/detect?api-version=3.0".into(),
-            r#"[{"Text":"a"}]"#,
-            "application/json",
-        ),
-        RouteId::AwsTranslate => (true, "/".into(), "{}", "application/x-amz-json-1.1"),
-    };
+    let (post, path, body, content_type) = probe_request(*route, model.as_deref());
     if *route == RouteId::Anthropic {
         headers.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
     }
@@ -232,5 +199,41 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
             _ => CheckResult::Error,
         },
         _ => CheckResult::Error,
+    }
+}
+
+fn probe_request(
+    route: RouteId,
+    model: Option<&str>,
+) -> (bool, String, &'static str, &'static str) {
+    match route {
+        RouteId::OpenAi | RouteId::Anthropic => (
+            false,
+            format!("/v1/models/{}", model.unwrap_or_default()),
+            "",
+            "",
+        ),
+        RouteId::GoogleAi => (
+            false,
+            format!("/v1beta/models/{}", model.unwrap_or_default()),
+            "",
+            "",
+        ),
+        // shortcut: checks the key only, not that the deployment exists; probe the deployment if misconfigured deployments become a real failure mode
+        RouteId::AzureOpenAi => (
+            false,
+            "/openai/models?api-version=2024-10-21".into(),
+            "",
+            "",
+        ),
+        RouteId::Deepl => (false, "/v2/usage".into(), "", ""),
+        RouteId::GoogleTranslate => (false, "/language/translate/v2/languages".into(), "", ""),
+        RouteId::AzureTranslate => (
+            true,
+            "/detect?api-version=3.0".into(),
+            r#"[{"Text":"a"}]"#,
+            "application/json",
+        ),
+        RouteId::AwsTranslate => (true, "/".into(), "{}", "application/x-amz-json-1.1"),
     }
 }

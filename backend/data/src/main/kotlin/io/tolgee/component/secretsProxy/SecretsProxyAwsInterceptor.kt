@@ -6,7 +6,7 @@ import software.amazon.awssdk.core.interceptor.ExecutionInterceptor
 import software.amazon.awssdk.http.SdkHttpRequest
 
 class SecretsProxyAwsInterceptor(
-  private val matcher: SecretsProxyMatcher,
+  private val matcher: SecretsProxy,
 ) : ExecutionInterceptor {
   override fun modifyHttpRequest(
     context: Context.ModifyHttpRequest,
@@ -14,6 +14,6 @@ class SecretsProxyAwsInterceptor(
   ): SdkHttpRequest {
     val request = context.httpRequest()
     if (!matcher.matches(request.getUri().toString())) return request
-    return request.toBuilder().putHeader(SecretsProxyMatcher.HEADER, matcher.secret).build()
+    return request.toBuilder().putHeader(SecretsProxy.HEADER, matcher.secret).build()
   }
 }

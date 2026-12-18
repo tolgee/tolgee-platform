@@ -1,7 +1,7 @@
 package io.tolgee.configuration
 
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder
@@ -76,16 +76,16 @@ class RestTemplateConfiguration(
 
   @Bean(name = ["secretsProxyRestTemplate"])
   @Lazy
-  fun secretsProxyRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
+  fun secretsProxyRestTemplate(matcher: SecretsProxy): RestTemplate =
     secretsProxyTemplate(matcher, Duration.ofSeconds(180))
 
   @Bean(name = ["secretsProxyCheckRestTemplate"])
   @Lazy
-  fun secretsProxyCheckRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
+  fun secretsProxyCheckRestTemplate(matcher: SecretsProxy): RestTemplate =
     secretsProxyTemplate(matcher, Duration.ofSeconds(30))
 
   private fun secretsProxyTemplate(
-    matcher: SecretsProxyMatcher,
+    matcher: SecretsProxy,
     timeout: Duration,
   ) = ssrfSafeTemplate(allowLocalAddresses = true, timeout, followRedirects = false).apply {
     interceptors.add(SecretsProxyHeaderInterceptor(matcher))

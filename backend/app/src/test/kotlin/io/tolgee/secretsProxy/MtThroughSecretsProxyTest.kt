@@ -7,7 +7,7 @@ import io.tolgee.component.machineTranslation.providers.AzureCognitiveTranslatio
 import io.tolgee.component.machineTranslation.providers.DeeplTranslationProvider
 import io.tolgee.component.machineTranslation.providers.GoogleTranslationProvider
 import io.tolgee.component.machineTranslation.providers.ProviderTranslateParams
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.fixtures.FakeSecretsProxy
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
@@ -41,7 +41,7 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
   lateinit var aws: AwsMtValueProvider
 
   @Autowired
-  lateinit var secretsProxyMatcher: SecretsProxyMatcher
+  lateinit var secretsProxy: SecretsProxy
 
   @BeforeEach
   fun clear() {
@@ -111,7 +111,7 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
   fun `google never sends a default api key to the proxy`() {
     System.setProperty("GOOGLE_API_KEY", "real-key-from-host")
     try {
-      MtServicesConfiguration(tolgeeProperties, secretsProxyMatcher)
+      MtServicesConfiguration(tolgeeProperties, secretsProxy)
         .getGoogleTranslationService()!!
         .translate("Hello", Translate.TranslateOption.targetLanguage("de"))
     } finally {

@@ -4,8 +4,8 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.AbstractSpringTest
 import io.tolgee.Metrics
 import io.tolgee.component.SchedulingManager
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.component.secretsProxy.SecretsProxyShadowCheck
 import io.tolgee.configuration.tolgee.SecretsProxyProperties.PrecheckEntry
 import io.tolgee.configuration.tolgee.TolgeeProperties
@@ -203,7 +203,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
   }
 
   private fun restTemplateFor(properties: TolgeeProperties) =
-    RestTemplate().also { it.interceptors.add(SecretsProxyHeaderInterceptor(SecretsProxyMatcher(properties))) }
+    RestTemplate().also { it.interceptors.add(SecretsProxyHeaderInterceptor(SecretsProxy(properties))) }
 
   private fun azureProvider() =
     LlmProperties.LlmProvider(
@@ -223,7 +223,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
     properties.secretsProxy.secret = SECRET
     configure(properties)
     return SecretsProxyShadowCheck(
-      SecretsProxyMatcher(properties),
+      SecretsProxy(properties),
       properties,
       LlmPropertiesService(properties, null),
       scheduling,

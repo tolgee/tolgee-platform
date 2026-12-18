@@ -4,8 +4,8 @@ import com.google.api.gax.rpc.FixedHeaderProvider
 import com.google.cloud.NoCredentials
 import com.google.cloud.translate.Translate
 import com.google.cloud.translate.TranslateOptions
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyAwsInterceptor
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -20,7 +20,7 @@ import java.net.URI
 @Configuration
 class MtServicesConfiguration(
   private val tolgeeProperties: TolgeeProperties,
-  private val secretsProxyMatcher: SecretsProxyMatcher,
+  private val secretsProxy: SecretsProxy,
 ) {
   private val googleMachineTranslationProperties get() = tolgeeProperties.machineTranslation.google
   private val awsMachineTranslationProperties get() = tolgeeProperties.machineTranslation.aws
@@ -30,9 +30,9 @@ class MtServicesConfiguration(
     if (googleMachineTranslationProperties.useSecretsProxy) {
       return TranslateOptions
         .newBuilder()
-        .setHost(secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_GOOGLE_TRANSLATE))
+        .setHost(secretsProxy.routeUrl(SecretsProxy.ROUTE_GOOGLE_TRANSLATE))
         .setCredentials(NoCredentials.getInstance())
-        .setHeaderProvider(FixedHeaderProvider.create(SecretsProxyMatcher.HEADER, secretsProxyMatcher.secret))
+        .setHeaderProvider(FixedHeaderProvider.create(SecretsProxy.HEADER, secretsProxy.secret))
         .build()
         .service
     }
@@ -54,10 +54,10 @@ class MtServicesConfiguration(
     if (awsMachineTranslationProperties.useSecretsProxy) {
       return TranslateClient
         .builder()
-        .endpointOverride(URI(secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_AWS_TRANSLATE)))
+        .endpointOverride(URI(secretsProxy.routeUrl(SecretsProxy.ROUTE_AWS_TRANSLATE)))
         .credentialsProvider(AnonymousCredentialsProvider.create())
         .region(Region.of(awsMachineTranslationProperties.region))
-        .overrideConfiguration { it.addExecutionInterceptor(SecretsProxyAwsInterceptor(secretsProxyMatcher)) }
+        .overrideConfiguration { it.addExecutionInterceptor(SecretsProxyAwsInterceptor(secretsProxy)) }
         .build()
     }
     val chain =

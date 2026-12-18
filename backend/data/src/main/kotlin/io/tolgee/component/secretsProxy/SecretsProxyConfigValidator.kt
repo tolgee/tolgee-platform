@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 @Component
 class SecretsProxyConfigValidator(
   private val tolgeeProperties: TolgeeProperties,
-  private val matcher: SecretsProxyMatcher,
+  private val matcher: SecretsProxy,
   private val llmPropertiesService: LlmPropertiesService,
 ) : InitializingBean {
   override fun afterPropertiesSet() {
@@ -97,10 +97,10 @@ class SecretsProxyConfigValidator(
     private val KEY_NAME = Regex("^[a-z0-9-]{1,64}$")
     private val LLM_ROUTES =
       mapOf(
-        LlmProviderType.OPENAI to SecretsProxyMatcher.ROUTE_OPENAI,
-        LlmProviderType.OPENAI_AZURE to SecretsProxyMatcher.ROUTE_AZURE_OPENAI,
-        LlmProviderType.ANTHROPIC to SecretsProxyMatcher.ROUTE_ANTHROPIC,
-        LlmProviderType.GOOGLE_AI to SecretsProxyMatcher.ROUTE_GOOGLE_AI,
+        LlmProviderType.OPENAI to SecretsProxy.ROUTE_OPENAI,
+        LlmProviderType.OPENAI_AZURE to SecretsProxy.ROUTE_AZURE_OPENAI,
+        LlmProviderType.ANTHROPIC to SecretsProxy.ROUTE_ANTHROPIC,
+        LlmProviderType.GOOGLE_AI to SecretsProxy.ROUTE_GOOGLE_AI,
       )
 
     fun isKeyName(s: String) = KEY_NAME.matches(s) && '-' in s

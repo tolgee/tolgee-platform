@@ -2,7 +2,7 @@ package io.tolgee.unit.secretsProxy
 
 import io.tolgee.component.machineTranslation.providers.AzureCognitiveApiService
 import io.tolgee.component.machineTranslation.providers.DeeplApiService
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.mtServiceConfig.Formality
 import org.assertj.core.api.Assertions.assertThat
@@ -37,11 +37,11 @@ class MtDirectRequestTest {
         .expect(requestTo(url))
         .andExpect(method(HttpMethod.POST))
         .andExpect(header("Authorization", "DeepL-Auth-Key $key"))
-        .andExpect(headerDoesNotExist(SecretsProxyMatcher.HEADER))
+        .andExpect(headerDoesNotExist(SecretsProxy.HEADER))
         .andRespond(withSuccess("""{"translations":[{"text":"Hallo"}]}""", MediaType.APPLICATION_JSON))
 
       val result =
-        DeeplApiService(properties, restTemplate, SecretsProxyMatcher(properties), proxyTemplate)
+        DeeplApiService(properties, restTemplate, SecretsProxy(properties), proxyTemplate)
           .translate("Hello", "en", "de", Formality.DEFAULT)
 
       assertThat(result).isEqualTo("Hallo")
@@ -59,11 +59,11 @@ class MtDirectRequestTest {
       .andExpect(method(HttpMethod.POST))
       .andExpect(header("Ocp-Apim-Subscription-Key", "azure-key"))
       .andExpect(header("Ocp-Apim-Subscription-Region", "westeurope"))
-      .andExpect(headerDoesNotExist(SecretsProxyMatcher.HEADER))
+      .andExpect(headerDoesNotExist(SecretsProxy.HEADER))
       .andRespond(withSuccess("""[{"translations":[{"text":"Hallo","to":"de"}]}]""", MediaType.APPLICATION_JSON))
 
     val result =
-      AzureCognitiveApiService(properties, restTemplate, SecretsProxyMatcher(properties), proxyTemplate)
+      AzureCognitiveApiService(properties, restTemplate, SecretsProxy(properties), proxyTemplate)
         .translate("Hello", "en", "de")
 
     assertThat(result).isEqualTo("Hallo")

@@ -3,8 +3,8 @@ package io.tolgee.ee.service
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.constants.Caches
@@ -63,7 +63,7 @@ class LlmProviderService(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
   private val adminMtServiceFilter: AdminMtServiceFilter,
   private val resilientCacheAccessor: ResilientCacheAccessor,
-  private val secretsProxyMatcher: SecretsProxyMatcher,
+  private val secretsProxy: SecretsProxy,
 ) {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
@@ -243,8 +243,8 @@ class LlmProviderService(
           responseTimeout = timeout,
           followRedirects = false,
         )
-      if (provider.serverConfigured && secretsProxyMatcher.matches(apiUrl)) {
-        interceptors.add(SecretsProxyHeaderInterceptor(secretsProxyMatcher))
+      if (provider.serverConfigured && secretsProxy.matches(apiUrl)) {
+        interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
       }
     }
   }
@@ -388,7 +388,7 @@ class LlmProviderService(
 
   private fun validateApiUrl(apiUrl: String) {
     if (apiUrl.isNotBlank()) {
-      if (secretsProxyMatcher.matches(apiUrl)) throw BadRequestException(Message.URL_NOT_VALID)
+      if (secretsProxy.matches(apiUrl)) throw BadRequestException(Message.URL_NOT_VALID)
       urlSecurity.validateUrl(apiUrl)
     }
   }

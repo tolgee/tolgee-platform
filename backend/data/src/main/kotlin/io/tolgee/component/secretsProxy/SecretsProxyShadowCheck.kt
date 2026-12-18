@@ -20,7 +20,7 @@ import java.time.Duration
 
 @Component
 class SecretsProxyShadowCheck(
-  private val matcher: SecretsProxyMatcher,
+  private val matcher: SecretsProxy,
   private val tolgeeProperties: TolgeeProperties,
   private val llmPropertiesService: LlmPropertiesService,
   private val schedulingManager: SchedulingManager,
@@ -113,7 +113,7 @@ class SecretsProxyShadowCheck(
     route: String,
     provider: LlmProperties.LlmProvider,
   ): String? {
-    if (route == SecretsProxyMatcher.ROUTE_AZURE_OPENAI) return provider.deployment
+    if (route == SecretsProxy.ROUTE_AZURE_OPENAI) return provider.deployment
     return provider.model
   }
 
@@ -129,10 +129,10 @@ class SecretsProxyShadowCheck(
         }
     val machineTranslation =
       listOf(
-        SecretsProxyMatcher.ROUTE_DEEPL to mt.deepl.useSecretsProxy,
-        SecretsProxyMatcher.ROUTE_GOOGLE_TRANSLATE to mt.google.useSecretsProxy,
-        SecretsProxyMatcher.ROUTE_AZURE_TRANSLATE to mt.azurecognitive.useSecretsProxy,
-        SecretsProxyMatcher.ROUTE_AWS_TRANSLATE to mt.aws.useSecretsProxy,
+        SecretsProxy.ROUTE_DEEPL to mt.deepl.useSecretsProxy,
+        SecretsProxy.ROUTE_GOOGLE_TRANSLATE to mt.google.useSecretsProxy,
+        SecretsProxy.ROUTE_AZURE_TRANSLATE to mt.azurecognitive.useSecretsProxy,
+        SecretsProxy.ROUTE_AWS_TRANSLATE to mt.aws.useSecretsProxy,
       ).filter { it.second }.map { Check(it.first, null, null) }
     val precheck = tolgeeProperties.secretsProxy.precheck.map { Check(it.route, it.keyName, it.model) }
     return (llm + machineTranslation + precheck).distinct()

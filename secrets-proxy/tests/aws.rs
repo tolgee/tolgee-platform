@@ -75,11 +75,10 @@ fn signature_matches_reference() {
         .header("x-amz-target", AWS_TARGET)
         .body(body.clone())
         .unwrap();
-    // 2024-01-02T03:04:05Z
+    let (date, stamp) = ("20240102T030405Z", "20240102");
     let now = UNIX_EPOCH + Duration::from_secs(1_704_164_645);
     secrets_proxy::aws::sign(&mut req, creds, now).unwrap();
 
-    let (date, stamp) = ("20240102T030405Z", "20240102");
     let canonical = format!(
         "POST\n/\n\ncontent-type:application/x-amz-json-1.1\nhost:translate.eu-central-1.amazonaws.com\nx-amz-date:{date}\nx-amz-target:{AWS_TARGET}\n\ncontent-type;host;x-amz-date;x-amz-target\n{}",
         hex(Sha256::digest(&body))

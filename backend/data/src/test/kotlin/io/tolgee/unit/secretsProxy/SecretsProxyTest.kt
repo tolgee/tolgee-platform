@@ -1,13 +1,13 @@
 package io.tolgee.unit.secretsProxy
 
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
-class SecretsProxyMatcherTest {
-  private fun matcher(url: String?) = SecretsProxyMatcher(TolgeeProperties().apply { secretsProxy.url = url })
+class SecretsProxyTest {
+  private fun matcher(url: String?) = SecretsProxy(TolgeeProperties().apply { secretsProxy.url = url })
 
   @Test
   fun `matches urls under the proxy`() {
@@ -20,7 +20,7 @@ class SecretsProxyMatcherTest {
   @Test
   fun `route url without proxy url names the missing property`() {
     listOf(null, "").forEach {
-      assertThatThrownBy { matcher(it).routeUrl(SecretsProxyMatcher.ROUTE_DEEPL) }
+      assertThatThrownBy { matcher(it).routeUrl(SecretsProxy.ROUTE_DEEPL) }
         .isInstanceOf(IllegalStateException::class.java)
         .hasMessageContaining("tolgee.secrets-proxy.url")
     }

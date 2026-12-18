@@ -1,7 +1,7 @@
 package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.mtServiceConfig.Formality
 import org.springframework.beans.factory.annotation.Qualifier
@@ -22,7 +22,7 @@ import org.springframework.web.client.postForEntity
 class DeeplApiService(
   private val tolgeeProperties: TolgeeProperties,
   private val restTemplate: RestTemplate,
-  private val secretsProxyMatcher: SecretsProxyMatcher,
+  private val secretsProxy: SecretsProxy,
   @Lazy @Qualifier("secretsProxyRestTemplate") private val secretsProxyRestTemplate: RestTemplate,
 ) {
   private val deeplMachineTranslationProperties get() = tolgeeProperties.machineTranslation.deepl
@@ -58,7 +58,7 @@ class DeeplApiService(
       when {
         useSecretsProxy ->
           secretsProxyRestTemplate.postForEntity<DeeplResponse>(
-            secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_DEEPL) + "/v2/translate",
+            secretsProxy.routeUrl(SecretsProxy.ROUTE_DEEPL) + "/v2/translate",
             request,
           )
         else -> restTemplate.postForEntity<DeeplResponse>(apiEndpointFromKey(), request)

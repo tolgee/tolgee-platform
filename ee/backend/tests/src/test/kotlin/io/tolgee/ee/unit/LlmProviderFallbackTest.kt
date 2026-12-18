@@ -3,7 +3,7 @@ package io.tolgee.ee.unit
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Caches
 import io.tolgee.dtos.LlmParams
@@ -105,7 +105,7 @@ class LlmProviderFallbackTest {
         ssrfSafeRequestFactoryProvider = ssrfSafeRequestFactoryProvider,
         adminMtServiceFilter = adminMtServiceFilter,
         resilientCacheAccessor = ResilientCacheAccessor(),
-        secretsProxyMatcher = SecretsProxyMatcher(tolgeeProperties),
+        secretsProxy = SecretsProxy(tolgeeProperties),
       )
   }
 
