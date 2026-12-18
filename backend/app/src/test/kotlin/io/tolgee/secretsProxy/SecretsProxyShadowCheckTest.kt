@@ -4,15 +4,21 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.tolgee.AbstractSpringTest
 import io.tolgee.Metrics
 import io.tolgee.component.SchedulingManager
+import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
 import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.component.secretsProxy.SecretsProxyShadowCheck
+import io.tolgee.configuration.tolgee.SecretsProxyProperties.PrecheckEntry
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.fixtures.FakeSecretsProxy
+import io.tolgee.model.enums.LlmProviderType
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -20,9 +26,13 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.web.client.RestTemplate
 import tools.jackson.databind.json.JsonMapper
+import java.time.Duration
 
 @SpringBootTest
+@MockitoBean(types = [SchedulingManager::class])
 class SecretsProxyShadowCheckTest : AbstractSpringTest() {
   @Autowired
   lateinit var shadowCheck: SecretsProxyShadowCheck
@@ -35,7 +45,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
 
   @BeforeEach
   fun clear() {
-    SchedulingManager.cancelAll()
+    clearInvocations(schedulingManager)
     fake.reset()
   }
 
@@ -99,9 +109,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
     properties.secretsProxy.url = deadUrl
     properties.secretsProxy.secret = SECRET
     properties.secretsProxy.precheck.add(
-      io.tolgee.configuration.tolgee.SecretsProxyProperties
-        .PrecheckEntry()
-        .apply { route = "deepl" },
+      PrecheckEntry().apply { route = "deepl" },
     )
     val check =
       SecretsProxyShadowCheck(
@@ -117,6 +125,31 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `scheduled every minute when proxy url set`() {
+    shadowCheck.schedule()
+    verify(schedulingManager).scheduleWithFixedDelay(any(), eq(Duration.ofMinutes(1)))
+  }
+
+  @Test
+  fun `azure openai sends deployment as model`() {
+    val check = checkFor { it.llm.providers.add(azureProvider()) }
+    fake.respond("/auth-check", 200, """{"results":[{"result":"ok"}]}""")
+    check.runCheck()
+    val body = JsonMapper().readTree(fake.requests.last { it.path == "/auth-check" }.body)["checks"].values().single()
+    assertThat(body["route"].asString()).isEqualTo("azure-openai")
+    assertThat(body["model"].asString()).isEqualTo("dep-1")
+  }
+
+  @Test
+  fun `no pairs means no request and no counter`() {
+    val check = checkFor {}
+    val before = listOf("ok", "unauthorized", "error").map { counter(it) }
+    check.runCheck()
+    assertThat(fake.requests.filter { it.path == "/auth-check" }).isEmpty()
+    assertThat(listOf("ok", "unauthorized", "error").map { counter(it) }).isEqualTo(before)
+  }
+
+  @Test
   fun `not scheduled when proxy url empty`() {
     val properties = TolgeeProperties()
     val scheduling = mock<SchedulingManager>()
@@ -124,19 +157,37 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
       SecretsProxyMatcher(properties),
       properties,
       scheduling,
-      mock<org.springframework.web.client.RestTemplate>(),
+      mock<RestTemplate>(),
       metrics,
     ).schedule()
     verify(scheduling, never()).scheduleWithFixedDelay(any(), any())
   }
 
   private fun restTemplateFor(properties: TolgeeProperties) =
-    org.springframework.web.client.RestTemplate().also {
-      it.interceptors.add(
-        io.tolgee.component.secretsProxy
-          .SecretsProxyHeaderInterceptor(SecretsProxyMatcher(properties)),
-      )
-    }
+    RestTemplate().also { it.interceptors.add(SecretsProxyHeaderInterceptor(SecretsProxyMatcher(properties))) }
+
+  private fun azureProvider() =
+    LlmProperties.LlmProvider(
+      name = "azure",
+      type = LlmProviderType.OPENAI_AZURE,
+      apiUrl = fake.url() + "/azure-openai",
+      apiKey = "azure-openai-1",
+      deployment = "dep-1",
+    )
+
+  private fun checkFor(configure: (TolgeeProperties) -> Unit): SecretsProxyShadowCheck {
+    val properties = TolgeeProperties()
+    properties.secretsProxy.url = fake.url()
+    properties.secretsProxy.secret = SECRET
+    configure(properties)
+    return SecretsProxyShadowCheck(
+      SecretsProxyMatcher(properties),
+      properties,
+      mock<SchedulingManager>(),
+      restTemplateFor(properties),
+      metrics,
+    )
+  }
 
   private fun answerAllOk() =
     fake.respond(

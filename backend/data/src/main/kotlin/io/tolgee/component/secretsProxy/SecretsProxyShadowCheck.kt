@@ -55,11 +55,8 @@ class SecretsProxyShadowCheck(
     val body =
       mapOf(
         "checks" to
-          checks.map { check ->
-            mapOf("route" to check.route, "keyName" to check.keyName, "model" to check.model).filterValues {
-              it !=
-                null
-            }
+          checks.map { c ->
+            mapOf("route" to c.route, "keyName" to c.keyName, "model" to c.model).filterValues { it != null }
           },
       )
     val response =
