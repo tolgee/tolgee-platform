@@ -129,10 +129,10 @@ class LlmProviderService(
     val provider =
       llmProviderRepository.findByIdAndOrganizationId(providerId, organizationId) ?: throw NotFoundException()
     validateApiUrl(dto.apiUrl)
+    provider.apiKey = resolveUpdatedApiKey(provider, dto)
     provider.name = dto.name
     provider.type = dto.type
     provider.priority = dto.priority
-    provider.apiKey = dto.apiKey
     provider.apiUrl = dto.apiUrl
     provider.model = dto.model
     provider.deployment = dto.deployment
@@ -142,6 +142,16 @@ class LlmProviderService(
     provider.thinking = dto.thinking
     llmProviderRepository.save(provider)
     return provider.toDto()
+  }
+
+  private fun resolveUpdatedApiKey(
+    provider: LlmProvider,
+    dto: LlmProviderRequest,
+  ): String? {
+    if (!dto.apiKey.isNullOrBlank()) return dto.apiKey
+    if (dto.apiUrl.trimEnd('/') != provider.apiUrl.trimEnd('/')) return null
+    if (dto.type != provider.type) return null
+    return provider.apiKey
   }
 
   @Transactional

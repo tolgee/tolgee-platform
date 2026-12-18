@@ -1,6 +1,7 @@
 import { TranslateFunction } from 'tg.constants/GlobalValidationSchema';
 import { components } from 'tg.service/apiSchema.generated';
 import * as Yup from 'yup';
+import { withoutTrailingSlash } from 'tg.fixtures/withoutTrailingSlash';
 
 export type LlmProviderModel = components['schemas']['LlmProviderModel'];
 export type LlmProviderType = Exclude<LlmProviderModel['type'], 'TOLGEE'>;
@@ -17,12 +18,12 @@ export type ProviderOptions = {
 
 type ProvidersConfig = Record<
   LlmProviderType,
-  Partial<Record<keyof LlmProviderModel, Partial<ProviderOptions>>>
+  Partial<Record<keyof LlmProviderRequest, Partial<ProviderOptions>>>
 >;
 
 export const llmProvidersDefaults = (
   t: TranslateFunction
-): Partial<Record<keyof LlmProviderModel, ProviderOptions>> => ({
+): Partial<Record<keyof LlmProviderRequest, ProviderOptions>> => ({
   name: {
     label: t('llm_provider_form_name'),
     hint: t('llm_provider_form_name_hint'),
@@ -117,18 +118,34 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
   };
 };
 
+export type KeepsStoredApiKey = (apiUrl: string | undefined) => boolean;
+
+/** Mirrors LlmProviderService.resolveUpdatedApiKey. */
+export const keepsStoredApiKey =
+  (provider: LlmProviderModel, type: LlmProviderType): KeepsStoredApiKey =>
+  (apiUrl) =>
+    provider.apiKeySet &&
+    provider.type === type &&
+    withoutTrailingSlash(apiUrl) === withoutTrailingSlash(provider.apiUrl);
+
 export const getValidationSchema = (
   type: LlmProviderType,
-  t: TranslateFunction
+  t: TranslateFunction,
+  keepsStoredKey?: KeepsStoredApiKey
 ) => {
   const fields: Record<string, Yup.AnySchema> = {};
   Object.entries(llmProvidersConfig(t)[type]).forEach(([name, o]) => {
     const options: ProviderOptions = { ...llmProvidersDefaults(t)[name], ...o };
-    let field: Yup.AnySchema = Yup.string();
-    if (!options.optional) {
-      field = field.required();
+    if (options.optional) {
+      fields[name] = Yup.string();
+    } else if (name === 'apiKey' && keepsStoredKey) {
+      fields[name] = Yup.string().when('apiUrl', {
+        is: (apiUrl: string | undefined) => !keepsStoredKey(apiUrl),
+        then: Yup.string().required(),
+      });
+    } else {
+      fields[name] = Yup.string().required();
     }
-    fields[name] = field;
   });
   return Yup.object({
     type: Yup.string(),
@@ -151,6 +168,7 @@ export const getInitialValues = (
     Object.entries(existingData).forEach(([name, value]) => {
       result[name] = value ?? undefined;
     });
+    result.apiKey = '';
   } else {
     Object.entries(llmProvidersConfig(t)[type]).forEach(([name, o]) => {
       const options: ProviderOptions = {

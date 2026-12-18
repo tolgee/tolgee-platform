@@ -5060,7 +5060,7 @@ export interface components {
       untranslatedWordCount: number;
     };
     LlmProviderModel: {
-      apiKey?: string;
+      apiKeySet: boolean;
       apiUrl?: string;
       deployment?: string;
       format?: string;
@@ -7790,11 +7790,10 @@ export interface components {
     SsoTenantModel: {
       authorizationUri: string;
       clientId: string;
-      clientSecret: string;
+      clientSecretSet: boolean;
       domain: string;
       enabled: boolean;
       force: boolean;
-      global: boolean;
       tokenUri: string;
     };
     SsoUrlResponse: {

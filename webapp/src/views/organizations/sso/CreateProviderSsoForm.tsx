@@ -9,6 +9,8 @@ import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { Switch } from 'tg.component/common/form/fields/Switch';
 import { useIsAdmin } from 'tg.globalContext/helpers';
+import { withoutTrailingSlash } from 'tg.fixtures/withoutTrailingSlash';
+import { SsoClientSecretField } from 'tg.views/organizations/sso/SsoClientSecretField';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -30,11 +32,14 @@ export function CreateProviderSsoForm({ data, disabled }) {
   const organization = useOrganization();
   const isAdmin = useIsAdmin();
   const { t } = useTranslate();
+  const keepsStoredSecret = (tokenUri: string | undefined) =>
+    Boolean(data?.clientSecretSet) &&
+    withoutTrailingSlash(tokenUri) === withoutTrailingSlash(data?.tokenUri);
   const initialValues: FormValues = {
     force: data?.force ?? false,
     authorizationUri: data?.authorizationUri ?? '',
     clientId: data?.clientId ?? '',
-    clientSecret: data?.clientSecret ?? '',
+    clientSecret: '',
     tokenUri: data?.tokenUri ?? '',
     domain: data?.domain ?? '',
   };
@@ -55,7 +60,7 @@ export function CreateProviderSsoForm({ data, disabled }) {
       validationSchema={
         disabled
           ? Validation.SSO_PROVIDER_DISABLED(t)
-          : Validation.SSO_PROVIDER_ENABLED(t)
+          : Validation.SSO_PROVIDER_ENABLED(t, keepsStoredSecret)
       }
       onSubmit={async (data) => {
         providersCreate.mutate(
@@ -112,13 +117,9 @@ export function CreateProviderSsoForm({ data, disabled }) {
         />
       </StyledInputFields>
       <StyledInputFields>
-        <TextField
+        <SsoClientSecretField
           disabled={disabled}
-          variant="standard"
-          name="clientSecret"
-          label={<T keyName="organization_sso_client_secret" />}
-          minHeight={false}
-          helperText={<T keyName="sso_client_secret_helper_text" />}
+          keepsStoredSecret={keepsStoredSecret}
         />
       </StyledInputFields>
       <StyledInputFields>

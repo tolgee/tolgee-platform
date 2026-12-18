@@ -1,6 +1,5 @@
 package io.tolgee.hateoas.ee
 
-import io.tolgee.api.ISsoTenant
 import org.springframework.hateoas.RepresentationModel
 import org.springframework.hateoas.server.core.Relation
 import java.io.Serializable
@@ -9,18 +8,14 @@ import java.io.Serializable
 @Relation(collectionRelation = "ssoTenants", itemRelation = "ssoTenant")
 class SsoTenantModel(
   val enabled: Boolean,
-  override val authorizationUri: String,
-  override val clientId: String,
-  override val clientSecret: String,
-  override val tokenUri: String,
+  val authorizationUri: String,
+  val clientId: String,
+  val clientSecretSet: Boolean,
+  val tokenUri: String,
   /**
    * When true, users with an email matching the organization's domain must sign in using SSO
    */
-  override val force: Boolean,
-  override val domain: String,
+  val force: Boolean,
+  val domain: String,
 ) : RepresentationModel<SsoTenantModel>(),
-  ISsoTenant,
-  Serializable {
-  override val global: Boolean
-    get() = false
-}
+  Serializable
