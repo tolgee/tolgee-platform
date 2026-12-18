@@ -19,17 +19,16 @@ import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
+import io.tolgee.hateoas.organization.OrganizationMemberData
 import io.tolgee.hateoas.organization.OrganizationModel
 import io.tolgee.hateoas.organization.OrganizationModelAssembler
 import io.tolgee.hateoas.organization.PublicUsageModel
 import io.tolgee.hateoas.organization.UserAccountWithOrganizationRoleModel
 import io.tolgee.hateoas.organization.UserAccountWithOrganizationRoleModelAssembler
-import io.tolgee.model.Project
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.ThirdPartyAuthType
-import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.openApiDocs.OpenApiOrderExtension
 import io.tolgee.security.OrganizationHolder
 import io.tolgee.security.authentication.AllowApiAccess
@@ -45,6 +44,7 @@ import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.organization.OrganizationStatsService
 import io.tolgee.service.project.ProjectService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.security.UserAccountService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -79,9 +79,7 @@ import org.springframework.web.multipart.MultipartFile
 class OrganizationController(
   private val organizationService: OrganizationService,
   private val arrayResourcesAssembler: PagedResourcesAssembler<OrganizationView>,
-  private val arrayUserResourcesAssembler: PagedResourcesAssembler<
-    Pair<UserAccountWithOrganizationRoleView, List<Project>>,
-  >,
+  private val arrayUserResourcesAssembler: PagedResourcesAssembler<OrganizationMemberData>,
   private val organizationModelAssembler: OrganizationModelAssembler,
   private val userAccountWithOrganizationRoleModelAssembler: UserAccountWithOrganizationRoleModelAssembler,
   private val tolgeeProperties: TolgeeProperties,
@@ -95,6 +93,7 @@ class OrganizationController(
   private val projectService: ProjectService,
   private val payAsYouGoCreditsProvider: PayAsYouGoCreditsProvider,
   private val organizationHolder: OrganizationHolder,
+  private val securityService: SecurityService,
 ) {
   @PostMapping
   @Transactional
@@ -200,7 +199,10 @@ class OrganizationController(
     summary = "Get all users in organization",
     description =
       "Returns all users in organization. " +
-        "The result also contains users who are only members of projects in the organization.",
+        "Callers who can manage organization members, and server administrators or supporters, " +
+        "also get users who are only members of projects in the organization, " +
+        "each user's MFA status and the projects they have direct permission to. " +
+        "For other callers, mfaEnabled and projectsWithDirectPermission are null.",
   )
   @RequiresOrganizationScopes([Scope.ORGANIZATION_MEMBERS_VIEW])
   @RequiresSuperAuthentication
@@ -211,15 +213,21 @@ class OrganizationController(
     pageable: Pageable,
     @RequestParam("search") search: String?,
   ): PagedModel<UserAccountWithOrganizationRoleModel> {
-    val allInOrganization = userAccountService.getAllInOrganization(id, pageable, search)
-    val userIds = allInOrganization.content.map { it.id }
-    val projectsWithDirectPermission = projectService.getProjectsWithDirectPermissions(id, userIds)
-    val pairs =
+    val exposeDetails = securityService.shouldExposeOrganizationMemberDetails(id)
+    val allInOrganization =
+      userAccountService.getAllInOrganization(id, pageable, search, includeProjectOnlyUsers = exposeDetails)
+    val userIdsWithDetails =
+      allInOrganization.content
+        .map { it.id }
+        .takeIf { exposeDetails }
+        .orEmpty()
+    val projectsWithDirectPermission = projectService.getProjectsWithDirectPermissions(id, userIdsWithDetails)
+    val members =
       allInOrganization.content.map { user ->
-        user to (projectsWithDirectPermission[user.id] ?: emptyList())
+        OrganizationMemberData(user, projectsWithDirectPermission[user.id] ?: emptyList(), exposeDetails)
       }
 
-    val data = PageImpl(pairs, allInOrganization.pageable, allInOrganization.totalElements)
+    val data = PageImpl(members, allInOrganization.pageable, allInOrganization.totalElements)
 
     return arrayUserResourcesAssembler.toModel(data, userAccountWithOrganizationRoleModelAssembler)
   }
