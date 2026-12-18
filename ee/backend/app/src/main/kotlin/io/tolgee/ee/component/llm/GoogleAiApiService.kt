@@ -105,7 +105,6 @@ class GoogleAiApiService :
   fun getHeaders(config: LlmProviderInterface): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
-    // in the query string, the key would end up in error messages that carry the request URI
     headers.set("x-goog-api-key", config.apiKey)
     return headers
   }

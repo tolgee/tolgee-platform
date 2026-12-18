@@ -149,7 +149,7 @@ class LlmProviderService(
     dto: LlmProviderRequest,
   ): String? {
     if (!dto.apiKey.isNullOrBlank()) return dto.apiKey
-    if (dto.apiUrl.removeSuffix("/") != provider.apiUrl.removeSuffix("/")) return null
+    if (dto.apiUrl.trimEnd('/') != provider.apiUrl.trimEnd('/')) return null
     if (dto.type != provider.type) return null
     return provider.apiKey
   }

@@ -128,7 +128,7 @@ export const keepsStoredApiKey =
     withoutTrailingSlash(apiUrl) === withoutTrailingSlash(provider.apiUrl);
 
 const withoutTrailingSlash = (url: string | undefined) =>
-  (url ?? '').replace(/\/$/, '');
+  (url ?? '').replace(/\/+$/, '');
 
 export const getValidationSchema = (
   type: LlmProviderType,

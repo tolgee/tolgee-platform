@@ -262,11 +262,11 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `update echoing the returned api url keeps the key stored with a trailing slash`() {
+  fun `update keeps the key when the api url differs only in trailing slashes`() {
     val provider = llmProviderRepository.findById(testData.llmProvider.self.id).get()
-    provider.apiUrl = "https://api.example.com/"
+    provider.apiUrl = "https://api.example.com//"
     llmProviderRepository.save(provider)
-    performProviderUpdate(apiUrl = "https://api.example.com", apiKey = "").andIsOk
+    performProviderUpdate(apiUrl = "https://api.example.com/", apiKey = "").andIsOk
     storedApiKey().assert.isEqualTo("stored-secret-key")
   }
 

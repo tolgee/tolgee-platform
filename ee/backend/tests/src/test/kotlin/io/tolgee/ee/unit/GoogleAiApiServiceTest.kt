@@ -40,7 +40,7 @@ class GoogleAiApiServiceTest {
   }
 
   @Test
-  fun `sends the api key in a header, not in the url`() {
+  fun `keeps the api key out of the url so errors carrying the request uri do not leak it`() {
     var requestUri: URI? = null
     var requestKeyHeader: String? = null
     val restTemplate =

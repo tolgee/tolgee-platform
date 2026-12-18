@@ -62,9 +62,10 @@ describe('basic prompt', () => {
     gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' }).type(
       'custom-provider'
     );
-    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiUrl' }).type(
-      'https://test.com'
-    );
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiUrl' })
+      .find('input')
+      .clear()
+      .type('https://test.com');
     gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' }).type(
       'secret key'
     );
@@ -91,6 +92,9 @@ describe('basic prompt', () => {
     gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' })
       .find('input')
       .type('-renamed');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'model' })
+      .find('input')
+      .type('some-model');
     gcy('llm-provider-create-dialog-update').click();
     cy.wait('@update').then(({ request, response }) => {
       expect(request.body.apiKey).to.eq('');
