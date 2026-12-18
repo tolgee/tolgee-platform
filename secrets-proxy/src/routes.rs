@@ -79,7 +79,12 @@ pub fn is_name(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<Matched, Reject> {
+pub fn resolve(
+    method: &Method,
+    method_override: Option<&str>,
+    raw_path: &str,
+    query: Option<&str>,
+) -> Result<Matched, Reject> {
     let lower = raw_path.to_ascii_lowercase();
     if ["..", "//", "%2e", "%2f", "%5c"]
         .iter()
@@ -119,12 +124,14 @@ pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<M
         ["aws-translate"] | ["aws-translate", ""] => (RouteId::AwsTranslate, "/".into()),
         _ => return Err(Reject::NotFound),
     };
-    let expected = if route == RouteId::GoogleTranslate {
-        Method::GET
-    } else {
-        Method::POST
+    let allowed = match (route, method_override) {
+        (RouteId::GoogleTranslate, None) => method == Method::GET,
+        (RouteId::GoogleTranslate, Some(value)) => {
+            value.eq_ignore_ascii_case("GET") && (method == Method::GET || method == Method::POST)
+        }
+        _ => method == Method::POST,
     };
-    if method != expected {
+    if !allowed {
         return Err(Reject::NotFound);
     }
     let query = parse_query(query.unwrap_or(""))?;

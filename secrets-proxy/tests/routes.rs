@@ -43,7 +43,7 @@ fn method_of(route: RouteId) -> Method {
 #[test]
 fn exact_rows_match() {
     for (path, route, upstream) in ROWS {
-        let m = resolve(&method_of(*route), path, None).unwrap();
+        let m = resolve(&method_of(*route), None, path, None).unwrap();
         assert_eq!(m.route, *route, "{path}");
         assert_eq!(m.upstream_path, *upstream, "{path}");
         assert!(m.query.is_empty());
@@ -60,7 +60,10 @@ fn wrong_method_is_404() {
         } else {
             Method::GET
         };
-        assert_eq!(resolve(&wrong, path, None).unwrap_err(), Reject::NotFound);
+        assert_eq!(
+            resolve(&wrong, None, path, None).unwrap_err(),
+            Reject::NotFound
+        );
     }
 }
 
@@ -75,7 +78,7 @@ fn extra_or_missing_segments_404() {
         "/aws-translate/x",
     ] {
         assert_eq!(
-            resolve(&Method::POST, p, None).unwrap_err(),
+            resolve(&Method::POST, None, p, None).unwrap_err(),
             Reject::NotFound,
             "{p}"
         );
@@ -93,7 +96,7 @@ fn path_tricks_rejected() {
         "/openai/v1%5Cchat/completions",
     ] {
         assert_eq!(
-            resolve(&Method::POST, p, None).unwrap_err(),
+            resolve(&Method::POST, None, p, None).unwrap_err(),
             Reject::BadRequest,
             "{p}"
         );
@@ -105,7 +108,7 @@ fn google_ai_key_query_is_400() {
     let p = "/google-ai/v1beta/models/m:generateContent";
     for q in ["key=abc", "alt=sse"] {
         assert_eq!(
-            resolve(&Method::POST, p, Some(q)).unwrap_err(),
+            resolve(&Method::POST, None, p, Some(q)).unwrap_err(),
             Reject::BadRequest,
             "{q}"
         );
@@ -116,21 +119,28 @@ fn google_ai_key_query_is_400() {
 fn unknown_query_param_is_400() {
     let p = "/azure-openai/openai/deployments/d1/chat/completions";
     assert_eq!(
-        resolve(&Method::POST, p, Some("api-version=x&foo=y")).unwrap_err(),
+        resolve(&Method::POST, None, p, Some("api-version=x&foo=y")).unwrap_err(),
         Reject::BadRequest
     );
-    let m = resolve(&Method::POST, p, Some("api-version=2024-10-21")).unwrap();
+    let m = resolve(&Method::POST, None, p, Some("api-version=2024-10-21")).unwrap();
     assert_eq!(
         m.query,
         vec![("api-version".to_string(), "2024-10-21".to_string())]
     );
     assert_eq!(
-        resolve(&Method::POST, "/openai/v1/chat/completions", Some("a=b")).unwrap_err(),
+        resolve(
+            &Method::POST,
+            None,
+            "/openai/v1/chat/completions",
+            Some("a=b")
+        )
+        .unwrap_err(),
         Reject::BadRequest
     );
     assert_eq!(
         resolve(
             &Method::GET,
+            None,
             "/google-translate/language/translate/v2",
             Some("key=k")
         )
@@ -143,11 +153,37 @@ fn unknown_query_param_is_400() {
 fn google_translate_allows_the_sdk_query_params_only() {
     let p = "/google-translate/language/translate/v2";
     let q = Some("format=text&q=a%20b&source=en&target=de");
-    let m = resolve(&Method::GET, p, q).unwrap();
+    let m = resolve(&Method::GET, None, p, q).unwrap();
     assert_eq!(m.query.len(), 4);
-    assert_eq!(resolve(&Method::POST, p, q).unwrap_err(), Reject::NotFound);
     assert_eq!(
-        resolve(&Method::GET, p, Some("format=text&key=k")).unwrap_err(),
+        resolve(&Method::POST, None, p, q).unwrap_err(),
+        Reject::NotFound
+    );
+    assert_eq!(
+        resolve(&Method::GET, None, p, Some("format=text&key=k")).unwrap_err(),
+        Reject::BadRequest
+    );
+}
+
+#[test]
+fn google_translate_accepts_post_only_with_get_method_override() {
+    let p = "/google-translate/language/translate/v2";
+    for value in ["GET", "get"] {
+        let m = resolve(&Method::POST, Some(value), p, None).unwrap();
+        assert_eq!(m.route, RouteId::GoogleTranslate);
+    }
+    for value in [None, Some("POST"), Some("DELETE"), Some("GET ")] {
+        assert_eq!(
+            resolve(&Method::POST, value, p, None).unwrap_err(),
+            Reject::NotFound
+        );
+    }
+    assert_eq!(
+        resolve(&Method::GET, Some("DELETE"), p, None).unwrap_err(),
+        Reject::NotFound
+    );
+    assert_eq!(
+        resolve(&Method::POST, Some("GET"), p, Some("key=k")).unwrap_err(),
         Reject::BadRequest
     );
 }
@@ -156,6 +192,7 @@ fn google_translate_allows_the_sdk_query_params_only() {
 fn azure_translate_query_params_allowed_and_decoded() {
     let m = resolve(
         &Method::POST,
+        None,
         "/azure-translate/translate",
         Some("api-version=3.0&from=en&textType=html&to=a%20b"),
     )
@@ -174,7 +211,7 @@ fn repeated_query_param_is_400() {
         ("/azure-translate/translate", "to=cs&to=de"),
     ] {
         assert_eq!(
-            resolve(&Method::POST, p, Some(q)).unwrap_err(),
+            resolve(&Method::POST, None, p, Some(q)).unwrap_err(),
             Reject::BadRequest,
             "{q}"
         );
@@ -183,7 +220,7 @@ fn repeated_query_param_is_400() {
 
 #[test]
 fn model_and_deployment_charset() {
-    let ok = |p: &str| resolve(&Method::POST, p, None);
+    let ok = |p: &str| resolve(&Method::POST, None, p, None);
     assert!(ok("/google-ai/v1beta/models/gpt-4.1:generateContent").is_ok());
     assert_eq!(
         ok("/google-ai/v1beta/models/a/b:generateContent").unwrap_err(),
@@ -213,7 +250,7 @@ fn dot_segments_are_404() {
         "/google-ai/v1beta/models/.a:generateContent",
     ] {
         assert_eq!(
-            resolve(&Method::POST, p, None).unwrap_err(),
+            resolve(&Method::POST, None, p, None).unwrap_err(),
             Reject::NotFound,
             "{p}"
         );
@@ -222,11 +259,11 @@ fn dot_segments_are_404() {
 
 #[test]
 fn aws_translate_accepts_one_trailing_slash() {
-    let m = resolve(&Method::POST, "/aws-translate/", None).unwrap();
+    let m = resolve(&Method::POST, None, "/aws-translate/", None).unwrap();
     assert_eq!(m.route, RouteId::AwsTranslate);
     assert_eq!(m.upstream_path, "/");
     assert_eq!(
-        resolve(&Method::POST, "/aws-translate//", None).unwrap_err(),
+        resolve(&Method::POST, None, "/aws-translate//", None).unwrap_err(),
         Reject::BadRequest
     );
 }

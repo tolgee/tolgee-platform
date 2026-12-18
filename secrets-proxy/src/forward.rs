@@ -54,8 +54,12 @@ async fn send(
     log: &mut CallLog,
 ) -> Result<reqwest::Response, Response> {
     let uri = request.uri();
-    let matched =
-        routes::resolve(request.method(), uri.path(), uri.query()).map_err(|r| match r {
+    let method_override = request
+        .headers()
+        .get("x-http-method-override")
+        .map(|v| v.to_str().unwrap_or("\0"));
+    let matched = routes::resolve(request.method(), method_override, uri.path(), uri.query())
+        .map_err(|r| match r {
             Reject::NotFound => not_found(),
             Reject::BadRequest => error(StatusCode::BAD_REQUEST, "bad request"),
         })?;
@@ -160,6 +164,7 @@ fn route_headers(route: RouteId) -> &'static [&'static str] {
     match route {
         RouteId::Anthropic => &["anthropic-version", "anthropic-beta"],
         RouteId::AwsTranslate => &["x-amz-target"],
+        RouteId::GoogleTranslate => &["x-http-method-override", "content-encoding"],
         _ => &[],
     }
 }

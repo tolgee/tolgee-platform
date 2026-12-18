@@ -415,6 +415,65 @@ async fn replays_the_requests_the_platform_sdks_send() {
         got.query.as_deref(),
         Some("format=text&q=Hello&source=en&target=de")
     );
+
+    let long = client
+        .post(format!("{base}/google-translate/language/translate/v2"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("x-http-method-override", "GET")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("content-encoding", "gzip")
+        .header("accept-encoding", "gzip")
+        .header("user-agent", "gcloud-java/2.63.0")
+        .body(reqwest::Body::wrap_stream(futures_util::stream::iter([
+            Ok::<_, std::io::Error>(GZIP_FORM.to_vec()),
+        ])))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(long.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!((got.method.as_str(), got.query.as_deref()), ("POST", None));
+    assert_eq!(got.headers["x-http-method-override"], "GET");
+    assert_eq!(got.body.as_ref(), GZIP_FORM);
+}
+
+const GZIP_FORM: &[u8] = &[
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xc3, 0x28, 0x80,
+];
+
+#[tokio::test]
+async fn google_translate_override_post_streams_the_body_upstream_unchanged() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let body: Vec<u8> = GZIP_FORM.iter().copied().cycle().take(100_000).collect();
+    let chunks: Vec<Result<Vec<u8>, std::io::Error>> =
+        body.chunks(7_000).map(|c| Ok(c.to_vec())).collect();
+    let res = reqwest::Client::new()
+        .post(format!("{base}/google-translate/language/translate/v2"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("x-goog-api-key", "should-be-dropped")
+        .header("x-http-method-override", "get")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("content-encoding", "gzip")
+        .body(reqwest::Body::wrap_stream(futures_util::stream::iter(
+            chunks,
+        )))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.method, "POST");
+    assert_eq!(got.path, "/language/translate/v2");
+    assert_eq!(got.query, None);
+    assert_eq!(got.headers["x-http-method-override"], "get");
+    assert_eq!(got.headers["content-encoding"], "gzip");
+    assert_eq!(
+        got.headers["content-type"],
+        "application/x-www-form-urlencoded"
+    );
+    assert_eq!(got.headers["x-goog-api-key"], GOOGLE_TRANSLATE_KEY);
+    assert!(!got.headers.contains_key("x-tolgee-proxy-secret"));
+    assert_eq!(got.body.as_ref(), body.as_slice());
 }
 
 #[tokio::test]

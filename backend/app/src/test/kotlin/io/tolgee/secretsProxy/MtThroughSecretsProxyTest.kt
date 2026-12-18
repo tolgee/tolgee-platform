@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.client.HttpClientErrorException
+import java.net.URLDecoder
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -82,6 +83,31 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `google translates long ascii text through proxy`() {
+    assertGoogleLongText("a".repeat(3000))
+  }
+
+  @Test
+  fun `google translates long non-ascii text through proxy`() {
+    assertGoogleLongText("Привет мир ".repeat(80))
+  }
+
+  private fun assertGoogleLongText(text: String) {
+    assertThat(translate(google, text)).isEqualTo("Translated with Google")
+    val request = fake.requests.single()
+    assertThat(request.method).isEqualTo("POST")
+    assertThat(request.path).isEqualTo("/google-translate/language/translate/v2")
+    assertThat(request.query).isNull()
+    assertThat(request.headers["x-http-method-override"]).isEqualTo("GET")
+    val form =
+      request.body.split("&").associate {
+        it.substringBefore("=") to URLDecoder.decode(it.substringAfter("="), Charsets.UTF_8)
+      }
+    assertThat(form["q"]).isEqualTo(text)
+    assertThat(form).doesNotContainKey("key")
+  }
+
+  @Test
   fun `google never sends a default api key to the proxy`() {
     System.setProperty("GOOGLE_API_KEY", "real-key-from-host")
     try {
@@ -135,18 +161,20 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
       .hasMessageContaining("Too many requests")
   }
 
-  private fun translate(provider: io.tolgee.component.machineTranslation.MtValueProvider) =
-    provider
-      .translate(
-        ProviderTranslateParams(
-          text = "Hello",
-          textRaw = "Hello",
-          keyName = "k",
-          sourceLanguageTag = "en",
-          targetLanguageTag = "de",
-          isBatch = false,
-        ),
-      ).translated
+  private fun translate(
+    provider: io.tolgee.component.machineTranslation.MtValueProvider,
+    text: String = "Hello",
+  ) = provider
+    .translate(
+      ProviderTranslateParams(
+        text = text,
+        textRaw = text,
+        keyName = "k",
+        sourceLanguageTag = "en",
+        targetLanguageTag = "de",
+        isBatch = false,
+      ),
+    ).translated
 
   companion object {
     private const val SECRET = "01234567890123456789012345678901"
