@@ -1505,7 +1505,6 @@ dependencies = [
  "axum",
  "futures-util",
  "hmac",
- "http 1.6.0",
  "metrics",
  "metrics-exporter-prometheus",
  "reqwest",

@@ -35,6 +35,8 @@ class SecretsProxyMatcher(
     return rest.substringBefore('/').ifEmpty { null }
   }
 
+  fun isValidUrl(url: String) = parse(url) != null
+
   private fun parse(url: String): URI? =
     try {
       URI(url).takeIf { it.scheme != null && it.host != null }
@@ -50,14 +52,11 @@ class SecretsProxyMatcher(
 
   private fun path(uri: URI) = uri.rawPath.trimEnd('/')
 
-  private fun port(uri: URI) =
-    if (uri.port != -1) {
-      uri.port
-    } else if (uri.scheme.equals("https", ignoreCase = true)) {
-      443
-    } else {
-      80
-    }
+  private fun port(uri: URI): Int {
+    if (uri.port != -1) return uri.port
+    if (uri.scheme.equals("https", ignoreCase = true)) return 443
+    return 80
+  }
 
   companion object {
     const val HEADER = "X-Tolgee-Proxy-Secret"

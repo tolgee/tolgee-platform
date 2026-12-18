@@ -82,11 +82,24 @@ fn rejects_unknown_fields() {
 }
 
 #[test]
-fn toml_type_error_does_not_echo_value() {
-    let msg = err(&format!(
-        "caller_secrets = [\"{SECRET}\"]\ndeepl = \"leaked-key-value\"\n"
-    ));
-    assert!(!msg.contains("leaked-key-value"), "{msg}");
+fn toml_type_errors_do_not_echo_value() {
+    for (toml, leaked) in [
+        (
+            format!("caller_secrets = [\"{SECRET}\"]\ndeepl = \"leaked-key-value\"\n"),
+            "leaked-key-value",
+        ),
+        (
+            "caller_secrets = [12345678901234567890123456789012]\n".to_string(),
+            "12345678901234567890123456789012",
+        ),
+        (
+            format!("caller_secrets = [\"{SECRET}\"]\n[openai.keys]\nopenai-1 = 987654321\n"),
+            "987654321",
+        ),
+    ] {
+        let msg = err(&toml);
+        assert!(!msg.contains(leaked), "{msg}");
+    }
 }
 
 #[test]
@@ -126,23 +139,6 @@ region = "eu-central-1"
 }
 
 #[test]
-fn toml_number_type_error_does_not_echo_value() {
-    let msg = err("caller_secrets = [12345678901234567890123456789012]\n");
-    assert!(!msg.contains("12345678901234567890123456789012"), "{msg}");
-    let msg = err(&format!(
-        "caller_secrets = [\"{SECRET}\"]\n[openai.keys]\nopenai-1 = 987654321\n"
-    ));
-    assert!(!msg.contains("987654321"), "{msg}");
-}
-
-#[test]
-fn rejects_empty_api_key() {
-    err(&format!(
-        "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \"\"\n"
-    ));
-}
-
-#[test]
 fn rejects_whitespace_caller_secret() {
     let msg = err(&format!(r#"caller_secrets = ["{}"]"#, " ".repeat(40)));
     assert!(msg.contains("caller_secrets"), "{msg}");
@@ -150,11 +146,15 @@ fn rejects_whitespace_caller_secret() {
 }
 
 #[test]
-fn rejects_whitespace_api_key() {
-    let msg = err(&format!(
-        "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \" \\t \"\n"
-    ));
-    assert!(msg.contains("line 3"), "{msg}");
+fn rejects_blank_api_key() {
+    for (key, line) in [("\"\"", None), ("\" \\t \"", Some("line 3"))] {
+        let msg = err(&format!(
+            "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = {key}\n"
+        ));
+        if let Some(line) = line {
+            assert!(msg.contains(line), "{msg}");
+        }
+    }
 }
 
 #[test]

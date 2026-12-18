@@ -69,7 +69,7 @@ fn signature_matches_reference() {
     let config = Config::from_toml(&full_config("127.0.0.1:1".parse().unwrap())).unwrap();
     let creds = config.aws_translate.as_ref().unwrap();
     let body = br#"{"Text":"hi","SourceLanguageCode":"en","TargetLanguageCode":"cs"}"#.to_vec();
-    let mut req = http::Request::post("https://translate.eu-central-1.amazonaws.com/")
+    let mut req = axum::http::Request::post("https://translate.eu-central-1.amazonaws.com/")
         .header("host", "translate.eu-central-1.amazonaws.com")
         .header("content-type", "application/x-amz-json-1.1")
         .header("x-amz-target", AWS_TARGET)

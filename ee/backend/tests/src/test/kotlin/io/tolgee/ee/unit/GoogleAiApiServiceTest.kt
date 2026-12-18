@@ -1,5 +1,7 @@
 package io.tolgee.ee.unit
 
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.dtos.LlmParams
 import io.tolgee.ee.component.llm.GoogleAiApiService
@@ -16,7 +18,7 @@ class GoogleAiApiServiceTest {
 
   @BeforeEach
   fun setUp() {
-    service = GoogleAiApiService()
+    service = GoogleAiApiService(SecretsProxyMatcher(TolgeeProperties()))
   }
 
   @Test

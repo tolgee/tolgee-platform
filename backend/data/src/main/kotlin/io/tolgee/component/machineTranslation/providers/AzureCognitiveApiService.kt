@@ -27,13 +27,11 @@ class AzureCognitiveApiService(
 ) {
   private val azureCognitiveTranslationProperties get() = tolgeeProperties.machineTranslation.azurecognitive
   private val useSecretsProxy get() = azureCognitiveTranslationProperties.useSecretsProxy
-  private val endpoint
-    get() =
-      if (useSecretsProxy) {
-        secretsProxyMatcher.routeUrl("azure-translate")
-      } else {
-        "https://api.cognitive.microsofttranslator.com"
-      }
+  private val endpoint: String
+    get() {
+      if (useSecretsProxy) return secretsProxyMatcher.routeUrl("azure-translate")
+      return "https://api.cognitive.microsofttranslator.com"
+    }
 
   fun translate(
     text: String,

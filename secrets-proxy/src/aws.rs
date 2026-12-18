@@ -9,7 +9,7 @@ use crate::config::AwsTranslate;
 const SIGNED_HEADERS: [&str; 3] = ["host", "content-type", "x-amz-target"];
 
 pub fn sign(
-    req: &mut http::Request<Vec<u8>>,
+    req: &mut axum::http::Request<Vec<u8>>,
     creds: &AwsTranslate,
     now: SystemTime,
 ) -> anyhow::Result<()> {
@@ -34,7 +34,7 @@ pub fn sign(
         .iter()
         .filter(|(name, _)| SIGNED_HEADERS.contains(&name.as_str()))
         .map(|(name, value)| Ok((name.as_str(), value.to_str()?)))
-        .collect::<Result<Vec<_>, http::header::ToStrError>>()?;
+        .collect::<Result<Vec<_>, axum::http::header::ToStrError>>()?;
     let signable = SignableRequest::new(
         req.method().as_str(),
         req.uri().to_string(),

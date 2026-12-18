@@ -21,7 +21,7 @@ import org.springframework.web.client.exchange
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
 class GoogleAiApiService(
-  private val secretsProxyMatcher: SecretsProxyMatcher? = null,
+  private val secretsProxyMatcher: SecretsProxyMatcher,
 ) : AbstractLlmApiService(),
   Logging {
   override fun translate(
@@ -47,7 +47,7 @@ class GoogleAiApiService(
     val response: ResponseEntity<ResponseBody> =
       restTemplate.exchange<ResponseBody>(
         "${config.apiUrl}/v1beta/models/${config.model}:generateContent" +
-          if (viaProxy) "" else "?key=${config.apiKey}",
+          "?key=${config.apiKey}".takeUnless { viaProxy }.orEmpty(),
         HttpMethod.POST,
         request,
       )
@@ -109,19 +109,19 @@ class GoogleAiApiService(
 
   private fun isViaProxy(config: LlmProviderInterface) =
     (config as? LlmProviderDto)?.serverConfigured == true &&
-      secretsProxyMatcher?.matches(config.apiUrl ?: "") == true
+      secretsProxyMatcher.matches(config.apiUrl ?: "")
 
-  fun getHeaders(
+  private fun getHeaders(
     config: LlmProviderInterface,
-    viaProxy: Boolean = false,
+    viaProxy: Boolean,
   ): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
     if (viaProxy) {
       headers.set("x-goog-api-key", config.apiKey)
-    } else {
-      headers.set("api-key", config.apiKey)
+      return headers
     }
+    headers.set("api-key", config.apiKey)
     return headers
   }
 

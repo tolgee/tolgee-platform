@@ -63,10 +63,10 @@ class LlmProviderService(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
   private val adminMtServiceFilter: AdminMtServiceFilter,
   private val resilientCacheAccessor: ResilientCacheAccessor,
+  private val secretsProxyMatcher: SecretsProxyMatcher,
 ) {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
-  private val secretsProxyMatcher by lazy { SecretsProxyMatcher(tolgeeProperties) }
   private var lastUsedMap: MutableMap<String, Long> = mutableMapOf()
 
   fun callProvider(

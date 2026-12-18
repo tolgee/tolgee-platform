@@ -106,21 +106,11 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
     val dead = FakeSecretsProxy()
     val deadUrl = dead.url()
     dead.close()
-    val properties = TolgeeProperties()
-    properties.secretsProxy.url = deadUrl
-    properties.secretsProxy.secret = SECRET
-    properties.secretsProxy.precheck.add(
-      PrecheckEntry().apply { route = "deepl" },
-    )
     val check =
-      SecretsProxyShadowCheck(
-        SecretsProxyMatcher(properties),
-        properties,
-        LlmPropertiesService(properties, null),
-        mock<SchedulingManager>(),
-        restTemplateFor(properties),
-        metrics,
-      )
+      checkFor {
+        it.secretsProxy.url = deadUrl
+        it.secretsProxy.precheck.add(PrecheckEntry().apply { route = "deepl" })
+      }
     val before = counter("error")
     check.runCheck()
     assertThat(counter("error")).isEqualTo(before + 1)
@@ -184,16 +174,8 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
 
   @Test
   fun `not scheduled when proxy url empty`() {
-    val properties = TolgeeProperties()
     val scheduling = mock<SchedulingManager>()
-    SecretsProxyShadowCheck(
-      SecretsProxyMatcher(properties),
-      properties,
-      LlmPropertiesService(properties, null),
-      scheduling,
-      mock<RestTemplate>(),
-      metrics,
-    ).schedule()
+    checkFor(scheduling) { it.secretsProxy.url = null }.schedule()
     verify(scheduling, never()).scheduleWithFixedDelay(any(), any())
   }
 
@@ -209,7 +191,10 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
       deployment = "dep-1",
     )
 
-  private fun checkFor(configure: (TolgeeProperties) -> Unit): SecretsProxyShadowCheck {
+  private fun checkFor(
+    scheduling: SchedulingManager = mock<SchedulingManager>(),
+    configure: (TolgeeProperties) -> Unit,
+  ): SecretsProxyShadowCheck {
     val properties = TolgeeProperties()
     properties.secretsProxy.url = fake.url()
     properties.secretsProxy.secret = SECRET
@@ -218,7 +203,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
       SecretsProxyMatcher(properties),
       properties,
       LlmPropertiesService(properties, null),
-      mock<SchedulingManager>(),
+      scheduling,
       restTemplateFor(properties),
       metrics,
     )

@@ -154,7 +154,7 @@ pub fn sign_aws(
         None => url.host_str().unwrap_or_default().to_string(),
     };
     headers.insert("host", HeaderValue::try_from(host)?);
-    let mut req = http::Request::post(url.as_str()).body(body)?;
+    let mut req = axum::http::Request::post(url.as_str()).body(body)?;
     *req.headers_mut() = headers;
     aws::sign(&mut req, aws, SystemTime::now())?;
     Ok(std::mem::take(req.headers_mut()))
