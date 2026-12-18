@@ -522,6 +522,21 @@ interface KeyRepository : JpaRepository<Key, Long> {
     branch: String?,
   ): List<UserAccount>
 
+  @Query(
+    """
+    select k.name from Key k
+    left join k.branch br
+    where k.project.id = :projectId
+      and k.deletedAt is not null
+      and ((br.name = :branch and br.deletedAt is null)
+           or (:branch is null and (br is null or br.isDefault)))
+    """,
+  )
+  fun findTrashedNames(
+    projectId: Long,
+    branch: String?,
+  ): List<String>
+
   // --- Trash queries ---
 
   @Query(

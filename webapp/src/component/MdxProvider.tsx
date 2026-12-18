@@ -1,12 +1,12 @@
 import React, { FC } from 'react';
 import { Link, Typography, useTheme } from '@mui/material';
 import { styled } from '@mui/material';
+import { MONOSPACE } from 'tg.constants/monospace';
 
 const StyledCode = styled('pre')`
   border-radius: ${({ theme }) => theme.shape.borderRadius}px;
   padding: 20px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas,
-    Liberation Mono, monospace;
+  font-family: ${MONOSPACE};
   overflow: auto;
   background-color: ${({ theme }) =>
     theme.palette.mode === 'light'
@@ -22,8 +22,7 @@ const StyledInlineCode = styled('span')`
       : theme.palette.emphasis[200]};
   color: ${({ theme }) => theme.palette.emphasis[900]};
   padding: 4px 4px;
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas,
-    Liberation Mono, monospace;
+  font-family: ${MONOSPACE};
 `;
 
 const StyledParagraph = styled(Typography)`

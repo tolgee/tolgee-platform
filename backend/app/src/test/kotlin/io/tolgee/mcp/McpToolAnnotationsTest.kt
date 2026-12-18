@@ -47,10 +47,17 @@ class McpToolAnnotationsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `only machine translation reaches services outside Tolgee`() {
+  fun `only machine translation and the Git tools reach services outside Tolgee`() {
     val openWorldTools = listAllTools().filter { it.annotations().openWorldHint() }.map { it.name() }
 
-    assertThat(openWorldTools).isEqualTo(listOf("machine_translate"))
+    assertThat(openWorldTools).containsExactlyInAnyOrder(
+      "machine_translate",
+      "preview_git_push",
+      "push_git_branch",
+      "check_git_branches",
+      "update_git_branch",
+      "connect_git_repository",
+    )
   }
 
   @Test

@@ -599,6 +599,34 @@ export function useErrorTranslation() {
         return t('passkeys_not_available');
       case 'admin_access_not_allowed_from_ip':
         return t('admin_access_not_allowed_from_ip');
+      case 'git_provider_not_configured':
+        return t('git_provider_not_configured');
+      case 'git_connect_state_invalid':
+        return t('git_connect_state_invalid');
+      case 'git_repository_not_allowed':
+        return t('git_repository_not_allowed');
+      case 'git_file_path_invalid':
+        return t('git_file_path_invalid');
+      case 'git_branch_already_connected':
+        return t('git_branch_already_connected');
+      case 'git_access_token_rejected':
+        return t('git_access_token_rejected');
+      case 'git_branch_protected':
+        return t('git_branch_protected');
+      case 'git_files_already_connected':
+        return t('git_files_already_connected');
+      case 'git_format_not_supported':
+        return t('git_format_not_supported');
+      case 'git_repository_file_invalid':
+        return t('git_repository_file_invalid');
+      case 'git_repository_file_conflict':
+        return t('git_repository_file_conflict');
+      case 'git_provider_access_lost':
+        return t('git_provider_access_lost');
+      case 'git_branch_not_found':
+        return t('git_branch_not_found');
+      case 'git_provider_request_failed':
+        return t('git_provider_request_failed');
       default:
         return code;
     }

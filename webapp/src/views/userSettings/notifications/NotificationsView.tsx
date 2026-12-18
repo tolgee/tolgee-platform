@@ -39,6 +39,7 @@ export const NotificationsView: React.FC<
   }
 
   const tasksEnabled = isEnabled('TASKS');
+  const gitEnabled = isEnabled('GIT_INTEGRATION');
 
   return (
     <BaseUserSettingsView
@@ -78,6 +79,15 @@ export const NotificationsView: React.FC<
             subdescription={t('settings_notifications_tasks_subdescription')}
             group="TASKS"
             channels={settings.tasks}
+            afterChange={() => settingsLoadable.refetch()}
+          />
+        )}
+        {gitEnabled && (
+          <SettingsRow
+            description={t('settings_notifications_git_description')}
+            subdescription={t('settings_notifications_git_subdescription')}
+            group="GIT_INTEGRATION"
+            channels={settings.gitIntegration}
             afterChange={() => settingsLoadable.refetch()}
           />
         )}

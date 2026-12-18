@@ -1,6 +1,8 @@
 import { T } from '@tolgee/react';
 import { ActivityOptions, ActivityTypeEnum } from './types';
 import { BranchNameChipNode } from 'tg.component/branching/BranchNameChip';
+import { MonospaceChip } from 'tg.component/common/chips/MonospaceChip';
+import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
 
 export const actionsConfiguration: Partial<
   Record<ActivityTypeEnum, ActivityOptions>
@@ -450,6 +452,57 @@ export const actionsConfiguration: Partial<
     },
     entities: {
       WebhookConfig: [],
+    },
+  },
+  GIT_PULL_REQUEST_MERGED: {
+    label(params) {
+      return (
+        <T
+          keyName="activity_git_pull_request_merged"
+          params={{
+            ...params,
+            pullRequest: `${params?.provider === 'GITLAB' ? '!' : '#'}${
+              params?.number
+            }`,
+            link: <PullRequestTextLink href={String(params?.url)} />,
+          }}
+        />
+      );
+    },
+    description(data) {
+      const target = data.params as { repository: string; branch: string };
+      return (
+        <div>
+          <MonospaceChip>{`${target.repository}:${target.branch}`}</MonospaceChip>
+        </div>
+      );
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
+  GIT_REPOSITORY_CONNECT: {
+    label(params) {
+      return <T keyName="activity_git_repository_connect" params={params} />;
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
+  GIT_REPOSITORY_EDIT: {
+    label(params) {
+      return <T keyName="activity_git_repository_edit" params={params} />;
+    },
+    entities: {
+      GitRepositoryConnection: [],
+    },
+  },
+  GIT_REPOSITORY_DISCONNECT: {
+    label(params) {
+      return <T keyName="activity_git_repository_disconnect" params={params} />;
+    },
+    entities: {
+      GitRepositoryConnection: [],
     },
   },
   COMPLEX_TAG_OPERATION: {
