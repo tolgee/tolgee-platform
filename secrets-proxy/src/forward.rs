@@ -1,6 +1,4 @@
-use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
-use std::time::SystemTime;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -9,14 +7,14 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 
-use crate::app::{AppState, error_response};
+use crate::app::{AppState, error_body, error_response};
 use crate::aws;
-use crate::config::{ApiKey, AwsTranslate, Config, NamedKeys, Upstreams, valid_key_name};
+use crate::config::{Config, valid_key_name};
 use crate::metrics::CallLog;
 use crate::routes::{self, Reject, RouteId};
+use crate::upstream::{NoKey, find, read_capped, upstream};
 
 pub const BODY_LIMIT: usize = 50 * 1024 * 1024;
-const ERROR_BODY_LIMIT: usize = 1024 * 1024;
 const AWS_TARGET: &str = "AWSShineFrontendService_20170701.TranslateText";
 const FORWARDED_HEADERS: [&str; 3] = ["content-type", "accept", "content-length"];
 const RESPONSE_HEADERS: [&str; 5] = [
@@ -54,18 +52,17 @@ async fn send(
     log: &mut CallLog,
 ) -> Result<reqwest::Response, Response> {
     let uri = request.uri();
-    let mut overrides = request.headers().get_all("x-http-method-override").iter();
-    let method_override = overrides.next().map(|v| {
-        if overrides.next().is_some() {
-            return "\0";
-        }
-        v.to_str().unwrap_or("\0")
-    });
-    let matched = routes::resolve(request.method(), method_override, uri.path(), uri.query())
-        .map_err(|r| match r {
-            Reject::NotFound => not_found(),
-            Reject::BadRequest => error(StatusCode::BAD_REQUEST, "bad request"),
-        })?;
+    let method_override = method_override(request.headers());
+    let matched = routes::resolve(
+        request.method(),
+        method_override.as_deref(),
+        uri.path(),
+        uri.query(),
+    )
+    .map_err(|r| match r {
+        Reject::NotFound => not_found(),
+        Reject::BadRequest => error(StatusCode::BAD_REQUEST, "bad request"),
+    })?;
     let route = matched.route;
     log.route = route.as_str();
     let name = key_name(route, request.headers());
@@ -76,35 +73,12 @@ async fn send(
     if let Some(name) = name {
         log.key_name = name.to_string();
     }
-    let unreachable = || error(StatusCode::BAD_GATEWAY, "upstream unreachable");
     let mut url = reqwest::Url::parse(&format!("{base}{}", matched.upstream_path))
-        .map_err(|_| unreachable())?;
+        .map_err(|_| upstream_unreachable())?;
     if !matched.query.is_empty() {
         url.query_pairs_mut().extend_pairs(&matched.query);
     }
-
-    let mut headers = HeaderMap::new();
-    for (name, value) in request.headers() {
-        if FORWARDED_HEADERS.contains(&name.as_str())
-            || route_headers(route).contains(&name.as_str())
-        {
-            headers.append(name.clone(), value.clone());
-        }
-    }
-    if route == RouteId::AwsTranslate
-        && !headers
-            .get_all("x-amz-target")
-            .iter()
-            .map(HeaderValue::as_bytes)
-            .eq([AWS_TARGET.as_bytes()])
-    {
-        return Err(error(StatusCode::BAD_REQUEST, "bad request"));
-    }
-    for (name, value) in key_headers {
-        let mut value = HeaderValue::try_from(value).map_err(|_| unreachable())?;
-        value.set_sensitive(true);
-        headers.insert(name, value);
-    }
+    let mut headers = outgoing_headers(route, request.headers(), key_headers)?;
 
     let is_get = request.method() == axum::http::Method::GET;
     if is_get {
@@ -118,7 +92,8 @@ async fn send(
                 .map_err(|_| error(StatusCode::PAYLOAD_TOO_LARGE, "request body too large"))?;
             log.request_bytes
                 .store(bytes.len() as u64, Ordering::Relaxed);
-            let signed = sign_aws(&url, headers, aws, bytes.to_vec()).map_err(|_| unreachable())?;
+            let signed = aws::sign_headers(&url, headers, aws, bytes.to_vec())
+                .map_err(|_| upstream_unreachable())?;
             state.client.post(url).headers(signed).body(bytes)
         }
         _ if is_get => state.client.get(url).headers(headers),
@@ -141,26 +116,52 @@ async fn send(
         if e.is_timeout() {
             error(StatusCode::GATEWAY_TIMEOUT, "upstream timeout")
         } else {
-            unreachable()
+            upstream_unreachable()
         }
     })
 }
 
-pub fn sign_aws(
-    url: &reqwest::Url,
-    mut headers: HeaderMap,
-    aws: &AwsTranslate,
-    body: Vec<u8>,
-) -> anyhow::Result<HeaderMap> {
-    let host = match url.port() {
-        Some(port) => format!("{}:{port}", url.host_str().unwrap_or_default()),
-        None => url.host_str().unwrap_or_default().to_string(),
-    };
-    headers.insert("host", HeaderValue::try_from(host)?);
-    let mut req = axum::http::Request::post(url.as_str()).body(body)?;
-    *req.headers_mut() = headers;
-    aws::sign(&mut req, aws, SystemTime::now())?;
-    Ok(std::mem::take(req.headers_mut()))
+fn upstream_unreachable() -> Response {
+    error(StatusCode::BAD_GATEWAY, "upstream unreachable")
+}
+
+fn method_override(headers: &HeaderMap) -> Option<String> {
+    let values: Vec<_> = headers
+        .get_all("x-http-method-override")
+        .iter()
+        .map(|v| String::from_utf8_lossy(v.as_bytes()))
+        .collect();
+    (!values.is_empty()).then(|| values.join(","))
+}
+
+fn outgoing_headers(
+    route: RouteId,
+    incoming: &HeaderMap,
+    key_headers: Vec<(&'static str, String)>,
+) -> Result<HeaderMap, Response> {
+    let mut headers = HeaderMap::new();
+    for (name, value) in incoming {
+        if FORWARDED_HEADERS.contains(&name.as_str())
+            || route_headers(route).contains(&name.as_str())
+        {
+            headers.append(name.clone(), value.clone());
+        }
+    }
+    if route == RouteId::AwsTranslate
+        && !headers
+            .get_all("x-amz-target")
+            .iter()
+            .map(HeaderValue::as_bytes)
+            .eq([AWS_TARGET.as_bytes()])
+    {
+        return Err(error(StatusCode::BAD_REQUEST, "bad request"));
+    }
+    for (name, value) in key_headers {
+        let mut value = HeaderValue::try_from(value).map_err(|_| upstream_unreachable())?;
+        value.set_sensitive(true);
+        headers.insert(name, value);
+    }
+    Ok(headers)
 }
 
 fn route_headers(route: RouteId) -> &'static [&'static str] {
@@ -170,114 +171,6 @@ fn route_headers(route: RouteId) -> &'static [&'static str] {
         RouteId::GoogleTranslate => &["x-http-method-override", "content-encoding"],
         _ => &[],
     }
-}
-
-pub type Upstream = (String, Vec<(&'static str, String)>);
-
-pub enum NoKey {
-    Route,
-    Name,
-}
-
-pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<Upstream, NoKey> {
-    let base = |pick: fn(&Upstreams) -> &Option<String>, default: &str| {
-        config
-            .upstreams
-            .as_ref()
-            .and_then(|u| pick(u).clone())
-            .unwrap_or_else(|| default.to_string())
-    };
-    Ok(match route {
-        RouteId::OpenAi => (
-            base(|u| &u.openai, "https://api.openai.com"),
-            vec![(
-                "authorization",
-                format!("Bearer {}", named(name, config.openai.as_ref())?),
-            )],
-        ),
-        RouteId::Anthropic => (
-            base(|u| &u.anthropic, "https://api.anthropic.com"),
-            vec![(
-                "x-api-key",
-                named(name, config.anthropic.as_ref())?.to_string(),
-            )],
-        ),
-        RouteId::GoogleAi => (
-            base(
-                |u| &u.google_ai,
-                "https://generativelanguage.googleapis.com",
-            ),
-            vec![(
-                "x-goog-api-key",
-                named(name, config.google_ai.as_ref())?.to_string(),
-            )],
-        ),
-        RouteId::AzureOpenAi => {
-            let section = config.azure_openai.as_ref().ok_or(NoKey::Route)?;
-            let entry = lookup(&section.keys, name)?;
-            (
-                entry.endpoint.trim_end_matches('/').to_string(),
-                vec![("api-key", entry.key.expose().to_string())],
-            )
-        }
-        RouteId::Deepl => {
-            let key = config.deepl.as_ref().ok_or(NoKey::Route)?.key.expose();
-            let base = if key.ends_with(":fx") {
-                base(|u| &u.deepl_free, "https://api-free.deepl.com")
-            } else {
-                base(|u| &u.deepl_pro, "https://api.deepl.com")
-            };
-            (
-                base,
-                vec![("authorization", format!("DeepL-Auth-Key {key}"))],
-            )
-        }
-        RouteId::GoogleTranslate => {
-            let key = config.google_translate.as_ref().ok_or(NoKey::Route)?;
-            (
-                base(
-                    |u| &u.google_translate,
-                    "https://translation.googleapis.com",
-                ),
-                vec![("x-goog-api-key", key.key.expose().to_string())],
-            )
-        }
-        RouteId::AzureTranslate => {
-            let section = config.azure_translate.as_ref().ok_or(NoKey::Route)?;
-            let mut key_headers = vec![(
-                "ocp-apim-subscription-key",
-                section.key.expose().to_string(),
-            )];
-            if let Some(region) = &section.region {
-                key_headers.push(("ocp-apim-subscription-region", region.clone()));
-            }
-            (
-                base(
-                    |u| &u.azure_translate,
-                    "https://api.cognitive.microsofttranslator.com",
-                ),
-                key_headers,
-            )
-        }
-        RouteId::AwsTranslate => {
-            let section = config.aws_translate.as_ref().ok_or(NoKey::Route)?;
-            (
-                base(
-                    |u| &u.aws_translate,
-                    &format!("https://translate.{}.amazonaws.com", section.region),
-                ),
-                vec![],
-            )
-        }
-    })
-}
-
-fn named<'a>(name: Option<&str>, section: Option<&'a NamedKeys>) -> Result<&'a str, NoKey> {
-    lookup(&section.ok_or(NoKey::Route)?.keys, name).map(ApiKey::expose)
-}
-
-fn lookup<'a, T>(keys: &'a BTreeMap<String, T>, name: Option<&str>) -> Result<&'a T, NoKey> {
-    name.and_then(|n| keys.get(n)).ok_or(NoKey::Name)
 }
 
 fn key_name(route: RouteId, headers: &HeaderMap) -> Option<&str> {
@@ -329,6 +222,8 @@ async fn respond(config: &Config, mut upstream: reqwest::Response, mut log: Call
         .increment(1);
     }
     if status.is_success() {
+        // rustc does not see that CallLog's Drop reads response_bytes
+        #[allow(unused_assignments)]
         let stream = upstream.bytes_stream().map(move |chunk| {
             if let Ok(bytes) = &chunk {
                 log.response_bytes += bytes.len() as u64;
@@ -356,9 +251,7 @@ async fn respond(config: &Config, mut upstream: reqwest::Response, mut log: Call
     let body = body.unwrap_or_else(|message| {
         headers.remove(CONTENT_ENCODING);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-        serde_json::json!({ "error": format!("secrets-proxy: {message}") })
-            .to_string()
-            .into_bytes()
+        error_body(message).to_string().into_bytes()
     });
     log.response_bytes = body.len() as u64;
     (status, headers, body).into_response()
@@ -367,21 +260,6 @@ async fn respond(config: &Config, mut upstream: reqwest::Response, mut log: Call
 fn allowed_response_header(name: &HeaderName) -> bool {
     let name = name.as_str();
     RESPONSE_HEADERS.contains(&name) || RESPONSE_HEADER_PREFIXES.iter().any(|p| name.starts_with(p))
-}
-
-pub async fn read_capped(upstream: &mut reqwest::Response) -> reqwest::Result<Option<Vec<u8>>> {
-    let mut body = Vec::new();
-    while let Some(chunk) = upstream.chunk().await? {
-        body.extend_from_slice(&chunk);
-        if body.len() > ERROR_BODY_LIMIT {
-            return Ok(None);
-        }
-    }
-    Ok(Some(body))
-}
-
-fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|w| w == needle)
 }
 
 pub fn redact(body: &[u8], keys: &[&str]) -> Vec<u8> {

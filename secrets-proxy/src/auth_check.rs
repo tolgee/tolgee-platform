@@ -9,9 +9,10 @@ use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 
 use crate::app::{AppState, error_response};
+use crate::aws;
 use crate::config::Config;
-use crate::forward::{self, NoKey};
 use crate::routes::{self, RouteId};
+use crate::upstream::{self, NoKey, find, read_capped};
 
 const CACHE_LIMIT: usize = 1000;
 const MAX_CHECKS: usize = 200;
@@ -30,7 +31,7 @@ pub enum CheckResult {
 }
 
 pub type Cache = HashMap<CacheKey, (Instant, CheckResult)>;
-type CacheKey = (RouteId, String, String);
+type CacheKey = (RouteId, Option<String>, Option<String>);
 
 #[derive(Deserialize)]
 pub struct AuthCheckRequest {
@@ -81,7 +82,7 @@ pub async fn handle(
         .collect();
     let probed: HashMap<&CacheKey, CheckResult> = join_all(probes.into_iter().map(|key| {
         let state = &state;
-        async move { (key, probe_and_cache(state, key).await) }
+        async move { (key, cached_probe(state, key).await) }
     }))
     .await
     .into_iter()
@@ -107,25 +108,18 @@ fn plan(state: &AppState, check: &Check) -> Plan {
     };
     let llm = route.is_llm();
     let name = if llm { check.key_name.as_deref() } else { None };
-    match forward::upstream(&state.config, route, name) {
+    match upstream::upstream(&state.config, route, name) {
         Err(NoKey::Route) => return Plan::Done(CheckResult::UnknownRoute),
         Err(NoKey::Name) => return Plan::Done(CheckResult::UnknownKey),
         Ok(_) => {}
     }
-    let model = if llm {
-        match check.model.as_deref() {
-            Some(_) if route == RouteId::AzureOpenAi => "",
-            Some(m) if valid_model(&state.config, m) => m,
-            _ => return Plan::Done(CheckResult::Error),
-        }
-    } else {
-        ""
+    let model = match check.model.as_deref() {
+        _ if !llm => None,
+        Some(_) if route == RouteId::AzureOpenAi => None,
+        Some(m) if valid_model(&state.config, m) => Some(m),
+        _ => return Plan::Done(CheckResult::Error),
     };
-    Plan::Probe((
-        route,
-        name.unwrap_or_default().to_string(),
-        model.to_string(),
-    ))
+    Plan::Probe((route, name.map(str::to_string), model.map(str::to_string)))
 }
 
 fn valid_model(config: &Config, model: &str) -> bool {
@@ -134,7 +128,7 @@ fn valid_model(config: &Config, model: &str) -> bool {
         && !config.secret_values().iter().any(|s| model.contains(s))
 }
 
-async fn probe_and_cache(state: &AppState, key: &CacheKey) -> CheckResult {
+async fn cached_probe(state: &AppState, key: &CacheKey) -> CheckResult {
     let cached = state.auth_check_cache.lock().unwrap().get(key).copied();
     if let Some((at, result)) = cached
         && at.elapsed() < state.auth_check_ttl
@@ -145,9 +139,9 @@ async fn probe_and_cache(state: &AppState, key: &CacheKey) -> CheckResult {
     let result = tokio::time::timeout(PROBE_TIMEOUT, probe(state, key))
         .await
         .unwrap_or(CheckResult::Error);
-    tracing::info!(route = route.as_str(), key_name = %name, model = %model, result = ?result, "auth check probe");
+    tracing::info!(route = route.as_str(), key_name = ?name, model = ?model, result = ?result, "auth check probe");
     if result != CheckResult::Ok {
-        tracing::warn!(route = route.as_str(), key_name = %name, model = %model, result = ?result, "auth check failed");
+        tracing::warn!(route = route.as_str(), key_name = ?name, model = ?model, result = ?result, "auth check failed");
     }
     if matches!(result, CheckResult::Error | CheckResult::RateLimited) {
         return result;
@@ -161,8 +155,7 @@ async fn probe_and_cache(state: &AppState, key: &CacheKey) -> CheckResult {
 }
 
 async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult {
-    let name = (!name.is_empty()).then_some(name.as_str());
-    let Ok((base, key_headers)) = forward::upstream(&state.config, *route, name) else {
+    let Ok((base, key_headers)) = upstream::upstream(&state.config, *route, name.as_deref()) else {
         return CheckResult::Error;
     };
     let mut headers = HeaderMap::new();
@@ -174,8 +167,18 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
         headers.insert(header, value);
     }
     let (post, path, body, content_type): (bool, String, &str, &str) = match route {
-        RouteId::OpenAi | RouteId::Anthropic => (false, format!("/v1/models/{model}"), "", ""),
-        RouteId::GoogleAi => (false, format!("/v1beta/models/{model}"), "", ""),
+        RouteId::OpenAi | RouteId::Anthropic => (
+            false,
+            format!("/v1/models/{}", model.as_deref().unwrap_or_default()),
+            "",
+            "",
+        ),
+        RouteId::GoogleAi => (
+            false,
+            format!("/v1beta/models/{}", model.as_deref().unwrap_or_default()),
+            "",
+            "",
+        ),
         // shortcut: checks the key only, not that the deployment exists; probe the deployment if misconfigured deployments become a real failure mode
         RouteId::AzureOpenAi => (
             false,
@@ -208,7 +211,7 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
                 "x-amz-target",
                 HeaderValue::from_static("AWSShineFrontendService_20170701.ListLanguages"),
             );
-            match forward::sign_aws(&url, headers, aws, body.into()) {
+            match aws::sign_headers(&url, headers, aws, body.into()) {
                 Ok(signed) => state.client.post(url).headers(signed),
                 Err(_) => return CheckResult::Error,
             }
@@ -224,10 +227,8 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
         401 | 403 => CheckResult::Rejected,
         404 if route.is_llm() => CheckResult::ModelMissing,
         429 => CheckResult::RateLimited,
-        400 if *route == RouteId::GoogleAi => match forward::read_capped(&mut response).await {
-            Ok(Some(body)) if body.windows(15).any(|w| w == b"API_KEY_INVALID") => {
-                CheckResult::Rejected
-            }
+        400 if *route == RouteId::GoogleAi => match read_capped(&mut response).await {
+            Ok(Some(body)) if find(&body, b"API_KEY_INVALID").is_some() => CheckResult::Rejected,
             _ => CheckResult::Error,
         },
         _ => CheckResult::Error,

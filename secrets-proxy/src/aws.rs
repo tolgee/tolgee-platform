@@ -3,10 +3,23 @@ use std::time::SystemTime;
 use aws_credential_types::Credentials;
 use aws_sigv4::http_request::{SignableBody, SignableRequest, SigningSettings, sign as sigv4_sign};
 use aws_sigv4::sign::v4::SigningParams;
+use axum::http::HeaderMap;
 
 use crate::config::AwsTranslate;
 
 const SIGNED_HEADERS: [&str; 3] = ["host", "content-type", "x-amz-target"];
+
+pub fn sign_headers(
+    url: &reqwest::Url,
+    headers: HeaderMap,
+    aws: &AwsTranslate,
+    body: Vec<u8>,
+) -> anyhow::Result<HeaderMap> {
+    let mut req = axum::http::Request::post(url.as_str()).body(body)?;
+    *req.headers_mut() = headers;
+    sign(&mut req, aws, SystemTime::now())?;
+    Ok(std::mem::take(req.headers_mut()))
+}
 
 pub fn sign(
     req: &mut axum::http::Request<Vec<u8>>,

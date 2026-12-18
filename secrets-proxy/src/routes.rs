@@ -13,6 +13,17 @@ pub enum RouteId {
 }
 
 impl RouteId {
+    pub const ALL: [RouteId; 8] = [
+        RouteId::OpenAi,
+        RouteId::Anthropic,
+        RouteId::GoogleAi,
+        RouteId::AzureOpenAi,
+        RouteId::Deepl,
+        RouteId::GoogleTranslate,
+        RouteId::AzureTranslate,
+        RouteId::AwsTranslate,
+    ];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             RouteId::OpenAi => "openai",
@@ -35,18 +46,7 @@ impl RouteId {
 
     #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<RouteId> {
-        [
-            RouteId::OpenAi,
-            RouteId::Anthropic,
-            RouteId::GoogleAi,
-            RouteId::AzureOpenAi,
-            RouteId::Deepl,
-            RouteId::GoogleTranslate,
-            RouteId::AzureTranslate,
-            RouteId::AwsTranslate,
-        ]
-        .into_iter()
-        .find(|r| r.as_str() == s)
+        RouteId::ALL.into_iter().find(|r| r.as_str() == s)
     }
 
     fn allowed_query(&self) -> &'static [&'static str] {

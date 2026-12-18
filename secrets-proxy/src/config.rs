@@ -24,6 +24,7 @@ pub struct Config {
     pub google_translate: Option<SingleKey>,
     pub azure_translate: Option<AzureTranslate>,
     pub aws_translate: Option<AwsTranslate>,
+    // test-only: replaces the provider base urls verbatim, no https check, so never set it in production
     pub upstreams: Option<Upstreams>,
 }
 

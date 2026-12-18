@@ -77,10 +77,11 @@ pub fn install_metrics() -> PrometheusHandle {
 }
 
 pub fn error_response(status: StatusCode, message: &str) -> impl IntoResponse + use<> {
-    (
-        status,
-        Json(serde_json::json!({ "error": format!("secrets-proxy: {message}") })),
-    )
+    (status, Json(error_body(message)))
+}
+
+pub fn error_body(message: &str) -> serde_json::Value {
+    serde_json::json!({ "error": format!("secrets-proxy: {message}") })
 }
 
 async fn ok() -> &'static str {
