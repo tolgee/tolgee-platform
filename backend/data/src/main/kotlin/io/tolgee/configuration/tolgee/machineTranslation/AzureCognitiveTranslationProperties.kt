@@ -23,7 +23,7 @@ open class AzureCognitiveTranslationProperties(
   @DocProperty(
     description =
       "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
-        "Its key then lives on the proxy and must not be set here.",
+        "Its key then lives on the proxy and must not be set here. Setting it also enables the provider.",
   )
   var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties

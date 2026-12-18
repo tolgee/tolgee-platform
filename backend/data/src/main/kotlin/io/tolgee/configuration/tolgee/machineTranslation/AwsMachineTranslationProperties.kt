@@ -17,7 +17,7 @@ open class AwsMachineTranslationProperties(
   @DocProperty(
     description =
       "If you are authenticating using a different method than " +
-        "explicit access key and secret key, which implicitly enable AWS Translate, " +
+        "explicit access key and secret key or use-secrets-proxy, which implicitly enable AWS Translate, " +
         "you should enable AWS Translate using this option.",
   )
   var enabled: Boolean? = null,
@@ -38,7 +38,7 @@ open class AwsMachineTranslationProperties(
   @DocProperty(
     description =
       "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
-        "Its key then lives on the proxy and must not be set here.",
+        "Its key then lives on the proxy and must not be set here. Setting it also enables the provider.",
   )
   var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties
