@@ -444,6 +444,27 @@ class NotificationControllerTest : AuthorizedControllerTest() {
     }
   }
 
+  @Test
+  fun `work notification link opens the base language and the languages of its flags`() {
+    val testData = WorkNotificationsTestData()
+    val started = Date(1_800_000_000_000)
+    val newKeys = testData.addWorkNotification(testData.eva, NotificationType.NEW_KEYS, started)
+    val toCheck = testData.addWorkNotification(testData.eva, NotificationType.TRANSLATIONS_TO_CHECK, started)
+    save(testData.root)
+    val counted = Timestamp(started.time + 60_000)
+    addItem(testData, "TRANSLATIONS_TO_CHECK", testData.cartTotalDe.self, "EDIT", counted)
+    addNewKeyItem(testData, testData.cartPay.self.id, counted)
+    loginAsUser(testData.eva.self.username)
+    val translations = "/projects/${testData.project.id}/translations"
+
+    performAuthGet("/v2/notification/${toCheck.id}").andIsOk.andAssertThatJson {
+      node("link").isEqualTo("$translations?languages=en&languages=de&notification=${toCheck.id}")
+    }
+    performAuthGet("/v2/notification/${newKeys.id}").andIsOk.andAssertThatJson {
+      node("link").isEqualTo("$translations?languages=en&languages=de&languages=fr&notification=${newKeys.id}")
+    }
+  }
+
   private fun addItem(
     testData: WorkNotificationsTestData,
     type: String,

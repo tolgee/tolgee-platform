@@ -24,14 +24,15 @@ class WorkNotificationEnhancer(
         val languages = languageService.getProjectLanguages(projectId)
         val notificationIds = entries.map { it.key.id }
         val flagLanguageIds = recipient?.let { workNotificationKeys.getFlagLanguageIds(it, notificationIds) }.orEmpty()
-        val linkLanguageTags = WorkNotificationLink.languageTags(languages, recipient?.workLanguageIds.orEmpty())
         entries.forEach { (source, target) ->
           val flagged = flagLanguageIds[source.id].orEmpty()
           target.languages =
             languages
               .filter { it.id in flagged }
               .map { NotificationLanguageModel(it.id, it.tag, it.name, it.flagEmoji) }
-          target.link = WorkNotificationLink.of(projectId, source.id, linkLanguageTags)
+          val linkLanguageIds = flagged.ifEmpty { recipient?.workLanguageIds.orEmpty() }
+          target.link =
+            WorkNotificationLink.of(projectId, source.id, WorkNotificationLink.languageTags(languages, linkLanguageIds))
         }
       }
   }
