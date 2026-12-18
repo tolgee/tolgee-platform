@@ -78,9 +78,13 @@ export const GitBranchRow = ({
   const isHeld =
     status === 'approved' || status === 'paused' || status === 'changed-in-git';
   const needsRebuild =
-    branch.mergeBlocker === 'BEHIND' || branch.mergeBlocker === 'OTHER_CHANGES';
+    branch.mergeBlocker === 'BEHIND' ||
+    branch.mergeBlocker === 'CONFLICT' ||
+    branch.mergeBlocker === 'OTHER_CHANGES';
   const hasNothingToPush =
-    status === 'up-to-date' || (status === 'pull-request' && !needsRebuild);
+    status === 'up-to-date' ||
+    (status === 'pull-request' && !needsRebuild) ||
+    (status === 'approved' && !branch.hasPendingChanges && !needsRebuild);
   const showPush = !hasNothingToPush;
   const showPreview =
     status === 'changed-in-git' ||

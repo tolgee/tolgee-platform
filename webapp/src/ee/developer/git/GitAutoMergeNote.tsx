@@ -11,7 +11,11 @@ const StyledDot = styled('span')`
 `;
 
 const StyledAutoMerge = styled('span')`
-  &[data-cy-blocker='CHECKS_FAILED'] {
+  &[data-cy-blocker='CHECKS_FAILED'],
+  &[data-cy-blocker='CONFLICT'],
+  &[data-cy-blocker='BEHIND'],
+  &[data-cy-blocker='OTHER_CHANGES'],
+  &[data-cy-blocker='OTHER'] {
     color: ${({ theme }) => theme.palette.warning.main};
   }
 `;
