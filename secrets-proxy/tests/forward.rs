@@ -318,3 +318,23 @@ async fn path_trick_is_400_and_missing_section_is_404() {
     }
     assert!(rec.requests().is_empty());
 }
+
+#[tokio::test]
+async fn content_length_forwarded_and_accept_encoding_dropped() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let body = "z".repeat(12345);
+    for r in &ROUTES {
+        let res = request(&base, r)
+            .header("accept-encoding", "gzip")
+            .body(body.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{}", r.path);
+        let got = rec.last();
+        assert_eq!(got.headers["content-length"], "12345", "{}", r.path);
+        assert!(!got.headers.contains_key("transfer-encoding"), "{}", r.path);
+        assert!(!got.headers.contains_key("accept-encoding"), "{}", r.path);
+        assert_eq!(got.body.len(), 12345);
+    }
+}

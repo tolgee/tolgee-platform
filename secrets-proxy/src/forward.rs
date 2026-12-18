@@ -16,7 +16,7 @@ use crate::routes::{self, Reject, RouteId};
 pub const BODY_LIMIT: usize = 50 * 1024 * 1024;
 const ERROR_BODY_LIMIT: usize = 1024 * 1024;
 const AWS_TARGET: &str = "AWSShineFrontendService_20170701.TranslateText";
-const FORWARDED_HEADERS: [&str; 3] = ["content-type", "accept", "accept-encoding"];
+const FORWARDED_HEADERS: [&str; 3] = ["content-type", "accept", "content-length"];
 const RESPONSE_HEADERS: [&str; 5] = [
     "content-type",
     "content-encoding",
@@ -160,7 +160,7 @@ fn upstream(
                 "authorization",
                 format!(
                     "Bearer {}",
-                    named(config.openai.as_ref(), route, headers, log)?
+                    named(config, config.openai.as_ref(), route, headers, log)?
                 ),
             )],
         ),
@@ -168,7 +168,7 @@ fn upstream(
             base(|u| &u.anthropic, "https://api.anthropic.com"),
             vec![(
                 "x-api-key",
-                named(config.anthropic.as_ref(), route, headers, log)?.to_string(),
+                named(config, config.anthropic.as_ref(), route, headers, log)?.to_string(),
             )],
         ),
         RouteId::GoogleAi => (
@@ -178,12 +178,12 @@ fn upstream(
             ),
             vec![(
                 "x-goog-api-key",
-                named(config.google_ai.as_ref(), route, headers, log)?.to_string(),
+                named(config, config.google_ai.as_ref(), route, headers, log)?.to_string(),
             )],
         ),
         RouteId::AzureOpenAi => {
             let section = config.azure_openai.as_ref().ok_or_else(not_found)?;
-            let entry = lookup(&section.keys, route, headers, log)?;
+            let entry = lookup(config, &section.keys, route, headers, log)?;
             (
                 entry.endpoint.trim_end_matches('/').to_string(),
                 vec![("api-key", entry.key.expose().to_string())],
@@ -242,16 +242,18 @@ fn upstream(
 }
 
 fn named<'a>(
+    config: &Config,
     section: Option<&'a NamedKeys>,
     route: RouteId,
     headers: &HeaderMap,
     log: &mut CallLog,
 ) -> Result<&'a str, Response> {
     let section = section.ok_or_else(not_found)?;
-    lookup(&section.keys, route, headers, log).map(ApiKey::expose)
+    lookup(config, &section.keys, route, headers, log).map(ApiKey::expose)
 }
 
 fn lookup<'a, T>(
+    config: &Config,
     keys: &'a BTreeMap<String, T>,
     route: RouteId,
     headers: &HeaderMap,
@@ -274,7 +276,9 @@ fn lookup<'a, T>(
     metrics::counter!("secrets_proxy_unknown_key_name_total", "route" => route.as_str())
         .increment(1);
     // a caller may send a real key where the name belongs; only log what is shaped like a name
-    let shown = name.filter(|n| valid_key_name(n)).unwrap_or("<invalid>");
+    let shown = name
+        .filter(|n| valid_key_name(n) && !config.secret_values().iter().any(|s| n.contains(s)))
+        .unwrap_or("<invalid>");
     tracing::error!(route = route.as_str(), key_name = shown, "unknown key name");
     Err(error(StatusCode::UNAUTHORIZED, "unknown key name"))
 }

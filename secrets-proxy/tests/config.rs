@@ -156,3 +156,16 @@ fn rejects_whitespace_api_key() {
     ));
     assert!(msg.contains("line 3"), "{msg}");
 }
+
+#[test]
+fn rejects_key_that_is_not_a_header_value() {
+    for section in [
+        "[deepl]\nkey = \"bad\\u007Fkey-hidden\"\n",
+        "[openai.keys]\nopenai-1 = \"bad\\nkey-hidden\"\n",
+        "[azure_translate]\nkey = \"k\"\nregion = \"bad\\u0001region-hidden\"\n",
+    ] {
+        let msg = err(&format!("caller_secrets = [\"{SECRET}\"]\n{section}"));
+        assert!(msg.contains("header"), "{msg}");
+        assert!(!msg.contains("hidden"), "{msg}");
+    }
+}

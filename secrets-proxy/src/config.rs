@@ -180,6 +180,18 @@ impl Config {
         {
             bail!("every caller_secrets entry must be at least 32 bytes");
         }
+        let regions = self
+            .azure_translate
+            .iter()
+            .filter_map(|s| s.region.as_deref());
+        if self
+            .secret_values()
+            .into_iter()
+            .chain(regions)
+            .any(|v| reqwest::header::HeaderValue::try_from(v).is_err())
+        {
+            bail!("every key, caller secret and region must be a valid HTTP header value");
+        }
         let names = [&self.openai, &self.anthropic, &self.google_ai]
             .into_iter()
             .flatten()

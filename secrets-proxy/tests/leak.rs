@@ -27,15 +27,43 @@ fn assert_clean(what: &str, text: &str) {
     }
 }
 
-#[tokio::test]
-async fn no_key_in_response_log_or_metric() {
+fn capture_logs() -> (LogBuffer, tracing::subscriber::DefaultGuard) {
     let logs = LogBuffer::default();
     let writer = logs.clone();
     let subscriber = tracing_subscriber::fmt()
         .json()
         .with_writer(move || writer.clone())
         .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    (logs, tracing::subscriber::set_default(subscriber))
+}
+
+#[tokio::test]
+async fn key_sent_as_name_is_not_logged() {
+    let (logs, _guard) = capture_logs();
+    let lowercase_key = "deepl-name-shaped-key";
+    let (fake, rec) = common::fake_provider::spawn(Behaviour::Ok(serde_json::json!({}))).await;
+    let config = full_config(fake).replace(DEEPL_KEY, lowercase_key);
+    let base = format!("http://{}", spawn_proxy(&config).await);
+    for name in [DEEPL_KEY, lowercase_key] {
+        let res = reqwest::Client::new()
+            .post(format!("{base}/openai/v1/chat/completions"))
+            .header("x-tolgee-proxy-secret", SECRET_A)
+            .header("authorization", format!("Bearer {name}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 401);
+    }
+    assert!(rec.requests().is_empty());
+    let log_text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    assert!(log_text.contains("unknown key name"), "{log_text}");
+    assert_clean("logs", &log_text);
+    assert!(!log_text.contains(lowercase_key), "{log_text}");
+}
+
+#[tokio::test]
+async fn no_key_in_response_log_or_metric() {
+    let (logs, _guard) = capture_logs();
 
     let handle = install_metrics();
     let metrics_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
