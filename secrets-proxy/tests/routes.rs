@@ -130,6 +130,22 @@ fn unknown_query_param_is_400() {
 }
 
 #[test]
+fn google_translate_allows_the_sdk_query_params_only() {
+    let p = "/google-translate/language/translate/v2";
+    let m = resolve(
+        &Method::POST,
+        p,
+        Some("format=text&q=a%20b&source=en&target=de"),
+    )
+    .unwrap();
+    assert_eq!(m.query.len(), 4);
+    assert_eq!(
+        resolve(&Method::POST, p, Some("format=text&key=k")).unwrap_err(),
+        Reject::BadRequest
+    );
+}
+
+#[test]
 fn azure_translate_query_params_allowed_and_decoded() {
     let m = resolve(
         &Method::POST,

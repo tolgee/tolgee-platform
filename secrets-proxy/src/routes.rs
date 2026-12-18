@@ -53,6 +53,7 @@ impl RouteId {
         match self {
             RouteId::AzureOpenAi => &["api-version"],
             RouteId::AzureTranslate => &["api-version", "from", "to", "textType"],
+            RouteId::GoogleTranslate => &["format", "q", "source", "target"],
             _ => &[],
         }
     }
