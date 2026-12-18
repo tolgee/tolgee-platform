@@ -80,6 +80,29 @@ describe('basic prompt', () => {
     }).should('contain', 'Azure OpenAI');
   });
 
+  it('does not reveal the stored api key when editing', () => {
+    cy.intercept('PUT', '**/llm-providers/*').as('update');
+    gcy('llm-provider-item-name')
+      .should('contain', 'organization-provider')
+      .click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' })
+      .find('input')
+      .should('have.value', '');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' })
+      .find('input')
+      .type('-renamed');
+    gcy('llm-provider-create-dialog-update').click();
+    cy.wait('@update').then(({ request, response }) => {
+      expect(request.body.apiKey).to.eq('');
+      expect(response.body).not.to.have.property('apiKey');
+      expect(response.body.apiKeySet).to.eq(true);
+    });
+    gcy('llm-provider-item-name').should(
+      'contain',
+      'organization-provider-renamed'
+    );
+  });
+
   it('can delete llm provider', () => {
     gcyAdvanced({
       value: 'llm-provider-item-menu',

@@ -1,4 +1,4 @@
-import { Box, styled } from '@mui/material';
+import { Box, styled, Typography } from '@mui/material';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { LlmProviderItem } from './LlmProviderItem';
@@ -27,19 +27,34 @@ export const LlmProvidersCustom = () => {
     },
   });
 
+  const usageHint = (
+    <Typography
+      variant="body2"
+      color="textSecondary"
+      mt={2}
+      data-cy="llm-providers-custom-usage-hint"
+    >
+      {t('llm_providers_custom_usage_hint')}
+    </Typography>
+  );
+
   if (
     !providersLoadable.data?._embedded?.providers?.length &&
     providersLoadable.isSuccess
   ) {
     return (
-      <EmptyListMessage>
-        {t('llm_providers_custom_empty_message')}
-      </EmptyListMessage>
+      <>
+        {usageHint}
+        <EmptyListMessage>
+          {t('llm_providers_custom_empty_message')}
+        </EmptyListMessage>
+      </>
     );
   }
 
   return (
     <>
+      {usageHint}
       <StyledContainer>
         {providersLoadable.data?._embedded?.providers?.map((p) => (
           <LlmProviderItem

@@ -132,7 +132,7 @@ class LlmProviderService(
     provider.name = dto.name
     provider.type = dto.type
     provider.priority = dto.priority
-    provider.apiKey = dto.apiKey
+    provider.apiKey = resolveUpdatedApiKey(provider, dto)
     provider.apiUrl = dto.apiUrl
     provider.model = dto.model
     provider.deployment = dto.deployment
@@ -142,6 +142,20 @@ class LlmProviderService(
     provider.thinking = dto.thinking
     llmProviderRepository.save(provider)
     return provider.toDto()
+  }
+
+  /**
+   * The stored key is never sent to the client, so a blank key means "keep it". It is kept only while the
+   * URL stays the same: otherwise anyone who may edit the provider could point it at their own server and
+   * receive the key in the request headers.
+   */
+  private fun resolveUpdatedApiKey(
+    provider: LlmProvider,
+    dto: LlmProviderRequest,
+  ): String? {
+    if (!dto.apiKey.isNullOrBlank()) return dto.apiKey
+    if (dto.apiUrl != provider.apiUrl) return null
+    return provider.apiKey
   }
 
   @Transactional

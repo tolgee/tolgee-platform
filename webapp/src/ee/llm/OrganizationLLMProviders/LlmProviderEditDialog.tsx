@@ -14,6 +14,7 @@ import { useOrganization } from '../../../views/organizations/useOrganization';
 import { messageService } from 'tg.service/MessageService';
 import {
   getInitialValues,
+  getStoredKeyApiUrl,
   getValidationSchema,
   LlmProviderModel,
   LlmProviderType,
@@ -43,6 +44,8 @@ export const LlmProviderEditDialog = ({ onClose, provider }: Props) => {
   const [type, setType] = useState<LlmProviderType>(
     provider.type as Exclude<LlmProviderType, 'TOLGEE'>
   );
+  const storedKeyApiUrl =
+    provider.type === type ? getStoredKeyApiUrl(provider) : undefined;
 
   const updateLoadable = useApiMutation({
     url: '/v2/organizations/{organizationId}/llm-providers/{providerId}',
@@ -75,14 +78,18 @@ export const LlmProviderEditDialog = ({ onClose, provider }: Props) => {
             }
           );
         }}
-        validationSchema={getValidationSchema(type, t)}
+        validationSchema={getValidationSchema(type, t, storedKeyApiUrl)}
       >
         {({ submitForm, dirty }) => {
           return (
             <>
               <LlmDialogTitleWithLink title={t('llm_provider_update_title')} />
               <StyledDialogContent>
-                <LlmProviderForm type={type} onTypeChange={setType} />
+                <LlmProviderForm
+                  type={type}
+                  onTypeChange={setType}
+                  storedKeyApiUrl={storedKeyApiUrl}
+                />
               </StyledDialogContent>
               <DialogActions>
                 <Button onClick={onClose}>{t('global_cancel_button')}</Button>

@@ -12,6 +12,7 @@ import { Select as MuiSelect } from 'tg.component/common/Select';
 import { Box, MenuItem, styled, useTheme } from '@mui/material';
 import { useLlmProviderTranslation } from 'tg.translationTools/useLlmProviderTranslation';
 import { LabelHint } from 'tg.component/common/LabelHint';
+import { useFormikContext } from 'formik';
 
 const StyledEmpty = styled(Box)`
   font-style: italic;
@@ -20,9 +21,17 @@ const StyledEmpty = styled(Box)`
 type Props = {
   type: LlmProviderType;
   onTypeChange: (value: LlmProviderType) => void;
+  storedKeyApiUrl?: string;
 };
 
-export const LlmProviderForm = ({ type, onTypeChange }: Props) => {
+export const LlmProviderForm = ({
+  type,
+  onTypeChange,
+  storedKeyApiUrl,
+}: Props) => {
+  const { values } = useFormikContext<{ apiUrl?: string }>();
+  const keepsStoredKey =
+    storedKeyApiUrl !== undefined && values.apiUrl === storedKeyApiUrl;
   const theme = useTheme();
   const { t } = useTranslate();
   const defaults = llmProvidersDefaults(t);
@@ -82,6 +91,11 @@ export const LlmProviderForm = ({ type, onTypeChange }: Props) => {
             key={name}
             name={name}
             label={labelWithHint}
+            {...(name === 'apiKey' &&
+              keepsStoredKey && {
+                placeholder: t('storage_form_keep_as_is'),
+                InputLabelProps: { shrink: true },
+              })}
             data-cy="llm-provider-form-text-field"
             data-cy-name={name}
           />

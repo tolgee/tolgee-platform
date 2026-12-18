@@ -673,6 +673,7 @@ declare namespace DataCy {
         "llm-provider-pricing-output-row": true;
         "llm-provider-pricing-token-table": true;
         "llm-providers-custom": true;
+        "llm-providers-custom-usage-hint": true;
         "llm-providers-server": true;
         "login-button": true;
         "login-error": true;

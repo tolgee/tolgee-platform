@@ -17,12 +17,12 @@ export type ProviderOptions = {
 
 type ProvidersConfig = Record<
   LlmProviderType,
-  Partial<Record<keyof LlmProviderModel, Partial<ProviderOptions>>>
+  Partial<Record<keyof LlmProviderRequest, Partial<ProviderOptions>>>
 >;
 
 export const llmProvidersDefaults = (
   t: TranslateFunction
-): Partial<Record<keyof LlmProviderModel, ProviderOptions>> => ({
+): Partial<Record<keyof LlmProviderRequest, ProviderOptions>> => ({
   name: {
     label: t('llm_provider_form_name'),
     hint: t('llm_provider_form_name_hint'),
@@ -117,18 +117,31 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
   };
 };
 
+export const getStoredKeyApiUrl = (provider: LlmProviderModel) =>
+  provider.apiKeySet ? provider.apiUrl ?? '' : undefined;
+
 export const getValidationSchema = (
   type: LlmProviderType,
-  t: TranslateFunction
+  t: TranslateFunction,
+  storedKeyApiUrl?: string
 ) => {
   const fields: Record<string, Yup.AnySchema> = {};
   Object.entries(llmProvidersConfig(t)[type]).forEach(([name, o]) => {
     const options: ProviderOptions = { ...llmProvidersDefaults(t)[name], ...o };
     let field: Yup.AnySchema = Yup.string();
-    if (!options.optional) {
-      field = field.required();
+    if (options.optional) {
+      fields[name] = field;
+      return;
     }
-    fields[name] = field;
+    if (name === 'apiKey' && storedKeyApiUrl !== undefined) {
+      field = field.when('apiUrl', {
+        is: (apiUrl: string | undefined) => apiUrl !== storedKeyApiUrl,
+        then: Yup.string().required(),
+      });
+      fields[name] = field;
+      return;
+    }
+    fields[name] = field.required();
   });
   return Yup.object({
     type: Yup.string(),
@@ -151,6 +164,7 @@ export const getInitialValues = (
     Object.entries(existingData).forEach(([name, value]) => {
       result[name] = value ?? undefined;
     });
+    result.apiKey = '';
   } else {
     Object.entries(llmProvidersConfig(t)[type]).forEach(([name, o]) => {
       const options: ProviderOptions = {

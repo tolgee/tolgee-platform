@@ -5060,7 +5060,7 @@ export interface components {
       untranslatedWordCount: number;
     };
     LlmProviderModel: {
-      apiKey?: string;
+      apiKeySet: boolean;
       apiUrl?: string;
       deployment?: string;
       format?: string;
