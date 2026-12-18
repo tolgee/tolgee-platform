@@ -204,7 +204,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val outsideAdmin = testData.addOutsideAdmin()
     saveTestData()
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
-    assertProjectSubscribeForbidden(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)))
+    assertProjectSubscribeForbidden(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)))
   }
 
   @Test
@@ -213,7 +213,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val outsideAdmin = testData.addOutsideAdmin()
     saveTestData()
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("127.0.0.1", "::1")
-    assertProjectEventsReceived(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)))
+    assertProjectEventsReceived(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)))
   }
 
   @Test
@@ -223,7 +223,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
     assertProjectSubscribeForbidden(
-      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)),
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)),
       handshakeForwardedFor = "203.0.113.7",
     )
   }
@@ -236,7 +236,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
     tolgeeProperties.trustedProxies = listOf("127.0.0.1", "::1")
     assertProjectEventsReceived(
-      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id)),
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)),
       handshakeForwardedFor = "203.0.113.7",
     )
   }
@@ -248,7 +248,14 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
     assertSocketClosedAsUnauthenticated(
-      Auth(jwtToken = jwtService.emitToken(testData.user.id, actingAsUserAccountId = outsideAdmin.id)),
+      Auth(
+        jwtToken =
+          jwtService.emitToken(
+            testData.user.id,
+            type = UserSessionType.TEST,
+            actingAsUserAccountId = outsideAdmin.id,
+          ),
+      ),
     )
   }
 

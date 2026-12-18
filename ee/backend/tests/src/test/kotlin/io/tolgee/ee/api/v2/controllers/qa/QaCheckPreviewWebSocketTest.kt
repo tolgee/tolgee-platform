@@ -103,7 +103,12 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
 
   @Test
   fun `refuses an impersonation token from an address which is not allowed`() {
-    val token = jwtService.emitToken(testData.user.id, actingAsUserAccountId = serverAdmin.id)
+    val token =
+      jwtService.emitToken(
+        testData.user.id,
+        type = UserSessionType.TEST,
+        actingAsUserAccountId = serverAdmin.id,
+      )
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf("127.0.0.1", "::1")
     val allowedWs = createWs()
     allowedWs.connect()

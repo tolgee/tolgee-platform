@@ -9,6 +9,7 @@ import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.security.PAT_PREFIX
 import io.tolgee.testing.AuthorizedControllerTest
 import org.junit.jupiter.api.AfterEach
@@ -74,7 +75,7 @@ class AdminAccessRestrictionTest : AuthorizedControllerTest() {
   @Test
   fun `blocks before asking for super authentication`() {
     saveTestData()
-    val token = jwtService.emitToken(testData.outsideAdmin.id, isSuper = false)
+    val token = jwtService.emitToken(testData.outsideAdmin.id, type = UserSessionType.TEST, isSuper = false)
     request(ADMIN_URL, token, OTHER_IP)
       .andIsForbidden
       .andHasErrorMessage(Message.ADMIN_ACCESS_NOT_ALLOWED_FROM_IP)
@@ -191,14 +192,19 @@ class AdminAccessRestrictionTest : AuthorizedControllerTest() {
     get() = "/v2/organizations/${testData.projectBuilder.self.organizationOwner.id}/projects"
 
   private fun impersonationToken() =
-    jwtService.emitToken(testData.user.id, actingAsUserAccountId = testData.outsideAdmin.id, isSuper = true)
+    jwtService.emitToken(
+      testData.user.id,
+      type = UserSessionType.TEST,
+      actingAsUserAccountId = testData.outsideAdmin.id,
+      isSuper = true,
+    )
 
   private fun request(
     url: String,
     user: UserAccount,
     remoteIp: String,
     forwardedFor: String? = null,
-  ) = request(url, generateJwtToken(user.id), remoteIp, forwardedFor)
+  ) = request(url, jwtService.emitToken(user.id, type = UserSessionType.TEST, isSuper = true), remoteIp, forwardedFor)
 
   private fun request(
     url: String,
