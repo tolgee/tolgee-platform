@@ -12,6 +12,7 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.fixtures.FakeSecretsProxy
 import io.tolgee.model.enums.LlmProviderType
+import io.tolgee.service.LlmPropertiesService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
@@ -115,6 +116,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
       SecretsProxyShadowCheck(
         SecretsProxyMatcher(properties),
         properties,
+        LlmPropertiesService(properties, null),
         mock<SchedulingManager>(),
         restTemplateFor(properties),
         metrics,
@@ -141,6 +143,37 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `provider-defaults supply api-url and model`() {
+    val check =
+      checkFor {
+        it.llm.providerDefaults["gpt"] =
+          LlmProperties.LlmProviderDefaults(apiUrl = fake.url() + "/openai", model = "gpt-5")
+        it.llm.providers.add(LlmProperties.LlmProvider(name = "gpt", apiKey = "openai-low-1"))
+      }
+    fake.respond("/auth-check", 200, """{"results":[{"result":"ok"}]}""")
+    check.runCheck()
+    val body = JsonMapper().readTree(fake.requests.last { it.path == "/auth-check" }.body)["checks"].values().single()
+    assertThat(body["route"].asString()).isEqualTo("openai")
+    assertThat(body["keyName"].asString()).isEqualTo("openai-low-1")
+    assertThat(body["model"].asString()).isEqualTo("gpt-5")
+  }
+
+  @Test
+  fun `unknown result marks only that pair error`() {
+    fake.respond(
+      "/auth-check",
+      200,
+      """{"results":[{"result":"brand_new"},{"result":"ok"},{"result":"ok"}]}""",
+    )
+    val before = counter("ok")
+    shadowCheck.runCheck()
+    assertThat(counter("ok")).isEqualTo(before + 1)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "error")).isEqualTo(1.0)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "ok")).isEqualTo(0.0)
+    assertThat(gauge("deepl", "", "", "ok")).isEqualTo(1.0)
+  }
+
+  @Test
   fun `no pairs means no request and no counter`() {
     val check = checkFor {}
     val before = listOf("ok", "unauthorized", "error").map { counter(it) }
@@ -156,6 +189,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
     SecretsProxyShadowCheck(
       SecretsProxyMatcher(properties),
       properties,
+      LlmPropertiesService(properties, null),
       scheduling,
       mock<RestTemplate>(),
       metrics,
@@ -183,6 +217,7 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
     return SecretsProxyShadowCheck(
       SecretsProxyMatcher(properties),
       properties,
+      LlmPropertiesService(properties, null),
       mock<SchedulingManager>(),
       restTemplateFor(properties),
       metrics,

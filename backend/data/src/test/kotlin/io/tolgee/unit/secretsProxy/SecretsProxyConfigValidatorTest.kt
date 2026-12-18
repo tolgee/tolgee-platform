@@ -2,9 +2,11 @@ package io.tolgee.unit.secretsProxy
 
 import io.tolgee.component.secretsProxy.SecretsProxyConfigValidator
 import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.configuration.tolgee.SecretsProxyProperties.PrecheckEntry
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import io.tolgee.service.LlmPropertiesService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -14,7 +16,12 @@ class SecretsProxyConfigValidatorTest {
   private val secret = "s".repeat(32)
   private var properties = TolgeeProperties()
 
-  private fun validate() = SecretsProxyConfigValidator(properties, SecretsProxyMatcher(properties)).afterPropertiesSet()
+  private fun validate() =
+    SecretsProxyConfigValidator(
+      properties,
+      SecretsProxyMatcher(properties),
+      LlmPropertiesService(properties, null),
+    ).afterPropertiesSet()
 
   private fun withProxy() {
     properties.secretsProxy.url = "http://secrets-proxy:8080"
@@ -114,9 +121,50 @@ class SecretsProxyConfigValidatorTest {
   fun `llm provider on the proxy with a real key fails`() {
     withProxy()
     properties.llm.providers.add(
-      LlmProperties.LlmProvider(apiUrl = "http://secrets-proxy:8080/openai", apiKey = "sk-ABC123"),
+      LlmProperties.LlmProvider(name = "gpt", apiUrl = "http://secrets-proxy:8080/openai", apiKey = "sk-ABC123"),
     )
-    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.llm.providers[0].api-key")
+    assertThatThrownBy { validate() }
+      .hasMessageContaining("tolgee.llm provider 'gpt' api-key")
+      .hasMessageNotContaining("sk-ABC123")
+  }
+
+  @Test
+  fun `llm provider whose proxy url comes from provider-defaults is checked`() {
+    withProxy()
+    properties.llm.providerDefaults["gpt"] =
+      LlmProperties.LlmProviderDefaults(apiUrl = "http://secrets-proxy:8080/openai")
+    properties.llm.providers.add(LlmProperties.LlmProvider(name = "gpt", apiKey = "sk-ABC123"))
+    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.llm provider 'gpt' api-key")
+  }
+
+  @Test
+  fun `provider-defaults only entry on the proxy with a real key fails`() {
+    withProxy()
+    properties.llm.providerDefaults["gpt"] =
+      LlmProperties.LlmProviderDefaults(apiUrl = "http://secrets-proxy:8080/openai", apiKey = "sk-ABC123")
+    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.llm provider 'gpt' api-key")
+  }
+
+  @Test
+  fun `precheck key name must be a key name`() {
+    withProxy()
+    properties.secretsProxy.precheck.add(PrecheckEntry().apply { route = "openai" })
+    properties.secretsProxy.precheck.add(
+      PrecheckEntry().apply {
+        route = "openai"
+        keyName = "openai-high-1"
+      },
+    )
+    assertThatCode { validate() }.doesNotThrowAnyException()
+    properties.secretsProxy.precheck.add(
+      PrecheckEntry().apply {
+        route = "openai"
+        keyName = "sk-ABC123"
+      },
+    )
+    assertThatThrownBy { validate() }
+      .hasMessageContaining("tolgee.secrets-proxy.precheck[2].key-name")
+      .hasMessageNotContaining("sk-ABC123")
   }
 
   @Test

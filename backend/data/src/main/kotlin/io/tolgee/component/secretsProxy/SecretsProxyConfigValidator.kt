@@ -1,6 +1,7 @@
 package io.tolgee.component.secretsProxy
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.service.LlmPropertiesService
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.stereotype.Component
 import java.net.URI
@@ -10,6 +11,7 @@ import java.net.URISyntaxException
 class SecretsProxyConfigValidator(
   private val tolgeeProperties: TolgeeProperties,
   private val matcher: SecretsProxyMatcher,
+  private val llmPropertiesService: LlmPropertiesService,
 ) : InitializingBean {
   override fun afterPropertiesSet() {
     val proxy = tolgeeProperties.secretsProxy
@@ -24,6 +26,7 @@ class SecretsProxyConfigValidator(
     }
     validateMachineTranslation()
     validateLlmProviders()
+    validatePrecheck()
   }
 
   private fun validateMachineTranslation() {
@@ -50,12 +53,22 @@ class SecretsProxyConfigValidator(
   }
 
   private fun validateLlmProviders() {
-    tolgeeProperties.llm.providers.forEachIndexed { index, provider ->
-      val apiUrl = provider.apiUrl ?: return@forEachIndexed
-      if (!matcher.matches(apiUrl)) return@forEachIndexed
+    llmPropertiesService.getMergedProviders().forEach { provider ->
+      val apiUrl = provider.apiUrl ?: return@forEach
+      if (!matcher.matches(apiUrl)) return@forEach
       check(provider.apiKey != null && isKeyName(provider.apiKey!!)) {
-        "tolgee.llm.providers[$index].api-key must be a secrets proxy key name " +
+        "tolgee.llm provider '${provider.name}' api-key must be a secrets proxy key name " +
           "(lowercase letters, digits and at least one '-') when api-url points to tolgee.secrets-proxy.url"
+      }
+    }
+  }
+
+  private fun validatePrecheck() {
+    tolgeeProperties.secretsProxy.precheck.forEachIndexed { index, entry ->
+      val keyName = entry.keyName ?: return@forEachIndexed
+      check(isKeyName(keyName)) {
+        "tolgee.secrets-proxy.precheck[$index].key-name must be a secrets proxy key name " +
+          "(lowercase letters, digits and at least one '-')"
       }
     }
   }

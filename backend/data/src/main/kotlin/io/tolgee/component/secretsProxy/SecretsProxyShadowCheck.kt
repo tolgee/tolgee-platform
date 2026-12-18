@@ -3,6 +3,7 @@ package io.tolgee.component.secretsProxy
 import io.tolgee.Metrics
 import io.tolgee.component.SchedulingManager
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.service.LlmPropertiesService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
 import org.springframework.beans.factory.annotation.Qualifier
@@ -20,8 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class SecretsProxyShadowCheck(
   private val matcher: SecretsProxyMatcher,
   private val tolgeeProperties: TolgeeProperties,
+  private val llmPropertiesService: LlmPropertiesService,
   private val schedulingManager: SchedulingManager,
-  @Lazy @Qualifier("secretsProxyRestTemplate") private val restTemplate: RestTemplate,
+  @Lazy @Qualifier("secretsProxyCheckRestTemplate") private val restTemplate: RestTemplate,
   private val metrics: Metrics,
 ) : Logging {
   private data class Check(
@@ -73,13 +75,13 @@ class SecretsProxyShadowCheck(
         return null
       }
     val results = (response?.get("results") as? List<*>)?.map { (it as? Map<*, *>)?.get("result") as? String }
-    if (results == null || results.size != checks.size || results.any { it !in RESULTS }) {
+    if (results == null || results.size != checks.size) {
       logger.error("Secrets proxy shadow check returned an unexpected response")
       metrics.secretsProxyAuthCheckCounter("error").increment()
       return null
     }
     metrics.secretsProxyAuthCheckCounter("ok").increment()
-    return results.filterNotNull()
+    return results.map { it?.takeIf { result -> result in RESULTS } ?: "error" }
   }
 
   private fun record(
@@ -102,7 +104,8 @@ class SecretsProxyShadowCheck(
   private fun collectChecks(): List<Check> {
     val mt = tolgeeProperties.machineTranslation
     val llm =
-      tolgeeProperties.llm.providers
+      llmPropertiesService
+        .getMergedProviders()
         .filter { it.enabled }
         .mapNotNull { provider ->
           val route = provider.apiUrl?.let { matcher.routeOf(it) } ?: return@mapNotNull null

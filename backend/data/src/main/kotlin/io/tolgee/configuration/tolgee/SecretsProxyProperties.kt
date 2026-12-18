@@ -17,7 +17,9 @@ class SecretsProxyProperties {
   @DocProperty(description = "Secret Tolgee sends to the proxy. At least 32 characters; required when `url` is set.")
   var secret: String? = null
 
-  @DocProperty(description = "Provider keys to check at startup through the proxy.")
+  @DocProperty(
+    description = "Extra provider keys Tolgee checks through the proxy every minute, besides the configured providers.",
+  )
   @NestedConfigurationProperty
   var precheck: MutableList<PrecheckEntry> = mutableListOf()
 

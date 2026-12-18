@@ -85,6 +85,13 @@ class RestTemplateConfiguration(
       interceptors.add(SecretsProxyHeaderInterceptor(matcher))
     }
 
+  @Bean(name = ["secretsProxyCheckRestTemplate"])
+  @Lazy
+  fun secretsProxyCheckRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
+    ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(30), followRedirects = false).apply {
+      interceptors.add(SecretsProxyHeaderInterceptor(matcher))
+    }
+
   /**
    * [followRedirects] has no default: every template here carries a secret, and httpclient5 copies method, headers
    * and body onto a 307 or 308, so a new bean must state its answer instead of inheriting a silent one.
