@@ -49,25 +49,46 @@ class AndroidGitFileFormatTest {
   }
 
   @Test
-  fun `the export is written whole and what it does not have follows as it was`() {
+  fun `the export is written whole and what it does not have stays after the entry it followed`() {
     val merged = format.merge(existing, exported)
 
     assertThat(merged.content).isEqualTo(
-      exported.removeSuffix("</resources>\n") +
-        """
-        |  <!-- kept with its entry -->
-        |    <string name="app_name" translatable="false">Tolgee > "App"</string>
-        |  <integer name="columns">3</integer>
-        |  <string-array name="mine">
-        |        <item>One <b>bold</b></item>
-        |        <item><![CDATA[</resources>]]></item>
-        |    </string-array>
-        |</resources>
-        |
-        """.trimMargin(),
+      """
+      |<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+      |<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+      |  <string name="hello">Hello</string>
+      |  <!-- kept with its entry -->
+      |    <string name="app_name" translatable="false">Tolgee > "App"</string>
+      |  <!-- Shown in the cart -->
+      |  <plurals name="items">
+      |    <item quantity="one">%d item</item>
+      |    <item quantity="other">%d items</item>
+      |  </plurals>
+      |  <integer name="columns">3</integer>
+      |  <string-array name="mine">
+      |        <item>One <b>bold</b></item>
+      |        <item><![CDATA[</resources>]]></item>
+      |    </string-array>
+      |  <string name="new_text">New</string>
+      |</resources>
+      |
+      """.trimMargin(),
     )
     assertThat(merged.changedKeys).isEqualTo(2)
     assertThat(merged.addedKeys).isEqualTo(1)
+  }
+
+  @Test
+  fun `a key deleted in Tolgee stays where it was, so the file does not change`() {
+    val withoutHello = exported.replace("  <string name=\"hello\">Hello</string>\n", "")
+    val withoutNewText = exported.replace("  <string name=\"new_text\">New</string>\n", "")
+
+    listOf(withoutHello, withoutNewText).forEach {
+      val merged = format.merge(exported, it)
+
+      assertThat(merged.content).isEqualTo(exported)
+      assertThat(merged.changedKeys + merged.addedKeys).isEqualTo(0)
+    }
   }
 
   @Test
@@ -106,7 +127,9 @@ class AndroidGitFileFormatTest {
       .contains(
         "<resources xmlns:xliff=\"urn:oasis:names:tc:xliff:document:1.2\" " +
           "xmlns:tools=\"http://schemas.android.com/tools\">\n",
-      ).endsWith("  <string name=\"mine\" tools:ignore=\"MissingTranslation\">Mine</string>\n</resources>\n")
+      ).contains(
+        "\">\n  <string name=\"mine\" tools:ignore=\"MissingTranslation\">Mine</string>\n  <string name=\"hello\">",
+      )
     assertThat(format.merge(merged.content, exported).content).isEqualTo(merged.content)
   }
 
