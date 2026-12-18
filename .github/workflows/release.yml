@@ -11,6 +11,8 @@ jobs:
   main:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
     steps:
       - uses: actions/checkout@v3
         with:
@@ -124,3 +126,34 @@ jobs:
             -H "Authorization: token ${{ secrets.TOLGEE_MACHINE_PAT }}" \
             https://api.github.com/repos/tolgee/billing/actions/workflows/test-and-release.yml/dispatches \
             -d '{"ref":"main","inputs":{"release-version":"${{ steps.version.outputs.VERSION }}"}}'
+
+  secrets-proxy-image:
+    needs: main
+    if: ${{ needs.main.outputs.version != '' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.main.outputs.version }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login to docker
+        run: docker login -u ${{ secrets.DOCKERHUB_USERNAME }} -p "${{ secrets.DOCKERHUB_PASSWORD }}"
+
+      - name: Build and push secrets proxy image
+        run: >
+          docker buildx build --platform linux/amd64,linux/arm64 --push
+          -t tolgee/secrets-proxy:${{ needs.main.outputs.version }}
+          -t tolgee/secrets-proxy:latest
+          secrets-proxy
+
+      - name: Install Snyk CLI
+        continue-on-error: true
+        run: npm i -g snyk@1.1307.0
+
+      - name: Refresh Snyk container snapshot
+        continue-on-error: true
+        run: snyk container monitor tolgee/secrets-proxy:latest --org=jancizmar
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
