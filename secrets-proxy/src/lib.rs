@@ -1,4 +1,6 @@
 pub mod app;
 pub mod caller_auth;
 pub mod config;
+pub mod forward;
+pub mod metrics;
 pub mod routes;

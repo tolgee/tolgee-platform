@@ -135,6 +135,33 @@ impl Config {
         Ok(config)
     }
 
+    pub fn secret_values(&self) -> Vec<&str> {
+        let named = [&self.openai, &self.anthropic, &self.google_ai]
+            .into_iter()
+            .flatten()
+            .flat_map(|section| section.keys.values());
+        let azure_openai = self
+            .azure_openai
+            .iter()
+            .flat_map(|s| s.keys.values().map(|e| &e.key));
+        let single = [&self.deepl, &self.google_translate]
+            .into_iter()
+            .flatten()
+            .map(|s| &s.key);
+        named
+            .chain(azure_openai)
+            .chain(single)
+            .chain(self.azure_translate.iter().map(|s| &s.key))
+            .chain(
+                self.aws_translate
+                    .iter()
+                    .flat_map(|s| [&s.access_key_id, &s.secret_access_key]),
+            )
+            .map(ApiKey::expose)
+            .chain(self.caller_secrets.iter().map(|s| s.expose_secret()))
+            .collect()
+    }
+
     fn validate(&self) -> anyhow::Result<()> {
         if self.caller_secrets.is_empty() {
             bail!("caller_secrets must not be empty");
@@ -175,7 +202,7 @@ impl Config {
     }
 }
 
-fn valid_key_name(name: &str) -> bool {
+pub fn valid_key_name(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name.contains('-')
         && name

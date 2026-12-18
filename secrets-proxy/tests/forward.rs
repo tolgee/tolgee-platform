@@ -1,0 +1,320 @@
+mod common;
+
+use std::time::{Duration, Instant};
+
+use common::fake_provider::{self, Behaviour};
+use common::*;
+use reqwest::StatusCode;
+use serde_json::json;
+
+fn route(path: &str) -> &'static TestRoute {
+    ROUTES.iter().find(|r| r.path == path).unwrap()
+}
+
+const OPENAI: &str = "/openai/v1/chat/completions";
+const KEY_LIKE: [&str; 5] = [
+    "authorization",
+    "api-key",
+    "x-api-key",
+    "x-goog-api-key",
+    "ocp-apim-subscription-key",
+];
+
+#[tokio::test]
+async fn each_route_forwards_to_its_upstream_with_key() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({ "ok": true }))).await;
+    for (i, r) in ROUTES.iter().enumerate() {
+        let body = format!("{{\"n\":{i}}}");
+        let res = request(&base, r)
+            .header("content-type", "application/json")
+            .body(body.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{}", r.path);
+        assert_eq!(res.text().await.unwrap(), r#"{"ok":true}"#, "{}", r.path);
+        let got = rec.last();
+        assert_eq!(got.method, "POST", "{}", r.path);
+        assert_eq!(got.path, r.upstream_path, "{}", r.path);
+        assert_eq!(got.query.as_deref(), r.query, "{}", r.path);
+        assert_eq!(got.body, body.as_bytes(), "{}", r.path);
+        assert_eq!(got.headers["content-type"], "application/json");
+        if let Some((name, value)) = r.key {
+            assert_eq!(got.headers[name], value, "{}", r.path);
+        }
+    }
+    let azure = rec.requests()[6].clone();
+    assert_eq!(azure.headers["ocp-apim-subscription-region"], "westeurope");
+    assert_eq!(rec.requests()[7].headers["x-amz-target"], AWS_TARGET);
+}
+
+#[tokio::test]
+async fn aws_route_needs_translate_target() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let res = request(&base, route("/aws-translate"))
+        .header(
+            "x-amz-target",
+            "AWSShineFrontendService_20170701.DeleteTerminology",
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(rec.requests().is_empty());
+}
+
+#[tokio::test]
+async fn drops_caller_secret_and_key_like_headers() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    for r in &ROUTES {
+        let name_header = r.name.map(|(n, _)| n);
+        let google = r.path.starts_with("/google");
+        let mut req = request(&base, r).header("ocp-apim-subscription-key", "leak-ocp");
+        if name_header != Some("api-key") {
+            req = req.header("api-key", "leak-api-key");
+        }
+        if r.name.is_none() {
+            req = req.header("authorization", "Bearer leak-authorization");
+        }
+        if !google {
+            req = req.header("x-goog-api-key", "leak-goog");
+        }
+        assert_eq!(
+            req.send().await.unwrap().status(),
+            StatusCode::OK,
+            "{}",
+            r.path
+        );
+        let got = rec.last();
+        for (name, value) in &got.headers {
+            let value = value.to_str().unwrap();
+            assert!(!value.contains("leak-"), "{}: {name} = {value}", r.path);
+            assert!(!value.contains(SECRET_A), "{}: {name}", r.path);
+            if KEY_LIKE.contains(&name.as_str()) {
+                assert_eq!(Some(name.as_str()), r.key.map(|(n, _)| n), "{}", r.path);
+            }
+        }
+        assert!(!got.headers.contains_key("x-tolgee-proxy-secret"));
+    }
+}
+
+#[tokio::test]
+async fn status_429_with_retry_after_passes_through() {
+    let (base, _) = spawn_with_fake(Behaviour::Status(
+        429,
+        format!("slow down {OPENAI_KEY}"),
+        vec![
+            ("retry-after", "7".into()),
+            ("x-ratelimit-remaining-requests", "0".into()),
+            ("set-cookie", "a=b".into()),
+        ],
+    ))
+    .await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(res.headers()["retry-after"], "7");
+    assert_eq!(res.headers()["x-ratelimit-remaining-requests"], "0");
+    assert!(!res.headers().contains_key("set-cookie"));
+    assert_eq!(res.text().await.unwrap(), "slow down [REDACTED]");
+}
+
+#[tokio::test]
+async fn status_500_body_redacted() {
+    let (base, _) = spawn_with_fake(Behaviour::Status(
+        500,
+        format!("boom {DEEPL_KEY} {SECRET_B} {OPENAI_LOW_KEY}"),
+        vec![],
+    ))
+    .await;
+    let res = request(&base, route("/deepl/v2/translate"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        res.text().await.unwrap(),
+        "boom [REDACTED] [REDACTED] [REDACTED]"
+    );
+}
+
+#[tokio::test]
+async fn status_401_body_replaced() {
+    let handle = secrets_proxy::app::install_metrics();
+    let (base, _) = spawn_with_fake(Behaviour::Status(
+        401,
+        "bad key".into(),
+        vec![("content-encoding", "gzip".into())],
+    ))
+    .await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert!(!res.headers().contains_key("content-encoding"));
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: upstream rejected the key"}"#
+    );
+    let metrics = handle.render();
+    assert!(
+        metrics.contains(
+            r#"secrets_proxy_upstream_key_rejected_total{route="openai",key_name="openai-high-1"} 1"#
+        ),
+        "{metrics}"
+    );
+}
+
+#[tokio::test]
+async fn encoded_error_body_replaced() {
+    let (base, _) = spawn_with_fake(Behaviour::Status(
+        500,
+        "compressed".into(),
+        vec![("content-encoding", "gzip".into())],
+    ))
+    .await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(!res.headers().contains_key("content-encoding"));
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: upstream error body not readable"}"#
+    );
+}
+
+#[tokio::test]
+async fn redirect_not_followed() {
+    let (base, rec) = spawn_with_fake(Behaviour::Redirect("http://127.0.0.1:1/elsewhere")).await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::FOUND);
+    assert!(!res.headers().contains_key("location"));
+    assert_eq!(rec.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn error_body_over_1mb_replaced() {
+    let (base, _) =
+        spawn_with_fake(Behaviour::Status(500, "x".repeat(1024 * 1024 + 1), vec![])).await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: upstream error body too large"}"#
+    );
+}
+
+#[tokio::test]
+async fn success_body_streams_through() {
+    let body = "y".repeat(3 * 1024 * 1024);
+    let (base, _) = spawn_with_fake(Behaviour::Status(
+        200,
+        body.clone(),
+        vec![("x-request-id", "req-1".into())],
+    ))
+    .await;
+    let res = request(&base, route(OPENAI)).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["x-request-id"], "req-1");
+    assert_eq!(res.text().await.unwrap(), body);
+}
+
+#[tokio::test]
+async fn deepl_fx_key_goes_to_free_host() {
+    let (fake, rec) = fake_provider::spawn(Behaviour::Ok(json!({}))).await;
+    for (key, pro, free) in [
+        (
+            "k:fx",
+            "http://127.0.0.1:1".to_string(),
+            format!("http://{fake}"),
+        ),
+        (
+            "k",
+            format!("http://{fake}"),
+            "http://127.0.0.1:1".to_string(),
+        ),
+    ] {
+        let addr = spawn_proxy(&format!(
+            "caller_secrets = [\"{SECRET_A}\"]\n[deepl]\nkey = \"{key}\"\n[upstreams]\ndeepl_pro = \"{pro}\"\ndeepl_free = \"{free}\"\n"
+        ))
+        .await;
+        let res = request(&format!("http://{addr}"), route("/deepl/v2/translate"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK, "{key}");
+        assert_eq!(
+            rec.last().headers["authorization"],
+            format!("DeepL-Auth-Key {key}")
+        );
+    }
+}
+
+#[tokio::test]
+async fn unreachable_upstream_is_502() {
+    let addr = spawn_proxy(&format!(
+        "caller_secrets = [\"{SECRET_A}\"]\n[deepl]\nkey = \"k\"\n[upstreams]\ndeepl_pro = \"http://127.0.0.1:1\"\n"
+    ))
+    .await;
+    let res = request(&format!("http://{addr}"), route("/deepl/v2/translate"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: upstream unreachable"}"#
+    );
+}
+
+#[tokio::test]
+async fn caller_disconnect_cancels_upstream() {
+    let (base, rec) = spawn_with_fake(Behaviour::Delay(Duration::from_secs(5))).await;
+    let start = Instant::now();
+    let call = request(&base, route(OPENAI)).send();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), call)
+            .await
+            .is_err()
+    );
+    while !rec.cancelled() && start.elapsed() < Duration::from_secs(3) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(rec.requests().len(), 1);
+    assert!(rec.cancelled(), "upstream call was not cancelled");
+}
+
+#[tokio::test]
+async fn body_over_50mb_is_413() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let res = request(&base, route(OPENAI))
+        .body(vec![b'a'; 50 * 1024 * 1024 + 1])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(rec.requests().is_empty());
+}
+
+#[tokio::test]
+async fn path_trick_is_400_and_missing_section_is_404() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let res = reqwest::Client::new()
+        .post(format!("{base}/openai//v1/chat/completions"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: bad request"}"#
+    );
+
+    let addr = spawn_proxy(&format!("caller_secrets = [\"{SECRET_A}\"]\n")).await;
+    for r in &ROUTES {
+        let res = request(&format!("http://{addr}"), r).send().await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{}", r.path);
+        assert_eq!(
+            res.text().await.unwrap(),
+            r#"{"error":"secrets-proxy: not found"}"#
+        );
+    }
+    assert!(rec.requests().is_empty());
+}

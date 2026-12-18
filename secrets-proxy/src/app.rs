@@ -5,10 +5,13 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router, middleware};
-use metrics_exporter_prometheus::{PrometheusBuilder, PrometheusHandle};
+use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
+
+use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::caller_auth;
 use crate::config::Config;
+use crate::forward;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -32,7 +35,8 @@ impl AppState {
 
 pub fn router(state: AppState) -> Router {
     let protected = Router::new()
-        .fallback(not_found)
+        .fallback(forward::handle)
+        .layer(RequestBodyLimitLayer::new(forward::BODY_LIMIT))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             caller_auth::middleware,
@@ -53,6 +57,13 @@ pub fn install_metrics() -> PrometheusHandle {
     HANDLE
         .get_or_init(|| {
             PrometheusBuilder::new()
+                .set_buckets_for_metric(
+                    Matcher::Full("secrets_proxy_request_duration_seconds".into()),
+                    &[
+                        0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 180.0,
+                    ],
+                )
+                .expect("histogram buckets")
                 .install_recorder()
                 .expect("prometheus recorder")
         })
@@ -68,8 +79,4 @@ pub fn error_response(status: StatusCode, message: &str) -> impl IntoResponse + 
 
 async fn ok() -> &'static str {
     "ok"
-}
-
-async fn not_found() -> impl IntoResponse {
-    error_response(StatusCode::NOT_FOUND, "not found")
 }
