@@ -1,3 +1,10 @@
+# [3.266.0](https://github.com/tolgee/tolgee-platform/compare/v3.265.0...v3.266.0) (2026-12-18)
+
+
+### Features
+
+* let owners change the MT credits spending limit from the limit popover ([#4141](https://github.com/tolgee/tolgee-platform/issues/4141)) ([e42b306](https://github.com/tolgee/tolgee-platform/commit/e42b306ed5f37ddefc97c4db5fdbf6b1b9b74c75))
+
 # [3.265.0](https://github.com/tolgee/tolgee-platform/compare/v3.264.0...v3.265.0) (2026-12-18)
 
 

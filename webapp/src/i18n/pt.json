@@ -2204,6 +2204,8 @@
   "git_status_pull_request_open": "PR aberto",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} aberto · # alteração} other {{provider, select, GITLAB {MR} other {PR}} aberto · # alterações} }",
   "git_status_pushed_at": "enviado {time}",
+  "git_status_ready_to_push": "Pronto para enviar",
+  "git_status_ready_to_update": "pronto para atualizar",
   "git_status_updated_at": "atualizado {time}",
   "git_status_updates_at": "atualiza {time}",
   "git_status_up_to_date": "Atualizado",

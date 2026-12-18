@@ -2207,6 +2207,8 @@
   "git_status_pull_request_open": "PR deschis",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} deschis · # modificare} few {{provider, select, GITLAB {MR} other {PR}} deschis · # modificări} other {{provider, select, GITLAB {MR} other {PR}} deschis · # de modificări}}",
   "git_status_pushed_at": "trimis {time}",
+  "git_status_ready_to_push": "Gata de trimis",
+  "git_status_ready_to_update": "Gata de actualizare",
   "git_status_updated_at": "actualizat {time}",
   "git_status_updates_at": "actualizează {time}",
   "git_status_up_to_date": "La zi",

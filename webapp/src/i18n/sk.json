@@ -965,6 +965,8 @@
   "git_status_pull_request_open": "{provider, select, GITLAB {MR} other {PR}} otvorený",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} otvorený · # zmena} few {{provider, select, GITLAB {MR} other {PR}} otvorený · # zmeny} many {{provider, select, GITLAB {MR} other {PR}} otvorený · # zmeny} other {{provider, select, GITLAB {MR} other {PR}} otvorený · # zmien}}",
   "git_status_pushed_at": "odoslané {time}",
+  "git_status_ready_to_push": "Pripravené na odoslanie",
+  "git_status_ready_to_update": "Pripravené na aktualizáciu",
   "git_status_updated_at": "aktualizované {time}",
   "git_status_updates_at": "aktualizuje {time}",
   "git_status_up_to_date": "Aktuálne",

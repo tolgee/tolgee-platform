@@ -2206,6 +2206,8 @@
   "git_status_pull_request_open": "{provider, select, GITLAB {MR} other {PR}} ouverte",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} ouverte · # changement} other {{provider, select, GITLAB {MR} other {PR}} ouverte · # changements} }",
   "git_status_pushed_at": "poussé {time}",
+  "git_status_ready_to_push": "Prêt à pousser",
+  "git_status_ready_to_update": "Prêt à mettre à jour",
   "git_status_updated_at": "mis à jour {time}",
   "git_status_updates_at": "met à jour {time}",
   "git_status_up_to_date": "À jour",

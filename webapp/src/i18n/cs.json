@@ -2212,6 +2212,8 @@
   "git_status_pull_request_open": "PR otevřeno",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} otevřen · # změna} few {{provider, select, GITLAB {MR} other {PR}} otevřen · # změny} many {{provider, select, GITLAB {MR} other {PR}} otevřen · # změny} other {{provider, select, GITLAB {MR} other {PR}} otevřen · # změn}}",
   "git_status_pushed_at": "odesláno {time}",
+  "git_status_ready_to_push": "Připraveno k odeslání",
+  "git_status_ready_to_update": "připraveno k aktualizaci",
   "git_status_updated_at": "aktualizováno {time}",
   "git_status_updates_at": "aktualizuje {time}",
   "git_status_up_to_date": "Aktuální",

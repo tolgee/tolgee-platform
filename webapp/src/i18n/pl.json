@@ -2044,6 +2044,8 @@
   "git_status_pull_request_open": "{provider, select, GITLAB {MR} other {PR}} otwarte",
   "git_status_pull_request_open_changes": "{count, plural, one {{provider, select, GITLAB {MR} other {PR}} otwarty · # zmiana} many {{provider, select, GITLAB {MR} other {PR}} otwarty · # zmian} other {{provider, select, GITLAB {MR} other {PR}} otwarty · # zmiany} }",
   "git_status_pushed_at": "wypchnięto {time}",
+  "git_status_ready_to_push": "Gotowe do wypchnięcia",
+  "git_status_ready_to_update": "Gotowe do aktualizacji",
   "git_status_updated_at": "zaktualizowano {time}",
   "git_status_updates_at": "aktualizuje {time}",
   "git_status_up_to_date": "Aktualny",
