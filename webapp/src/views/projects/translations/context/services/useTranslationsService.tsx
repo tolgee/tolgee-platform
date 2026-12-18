@@ -8,6 +8,7 @@ import {
 } from 'tg.service/http/useQueryApi';
 import { components, operations } from 'tg.service/apiSchema.generated';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
+import { useUrlSearchArray } from 'tg.hooks/useUrlSearch';
 import { projectPreferencesService } from 'tg.service/ProjectPreferencesService';
 import { putBaseLangFirst } from 'tg.fixtures/putBaseLangFirst';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
@@ -98,6 +99,22 @@ export const useTranslationsService = (props: Props) => {
   const [languages, _setLanguages] = useState<string[] | undefined>(
     props.initialLangs || undefined
   );
+
+  const urlLanguages = useUrlSearchArray().languages;
+  const urlLanguagesKey = urlLanguages?.join(',');
+  useEffect(() => {
+    if (!urlLanguages?.length) {
+      return;
+    }
+    const limit = config.translationsViewLanguagesLimit;
+    const linked =
+      limit >= 0 ? urlLanguages.slice(0, limit) : [...urlLanguages];
+    if (linked.join(',') === languages?.join(',')) {
+      return;
+    }
+    _setLanguages(linked);
+    updateQuery({ languages: linked });
+  }, [urlLanguagesKey]);
 
   const [manuallyInserted, setManuallyInserted] = useState(0);
 

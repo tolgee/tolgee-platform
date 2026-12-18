@@ -1,4 +1,8 @@
-import { internalFetch, login } from '../../common/apiCalls/common';
+import {
+  internalFetch,
+  login,
+  setTranslationsViewLanguagesLimit,
+} from '../../common/apiCalls/common';
 import { workNotificationsTestData } from '../../common/apiCalls/testData/testData';
 import { waitForGlobalLoading } from '../../common/loading';
 import { HOST } from '../../common/constants';
@@ -26,6 +30,7 @@ describe('work notifications', () => {
   });
 
   afterEach(() => {
+    setTranslationsViewLanguagesLimit(-1);
     workNotificationsTestData.clean();
   });
 
@@ -61,6 +66,45 @@ describe('work notifications', () => {
     });
     popup.open();
     popup.getWorkItem('TRANSLATIONS_TO_CHECK').should('have.length', 2);
+  });
+
+  it('opens the work in its languages from the translations view', () => {
+    cy.visit(`${HOST}/projects/${projectId}/translations?languages=en`);
+    gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'en' })
+      .first()
+      .should('be.visible');
+    gcyAdvanced({
+      value: 'translations-table-cell-translation',
+      lang: 'de',
+    }).should('not.exist');
+
+    popup.open();
+    popup.getWorkItem('TRANSLATIONS_TO_CHECK').click();
+
+    cy.gcy('translations-notification-prefilter').should('be.visible');
+    gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'de' })
+      .first()
+      .should('be.visible');
+  });
+
+  it('opens only as many languages of a link as the limit allows', () => {
+    setTranslationsViewLanguagesLimit(2);
+    cy.visit(`${HOST}/projects/${projectId}/translations?languages=en`);
+    gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'en' })
+      .first()
+      .should('be.visible');
+
+    popup.open();
+    popup.getWorkItem('NEW_KEYS').click();
+
+    cy.gcy('translations-notification-prefilter').should('be.visible');
+    gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'de' })
+      .first()
+      .should('be.visible');
+    gcyAdvanced({
+      value: 'translations-table-cell-translation',
+      lang: 'fr',
+    }).should('not.exist');
   });
 
   it('opens the counted new keys', () => {
