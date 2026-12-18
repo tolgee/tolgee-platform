@@ -7,8 +7,13 @@ import {
   styled,
 } from '@mui/material';
 import { T } from '@tolgee/react';
+import { useHistory } from 'react-router-dom';
+
+import { LINKS, PARAMS } from 'tg.constants/links';
+import { useConfig, useOrganizationUsage } from 'tg.globalContext/helpers';
 import { SpendingLimitExceededDescription } from 'tg.component/security/SignUp/SpendingLimitExceededDesciption';
 import { PlanLimitPopoverWrapper } from './generic/PlanLimitPopoverWrapper';
+import { getSpendingLimitPopoverVariant } from 'tg.ee.module/billing/limitPopover/spendingLimitPopoverVariant';
 
 const StyledDialogContent = styled(DialogContent)`
   display: grid;
@@ -24,6 +29,46 @@ type Props = {
 export const PlanLimitPopoverSpendingLimitExceeded: React.FC<
   React.PropsWithChildren<Props>
 > = ({ open, onClose }) => {
+  const config = useConfig();
+  const history = useHistory();
+  const { spendingLimitErrorCode, spendingLimitErrorOrganization } =
+    useOrganizationUsage();
+
+  const variant = getSpendingLimitPopoverVariant({
+    billingEnabled: config.billing.enabled,
+    organizationRole: spendingLimitErrorOrganization?.role,
+    errorCode: spendingLimitErrorCode,
+  });
+
+  function getDescription() {
+    if (variant === 'changeLimit') {
+      return (
+        <T
+          keyName="spending_limit_dialog_description_mt_credits_owner"
+          defaultValue="Your organization has reached its monthly MT credits spending limit. You can change it in Billing settings."
+        />
+      );
+    }
+    if (variant === 'askOwner') {
+      return (
+        <T
+          keyName="spending_limit_dialog_description_mt_credits_member"
+          defaultValue="Your organization has reached its monthly MT credits spending limit. Ask an organization owner to change it in Billing settings."
+        />
+      );
+    }
+    return <SpendingLimitExceededDescription />;
+  }
+
+  const handleChangeLimit = () => {
+    onClose();
+    history.push(
+      LINKS.ORGANIZATION_BILLING.build({
+        [PARAMS.ORGANIZATION_SLUG]: spendingLimitErrorOrganization!.slug,
+      })
+    );
+  };
+
   return (
     <PlanLimitPopoverWrapper
       open={open}
@@ -35,7 +80,7 @@ export const PlanLimitPopoverSpendingLimitExceeded: React.FC<
       </DialogTitle>
       <StyledDialogContent>
         <DialogContentText id="alert-dialog-description">
-          <SpendingLimitExceededDescription />
+          {getDescription()}
         </DialogContentText>
       </StyledDialogContent>
 
@@ -48,6 +93,19 @@ export const PlanLimitPopoverSpendingLimitExceeded: React.FC<
         >
           <T keyName="spending_limit_dialog_close" />
         </Button>
+        {variant === 'changeLimit' && (
+          <Button
+            data-cy="spending-limit-dialog-change-limit"
+            onClick={handleChangeLimit}
+            color="primary"
+            variant="contained"
+          >
+            <T
+              keyName="spending_limit_dialog_change_limit"
+              defaultValue="Change limit"
+            />
+          </Button>
+        )}
       </DialogActions>
     </PlanLimitPopoverWrapper>
   );

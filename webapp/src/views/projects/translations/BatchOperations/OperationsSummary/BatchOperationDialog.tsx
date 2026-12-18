@@ -28,6 +28,7 @@ import { useOperationCancel } from './useOperationCancel';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useLoadingRegister } from 'tg.component/GlobalLoading';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
+import { getLimitErrorOrganization } from 'tg.globalContext/useOrganizationUsageService';
 import { errorAction } from 'tg.service/http/errorAction';
 
 type Props = {
@@ -102,7 +103,10 @@ export const BatchOperationDialog = ({
       return;
     }
     if (data.errorMessage === 'credit_spending_limit_exceeded') {
-      incrementSpendingLimitErrors();
+      incrementSpendingLimitErrors(
+        data.errorMessage,
+        getLimitErrorOrganization(project)
+      );
       return;
     }
     // A batch job fails asynchronously, so its limit errors never pass through the HTTP handler.

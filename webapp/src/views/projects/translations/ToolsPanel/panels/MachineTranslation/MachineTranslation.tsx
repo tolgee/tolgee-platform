@@ -12,6 +12,7 @@ import { TabMessage } from '../../common/TabMessage';
 import { PanelContentProps } from '../../common/types';
 import { MachineTranslationItem } from './MachineTranslationItem';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
+import { getLimitErrorOrganization } from 'tg.globalContext/useOrganizationUsageService';
 import { MachineTranslationPromptWrapper } from './MachineTranslationPromptWrapper';
 
 const StyledContainer = styled('div')`
@@ -114,7 +115,7 @@ export const MachineTranslation: React.FC<
       increaseCreditPlanLimitErrors();
     }
     if (outOfCreditsSpendingLimitExceeded) {
-      increaseCreditSpendingLimitErrors();
+      increaseCreditSpendingLimitErrors(getLimitErrorOrganization(project));
     }
   }, [outOfPlanCredits, outOfCreditsSpendingLimitExceeded]);
 
