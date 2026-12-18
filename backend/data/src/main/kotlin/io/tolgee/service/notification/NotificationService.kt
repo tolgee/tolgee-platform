@@ -4,6 +4,7 @@ import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.batch.request.NotificationEmailRequest
 import io.tolgee.batch.request.NotificationEmailTarget
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.dtos.response.CursorValue
 import io.tolgee.events.OnNotificationsChangedForUser
@@ -12,13 +13,21 @@ import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
 import io.tolgee.repository.notification.NotificationRepository
+import io.tolgee.security.ratelimit.RateLimitBlockedException
+import io.tolgee.security.ratelimit.RateLimitPolicy
+import io.tolgee.security.ratelimit.RateLimitService
+import io.tolgee.security.ratelimit.RateLimitedException
+import io.tolgee.util.executeInNewTransaction
 import jakarta.transaction.Transactional
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import java.sql.Timestamp
+import java.time.Duration
 import java.time.Instant
 
 @Service
@@ -29,6 +38,10 @@ class NotificationService(
   private val notificationSettingsService: NotificationSettingsService,
   @Lazy
   private val batchJobService: BatchJobService,
+  @Lazy
+  private val rateLimitService: RateLimitService,
+  private val tolgeeProperties: TolgeeProperties,
+  private val transactionManager: PlatformTransactionManager,
 ) {
   fun getNotifications(
     userId: Long,
@@ -87,6 +100,7 @@ class NotificationService(
     val emailTargets =
       notifications
         .filter { it.type.group == NotificationTypeGroup.MENTIONS && isOn(it, NotificationChannel.EMAIL) }
+        .filter { isMentionEmailWithinLimits(it) }
         .map { NotificationEmailTarget.comment(it.user.id, requireNotNull(it.linkedComment).id, it.type) }
     if (emailTargets.isEmpty()) return
     batchJobService.startJob(
@@ -94,6 +108,33 @@ class NotificationService(
       type = BatchJobType.NOTIFICATION_EMAIL,
       isHidden = true,
     )
+  }
+
+  private fun isMentionEmailWithinLimits(notification: Notification): Boolean {
+    val limits = tolgeeProperties.notifications
+    val authorId = requireNotNull(notification.originatingUser).id
+    // The rate limit cache writes on commit, so inside the comment's transaction every check would see the same bucket.
+    return executeInNewTransaction(
+      transactionManager,
+      propagationBehavior = TransactionDefinition.PROPAGATION_NOT_SUPPORTED,
+    ) {
+      tryConsume("mention-email::author.$authorId", limits.mentionEmailsPerAuthorPerHour) &&
+        tryConsume("mention-email::recipient.${notification.user.id}", limits.mentionEmailsPerRecipientPerHour)
+    }
+  }
+
+  private fun tryConsume(
+    bucketName: String,
+    limit: Int,
+  ): Boolean {
+    try {
+      rateLimitService.consumeBucket(RateLimitPolicy(bucketName, limit, Duration.ofHours(1), false))
+      return true
+    } catch (e: RateLimitedException) {
+      return false
+    } catch (e: RateLimitBlockedException) {
+      return false
+    }
   }
 
   private fun saveIfInAppEnabled(notification: Notification) {
