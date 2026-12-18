@@ -3,6 +3,8 @@ package io.tolgee.ee.service
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
+import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.constants.Caches
@@ -16,6 +18,7 @@ import io.tolgee.ee.component.llm.AnthropicApiService
 import io.tolgee.ee.component.llm.GoogleAiApiService
 import io.tolgee.ee.component.llm.OpenaiApiService
 import io.tolgee.ee.component.llm.TolgeeApiService
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.FailedDependencyException
 import io.tolgee.exceptions.InvalidStateException
 import io.tolgee.exceptions.LlmProviderNotFoundException
@@ -63,6 +66,7 @@ class LlmProviderService(
 ) {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
+  private val secretsProxyMatcher by lazy { SecretsProxyMatcher(tolgeeProperties) }
   private var lastUsedMap: MutableMap<String, Long> = mutableMapOf()
 
   fun callProvider(
@@ -239,6 +243,9 @@ class LlmProviderService(
           responseTimeout = timeout,
           followRedirects = false,
         )
+      if (provider.serverConfigured && secretsProxyMatcher.matches(apiUrl)) {
+        interceptors.add(SecretsProxyHeaderInterceptor(secretsProxyMatcher))
+      }
     }
   }
 
@@ -381,6 +388,7 @@ class LlmProviderService(
 
   private fun validateApiUrl(apiUrl: String) {
     if (apiUrl.isNotBlank()) {
+      if (secretsProxyMatcher.matches(apiUrl)) throw BadRequestException(Message.URL_NOT_VALID)
       urlSecurity.validateUrl(apiUrl)
     }
   }

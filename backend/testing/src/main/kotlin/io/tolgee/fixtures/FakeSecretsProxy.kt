@@ -24,6 +24,7 @@ class FakeSecretsProxy : AutoCloseable {
 
   private val answers = ConcurrentHashMap<String, Answer>()
   private val recorded = CopyOnWriteArrayList<RecordedRequest>()
+  private val overrides = CopyOnWriteArrayList<Triple<String, String, Answer>>()
 
   val requests: List<RecordedRequest> get() = recorded
 
@@ -40,6 +41,7 @@ class FakeSecretsProxy : AutoCloseable {
   fun reset() {
     recorded.clear()
     answers.clear()
+    overrides.clear()
     respond(
       "/deepl/v2/translate",
       200,
@@ -74,10 +76,19 @@ class FakeSecretsProxy : AutoCloseable {
     answers[path] = Answer(status, body, mapOf("Content-Type" to "application/json") + headers)
   }
 
+  fun respondIfHeaderContains(
+    path: String,
+    headerValue: String,
+    status: Int,
+    body: String,
+  ) {
+    overrides.add(Triple(path, headerValue, Answer(status, body, mapOf("Content-Type" to "application/json"))))
+  }
+
   private fun handle(exchange: HttpExchange) {
     val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
     val path = exchange.requestURI.rawPath
-    recorded.add(
+    val request =
       RecordedRequest(
         exchange.requestMethod,
         path,
@@ -85,9 +96,13 @@ class FakeSecretsProxy : AutoCloseable {
         exchange.requestHeaders.entries
           .associate { it.key.lowercase() to it.value.joinToString(",") },
         body,
-      ),
-    )
-    val answer = answers[path] ?: Answer(404, "", emptyMap())
+      )
+    recorded.add(request)
+    val headerValues = request.headers.values
+    val answer =
+      overrides.firstOrNull { (p, needle, _) -> p == path && headerValues.any { it.contains(needle) } }?.third
+        ?: answers[path]
+        ?: Answer(404, "", emptyMap())
     answer.headers.forEach { exchange.responseHeaders.add(it.key, it.value) }
     val bytes = answer.body.toByteArray()
     exchange.sendResponseHeaders(answer.status, if (bytes.isEmpty()) -1 else bytes.size.toLong())

@@ -1,8 +1,10 @@
 package io.tolgee.ee.component.llm
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.dtos.LlmParams
+import io.tolgee.dtos.LlmProviderDto
 import io.tolgee.dtos.PromptResult
 import io.tolgee.exceptions.LlmEmptyResponseException
 import io.tolgee.util.Logging
@@ -18,15 +20,17 @@ import org.springframework.web.client.exchange
 
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
-class GoogleAiApiService :
-  AbstractLlmApiService(),
+class GoogleAiApiService(
+  private val secretsProxyMatcher: SecretsProxyMatcher? = null,
+) : AbstractLlmApiService(),
   Logging {
   override fun translate(
     params: LlmParams,
     config: LlmProviderInterface,
     restTemplate: RestTemplate,
   ): PromptResult {
-    val headers = getHeaders(config)
+    val viaProxy = isViaProxy(config)
+    val headers = getHeaders(config, viaProxy)
     val contents = getContents(params)
 
     val requestBody =
@@ -42,7 +46,8 @@ class GoogleAiApiService :
 
     val response: ResponseEntity<ResponseBody> =
       restTemplate.exchange<ResponseBody>(
-        "${config.apiUrl}/v1beta/models/${config.model}:generateContent?key=${config.apiKey}",
+        "${config.apiUrl}/v1beta/models/${config.model}:generateContent" +
+          if (viaProxy) "" else "?key=${config.apiKey}",
         HttpMethod.POST,
         request,
       )
@@ -102,10 +107,21 @@ class GoogleAiApiService :
     return contents
   }
 
-  fun getHeaders(config: LlmProviderInterface): HttpHeaders {
+  private fun isViaProxy(config: LlmProviderInterface) =
+    (config as? LlmProviderDto)?.serverConfigured == true &&
+      secretsProxyMatcher?.matches(config.apiUrl ?: "") == true
+
+  fun getHeaders(
+    config: LlmProviderInterface,
+    viaProxy: Boolean = false,
+  ): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
-    headers.set("api-key", config.apiKey)
+    if (viaProxy) {
+      headers.set("x-goog-api-key", config.apiKey)
+    } else {
+      headers.set("api-key", config.apiKey)
+    }
     return headers
   }
 
