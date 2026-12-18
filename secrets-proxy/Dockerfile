@@ -9,19 +9,29 @@ RUN apt-get update \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-COPY tests/common/fake_provider.rs ./tests/common/fake_provider.rs
-COPY examples ./examples
 RUN case "$TARGETARCH" in \
       amd64) T=x86_64-unknown-linux-musl ;; \
       arm64) T=aarch64-unknown-linux-musl ;; \
       *) echo "unsupported arch $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && cargo zigbuild --release --locked --target "$T" --bin secrets-proxy --example fake_provider \
+    && cargo zigbuild --release --locked --target "$T" --bin secrets-proxy \
     && mkdir /out \
-    && cp "target/$T/release/secrets-proxy" "target/$T/release/examples/fake_provider" /out/
+    && cp "target/$T/release/secrets-proxy" /out/
+
+FROM build AS fake-build
+ARG TARGETARCH
+COPY tests/common/fake_provider.rs ./tests/common/fake_provider.rs
+COPY examples ./examples
+RUN case "$TARGETARCH" in \
+      amd64) T=x86_64-unknown-linux-musl ;; \
+      arm64) T=aarch64-unknown-linux-musl ;; \
+    esac \
+    && cargo zigbuild --release --locked --target "$T" --example fake_provider \
+    && mkdir /fake-out \
+    && cp "target/$T/release/examples/fake_provider" /fake-out/
 
 FROM scratch AS fake-provider
-COPY --from=build /out/fake_provider /fake_provider
+COPY --from=fake-build /fake-out/fake_provider /fake_provider
 USER 65532:65532
 EXPOSE 8081
 ENTRYPOINT ["/fake_provider"]
