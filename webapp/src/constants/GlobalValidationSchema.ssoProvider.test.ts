@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Validation } from './GlobalValidationSchema';
+import { Validation } from 'tg.constants/GlobalValidationSchema';
 
 describe('SSO provider client secret', () => {
   const t = ((key: string) => key) as any;
