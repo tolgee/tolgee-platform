@@ -15,6 +15,7 @@ const loginRedirectSso = vi.fn();
 
 vi.mock('@tolgee/react', () => ({
   T: ({ keyName }: { keyName: string }) => keyName,
+  useTranslate: () => ({ t: (key: string) => key }),
 }));
 
 vi.mock('react-router-dom', () => ({
@@ -49,13 +50,27 @@ vi.mock('tg.hooks/useOAuthServices', () => ({
 }));
 
 vi.mock('tg.component/common/form/StandardForm', () => ({
-  StandardForm: ({ submitButtons }: { submitButtons: ReactNode }) => (
-    <>{submitButtons}</>
+  StandardForm: ({
+    submitButtons,
+    children,
+  }: {
+    submitButtons: ReactNode;
+    children: ReactNode;
+  }) => (
+    <>
+      {children}
+      {submitButtons}
+    </>
   ),
 }));
 
 vi.mock('tg.component/common/form/fields/TextField', () => ({
-  TextField: () => null,
+  TextField: ({ name, type, InputProps }: any) => (
+    <>
+      <input name={name} type={type} />
+      {InputProps?.endAdornment}
+    </>
+  ),
 }));
 
 const SIGN_IN_BUTTONS = [
@@ -132,4 +147,16 @@ describe('LoginCredentialsForm', () => {
       expect(get(selector).matches('.Mui-disabled')).toBe(true);
     }
   );
+
+  it('shows and hides the password with the eye button', () => {
+    render();
+    const input = () => get('input[name="password"]');
+    expect(input().getAttribute('type')).toBe('password');
+
+    act(() => get('[data-cy="password-visibility-toggle"]').click());
+    expect(input().getAttribute('type')).toBe('text');
+
+    act(() => get('[data-cy="password-visibility-toggle"]').click());
+    expect(input().getAttribute('type')).toBe('password');
+  });
 });
