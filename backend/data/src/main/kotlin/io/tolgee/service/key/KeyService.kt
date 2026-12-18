@@ -374,6 +374,11 @@ class KeyService(
     aiPlaygroundResultService.deleteResultsByKeys(listOf(id))
   }
 
+  fun findTrashedNames(
+    projectId: Long,
+    branch: String?,
+  ): List<String> = keyRepository.findTrashedNames(projectId, branch)
+
   @Transactional
   fun softDeleteMultiple(
     ids: Collection<Long>,

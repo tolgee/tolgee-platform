@@ -445,7 +445,7 @@ class GitPushService(
       commitToHead(job, tip, changes, expectedTip = head?.sha, progress)
         ?: return lookAgain(job, progress, mayLookAgain)
 
-    val description = describe(changes)
+    val description = describe(changes, planner.deletedKeysKept(plan, job.request))
     if (open == null) {
       val opened = gitProvider.openPullRequest(job.repo, job.headBranch, job.gitBranch, job.commitMessage, description)
       return Outcome.Pushed(opened, changed, commit, tip)
@@ -760,9 +760,18 @@ class GitPushService(
     return GitPushTiming.retryAt(now, mapping.failedAttempts)
   }
 
-  private fun describe(changes: List<GitPlannedFile>): String {
+  private fun describe(
+    changes: List<GitPlannedFile>,
+    deletedKeys: List<String>,
+  ): String {
     val lines = changes.joinToString("\n") { "- `${it.path}`: ${it.changedKeys} changed, ${it.addedKeys} added" }
-    return "Translations updated by Tolgee.\n\n$lines\n"
+    val summary = "Translations updated by Tolgee.\n\n$lines\n"
+    if (deletedKeys.isEmpty()) return summary
+    val listed = deletedKeys.take(MAX_LISTED_KEYS).joinToString("\n") { "- `${it.replace('`', '\'')}`" }
+    val more = (deletedKeys.size - MAX_LISTED_KEYS).takeIf { it > 0 }?.let { "\n- and $it more" }.orEmpty()
+    return summary +
+      "\nThese keys were deleted in Tolgee and are still in the files. Tolgee never removes keys from the files, " +
+      "so remove them when the code no longer uses them.\n\n$listed$more\n"
   }
 
   private class PushJob(
@@ -862,6 +871,7 @@ class GitPushService(
 
   companion object {
     private const val COMMIT_ATTEMPTS = 3
+    private const val MAX_LISTED_KEYS = 50
 
     fun lockName(branchMappingId: Long): String = "git_push_$branchMappingId"
 
