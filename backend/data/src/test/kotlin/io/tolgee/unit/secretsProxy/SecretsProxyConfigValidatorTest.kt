@@ -52,6 +52,18 @@ class SecretsProxyConfigValidatorTest {
   }
 
   @Test
+  fun `malformed url fails without echoing it`() {
+    listOf("not a url", "secrets-proxy:8080/x", "http:///x").forEach {
+      properties = TolgeeProperties()
+      withProxy()
+      properties.secretsProxy.url = it
+      assertThatThrownBy { validate() }
+        .hasMessageContaining("tolgee.secrets-proxy.url")
+        .hasMessageNotContaining(it)
+    }
+  }
+
+  @Test
   fun `secret without url fails`() {
     properties.secretsProxy.secret = secret
     assertThatThrownBy { validate() }.hasMessageContaining("tolgee.secrets-proxy.url")

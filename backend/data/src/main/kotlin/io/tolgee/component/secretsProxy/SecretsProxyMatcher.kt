@@ -20,6 +20,7 @@ class SecretsProxyMatcher(
     if (!enabled) return false
     val proxyUri = parse(base) ?: return false
     val uri = parse(url) ?: return false
+    if (uri.userInfo != null || hasDotSegment(uri)) return false
     return uri.scheme.equals(proxyUri.scheme, ignoreCase = true) &&
       uri.host.equals(proxyUri.host, ignoreCase = true) &&
       port(uri) == port(proxyUri) &&
@@ -40,6 +41,12 @@ class SecretsProxyMatcher(
     } catch (e: java.net.URISyntaxException) {
       null
     }
+
+  private fun hasDotSegment(uri: URI) =
+    uri.rawPath
+      .replace("%2e", ".", ignoreCase = true)
+      .split('/')
+      .any { it == "." || it == ".." }
 
   private fun path(uri: URI) = uri.rawPath.trimEnd('/')
 

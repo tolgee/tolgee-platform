@@ -50,4 +50,46 @@ class SecretsProxyMatcherTest {
     assertThat(matcher.enabled).isFalse()
     assertThat(matcher.matches("http://p/openai")).isFalse()
   }
+
+  @Test
+  fun `refuses userinfo`() {
+    assertThat(matcher("http://secrets-proxy:8080").matches("http://secrets-proxy:8080@evil.com/openai")).isFalse()
+    assertThat(matcher("http://p").matches("http://user@p/openai")).isFalse()
+  }
+
+  @Test
+  fun `default port equals none and host is case insensitive`() {
+    assertThat(matcher("http://p/").matches("http://p:80/openai")).isTrue()
+    assertThat(matcher("http://p:80").matches("http://p/openai")).isTrue()
+    assertThat(matcher("http://Secrets-Proxy:8080").matches("http://secrets-proxy:8080/openai")).isTrue()
+  }
+
+  @Test
+  fun `query and fragment are ignored`() {
+    val matcher = matcher("http://p/base")
+    assertThat(matcher.matches("http://p/base/openai?x=1#f")).isTrue()
+    assertThat(matcher.matches("http://p/other?path=/base/openai")).isFalse()
+    assertThat(matcher.routeOf("http://p/base/openai?x=1#f")).isEqualTo("openai")
+  }
+
+  @Test
+  fun `refuses dot segments`() {
+    val matcher = matcher("http://p/base")
+    listOf(
+      "http://p/base/../deepl",
+      "http://p/base/%2e%2e/x",
+      "http://p/base/%2E%2e/x",
+      "http://p/base/./openai",
+      "http://p/base/openai/..",
+    ).forEach {
+      assertThat(matcher.matches(it)).describedAs(it).isFalse()
+      assertThat(matcher.routeOf(it)).describedAs(it).isNull()
+    }
+  }
+
+  @Test
+  fun `unparseable url does not match`() {
+    assertThat(matcher("http://p").matches("http://p/a b")).isFalse()
+    assertThat(matcher("http://p").matches("not a url")).isFalse()
+  }
 }

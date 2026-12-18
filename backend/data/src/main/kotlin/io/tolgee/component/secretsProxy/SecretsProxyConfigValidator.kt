@@ -3,6 +3,8 @@ package io.tolgee.component.secretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.stereotype.Component
+import java.net.URI
+import java.net.URISyntaxException
 
 @Component
 class SecretsProxyConfigValidator(
@@ -13,6 +15,7 @@ class SecretsProxyConfigValidator(
     val proxy = tolgeeProperties.secretsProxy
     val secret = proxy.secret
     if (matcher.enabled) {
+      check(isValidUrl(proxy.url!!)) { "tolgee.secrets-proxy.url is not a valid absolute URL" }
       check(secret != null && secret.length >= MIN_SECRET_LENGTH) {
         "tolgee.secrets-proxy.secret must be at least $MIN_SECRET_LENGTH characters when tolgee.secrets-proxy.url is set"
       }
@@ -60,6 +63,13 @@ class SecretsProxyConfigValidator(
   companion object {
     const val MIN_SECRET_LENGTH = 32
     private val KEY_NAME = Regex("^[a-z0-9-]{1,64}$")
+
+    private fun isValidUrl(url: String) =
+      try {
+        URI(url).let { it.scheme != null && it.host != null }
+      } catch (e: URISyntaxException) {
+        false
+      }
 
     fun isKeyName(s: String) = KEY_NAME.matches(s) && '-' in s
   }
