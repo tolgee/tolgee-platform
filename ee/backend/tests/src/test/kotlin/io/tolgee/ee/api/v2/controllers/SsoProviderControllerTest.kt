@@ -45,12 +45,12 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `creates and returns sso provider`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant(),
     ).andIsOk
 
     loginAsUser(testData.user)
-    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+    performAuthGet(ssoUrl)
       .andIsOk
       .andAssertThatJson {
         node("domain").isEqualTo("google")
@@ -66,18 +66,18 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `allows organization admin to modify tenant when domain is unmodified sso provider`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant(),
     ).andIsOk
 
     loginAsUser(testData.user)
 
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant1(),
     ).andIsOk
 
-    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+    performAuthGet(ssoUrl)
       .andIsOk
       .andAssertThatJson {
         node("domain").isEqualTo("google")
@@ -93,18 +93,18 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `doesn't allow organization admin to modify tenant domain`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant(),
     ).andIsOk
 
     loginAsUser(testData.user)
 
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant0(),
     ).andIsForbidden
 
-    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+    performAuthGet(ssoUrl)
       .andIsOk
       .andAssertThatJson {
         node("domain").isEqualTo("google")
@@ -119,12 +119,12 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `always creates sso provider when disabled`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant2(),
     ).andIsOk
 
     loginAsUser(testData.user)
-    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+    performAuthGet(ssoUrl)
       .andIsOk
       .andAssertThatJson {
         node("domain").isEqualTo("")
@@ -139,11 +139,11 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `never returns the stored client secret`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant(),
     ).andIsOk.andAssertThatJson { node("clientSecret").isAbsent() }
 
-    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+    performAuthGet(ssoUrl)
       .andIsOk
       .andAssertThatJson {
         node("clientSecret").isAbsent()
@@ -153,22 +153,44 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `update with empty client secret keeps the stored secret`() {
-    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+    performAuthPut(ssoUrl, requestTenant()).andIsOk
 
-    performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
-      requestTenant() + mapOf("clientId" to "changed_client_id", "clientSecret" to "", "tokenUri" to "tokenUri/"),
-    ).andIsOk
+    performAuthPut(ssoUrl, requestTenant() + mapOf("clientSecret" to "")).andIsOk
 
     storedClientSecret().assert.isEqualTo("clientSecret")
   }
 
   @Test
+  fun `token uri differing only by a trailing slash still keeps the stored secret`() {
+    performAuthPut(ssoUrl, requestTenant()).andIsOk
+
+    performAuthPut(ssoUrl, requestTenant() + mapOf("clientSecret" to "", "tokenUri" to "tokenUri/")).andIsOk
+
+    storedClientSecret().assert.isEqualTo("clientSecret")
+  }
+
+  @Test
+  fun `disabling sso with an empty client secret keeps the stored secret`() {
+    performAuthPut(ssoUrl, requestTenant()).andIsOk
+
+    performAuthPut(ssoUrl, requestTenant() + mapOf("enabled" to false, "clientSecret" to "")).andIsOk
+
+    storedClientSecret().assert.isEqualTo("clientSecret")
+  }
+
+  @Test
+  fun `creating an enabled sso provider without a client secret is refused`() {
+    performAuthPut(ssoUrl, requestTenant() + mapOf("clientSecret" to ""))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.CANNOT_SET_SSO_PROVIDER_MISSING_FIELDS)
+  }
+
+  @Test
   fun `update changing the token uri requires the client secret again`() {
-    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+    performAuthPut(ssoUrl, requestTenant()).andIsOk
 
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant() + mapOf("clientSecret" to "", "tokenUri" to "https://attacker.example.com/token"),
     ).andIsBadRequest.andHasErrorMessage(Message.CANNOT_SET_SSO_PROVIDER_MISSING_FIELDS)
 
@@ -177,22 +199,24 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `update with new client secret replaces the stored secret`() {
-    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+    performAuthPut(ssoUrl, requestTenant()).andIsOk
 
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant() + mapOf("clientSecret" to "newSecret"),
     ).andIsOk
 
     storedClientSecret().assert.isEqualTo("newSecret")
   }
 
+  private val ssoUrl get() = "/v2/organizations/${testData.organization.id}/sso"
+
   private fun storedClientSecret() = tenantService.getTenant(testData.organization.id).clientSecret
 
   @Test
   fun `does not allow to save invalid sso provider #1`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenantInvalid1(),
     ).andIsBadRequest
   }
@@ -200,7 +224,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `does not allow to save invalid sso provider #2`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenantInvalid2(),
     ).andIsBadRequest
   }
@@ -208,7 +232,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `does not allow to save invalid sso provider #3`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenantInvalid3(),
     ).andIsBadRequest
   }
@@ -216,7 +240,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
   @Test
   fun `does not allow to save invalid sso provider #4`() {
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenantInvalid4(),
     ).andIsBadRequest
   }
@@ -226,7 +250,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
     this.userAccount = testData.userNotOwner
     loginAsUser(testData.userNotOwner.username)
     performAuthPut(
-      "/v2/organizations/${testData.organization.id}/sso",
+      ssoUrl,
       requestTenant(),
     ).andIsForbidden
   }

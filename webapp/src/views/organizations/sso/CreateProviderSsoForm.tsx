@@ -1,7 +1,6 @@
 import React from 'react';
 import { styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
-import { useFormikContext } from 'formik';
 import { StandardForm } from 'tg.component/common/form/StandardForm';
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
@@ -10,6 +9,8 @@ import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { Switch } from 'tg.component/common/form/fields/Switch';
 import { useIsAdmin } from 'tg.globalContext/helpers';
+import { withoutTrailingSlash } from 'tg.fixtures/withoutTrailingSlash';
+import { SsoClientSecretField } from 'tg.views/organizations/sso/SsoClientSecretField';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -25,34 +26,6 @@ type FormValues = {
   clientSecret: string;
   tokenUri: string;
   domain: string;
-};
-
-const withoutTrailingSlash = (url: string | undefined) =>
-  (url ?? '').replace(/\/+$/, '');
-
-const ClientSecretField = ({
-  disabled,
-  keepsStoredSecret,
-}: {
-  disabled: boolean;
-  keepsStoredSecret: (tokenUri: string | undefined) => boolean;
-}) => {
-  const { t } = useTranslate();
-  const { values } = useFormikContext<FormValues>();
-  return (
-    <TextField
-      disabled={disabled}
-      variant="standard"
-      name="clientSecret"
-      label={<T keyName="organization_sso_client_secret" />}
-      minHeight={false}
-      helperText={<T keyName="sso_client_secret_helper_text" />}
-      {...(keepsStoredSecret(values.tokenUri) && {
-        placeholder: `<${t('storage_form_keep_as_is')}>`,
-        InputLabelProps: { shrink: true },
-      })}
-    />
-  );
 };
 
 export function CreateProviderSsoForm({ data, disabled }) {
@@ -144,7 +117,7 @@ export function CreateProviderSsoForm({ data, disabled }) {
         />
       </StyledInputFields>
       <StyledInputFields>
-        <ClientSecretField
+        <SsoClientSecretField
           disabled={disabled}
           keepsStoredSecret={keepsStoredSecret}
         />

@@ -1,6 +1,7 @@
 import { TranslateFunction } from 'tg.constants/GlobalValidationSchema';
 import { components } from 'tg.service/apiSchema.generated';
 import * as Yup from 'yup';
+import { withoutTrailingSlash } from 'tg.fixtures/withoutTrailingSlash';
 
 export type LlmProviderModel = components['schemas']['LlmProviderModel'];
 export type LlmProviderType = Exclude<LlmProviderModel['type'], 'TOLGEE'>;
@@ -126,9 +127,6 @@ export const keepsStoredApiKey =
     provider.apiKeySet &&
     provider.type === type &&
     withoutTrailingSlash(apiUrl) === withoutTrailingSlash(provider.apiUrl);
-
-const withoutTrailingSlash = (url: string | undefined) =>
-  (url ?? '').replace(/\/+$/, '');
 
 export const getValidationSchema = (
   type: LlmProviderType,

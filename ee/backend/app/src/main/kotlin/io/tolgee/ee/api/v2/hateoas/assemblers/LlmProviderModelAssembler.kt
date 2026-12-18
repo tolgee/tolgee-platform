@@ -18,7 +18,7 @@ class LlmProviderModelAssembler :
       name = entity.name,
       type = entity.type,
       priority = entity.priority,
-      apiKeySet = !entity.apiKey.isNullOrEmpty(),
+      apiKeySet = !entity.apiKey.isNullOrBlank(),
       apiUrl = entity.apiUrl,
       model = entity.model,
       deployment = entity.deployment,

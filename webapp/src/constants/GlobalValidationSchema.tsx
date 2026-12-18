@@ -604,7 +604,7 @@ export class Validation {
         .max(255)
         .when('tokenUri', {
           is: (tokenUri: string | undefined) => !keepsStoredSecret(tokenUri),
-          then: Yup.string().required().max(255),
+          then: Yup.string().required(),
         }),
       authorizationUri: Yup.string()
         .required()
