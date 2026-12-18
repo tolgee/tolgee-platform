@@ -15,24 +15,46 @@ internal class XmlEntries private constructor(
   /** Where the closing tag of the root starts, or null for a root that is closed in its own tag. */
   private val closingStart: Int?,
 ) : GitFileEntriesInterface {
-  override fun withAppended(
-    kept: List<GitFileEntry>,
+  override fun withKept(
+    kept: List<KeptEntry>,
     from: GitFileEntriesInterface,
   ): String {
     if (kept.isEmpty()) return text
+    if (entries.isEmpty()) return withAppended(kept.map { it.entry }, from)
+    val body = StringBuilder(text)
+    kept
+      .groupBy({ placeOf(it.anchorId) }, { it.entry })
+      .toSortedMap(compareByDescending { it })
+      .forEach { (place, group) -> body.insert(place, group.joinToString("") { indent() + it.raw + LINE_END }) }
+    return body.replaceRange(rootStart, rootTagEnd, rootTagWith(from)).toString()
+  }
+
+  private fun placeOf(anchorId: String?): Int {
+    val anchor = anchorId?.let { id -> entries.first { it.id == id } } ?: return lineStart(entries.first().start)
+    return lineEnd(anchor.end)
+  }
+
+  private fun withAppended(
+    kept: List<GitFileEntry>,
+    from: GitFileEntriesInterface,
+  ): String {
     val added = kept.joinToString("") { indent() + it.raw + LINE_END }
+    val open = text.substring(0, rootStart) + rootTagWith(from)
+    if (closingStart != null) {
+      val closingLine = lineStart(closingStart)
+      return open + text.substring(rootTagEnd, closingLine) + added + text.substring(closingLine)
+    }
+    return open + LINE_END + added + "</$root>" + text.substring(rootTagEnd)
+  }
+
+  private fun rootTagWith(from: GitFileEntriesInterface): String {
     val rootEnd =
       text
         .substring(rootStart, rootTagEnd)
         .removeSuffix(">")
         .removeSuffix("/")
         .trimEnd()
-    val open = text.substring(0, rootStart) + rootEnd + attributesMissingFrom(from) + ">"
-    if (closingStart != null) {
-      val closingLine = lineStart(closingStart)
-      return open + text.substring(rootTagEnd, closingLine) + added + text.substring(closingLine)
-    }
-    return open + LINE_END + added + "</$root>" + text.substring(rootTagEnd)
+    return rootEnd + attributesMissingFrom(from) + ">"
   }
 
   /** A kept entry can use a namespace that only the root of its own file declares (`tools:ignore`). */

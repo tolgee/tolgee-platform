@@ -42,13 +42,31 @@ internal class StringsEntries private constructor(
   private val text: String,
   override val entries: List<GitFileEntry>,
 ) : GitFileEntriesInterface {
-  override fun withAppended(
-    kept: List<GitFileEntry>,
+  override fun withKept(
+    kept: List<KeptEntry>,
     from: GitFileEntriesInterface,
   ): String {
     if (kept.isEmpty()) return text
-    val gap = SEPARATOR.takeIf { text.isNotEmpty() && !text.endsWith(SEPARATOR) }.orEmpty()
-    return text + gap + kept.joinToString("") { it.raw + SEPARATOR }
+    if (entries.isEmpty()) {
+      val gap = SEPARATOR.takeIf { text.isNotEmpty() && !text.endsWith(SEPARATOR) }.orEmpty()
+      return text + gap + kept.joinToString("") { it.entry.raw + SEPARATOR }
+    }
+    val result = StringBuilder(text)
+    kept
+      .groupBy { it.anchorId }
+      .map { (anchorId, group) -> insertionOf(anchorId, group.map { it.entry }) }
+      .sortedByDescending { it.first }
+      .forEach { (place, inserted) -> result.insert(place, inserted) }
+    return result.toString()
+  }
+
+  private fun insertionOf(
+    anchorId: String?,
+    group: List<GitFileEntry>,
+  ): Pair<Int, String> {
+    val anchor = anchorId?.let { id -> entries.first { it.id == id } }
+    if (anchor == null) return entries.first().start to group.joinToString("") { it.raw + SEPARATOR }
+    return anchor.end to group.joinToString("") { SEPARATOR + it.raw }
   }
 
   override fun without(removed: List<GitFileEntry>): String {
