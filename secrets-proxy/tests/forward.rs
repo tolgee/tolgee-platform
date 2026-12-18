@@ -437,6 +437,20 @@ async fn replays_the_requests_the_platform_sdks_send() {
     assert_eq!(got.body.as_ref(), GZIP_FORM);
 }
 
+#[tokio::test]
+async fn google_translate_refuses_repeated_method_override() {
+    let (base, _rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let res = reqwest::Client::new()
+        .post(format!("{base}/google-translate/language/translate/v2"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("x-http-method-override", "GET")
+        .header("x-http-method-override", "DELETE")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
 const GZIP_FORM: &[u8] = &[
     0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xc3, 0x28, 0x80,
 ];

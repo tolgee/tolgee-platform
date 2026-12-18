@@ -54,10 +54,13 @@ async fn send(
     log: &mut CallLog,
 ) -> Result<reqwest::Response, Response> {
     let uri = request.uri();
-    let method_override = request
-        .headers()
-        .get("x-http-method-override")
-        .map(|v| v.to_str().unwrap_or("\0"));
+    let mut overrides = request.headers().get_all("x-http-method-override").iter();
+    let method_override = overrides.next().map(|v| {
+        if overrides.next().is_some() {
+            return "\0";
+        }
+        v.to_str().unwrap_or("\0")
+    });
     let matched = routes::resolve(request.method(), method_override, uri.path(), uri.query())
         .map_err(|r| match r {
             Reject::NotFound => not_found(),
