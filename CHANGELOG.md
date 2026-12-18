@@ -1,3 +1,16 @@
+# [3.264.0](https://github.com/tolgee/tolgee-platform/compare/v3.263.1...v3.264.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* allow only the import author to access import languages ([a5492f7](https://github.com/tolgee/tolgee-platform/commit/a5492f74e656e2e014d5a9cfd68e3c65da03a081))
+* check language view permission when reading or pairing import languages ([82bdf8c](https://github.com/tolgee/tolgee-platform/commit/82bdf8c17f43c914e437898b98a71d7ccc89415b))
+
+
+### Features
+
+* authentication audit log, revocable sessions and session management ([#3839](https://github.com/tolgee/tolgee-platform/issues/3839)) ([3b5637a](https://github.com/tolgee/tolgee-platform/commit/3b5637a4cb966cdfe976389069c35dad4a569069))
+
 ## [3.263.1](https://github.com/tolgee/tolgee-platform/compare/v3.263.0...v3.263.1) (2026-12-17)
 
 
