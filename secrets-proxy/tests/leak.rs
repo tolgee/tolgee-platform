@@ -106,10 +106,42 @@ async fn no_key_in_response_log_or_metric() {
             aws_auth.contains(AWS_ACCESS_KEY_ID),
             "fake got no signed key id"
         );
+
+        let checks = serde_json::json!({ "checks": [
+            { "route": "openai", "keyName": "openai-high-1", "model": "gpt-4.1" },
+            { "route": "anthropic", "keyName": "anthropic-high-1", "model": "claude" },
+            { "route": "google-ai", "keyName": "google-ai-1", "model": "gemini" },
+            { "route": "azure-openai", "keyName": "azure-openai-1", "model": "gpt-4o" },
+            { "route": "deepl" },
+            { "route": "google-translate" },
+            { "route": "azure-translate" },
+            { "route": "aws-translate" },
+        ]});
+        let res = reqwest::Client::new()
+            .post(format!("{base}/auth-check"))
+            .header("x-tolgee-proxy-secret", SECRET_A)
+            .header("content-type", "application/json")
+            .body(checks.to_string())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 200);
+        assert_clean(
+            &format!("auth-check {code} headers"),
+            &format!("{:?}", res.headers()),
+        );
+        let body = res.text().await.unwrap();
+        assert_clean(&format!("auth-check {code} body"), &body);
+        assert_eq!(body.matches("\"result\"").count(), 8, "{body}");
+        assert_eq!(rec.requests().len(), 2 * ROUTES.len());
     }
 
     let log_text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
     assert!(log_text.contains("duration_ms"), "no call log: {log_text}");
+    assert!(
+        log_text.contains("auth check probe"),
+        "no probe log: {log_text}"
+    );
     assert_clean("logs", &log_text);
     let metrics = reqwest::get(format!("http://{metrics_addr}/metrics"))
         .await

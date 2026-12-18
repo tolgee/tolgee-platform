@@ -1,6 +1,6 @@
 use axum::http::Method;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RouteId {
     OpenAi,
     Anthropic,
@@ -24,6 +24,13 @@ impl RouteId {
             RouteId::AzureTranslate => "azure-translate",
             RouteId::AwsTranslate => "aws-translate",
         }
+    }
+
+    pub fn is_llm(&self) -> bool {
+        matches!(
+            self,
+            RouteId::OpenAi | RouteId::Anthropic | RouteId::GoogleAi | RouteId::AzureOpenAi
+        )
     }
 
     #[allow(clippy::should_implement_trait)]
@@ -64,7 +71,7 @@ pub enum Reject {
     BadRequest,
 }
 
-fn is_name(s: &str) -> bool {
+pub fn is_name(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with('.')
         && s.bytes()

@@ -1,14 +1,15 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
 use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
 
 use tower_http::limit::RequestBodyLimitLayer;
 
+use crate::auth_check;
 use crate::caller_auth;
 use crate::config::Config;
 use crate::forward;
@@ -17,6 +18,8 @@ use crate::forward;
 pub struct AppState {
     pub config: Arc<Config>,
     pub client: reqwest::Client,
+    pub auth_check_ttl: Duration,
+    pub auth_check_cache: Arc<Mutex<auth_check::Cache>>,
 }
 
 impl AppState {
@@ -29,12 +32,15 @@ impl AppState {
         AppState {
             config: Arc::new(config),
             client,
+            auth_check_ttl: Duration::from_secs(600),
+            auth_check_cache: Arc::default(),
         }
     }
 }
 
 pub fn router(state: AppState) -> Router {
     let protected = Router::new()
+        .route("/auth-check", post(auth_check::handle))
         .fallback(forward::handle)
         .layer(RequestBodyLimitLayer::new(forward::BODY_LIMIT))
         .layer(middleware::from_fn_with_state(

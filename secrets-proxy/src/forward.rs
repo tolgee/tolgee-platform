@@ -61,7 +61,14 @@ async fn send(
         })?;
     let route = matched.route;
     log.route = route.as_str();
-    let (base, key_headers) = upstream(&state.config, route, request.headers(), log)?;
+    let name = key_name(route, request.headers());
+    let (base, key_headers) = upstream(&state.config, route, name).map_err(|e| match e {
+        NoKey::Route => not_found(),
+        NoKey::Name => unknown_key_name(&state.config, route, name),
+    })?;
+    if let Some(name) = name {
+        log.key_name = name.to_string();
+    }
     let unreachable = || error(StatusCode::BAD_GATEWAY, "upstream unreachable");
     let mut url = reqwest::Url::parse(&format!("{base}{}", matched.upstream_path))
         .map_err(|_| unreachable())?;
@@ -127,7 +134,7 @@ async fn send(
     })
 }
 
-fn sign_aws(
+pub fn sign_aws(
     url: &reqwest::Url,
     mut headers: HeaderMap,
     aws: &AwsTranslate,
@@ -152,14 +159,14 @@ fn route_headers(route: RouteId) -> &'static [&'static str] {
     }
 }
 
-type Upstream = (String, Vec<(&'static str, String)>);
+pub type Upstream = (String, Vec<(&'static str, String)>);
 
-fn upstream(
-    config: &Config,
-    route: RouteId,
-    headers: &HeaderMap,
-    log: &mut CallLog,
-) -> Result<Upstream, Response> {
+pub enum NoKey {
+    Route,
+    Name,
+}
+
+pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<Upstream, NoKey> {
     let base = |pick: fn(&Upstreams) -> &Option<String>, default: &str| {
         config
             .upstreams
@@ -172,17 +179,14 @@ fn upstream(
             base(|u| &u.openai, "https://api.openai.com"),
             vec![(
                 "authorization",
-                format!(
-                    "Bearer {}",
-                    named(config, config.openai.as_ref(), route, headers, log)?
-                ),
+                format!("Bearer {}", named(name, config.openai.as_ref())?),
             )],
         ),
         RouteId::Anthropic => (
             base(|u| &u.anthropic, "https://api.anthropic.com"),
             vec![(
                 "x-api-key",
-                named(config, config.anthropic.as_ref(), route, headers, log)?.to_string(),
+                named(name, config.anthropic.as_ref())?.to_string(),
             )],
         ),
         RouteId::GoogleAi => (
@@ -192,19 +196,19 @@ fn upstream(
             ),
             vec![(
                 "x-goog-api-key",
-                named(config, config.google_ai.as_ref(), route, headers, log)?.to_string(),
+                named(name, config.google_ai.as_ref())?.to_string(),
             )],
         ),
         RouteId::AzureOpenAi => {
-            let section = config.azure_openai.as_ref().ok_or_else(not_found)?;
-            let entry = lookup(config, &section.keys, route, headers, log)?;
+            let section = config.azure_openai.as_ref().ok_or(NoKey::Route)?;
+            let entry = lookup(&section.keys, name)?;
             (
                 entry.endpoint.trim_end_matches('/').to_string(),
                 vec![("api-key", entry.key.expose().to_string())],
             )
         }
         RouteId::Deepl => {
-            let key = config.deepl.as_ref().ok_or_else(not_found)?.key.expose();
+            let key = config.deepl.as_ref().ok_or(NoKey::Route)?.key.expose();
             let base = if key.ends_with(":fx") {
                 base(|u| &u.deepl_free, "https://api-free.deepl.com")
             } else {
@@ -216,7 +220,7 @@ fn upstream(
             )
         }
         RouteId::GoogleTranslate => {
-            let key = config.google_translate.as_ref().ok_or_else(not_found)?;
+            let key = config.google_translate.as_ref().ok_or(NoKey::Route)?;
             (
                 base(
                     |u| &u.google_translate,
@@ -226,7 +230,7 @@ fn upstream(
             )
         }
         RouteId::AzureTranslate => {
-            let section = config.azure_translate.as_ref().ok_or_else(not_found)?;
+            let section = config.azure_translate.as_ref().ok_or(NoKey::Route)?;
             let mut key_headers = vec![(
                 "ocp-apim-subscription-key",
                 section.key.expose().to_string(),
@@ -243,7 +247,7 @@ fn upstream(
             )
         }
         RouteId::AwsTranslate => {
-            let section = config.aws_translate.as_ref().ok_or_else(not_found)?;
+            let section = config.aws_translate.as_ref().ok_or(NoKey::Route)?;
             (
                 base(
                     |u| &u.aws_translate,
@@ -255,38 +259,29 @@ fn upstream(
     })
 }
 
-fn named<'a>(
-    config: &Config,
-    section: Option<&'a NamedKeys>,
-    route: RouteId,
-    headers: &HeaderMap,
-    log: &mut CallLog,
-) -> Result<&'a str, Response> {
-    let section = section.ok_or_else(not_found)?;
-    lookup(config, &section.keys, route, headers, log).map(ApiKey::expose)
+fn named<'a>(name: Option<&str>, section: Option<&'a NamedKeys>) -> Result<&'a str, NoKey> {
+    lookup(&section.ok_or(NoKey::Route)?.keys, name).map(ApiKey::expose)
 }
 
-fn lookup<'a, T>(
-    config: &Config,
-    keys: &'a BTreeMap<String, T>,
-    route: RouteId,
-    headers: &HeaderMap,
-    log: &mut CallLog,
-) -> Result<&'a T, Response> {
+fn lookup<'a, T>(keys: &'a BTreeMap<String, T>, name: Option<&str>) -> Result<&'a T, NoKey> {
+    name.and_then(|n| keys.get(n)).ok_or(NoKey::Name)
+}
+
+fn key_name(route: RouteId, headers: &HeaderMap) -> Option<&str> {
     let (header, prefix) = match route {
         RouteId::OpenAi => ("authorization", "Bearer "),
         RouteId::Anthropic => ("x-api-key", ""),
         RouteId::GoogleAi => ("x-goog-api-key", ""),
-        _ => ("api-key", ""),
+        RouteId::AzureOpenAi => ("api-key", ""),
+        _ => return None,
     };
-    let name = headers
+    headers
         .get(header)
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix(prefix));
-    if let Some((name, value)) = name.and_then(|n| keys.get_key_value(n)) {
-        log.key_name = name.clone();
-        return Ok(value);
-    }
+        .and_then(|v| v.strip_prefix(prefix))
+}
+
+fn unknown_key_name(config: &Config, route: RouteId, name: Option<&str>) -> Response {
     metrics::counter!("secrets_proxy_unknown_key_name_total", "route" => route.as_str())
         .increment(1);
     // a caller may send a real key where the name belongs; only log what is shaped like a name
@@ -294,7 +289,7 @@ fn lookup<'a, T>(
         .filter(|n| valid_key_name(n) && !config.secret_values().iter().any(|s| n.contains(s)))
         .unwrap_or("<invalid>");
     tracing::error!(route = route.as_str(), key_name = shown, "unknown key name");
-    Err(error(StatusCode::UNAUTHORIZED, "unknown key name"))
+    error(StatusCode::UNAUTHORIZED, "unknown key name")
 }
 
 async fn respond(config: &Config, mut upstream: reqwest::Response, mut log: CallLog) -> Response {
@@ -361,7 +356,7 @@ fn allowed_response_header(name: &HeaderName) -> bool {
     RESPONSE_HEADERS.contains(&name) || RESPONSE_HEADER_PREFIXES.iter().any(|p| name.starts_with(p))
 }
 
-async fn read_capped(upstream: &mut reqwest::Response) -> reqwest::Result<Option<Vec<u8>>> {
+pub async fn read_capped(upstream: &mut reqwest::Response) -> reqwest::Result<Option<Vec<u8>>> {
     let mut body = Vec::new();
     while let Some(chunk) = upstream.chunk().await? {
         body.extend_from_slice(&chunk);
