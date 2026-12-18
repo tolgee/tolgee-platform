@@ -1,5 +1,7 @@
 package io.tolgee.configuration
 
+import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder
@@ -71,6 +73,17 @@ class RestTemplateConfiguration(
   @Bean(name = ["ssoGlobalRestTemplate"])
   fun ssoGlobalRestTemplate(): RestTemplate =
     ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(10), followRedirects = false)
+
+  /**
+   * Local addresses are allowed because the proxy is operator configuration, usually on a private address. No
+   * redirects: a followed one would carry the proxy secret to another host.
+   */
+  @Bean(name = ["secretsProxyRestTemplate"])
+  @Lazy
+  fun secretsProxyRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
+    ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(180), followRedirects = false).apply {
+      interceptors.add(SecretsProxyHeaderInterceptor(matcher))
+    }
 
   /**
    * [followRedirects] has no default: every template here carries a secret, and httpclient5 copies method, headers

@@ -15,7 +15,9 @@ class DeeplTranslationProvider(
 ) : AbstractMtValueProvider() {
   private val deeplMachineTranslationProperties get() = tolgeeProperties.machineTranslation.deepl
   override val isEnabled: Boolean
-    get() = !deeplMachineTranslationProperties.authKey.isNullOrEmpty()
+    get() =
+      deeplMachineTranslationProperties.useSecretsProxy ||
+        !deeplMachineTranslationProperties.authKey.isNullOrEmpty()
 
   override val supportsContext = true
 

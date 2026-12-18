@@ -15,7 +15,9 @@ class GoogleTranslationProvider(
 ) : AbstractMtValueProvider() {
   private val googleMachineTranslationProperties get() = tolgeeProperties.machineTranslation.google
   override val isEnabled: Boolean
-    get() = !googleMachineTranslationProperties.apiKey.isNullOrEmpty()
+    get() =
+      googleMachineTranslationProperties.useSecretsProxy ||
+        !googleMachineTranslationProperties.apiKey.isNullOrEmpty()
 
   override fun translateViaProvider(params: ProviderTranslateParams): MtValueProvider.MtResult {
     val result =

@@ -1,8 +1,11 @@
 package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.config.ConfigurableBeanFactory
+import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Scope
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
@@ -19,8 +22,18 @@ import java.util.LinkedList
 class AzureCognitiveApiService(
   private val tolgeeProperties: TolgeeProperties,
   private val restTemplate: RestTemplate,
+  private val secretsProxyMatcher: SecretsProxyMatcher,
+  @Lazy @Qualifier("secretsProxyRestTemplate") private val secretsProxyRestTemplate: RestTemplate,
 ) {
   private val azureCognitiveTranslationProperties get() = tolgeeProperties.machineTranslation.azurecognitive
+  private val useSecretsProxy get() = azureCognitiveTranslationProperties.useSecretsProxy
+  private val endpoint
+    get() =
+      if (useSecretsProxy) {
+        secretsProxyMatcher.routeUrl("azure-translate")
+      } else {
+        "https://api.cognitive.microsofttranslator.com"
+      }
 
   fun translate(
     text: String,
@@ -28,10 +41,12 @@ class AzureCognitiveApiService(
     targetTag: String,
   ): String? {
     val headers = HttpHeaders()
-    headers.add("Ocp-Apim-Subscription-Key", azureCognitiveTranslationProperties.authKey)
-    // Optional when using a single-service Translator Resource
-    if (azureCognitiveTranslationProperties.region != null) {
-      headers.add("Ocp-Apim-Subscription-Region", azureCognitiveTranslationProperties.region)
+    if (!useSecretsProxy) {
+      headers.add("Ocp-Apim-Subscription-Key", azureCognitiveTranslationProperties.authKey)
+      // Optional when using a single-service Translator Resource
+      if (azureCognitiveTranslationProperties.region != null) {
+        headers.add("Ocp-Apim-Subscription-Region", azureCognitiveTranslationProperties.region)
+      }
     }
     headers.contentType = MediaType.APPLICATION_JSON
 
@@ -39,8 +54,8 @@ class AzureCognitiveApiService(
     val request = HttpEntity(requestBody, headers)
 
     val response: ResponseEntity<LinkedList<AzureCognitiveResponse>> =
-      restTemplate.exchange(
-        "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=$sourceTag&to=$targetTag",
+      (if (useSecretsProxy) secretsProxyRestTemplate else restTemplate).exchange(
+        "$endpoint/translate?api-version=3.0&from=$sourceTag&to=$targetTag",
         HttpMethod.POST,
         request,
       )

@@ -1,9 +1,12 @@
 package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.mtServiceConfig.Formality
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.config.ConfigurableBeanFactory
+import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Scope
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
@@ -19,8 +22,11 @@ import org.springframework.web.client.postForEntity
 class DeeplApiService(
   private val tolgeeProperties: TolgeeProperties,
   private val restTemplate: RestTemplate,
+  private val secretsProxyMatcher: SecretsProxyMatcher,
+  @Lazy @Qualifier("secretsProxyRestTemplate") private val secretsProxyRestTemplate: RestTemplate,
 ) {
   private val deeplMachineTranslationProperties get() = tolgeeProperties.machineTranslation.deepl
+  private val useSecretsProxy get() = deeplMachineTranslationProperties.useSecretsProxy
 
   fun translate(
     text: String,
@@ -31,7 +37,9 @@ class DeeplApiService(
   ): String? {
     val headers = HttpHeaders()
     headers.contentType = MediaType.APPLICATION_FORM_URLENCODED
-    headers.set("Authorization", "DeepL-Auth-Key ${deeplMachineTranslationProperties.authKey}")
+    if (!useSecretsProxy) {
+      headers.set("Authorization", "DeepL-Auth-Key ${deeplMachineTranslationProperties.authKey}")
+    }
 
     val requestBody: MultiValueMap<String, String> = LinkedMultiValueMap()
     // Mandatory parameters
@@ -47,7 +55,7 @@ class DeeplApiService(
     val request = HttpEntity(requestBody, headers)
 
     val response =
-      restTemplate.postForEntity<DeeplResponse>(
+      (if (useSecretsProxy) secretsProxyRestTemplate else restTemplate).postForEntity<DeeplResponse>(
         apiEndpointFromKey(),
         request,
       )
@@ -77,6 +85,9 @@ class DeeplApiService(
    * Free API keys are identified by the ':fx' suffix, they also require a different endpoint.
    */
   private fun apiEndpointFromKey(): String {
+    if (useSecretsProxy) {
+      return secretsProxyMatcher.routeUrl("deepl") + "/v2/translate"
+    }
     if (deeplMachineTranslationProperties.authKey!!.endsWith(":fx")) {
       return "https://api-free.deepl.com/v2/translate"
     }
