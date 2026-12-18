@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,6 +16,7 @@ pub enum Behaviour {
     EchoKeyInError(u16),
     Redirect(&'static str),
     Delay(Duration),
+    Sequence(Arc<Mutex<VecDeque<Behaviour>>>),
 }
 
 #[derive(Debug, Clone)]
@@ -78,6 +80,10 @@ pub async fn spawn(behaviour: Behaviour) -> (SocketAddr, Recorder) {
     (addr, recorder)
 }
 
+pub async fn spawn_sequence(behaviours: Vec<Behaviour>) -> (SocketAddr, Recorder) {
+    spawn(Behaviour::Sequence(Arc::new(Mutex::new(behaviours.into())))).await
+}
+
 async fn handle(
     State((behaviour, recorder)): State<(Behaviour, Recorder)>,
     request: Request,
@@ -91,7 +97,19 @@ async fn handle(
         headers: parts.headers.clone(),
         body,
     });
+    let behaviour = match behaviour {
+        Behaviour::Sequence(queue) => {
+            let mut queue = queue.lock().unwrap();
+            if queue.len() > 1 {
+                queue.pop_front().unwrap()
+            } else {
+                queue[0].clone()
+            }
+        }
+        other => other,
+    };
     match behaviour {
+        Behaviour::Sequence(_) => unreachable!("nested sequence"),
         Behaviour::Ok(json) => axum::Json(json).into_response(),
         Behaviour::Status(code, body, headers) => {
             let mut response = (StatusCode::from_u16(code).unwrap(), body).into_response();

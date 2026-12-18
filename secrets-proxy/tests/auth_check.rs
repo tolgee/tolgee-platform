@@ -49,6 +49,9 @@ async fn reports_unknown_route_and_unknown_key() {
             { "route": "anthropic", "keyName": "openai-high-1", "model": "claude" },
             { "route": "openai", "keyName": "openai-high-1" },
             { "route": "openai", "keyName": "openai-high-1", "model": "../files" },
+            { "route": "openai", "keyName": "openai-high-1", "model": "a..b" },
+            { "route": "openai", "keyName": "openai-high-1", "model": "a/b" },
+            { "route": "openai", "keyName": "openai-high-1", "model": "a?b" },
         ]),
     )
     .await;
@@ -59,6 +62,9 @@ async fn reports_unknown_route_and_unknown_key() {
             "unknown_key",
             "unknown_key",
             "unknown_key",
+            "error",
+            "error",
+            "error",
             "error",
             "error"
         ]
@@ -189,6 +195,11 @@ async fn repeat_within_ttl_hits_provider_once() {
         );
     }
     assert_eq!(rec.requests().len(), 1);
+    let azure =
+        |model| json!({ "route": "azure-openai", "keyName": "azure-openai-1", "model": model });
+    let res = check(&base, json!([azure("gpt-4o"), azure("gpt-4.1")])).await;
+    assert_eq!(results(&res), ["ok", "ok"]);
+    assert_eq!(rec.requests().len(), 2);
 }
 
 #[tokio::test]
@@ -238,4 +249,46 @@ async fn results_keep_request_order() {
     }
     assert_eq!(results(&res), ["ok", "ok", "unknown_route", "ok", "ok"]);
     assert_eq!(rec.requests().len(), 3);
+}
+
+#[tokio::test]
+async fn transient_failures_are_not_cached() {
+    let (fake, rec) = fake_provider::spawn_sequence(vec![
+        Behaviour::Status(500, String::new(), vec![]),
+        Behaviour::Status(429, String::new(), vec![]),
+        Behaviour::Ok(json!({})),
+    ])
+    .await;
+    let base = format!("http://{}", spawn_proxy(&full_config(fake)).await);
+    for expected in ["error", "rate_limited", "ok", "ok"] {
+        assert_eq!(
+            results(&check(&base, json!([{ "route": "deepl" }])).await),
+            [expected]
+        );
+    }
+    assert_eq!(rec.requests().len(), 3);
+}
+
+#[tokio::test]
+async fn more_than_200_checks_is_400() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let checks: Vec<Value> = (0..201).map(|_| json!({ "route": "deepl" })).collect();
+    let res = reqwest::Client::new()
+        .post(format!("{base}/auth-check"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("content-type", "application/json")
+        .body(json!({ "checks": checks }).to_string())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status().as_u16(), 400);
+    assert_eq!(
+        res.text().await.unwrap(),
+        r#"{"error":"secrets-proxy: bad request"}"#
+    );
+    assert!(rec.requests().is_empty());
+    assert_eq!(
+        results(&check(&base, json!(checks[..200])).await).len(),
+        200
+    );
 }

@@ -271,12 +271,26 @@ async fn caller_disconnect_cancels_upstream() {
 #[tokio::test]
 async fn body_over_50mb_is_413() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
-    let res = request(&base, route(OPENAI))
-        .body(vec![b'a'; 50 * 1024 * 1024 + 1])
-        .send()
-        .await
+    let addr = base.trim_start_matches("http://").to_string();
+    // the proxy answers 413 from content-length without reading the body and closes the
+    // connection; a client still writing 50 MB then gets a reset, so send only a short body
+    let response = tokio::task::spawn_blocking(move || {
+        use std::io::{Read, Write};
+        let mut stream = std::net::TcpStream::connect(addr).unwrap();
+        write!(
+            stream,
+            "POST {OPENAI} HTTP/1.1\r\nhost: proxy\r\nx-tolgee-proxy-secret: {SECRET_A}\r\n\
+             authorization: Bearer openai-high-1\r\ncontent-length: {}\r\n\r\naaaa",
+            50 * 1024 * 1024 + 1
+        )
         .unwrap();
-    assert_eq!(res.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let mut response = vec![0; 64];
+        let n = stream.read(&mut response).unwrap();
+        String::from_utf8_lossy(&response[..n]).into_owned()
+    })
+    .await
+    .unwrap();
+    assert!(response.starts_with("HTTP/1.1 413 "), "{response}");
     assert!(rec.requests().is_empty());
 }
 

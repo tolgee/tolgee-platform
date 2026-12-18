@@ -3,16 +3,18 @@ use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderValue};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
 use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 
-use crate::app::AppState;
+use crate::app::{AppState, error_response};
 use crate::config::Config;
 use crate::forward::{self, NoKey};
 use crate::routes::{self, RouteId};
 
 const CACHE_LIMIT: usize = 1000;
+const MAX_CHECKS: usize = 200;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -65,7 +67,10 @@ enum Plan {
 pub async fn handle(
     State(state): State<AppState>,
     Json(request): Json<AuthCheckRequest>,
-) -> Json<AuthCheckResponse> {
+) -> Response {
+    if request.checks.len() > MAX_CHECKS {
+        return error_response(StatusCode::BAD_REQUEST, "bad request").into_response();
+    }
     let plans: Vec<Plan> = request.checks.iter().map(|c| plan(&state, c)).collect();
     let probes: HashSet<&CacheKey> = plans
         .iter()
@@ -93,7 +98,7 @@ pub async fn handle(
             },
         })
         .collect();
-    Json(AuthCheckResponse { results })
+    Json(AuthCheckResponse { results }).into_response()
 }
 
 fn plan(state: &AppState, check: &Check) -> Plan {
@@ -109,6 +114,7 @@ fn plan(state: &AppState, check: &Check) -> Plan {
     }
     let model = if llm {
         match check.model.as_deref() {
+            Some(_) if route == RouteId::AzureOpenAi => "",
             Some(m) if valid_model(&state.config, m) => m,
             _ => return Plan::Done(CheckResult::Error),
         }
@@ -123,7 +129,9 @@ fn plan(state: &AppState, check: &Check) -> Plan {
 }
 
 fn valid_model(config: &Config, model: &str) -> bool {
-    routes::is_name(model) && !config.secret_values().iter().any(|s| model.contains(s))
+    routes::is_name(model)
+        && !model.contains("..")
+        && !config.secret_values().iter().any(|s| model.contains(s))
 }
 
 async fn probe_and_cache(state: &AppState, key: &CacheKey) -> CheckResult {
@@ -140,6 +148,9 @@ async fn probe_and_cache(state: &AppState, key: &CacheKey) -> CheckResult {
     tracing::info!(route = route.as_str(), key_name = %name, model = %model, result = ?result, "auth check probe");
     if result != CheckResult::Ok {
         tracing::warn!(route = route.as_str(), key_name = %name, model = %model, result = ?result, "auth check failed");
+    }
+    if matches!(result, CheckResult::Error | CheckResult::RateLimited) {
+        return result;
     }
     let mut cache = state.auth_check_cache.lock().unwrap();
     if cache.len() >= CACHE_LIMIT {
