@@ -1,0 +1,126 @@
+use secrets_proxy::config::Config;
+
+const SECRET: &str = "s3cr3t-s3cr3t-s3cr3t-s3cr3t-0123";
+
+fn err(toml: &str) -> String {
+    format!("{:#}", Config::from_toml(toml).unwrap_err())
+}
+
+#[test]
+fn accepts_full_config() {
+    let cfg = Config::from_toml(&format!(
+        r#"
+caller_secrets = ["{SECRET}"]
+[openai.keys]
+openai-high-1 = "sk-x"
+[azure_openai.keys.azure-openai-1]
+endpoint = "https://example.openai.azure.com"
+key = "k"
+[deepl]
+key = "k:fx"
+[aws_translate]
+access_key_id = "a"
+secret_access_key = "b"
+region = "eu-central-1"
+[upstreams]
+openai = "http://127.0.0.1:1"
+"#
+    ));
+    assert!(cfg.is_ok(), "{:?}", cfg.err());
+}
+
+#[test]
+fn rejects_empty_secret_list() {
+    let msg = err("caller_secrets = []");
+    assert!(msg.contains("caller_secrets"), "{msg}");
+}
+
+#[test]
+fn rejects_secret_under_32_bytes() {
+    let short = "x".repeat(31);
+    let msg = err(&format!(r#"caller_secrets = ["{short}"]"#));
+    assert!(msg.contains("caller_secrets"), "{msg}");
+    assert!(!msg.contains(&short), "{msg}");
+}
+
+#[test]
+fn rejects_bad_key_name() {
+    for name in ["OpenAI_1", "nodash", &format!("a-{}", "b".repeat(63))] {
+        let msg = err(&format!(
+            "caller_secrets = [\"{SECRET}\"]\n[openai.keys]\n\"{name}\" = \"sk-x\"\n"
+        ));
+        assert!(msg.contains("key name"), "{name}: {msg}");
+    }
+}
+
+#[test]
+fn accepts_64_char_key_name() {
+    let name = format!("a-{}", "b".repeat(62));
+    let cfg = Config::from_toml(&format!(
+        "caller_secrets = [\"{SECRET}\"]\n[anthropic.keys]\n{name} = \"sk-x\"\n"
+    ));
+    assert!(cfg.is_ok(), "{:?}", cfg.err());
+}
+
+#[test]
+fn rejects_http_azure_endpoint_unless_allowed() {
+    let toml = |allow: bool| {
+        format!(
+            "caller_secrets = [\"{SECRET}\"]\nallow_http_upstreams = {allow}\n[azure_openai.keys.azure-openai-1]\nendpoint = \"http://127.0.0.1:1\"\nkey = \"k\"\n"
+        )
+    };
+    assert!(err(&toml(false)).contains("endpoint"));
+    assert!(Config::from_toml(&toml(true)).is_ok());
+}
+
+#[test]
+fn rejects_unknown_fields() {
+    let msg = err(&format!(
+        "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \"k\"\nkye = \"x\"\n"
+    ));
+    assert!(msg.contains("line 4") && msg.contains("kye"), "{msg}");
+}
+
+#[test]
+fn toml_type_error_does_not_echo_value() {
+    let msg = err(&format!(
+        "caller_secrets = [\"{SECRET}\"]\ndeepl = \"leaked-key-value\"\n"
+    ));
+    assert!(!msg.contains("leaked-key-value"), "{msg}");
+}
+
+#[test]
+fn api_key_debug_is_redacted() {
+    let cfg = Config::from_toml(&format!(
+        r#"
+caller_secrets = ["{SECRET}"]
+[openai.keys]
+openai-high-1 = "sk-very-secret-openai"
+[azure_openai.keys.azure-openai-1]
+endpoint = "https://example.openai.azure.com"
+key = "very-secret-azure"
+[deepl]
+key = "very-secret-deepl:fx"
+[aws_translate]
+access_key_id = "very-secret-akid"
+secret_access_key = "very-secret-sak"
+region = "eu-central-1"
+"#
+    ))
+    .unwrap();
+    let debug = format!("{cfg:?}");
+    for value in [
+        SECRET,
+        "sk-very-secret-openai",
+        "very-secret-azure",
+        "very-secret-deepl",
+        "very-secret-akid",
+        "very-secret-sak",
+    ] {
+        assert!(!debug.contains(value), "{value} leaked: {debug}");
+    }
+    assert_eq!(
+        cfg.openai.unwrap().keys["openai-high-1"].expose(),
+        "sk-very-secret-openai"
+    );
+}
