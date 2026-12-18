@@ -158,6 +158,7 @@ export const GitBranchRow = ({
             status={status}
             repository={connection.repositoryFullName}
             changes={branch.pullRequestChanges}
+            pushesByItself={Boolean(branch.nextPushAt)}
             checking={checking}
           />
         </Box>

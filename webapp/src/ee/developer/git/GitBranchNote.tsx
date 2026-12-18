@@ -92,7 +92,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
         {nextPush ? (
           <T keyName="git_status_updates_at" params={{ time: nextPush }} />
         ) : (
-          <T keyName="git_status_changes_waiting_note" />
+          <T keyName="git_status_new_changes_ready" />
         )}
         <GitAutoMergeNote branch={branch} />
       </StyledNote>
@@ -170,9 +170,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     return (
       <StyledNote>
         <PullRequestLink branch={branch} />
-        {branch.hasPendingChanges && (
-          <T keyName="git_status_changes_waiting_note" />
-        )}
+        {branch.hasPendingChanges && <T keyName="git_status_new_changes_ready" />}
         <GitAutoMergeNote
           branch={branch}
           separated={branch.hasPendingChanges}

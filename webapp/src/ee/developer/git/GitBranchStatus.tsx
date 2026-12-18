@@ -38,11 +38,13 @@ export const GitBranchStatus = ({
   status,
   repository,
   changes,
+  pushesByItself,
   checking,
 }: {
   status: StatusKind;
   repository: string;
   changes: number;
+  pushesByItself: boolean;
   /** The provider is being asked about the branch, so the stored status may be out of date. */
   checking: boolean;
 }) => {
@@ -110,7 +112,12 @@ export const GitBranchStatus = ({
         />
       )}
       {status === 'up-to-date' && <T keyName="git_status_up_to_date" />}
-      {status === 'waiting' && <T keyName="git_status_changes_waiting" />}
+      {status === 'waiting' && pushesByItself && (
+        <T keyName="git_status_changes_waiting" />
+      )}
+      {status === 'waiting' && !pushesByItself && (
+        <T keyName="git_status_ready_to_push" />
+      )}
       {status === 'never' && <T keyName="git_status_not_pushed" />}
     </StyledStatus>
   );
