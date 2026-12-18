@@ -135,4 +135,18 @@ class GitFileFormatsTest {
     assertThat(merged.changedKeys).isEqualTo(changed)
     assertThat(merged.addedKeys).isEqualTo(added)
   }
+
+  @Test
+  fun `every format names the keys of a file`() {
+    val structured = """{"home":{"title":"T"},"steps":["a"],"flat.key":"F"}"""
+    val android = "<resources><string name=\"auth_sign_in\">In</string><plurals name=\"items\"/></resources>"
+
+    assertThat(json.keyNames(structured)).containsExactlyInAnyOrder("home.title", "steps[0]", "flat.key")
+    assertThat(GitFileFormats.of(ExportFormat.JSON_I18NEXT).keyNames("""{"items_one":"1"}""")).contains("items")
+    assertThat(arb.keyNames("""{"@@locale":"en","hello":"Hi","@hello":{}}""")).containsExactly("hello")
+    assertThat(XcstringsGitFileFormat.keyNames("""{"strings":{"Hello":{}}}""")).containsExactly("Hello")
+    assertThat(AndroidGitFileFormat.keyNames(android)).containsExactlyInAnyOrder("auth_sign_in", "items")
+    assertThat(AppleStringsGitFileFormat.keyNames("\"hello\" = \"Hi\";\n")).containsExactly("hello")
+    assertThat(json.keyNames("not json")).isEmpty()
+  }
 }
