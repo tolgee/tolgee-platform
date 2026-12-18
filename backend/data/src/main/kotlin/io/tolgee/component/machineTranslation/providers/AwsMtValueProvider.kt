@@ -23,10 +23,10 @@ class AwsMtValueProvider(
 
   override val isEnabled: Boolean
     get() =
-      awsMachineTranslationProperties.useSecretsProxy ||
-        (
-          awsMachineTranslationProperties.enabled
-            ?: (awsMachineTranslationProperties.accessKey != null && awsMachineTranslationProperties.secretKey != null)
+      awsMachineTranslationProperties.enabled
+        ?: (
+          awsMachineTranslationProperties.useSecretsProxy ||
+            (awsMachineTranslationProperties.accessKey != null && awsMachineTranslationProperties.secretKey != null)
         )
 
   override fun getSuitableTag(tag: String): String? {

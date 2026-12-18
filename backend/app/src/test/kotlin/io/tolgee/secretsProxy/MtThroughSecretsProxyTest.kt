@@ -1,5 +1,7 @@
 package io.tolgee.secretsProxy
 
+import com.google.cloud.translate.Translate
+import io.tolgee.MtServicesConfiguration
 import io.tolgee.component.machineTranslation.providers.AwsMtValueProvider
 import io.tolgee.component.machineTranslation.providers.AzureCognitiveTranslationProvider
 import io.tolgee.component.machineTranslation.providers.DeeplTranslationProvider
@@ -36,6 +38,9 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
 
   @Autowired
   lateinit var aws: AwsMtValueProvider
+
+  @Autowired
+  lateinit var secretsProxyMatcher: SecretsProxyMatcher
 
   @BeforeEach
   fun clear() {
@@ -74,6 +79,31 @@ class MtThroughSecretsProxyTest : AbstractControllerTest() {
     )
     assertThat(request.path).endsWith("/language/translate/v2")
     assertThat(request.headers[SECRET_HEADER]).isEqualTo(SECRET)
+  }
+
+  @Test
+  fun `google never sends a default api key to the proxy`() {
+    System.setProperty("GOOGLE_API_KEY", "real-key-from-host")
+    try {
+      MtServicesConfiguration(tolgeeProperties, secretsProxyMatcher)
+        .getGoogleTranslationService()!!
+        .translate("Hello", Translate.TranslateOption.targetLanguage("de"))
+    } finally {
+      System.clearProperty("GOOGLE_API_KEY")
+    }
+    val request = fake.requests.single()
+    assertThat(request.query).doesNotContain("key=")
+    assertThat(request.toString()).doesNotContain("real-key-from-host")
+  }
+
+  @Test
+  fun `explicit enabled false keeps aws disabled with the proxy flag`() {
+    awsMachineTranslationProperties.enabled = false
+    try {
+      assertThat(aws.isEnabled).isFalse()
+    } finally {
+      awsMachineTranslationProperties.enabled = null
+    }
   }
 
   @Test

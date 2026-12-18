@@ -377,3 +377,42 @@ async fn google_translate_get_reaches_upstream_with_query_and_key_only() {
         .unwrap();
     assert_eq!(post.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn replays_the_requests_the_platform_sdks_send() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let client = reqwest::Client::new();
+    let aws = client
+        .post(format!("{base}/aws-translate/"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("x-amz-target", AWS_TARGET)
+        .header("content-type", "application/x-amz-json-1.1")
+        .body(
+            r#"{"Text":"Hello","SourceLanguageCode":"en","TargetLanguageCode":"de","Settings":{}}"#,
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(aws.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!((got.method.as_str(), got.path.as_str()), ("POST", "/"));
+    assert_eq!(got.headers["x-amz-target"], AWS_TARGET);
+
+    let google = client
+        .get(format!(
+            "{base}/google-translate/language/translate/v2?format=text&q=Hello&source=en&target=de"
+        ))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("accept-encoding", "gzip")
+        .header("user-agent", "gcloud-java/2.63.0")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(google.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.method, "GET");
+    assert_eq!(
+        got.query.as_deref(),
+        Some("format=text&q=Hello&source=en&target=de")
+    );
+}

@@ -142,13 +142,10 @@ fn unknown_query_param_is_400() {
 #[test]
 fn google_translate_allows_the_sdk_query_params_only() {
     let p = "/google-translate/language/translate/v2";
-    let m = resolve(
-        &Method::POST,
-        p,
-        Some("format=text&q=a%20b&source=en&target=de"),
-    )
-    .unwrap();
+    let q = Some("format=text&q=a%20b&source=en&target=de");
+    let m = resolve(&Method::GET, p, q).unwrap();
     assert_eq!(m.query.len(), 4);
+    assert_eq!(resolve(&Method::POST, p, q).unwrap_err(), Reject::NotFound);
     assert_eq!(
         resolve(&Method::GET, p, Some("format=text&key=k")).unwrap_err(),
         Reject::BadRequest
