@@ -16,7 +16,7 @@ class IpRangesTest {
 
   @Test
   fun `refuses an invalid range and names the property`() {
-    listOf("10.0.0.0/33", "vpn.example.com", "").forEach {
+    listOf("10.0.0.0/33", "10.0.0.0/-1", "vpn.example.com", "").forEach {
       properties.trustedProxies = listOf(it)
       assertThatThrownBy { properties.validateProperties() }.hasMessageContaining("tolgee.trusted-proxies")
     }
