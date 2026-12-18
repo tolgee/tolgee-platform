@@ -3927,7 +3927,7 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -4512,6 +4512,7 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
+        | "admin_access_not_allowed_from_ip"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -9119,7 +9120,7 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
