@@ -42,7 +42,7 @@ class GoogleAiApiService :
 
     val response: ResponseEntity<ResponseBody> =
       restTemplate.exchange<ResponseBody>(
-        "${config.apiUrl}/v1beta/models/${config.model}:generateContent?key=${config.apiKey}",
+        "${config.apiUrl}/v1beta/models/${config.model}:generateContent",
         HttpMethod.POST,
         request,
       )
@@ -105,7 +105,8 @@ class GoogleAiApiService :
   fun getHeaders(config: LlmProviderInterface): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
-    headers.set("api-key", config.apiKey)
+    // in the query string, the key would end up in error messages that carry the request URI
+    headers.set("x-goog-api-key", config.apiKey)
     return headers
   }
 

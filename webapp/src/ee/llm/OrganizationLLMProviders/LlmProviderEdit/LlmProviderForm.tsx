@@ -4,6 +4,7 @@ import {
   llmProvidersConfig,
   llmProvidersDefaults,
   LlmProviderType,
+  KeepsStoredApiKey,
   ProviderOptions,
 } from './llmProvidersConfig';
 import { Select } from 'tg.component/common/form/fields/Select';
@@ -21,17 +22,16 @@ const StyledEmpty = styled(Box)`
 type Props = {
   type: LlmProviderType;
   onTypeChange: (value: LlmProviderType) => void;
-  storedKeyApiUrl?: string;
+  keepsStoredKey?: KeepsStoredApiKey;
 };
 
 export const LlmProviderForm = ({
   type,
   onTypeChange,
-  storedKeyApiUrl,
+  keepsStoredKey,
 }: Props) => {
   const { values } = useFormikContext<{ apiUrl?: string }>();
-  const keepsStoredKey =
-    storedKeyApiUrl !== undefined && values.apiUrl === storedKeyApiUrl;
+  const showKeepPlaceholder = keepsStoredKey?.(values.apiUrl) ?? false;
   const theme = useTheme();
   const { t } = useTranslate();
   const defaults = llmProvidersDefaults(t);
@@ -52,6 +52,7 @@ export const LlmProviderForm = ({
             key={type}
             value={type}
             data-cy="llm-provider-form-type-select-item"
+            data-cy-type={type}
           >
             {translateType(type)}
           </MenuItem>
@@ -92,8 +93,8 @@ export const LlmProviderForm = ({
             name={name}
             label={labelWithHint}
             {...(name === 'apiKey' &&
-              keepsStoredKey && {
-                placeholder: t('storage_form_keep_as_is'),
+              showKeepPlaceholder && {
+                placeholder: `<${t('storage_form_keep_as_is')}>`,
                 InputLabelProps: { shrink: true },
               })}
             data-cy="llm-provider-form-text-field"

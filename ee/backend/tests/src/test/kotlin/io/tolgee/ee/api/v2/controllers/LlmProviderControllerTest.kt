@@ -42,7 +42,8 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
   }
 
   @AfterEach
-  fun resetSsrfProperties() {
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
     internalProperties.disableUrlSsrfProtection = true
     webhookProperties.allowLocalAddresses = false
     llmProperties.defaultProvider = null
@@ -254,15 +255,24 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `update with empty api key keeps the stored key`() {
-    performProviderUpdate(apiUrl = "", apiKey = "").andIsOk
+    performProviderUpdate(apiKey = "").andIsOk
     storedApiKey().assert.isEqualTo("stored-secret-key")
-    performProviderUpdate(apiUrl = "", apiKey = null).andIsOk
+    performProviderUpdate(apiKey = null).andIsOk
+    storedApiKey().assert.isEqualTo("stored-secret-key")
+  }
+
+  @Test
+  fun `update echoing the returned api url keeps the key stored with a trailing slash`() {
+    val provider = llmProviderRepository.findById(testData.llmProvider.self.id).get()
+    provider.apiUrl = "https://api.example.com/"
+    llmProviderRepository.save(provider)
+    performProviderUpdate(apiUrl = "https://api.example.com", apiKey = "").andIsOk
     storedApiKey().assert.isEqualTo("stored-secret-key")
   }
 
   @Test
   fun `update with new api key replaces the stored key`() {
-    performProviderUpdate(apiUrl = "", apiKey = "replaced-key").andIsOk.andAssertThatJson {
+    performProviderUpdate(apiKey = "replaced-key").andIsOk.andAssertThatJson {
       node("apiKey").isAbsent()
     }
     storedApiKey().assert.isEqualTo("replaced-key")
@@ -276,14 +286,21 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
     storedApiKey().assert.isNull()
   }
 
+  @Test
+  fun `update changing the type without a key drops the stored key`() {
+    performProviderUpdate(apiKey = "", type = LlmProviderType.GOOGLE_AI).andIsOk
+    storedApiKey().assert.isNull()
+  }
+
   private fun performProviderUpdate(
-    apiUrl: String,
     apiKey: String?,
+    apiUrl: String = testData.llmProvider.self.apiUrl,
+    type: LlmProviderType = testData.llmProvider.self.type,
   ) = performAuthPut(
     "/v2/organizations/${testData.organization.self.id}/llm-providers/${testData.llmProvider.self.id}",
     LlmProviderRequest(
       name = "organization-provider",
-      type = LlmProviderType.OPENAI,
+      type = type,
       apiUrl = apiUrl,
       apiKey = apiKey,
     ),

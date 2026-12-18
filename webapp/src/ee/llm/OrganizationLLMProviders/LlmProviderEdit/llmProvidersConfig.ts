@@ -117,31 +117,37 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
   };
 };
 
-export const getStoredKeyApiUrl = (provider: LlmProviderModel) =>
-  provider.apiKeySet ? provider.apiUrl ?? '' : undefined;
+export type KeepsStoredApiKey = (apiUrl: string | undefined) => boolean;
+
+const withoutTrailingSlash = (url: string | undefined) =>
+  (url ?? '').replace(/\/$/, '');
+
+/** Mirrors LlmProviderService.resolveUpdatedApiKey: an empty key keeps the stored one. */
+export const keepsStoredApiKey =
+  (provider: LlmProviderModel, type: LlmProviderType): KeepsStoredApiKey =>
+  (apiUrl) =>
+    provider.apiKeySet &&
+    provider.type === type &&
+    withoutTrailingSlash(apiUrl) === withoutTrailingSlash(provider.apiUrl);
 
 export const getValidationSchema = (
   type: LlmProviderType,
   t: TranslateFunction,
-  storedKeyApiUrl?: string
+  keepsStoredKey?: KeepsStoredApiKey
 ) => {
   const fields: Record<string, Yup.AnySchema> = {};
   Object.entries(llmProvidersConfig(t)[type]).forEach(([name, o]) => {
     const options: ProviderOptions = { ...llmProvidersDefaults(t)[name], ...o };
-    let field: Yup.AnySchema = Yup.string();
     if (options.optional) {
-      fields[name] = field;
-      return;
-    }
-    if (name === 'apiKey' && storedKeyApiUrl !== undefined) {
-      field = field.when('apiUrl', {
-        is: (apiUrl: string | undefined) => apiUrl !== storedKeyApiUrl,
+      fields[name] = Yup.string();
+    } else if (name === 'apiKey' && keepsStoredKey) {
+      fields[name] = Yup.string().when('apiUrl', {
+        is: (apiUrl: string | undefined) => !keepsStoredKey(apiUrl),
         then: Yup.string().required(),
       });
-      fields[name] = field;
-      return;
+    } else {
+      fields[name] = Yup.string().required();
     }
-    fields[name] = field.required();
   });
   return Yup.object({
     type: Yup.string(),

@@ -14,8 +14,8 @@ import { useOrganization } from '../../../views/organizations/useOrganization';
 import { messageService } from 'tg.service/MessageService';
 import {
   getInitialValues,
-  getStoredKeyApiUrl,
   getValidationSchema,
+  keepsStoredApiKey,
   LlmProviderModel,
   LlmProviderType,
 } from './LlmProviderEdit/llmProvidersConfig';
@@ -44,8 +44,7 @@ export const LlmProviderEditDialog = ({ onClose, provider }: Props) => {
   const [type, setType] = useState<LlmProviderType>(
     provider.type as Exclude<LlmProviderType, 'TOLGEE'>
   );
-  const storedKeyApiUrl =
-    provider.type === type ? getStoredKeyApiUrl(provider) : undefined;
+  const keepsStoredKey = keepsStoredApiKey(provider, type);
 
   const updateLoadable = useApiMutation({
     url: '/v2/organizations/{organizationId}/llm-providers/{providerId}',
@@ -78,7 +77,7 @@ export const LlmProviderEditDialog = ({ onClose, provider }: Props) => {
             }
           );
         }}
-        validationSchema={getValidationSchema(type, t, storedKeyApiUrl)}
+        validationSchema={getValidationSchema(type, t, keepsStoredKey)}
       >
         {({ submitForm, dirty }) => {
           return (
@@ -88,7 +87,7 @@ export const LlmProviderEditDialog = ({ onClose, provider }: Props) => {
                 <LlmProviderForm
                   type={type}
                   onTypeChange={setType}
-                  storedKeyApiUrl={storedKeyApiUrl}
+                  keepsStoredKey={keepsStoredKey}
                 />
               </StyledDialogContent>
               <DialogActions>
