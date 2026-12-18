@@ -416,3 +416,81 @@ async fn replays_the_requests_the_platform_sdks_send() {
         Some("format=text&q=Hello&source=en&target=de")
     );
 }
+
+#[tokio::test]
+async fn replays_the_llm_requests_the_platform_sends() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let client = reqwest::Client::new();
+    let json_body = r#"{"messages":[]}"#;
+
+    let openai = client
+        .post(format!("{base}/openai/v1/chat/completions"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("content-type", "application/json")
+        .header("authorization", "Bearer openai-high-1")
+        .header("api-key", "openai-high-1")
+        .body(json_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(openai.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.path, "/v1/chat/completions");
+    assert_eq!(
+        got.headers["authorization"],
+        "Bearer sk-openai-high-SECRETVALUE"
+    );
+    assert!(!got.headers.contains_key("api-key"));
+
+    let azure = client
+        .post(format!(
+            "{base}/azure-openai/openai/deployments/gpt-4o/chat/completions?api-version=2025-01-01-preview"
+        ))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("content-type", "application/json")
+        .header("authorization", "Bearer azure-openai-1")
+        .header("api-key", "azure-openai-1")
+        .body(json_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(azure.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.path, "/openai/deployments/gpt-4o/chat/completions");
+    assert_eq!(got.query.as_deref(), Some("api-version=2025-01-01-preview"));
+    assert_eq!(got.headers["api-key"], AZURE_OPENAI_KEY);
+    assert!(!got.headers.contains_key("authorization"));
+
+    let anthropic = client
+        .post(format!("{base}/anthropic/v1/messages"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("content-type", "application/json")
+        .header("anthropic-version", "2023-06-01")
+        .header("x-api-key", "anthropic-high-1")
+        .body(json_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(anthropic.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.path, "/v1/messages");
+    assert_eq!(got.headers["x-api-key"], ANTHROPIC_KEY);
+    assert_eq!(got.headers["anthropic-version"], "2023-06-01");
+
+    let google = client
+        .post(format!(
+            "{base}/google-ai/v1beta/models/gemini-2.0-flash:generateContent"
+        ))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("content-type", "application/json")
+        .header("x-goog-api-key", "google-ai-1")
+        .body(json_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(google.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.path, "/v1beta/models/gemini-2.0-flash:generateContent");
+    assert_eq!(got.query, None);
+    assert_eq!(got.headers["x-goog-api-key"], GOOGLE_AI_KEY);
+}
