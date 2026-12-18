@@ -2,9 +2,9 @@ FROM --platform=$BUILDPLATFORM rust:1.95-bookworm AS build
 ARG TARGETARCH
 RUN apt-get update \
     && apt-get install -y --no-install-recommends cmake python3-pip ca-certificates \
-    && pip3 install --break-system-packages ziglang \
+    && pip3 install --break-system-packages ziglang==0.17.1 \
     && rm -rf /var/lib/apt/lists/* \
-    && cargo install --locked cargo-zigbuild \
+    && cargo install --version 0.25.0 --locked cargo-zigbuild \
     && rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
