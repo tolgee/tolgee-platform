@@ -13,6 +13,7 @@ import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.wasEditedInGit
 import io.tolgee.formats.ExportFormat
 import io.tolgee.service.export.ExportService
+import io.tolgee.service.key.KeyService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -56,6 +57,8 @@ class GitPushPlan(
    */
   val waitsForBaseFile: Boolean = false,
   val format: GitFileFormatInterface,
+  /** Every file as Tolgee exports it, before it is merged with the repository's file. */
+  val exportedByPath: Map<String, String> = emptyMap(),
 )
 
 /** Works out what a push would change, and changes nothing. */
@@ -64,6 +67,7 @@ class GitPushPlanner(
   private val exportService: ExportService,
   private val gitProvider: GitProviderInterface,
   private val transactionManager: PlatformTransactionManager,
+  private val keyService: KeyService,
 ) {
   fun plan(request: GitPushRequest): GitPushPlan {
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
@@ -87,8 +91,32 @@ class GitPushPlanner(
       afterByPath = files.associate { it.path to it.after },
       waitsForBaseFile = all.keys.any { request.baseFiles?.get(it) in missingBaseFiles },
       format = format,
+      exportedByPath = all,
     )
   }
+
+  /** The keys deleted in Tolgee that the files of the plan still have. A push never removes a key. */
+  fun deletedKeysKept(
+    plan: GitPushPlan,
+    request: GitPushRequest,
+  ): List<String> {
+    val trashed =
+      executeInNewTransaction(transactionManager, readOnly = true) {
+        keyService.findTrashedNames(request.projectId, request.exportParams.filterBranch)
+      }
+    if (trashed.isEmpty()) return emptyList()
+    val exported = comparableNames(plan.exportedByPath.values, plan.format)
+    val inFiles = comparableNames(plan.afterByPath.values, plan.format) - exported
+    return trashed.filter { comparable(it) in inFiles }.distinct().sorted()
+  }
+
+  private fun comparableNames(
+    files: Collection<String>,
+    format: GitFileFormatInterface,
+  ): Set<String> = files.flatMapTo(mutableSetOf()) { file -> format.keyNames(file).map { comparable(it) } }
+
+  /** A format may write the parts of a key name with other characters: `a.b` is `a_b` in Android. */
+  private fun comparable(name: String) = name.replace(NOT_A_LETTER_OR_DIGIT, "_")
 
   /** The files of the plan compared with [tip] in place of the target branch. */
   fun filesComparedWith(
@@ -229,5 +257,9 @@ class GitPushPlanner(
     } catch (e: GitFileMergeException) {
       throw GitProviderException(e.messageCode, path)
     }
+  }
+
+  companion object {
+    private val NOT_A_LETTER_OR_DIGIT = Regex("[^\\p{L}\\p{N}]+")
   }
 }

@@ -119,6 +119,41 @@ class GitPushServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `the pull request lists the keys deleted in Tolgee that stay in the files`() {
+    val first = push()
+    provider.merge(repository, first.pullRequestNumber!!)
+    provider.commitByPerson(
+      repository,
+      "main",
+      mapOf(
+        "i18n/en.json" to
+          provider
+            .tip(
+              repository,
+              "main",
+            )!!
+            .files["i18n/en.json"]!!
+            .replace("{", "{\"dev\": \"Mine\","),
+      ),
+    )
+    deleteKey("hello")
+    setEnglish("cart.items", "More items")
+
+    push()
+
+    val files = provider.tip(repository, headBranch)!!.files
+    files["i18n/en.json"].assert.contains("\"hello\": \"Hello\"")
+    files["i18n/cs.json"].assert.contains("\"hello\": \"Ahoj\"")
+    provider.pullRequests
+      .last()
+      .body.assert
+      .contains("deleted in Tolgee")
+      .contains("- `hello`")
+      .doesNotContain("`dev`")
+      .doesNotContain("`cart.items`")
+  }
+
+  @Test
   fun `nothing changed means no commit`() {
     provider.seedBranch(
       repository,
@@ -418,6 +453,12 @@ class GitPushServiceTest : AbstractSpringTest() {
   /** The listener that does this in the application is replaced by a mock here. */
   private fun markChanged() {
     executeInNewTransaction(platformTransactionManager) { schedulingService.markChanged(testData.project.id) }
+  }
+
+  private fun deleteKey(keyName: String) {
+    executeInNewTransaction(platformTransactionManager) {
+      keyService.softDeleteMultiple(listOf(keyService.find(testData.project.id, keyName, null)!!.id))
+    }
   }
 
   private fun setEnglish(

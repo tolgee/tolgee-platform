@@ -53,6 +53,8 @@ object XcstringsGitFileFormat : GitFileFormatInterface {
     return objectMapper.writeValueAsString(written)
   }
 
+  override fun keyNames(content: String): Set<String> = parse(content)?.let { stringsOf(it).keys }.orEmpty()
+
   private fun withExported(
     before: ObjectNode?,
     exported: JsonNode,

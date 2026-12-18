@@ -27,6 +27,13 @@ object ArbGitFileFormat : GitFileFormatInterface {
     reference: String,
   ): String? = json.keepExisting(exported, reference)?.takeIf { parse(textsOf(it))?.isEmpty == false }
 
+  override fun keyNames(content: String): Set<String> =
+    parse(content)
+      ?.propertyNames()
+      ?.filterNot { it.startsWith(METADATA_PREFIX) }
+      ?.toSet()
+      .orEmpty()
+
   private fun textsOf(exported: String): String {
     val root = parse(exported) ?: return exported
     val metadata = root.propertyNames().filter { it.startsWith(METADATA_PREFIX) }

@@ -37,6 +37,9 @@ interface GitFileFormatInterface {
    */
   fun companionOf(path: String): String? = null
 
+  /** The names of the texts in [content], written as the format writes key names. Empty for a file it cannot read. */
+  fun keyNames(content: String): Set<String>
+
   /** [content] without the entries whose key [companion] has. */
   fun withoutKeysOf(
     content: String,

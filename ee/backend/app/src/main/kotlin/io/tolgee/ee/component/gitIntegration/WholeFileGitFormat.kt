@@ -88,6 +88,10 @@ abstract class WholeFileGitFormat : GitFileFormatInterface {
     return file.without(file.entries.filter { it.id in moved })
   }
 
+  override fun keyNames(content: String): Set<String> = idsOf(content).orEmpty().map { nameOf(it) }.toSet()
+
+  protected open fun nameOf(id: String): String = id
+
   private fun idsOf(text: String): Set<String>? =
     read(text)
       ?.entries
