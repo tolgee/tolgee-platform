@@ -66,6 +66,7 @@ pub enum Reject {
 
 fn is_name(s: &str) -> bool {
     !s.is_empty()
+        && !s.starts_with('.')
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }

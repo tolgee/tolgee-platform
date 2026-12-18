@@ -163,3 +163,19 @@ fn model_and_deployment_charset() {
         Reject::NotFound
     );
 }
+
+#[test]
+fn dot_segments_are_404() {
+    for p in [
+        "/azure-openai/openai/deployments/./chat/completions",
+        "/azure-openai/openai/deployments/.a/chat/completions",
+        "/google-ai/v1beta/models/.:generateContent",
+        "/google-ai/v1beta/models/.a:generateContent",
+    ] {
+        assert_eq!(
+            resolve(&Method::POST, p, None).unwrap_err(),
+            Reject::NotFound,
+            "{p}"
+        );
+    }
+}
