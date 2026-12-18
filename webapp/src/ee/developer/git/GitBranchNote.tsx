@@ -103,10 +103,7 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
   if (waitsToPush && nextPush && branch.pushMethod === 'COMMIT') {
     return (
       <StyledNote>
-        <T
-          keyName="git_status_commits_at"
-          params={{ branch: branch.gitBranch, time: nextPush }}
-        />
+        <T keyName="git_status_commits_at" params={{ time: nextPush }} />
       </StyledNote>
     );
   }
@@ -170,7 +167,9 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
     return (
       <StyledNote>
         <PullRequestLink branch={branch} />
-        {branch.hasPendingChanges && <T keyName="git_status_new_changes_ready" />}
+        {branch.hasPendingChanges && (
+          <T keyName="git_status_new_changes_ready" />
+        )}
         <GitAutoMergeNote
           branch={branch}
           separated={branch.hasPendingChanges}
