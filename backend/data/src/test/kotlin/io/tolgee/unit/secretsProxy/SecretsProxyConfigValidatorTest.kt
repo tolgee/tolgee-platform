@@ -6,6 +6,7 @@ import io.tolgee.configuration.tolgee.SecretsProxyProperties.PrecheckEntry
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import io.tolgee.model.enums.LlmProviderType
 import io.tolgee.service.LlmPropertiesService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
@@ -171,6 +172,65 @@ class SecretsProxyConfigValidatorTest {
   fun `llm provider not on the proxy is not checked`() {
     withProxy()
     properties.llm.providers.add(LlmProperties.LlmProvider(apiUrl = "https://api.openai.com", apiKey = "sk-ABC123"))
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `llm provider on a proxy route of another type fails`() {
+    listOf(
+      LlmProviderType.OPENAI to "anthropic",
+      LlmProviderType.OPENAI_AZURE to "openai",
+      LlmProviderType.ANTHROPIC to "openai",
+      LlmProviderType.GOOGLE_AI to "openai",
+      LlmProviderType.TOLGEE to "openai",
+    ).forEach { (type, route) ->
+      properties = TolgeeProperties()
+      withProxy()
+      properties.llm.providers.add(
+        LlmProperties.LlmProvider(
+          name = "p",
+          type = type,
+          apiUrl = "http://secrets-proxy:8080/$route",
+          apiKey = "key-1",
+        ),
+      )
+      assertThatThrownBy { validate() }
+        .hasMessageContaining("tolgee.llm provider 'p' of type $type")
+        .hasMessageNotContaining("key-1")
+    }
+  }
+
+  @Test
+  fun `llm provider on its own proxy route passes for every type`() {
+    withProxy()
+    listOf(
+      LlmProviderType.OPENAI to "openai",
+      LlmProviderType.OPENAI_AZURE to "azure-openai",
+      LlmProviderType.ANTHROPIC to "anthropic",
+      LlmProviderType.GOOGLE_AI to "google-ai",
+    ).forEach { (type, route) ->
+      properties.llm.providers.add(
+        LlmProperties.LlmProvider(type = type, apiUrl = "http://secrets-proxy:8080/$route", apiKey = "key-1"),
+      )
+    }
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `llm provider with a key name off the proxy fails`() {
+    listOf("http://secrets-proxy.other:8080/openai", "https://api.openai.com", null).forEach { apiUrl ->
+      properties = TolgeeProperties()
+      withProxy()
+      properties.llm.providers.add(LlmProperties.LlmProvider(name = "gpt", apiUrl = apiUrl, apiKey = "openai-low"))
+      assertThatThrownBy { validate() }
+        .hasMessageContaining("tolgee.llm provider 'gpt' api-key is a secrets proxy key name")
+        .hasMessageNotContaining("openai-low")
+    }
+  }
+
+  @Test
+  fun `llm provider with a key name and no proxy is not checked`() {
+    properties.llm.providers.add(LlmProperties.LlmProvider(apiUrl = "https://api.openai.com", apiKey = "openai-low"))
     assertThatCode { validate() }.doesNotThrowAnyException()
   }
 

@@ -12,9 +12,14 @@ class SecretsProxyMatcher(
 
   val enabled: Boolean get() = !proxy.url.isNullOrBlank()
 
-  val secret: String get() = proxy.secret ?: ""
+  val secret: String
+    get() = checkNotNull(proxy.secret) { "tolgee.secrets-proxy.secret must be set when the secrets proxy is used" }
 
-  private val base: String get() = proxy.url!!.trimEnd('/')
+  private val base: String
+    get() {
+      val url = proxy.url?.takeIf { it.isNotBlank() }
+      return checkNotNull(url) { "tolgee.secrets-proxy.url must be set when the secrets proxy is used" }.trimEnd('/')
+    }
 
   fun matches(url: String): Boolean {
     if (!enabled) return false
@@ -60,5 +65,13 @@ class SecretsProxyMatcher(
 
   companion object {
     const val HEADER = "X-Tolgee-Proxy-Secret"
+    const val ROUTE_OPENAI = "openai"
+    const val ROUTE_AZURE_OPENAI = "azure-openai"
+    const val ROUTE_ANTHROPIC = "anthropic"
+    const val ROUTE_GOOGLE_AI = "google-ai"
+    const val ROUTE_DEEPL = "deepl"
+    const val ROUTE_GOOGLE_TRANSLATE = "google-translate"
+    const val ROUTE_AZURE_TRANSLATE = "azure-translate"
+    const val ROUTE_AWS_TRANSLATE = "aws-translate"
   }
 }

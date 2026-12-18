@@ -3,6 +3,7 @@ package io.tolgee.unit.secretsProxy
 import io.tolgee.component.secretsProxy.SecretsProxyMatcher
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class SecretsProxyMatcherTest {
@@ -14,6 +15,15 @@ class SecretsProxyMatcherTest {
     assertThat(matcher.matches("http://secrets-proxy:8080/openai")).isTrue()
     assertThat(matcher.routeOf("http://secrets-proxy:8080/openai/v1/chat/completions")).isEqualTo("openai")
     assertThat(matcher.routeUrl("openai")).isEqualTo("http://secrets-proxy:8080/openai")
+  }
+
+  @Test
+  fun `route url without proxy url names the missing property`() {
+    listOf(null, "").forEach {
+      assertThatThrownBy { matcher(it).routeUrl(SecretsProxyMatcher.ROUTE_DEEPL) }
+        .isInstanceOf(IllegalStateException::class.java)
+        .hasMessageContaining("tolgee.secrets-proxy.url")
+    }
   }
 
   @Test
