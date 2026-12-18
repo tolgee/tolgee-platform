@@ -32,10 +32,18 @@ const ROWS: &[(&str, RouteId, &str)] = &[
     ("/aws-translate", RouteId::AwsTranslate, "/"),
 ];
 
+fn method_of(route: RouteId) -> Method {
+    if route == RouteId::GoogleTranslate {
+        Method::GET
+    } else {
+        Method::POST
+    }
+}
+
 #[test]
 fn exact_rows_match() {
     for (path, route, upstream) in ROWS {
-        let m = resolve(&Method::POST, path, None).unwrap();
+        let m = resolve(&method_of(*route), path, None).unwrap();
         assert_eq!(m.route, *route, "{path}");
         assert_eq!(m.upstream_path, *upstream, "{path}");
         assert!(m.query.is_empty());
@@ -46,11 +54,13 @@ fn exact_rows_match() {
 
 #[test]
 fn wrong_method_is_404() {
-    for (path, _, _) in ROWS {
-        assert_eq!(
-            resolve(&Method::GET, path, None).unwrap_err(),
-            Reject::NotFound
-        );
+    for (path, route, _) in ROWS {
+        let wrong = if method_of(*route) == Method::GET {
+            Method::POST
+        } else {
+            Method::GET
+        };
+        assert_eq!(resolve(&wrong, path, None).unwrap_err(), Reject::NotFound);
     }
 }
 
@@ -120,7 +130,7 @@ fn unknown_query_param_is_400() {
     );
     assert_eq!(
         resolve(
-            &Method::POST,
+            &Method::GET,
             "/google-translate/language/translate/v2",
             Some("key=k")
         )
@@ -140,7 +150,7 @@ fn google_translate_allows_the_sdk_query_params_only() {
     .unwrap();
     assert_eq!(m.query.len(), 4);
     assert_eq!(
-        resolve(&Method::POST, p, Some("format=text&key=k")).unwrap_err(),
+        resolve(&Method::GET, p, Some("format=text&key=k")).unwrap_err(),
         Reject::BadRequest
     );
 }
@@ -211,4 +221,15 @@ fn dot_segments_are_404() {
             "{p}"
         );
     }
+}
+
+#[test]
+fn aws_translate_accepts_one_trailing_slash() {
+    let m = resolve(&Method::POST, "/aws-translate/", None).unwrap();
+    assert_eq!(m.route, RouteId::AwsTranslate);
+    assert_eq!(m.upstream_path, "/");
+    assert_eq!(
+        resolve(&Method::POST, "/aws-translate//", None).unwrap_err(),
+        Reject::BadRequest
+    );
 }

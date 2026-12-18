@@ -99,6 +99,10 @@ async fn send(
         headers.insert(name, value);
     }
 
+    let is_get = request.method() == axum::http::Method::GET;
+    if is_get {
+        headers.remove(CONTENT_LENGTH);
+    }
     let body = request.into_body();
     let builder = match &state.config.aws_translate {
         Some(aws) if route == RouteId::AwsTranslate => {
@@ -110,6 +114,7 @@ async fn send(
             let signed = sign_aws(&url, headers, aws, bytes.to_vec()).map_err(|_| unreachable())?;
             state.client.post(url).headers(signed).body(bytes)
         }
+        _ if is_get => state.client.get(url).headers(headers),
         _ => {
             let counter = log.request_bytes.clone();
             let stream = body.into_data_stream().map(move |chunk| {

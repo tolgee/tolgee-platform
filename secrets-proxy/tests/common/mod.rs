@@ -68,7 +68,7 @@ pub const ROUTES: [TestRoute; 8] = [
     },
     TestRoute {
         path: "/google-translate/language/translate/v2",
-        query: None,
+        query: Some("format=text&q=hello&source=en&target=de"),
         upstream_path: "/language/translate/v2",
         name: None,
         key: Some(("x-goog-api-key", GOOGLE_TRANSLATE_KEY)),
@@ -134,9 +134,13 @@ pub fn request(base: &str, route: &TestRoute) -> reqwest::RequestBuilder {
         Some(q) => format!("{base}{}?{q}", route.path),
         None => format!("{base}{}", route.path),
     };
-    let mut req = reqwest::Client::new()
-        .post(url)
-        .header("x-tolgee-proxy-secret", SECRET_A);
+    let client = reqwest::Client::new();
+    let mut req = if route.path.starts_with("/google-translate") {
+        client.get(url)
+    } else {
+        client.post(url)
+    }
+    .header("x-tolgee-proxy-secret", SECRET_A);
     if let Some((name, value)) = route.name {
         req = req.header(name, value);
     }

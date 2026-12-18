@@ -25,19 +25,33 @@ async fn each_route_forwards_to_its_upstream_with_key() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({ "ok": true }))).await;
     for (i, r) in ROUTES.iter().enumerate() {
         let body = format!("{{\"n\":{i}}}");
-        let res = request(&base, r)
-            .header("content-type", "application/json")
-            .body(body.clone())
-            .send()
-            .await
-            .unwrap();
+        let google = r.path.starts_with("/google-translate");
+        let mut req = request(&base, r).header("content-type", "application/json");
+        if !google {
+            req = req.body(body.clone());
+        }
+        let res = req.send().await.unwrap();
         assert_eq!(res.status(), StatusCode::OK, "{}", r.path);
         assert_eq!(res.text().await.unwrap(), r#"{"ok":true}"#, "{}", r.path);
         let got = rec.last();
-        assert_eq!(got.method, "POST", "{}", r.path);
+        assert_eq!(
+            got.method,
+            if google { "GET" } else { "POST" },
+            "{}",
+            r.path
+        );
         assert_eq!(got.path, r.upstream_path, "{}", r.path);
         assert_eq!(got.query.as_deref(), r.query, "{}", r.path);
-        assert_eq!(got.body, body.as_bytes(), "{}", r.path);
+        assert_eq!(
+            got.body,
+            if google {
+                b"".as_slice()
+            } else {
+                body.as_bytes()
+            },
+            "{}",
+            r.path
+        );
         assert_eq!(got.headers["content-type"], "application/json");
         if let Some((name, value)) = r.key {
             assert_eq!(got.headers[name], value, "{}", r.path);
@@ -325,7 +339,10 @@ async fn path_trick_is_400_and_missing_section_is_404() {
 async fn content_length_forwarded_and_accept_encoding_dropped() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
     let body = "z".repeat(12345);
-    for r in &ROUTES {
+    for r in ROUTES
+        .iter()
+        .filter(|r| !r.path.starts_with("/google-translate"))
+    {
         let res = request(&base, r)
             .header("accept-encoding", "gzip")
             .body(body.clone())
@@ -339,4 +356,24 @@ async fn content_length_forwarded_and_accept_encoding_dropped() {
         assert!(!got.headers.contains_key("accept-encoding"), "{}", r.path);
         assert_eq!(got.body.len(), 12345);
     }
+}
+
+#[tokio::test]
+async fn google_translate_get_reaches_upstream_with_query_and_key_only() {
+    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    let r = route("/google-translate/language/translate/v2");
+    let res = request(&base, r).send().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let got = rec.last();
+    assert_eq!(got.method, "GET");
+    assert_eq!(got.query.as_deref(), r.query);
+    assert_eq!(got.headers["x-goog-api-key"], GOOGLE_TRANSLATE_KEY);
+    assert!(!got.headers.contains_key("x-tolgee-proxy-secret"));
+    let post = reqwest::Client::new()
+        .post(format!("{base}{}", r.path))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(post.status(), StatusCode::NOT_FOUND);
 }

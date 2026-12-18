@@ -87,9 +87,6 @@ pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<M
     {
         return Err(Reject::BadRequest);
     }
-    if method != Method::POST {
-        return Err(Reject::NotFound);
-    }
     let segments: Vec<&str> = raw_path
         .strip_prefix('/')
         .unwrap_or("")
@@ -119,9 +116,17 @@ pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<M
             (RouteId::GoogleTranslate, "/language/translate/v2".into())
         }
         ["azure-translate", "translate"] => (RouteId::AzureTranslate, "/translate".into()),
-        ["aws-translate"] => (RouteId::AwsTranslate, "/".into()),
+        ["aws-translate"] | ["aws-translate", ""] => (RouteId::AwsTranslate, "/".into()),
         _ => return Err(Reject::NotFound),
     };
+    let expected = if route == RouteId::GoogleTranslate {
+        Method::GET
+    } else {
+        Method::POST
+    };
+    if method != expected {
+        return Err(Reject::NotFound);
+    }
     let query = parse_query(query.unwrap_or(""))?;
     let allowed = route.allowed_query();
     if query.iter().enumerate().any(|(i, (k, _))| {
