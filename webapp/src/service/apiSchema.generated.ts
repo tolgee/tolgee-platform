@@ -7790,11 +7790,10 @@ export interface components {
     SsoTenantModel: {
       authorizationUri: string;
       clientId: string;
-      clientSecret: string;
+      clientSecretSet: boolean;
       domain: string;
       enabled: boolean;
       force: boolean;
-      global: boolean;
       tokenUri: string;
     };
     SsoUrlResponse: {

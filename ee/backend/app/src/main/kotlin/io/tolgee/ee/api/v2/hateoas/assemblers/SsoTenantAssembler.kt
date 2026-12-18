@@ -16,7 +16,7 @@ class SsoTenantAssembler :
     SsoTenantModel(
       authorizationUri = entity.authorizationUri,
       clientId = entity.clientId,
-      clientSecret = entity.clientSecret,
+      clientSecretSet = entity.clientSecret.isNotEmpty(),
       tokenUri = entity.tokenUri,
       force = entity.force,
       enabled = entity.enabled,

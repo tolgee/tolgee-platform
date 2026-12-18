@@ -1,6 +1,7 @@
 import React from 'react';
 import { styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
+import { useFormikContext } from 'formik';
 import { StandardForm } from 'tg.component/common/form/StandardForm';
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
@@ -26,15 +27,46 @@ type FormValues = {
   domain: string;
 };
 
+const withoutTrailingSlash = (url: string | undefined) =>
+  (url ?? '').replace(/\/+$/, '');
+
+const ClientSecretField = ({
+  disabled,
+  keepsStoredSecret,
+}: {
+  disabled: boolean;
+  keepsStoredSecret: (tokenUri: string | undefined) => boolean;
+}) => {
+  const { t } = useTranslate();
+  const { values } = useFormikContext<FormValues>();
+  return (
+    <TextField
+      disabled={disabled}
+      variant="standard"
+      name="clientSecret"
+      label={<T keyName="organization_sso_client_secret" />}
+      minHeight={false}
+      helperText={<T keyName="sso_client_secret_helper_text" />}
+      {...(keepsStoredSecret(values.tokenUri) && {
+        placeholder: `<${t('storage_form_keep_as_is')}>`,
+        InputLabelProps: { shrink: true },
+      })}
+    />
+  );
+};
+
 export function CreateProviderSsoForm({ data, disabled }) {
   const organization = useOrganization();
   const isAdmin = useIsAdmin();
   const { t } = useTranslate();
+  const keepsStoredSecret = (tokenUri: string | undefined) =>
+    Boolean(data?.clientSecretSet) &&
+    withoutTrailingSlash(tokenUri) === withoutTrailingSlash(data?.tokenUri);
   const initialValues: FormValues = {
     force: data?.force ?? false,
     authorizationUri: data?.authorizationUri ?? '',
     clientId: data?.clientId ?? '',
-    clientSecret: data?.clientSecret ?? '',
+    clientSecret: '',
     tokenUri: data?.tokenUri ?? '',
     domain: data?.domain ?? '',
   };
@@ -55,7 +87,7 @@ export function CreateProviderSsoForm({ data, disabled }) {
       validationSchema={
         disabled
           ? Validation.SSO_PROVIDER_DISABLED(t)
-          : Validation.SSO_PROVIDER_ENABLED(t)
+          : Validation.SSO_PROVIDER_ENABLED(t, keepsStoredSecret)
       }
       onSubmit={async (data) => {
         providersCreate.mutate(
@@ -112,13 +144,9 @@ export function CreateProviderSsoForm({ data, disabled }) {
         />
       </StyledInputFields>
       <StyledInputFields>
-        <TextField
+        <ClientSecretField
           disabled={disabled}
-          variant="standard"
-          name="clientSecret"
-          label={<T keyName="organization_sso_client_secret" />}
-          minHeight={false}
-          helperText={<T keyName="sso_client_secret_helper_text" />}
+          keepsStoredSecret={keepsStoredSecret}
         />
       </StyledInputFields>
       <StyledInputFields>

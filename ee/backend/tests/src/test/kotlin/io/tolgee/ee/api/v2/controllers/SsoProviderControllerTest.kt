@@ -1,13 +1,17 @@
 package io.tolgee.ee.api.v2.controllers
 
 import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.SsoTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.service.TenantService
 import io.tolgee.testing.AuthorizedControllerTest
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -18,6 +22,9 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
 
   @Autowired
   private lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
+
+  @Autowired
+  private lateinit var tenantService: TenantService
 
   @BeforeEach
   fun setup() {
@@ -48,7 +55,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
       .andAssertThatJson {
         node("domain").isEqualTo("google")
         node("clientId").isEqualTo("dummy_client_id")
-        node("clientSecret").isEqualTo("clientSecret")
+        node("clientSecretSet").isEqualTo(true)
         node("authorizationUri").isEqualTo("https://dummy-url.com")
         node("tokenUri").isEqualTo("tokenUri")
         node("enabled").isEqualTo(true)
@@ -75,7 +82,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
       .andAssertThatJson {
         node("domain").isEqualTo("google")
         node("clientId").isEqualTo("dummy_client_id1")
-        node("clientSecret").isEqualTo("clientSecret1")
+        node("clientSecretSet").isEqualTo(true)
         node("authorizationUri").isEqualTo("https://dummy-url1.com")
         node("tokenUri").isEqualTo("tokenUri1")
         node("enabled").isEqualTo(true)
@@ -102,7 +109,7 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
       .andAssertThatJson {
         node("domain").isEqualTo("google")
         node("clientId").isEqualTo("dummy_client_id")
-        node("clientSecret").isEqualTo("clientSecret")
+        node("clientSecretSet").isEqualTo(true)
         node("authorizationUri").isEqualTo("https://dummy-url.com")
         node("tokenUri").isEqualTo("tokenUri")
         node("enabled").isEqualTo(true)
@@ -122,12 +129,65 @@ class SsoProviderControllerTest : AuthorizedControllerTest() {
       .andAssertThatJson {
         node("domain").isEqualTo("")
         node("clientId").isEqualTo("")
-        node("clientSecret").isEqualTo("")
+        node("clientSecretSet").isEqualTo(false)
         node("authorizationUri").isEqualTo("")
         node("tokenUri").isEqualTo("")
         node("enabled").isEqualTo(false)
       }
   }
+
+  @Test
+  fun `never returns the stored client secret`() {
+    performAuthPut(
+      "/v2/organizations/${testData.organization.id}/sso",
+      requestTenant(),
+    ).andIsOk.andAssertThatJson { node("clientSecret").isAbsent() }
+
+    performAuthGet("/v2/organizations/${testData.organization.id}/sso")
+      .andIsOk
+      .andAssertThatJson {
+        node("clientSecret").isAbsent()
+        node("clientSecretSet").isEqualTo(true)
+      }
+  }
+
+  @Test
+  fun `update with empty client secret keeps the stored secret`() {
+    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+
+    performAuthPut(
+      "/v2/organizations/${testData.organization.id}/sso",
+      requestTenant() + mapOf("clientId" to "changed_client_id", "clientSecret" to "", "tokenUri" to "tokenUri/"),
+    ).andIsOk
+
+    storedClientSecret().assert.isEqualTo("clientSecret")
+  }
+
+  @Test
+  fun `update changing the token uri requires the client secret again`() {
+    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+
+    performAuthPut(
+      "/v2/organizations/${testData.organization.id}/sso",
+      requestTenant() + mapOf("clientSecret" to "", "tokenUri" to "https://attacker.example.com/token"),
+    ).andIsBadRequest.andHasErrorMessage(Message.CANNOT_SET_SSO_PROVIDER_MISSING_FIELDS)
+
+    storedClientSecret().assert.isEqualTo("clientSecret")
+  }
+
+  @Test
+  fun `update with new client secret replaces the stored secret`() {
+    performAuthPut("/v2/organizations/${testData.organization.id}/sso", requestTenant()).andIsOk
+
+    performAuthPut(
+      "/v2/organizations/${testData.organization.id}/sso",
+      requestTenant() + mapOf("clientSecret" to "newSecret"),
+    ).andIsOk
+
+    storedClientSecret().assert.isEqualTo("newSecret")
+  }
+
+  private fun storedClientSecret() = tenantService.getTenant(testData.organization.id).clientSecret
 
   @Test
   fun `does not allow to save invalid sso provider #1`() {
