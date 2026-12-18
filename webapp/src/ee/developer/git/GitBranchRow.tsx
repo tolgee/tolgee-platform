@@ -156,7 +156,6 @@ export const GitBranchRow = ({
           <GitBranchChip name={branch.gitBranch} />
           <GitBranchStatus
             status={status}
-            repository={connection.repositoryFullName}
             changes={branch.pullRequestChanges}
             pushesByItself={Boolean(branch.nextPushAt)}
             checking={checking}
