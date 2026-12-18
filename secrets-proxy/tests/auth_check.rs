@@ -96,6 +96,13 @@ async fn ok_rejected_rate_limited_model_missing() {
 }
 
 #[tokio::test]
+async fn azure_openai_404_is_error_not_model_missing() {
+    let (base, _) = spawn_with_fake(Behaviour::Status(404, "".into(), vec![])).await;
+    let azure = json!({ "route": "azure-openai", "keyName": "azure-openai-1", "model": "gpt-4o" });
+    assert_eq!(results(&check(&base, json!([azure])).await), ["error"]);
+}
+
+#[tokio::test]
 async fn each_mt_route_probes_its_endpoint() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
     let probes = [

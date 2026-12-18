@@ -166,7 +166,7 @@ fn outgoing_headers(
 
 fn route_headers(route: RouteId) -> &'static [&'static str] {
     match route {
-        RouteId::Anthropic => &["anthropic-version", "anthropic-beta"],
+        RouteId::Anthropic => &["anthropic-version"],
         RouteId::AwsTranslate => &["x-amz-target"],
         RouteId::GoogleTranslate => &["x-http-method-override", "content-encoding"],
         _ => &[],

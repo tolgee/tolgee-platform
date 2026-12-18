@@ -225,7 +225,7 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
     match response.status().as_u16() {
         200 => CheckResult::Ok,
         401 | 403 => CheckResult::Rejected,
-        404 if route.is_llm() => CheckResult::ModelMissing,
+        404 if route.is_llm() && *route != RouteId::AzureOpenAi => CheckResult::ModelMissing,
         429 => CheckResult::RateLimited,
         400 if *route == RouteId::GoogleAi => match read_capped(&mut response).await {
             Ok(Some(body)) if find(&body, b"API_KEY_INVALID").is_some() => CheckResult::Rejected,

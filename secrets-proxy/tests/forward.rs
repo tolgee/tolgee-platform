@@ -539,6 +539,7 @@ async fn replays_the_llm_requests_the_platform_sends() {
         .header("x-tolgee-proxy-secret", SECRET_A)
         .header("content-type", "application/json")
         .header("anthropic-version", "2023-06-01")
+        .header("anthropic-beta", "mcp-client-2025-04-04")
         .header("x-api-key", "anthropic-high-1")
         .body(json_body)
         .send()
@@ -549,6 +550,7 @@ async fn replays_the_llm_requests_the_platform_sends() {
     assert_eq!(got.path, "/v1/messages");
     assert_eq!(got.headers["x-api-key"], ANTHROPIC_KEY);
     assert_eq!(got.headers["anthropic-version"], "2023-06-01");
+    assert!(!got.headers.contains_key("anthropic-beta"));
 
     let google = client
         .post(format!(
