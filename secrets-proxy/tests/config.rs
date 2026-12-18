@@ -146,4 +146,13 @@ fn rejects_empty_api_key() {
 fn rejects_whitespace_caller_secret() {
     let msg = err(&format!(r#"caller_secrets = ["{}"]"#, " ".repeat(40)));
     assert!(msg.contains("caller_secrets"), "{msg}");
+    assert!(msg.contains("whitespace"), "{msg}");
+}
+
+#[test]
+fn rejects_whitespace_api_key() {
+    let msg = err(&format!(
+        "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \" \\t \"\n"
+    ));
+    assert!(msg.contains("line 3"), "{msg}");
 }

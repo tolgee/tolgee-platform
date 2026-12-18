@@ -114,11 +114,11 @@ pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<M
         ["aws-translate"] => (RouteId::AwsTranslate, "/".into()),
         _ => return Err(Reject::NotFound),
     };
-    let query = parse_query(query.unwrap_or(""));
-    if query
-        .iter()
-        .any(|(k, _)| !route.allowed_query().contains(&k.as_str()))
-    {
+    let query = parse_query(query.unwrap_or(""))?;
+    let allowed = route.allowed_query();
+    if query.iter().enumerate().any(|(i, (k, _))| {
+        !allowed.contains(&k.as_str()) || query[..i].iter().any(|(seen, _)| seen == k)
+    }) {
         return Err(Reject::BadRequest);
     }
     Ok(Matched {
@@ -128,11 +128,11 @@ pub fn resolve(method: &Method, raw_path: &str, query: Option<&str>) -> Result<M
     })
 }
 
-fn parse_query(q: &str) -> Vec<(String, String)> {
+fn parse_query(q: &str) -> Result<Vec<(String, String)>, Reject> {
     if q.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     reqwest::Url::parse(&format!("http://x/?{q}"))
         .map(|u| u.query_pairs().into_owned().collect())
-        .unwrap_or_default()
+        .map_err(|_| Reject::BadRequest)
 }

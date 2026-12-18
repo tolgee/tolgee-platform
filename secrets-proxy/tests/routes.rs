@@ -134,11 +134,28 @@ fn azure_translate_query_params_allowed_and_decoded() {
     let m = resolve(
         &Method::POST,
         "/azure-translate/translate",
-        Some("api-version=3.0&from=en&to=cs&textType=html&to=a%20b"),
+        Some("api-version=3.0&from=en&textType=html&to=a%20b"),
     )
     .unwrap();
-    assert_eq!(m.query.len(), 5);
-    assert_eq!(m.query[4], ("to".to_string(), "a b".to_string()));
+    assert_eq!(m.query.len(), 4);
+    assert_eq!(m.query[3], ("to".to_string(), "a b".to_string()));
+}
+
+#[test]
+fn repeated_query_param_is_400() {
+    for (p, q) in [
+        (
+            "/azure-openai/openai/deployments/d1/chat/completions",
+            "api-version=a&api-version=b",
+        ),
+        ("/azure-translate/translate", "to=cs&to=de"),
+    ] {
+        assert_eq!(
+            resolve(&Method::POST, p, Some(q)).unwrap_err(),
+            Reject::BadRequest,
+            "{q}"
+        );
+    }
 }
 
 #[test]

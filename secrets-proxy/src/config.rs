@@ -35,7 +35,7 @@ impl TryFrom<String> for ApiKey {
     type Error = &'static str;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value.is_empty() {
+        if value.trim().is_empty() {
             return Err("empty key");
         }
         Ok(ApiKey(value.into()))
@@ -142,7 +142,14 @@ impl Config {
         if self
             .caller_secrets
             .iter()
-            .any(|s| s.expose_secret().len() < 32 || s.expose_secret().trim().is_empty())
+            .any(|s| s.expose_secret().trim().is_empty())
+        {
+            bail!("caller_secrets entries must not be whitespace only");
+        }
+        if self
+            .caller_secrets
+            .iter()
+            .any(|s| s.expose_secret().len() < 32)
         {
             bail!("every caller_secrets entry must be at least 32 bytes");
         }
