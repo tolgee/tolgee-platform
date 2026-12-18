@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
+use std::time::SystemTime;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -9,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 
 use crate::app::{AppState, error_response};
+use crate::aws;
 use crate::config::{ApiKey, AwsTranslate, Config, NamedKeys, Upstreams, valid_key_name};
 use crate::metrics::CallLog;
 use crate::routes::{self, Reject, RouteId};
@@ -90,7 +92,6 @@ async fn send(
         headers.insert(name, value);
     }
 
-    let builder = state.client.post(url).headers(headers);
     let body = request.into_body();
     let builder = match &state.config.aws_translate {
         Some(aws) if route == RouteId::AwsTranslate => {
@@ -99,7 +100,8 @@ async fn send(
                 .map_err(|_| error(StatusCode::PAYLOAD_TOO_LARGE, "request body too large"))?;
             log.request_bytes
                 .store(bytes.len() as u64, Ordering::Relaxed);
-            sign_aws(builder, aws, &bytes).body(bytes)
+            let signed = sign_aws(&url, headers, aws, bytes.to_vec()).map_err(|_| unreachable())?;
+            state.client.post(url).headers(signed).body(bytes)
         }
         _ => {
             let counter = log.request_bytes.clone();
@@ -109,7 +111,11 @@ async fn send(
                 }
                 chunk
             });
-            builder.body(reqwest::Body::wrap_stream(stream))
+            state
+                .client
+                .post(url)
+                .headers(headers)
+                .body(reqwest::Body::wrap_stream(stream))
         }
     };
     builder.send().await.map_err(|e| {
@@ -121,13 +127,21 @@ async fn send(
     })
 }
 
-// shortcut: sends AWS requests unsigned, Task 4 adds SigV4 here.
 fn sign_aws(
-    builder: reqwest::RequestBuilder,
-    _aws: &AwsTranslate,
-    _body: &[u8],
-) -> reqwest::RequestBuilder {
-    builder
+    url: &reqwest::Url,
+    mut headers: HeaderMap,
+    aws: &AwsTranslate,
+    body: Vec<u8>,
+) -> anyhow::Result<HeaderMap> {
+    let host = match url.port() {
+        Some(port) => format!("{}:{port}", url.host_str().unwrap_or_default()),
+        None => url.host_str().unwrap_or_default().to_string(),
+    };
+    headers.insert("host", HeaderValue::try_from(host)?);
+    let mut req = http::Request::post(url.as_str()).body(body)?;
+    *req.headers_mut() = headers;
+    aws::sign(&mut req, aws, SystemTime::now())?;
+    Ok(std::mem::take(req.headers_mut()))
 }
 
 fn route_headers(route: RouteId) -> &'static [&'static str] {

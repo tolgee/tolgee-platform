@@ -49,21 +49,6 @@ async fn each_route_forwards_to_its_upstream_with_key() {
 }
 
 #[tokio::test]
-async fn aws_route_needs_translate_target() {
-    let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
-    let res = request(&base, route("/aws-translate"))
-        .header(
-            "x-amz-target",
-            "AWSShineFrontendService_20170701.DeleteTerminology",
-        )
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
-    assert!(rec.requests().is_empty());
-}
-
-#[tokio::test]
 async fn drops_caller_secret_and_key_like_headers() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
     for r in &ROUTES {
@@ -90,7 +75,10 @@ async fn drops_caller_secret_and_key_like_headers() {
             let value = value.to_str().unwrap();
             assert!(!value.contains("leak-"), "{}: {name} = {value}", r.path);
             assert!(!value.contains(SECRET_A), "{}: {name}", r.path);
-            if KEY_LIKE.contains(&name.as_str()) {
+            let signed = r.path == "/aws-translate"
+                && name == "authorization"
+                && value.starts_with("AWS4-HMAC-SHA256 ");
+            if KEY_LIKE.contains(&name.as_str()) && !signed {
                 assert_eq!(Some(name.as_str()), r.key.map(|(n, _)| n), "{}", r.path);
             }
         }

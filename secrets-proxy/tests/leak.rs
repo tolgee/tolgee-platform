@@ -22,7 +22,13 @@ impl Write for LogBuffer {
 }
 
 fn assert_clean(what: &str, text: &str) {
-    for secret in ["SECRETVALUE", SECRET_A, SECRET_B] {
+    for secret in [
+        "SECRETVALUE",
+        SECRET_A,
+        SECRET_B,
+        AWS_ACCESS_KEY_ID,
+        AWS_SECRET_ACCESS_KEY,
+    ] {
         assert!(!text.contains(secret), "{what} leaks {secret}: {text}");
     }
 }
@@ -88,6 +94,14 @@ async fn no_key_in_response_log_or_metric() {
         }
         let echoed = rec.requests().len();
         assert_eq!(echoed, ROUTES.len());
+        let aws_auth = rec.last().headers["authorization"]
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            aws_auth.contains(AWS_ACCESS_KEY_ID),
+            "fake got no signed key id"
+        );
     }
 
     let log_text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
