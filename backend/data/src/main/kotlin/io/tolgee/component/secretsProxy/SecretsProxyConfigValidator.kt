@@ -1,0 +1,66 @@
+package io.tolgee.component.secretsProxy
+
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import org.springframework.beans.factory.InitializingBean
+import org.springframework.stereotype.Component
+
+@Component
+class SecretsProxyConfigValidator(
+  private val tolgeeProperties: TolgeeProperties,
+  private val matcher: SecretsProxyMatcher,
+) : InitializingBean {
+  override fun afterPropertiesSet() {
+    val proxy = tolgeeProperties.secretsProxy
+    val secret = proxy.secret
+    if (matcher.enabled) {
+      check(secret != null && secret.length >= MIN_SECRET_LENGTH) {
+        "tolgee.secrets-proxy.secret must be at least $MIN_SECRET_LENGTH characters when tolgee.secrets-proxy.url is set"
+      }
+    } else {
+      check(secret.isNullOrEmpty()) { "tolgee.secrets-proxy.secret is set but tolgee.secrets-proxy.url is empty" }
+    }
+    validateMachineTranslation()
+    validateLlmProviders()
+  }
+
+  private fun validateMachineTranslation() {
+    val mt = tolgeeProperties.machineTranslation
+    val keyed =
+      listOf(
+        Triple("deepl", mt.deepl.useSecretsProxy, listOf("auth-key" to mt.deepl.authKey)),
+        Triple("google", mt.google.useSecretsProxy, listOf("api-key" to mt.google.apiKey)),
+        Triple("azurecognitive", mt.azurecognitive.useSecretsProxy, listOf("auth-key" to mt.azurecognitive.authKey)),
+        Triple(
+          "aws",
+          mt.aws.useSecretsProxy,
+          listOf("access-key" to mt.aws.accessKey, "secret-key" to mt.aws.secretKey),
+        ),
+      )
+    for ((name, useProxy, keys) in keyed) {
+      if (!useProxy) continue
+      val prefix = "tolgee.machine-translation.$name"
+      check(matcher.enabled) { "$prefix.use-secrets-proxy is set but tolgee.secrets-proxy.url is empty" }
+      for ((key, value) in keys) {
+        check(value.isNullOrEmpty()) { "$prefix.$key must be empty when $prefix.use-secrets-proxy is set" }
+      }
+    }
+  }
+
+  private fun validateLlmProviders() {
+    tolgeeProperties.llm.providers.forEachIndexed { index, provider ->
+      val apiUrl = provider.apiUrl ?: return@forEachIndexed
+      if (!matcher.matches(apiUrl)) return@forEachIndexed
+      check(provider.apiKey != null && isKeyName(provider.apiKey!!)) {
+        "tolgee.llm.providers[$index].api-key must be a secrets proxy key name " +
+          "(lowercase letters, digits and at least one '-') when api-url points to tolgee.secrets-proxy.url"
+      }
+    }
+  }
+
+  companion object {
+    const val MIN_SECRET_LENGTH = 32
+    private val KEY_NAME = Regex("^[a-z0-9-]{1,64}$")
+
+    fun isKeyName(s: String) = KEY_NAME.matches(s) && '-' in s
+  }
+}

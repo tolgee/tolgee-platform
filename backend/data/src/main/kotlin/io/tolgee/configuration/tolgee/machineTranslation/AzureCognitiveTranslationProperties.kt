@@ -20,4 +20,10 @@ open class AzureCognitiveTranslationProperties(
   var authKey: String? = null,
   @DocProperty(description = "Azure Cognitive Translation region.")
   var region: String? = null,
+  @DocProperty(
+    description =
+      "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
+        "Its key then lives on the proxy and must not be set here.",
+  )
+  var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties

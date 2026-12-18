@@ -35,4 +35,10 @@ open class AwsMachineTranslationProperties(
   var secretKey: String? = null,
   @DocProperty(description = "AWS region.")
   var region: String? = "eu-central-1",
+  @DocProperty(
+    description =
+      "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
+        "Its key then lives on the proxy and must not be set here.",
+  )
+  var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties

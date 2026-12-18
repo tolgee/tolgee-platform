@@ -16,4 +16,10 @@ open class DeeplMachineTranslationProperties(
   var authKey: String? = null,
   @DocProperty(description = "DeepL parameters which should be set for deepl api usage (Optional)")
   var optionalParameters: Map<String, String>? = null,
+  @DocProperty(
+    description =
+      "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
+        "Its key then lives on the proxy and must not be set here.",
+  )
+  var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties

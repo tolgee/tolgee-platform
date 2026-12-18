@@ -16,4 +16,10 @@ open class GoogleMachineTranslationProperties(
   override var defaultPrimary: Boolean = true,
   @DocProperty(description = "Google Cloud Translation API key.")
   var apiKey: String? = null,
+  @DocProperty(
+    description =
+      "Send this provider's requests through the secrets proxy (`tolgee.secrets-proxy`). " +
+        "Its key then lives on the proxy and must not be set here.",
+  )
+  var useSecretsProxy: Boolean = false,
 ) : MachineTranslationServiceProperties

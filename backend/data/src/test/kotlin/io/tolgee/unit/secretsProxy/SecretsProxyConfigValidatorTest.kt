@@ -1,0 +1,125 @@
+package io.tolgee.unit.secretsProxy
+
+import io.tolgee.component.secretsProxy.SecretsProxyConfigValidator
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
+import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+
+class SecretsProxyConfigValidatorTest {
+  private val secret = "s".repeat(32)
+  private var properties = TolgeeProperties()
+
+  private fun validate() = SecretsProxyConfigValidator(properties, SecretsProxyMatcher(properties)).afterPropertiesSet()
+
+  private fun withProxy() {
+    properties.secretsProxy.url = "http://secrets-proxy:8080"
+    properties.secretsProxy.secret = secret
+  }
+
+  @Test
+  fun `empty settings pass`() {
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `valid settings pass`() {
+    withProxy()
+    properties.machineTranslation.deepl.useSecretsProxy = true
+    properties.llm.providers.add(
+      LlmProperties.LlmProvider(apiUrl = "http://secrets-proxy:8080/openai", apiKey = "openai-high-1"),
+    )
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `url without secret fails`() {
+    properties.secretsProxy.url = "http://secrets-proxy:8080"
+    assertThatThrownBy { validate() }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("tolgee.secrets-proxy.secret")
+  }
+
+  @Test
+  fun `url with short secret fails`() {
+    withProxy()
+    properties.secretsProxy.secret = "s".repeat(31)
+    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.secrets-proxy.secret")
+  }
+
+  @Test
+  fun `secret without url fails`() {
+    properties.secretsProxy.secret = secret
+    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.secrets-proxy.url")
+  }
+
+  @Test
+  fun `use-secrets-proxy with empty url fails naming the url property`() {
+    properties.machineTranslation.google.useSecretsProxy = true
+    assertThatThrownBy { validate() }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("tolgee.secrets-proxy.url")
+  }
+
+  @Test
+  fun `use-secrets-proxy with a key fails for every provider`() {
+    val setters =
+      listOf<(MachineTranslationProperties) -> Unit>(
+        {
+          it.deepl.useSecretsProxy = true
+          it.deepl.authKey = "k"
+        },
+        {
+          it.google.useSecretsProxy = true
+          it.google.apiKey = "k"
+        },
+        {
+          it.azurecognitive.useSecretsProxy = true
+          it.azurecognitive.authKey = "k"
+        },
+        {
+          it.aws.useSecretsProxy = true
+          it.aws.accessKey = "k"
+        },
+        {
+          it.aws.useSecretsProxy = true
+          it.aws.secretKey = "k"
+        },
+      )
+    setters.forEach { set ->
+      properties = TolgeeProperties()
+      withProxy()
+      set(properties.machineTranslation)
+      assertThatThrownBy { validate() }.hasMessageContaining("use-secrets-proxy")
+    }
+  }
+
+  @Test
+  fun `llm provider on the proxy with a real key fails`() {
+    withProxy()
+    properties.llm.providers.add(
+      LlmProperties.LlmProvider(apiUrl = "http://secrets-proxy:8080/openai", apiKey = "sk-ABC123"),
+    )
+    assertThatThrownBy { validate() }.hasMessageContaining("tolgee.llm.providers[0].api-key")
+  }
+
+  @Test
+  fun `llm provider not on the proxy is not checked`() {
+    withProxy()
+    properties.llm.providers.add(LlmProperties.LlmProvider(apiUrl = "https://api.openai.com", apiKey = "sk-ABC123"))
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `isKeyName`() {
+    assertThat(SecretsProxyConfigValidator.isKeyName("openai-high-1")).isTrue()
+    assertThat(SecretsProxyConfigValidator.isKeyName("openai")).isFalse()
+    assertThat(SecretsProxyConfigValidator.isKeyName("Openai-1")).isFalse()
+    assertThat(SecretsProxyConfigValidator.isKeyName("a-" + "b".repeat(63))).isFalse()
+    assertThat(SecretsProxyConfigValidator.isKeyName("sk-proj_abc")).isFalse()
+  }
+}
