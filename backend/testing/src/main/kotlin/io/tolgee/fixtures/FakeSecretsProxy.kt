@@ -8,7 +8,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.GZIPInputStream
 
-class FakeSecretsProxy : AutoCloseable {
+class FakeSecretsProxy(
+  private val enforceRoutes: Boolean = true,
+) : AutoCloseable {
   data class RecordedRequest(
     val method: String,
     val path: String,
@@ -101,14 +103,19 @@ class FakeSecretsProxy : AutoCloseable {
     recorded.add(request)
     val headerValues = request.headers.values
     val answer =
-      routeTableRejection(request)
+      routeTableRejection(request)?.takeIf { enforceRoutes }
         ?: overrides.firstOrNull { (p, needle, _) -> p == path && headerValues.any { it.contains(needle) } }?.third
         ?: answers[path]
         ?: Answer(404, "", emptyMap())
     answer.headers.forEach { exchange.responseHeaders.add(it.key, it.value) }
     val bytes = answer.body.toByteArray()
-    exchange.sendResponseHeaders(answer.status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-    if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+    if (bytes.isEmpty()) {
+      exchange.sendResponseHeaders(answer.status, -1)
+      exchange.close()
+      return
+    }
+    exchange.sendResponseHeaders(answer.status, bytes.size.toLong())
+    exchange.responseBody.use { it.write(bytes) }
     exchange.close()
   }
 

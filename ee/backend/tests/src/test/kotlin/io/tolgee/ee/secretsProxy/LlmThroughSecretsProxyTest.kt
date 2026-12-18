@@ -101,6 +101,29 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `google-ai direct request keeps the key in the query and api-key header`() {
+    other.respond("/v1beta/models/gemini-2.0-flash:generateContent", 200, GOOGLE_RESPONSE)
+    llmProperties.providers =
+      mutableListOf(
+        LlmProperties.LlmProvider(
+          name = "p-google-direct",
+          type = LlmProviderType.GOOGLE_AI,
+          apiUrl = other.url(),
+          apiKey = "AIzaDirectKey",
+          model = "gemini-2.0-flash",
+        ),
+      )
+
+    assertThat(call("p-google-direct")).isEqualTo("Ahoj svet")
+
+    val request = other.requests.single()
+    assertThat(request.query).isEqualTo("key=AIzaDirectKey")
+    assertThat(request.headers["api-key"]).isEqualTo("AIzaDirectKey")
+    assertThat(request.headers).doesNotContainKeys("x-goog-api-key", SECRET_HEADER.lowercase())
+    assertThat(fake.requests).isEmpty()
+  }
+
+  @Test
   fun `secret not sent to a lookalike host`() {
     other.respond("/openai/v1/chat/completions", 200, OPENAI_RESPONSE)
     llmProperties.providers =
@@ -201,7 +224,7 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
     private const val SECRET = "llm-proxy-secret-llm-proxy-secret-0123456789"
     private const val SECRET_HEADER = SecretsProxyMatcher.HEADER
     private val fake = FakeSecretsProxy()
-    private val other = FakeSecretsProxy()
+    private val other = FakeSecretsProxy(enforceRoutes = false)
 
     private const val OPENAI_RESPONSE =
       """{"choices":[{"message":{"role":"assistant","content":"Ahoj svet"}}],

@@ -133,6 +133,29 @@ class SecretsProxyShadowCheckTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `disabled llm provider is not checked`() {
+    val check =
+      checkFor {
+        it.llm.providers.add(
+          LlmProperties.LlmProvider(name = "on", apiUrl = fake.url() + "/openai", apiKey = "openai-on-1", model = "m"),
+        )
+        it.llm.providers.add(
+          LlmProperties.LlmProvider(
+            enabled = false,
+            name = "off",
+            apiUrl = fake.url() + "/openai",
+            apiKey = "openai-off-1",
+            model = "m",
+          ),
+        )
+      }
+    fake.respond("/auth-check", 200, """{"results":[{"result":"ok"}]}""")
+    check.runCheck()
+    val checks = JsonMapper().readTree(fake.requests.last { it.path == "/auth-check" }.body)["checks"].values()
+    assertThat(checks.map { it["keyName"].asString() }).containsExactly("openai-on-1")
+  }
+
+  @Test
   fun `provider-defaults supply api-url and model`() {
     val check =
       checkFor {
