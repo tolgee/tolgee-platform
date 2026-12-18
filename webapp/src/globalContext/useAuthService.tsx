@@ -509,8 +509,9 @@ export const useAuthService = (
       setJwtToken(adminToken);
     },
     exitDebugCustomerAccountOrLogout() {
+      const storedAdminToken = tokenService.getAdminToken() ?? undefined;
       setAdminToken(undefined);
-      setJwtToken(adminToken);
+      setJwtToken(storedAdminToken);
     },
     setInvitationCode,
     currentLocation() {

@@ -38,6 +38,7 @@ class QaCheckPreviewWebSocketHandlerTest {
       qaIssueService = mock(),
       qaCheckRunnerService = qaCheckRunnerService,
       jwtService = mock(),
+      adminIpGuard = mock(),
       securityService = mock(),
       projectFeatureGuard = mock(),
       projectService = mock(),

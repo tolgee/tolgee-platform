@@ -47,6 +47,7 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
   @BeforeEach
   fun setup() {
     testData = SlackTestData()
+    testData.connectOutsideAdmin()
     testDataService.saveTestData(testData.root)
     val mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
     whenever(
@@ -63,6 +64,7 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
 
   @AfterEach
   fun cleanup() {
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
     testDataService.cleanTestData(testData.root)
   }
 
@@ -86,14 +88,32 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
       .isNull()
   }
 
-  private fun performSlashCommand(text: String): ResultActions {
+  @Test
+  fun `an admin has no reach into projects of others when the admin access is restricted`() {
+    val command = "unsubscribe ${testData.projectBuilder.self.id}"
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.7")
+    performSlashCommand(command, slackUserId = "slackOutsideAdminId").andIsOk
+    findSlackConfig().assert.isNotNull()
+
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
+    performSlashCommand(command, slackUserId = "slackOutsideAdminId").andIsOk
+    findSlackConfig().assert.isNull()
+  }
+
+  private fun findSlackConfig() =
+    slackConfigReadService.find(testData.projectBuilder.self.id, testData.slackConfig.channelId)
+
+  private fun performSlashCommand(
+    text: String,
+    slackUserId: String = "slackUserId",
+  ): ResultActions {
     val fields =
       mapOf(
         "team_id" to "slackTeamId",
         "channel_id" to testData.slackConfig.channelId,
         "command" to "/tolgee",
         "channel_name" to "test",
-        "user_id" to "slackUserId",
+        "user_id" to slackUserId,
         "user_name" to "user*",
         "text" to text,
         "team_domain" to "team",

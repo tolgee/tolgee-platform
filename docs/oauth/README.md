@@ -814,7 +814,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   to a within-grace replay) — hash-only storage has no plaintext pair to re-return.
 
 - **A scoped credential's lack of elevation is enforced per consumer, not at the principal.** An OAuth token's
-  principal still carries the user's real ADMIN/SUPPORTER role, so every `isAdmin()` / `isSupporterOrAdmin()`
+  principal still carries the user's real ADMIN/SUPPORTER role (unless `AdminIpGuard` suspended it), so every
+  `isAdmin()` / `isSupporterOrAdmin()`
   reachable from an OAuth request grants full reach unless the consumer asks `isScopedCredential` /
   `isScopedCredentialFor` first — which `SecurityService`, `ProjectContextService`, `PermissionService` and
   `ApiKeyController` all now do. Nothing makes that structural: the next elevation check added on a project route

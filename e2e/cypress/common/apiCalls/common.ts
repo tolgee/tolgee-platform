@@ -214,6 +214,9 @@ export const disableOrganizationsSsoProvider = () =>
 export const setOrganizationCreationAllowed = (allowed: boolean) =>
   setProperty('authentication.userCanCreateOrganizations', allowed);
 
+export const setAdminAccessAllowedIps = (allowedIps: string[]) =>
+  setProperty('authentication.adminAccess.allowedIps', allowedIps);
+
 export const enableGlobalSsoProvider = () =>
   setProperty('authentication.ssoGlobal.enabled', true);
 

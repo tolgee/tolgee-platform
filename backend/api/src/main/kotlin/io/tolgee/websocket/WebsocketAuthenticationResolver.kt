@@ -4,7 +4,9 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.AuthenticationException
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.security.PAT_PREFIX
+import io.tolgee.security.authentication.AdminIpGuard
 import io.tolgee.security.authentication.DisabledAuthenticationResolver
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.TolgeeAuthentication
@@ -28,9 +30,17 @@ class WebsocketAuthenticationResolver(
   @Lazy private val disabledAuthenticationResolver: DisabledAuthenticationResolver,
   @Lazy private val userAccountService: UserAccountService,
   private val currentDateProvider: CurrentDateProvider,
+  @Lazy private val adminIpGuard: AdminIpGuard,
 ) : Logging {
   fun resolve(accessor: StompHeaderAccessor): TolgeeAuthentication? {
-    return resolveCredential(accessor) ?: disabledAuthenticationResolver.resolve()
+    val authentication = resolveCredential(accessor) ?: disabledAuthenticationResolver.resolve() ?: return null
+    val clientIp = ClientIpHandshakeInterceptor.clientIpFrom(accessor.sessionAttributes)
+    return try {
+      adminIpGuard.restrict(authentication, clientIp)
+    } catch (e: PermissionException) {
+      logger.debug("Admin access refused", e)
+      null
+    }
   }
 
   private fun resolveCredential(accessor: StompHeaderAccessor): TolgeeAuthentication? {

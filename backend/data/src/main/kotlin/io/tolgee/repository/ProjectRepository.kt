@@ -120,7 +120,8 @@ interface ProjectRepository : JpaRepository<Project, Long> {
             (p is not null and (p.type <> 'NONE' or p.type is null)) or
             (role is not null
                 and (o.basePermission.type <> 'NONE' or o.basePermission.type is null) and p is null) or
-            ((ua.role = 'ADMIN' or ua.role = 'SUPPORTER') and :organizationId is not null) or
+            ((ua.role = 'ADMIN' or ua.role = 'SUPPORTER') and :organizationId is not null
+                and :serverRoleSuspended = false) or
             (:organizationId is not null and $PUBLIC_PROJECT_VISIBILITY))
         and (
             :search is null
@@ -153,6 +154,7 @@ interface ProjectRepository : JpaRepository<Project, Long> {
     filters: ProjectFilters,
     literalSearch: Boolean = false,
     credentialOrganizationId: Long? = null,
+    serverRoleSuspended: Boolean,
   ): Page<ProjectView>
 
   /**

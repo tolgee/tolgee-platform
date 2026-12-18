@@ -26,6 +26,7 @@ class WebSocketConfig(
   private val websocketAuthenticationResolver: WebsocketAuthenticationResolver,
   @Lazy
   private val subscribeAuthorizer: WebsocketSubscribeAuthorizer,
+  private val clientIpHandshakeInterceptor: ClientIpHandshakeInterceptor,
 ) : WebSocketMessageBrokerConfigurer,
   Logging {
   override fun configureMessageBroker(config: MessageBrokerRegistry) {
@@ -36,6 +37,7 @@ class WebSocketConfig(
     registry
       .addEndpoint("/websocket")
       .setAllowedOriginPatterns("*")
+      .addInterceptors(clientIpHandshakeInterceptor)
       .withSockJS()
   }
 

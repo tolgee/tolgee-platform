@@ -1866,6 +1866,10 @@ export interface components {
       writeAccess: boolean;
     };
     AuthInfoModel: {
+      /** @description Custom explanation configured on the server, present only when the admin access is blocked */
+      adminAccessBlockedMessage?: string;
+      /** @description Whether the user is a server admin or supporter who can't use these privileges from their current IP address */
+      isAdminAccessBlocked: boolean;
       isReadOnly: boolean;
     };
     AuthMethodsDTO: {
@@ -3832,7 +3836,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "glossary_not_empty";
+        | "glossary_not_empty"
+        | "admin_access_not_allowed_from_ip";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8154,7 +8159,8 @@ export interface components {
         | "passkey_not_found"
         | "too_many_passkeys"
         | "otp_code_already_used"
-        | "glossary_not_empty";
+        | "glossary_not_empty"
+        | "admin_access_not_allowed_from_ip";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

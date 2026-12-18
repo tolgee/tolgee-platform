@@ -63,6 +63,7 @@ export const [GlobalContext, useGlobalActions, useGlobalContext] =
     };
 
     globalContext.actions = actions;
+    globalContext.authInfo = initialData.state?.authInfo;
 
     const error = initialData.error || globalError;
 

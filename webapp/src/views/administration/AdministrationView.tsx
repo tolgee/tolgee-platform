@@ -4,12 +4,19 @@ import { PrivateRoute } from 'tg.component/common/PrivateRoute';
 import { LINKS } from 'tg.constants/links';
 import { AdministrationOrganizations } from './AdministrationOrganizations';
 import { AdministrationUsers } from './AdministrationUsers';
+import { AdminAccessBlockedView } from 'tg.views/administration/AdminAccessBlockedView';
 
 import { routes } from 'tg.ee';
+import { useIsAdminAccessBlocked } from 'tg.globalContext/helpers';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
 
 export const AdministrationView = () => {
+  const isAdminAccessBlocked = useIsAdminAccessBlocked();
   const [search, setSearch] = useUrlSearchState('search');
+
+  if (isAdminAccessBlocked) {
+    return <AdminAccessBlockedView />;
+  }
 
   return (
     <>

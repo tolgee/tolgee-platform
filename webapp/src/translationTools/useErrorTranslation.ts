@@ -597,6 +597,8 @@ export function useErrorTranslation() {
         return t('too_many_passkeys');
       case 'passkeys_not_available':
         return t('passkeys_not_available');
+      case 'admin_access_not_allowed_from_ip':
+        return t('admin_access_not_allowed_from_ip');
       default:
         return code;
     }

@@ -2,6 +2,7 @@ package io.tolgee.ee.development
 
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.model.Language
+import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.qa.QaCheckSeverity
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueMessage
@@ -256,4 +257,11 @@ class QaTestData(
           }.toMutableMap(),
     )
   }
+
+  fun addServerAdmin(): UserAccount =
+    root
+      .addUserAccount {
+        username = "qa_server_admin"
+        role = UserAccount.Role.ADMIN
+      }.self
 }
