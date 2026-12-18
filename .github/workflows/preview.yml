@@ -19,6 +19,9 @@ jobs:
           java-version: 25
           distribution: adopt
 
+      - name: Use the Maven Central mirror
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/
+
       - name: Setup node
         uses: actions/setup-node@v3
         with:
