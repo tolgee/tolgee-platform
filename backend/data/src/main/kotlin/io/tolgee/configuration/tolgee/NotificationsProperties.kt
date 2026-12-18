@@ -47,6 +47,20 @@ class NotificationsProperties {
   )
   var awayTimeInMs: Long = 30 * 60 * 1000L
 
+  @DocProperty(
+    description =
+      "How many mention and reply emails one comment author can cause in an hour. " +
+        "Over the limit, the people still get the notification in the app, but no email. 0 sends no email.",
+  )
+  var mentionEmailsPerAuthorPerHour: Int = 50
+
+  @DocProperty(
+    description =
+      "How many mention and reply emails one person can get in an hour. " +
+        "Over the limit, the person still gets the notification in the app, but no email. 0 sends no email.",
+  )
+  var mentionEmailsPerRecipientPerHour: Int = 20
+
   @DocProperty(description = "Whether the check that starts summary emails runs on this instance.")
   var summaryEnabled: Boolean = true
 
