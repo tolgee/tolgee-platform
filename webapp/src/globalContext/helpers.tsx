@@ -35,13 +35,6 @@ export const useIsAdminAccessBlocked = () =>
     Boolean(c.initialData.authInfo?.isAdminAccessBlocked)
   );
 
-const useUsableServerRole = () =>
-  useGlobalContext((c) =>
-    c.initialData.authInfo?.isAdminAccessBlocked
-      ? undefined
-      : c.initialData.userInfo?.globalServerRole
-  );
-
 export const useIsAdmin = () => useUsableServerRole() === 'ADMIN';
 
 export const useIsSupporter = () => useUsableServerRole() === 'SUPPORTER';
@@ -50,6 +43,13 @@ export const useIsAdminOrSupporter = () => {
   const role = useUsableServerRole();
   return role === 'ADMIN' || role === 'SUPPORTER';
 };
+
+const useUsableServerRole = () =>
+  useGlobalContext((c) =>
+    c.initialData.authInfo?.isAdminAccessBlocked
+      ? undefined
+      : c.initialData.userInfo?.globalServerRole
+  );
 
 export const useIsBeingImpersonated = () =>
   useGlobalContext((c) => Boolean(c.auth.adminToken));

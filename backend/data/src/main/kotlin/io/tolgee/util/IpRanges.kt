@@ -8,6 +8,7 @@ fun validateIpRanges(
 ) {
   ranges.forEach {
     try {
+      require(!it.substringAfter('/', "").startsWith("-")) { "Negative prefix length" }
       IpAddressMatcher(it)
     } catch (e: IllegalArgumentException) {
       throw IllegalArgumentException("$propertyName contains an invalid IP address or CIDR range: \"$it\"", e)

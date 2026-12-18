@@ -40,10 +40,6 @@ class AdminAccessRestrictionTest : AuthorizedControllerTest() {
     testDataService.cleanTestData(testData.root)
   }
 
-  private fun saveTestData() {
-    testDataService.saveTestData(testData.root)
-  }
-
   @Test
   fun `allows admin and supporter from the allowed address`() {
     saveTestData()
@@ -190,6 +186,10 @@ class AdminAccessRestrictionTest : AuthorizedControllerTest() {
 
   private val organizationProjectsUrl
     get() = "/v2/organizations/${testData.projectBuilder.self.organizationOwner.id}/projects"
+
+  private fun saveTestData() {
+    testDataService.saveTestData(testData.root)
+  }
 
   private fun impersonationToken() =
     jwtService.emitToken(
