@@ -8,6 +8,7 @@ import io.micrometer.core.instrument.Timer
 import io.tolgee.util.StreamType
 import org.springframework.stereotype.Component
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 
 @Component
 class Metrics(
@@ -325,4 +326,32 @@ class Metrics(
       .tag("stream_type", streamType.tag)
       .publishPercentileHistogram()
       .register(meterRegistry)
+
+  // ==========================================================================
+  // Secrets Proxy Metrics
+  // ==========================================================================
+
+  fun secretsProxyAuthCheckCounter(result: String): Counter =
+    Counter
+      .builder("tolgee.secrets_proxy.auth_check")
+      .description("Shadow checks of the secrets proxy auth-check endpoint, by outcome of the whole call")
+      .tag("result", result)
+      .register(meterRegistry)
+
+  fun registerSecretsProxyKeyCheck(
+    route: String,
+    name: String,
+    model: String,
+    result: String,
+    value: AtomicInteger,
+  ) {
+    Gauge
+      .builder("tolgee.secrets_proxy.key_check", value) { it.get().toDouble() }
+      .description("1 when the last shadow check of the route, key name and model ended with this result")
+      .tag("route", route)
+      .tag("name", name)
+      .tag("model", model)
+      .tag("result", result)
+      .register(meterRegistry)
+  }
 }

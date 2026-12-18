@@ -1,0 +1,189 @@
+package io.tolgee.secretsProxy
+
+import io.micrometer.core.instrument.MeterRegistry
+import io.tolgee.AbstractSpringTest
+import io.tolgee.Metrics
+import io.tolgee.component.SchedulingManager
+import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxyShadowCheck
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.fixtures.FakeSecretsProxy
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import tools.jackson.databind.json.JsonMapper
+
+@SpringBootTest
+class SecretsProxyShadowCheckTest : AbstractSpringTest() {
+  @Autowired
+  lateinit var shadowCheck: SecretsProxyShadowCheck
+
+  @Autowired
+  lateinit var meterRegistry: MeterRegistry
+
+  @Autowired
+  lateinit var metrics: Metrics
+
+  @BeforeEach
+  fun clear() {
+    SchedulingManager.cancelAll()
+    fake.reset()
+  }
+
+  @Test
+  fun `sends configured and precheck pairs`() {
+    answerAllOk()
+    shadowCheck.runCheck()
+    val request = fake.requests.last { it.path == "/auth-check" }
+    assertThat(request.headers["x-tolgee-proxy-secret"]).isEqualTo(SECRET)
+    val checks =
+      JsonMapper().readTree(request.body)["checks"].values().map {
+        listOf("route", "keyName", "model").joinToString("|") { key -> it[key]?.asString() ?: "-" }
+      }
+    assertThat(checks).isEqualTo(
+      listOf("openai|openai-high-1|gpt-4.1", "deepl|-|-", "anthropic|anthropic-high-1|claude-x"),
+    )
+  }
+
+  @Test
+  fun `ok updates metrics`() {
+    answerAllOk()
+    val before = counter("ok")
+    shadowCheck.runCheck()
+    assertThat(counter("ok")).isEqualTo(before + 1)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "ok")).isEqualTo(1.0)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "rejected")).isEqualTo(0.0)
+    assertThat(gauge("deepl", "", "", "ok")).isEqualTo(1.0)
+    assertThat(gauge("anthropic", "anthropic-high-1", "claude-x", "ok")).isEqualTo(1.0)
+  }
+
+  @Test
+  fun `non ok result flips the gauges`() {
+    fake.respond(
+      "/auth-check",
+      200,
+      """{"results":[{"result":"rejected"},{"result":"ok"},{"result":"model_missing"}]}""",
+    )
+    shadowCheck.runCheck()
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "rejected")).isEqualTo(1.0)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "ok")).isEqualTo(0.0)
+    assertThat(gauge("anthropic", "anthropic-high-1", "claude-x", "model_missing")).isEqualTo(1.0)
+  }
+
+  @Test
+  fun `401 counts unauthorized and keeps gauges`() {
+    answerAllOk()
+    shadowCheck.runCheck()
+    fake.respond("/auth-check", 401, """{"error":"nope"}""")
+    val before = counter("unauthorized")
+    shadowCheck.runCheck()
+    assertThat(counter("unauthorized")).isEqualTo(before + 1)
+    assertThat(gauge("openai", "openai-high-1", "gpt-4.1", "ok")).isEqualTo(1.0)
+  }
+
+  @Test
+  fun `connection refused counts error and does not throw`() {
+    val dead = FakeSecretsProxy()
+    val deadUrl = dead.url()
+    dead.close()
+    val properties = TolgeeProperties()
+    properties.secretsProxy.url = deadUrl
+    properties.secretsProxy.secret = SECRET
+    properties.secretsProxy.precheck.add(
+      io.tolgee.configuration.tolgee.SecretsProxyProperties
+        .PrecheckEntry()
+        .apply { route = "deepl" },
+    )
+    val check =
+      SecretsProxyShadowCheck(
+        SecretsProxyMatcher(properties),
+        properties,
+        mock<SchedulingManager>(),
+        restTemplateFor(properties),
+        metrics,
+      )
+    val before = counter("error")
+    check.runCheck()
+    assertThat(counter("error")).isEqualTo(before + 1)
+  }
+
+  @Test
+  fun `not scheduled when proxy url empty`() {
+    val properties = TolgeeProperties()
+    val scheduling = mock<SchedulingManager>()
+    SecretsProxyShadowCheck(
+      SecretsProxyMatcher(properties),
+      properties,
+      scheduling,
+      mock<org.springframework.web.client.RestTemplate>(),
+      metrics,
+    ).schedule()
+    verify(scheduling, never()).scheduleWithFixedDelay(any(), any())
+  }
+
+  private fun restTemplateFor(properties: TolgeeProperties) =
+    org.springframework.web.client.RestTemplate().also {
+      it.interceptors.add(
+        io.tolgee.component.secretsProxy
+          .SecretsProxyHeaderInterceptor(SecretsProxyMatcher(properties)),
+      )
+    }
+
+  private fun answerAllOk() =
+    fake.respond(
+      "/auth-check",
+      200,
+      """{"results":[{"result":"ok"},{"result":"ok"},{"result":"ok"}]}""",
+    )
+
+  private fun counter(result: String) =
+    meterRegistry.counter("tolgee.secrets_proxy.auth_check", "result", result).count()
+
+  private fun gauge(
+    route: String,
+    name: String,
+    model: String,
+    result: String,
+  ) = meterRegistry
+    .get("tolgee.secrets_proxy.key_check")
+    .tags("route", route, "name", name, "model", model, "result", result)
+    .gauge()
+    .value()
+
+  companion object {
+    private const val SECRET = "01234567890123456789012345678901"
+    private val fake = FakeSecretsProxy()
+
+    @JvmStatic
+    @DynamicPropertySource
+    fun properties(registry: DynamicPropertyRegistry) {
+      registry.add("tolgee.secrets-proxy.url") { fake.url() }
+      registry.add("tolgee.secrets-proxy.secret") { SECRET }
+      registry.add("tolgee.machine-translation.deepl.use-secrets-proxy") { "true" }
+      registry.add("tolgee.llm.providers[0].name") { "proxied" }
+      registry.add("tolgee.llm.providers[0].type") { "OPENAI" }
+      registry.add("tolgee.llm.providers[0].api-url") { fake.url() + "/openai" }
+      registry.add("tolgee.llm.providers[0].api-key") { "openai-high-1" }
+      registry.add("tolgee.llm.providers[0].model") { "gpt-4.1" }
+      registry.add("tolgee.secrets-proxy.precheck[0].route") { "anthropic" }
+      registry.add("tolgee.secrets-proxy.precheck[0].key-name") { "anthropic-high-1" }
+      registry.add("tolgee.secrets-proxy.precheck[0].model") { "claude-x" }
+      registry.add("tolgee.secrets-proxy.precheck[1].route") { "openai" }
+      registry.add("tolgee.secrets-proxy.precheck[1].key-name") { "openai-high-1" }
+      registry.add("tolgee.secrets-proxy.precheck[1].model") { "gpt-4.1" }
+    }
+
+    @JvmStatic
+    @AfterAll
+    fun stop() = fake.close()
+  }
+}
