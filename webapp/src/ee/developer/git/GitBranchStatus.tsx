@@ -36,13 +36,11 @@ const ICONS: Record<StatusKind, [typeof Clock, string | undefined]> = {
 
 export const GitBranchStatus = ({
   status,
-  repository,
   changes,
   pushesByItself,
   checking,
 }: {
   status: StatusKind;
-  repository: string;
   changes: number;
   pushesByItself: boolean;
   /** The provider is being asked about the branch, so the stored status may be out of date. */
@@ -101,7 +99,7 @@ export const GitBranchStatus = ({
       {status === 'closed' && (
         <T keyName="git_status_pull_request_closed" params={{ provider }} />
       )}
-      {isFailing && <T keyName="git_status_failing" params={{ repository }} />}
+      {isFailing && <T keyName="git_status_failing" />}
       {hasPullRequest && changes === 0 && (
         <T keyName="git_status_pull_request_open" params={{ provider }} />
       )}
