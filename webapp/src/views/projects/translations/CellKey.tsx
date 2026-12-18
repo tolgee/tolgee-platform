@@ -30,6 +30,7 @@ import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { ScreenshotDropzone } from './Screenshots/ScreenshotDropzone';
 import { useScreenshotUpload } from './Screenshots/useScreenshotUpload';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useStickToViewportBottom } from './useStickToViewportBottom';
 
 type KeyWithTranslationsModel =
   components['schemas']['KeyWithTranslationsModel'];
@@ -58,10 +59,24 @@ const StyledContainer = styled(StyledCell)`
     box-sizing: border-box;
     grid-area: controls;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: flex-end;
     overflow: hidden;
     min-height: 44px;
     padding: 12px 12px 12px 12px;
+    /* moved up by useStickToViewportBottom when the row is taller than the window */
+    position: relative;
+    z-index: 1;
+    /* don't block clicks on the cell content the controls float over */
+    pointer-events: none;
+    & > * {
+      pointer-events: auto;
+    }
+  }
+
+  /* deleted rows block all clicks, the controls included */
+  .deleted & .controlsSmall > * {
+    pointer-events: none;
   }
 `;
 
@@ -104,9 +119,7 @@ const StyledScreenshots = styled('div')`
 `;
 
 const StyledContextButton = styled(Box)`
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
+  display: flex;
 `;
 
 const StyledBolt = styled(Zap)`
@@ -139,6 +152,8 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
 }) => {
   const cellRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  useStickToViewportBottom(cellRef, controlsRef);
   const { toggleSelect, groupToggleSelect, addTag } = useTranslationsActions();
   const { t } = useTranslate();
   const { onFileSelected, validateAndUpload, openFiles } = useScreenshotUpload({
@@ -256,8 +271,10 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
               </StyledTags>
             </>
           )}
+        </>
 
-          {data.contextPresent && (
+        <div className="controlsSmall" ref={controlsRef}>
+          {data.contextPresent ? (
             <Tooltip title={t('key-context-present-hint')}>
               <StyledContextButton
                 role="button"
@@ -266,10 +283,9 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
                 <StyledBolt />
               </StyledContextButton>
             </Tooltip>
+          ) : (
+            <div />
           )}
-        </>
-
-        <div className="controlsSmall">
           {!tagEdit ? (
             active ? (
               <ControlsKey
