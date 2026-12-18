@@ -23,6 +23,7 @@ const TableGrid = styled('div')`
 `;
 
 type BranchModel = components['schemas']['BranchModel'];
+type BranchMergeRefModel = components['schemas']['BranchMergeRefModel'];
 type DryRunMergeBranchRequest =
   components['schemas']['DryRunMergeBranchRequest'];
 
@@ -82,21 +83,23 @@ export const BranchesList = () => {
     });
   };
 
-  const mergeIntoSubmit = async (values: DryRunMergeBranchRequest) => {
+  const openPreview = (mergeId: number) => {
+    history.push(
+      LINKS.PROJECT_BRANCHES_MERGE.build({ projectId: project.id, mergeId })
+    );
+  };
+
+  const openNewPreview = async (values: DryRunMergeBranchRequest) => {
     const response = await createMergeMutation.mutateAsync({
       path: { projectId: project.id },
       content: {
         'application/json': {
           sourceBranchId: values.sourceBranchId,
+          targetBranchId: values.targetBranchId,
         },
       },
     });
-    history.push(
-      LINKS.PROJECT_BRANCHES_MERGE.build({
-        projectId: project.id,
-        mergeId: response.id,
-      })
-    );
+    openPreview(response.id);
   };
 
   const deleteBranch = async (branch: BranchModel) => {
@@ -116,12 +119,30 @@ export const BranchesList = () => {
     });
   };
 
+  // A preview created through the API can have filters that the merge page neither shows nor clears.
+  const canContinue = (preview: BranchMergeRefModel, isUpdate = false) => {
+    const { tag, withoutTag, existingKeysOnly } = preview.filters;
+    const hasHiddenFilter = tag || withoutTag || (isUpdate && existingKeysOnly);
+    return !preview.mergedAt && !hasHiddenFilter;
+  };
+
   const handleMergeInto = (branch: BranchModel) => {
-    if (branch.merge && !branch.merge.mergedAt) {
-      handleMergeDetail(branch);
+    if (branch.merge && canContinue(branch.merge)) {
+      openPreview(branch.merge.id);
     } else {
-      mergeIntoSubmit({
+      openNewPreview({
         sourceBranchId: branch.id,
+      });
+    }
+  };
+
+  const handleUpdateFrom = (branch: BranchModel) => {
+    if (branch.update && canContinue(branch.update, true)) {
+      openPreview(branch.update.id);
+    } else {
+      openNewPreview({
+        sourceBranchId: branch.originBranchId!,
+        targetBranchId: branch.id,
       });
     }
   };
@@ -148,15 +169,6 @@ export const BranchesList = () => {
         });
       },
     });
-  };
-
-  const handleMergeDetail = (branch: BranchModel) => {
-    history.push(
-      LINKS.PROJECT_BRANCHES_MERGE.build({
-        projectId: project.id,
-        mergeId: branch.merge!.id,
-      })
-    );
   };
 
   const branchesLoadable = useApiQuery({
@@ -222,7 +234,11 @@ export const BranchesList = () => {
               onMergeInto={
                 canManageBranches ? () => handleMergeInto(l) : undefined
               }
-              onMergeDetail={() => handleMergeDetail(l)}
+              onUpdateFrom={
+                canManageBranches && l.originBranchId
+                  ? () => handleUpdateFrom(l)
+                  : undefined
+              }
             />
           )}
         />

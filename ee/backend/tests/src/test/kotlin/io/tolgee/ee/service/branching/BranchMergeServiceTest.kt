@@ -1,24 +1,31 @@
 package io.tolgee.ee.service.branching
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BranchMergeTestData
 import io.tolgee.dtos.request.LanguageRequest
+import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.ee.repository.EeSubscriptionRepository
 import io.tolgee.ee.repository.TaskRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
 import io.tolgee.ee.repository.branching.BranchRepository
+import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.ee.service.LabelServiceImpl
 import io.tolgee.ee.service.eeSubscription.EeSubscriptionServiceImpl
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.Language
 import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.enums.TaskState
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.key.Tag
@@ -31,8 +38,10 @@ import io.tolgee.repository.KeyRepository
 import io.tolgee.repository.KeyScreenshotReferenceRepository
 import io.tolgee.repository.ScreenshotRepository
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.data.repository.findByIdOrNull
@@ -52,7 +61,13 @@ class BranchMergeServiceTest : AbstractSpringTest() {
   lateinit var branchMergeRepository: BranchMergeRepository
 
   @Autowired
+  lateinit var branchMergeService: BranchMergeService
+
+  @Autowired
   lateinit var keyRepository: KeyRepository
+
+  @Autowired
+  lateinit var keySnapshotRepository: KeySnapshotRepository
 
   @Autowired
   lateinit var labelService: LabelServiceImpl
@@ -91,6 +106,43 @@ class BranchMergeServiceTest : AbstractSpringTest() {
       testData.mainBranch,
       testData.featureBranch,
     )
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+  }
+
+  @Test
+  fun `dry-run update from origin offers the origin change as an update on the child`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    merge.isUpdate.assert.isTrue()
+    val update = merge.changes.single { it.change == BranchKeyMergeChangeType.UPDATE }
+    update.sourceKey!!
+      .id.assert
+      .isEqualTo(testData.mainKeyToUpdate.id)
+    update.targetKey!!
+      .id.assert
+      .isEqualTo(testData.featureKeyToUpdate.id)
+    merge.changes
+      .filter { it.change != BranchKeyMergeChangeType.UPDATE }
+      .assert
+      .isEmpty()
+  }
+
+  @Test
+  fun `dry-run update from origin leaves a child-only key alone`() {
+    createFeatureOnlyKey()
+    val merge = dryRunUpdateFromMain()
+    merge.changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `dry-run update from origin does not resurrect a key deleted on the child`() {
+    deleteFeatureKey()
+    val merge = dryRunUpdateFromMain()
+    merge.changes.assert.isEmpty()
   }
 
   @Test
@@ -251,6 +303,190 @@ class BranchMergeServiceTest : AbstractSpringTest() {
     val newMerge = dryRunFeatureBranchMerge()
     newMerge.changes.size.assert
       .isEqualTo(0)
+  }
+
+  @Test
+  fun `apply merge - soft-deletes the target key so it can be restored`() {
+    val merge = prepareMergeScenario()
+    applyMerge(merge)
+    val deleted = keyRepository.findById(testData.mainKeyToDelete.id).orElseThrow()
+    deleted.deletedAt.assert.isNotNull()
+    testData.mainBranch
+      .findKey(testData.mainKeyToDelete.name)
+      .assert
+      .isNull()
+  }
+
+  @Test
+  fun `apply merge - a restored key is not deleted again by the next merge`() {
+    branchService.applyMerge(testData.project.id, prepareMergeScenario().id, false)
+    keyService.restoreKeys(listOf(testData.mainKeyToDelete.id), testData.project.id)
+    val next = dryRunFeatureBranchMerge()
+    next.changes
+      .filter { it.change == BranchKeyMergeChangeType.DELETE }
+      .assert
+      .isEmpty()
+  }
+
+  @Test
+  fun `apply merge - never deletes a protected source branch`() {
+    val merge = prepareMergeScenario()
+    branchService.setProtected(testData.project.id, testData.featureBranch.id, true)
+    branchService.refreshMerge(testData.project.id, merge.id)
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
+  fun `apply merge - update from origin never deletes a branch`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.mainBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    testData.featureKeyToUpdate
+      .refresh()
+      .enTranslation()
+      .assert
+      .isEqualTo("Hotfix on main")
+  }
+
+  @Test
+  fun `apply merge - update from origin advances the child snapshot`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val merge = dryRunUpdateFromMain()
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    dryRunUpdateFromMain().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `update from origin then promote reports no change`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Hotfix on main")
+    val update = dryRunUpdateFromMain()
+    update.changes.assert.hasSize(1)
+    branchService.applyMerge(testData.project.id, update.id, false)
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `conflict resolved as keep target is not offered again`() {
+    updateKeyTranslation(testData.mainConflictKey, "Main side")
+    updateKeyTranslation(testData.featureConflictKey, "Feature side")
+    val merge = dryRunFeatureBranchMerge()
+    val conflict = merge.changes.single { it.change == BranchKeyMergeChangeType.CONFLICT }
+    branchService.resolveConflict(
+      testData.project.id,
+      merge.id,
+      ResolveBranchMergeConflictRequest(conflict.id, BranchKeyMergeResolutionType.TARGET),
+    )
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    testData.mainConflictKey
+      .refresh()
+      .enTranslation()
+      .assert
+      .isEqualTo("Main side")
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `key deleted on child survives an update and is offered as deletion by the next promote`() {
+    deleteFeatureKey()
+    val update = dryRunUpdateFromMain()
+    branchService.applyMerge(testData.project.id, update.id, false)
+    keySnapshotRepository
+      .findAllByBranchId(testData.featureBranch.id)
+      .map { it.name }
+      .assert
+      .contains(BranchMergeTestData.DELETE_KEY_NAME)
+    val promote = dryRunFeatureBranchMerge()
+    promote.changes
+      .single { it.change == BranchKeyMergeChangeType.DELETE }
+      .targetKey!!
+      .name.assert
+      .isEqualTo(BranchMergeTestData.DELETE_KEY_NAME)
+  }
+
+  @Test
+  fun `update from origin deletes a key deleted on origin and the next promote reports no change`() {
+    keyService.hardDelete(testData.mainKeyToDelete.id)
+    val update = dryRunUpdateFromMain()
+    update.changes
+      .single()
+      .change.assert
+      .isEqualTo(BranchKeyMergeChangeType.DELETE)
+    branchService.applyMerge(testData.project.id, update.id, false)
+    keyRepository
+      .findById(testData.featureKeyToDelete.id)
+      .orElseThrow()
+      .deletedAt.assert
+      .isNotNull()
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - update of a nested branch never deletes its non-default origin`() {
+    val sub = branchService.createBranch(testData.project.id, "sub", testData.featureBranch.id, testData.user)
+    updateKeyTranslation(testData.featureKeyToUpdate, "Feature hotfix")
+    val merge = branchService.dryRunMerge(testData.featureBranch.refresh()!!, sub.refresh()!!)
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    sub
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    sub
+      .findKey(testData.featureKeyToUpdate.name)!!
+      .enTranslation()
+      .assert
+      .isEqualTo("Feature hotfix")
+  }
+
+  @Test
+  fun `apply merge - deletes the source branch by default`() {
+    val merge = prepareMergeScenario()
+    branchService.applyMerge(testData.project.id, merge.id)
+    testData.featureBranch
+      .refresh()
+      ?.deletedAt.assert
+      .isNotNull()
+  }
+
+  @Test
+  fun `apply merge - keeps the source branch by default when a filter is set`() {
+    updateFeatureKey()
+    val merge = dryRunFeatureBranchMerge(BranchMergeFilters(existingKeysOnly = true))
+    branchService.applyMerge(testData.project.id, merge.id)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
+  fun `apply merge - moves tasks of a nested branch to its own origin`() {
+    val sub = branchService.createBranch(testData.project.id, "sub", testData.featureBranch.id, testData.user)
+    executeInNewTransaction { testData.featureFinishedTask.refresh().branch = sub.refresh() }
+    val merge = branchService.dryRunMerge(sub.refresh()!!, testData.featureBranch.refresh()!!)
+    branchService.applyMerge(testData.project.id, merge.id, true)
+    executeInNewTransaction {
+      testData.featureFinishedTask
+        .refresh()
+        .branch!!
+        .id.assert
+        .isEqualTo(testData.featureBranch.id)
+    }
   }
 
   @Test
@@ -629,6 +865,614 @@ class BranchMergeServiceTest : AbstractSpringTest() {
     mergedTranslation!!.text.assert.isEqualTo(germanValue)
   }
 
+  @Test
+  fun `apply merge - renames the target key when the source key was renamed`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    val merge = dryRunFeatureBranchMerge()
+    merge.changes
+      .single()
+      .change.assert
+      .isEqualTo(BranchKeyMergeChangeType.UPDATE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo("renamed-key")
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `dry-run marks a key renamed differently on both sides as conflict`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "feature-name", null, testData.featureBranch.name)
+    keyService.edit(keyService.get(testData.mainKeyToUpdate.id), "main-name", null, testData.mainBranch.name)
+    dryRunFeatureBranchMerge()
+      .changes
+      .single()
+      .change.assert
+      .isEqualTo(BranchKeyMergeChangeType.CONFLICT)
+  }
+
+  @Test
+  fun `apply merge - rename onto an existing target name fails and rolls back`() {
+    val clashingName = "rename-clash-name"
+    createKey(clashingName, "x", testData.mainBranch)
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), clashingName, null, testData.featureBranch.name)
+    deleteFeatureKey()
+    val merge = dryRunFeatureBranchMerge()
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, merge.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+    keyRepository
+      .findById(testData.mainKeyToDelete.id)
+      .orElseThrow()
+      .deletedAt.assert
+      .isNull()
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo(BranchMergeTestData.UPDATE_KEY_NAME)
+  }
+
+  @Test
+  fun `apply merge - copies maxCharLimit of an added key and leaves no phantom change`() {
+    val featureKey = createKey(additionKeyName, additionValue, testData.featureBranch)
+    featureKey.maxCharLimit = 42
+    keyRepository.save(featureKey)
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    testData.mainBranch
+      .findKey(additionKeyName)!!
+      .maxCharLimit.assert
+      .isEqualTo(42)
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - same-name key added on both branches resolved as source takes the source value`() {
+    val mainKey = createKey("same-name-new-key", "Main value", testData.mainBranch)
+    createKey("same-name-new-key", "Feature value", testData.featureBranch)
+    val merge = dryRunFeatureBranchMerge()
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.SOURCE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    mainKey.enTranslation().assert.isEqualTo("Feature value")
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - same-name key added on both branches resolved as target keeps the target value`() {
+    val mainKey = createKey("same-name-new-key", "Main value", testData.mainBranch)
+    val featureKey = createKey("same-name-new-key", "Feature value", testData.featureBranch)
+    addTagToKey(featureKey, "feature-only-tag")
+    val merge = dryRunFeatureBranchMerge()
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.TARGET)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    mainKey.enTranslation().assert.isEqualTo("Main value")
+    val mainTags = mainKey.refresh().keyMeta?.tags
+    mainTags.orEmpty().assert.isEmpty()
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - updates a target key that was deleted and re-created with the same name`() {
+    keyService.hardDelete(testData.mainKeyToDelete.id)
+    val recreated = createKey(BranchMergeTestData.DELETE_KEY_NAME, "Text to delete", testData.mainBranch)
+    updateKeyTranslation(testData.featureKeyToDelete, updatedValue)
+    val merge = dryRunFeatureBranchMerge()
+    merge.changes
+      .single()
+      .change.assert
+      .isEqualTo(BranchKeyMergeChangeType.UPDATE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    recreated.enTranslation().assert.isEqualTo(updatedValue)
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - deletes a key before renaming another key to its name`() {
+    deleteFeatureKey()
+    keyService.edit(
+      keyService.get(testData.featureKeyToUpdate.id),
+      BranchMergeTestData.DELETE_KEY_NAME,
+      null,
+      testData.featureBranch.name,
+    )
+    val merge = dryRunFeatureBranchMerge()
+    merge.changes
+      .map { it.change }
+      .assert
+      .containsExactlyInAnyOrder(BranchKeyMergeChangeType.DELETE, BranchKeyMergeChangeType.UPDATE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    testData.mainBranch
+      .findKey(BranchMergeTestData.DELETE_KEY_NAME)!!
+      .id.assert
+      .isEqualTo(testData.mainKeyToUpdate.id)
+    keyRepository
+      .findById(testData.mainKeyToDelete.id)
+      .orElseThrow()
+      .deletedAt.assert
+      .isNotNull()
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `dry-run offers a new key that reuses the old name of a renamed key as addition`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    createKey(BranchMergeTestData.UPDATE_KEY_NAME, "Reused name", testData.featureBranch)
+    dryRunFeatureBranchMerge()
+      .changes
+      .map { it.change }
+      .assert
+      .containsExactlyInAnyOrder(BranchKeyMergeChangeType.UPDATE, BranchKeyMergeChangeType.ADD)
+  }
+
+  @Test
+  fun `dry-run does not pair a key deleted on the target with another target key renamed to its name`() {
+    deleteTargetKey()
+    keyService.edit(
+      keyService.get(testData.mainKeyToUpdate.id),
+      BranchMergeTestData.DELETE_KEY_NAME,
+      null,
+      testData.mainBranch.name,
+    )
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - update from origin renames the child key`() {
+    keyService.edit(keyService.get(testData.mainKeyToUpdate.id), "renamed-on-main", null, testData.mainBranch.name)
+    val merge = dryRunUpdateFromMain()
+    merge.changes
+      .single()
+      .change.assert
+      .isEqualTo(BranchKeyMergeChangeType.UPDATE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    testData.featureKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo("renamed-on-main")
+    dryRunUpdateFromMain().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - moves the target key to the namespace of the source key`() {
+    moveFeatureKeyToNamespace("ns")
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    executeInNewTransaction {
+      keyRepository
+        .findByIdOrNull(testData.mainKeyToUpdate.id)!!
+        .namespace
+        ?.name.assert
+        .isEqualTo("ns")
+    }
+  }
+
+  @Test
+  fun `apply merge - adds a new key that reuses the old name of a renamed key`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    createKey(BranchMergeTestData.UPDATE_KEY_NAME, "Reused name", testData.featureBranch)
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo("renamed-key")
+    testData.mainBranch
+      .findKey(BranchMergeTestData.UPDATE_KEY_NAME)!!
+      .enTranslation()
+      .assert
+      .isEqualTo("Reused name")
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - a changed usage context leaves no phantom change`() {
+    changeFeatureStableKey { it.keyMeta!!.usageContext = listOf(KeyUsageContextItem("Checkout", "Payment step")) }
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - renames a re-created target key and adds the new key that took its old name`() {
+    keyService.edit(keyService.get(testData.featureKeyToDelete.id), "renamed-key", null, testData.featureBranch.name)
+    createKey(BranchMergeTestData.DELETE_KEY_NAME, "Reused name", testData.featureBranch)
+    keyService.hardDelete(testData.mainKeyToDelete.id)
+    val recreated = createKey(BranchMergeTestData.DELETE_KEY_NAME, "Text to delete", testData.mainBranch)
+
+    val merge = dryRunFeatureBranchMerge()
+    merge.changes
+      .map { it.change }
+      .assert
+      .containsExactlyInAnyOrder(BranchKeyMergeChangeType.UPDATE, BranchKeyMergeChangeType.ADD)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+
+    recreated
+      .refresh()
+      .name.assert
+      .isEqualTo("renamed-key")
+    testData.mainBranch
+      .findKey(BranchMergeTestData.DELETE_KEY_NAME)!!
+      .enTranslation()
+      .assert
+      .isEqualTo("Reused name")
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - swaps the names of two keys`() {
+    val branch = testData.featureBranch.name
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "temporary", null, branch)
+    keyService.edit(keyService.get(testData.featureKeyToDelete.id), BranchMergeTestData.UPDATE_KEY_NAME, null, branch)
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), BranchMergeTestData.DELETE_KEY_NAME, null, branch)
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo(BranchMergeTestData.DELETE_KEY_NAME)
+    testData.mainKeyToDelete
+      .refresh()
+      .name.assert
+      .isEqualTo(BranchMergeTestData.UPDATE_KEY_NAME)
+    dryRunFeatureBranchMerge().changes.assert.isEmpty()
+  }
+
+  @Test
+  fun `apply merge - renames a chain of keys in either order`() {
+    val branch = testData.featureBranch.name
+    keyService.edit(keyService.get(testData.featureKeyToDelete.id), "chain-end", null, branch)
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), BranchMergeTestData.DELETE_KEY_NAME, null, branch)
+    keyService.edit(keyService.get(testData.featureStableKey.id), BranchMergeTestData.UPDATE_KEY_NAME, null, branch)
+    branchService.applyMerge(testData.project.id, dryRunFeatureBranchMerge().id, false)
+    listOf(testData.mainKeyToDelete, testData.mainKeyToUpdate, testData.mainStableKey)
+      .map { it.refresh().name }
+      .assert
+      .containsExactly("chain-end", BranchMergeTestData.DELETE_KEY_NAME, BranchMergeTestData.UPDATE_KEY_NAME)
+  }
+
+  @Test
+  fun `applying a merge invalidates other open merges of the branch`() {
+    updateKeyTranslation(testData.mainKeyToUpdate, "Main")
+    updateKeyTranslation(testData.featureKeyToUpdate, "Feature")
+    val promote = dryRunFeatureBranchMerge()
+    resolveOnlyConflict(promote, BranchKeyMergeResolutionType.TARGET)
+    val update = dryRunUpdateFromMain()
+    resolveOnlyConflict(update, BranchKeyMergeResolutionType.TARGET)
+    branchService.applyMerge(testData.project.id, update.id, false)
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, promote.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_REVISION_NOT_VALID)
+    testData.mainKeyToUpdate
+      .enTranslation()
+      .assert
+      .isEqualTo("Main")
+  }
+
+  @Test
+  fun `apply merge - an excluded update is not applied and is offered again by the next merge`() {
+    val merge = prepareMergeScenarioWithConflict()
+    val update = merge.changes.single { it.change == BranchKeyMergeChangeType.UPDATE }
+    val before = getTranslation(testData.mainKeyToUpdate, testData.englishLanguage).text
+    excludeChanges(merge, listOf(update.id))
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.SOURCE)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    getTranslation(testData.mainKeyToUpdate, testData.englishLanguage).text.assert.isEqualTo(before)
+    val next = dryRunFeatureBranchMerge()
+    next.changes
+      .filter { it.change == BranchKeyMergeChangeType.UPDATE }
+      .map { it.sourceKey!!.id }
+      .assert
+      .containsExactly(testData.featureKeyToUpdate.id)
+  }
+
+  @Test
+  fun `apply merge - an excluded unresolved conflict does not block the merge and is offered again`() {
+    val merge = prepareMergeScenarioWithConflict()
+    val conflict = merge.changes.single { it.change == BranchKeyMergeChangeType.CONFLICT }
+    val before = getTranslation(testData.mainConflictKey, testData.englishLanguage).text
+    excludeChanges(merge, listOf(conflict.id))
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    branchMergeRepository
+      .findById(merge.id)
+      .get()
+      .mergedAt.assert
+      .isNotNull()
+    getTranslation(testData.mainConflictKey, testData.englishLanguage).text.assert.isEqualTo(before)
+    dryRunFeatureBranchMerge()
+      .changes
+      .filter { it.change == BranchKeyMergeChangeType.CONFLICT }
+      .assert
+      .hasSize(1)
+  }
+
+  @Test
+  fun `apply merge - rejects an included addition reusing the name of an excluded rename`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    createKey(BranchMergeTestData.UPDATE_KEY_NAME, "Reused name", testData.featureBranch)
+    val merge = dryRunFeatureBranchMerge()
+    val rename = merge.changes.single { it.change == BranchKeyMergeChangeType.UPDATE }
+    excludeChanges(merge, listOf(rename.id))
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, merge.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo(BranchMergeTestData.UPDATE_KEY_NAME)
+    testData.mainBranch
+      .findKey(BranchMergeTestData.UPDATE_KEY_NAME)!!
+      .id.assert
+      .isEqualTo(testData.mainKeyToUpdate.id)
+  }
+
+  @Test
+  fun `apply merge - rejects an addition reusing the name of a rename dropped by a filter`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    addTagToKey(testData.featureKeyToUpdate, "hold")
+    createKey(BranchMergeTestData.UPDATE_KEY_NAME, "Reused name", testData.featureBranch)
+    val merge = dryRunFeatureBranchMerge(BranchMergeFilters(withoutTag = "hold"))
+    merge.offeredChanges
+      .map { it.change }
+      .assert
+      .containsExactly(BranchKeyMergeChangeType.ADD)
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, merge.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+  }
+
+  @Test
+  fun `apply merge - rejects an addition reusing the name a conflict resolved as target keeps`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "feature-name", null, testData.featureBranch.name)
+    keyService.edit(keyService.get(testData.mainKeyToUpdate.id), "main-name", null, testData.mainBranch.name)
+    createKey("main-name", "Reused name", testData.featureBranch)
+    val merge = dryRunFeatureBranchMerge()
+    merge.changes
+      .map { it.change }
+      .assert
+      .containsExactlyInAnyOrder(BranchKeyMergeChangeType.CONFLICT, BranchKeyMergeChangeType.ADD)
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.TARGET)
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, merge.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+  }
+
+  @Test
+  fun `apply merge - a conflict resolved as target still frees a name only the source changed`() {
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "renamed-key", null, testData.featureBranch.name)
+    updateKeyTranslation(testData.featureKeyToUpdate, "Feature edit")
+    updateKeyTranslation(testData.mainKeyToUpdate, "Main edit")
+    createKey(BranchMergeTestData.UPDATE_KEY_NAME, "Reused name", testData.featureBranch)
+    val merge = dryRunFeatureBranchMerge()
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.TARGET)
+    branchService.applyMerge(testData.project.id, merge.id, false)
+    testData.mainKeyToUpdate
+      .refresh()
+      .name.assert
+      .isEqualTo("renamed-key")
+    testData.mainKeyToUpdate
+      .enTranslation()
+      .assert
+      .isEqualTo("Main edit")
+    testData.mainBranch
+      .findKey(BranchMergeTestData.UPDATE_KEY_NAME)!!
+      .enTranslation()
+      .assert
+      .isEqualTo("Reused name")
+  }
+
+  @Test
+  fun `apply merge - rejects a rename onto a live name in a conflict resolved as target`() {
+    createKey("taken-name", "Taken", testData.mainBranch)
+    keyService.edit(keyService.get(testData.featureKeyToUpdate.id), "taken-name", null, testData.featureBranch.name)
+    updateKeyTranslation(testData.featureKeyToUpdate, "Feature edit")
+    updateKeyTranslation(testData.mainKeyToUpdate, "Main edit")
+    val merge = dryRunFeatureBranchMerge()
+    resolveOnlyConflict(merge, BranchKeyMergeResolutionType.TARGET)
+    assertThrows<BadRequestException> {
+      branchService.applyMerge(testData.project.id, merge.id, false)
+    }.tolgeeMessage.assert.isEqualTo(Message.BRANCH_MERGE_KEY_NAME_COLLISION)
+  }
+
+  @Test
+  fun `excluding an empty list of changes changes nothing`() {
+    val merge = prepareMergeScenario()
+    excludeChanges(merge, emptyList())
+    branchMergeService
+      .findActiveMergeFull(testData.project.id, merge.id)!!
+      .changes
+      .map { it.excluded }
+      .assert
+      .containsOnly(false)
+  }
+
+  @Test
+  fun `excluding a change of an older preview fails instead of doing nothing`() {
+    val merge = prepareMergeScenario()
+    val oldIds = merge.changes.map { it.id }
+    branchService.refreshMerge(testData.project.id, merge.id)
+    assertThrows<NotFoundException> { excludeChanges(merge, oldIds) }
+      .msg.assert
+      .isEqualTo(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
+    val request =
+      SetBranchMergeChangesExcludedRequest(oldIds, type = BranchKeyMergeChangeType.UPDATE, excluded = true)
+    assertThrows<NotFoundException> { branchService.setChangesExcluded(testData.project.id, merge.id, request) }
+  }
+
+  @Test
+  fun `refresh keeps the excluded flag for the same key pair`() {
+    val merge = prepareMergeScenario()
+    val update = merge.changes.single { it.change == BranchKeyMergeChangeType.UPDATE }
+    excludeChanges(merge, listOf(update.id))
+    updateKeyTranslation(testData.featureKeyToUpdate, "edited again")
+    branchService.refreshMerge(testData.project.id, merge.id)
+    val refreshed = branchMergeService.findActiveMergeFull(testData.project.id, merge.id)!!
+    refreshed.changes
+      .single { it.change == BranchKeyMergeChangeType.UPDATE }
+      .excluded.assert
+      .isTrue()
+  }
+
+  @Test
+  fun `refresh keeps a key excluded when its change became a deletion`() {
+    val merge = prepareMergeScenario()
+    val update = merge.changes.single { it.change == BranchKeyMergeChangeType.UPDATE }
+    excludeChanges(merge, listOf(update.id))
+    executeInNewTransaction { keyService.softDeleteMultiple(listOf(testData.featureKeyToUpdate.id)) }
+    branchService.refreshMerge(testData.project.id, merge.id)
+    val refreshed = branchMergeService.findActiveMergeFull(testData.project.id, merge.id)!!
+    refreshed.changes
+      .single { it.targetKey?.id == testData.mainKeyToUpdate.id }
+      .let { it.change to it.excluded }
+      .assert
+      .isEqualTo(BranchKeyMergeChangeType.DELETE to true)
+  }
+
+  @Test
+  fun `an excluded key hidden by a filter cannot be included and stays excluded`() {
+    updateFeatureKey()
+    val merge = dryRunFeatureBranchMerge()
+    excludeChanges(merge, merge.changes.map { it.id })
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters(reviewedOnly = true))
+    val request = SetBranchMergeChangesExcludedRequest(excluded = false)
+    branchMergeService.setChangesExcluded(testData.project.id, merge.id, request)
+
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters())
+    val change = branchMergeService.findActiveMergeFull(testData.project.id, merge.id)!!.offeredChanges.single()
+    change.excluded.assert.isTrue()
+  }
+
+  @Test
+  fun `refresh with new filters keeps the merge and its exclusions`() {
+    val merge = prepareMergeScenario()
+    val deletion = merge.offeredChanges.single { it.change == BranchKeyMergeChangeType.DELETE }
+    excludeChanges(merge, listOf(deletion.id))
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters(existingKeysOnly = true))
+    val refreshed = branchMergeService.findActiveMergeFull(testData.project.id, merge.id)!!
+    refreshed.offeredChanges
+      .associate { it.change to it.excluded }
+      .assert
+      .isEqualTo(mapOf(BranchKeyMergeChangeType.UPDATE to false, BranchKeyMergeChangeType.DELETE to true))
+  }
+
+  @Test
+  fun `a conflict hidden by a filter blocks nothing and keeps its resolution`() {
+    updateFeatureKey()
+    updateKeyTranslation(testData.mainKeyToUpdate, "Main branch updated text")
+    val merge = dryRunFeatureBranchMerge()
+    val conflict = merge.changes.single()
+    branchService.resolveConflict(
+      testData.project.id,
+      merge.id,
+      ResolveBranchMergeConflictRequest(conflict.id, BranchKeyMergeResolutionType.TARGET),
+    )
+
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters(reviewedOnly = true))
+    val hidden = branchMergeService.getMergeView(testData.project.id, merge.id)
+    hidden.keyResolvedConflictsCount.assert.isEqualTo(0)
+    hidden.keyUnresolvedConflictsCount.assert.isEqualTo(0)
+
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters())
+    branchMergeService
+      .findActiveMergeFull(testData.project.id, merge.id)!!
+      .changes
+      .single()
+      .resolution.assert
+      .isEqualTo(BranchKeyMergeResolutionType.TARGET)
+  }
+
+  @Test
+  fun `resolving all conflicts leaves a conflict hidden by a filter unresolved`() {
+    updateFeatureKey()
+    updateKeyTranslation(testData.mainKeyToUpdate, "Main branch updated text")
+    val merge = dryRunFeatureBranchMerge(BranchMergeFilters(reviewedOnly = true))
+    branchMergeService.resolveAllConflicts(testData.project.id, merge.id, BranchKeyMergeResolutionType.SOURCE)
+
+    branchService.refreshMerge(testData.project.id, merge.id, BranchMergeFilters())
+    val conflict = branchMergeService.findActiveMergeFull(testData.project.id, merge.id)!!.offeredChanges.single()
+    conflict.change.assert.isEqualTo(BranchKeyMergeChangeType.CONFLICT)
+    conflict.resolution.assert.isNull()
+  }
+
+  @Test
+  fun `apply merge - keeps a source branch with child branches and completes the merge`() {
+    branchService.createBranch(testData.project.id, "sub", testData.featureBranch.id, testData.user)
+    updateFeatureKey()
+    val merge = dryRunFeatureBranchMerge()
+    branchService.applyMerge(testData.project.id, merge.id)
+    testData.featureBranch
+      .refresh()!!
+      .deletedAt.assert
+      .isNull()
+    testData.mainKeyToUpdate
+      .enTranslation()
+      .assert
+      .isEqualTo(updatedValue)
+  }
+
+  @Test
+  fun `dry-run with existingKeysOnly offers no additions`() {
+    createFeatureOnlyKey()
+    updateFeatureKey()
+    val merge = dryRunFeatureBranchMerge(BranchMergeFilters(existingKeysOnly = true))
+    merge.offeredChanges
+      .map { it.change }
+      .assert
+      .containsExactly(BranchKeyMergeChangeType.UPDATE)
+  }
+
+  @Test
+  fun `dry-run with reviewedOnly holds back a key whose changed translation is not reviewed`() {
+    updateFeatureKey()
+    dryRunFeatureBranchMerge(BranchMergeFilters(reviewedOnly = true)).offeredChanges.assert.isEmpty()
+    val translation = getTranslation(testData.featureKeyToUpdate, testData.englishLanguage)
+    translationService.setStateBatch(mapOf(translation to TranslationState.REVIEWED))
+    dryRunFeatureBranchMerge(BranchMergeFilters(reviewedOnly = true))
+      .offeredChanges
+      .map { it.change }
+      .assert
+      .containsExactly(BranchKeyMergeChangeType.UPDATE)
+  }
+
+  @Test
+  fun `dry-run with reviewedOnly lets a key through when no translation changed`() {
+    addTagToKey(testData.featureKeyToUpdate, "release")
+    dryRunFeatureBranchMerge(BranchMergeFilters(reviewedOnly = true))
+      .offeredChanges
+      .map { it.change }
+      .assert
+      .containsExactly(BranchKeyMergeChangeType.UPDATE)
+  }
+
+  @Test
+  fun `dry-run with reviewedOnly holds back a key whose text was cleared`() {
+    updateKeyTranslation(testData.featureKeyToUpdate, "")
+    dryRunFeatureBranchMerge(BranchMergeFilters(reviewedOnly = true)).offeredChanges.assert.isEmpty()
+    dryRunFeatureBranchMerge().changes.assert.hasSize(1)
+  }
+
+  @Test
+  fun `dry-run with tag filters keeps or drops keys by tag`() {
+    updateFeatureKey()
+    createFeatureOnlyKey()
+    addTagToKey(testData.featureKeyToUpdate, "release")
+    dryRunFeatureBranchMerge(BranchMergeFilters(tag = "release"))
+      .offeredChanges
+      .map { it.sourceKey!!.id }
+      .assert
+      .containsExactly(testData.featureKeyToUpdate.id)
+    dryRunFeatureBranchMerge(BranchMergeFilters(withoutTag = "release"))
+      .offeredChanges
+      .map { it.sourceKey!!.name }
+      .assert
+      .containsExactly(additionKeyName)
+  }
+
+  @Test
+  fun `dry-run with existingKeysOnly and reviewedOnly still offers deletions`() {
+    deleteFeatureKey()
+    dryRunFeatureBranchMerge(BranchMergeFilters(existingKeysOnly = true, reviewedOnly = true))
+      .offeredChanges
+      .map { it.change }
+      .assert
+      .containsExactly(BranchKeyMergeChangeType.DELETE)
+  }
+
   private fun setLabels(
     translation: Translation,
     vararg labels: Label,
@@ -638,7 +1482,13 @@ class BranchMergeServiceTest : AbstractSpringTest() {
     translationService.save(translation)
   }
 
-  private fun prepareMergeScenario(): BranchMerge {
+  private fun prepareMergeScenarioWithConflict(): BranchMerge {
+    updateKeyTranslation(testData.mainConflictKey, "Main side")
+    updateKeyTranslation(testData.featureConflictKey, "Feature side")
+    return prepareMergeScenario(expectedRevision = 5)
+  }
+
+  private fun prepareMergeScenario(expectedRevision: Int = 4): BranchMerge {
     createFeatureOnlyKey()
     deleteFeatureKey()
     updateFeatureKey()
@@ -646,17 +1496,44 @@ class BranchMergeServiceTest : AbstractSpringTest() {
       testData.featureBranch
         .refresh()!!
         .revision.assert
-        .isEqualTo(4)
+        .isEqualTo(expectedRevision)
     }
     return dryRunFeatureBranchMerge()
   }
 
-  private fun dryRunFeatureBranchMerge(): BranchMerge {
+  private fun resolveOnlyConflict(
+    merge: BranchMerge,
+    resolution: BranchKeyMergeResolutionType,
+  ) {
+    val conflict = merge.changes.single { it.change == BranchKeyMergeChangeType.CONFLICT }
+    branchService.resolveConflict(
+      testData.project.id,
+      merge.id,
+      ResolveBranchMergeConflictRequest(conflict.id, resolution),
+    )
+  }
+
+  private fun excludeChanges(
+    merge: BranchMerge,
+    changeIds: List<Long>,
+  ) {
+    branchService.setChangesExcluded(
+      testData.project.id,
+      merge.id,
+      SetBranchMergeChangesExcludedRequest(changeIds = changeIds, excluded = true),
+    )
+  }
+
+  private fun dryRunFeatureBranchMerge(filters: BranchMergeFilters = BranchMergeFilters()): BranchMerge {
     return branchService.dryRunMerge(
       testData.featureBranch.refresh()!!,
       testData.mainBranch.refresh()!!,
+      filters,
     )
   }
+
+  private fun dryRunUpdateFromMain() =
+    branchService.dryRunMerge(testData.mainBranch.refresh()!!, testData.featureBranch.refresh()!!)
 
   private fun applyMerge(merge: BranchMerge) = branchService.applyMerge(testData.project.id, merge.id)
 
@@ -801,7 +1678,7 @@ class BranchMergeServiceTest : AbstractSpringTest() {
   }
 
   private fun Branch.findKey(name: String): Key? {
-    return keyRepository.findAllByBranchId(this.id).firstOrNull { it.name == name }
+    return keyRepository.findAllByBranchId(this.id).firstOrNull { it.name == name && it.deletedAt == null }
   }
 
   private fun Branch.refresh(): Branch? {

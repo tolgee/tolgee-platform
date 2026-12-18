@@ -12,8 +12,10 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeConflictView
 import io.tolgee.dtos.queryResults.branching.BranchMergeView
 import io.tolgee.dtos.request.branching.ApplyBranchMergeRequest
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
+import io.tolgee.dtos.request.branching.RefreshBranchMergeRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.ee.api.v2.hateoas.assemblers.branching.BranchMergeChangeModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.branching.BranchMergeConflictModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.branching.BranchMergeModelAssembler
@@ -38,6 +40,7 @@ import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.security.authorization.UseDefaultPermissions
 import io.tolgee.service.branching.BranchService
 import io.tolgee.service.project.ProjectFeatureGuard
+import io.tolgee.service.security.SecurityService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -79,6 +82,7 @@ class BranchController(
   private val branchMergeRefModelAssembler: BranchMergeRefModelAssembler,
   private val projectFeatureGuard: ProjectFeatureGuard,
   private val branchesFacade: BranchesFacade,
+  private val securityService: SecurityService,
 ) {
   @PostMapping(value = [""])
   @Operation(summary = "Create branch")
@@ -89,7 +93,7 @@ class BranchController(
   fun create(
     @RequestBody @Valid branch: CreateBranchModel,
   ): BranchModel {
-    val created = branchesFacade.createBranch(branch.name, branch.originBranchId)
+    val created = branchesFacade.createBranch(branch.name, branch.originBranchId, branch.isProtected)
     return branchModelAssembler.toModel(created)
   }
 
@@ -185,7 +189,7 @@ class BranchController(
   @RequiresProjectPermissions([Scope.BRANCH_MANAGEMENT])
   @OpenApiOrderExtension(5)
   fun dryRunMerge(
-    @RequestBody request: DryRunMergeBranchRequest,
+    @RequestBody @Valid request: DryRunMergeBranchRequest,
   ): BranchMergeRefModel {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
     val merge = branchService.dryRunMerge(projectHolder.project.id, request)
@@ -212,9 +216,10 @@ class BranchController(
   @OpenApiOrderExtension(11)
   fun refreshBranchMerge(
     @PathVariable mergeId: Long,
+    @RequestBody(required = false) @Valid request: RefreshBranchMergeRequest?,
   ): BranchMergeModel {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
-    val merge = branchService.refreshMerge(projectHolder.project.id, mergeId)
+    val merge = branchService.refreshMerge(projectHolder.project.id, mergeId, request?.filters)
     return branchMergeModelAssembler.toModel(merge)
   }
 
@@ -288,6 +293,19 @@ class BranchController(
     branchService.resolveAllConflicts(projectHolder.project.id, mergeId, request)
   }
 
+  @PutMapping(value = ["/merge/{mergeId}/exclude"])
+  @Operation(summary = "Exclude or include merge changes")
+  @AllowApiAccess
+  @RequiresProjectPermissions([Scope.BRANCH_MANAGEMENT])
+  @OpenApiOrderExtension(10)
+  fun setChangesExcluded(
+    @PathVariable mergeId: Long,
+    @RequestBody @Valid request: SetBranchMergeChangesExcludedRequest,
+  ) {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    branchService.setChangesExcluded(projectHolder.project.id, mergeId, request)
+  }
+
   @DeleteMapping(value = ["/merge/{mergeId}"])
   @Operation(summary = "Delete branch merge session")
   @AllowApiAccess
@@ -311,6 +329,13 @@ class BranchController(
     @RequestBody(required = false) request: ApplyBranchMergeRequest?,
   ) {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
-    branchService.applyMerge(projectHolder.project.id, mergeId, request?.deleteBranch ?: true)
+    val merge = branchService.getBranchMergeView(projectHolder.project.id, mergeId)
+    securityService.checkBranchModify(merge.targetBranch, projectHolder.project.id)
+    branchService.applyMerge(
+      projectHolder.project.id,
+      mergeId,
+      request?.deleteBranch,
+      request?.previewVersion,
+    )
   }
 }

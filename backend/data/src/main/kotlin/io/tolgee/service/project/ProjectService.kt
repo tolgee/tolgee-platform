@@ -205,10 +205,7 @@ class ProjectService(
     project.suggestionsMode = dto.suggestionsMode
     project.translationProtection = dto.translationProtection
 
-    if (project.defaultNamespace != null) {
-      namespaceService.deleteUnusedNamespaces(listOf(project.defaultNamespace!!))
-    }
-
+    val oldDefaultNamespace = project.defaultNamespace
     if (dto.defaultNamespaceId != null) {
       val namespace =
         project.namespaces.find { it.id == dto.defaultNamespaceId }
@@ -217,6 +214,7 @@ class ProjectService(
     } else {
       project.defaultNamespace = null
     }
+    namespaceService.deleteIfUnused(oldDefaultNamespace)
 
     dto.baseLanguageId?.let {
       val language =

@@ -36,6 +36,10 @@ data class BranchModel(
         "Null when the branch is not being merged yet",
   )
   val merge: BranchMergeRefModel? = null,
+  @Schema(description = "Last update session of this branch from its origin, pending or applied")
+  val update: BranchMergeRefModel? = null,
   @Schema(description = "Name of the branch this branch was created from")
   val originBranchName: String? = null,
+  @Schema(description = "Id of the origin branch, null for the default branch")
+  val originBranchId: Long? = null,
 ) : RepresentationModel<BranchModel>()

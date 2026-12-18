@@ -546,10 +546,16 @@ export function useErrorTranslation() {
         return t('origin_branch_not_found');
       case 'branch_merge_not_found':
         return t('branch_merge_not_found');
+      case 'branch_merge_change_not_found':
       case 'branch_merge_revision_not_valid':
         return t('branch_merge_revision_not_valid');
       case 'branch_merge_conflicts_not_resolved':
         return t('branch_merge_conflicts_not_resolved');
+      case 'branch_merge_key_name_collision':
+        return t('branch_merge_key_name_collision', {
+          count: params?.length || 0,
+          keys: params?.join(', ') || '',
+        });
       case 'branch_merge_already_merged':
         return t('branch_merge_already_merged');
       case 'branching_not_enabled_for_project':

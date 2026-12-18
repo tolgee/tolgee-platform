@@ -10,7 +10,9 @@ class BranchMergeRefModelAssembler : RepresentationModelAssembler<BranchMerge, B
   override fun toModel(entity: BranchMerge): BranchMergeRefModel {
     return BranchMergeRefModel(
       id = entity.id,
+      sourceBranchName = entity.sourceBranch.name,
       targetBranchName = entity.targetBranch.name,
+      filters = entity.filters,
       mergedAt = entity.mergedAt?.time,
     )
   }

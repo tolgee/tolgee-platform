@@ -12,10 +12,8 @@ fun <T> chooseThreeWay(
     source == target -> source
     source == base -> target
     target == base -> source
-    source == null -> target
-    target == null -> source
-    base == null -> if (resolution == BranchKeyMergeResolutionType.SOURCE) source else target
-    else -> if (resolution == BranchKeyMergeResolutionType.SOURCE) source else target
+    resolution == BranchKeyMergeResolutionType.SOURCE -> source
+    else -> target
   }
 
 fun <T> isConflictingThreeWay(
@@ -34,6 +32,7 @@ fun <T> mergeSetsWithBase(
   return (source + target) - (removedBySource + removedByTarget)
 }
 
+/** An entry removed on one side but changed on the other is kept: nobody is asked about such a conflict. */
 fun <K, V> mergeByKey(
   snapshot: Map<K, V>,
   source: Map<K, V>,
@@ -43,16 +42,9 @@ fun <K, V> mergeByKey(
   val keys = snapshot.keys + source.keys + target.keys
   return buildMap {
     keys.forEach { key ->
-      val value =
-        chooseThreeWay(
-          source = source[key],
-          target = target[key],
-          base = snapshot[key],
-          resolution = resolution,
-        )
-      if (value != null) {
-        put(key, value)
-      }
+      val chosen = chooseThreeWay(source[key], target[key], snapshot[key], resolution)
+      val changedOnOneSide = (source[key] ?: target[key])?.takeIf { it != snapshot[key] }
+      (chosen ?: changedOnOneSide)?.let { put(key, it) }
     }
   }
 }
