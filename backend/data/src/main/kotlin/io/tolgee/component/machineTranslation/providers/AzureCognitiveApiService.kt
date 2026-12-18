@@ -29,8 +29,13 @@ class AzureCognitiveApiService(
   private val useSecretsProxy get() = azureCognitiveTranslationProperties.useSecretsProxy
   private val endpoint: String
     get() {
-      if (useSecretsProxy) return secretsProxyMatcher.routeUrl("azure-translate")
+      if (useSecretsProxy) return secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_AZURE_TRANSLATE)
       return "https://api.cognitive.microsofttranslator.com"
+    }
+  private val template: RestTemplate
+    get() {
+      if (useSecretsProxy) return secretsProxyRestTemplate
+      return restTemplate
     }
 
   fun translate(
@@ -52,7 +57,7 @@ class AzureCognitiveApiService(
     val request = HttpEntity(requestBody, headers)
 
     val response: ResponseEntity<LinkedList<AzureCognitiveResponse>> =
-      (if (useSecretsProxy) secretsProxyRestTemplate else restTemplate).exchange(
+      template.exchange(
         "$endpoint/translate?api-version=3.0&from=$sourceTag&to=$targetTag",
         HttpMethod.POST,
         request,

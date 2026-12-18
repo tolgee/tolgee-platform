@@ -30,7 +30,7 @@ class MtServicesConfiguration(
     if (googleMachineTranslationProperties.useSecretsProxy) {
       return TranslateOptions
         .newBuilder()
-        .setHost(secretsProxyMatcher.routeUrl("google-translate"))
+        .setHost(secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_GOOGLE_TRANSLATE))
         .setCredentials(NoCredentials.getInstance())
         .setHeaderProvider(FixedHeaderProvider.create(SecretsProxyMatcher.HEADER, secretsProxyMatcher.secret))
         .build()
@@ -54,7 +54,7 @@ class MtServicesConfiguration(
     if (awsMachineTranslationProperties.useSecretsProxy) {
       return TranslateClient
         .builder()
-        .endpointOverride(URI(secretsProxyMatcher.routeUrl("aws-translate")))
+        .endpointOverride(URI(secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_AWS_TRANSLATE)))
         .credentialsProvider(AnonymousCredentialsProvider.create())
         .region(Region.of(awsMachineTranslationProperties.region))
         .overrideConfiguration { it.addExecutionInterceptor(SecretsProxyAwsInterceptor(secretsProxyMatcher)) }

@@ -74,23 +74,22 @@ class RestTemplateConfiguration(
   fun ssoGlobalRestTemplate(): RestTemplate =
     ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(10), followRedirects = false)
 
-  /**
-   * Local addresses are allowed because the proxy is operator configuration, usually on a private address. No
-   * redirects: a followed one would carry the proxy secret to another host.
-   */
   @Bean(name = ["secretsProxyRestTemplate"])
   @Lazy
   fun secretsProxyRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
-    ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(180), followRedirects = false).apply {
-      interceptors.add(SecretsProxyHeaderInterceptor(matcher))
-    }
+    secretsProxyTemplate(matcher, Duration.ofSeconds(180))
 
   @Bean(name = ["secretsProxyCheckRestTemplate"])
   @Lazy
   fun secretsProxyCheckRestTemplate(matcher: SecretsProxyMatcher): RestTemplate =
-    ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(30), followRedirects = false).apply {
-      interceptors.add(SecretsProxyHeaderInterceptor(matcher))
-    }
+    secretsProxyTemplate(matcher, Duration.ofSeconds(30))
+
+  private fun secretsProxyTemplate(
+    matcher: SecretsProxyMatcher,
+    timeout: Duration,
+  ) = ssrfSafeTemplate(allowLocalAddresses = true, timeout, followRedirects = false).apply {
+    interceptors.add(SecretsProxyHeaderInterceptor(matcher))
+  }
 
   /**
    * [followRedirects] has no default: every template here carries a secret, and httpclient5 copies method, headers

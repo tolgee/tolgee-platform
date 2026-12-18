@@ -55,10 +55,14 @@ class DeeplApiService(
     val request = HttpEntity(requestBody, headers)
 
     val response =
-      (if (useSecretsProxy) secretsProxyRestTemplate else restTemplate).postForEntity<DeeplResponse>(
-        apiEndpointFromKey(),
-        request,
-      )
+      when {
+        useSecretsProxy ->
+          secretsProxyRestTemplate.postForEntity<DeeplResponse>(
+            secretsProxyMatcher.routeUrl(SecretsProxyMatcher.ROUTE_DEEPL) + "/v2/translate",
+            request,
+          )
+        else -> restTemplate.postForEntity<DeeplResponse>(apiEndpointFromKey(), request)
+      }
 
     return response.body
       ?.translations
@@ -85,9 +89,6 @@ class DeeplApiService(
    * Free API keys are identified by the ':fx' suffix, they also require a different endpoint.
    */
   private fun apiEndpointFromKey(): String {
-    if (useSecretsProxy) {
-      return secretsProxyMatcher.routeUrl("deepl") + "/v2/translate"
-    }
     if (deeplMachineTranslationProperties.authKey!!.endsWith(":fx")) {
       return "https://api-free.deepl.com/v2/translate"
     }

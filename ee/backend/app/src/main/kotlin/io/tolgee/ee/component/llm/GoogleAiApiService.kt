@@ -1,10 +1,9 @@
 package io.tolgee.ee.component.llm
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import io.tolgee.component.secretsProxy.SecretsProxyMatcher
+import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.dtos.LlmParams
-import io.tolgee.dtos.LlmProviderDto
 import io.tolgee.dtos.PromptResult
 import io.tolgee.exceptions.LlmEmptyResponseException
 import io.tolgee.util.Logging
@@ -20,16 +19,15 @@ import org.springframework.web.client.exchange
 
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
-class GoogleAiApiService(
-  private val secretsProxyMatcher: SecretsProxyMatcher,
-) : AbstractLlmApiService(),
+class GoogleAiApiService :
+  AbstractLlmApiService(),
   Logging {
   override fun translate(
     params: LlmParams,
     config: LlmProviderInterface,
     restTemplate: RestTemplate,
   ): PromptResult {
-    val viaProxy = isViaProxy(config)
+    val viaProxy = restTemplate.interceptors.any { it is SecretsProxyHeaderInterceptor }
     val headers = getHeaders(config, viaProxy)
     val contents = getContents(params)
 
@@ -46,8 +44,7 @@ class GoogleAiApiService(
 
     val response: ResponseEntity<ResponseBody> =
       restTemplate.exchange<ResponseBody>(
-        "${config.apiUrl}/v1beta/models/${config.model}:generateContent" +
-          "?key=${config.apiKey}".takeUnless { viaProxy }.orEmpty(),
+        "${config.apiUrl}/v1beta/models/${config.model}:generateContent" + keyQuery(config, viaProxy),
         HttpMethod.POST,
         request,
       )
@@ -107,9 +104,13 @@ class GoogleAiApiService(
     return contents
   }
 
-  private fun isViaProxy(config: LlmProviderInterface) =
-    (config as? LlmProviderDto)?.serverConfigured == true &&
-      secretsProxyMatcher.matches(config.apiUrl ?: "")
+  private fun keyQuery(
+    config: LlmProviderInterface,
+    viaProxy: Boolean,
+  ): String {
+    if (viaProxy) return ""
+    return "?key=${config.apiKey}"
+  }
 
   private fun getHeaders(
     config: LlmProviderInterface,
@@ -117,12 +118,13 @@ class GoogleAiApiService(
   ): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
-    if (viaProxy) {
-      headers.set("x-goog-api-key", config.apiKey)
-      return headers
-    }
-    headers.set("api-key", config.apiKey)
+    headers.set(keyHeader(viaProxy), config.apiKey)
     return headers
+  }
+
+  private fun keyHeader(viaProxy: Boolean): String {
+    if (viaProxy) return "x-goog-api-key"
+    return "api-key"
   }
 
   /**

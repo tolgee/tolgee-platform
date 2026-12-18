@@ -1,8 +1,11 @@
 package io.tolgee.component.secretsProxy
 
+import io.micrometer.core.instrument.MultiGauge
+import io.micrometer.core.instrument.Tags
 import io.tolgee.Metrics
 import io.tolgee.component.SchedulingManager
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.service.LlmPropertiesService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
@@ -14,8 +17,6 @@ import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpStatusCodeException
 import org.springframework.web.client.RestTemplate
 import java.time.Duration
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 @Component
 class SecretsProxyShadowCheck(
@@ -32,8 +33,6 @@ class SecretsProxyShadowCheck(
     val model: String?,
   )
 
-  private val keyCheckValues = ConcurrentHashMap<List<String>, AtomicInteger>()
-
   @EventListener(ApplicationReadyEvent::class)
   fun schedule() {
     if (matcher.enabled) {
@@ -46,7 +45,7 @@ class SecretsProxyShadowCheck(
       val checks = collectChecks()
       if (checks.isEmpty()) return
       val results = callProxy(checks) ?: return
-      checks.zip(results).forEach { (check, result) -> record(check, result) }
+      record(checks.zip(results))
     } catch (e: Exception) {
       logger.error("Secrets proxy shadow check failed: ${e.javaClass.simpleName}")
       metrics.secretsProxyAuthCheckCounter("error").increment()
@@ -65,13 +64,7 @@ class SecretsProxyShadowCheck(
       try {
         restTemplate.postForObject(matcher.routeUrl("auth-check"), body, Map::class.java)
       } catch (e: HttpStatusCodeException) {
-        val unauthorized = e.statusCode.value() == 401
-        if (unauthorized) {
-          logger.error("Secrets proxy rejected the shadow check: the caller secret is not accepted")
-        } else {
-          logger.error("Secrets proxy shadow check failed with status ${e.statusCode.value()}")
-        }
-        metrics.secretsProxyAuthCheckCounter(if (unauthorized) "unauthorized" else "error").increment()
+        onHttpError(e)
         return null
       }
     val results = (response?.get("results") as? List<*>)?.map { (it as? Map<*, *>)?.get("result") as? String }
@@ -84,21 +77,44 @@ class SecretsProxyShadowCheck(
     return results.map { it?.takeIf { result -> result in RESULTS } ?: "error" }
   }
 
-  private fun record(
-    check: Check,
-    result: String,
-  ) {
-    val name = check.keyName ?: ""
-    val model = check.model ?: ""
-    RESULTS.forEach { possible ->
-      keyCheckValues
-        .computeIfAbsent(listOf(check.route, name, model, possible)) {
-          AtomicInteger().also { metrics.registerSecretsProxyKeyCheck(check.route, name, model, possible, it) }
-        }.set(if (possible == result) 1 else 0)
+  private fun onHttpError(e: HttpStatusCodeException) {
+    if (e.statusCode.value() == 401) {
+      logger.error("Secrets proxy rejected the shadow check: the caller secret is not accepted")
+      metrics.secretsProxyAuthCheckCounter("unauthorized").increment()
+      return
     }
-    if (result != "ok") {
-      logger.warn("Secrets proxy key check not ok: route=${check.route} keyName=$name model=$model result=$result")
+    logger.error("Secrets proxy shadow check failed with status ${e.statusCode.value()}")
+    metrics.secretsProxyAuthCheckCounter("error").increment()
+  }
+
+  private fun record(results: List<Pair<Check, String>>) {
+    val rows =
+      results.flatMap { (check, result) ->
+        val tags = Tags.of("route", check.route, "name", check.keyName ?: "", "model", check.model ?: "")
+        RESULTS.map { possible ->
+          val value =
+            when (possible) {
+              result -> 1
+              else -> 0
+            }
+          MultiGauge.Row.of(tags.and("result", possible), value)
+        }
+      }
+    metrics.secretsProxyKeyCheck.register(rows, true)
+    results.filter { it.second != "ok" }.forEach { (check, result) ->
+      logger.warn(
+        "Secrets proxy key check not ok: route=${check.route} keyName=${check.keyName ?: ""} " +
+          "model=${check.model ?: ""} result=$result",
+      )
     }
+  }
+
+  private fun llmModel(
+    route: String,
+    provider: LlmProperties.LlmProvider,
+  ): String? {
+    if (route == SecretsProxyMatcher.ROUTE_AZURE_OPENAI) return provider.deployment
+    return provider.model
   }
 
   private fun collectChecks(): List<Check> {
@@ -109,14 +125,14 @@ class SecretsProxyShadowCheck(
         .filter { it.enabled }
         .mapNotNull { provider ->
           val route = provider.apiUrl?.let { matcher.routeOf(it) } ?: return@mapNotNull null
-          Check(route, provider.apiKey, if (route == "azure-openai") provider.deployment else provider.model)
+          Check(route, provider.apiKey, llmModel(route, provider))
         }
     val machineTranslation =
       listOf(
-        "deepl" to mt.deepl.useSecretsProxy,
-        "google-translate" to mt.google.useSecretsProxy,
-        "azure-translate" to mt.azurecognitive.useSecretsProxy,
-        "aws-translate" to mt.aws.useSecretsProxy,
+        SecretsProxyMatcher.ROUTE_DEEPL to mt.deepl.useSecretsProxy,
+        SecretsProxyMatcher.ROUTE_GOOGLE_TRANSLATE to mt.google.useSecretsProxy,
+        SecretsProxyMatcher.ROUTE_AZURE_TRANSLATE to mt.azurecognitive.useSecretsProxy,
+        SecretsProxyMatcher.ROUTE_AWS_TRANSLATE to mt.aws.useSecretsProxy,
       ).filter { it.second }.map { Check(it.first, null, null) }
     val precheck = tolgeeProperties.secretsProxy.precheck.map { Check(it.route, it.keyName, it.model) }
     return (llm + machineTranslation + precheck).distinct()

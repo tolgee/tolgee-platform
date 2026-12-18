@@ -4,11 +4,11 @@ import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.DistributionSummary
 import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.MultiGauge
 import io.micrometer.core.instrument.Timer
 import io.tolgee.util.StreamType
 import org.springframework.stereotype.Component
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicInteger
 
 @Component
 class Metrics(
@@ -338,20 +338,10 @@ class Metrics(
       .tag("result", result)
       .register(meterRegistry)
 
-  fun registerSecretsProxyKeyCheck(
-    route: String,
-    name: String,
-    model: String,
-    result: String,
-    value: AtomicInteger,
-  ) {
-    Gauge
-      .builder("tolgee.secrets_proxy.key_check", value) { it.get().toDouble() }
+  val secretsProxyKeyCheck: MultiGauge by lazy {
+    MultiGauge
+      .builder("tolgee.secrets_proxy.key_check")
       .description("1 when the last shadow check of the route, key name and model ended with this result")
-      .tag("route", route)
-      .tag("name", name)
-      .tag("model", model)
-      .tag("result", result)
       .register(meterRegistry)
   }
 }
