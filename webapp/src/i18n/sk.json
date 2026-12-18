@@ -393,7 +393,7 @@
   "announcement_community_translation": "Práve sme vydali funkciu <link>Komunitný preklad</link>!",
   "announcement_figma_plugin_new_version": "Vydali sme novú verziu <linkFigma>Figma pluginu</linkFigma>!",
   "api_key_account_info_scope": "Zobraziť váš účet (vždy)",
-  "api_key_account_info_scope_hint": "Každý API kľúč môže čítať informácie o vašom účte: meno, e-mail, avatar, nastavenia prihlásenia a SSO.",
+  "api_key_account_info_scope_hint": "Každý API kľúč môže čítať informácie o vašom účte: meno, e-mail, avatar a nastavenia prihlásenia.",
   "app_already_installed": "Táto aplikácia je už v organizácii nainštalovaná.",
   "app_credentials_client_id_label": "ID klienta",
   "app_credentials_client_secret_label": "Klientské tajomstvo",

@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "发布了可视化编辑器和对iOS、Android、Flutter等的支持",
   "api_access_forbidden": "API 访问被禁止",
   "api_key_account_info_scope": "查看你的账户（始终开启）",
-  "api_key_account_info_scope_hint": "每个 API key 都可以读取你的账户信息：姓名、电子邮件、头像、登录和 SSO 设置。",
+  "api_key_account_info_scope_hint": "每个 API 密钥都可以读取你的账户信息：姓名、电子邮件、头像和登录设置。",
   "api-key-delete-button": "删除",
   "api-key-deleted-message": "API 密钥已删除",
   "api-key-delete-token-confirmation-message": "您真的要删除此 API 密钥吗？",

@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "Lansert visuell redigerer og støtte for iOS, Android, Flutter og andre",
   "api_access_forbidden": "API-tilgang er forbudt",
   "api_key_account_info_scope": "Se kontoen din (alltid)",
-  "api_key_account_info_scope_hint": "Hver API-nøkkel kan lese kontoinformasjonen din: navn, e-post, avatar, innloggings- og SSO-innstillinger.",
+  "api_key_account_info_scope_hint": "Hver API-nøkkel kan lese kontoinformasjonen din: navn, e-post, avatar og innloggingsinnstillinger.",
   "api-key-delete-button": "Slett",
   "api-key-deleted-message": "API-nøkkel slettet",
   "api-key-delete-token-confirmation-message": "Ønsker du virkelig å slette denne API-nøkkelen?",

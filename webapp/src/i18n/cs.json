@@ -946,7 +946,7 @@
   "announcement_visual_editor_and_formats_support": "Nový vizuální editor a podpora pro iOS, Android, Flutter a další",
   "api_access_forbidden": "Přístup k API je zakázán",
   "api_key_account_info_scope": "Zobrazit váš účet (vždy)",
-  "api_key_account_info_scope_hint": "Každý API klíč může číst informace o vašem účtu: jméno, e-mail, avatar, nastavení přihlašování a SSO.",
+  "api_key_account_info_scope_hint": "Každý klíč API může číst informace o vašem účtu: jméno, e-mail, avatar a nastavení přihlášení.",
   "api-key-delete-button": "Odstranit",
   "api-key-deleted-message": "API klíč byl odstraněn",
   "api-key-delete-token-confirmation-message": "Skutečně chcete odstranit tento API klíč?",

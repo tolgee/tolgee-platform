@@ -946,7 +946,7 @@
   "announcement_visual_editor_and_formats_support": "Editor vizual lansat și suport pentru iOS, Android, Flutter și altele",
   "api_access_forbidden": "Accesul la API este interzis",
   "api_key_account_info_scope": "Vizualizează contul tău (întotdeauna)",
-  "api_key_account_info_scope_hint": "Fiecare cheie API poate citi informațiile contului tău: nume, email, avatar, setări de autentificare și SSO.",
+  "api_key_account_info_scope_hint": "Fiecare cheie API poate citi informațiile contului tău: nume, email, avatar și setările de autentificare.",
   "api-key-delete-button": "Ștergeți",
   "api-key-deleted-message": "Cheia API a fost ștearsă",
   "api-key-delete-token-confirmation-message": "Sigur doriți să ștergeți această cheie API?",

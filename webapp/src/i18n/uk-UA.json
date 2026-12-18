@@ -859,7 +859,7 @@
   "announcement_visual_editor_and_formats_support": "Випущено візуальний редактор та підтримку для iOS, Android, Flutter та інших",
   "api_access_forbidden": "Доступ до API заборонено",
   "api_key_account_info_scope": "Перегляд облікового запису (завжди)",
-  "api_key_account_info_scope_hint": "Будь-який API ключ може читати інформацію вашого облікового запису: ім'я, електронну пошту, аватар, налаштування входу та SSO.",
+  "api_key_account_info_scope_hint": "Кожен ключ API може читати інформацію вашого облікового запису: ім'я, електронну адресу, аватар і налаштування входу.",
   "api-key-delete-button": "Видалити",
   "api-key-deleted-message": "API-ключ видалено",
   "api-key-delete-token-confirmation-message": "Ви дійсно хочете видалити цей ключ API?",

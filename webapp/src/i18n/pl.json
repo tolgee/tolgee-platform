@@ -858,7 +858,7 @@
   "announcement_visual_editor_and_formats_support": "Wydano Edytor Wizualny oraz wsparcie dla iOS, Android, Flutter i innych",
   "api_access_forbidden": "Dostęp do API jest zabroniony",
   "api_key_account_info_scope": "Wyświetlanie informacji o koncie (zawsze)",
-  "api_key_account_info_scope_hint": "Każdy klucz API może odczytywać informacje o koncie: nazwę, e-mail, awatar, ustawienia logowania i SSO.",
+  "api_key_account_info_scope_hint": "Każdy klucz API może odczytywać informacje o Twoim koncie: nazwę, adres e-mail, awatar i ustawienia logowania.",
   "api-key-delete-button": "Usuń",
   "api-key-deleted-message": "Klucz API usunięty",
   "api-key-delete-token-confirmation-message": "Czy na pewno chcesz usunąć ten klucz API?",

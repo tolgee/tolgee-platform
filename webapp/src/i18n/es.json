@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "Lanzado el Editor Visual y soporte para iOS, Android, Flutter y otros",
   "api_access_forbidden": "El acceso a la API está prohibido",
   "api_key_account_info_scope": "Ver tu cuenta (siempre)",
-  "api_key_account_info_scope_hint": "Cada clave de API puede leer la información de tu cuenta: nombre, correo electrónico, avatar, configuración de inicio de sesión y SSO.",
+  "api_key_account_info_scope_hint": "Cada clave de API puede leer la información de tu cuenta: nombre, correo electrónico, avatar y ajustes de inicio de sesión.",
   "api-key-delete-button": "Eliminar",
   "api-key-deleted-message": "Clave API eliminada",
   "api-key-delete-token-confirmation-message": "¿Realmente quieres eliminar esta clave de API?",

@@ -946,7 +946,7 @@
   "announcement_visual_editor_and_formats_support": "Released Visual Editor and support for iOS, Android, Flutter and other",
   "api_access_forbidden": "API access is forbidden",
   "api_key_account_info_scope": "View your account (always)",
-  "api_key_account_info_scope_hint": "Every API key can read your account info: name, email, avatar, sign-in and SSO settings.",
+  "api_key_account_info_scope_hint": "Every API key can read your account info: name, email, avatar, and sign-in settings.",
   "api-key-delete-button": "Delete",
   "api-key-deleted-message": "API key deleted",
   "api-key-delete-token-confirmation-message": "Do you really want to delete this API key?",

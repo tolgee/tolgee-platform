@@ -946,7 +946,7 @@
   "announcement_visual_editor_and_formats_support": "Uitgebrachte visuele editor en ondersteuning voor iOS, Android, Flutter en andere",
   "api_access_forbidden": "API-toegang is verboden",
   "api_key_account_info_scope": "Jouw account bekijken (altijd)",
-  "api_key_account_info_scope_hint": "Elke API-sleutel kan jouw accountgegevens lezen: naam, e-mail, avatar, aanmeld- en SSO-instellingen.",
+  "api_key_account_info_scope_hint": "Elke API-sleutel kan je accountgegevens lezen: naam, e-mailadres, avatar en inloginstellingen.",
   "api-key-delete-button": "Verwijderen",
   "api-key-deleted-message": "API-sleutel verwijderd",
   "api-key-delete-token-confirmation-message": "Wilt u deze API-sleutel echt verwijderen?",

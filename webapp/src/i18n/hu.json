@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "Megjelent a vizuális szerkesztő és támogatás az iOS, Android, Flutter és más platformokhoz",
   "api_access_forbidden": "API hozzáférés megtagadva",
   "api_key_account_info_scope": "Fiókadatok megtekintése (mindig)",
-  "api_key_account_info_scope_hint": "Minden API kulcs olvashatja a fiókja adatait: név, e-mail, profilkép, bejelentkezési és SSO beállítások.",
+  "api_key_account_info_scope_hint": "Minden API-kulcs képes olvasni a fiókadataidat: név, e-mail-cím, avatar és bejelentkezési beállítások.",
   "api-key-delete-button": "Törlés",
   "api-key-deleted-message": "API kulcs törölve",
   "api-key-delete-token-confirmation-message": "Valóban törölni szeretné ezt az API-kulcsot?",

@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "Visual Editor und Unterstützung für iOS, Android, Flutter und andere veröffentlicht",
   "api_access_forbidden": "API-Zugriff ist verboten",
   "api_key_account_info_scope": "Dein Konto anzeigen (immer)",
-  "api_key_account_info_scope_hint": "Jeder API-Schlüssel kann die Kontoinformationen lesen: Name, E-Mail, Avatar, Anmelde- und SSO-Einstellungen.",
+  "api_key_account_info_scope_hint": "Jeder API-Schlüssel kann deine Kontoinformationen lesen: Name, E-Mail, Avatar und Anmeldeeinstellungen.",
   "api-key-delete-button": "Löschen",
   "api-key-deleted-message": "API-Schlüssel gelöscht",
   "api-key-delete-token-confirmation-message": "Möchten Sie diesen API-Schlüssel wirklich löschen?",

@@ -945,7 +945,7 @@
   "announcement_visual_editor_and_formats_support": "Editor visual lançado e suporte para iOS, Android, Flutter e outros",
   "api_access_forbidden": "Acesso à API é proibido",
   "api_key_account_info_scope": "Ver a sua conta (sempre)",
-  "api_key_account_info_scope_hint": "Toda a chave de API pode ler as informações da sua conta: nome, e-mail, avatar, configurações de início de sessão e SSO.",
+  "api_key_account_info_scope_hint": "Todas as chaves de API podem ler as informações da sua conta: nome, email, avatar e definições de início de sessão.",
   "api-key-delete-button": "Excluir",
   "api-key-deleted-message": "Chave de API excluída",
   "api-key-delete-token-confirmation-message": "Deseja realmente excluir esta chave de API?",

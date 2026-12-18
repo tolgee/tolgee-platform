@@ -946,7 +946,7 @@
   "announcement_visual_editor_and_formats_support": "ビジュアルエディタをリリースし、iOS、Android、Flutterなどをサポートしました",
   "api_access_forbidden": "API アクセスが禁止されています",
   "api_key_account_info_scope": "あなたのアカウントを表示(常時)",
-  "api_key_account_info_scope_hint": "すべての API キーは、名前、メール、アバター、サインインおよび SSO 設定などのアカウント情報を読み取ることができます。",
+  "api_key_account_info_scope_hint": "すべての API キーは、アカウント情報(名前、メールアドレス、アバター、サインイン設定)を読み取ることができます。",
   "api-key-delete-button": "削除",
   "api-key-deleted-message": "APIキーが削除されました",
   "api-key-delete-token-confirmation-message": "本当にこのAPIキーを削除してもよろしいですか?",

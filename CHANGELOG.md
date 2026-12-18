@@ -1,3 +1,15 @@
+# [3.265.0](https://github.com/tolgee/tolgee-platform/compare/v3.264.0...v3.265.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* accept only personal access tokens on notification, user task and organization endpoints ([#4209](https://github.com/tolgee/tolgee-platform/issues/4209)) ([1d05380](https://github.com/tolgee/tolgee-platform/commit/1d05380fca050a3cb9d8cb6d2cc2f2ab83e7109a))
+
+
+### Features
+
+* restrict admin access to allowed IP addresses ([#4216](https://github.com/tolgee/tolgee-platform/issues/4216)) ([98b39e0](https://github.com/tolgee/tolgee-platform/commit/98b39e02dbfa786bd4a978239209734747eaae58))
+
 # [3.264.0](https://github.com/tolgee/tolgee-platform/compare/v3.263.1...v3.264.0) (2026-12-18)
 
 
