@@ -69,11 +69,16 @@ const KEY_HEADERS: [&str; 5] = [
     "ocp-apim-subscription-key",
 ];
 
-pub async fn spawn(behaviour: Behaviour) -> (SocketAddr, Recorder) {
+pub fn router(behaviour: Behaviour) -> (axum::Router, Recorder) {
     let recorder = Recorder::default();
     let app = axum::Router::new()
         .fallback(handle)
         .with_state((behaviour, recorder.clone()));
+    (app, recorder)
+}
+
+pub async fn spawn(behaviour: Behaviour) -> (SocketAddr, Recorder) {
+    let (app, recorder) = router(behaviour);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
