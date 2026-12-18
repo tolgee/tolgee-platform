@@ -47,11 +47,12 @@ class AppleStringsGitFileFormatTest {
     """.trimMargin()
 
   @Test
-  fun `a strings file is written whole and what the export does not have follows`() {
+  fun `a strings file is written whole and what the export does not have stays after the entry it followed`() {
     val merged = format.merge(existingStrings, exportedStrings)
 
     assertThat(merged.content).isEqualTo(
-      exportedStrings + "// mine\nmine = \"Mine; \\\"quoted\\\" = x\";\n\n\"items\" = \"%d items\";\n\n",
+      "\"hello\" = \"Hello\";\n\n// mine\nmine = \"Mine; \\\"quoted\\\" = x\";\n\n\"items\" = \"%d items\";\n\n" +
+        "/* About the app */\n\"about\" = \"About\";\n\n",
     )
     assertThat(merged.changedKeys).isEqualTo(1)
     assertThat(merged.addedKeys).isEqualTo(1)
@@ -68,6 +69,18 @@ class AppleStringsGitFileFormatTest {
     )
     assertThat(merged.changedKeys).isEqualTo(1)
     assertThat(merged.addedKeys).isEqualTo(0)
+  }
+
+  @Test
+  fun `a key deleted in Tolgee stays where it was, so the file does not change`() {
+    val pushed = "\"a\" = \"A\";\n\n\"b\" = \"B\";\n\n\"c\" = \"C\";\n\n"
+
+    listOf("\"b\" = \"B\";\n\n\"c\" = \"C\";\n\n", "\"a\" = \"A\";\n\n\"c\" = \"C\";\n\n").forEach {
+      val merged = format.merge(pushed, it)
+
+      assertThat(merged.content).isEqualTo(pushed)
+      assertThat(merged.changedKeys + merged.addedKeys).isEqualTo(0)
+    }
   }
 
   @Test
@@ -104,7 +117,7 @@ class AppleStringsGitFileFormatTest {
   fun `a strings file with a byte order mark is read`() {
     val merged = format.merge("﻿" + existingStrings, exportedStrings)
 
-    assertThat(merged.content).startsWith(exportedStrings).contains("mine = ")
+    assertThat(merged.content).startsWith("\"hello\" = \"Hello\";\n\n// mine\n").endsWith("\"about\" = \"About\";\n\n")
   }
 
   @Test

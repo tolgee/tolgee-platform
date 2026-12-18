@@ -16,18 +16,27 @@ class GitFileEntry(
 interface GitFileEntriesInterface {
   val entries: List<GitFileEntry>
 
-  /** The file with [kept] after its own entries. They come from [from], which may declare what they use. */
-  fun withAppended(
-    kept: List<GitFileEntry>,
+  /**
+   * The file with each of [kept] right after the entry of this file named by its anchor, or before
+   * every entry when the anchor is null. They come from [from], which may declare what they use.
+   */
+  fun withKept(
+    kept: List<KeptEntry>,
     from: GitFileEntriesInterface,
   ): String
 
   fun without(removed: List<GitFileEntry>): String
 }
 
+/** An entry of the repository's file that the export does not have, and the exported entry it followed there. */
+class KeptEntry(
+  val entry: GitFileEntry,
+  val anchorId: String?,
+)
+
 /**
  * A format whose file is written as exported. The entries of the repository's file that the
- * export does not have follow at the end, copied as they are.
+ * export does not have stay where they were, after the entry they followed, copied as they are.
  */
 abstract class WholeFileGitFormat : GitFileFormatInterface {
   /** Null for a text that is not a file of the format. */
@@ -43,10 +52,21 @@ abstract class WholeFileGitFormat : GitFileFormatInterface {
     val beforeById = before.entries.associateBy { it.id }
     val writtenIds = written.entries.map { it.id }.toSet()
     return GitMergedFile(
-      content = written.withAppended(before.entries.filter { it.id !in writtenIds }, before),
+      content = written.withKept(keptEntries(before, writtenIds), before),
       changedKeys = written.entries.count { entry -> beforeById[entry.id]?.let { it.value != entry.value } == true },
       addedKeys = written.entries.count { it.id !in beforeById },
     )
+  }
+
+  private fun keptEntries(
+    before: GitFileEntriesInterface,
+    writtenIds: Set<String>,
+  ): List<KeptEntry> {
+    var anchorId: String? = null
+    return before.entries.mapNotNull { entry ->
+      if (entry.id in writtenIds) anchorId = entry.id
+      KeptEntry(entry, anchorId).takeIf { entry.id !in writtenIds }
+    }
   }
 
   override fun keepExisting(
