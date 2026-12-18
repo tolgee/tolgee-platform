@@ -1,3 +1,10 @@
+## [3.266.1](https://github.com/tolgee/tolgee-platform/compare/v3.266.0...v3.266.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* reject negative CIDR prefixes in IP range properties ([#4218](https://github.com/tolgee/tolgee-platform/issues/4218)) ([8a0d57e](https://github.com/tolgee/tolgee-platform/commit/8a0d57e5db3c451d346f16fa15cd01c2c1549dc4)), closes [#4216](https://github.com/tolgee/tolgee-platform/issues/4216)
+
 # [3.266.0](https://github.com/tolgee/tolgee-platform/compare/v3.265.0...v3.266.0) (2026-12-18)
 
 
