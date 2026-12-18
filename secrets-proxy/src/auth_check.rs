@@ -162,11 +162,16 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
     if upstream::insert_key_headers(&mut headers, key_headers).is_err() {
         return CheckResult::Error;
     }
-    let (post, path, body, content_type) = probe_request(*route, model.as_deref());
+    let ProbeRequest {
+        post,
+        path,
+        body,
+        content_type,
+    } = probe_request(*route, model.as_deref());
     if *route == RouteId::Anthropic {
         headers.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
     }
-    if !content_type.is_empty() {
+    if let Some(content_type) = content_type {
         headers.insert("content-type", HeaderValue::from_static(content_type));
     }
     let Ok(url) = reqwest::Url::parse(&format!("{base}{path}")) else {
@@ -202,38 +207,46 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
     }
 }
 
-fn probe_request(
-    route: RouteId,
-    model: Option<&str>,
-) -> (bool, String, &'static str, &'static str) {
+struct ProbeRequest {
+    post: bool,
+    path: String,
+    body: &'static str,
+    content_type: Option<&'static str>,
+}
+
+fn get(path: String) -> ProbeRequest {
+    ProbeRequest {
+        post: false,
+        path,
+        body: "",
+        content_type: None,
+    }
+}
+
+fn post(path: &str, body: &'static str, content_type: &'static str) -> ProbeRequest {
+    ProbeRequest {
+        post: true,
+        path: path.into(),
+        body,
+        content_type: Some(content_type),
+    }
+}
+
+fn probe_request(route: RouteId, model: Option<&str>) -> ProbeRequest {
     match route {
-        RouteId::OpenAi | RouteId::Anthropic => (
-            false,
-            format!("/v1/models/{}", model.unwrap_or_default()),
-            "",
-            "",
-        ),
-        RouteId::GoogleAi => (
-            false,
-            format!("/v1beta/models/{}", model.unwrap_or_default()),
-            "",
-            "",
-        ),
+        RouteId::OpenAi | RouteId::Anthropic => {
+            get(format!("/v1/models/{}", model.unwrap_or_default()))
+        }
+        RouteId::GoogleAi => get(format!("/v1beta/models/{}", model.unwrap_or_default())),
         // shortcut: checks the key only, not that the deployment exists; probe the deployment if misconfigured deployments become a real failure mode
-        RouteId::AzureOpenAi => (
-            false,
-            "/openai/models?api-version=2024-10-21".into(),
-            "",
-            "",
-        ),
-        RouteId::Deepl => (false, "/v2/usage".into(), "", ""),
-        RouteId::GoogleTranslate => (false, "/language/translate/v2/languages".into(), "", ""),
-        RouteId::AzureTranslate => (
-            true,
-            "/detect?api-version=3.0".into(),
+        RouteId::AzureOpenAi => get("/openai/models?api-version=2024-10-21".into()),
+        RouteId::Deepl => get("/v2/usage".into()),
+        RouteId::GoogleTranslate => get("/language/translate/v2/languages".into()),
+        RouteId::AzureTranslate => post(
+            "/detect?api-version=3.0",
             r#"[{"Text":"a"}]"#,
             "application/json",
         ),
-        RouteId::AwsTranslate => (true, "/".into(), "{}", "application/x-amz-json-1.1"),
+        RouteId::AwsTranslate => post("/", "{}", "application/x-amz-json-1.1"),
     }
 }

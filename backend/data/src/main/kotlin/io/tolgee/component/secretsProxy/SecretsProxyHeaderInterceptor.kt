@@ -6,15 +6,15 @@ import org.springframework.http.client.ClientHttpRequestInterceptor
 import org.springframework.http.client.ClientHttpResponse
 
 class SecretsProxyHeaderInterceptor(
-  private val matcher: SecretsProxy,
+  private val secretsProxy: SecretsProxy,
 ) : ClientHttpRequestInterceptor {
   override fun intercept(
     request: HttpRequest,
     body: ByteArray,
     execution: ClientHttpRequestExecution,
   ): ClientHttpResponse {
-    if (matcher.matches(request.uri.toString())) {
-      request.headers.set(SecretsProxy.HEADER, matcher.secret)
+    if (secretsProxy.matches(request.uri.toString())) {
+      request.headers.set(SecretsProxy.HEADER, secretsProxy.secret)
     }
     return execution.execute(request, body)
   }

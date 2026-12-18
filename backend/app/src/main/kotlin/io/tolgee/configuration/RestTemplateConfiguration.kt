@@ -76,19 +76,19 @@ class RestTemplateConfiguration(
 
   @Bean(name = ["secretsProxyRestTemplate"])
   @Lazy
-  fun secretsProxyRestTemplate(matcher: SecretsProxy): RestTemplate =
-    secretsProxyTemplate(matcher, Duration.ofSeconds(180))
+  fun secretsProxyRestTemplate(secretsProxy: SecretsProxy): RestTemplate =
+    secretsProxyTemplate(secretsProxy, Duration.ofSeconds(180))
 
   @Bean(name = ["secretsProxyCheckRestTemplate"])
   @Lazy
-  fun secretsProxyCheckRestTemplate(matcher: SecretsProxy): RestTemplate =
-    secretsProxyTemplate(matcher, Duration.ofSeconds(30))
+  fun secretsProxyCheckRestTemplate(secretsProxy: SecretsProxy): RestTemplate =
+    secretsProxyTemplate(secretsProxy, Duration.ofSeconds(30))
 
   private fun secretsProxyTemplate(
-    matcher: SecretsProxy,
+    secretsProxy: SecretsProxy,
     timeout: Duration,
   ) = ssrfSafeTemplate(allowLocalAddresses = true, timeout, followRedirects = false).apply {
-    interceptors.add(SecretsProxyHeaderInterceptor(matcher))
+    interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
   }
 
   /**

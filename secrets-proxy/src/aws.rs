@@ -7,7 +7,7 @@ use axum::http::HeaderMap;
 
 use crate::config::AwsTranslate;
 
-const SIGNED_HEADERS: [&str; 3] = ["host", "content-type", "x-amz-target"];
+const SIGNED_HEADERS: [&str; 2] = ["content-type", "x-amz-target"];
 
 pub fn sign_headers(
     url: &reqwest::Url,

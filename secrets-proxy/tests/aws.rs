@@ -20,7 +20,7 @@ fn hmac(key: &[u8], data: &str) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn signs_with_configured_credentials() {
+async fn signature_covers_host_taken_from_the_url() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(serde_json::json!({}))).await;
     let res = request(&base, &ROUTES[7])
         .header("authorization", "AWS4-HMAC-SHA256 Credential=caller/x")

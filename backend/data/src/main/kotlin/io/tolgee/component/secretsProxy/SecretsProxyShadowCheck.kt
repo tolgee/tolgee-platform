@@ -20,7 +20,7 @@ import java.time.Duration
 
 @Component
 class SecretsProxyShadowCheck(
-  private val matcher: SecretsProxy,
+  private val secretsProxy: SecretsProxy,
   private val tolgeeProperties: TolgeeProperties,
   private val llmPropertiesService: LlmPropertiesService,
   private val schedulingManager: SchedulingManager,
@@ -35,7 +35,7 @@ class SecretsProxyShadowCheck(
 
   @EventListener(ApplicationReadyEvent::class)
   fun schedule() {
-    if (matcher.enabled) {
+    if (secretsProxy.enabled) {
       schedulingManager.scheduleWithFixedDelay(::runCheck, Duration.ofMinutes(1))
     }
   }
@@ -62,7 +62,7 @@ class SecretsProxyShadowCheck(
       )
     val response =
       try {
-        restTemplate.postForObject(matcher.routeUrl("auth-check"), body, Map::class.java)
+        restTemplate.postForObject(secretsProxy.routeUrl("auth-check"), body, Map::class.java)
       } catch (e: HttpStatusCodeException) {
         onHttpError(e)
         return null
@@ -124,7 +124,7 @@ class SecretsProxyShadowCheck(
         .getMergedProviders()
         .filter { it.enabled }
         .mapNotNull { provider ->
-          val route = provider.apiUrl?.let { matcher.routeOf(it) } ?: return@mapNotNull null
+          val route = provider.apiUrl?.let { secretsProxy.routeOf(it) } ?: return@mapNotNull null
           Check(route, provider.apiKey, llmModel(route, provider))
         }
     val machineTranslation =
