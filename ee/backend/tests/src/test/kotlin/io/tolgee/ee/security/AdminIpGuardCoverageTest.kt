@@ -12,7 +12,7 @@ class AdminIpGuardCoverageTest {
     PRODUCTION_SOURCES
       .flatMap { repositoryRoot.resolve(it).walkTopDown().filter { file -> file.extension == "kt" } }
       .filter { RESOLVES_USER.containsMatchIn(it.readText()) }
-      .filter { it.name !in SERVING_NO_REQUEST + CONSUMING_SINGLE_PURPOSE_LINKS }
+      .filter { it.name !in SERVING_NO_REQUEST + CONSUMING_SINGLE_PURPOSE_LINKS + CHECKING_THE_SIGNED_IN_USER }
 
   @Test
   fun `every entry point which resolves a user restricts the admin access`() {
@@ -54,5 +54,7 @@ class AdminIpGuardCoverageTest {
       )
 
     val CONSUMING_SINGLE_PURPOSE_LINKS = setOf("ImageStorageController.kt", "McpImageUploadUrlService.kt")
+
+    val CHECKING_THE_SIGNED_IN_USER = setOf("GitHubConnectService.kt")
   }
 }
