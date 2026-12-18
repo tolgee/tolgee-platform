@@ -9,7 +9,6 @@ import io.tolgee.service.aiReview.AiReviewTextHash
 import jakarta.persistence.EntityManager
 import jakarta.persistence.Query
 import jakarta.persistence.Tuple
-import org.hibernate.jpa.HibernateHints
 import org.springframework.stereotype.Component
 
 @Component
@@ -20,13 +19,6 @@ class AiReviewBacklogQuery(
     val scope: KeyScope,
     val languageId: Long,
     val translationCount: Long,
-    val hasScoreOnlyRow: Boolean,
-  )
-
-  data class Candidate(
-    val translationId: Long,
-    val scope: KeyScope,
-    val languageId: Long,
     val hasScoreOnlyRow: Boolean,
   )
 
@@ -58,41 +50,6 @@ class AiReviewBacklogQuery(
       }
   }
 
-  fun forEachCandidate(
-    projectId: Long,
-    baseLanguageId: Long,
-    defaultBranchName: String,
-    fn: (Candidate) -> Unit,
-  ) {
-    val query =
-      entityManager.createNativeQuery(
-        """
-        select $SCOPE_COLUMNS, t.language_id as language_id, t.id as translation_id, k.id as key_id,
-               (r.id is not null) as has_score_only_row
-        $CANDIDATES
-        order by t.id
-        """,
-        Tuple::class.java,
-      )
-    query
-      .withParameters(projectId, baseLanguageId, defaultBranchName)
-      .setHint(HibernateHints.HINT_FETCH_SIZE, STREAM_FETCH_SIZE)
-      .resultStream
-      .use { rows ->
-        rows.forEach { result ->
-          val row = result as Tuple
-          fn(
-            Candidate(
-              translationId = (row.get("translation_id") as Number).toLong(),
-              scope = row.toKeyScope(keyId = (row.get("key_id") as Number).toLong()),
-              languageId = (row.get("language_id") as Number).toLong(),
-              hasScoreOnlyRow = row.get("has_score_only_row") as Boolean,
-            ),
-          )
-        }
-      }
-  }
-
   private fun Query.withParameters(
     projectId: Long,
     baseLanguageId: Long,
@@ -108,8 +65,6 @@ class AiReviewBacklogQuery(
   private fun Query.tuples(): List<Tuple> = resultList as List<Tuple>
 
   companion object {
-    private const val STREAM_FETCH_SIZE = 1_000
-
     private const val SCOPE_COLUMNS = """
       coalesce(n.name, '') as namespace_name,
       coalesce(b.name, :defaultBranch) as branch_name,

@@ -1,10 +1,11 @@
 package io.tolgee.ee.service.aiReview
 
 import io.tolgee.activity.ActivityHolder
+import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
-import io.tolgee.ee.service.aiReview.AiReviewOutcomeWriter.LlmOutcome
+import io.tolgee.ee.service.aiReview.AiReviewOutcomeWriter.ReviewOutcome
 import io.tolgee.ee.service.aiReview.matching.RuleDecision
 import io.tolgee.ee.service.aiReview.scoring.ReviewParseException
 import io.tolgee.ee.service.prompt.DefaultReviewPromptHelper
@@ -16,7 +17,7 @@ import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.model.Project
 import io.tolgee.model.aiReview.TranslationAiReview
 import io.tolgee.model.batch.BatchJobChunkExecution
-import io.tolgee.model.enums.LlmProviderPriority
+import io.tolgee.model.batch.params.AiReviewJobParams
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.enums.aiReview.AiReviewFailureReason
@@ -27,12 +28,15 @@ import io.tolgee.repository.PromptRepository
 import io.tolgee.repository.aiReview.TranslationAiReviewRepository
 import io.tolgee.service.aiReview.AiReviewBatchService
 import io.tolgee.service.project.ProjectFeatureGuard
+import io.tolgee.util.Logging
 import io.tolgee.util.executeInNewTransaction
+import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
+import tools.jackson.databind.ObjectMapper
 
 @Primary
 @Service
@@ -48,7 +52,11 @@ class AiReviewBatchServiceEeImpl(
   private val transactionManager: PlatformTransactionManager,
   private val entityManager: EntityManager,
   private val activityHolder: ActivityHolder,
-) : AiReviewBatchService {
+  private val scoreReuse: AiReviewScoreReuse,
+  private val batchJobService: BatchJobService,
+  private val objectMapper: ObjectMapper,
+) : AiReviewBatchService,
+  Logging {
   private data class Assignment(
     val translation: Translation,
     val projectId: Long,
@@ -62,6 +70,7 @@ class AiReviewBatchServiceEeImpl(
     val promptRevision: Int?,
     val aiManaged: Boolean,
     val requeuedHumanDecision: Boolean,
+    val reusedOutcome: ReviewOutcome.Success?,
   ) {
     val promptAttribution
       get() = AiReviewOutcomeWriter.PromptAttribution(promptId, promptName, promptRevision)
@@ -76,7 +85,7 @@ class AiReviewBatchServiceEeImpl(
     // Read in the chunk transaction: the inner transactions below have their own ActivityHolder.
     val chunkExecutionId = activityHolder.activityRevision.batchJobChunkExecution?.id
     val assignment = claimOrSettle(job, translationId) ?: return
-    val outcome = callLlm(assignment)
+    val outcome = assignment.reusedOutcome ?: callLlm(assignment)
     saveIfStillCurrent(job, assignment, outcome, chunkExecutionId)
   }
 
@@ -114,11 +123,11 @@ class AiReviewBatchServiceEeImpl(
       claim(
         job,
         translation,
+        row,
         project,
         decision,
         textHash,
         aiManaged,
-        requeuedHumanDecision = AiReviewEligibility.isRequeuedHumanDecision(row),
       )
     }
 
@@ -135,7 +144,7 @@ class AiReviewBatchServiceEeImpl(
       leaveQueueMarkingPendingFailed(row)
       return null
     }
-    deleteUnlessResolved(row)
+    deleteUnlessItHoldsAResult(row)
     return null
   }
 
@@ -175,11 +184,11 @@ class AiReviewBatchServiceEeImpl(
   private fun claim(
     job: BatchJobDto,
     translation: Translation,
+    row: TranslationAiReview,
     project: Project,
     decision: RuleDecision.Review,
     textHash: String,
     aiManaged: Boolean,
-    requeuedHumanDecision: Boolean,
   ): Assignment? {
     val prompt = decision.rule.promptId?.let { promptRepository.findById(it).orElse(null) }
     val assigned = reviewRepository.claimForJob(jobId = job.id, translationId = translation.id, textHash = textHash)
@@ -197,11 +206,32 @@ class AiReviewBatchServiceEeImpl(
       promptName = prompt?.name ?: DefaultReviewPromptHelper.NAME,
       promptRevision = prompt?.revision,
       aiManaged = aiManaged,
-      requeuedHumanDecision = requeuedHumanDecision,
+      requeuedHumanDecision = AiReviewEligibility.isRequeuedHumanDecision(row),
+      reusedOutcome = reusableOutcome(row, translation, project, decision),
     )
   }
 
-  private fun callLlm(assignment: Assignment): LlmOutcome {
+  private fun reusableOutcome(
+    row: TranslationAiReview,
+    translation: Translation,
+    project: Project,
+    decision: RuleDecision.Review,
+  ): ReviewOutcome.Success? {
+    if (!mayReuseScore(row)) return null
+    val source =
+      scoreReuse.findReusableRow(row, translation, decision.rule.promptId, project.baseLanguage?.id) ?: return null
+    val score = source.score ?: return null
+    logger.debug("AI review of translation {} reuses the score of review row {}", translation.id, source.id)
+    return ReviewOutcome.Success(source.issues.toList(), score, source.providerName, source.model)
+  }
+
+  private fun mayReuseScore(row: TranslationAiReview): Boolean {
+    val runId = row.manualRunBatchJobId ?: return true
+    val params = batchJobService.findJobDto(runId)?.params ?: return false
+    return objectMapper.convertValue(params, AiReviewJobParams::class.java).reuseScores
+  }
+
+  private fun callLlm(assignment: Assignment): ReviewOutcome {
     try {
       val result =
         aiReviewPromptService.runReview(
@@ -209,32 +239,32 @@ class AiReviewBatchServiceEeImpl(
           projectId = assignment.projectId,
           translation = assignment.translation,
           promptId = assignment.promptId,
-          priority = LlmProviderPriority.LOW,
+          priority = AiReviewPromptService.JOB_PRIORITY,
         )
-      return LlmOutcome.Success(result.issues, result.score, result.providerName, result.model)
+      return ReviewOutcome.Success(result.issues, result.score, result.providerName, result.model)
     } catch (e: LlmRateLimitedException) {
       // Must stay before its parent FailedDependencyException: AiReviewChunkProcessor retries after retryAt.
       throw e
     } catch (e: OutOfCreditsException) {
-      return LlmOutcome.Failure(AiReviewFailureReason.OUT_OF_CREDITS)
+      return ReviewOutcome.Failure(AiReviewFailureReason.OUT_OF_CREDITS)
     } catch (e: LlmProviderNotFoundException) {
-      return LlmOutcome.Failure(AiReviewFailureReason.NO_PROVIDER)
+      return ReviewOutcome.Failure(AiReviewFailureReason.NO_PROVIDER)
     } catch (e: ReviewParseException) {
-      return LlmOutcome.Failure(AiReviewFailureReason.PARSE_ERROR)
+      return ReviewOutcome.Failure(AiReviewFailureReason.PARSE_ERROR)
     } catch (e: BadRequestException) {
       if (e.tolgeeMessage == Message.LLM_TEMPLATE_PARSING_ERROR) {
-        return LlmOutcome.Failure(AiReviewFailureReason.TEMPLATE_ERROR)
+        return ReviewOutcome.Failure(AiReviewFailureReason.TEMPLATE_ERROR)
       }
       throw e
     } catch (e: FailedDependencyException) {
-      return LlmOutcome.Failure(AiReviewFailureReason.PROVIDER_ERROR)
+      return ReviewOutcome.Failure(AiReviewFailureReason.PROVIDER_ERROR)
     }
   }
 
   private fun saveIfStillCurrent(
     job: BatchJobDto,
     assignment: Assignment,
-    outcome: LlmOutcome,
+    outcome: ReviewOutcome,
     chunkExecutionId: Long?,
   ) {
     val update =
@@ -367,13 +397,16 @@ class AiReviewBatchServiceEeImpl(
     outcomeWriter.clearFailure(row)
   }
 
-  private fun deleteUnlessResolved(row: TranslationAiReview) {
-    if (AiReviewEligibility.isHumanDecision(row)) {
+  private fun deleteUnlessItHoldsAResult(row: TranslationAiReview) {
+    if (holdsResult(row)) {
       leaveQueue(row)
       return
     }
     reviewRepository.delete(row)
   }
+
+  private fun holdsResult(row: TranslationAiReview): Boolean =
+    AiReviewEligibility.isHumanDecision(row) || row.status in AiReviewEligibility.RESULT_STATUSES
 
   private fun leaveQueue(row: TranslationAiReview) {
     row.reReviewRequested = false

@@ -69,7 +69,9 @@ describe('AI review rules page', () => {
       gcyAdvanced({ value: 'ai-review-rule-counts', mode: 'ACTIVE' }).should(
         'exist'
       );
-      gcy('ai-review-rule-review-now').should('exist');
+      gcy('ai-review-rule-not-reviewed')
+        .should('exist')
+        .and('not.match', 'button');
       rulesView.getRuleMode('ACTIVE').should('exist');
     });
     rulesView.getRule('Legal score only').within(() => {

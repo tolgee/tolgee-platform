@@ -1560,6 +1560,8 @@ export interface components {
       /** Format: int64 */
       overriddenToReReview: number;
       /** Format: int64 */
+      reusedScoreCount: number;
+      /** Format: int64 */
       scoreOnlyRunCount: number;
       skipped: { [key: string]: number };
       /** Format: int64 */

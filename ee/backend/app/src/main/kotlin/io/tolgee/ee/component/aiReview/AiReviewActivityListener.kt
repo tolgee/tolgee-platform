@@ -15,23 +15,17 @@ import io.tolgee.component.eventListeners.BypassableActivityListener
 import io.tolgee.constants.Feature
 import io.tolgee.ee.service.aiReview.AiReviewActionService
 import io.tolgee.ee.service.aiReview.AiReviewQueueService
-import io.tolgee.ee.service.aiReview.AiReviewRuleEvaluator
 import io.tolgee.ee.service.aiReview.AiReviewRunService
 import io.tolgee.ee.service.aiReview.IN_CLAUSE_CHUNK
-import io.tolgee.ee.service.aiReview.matching.RuleScopeMatcher
 import io.tolgee.events.OnProjectActivityEvent
 import io.tolgee.events.OnQaIssuesIgnored
 import io.tolgee.model.Project
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.batch.params.AiReviewJobParams
 import io.tolgee.model.batch.params.QaCheckJobParams
-import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.SystemActor
 import io.tolgee.model.enums.TranslationState
-import io.tolgee.model.key.Key
-import io.tolgee.model.key.KeyMeta
 import io.tolgee.model.translation.Translation
-import io.tolgee.repository.KeyMetaRepository
 import io.tolgee.repository.TranslationRepository
 import io.tolgee.repository.aiReview.TranslationAiReviewRepository
 import io.tolgee.service.language.LanguageService
@@ -52,10 +46,8 @@ class AiReviewActivityListener(
   private val translationRepository: TranslationRepository,
   private val reviewRepository: TranslationAiReviewRepository,
   private val objectMapper: ObjectMapper,
-  private val keyMetaRepository: KeyMetaRepository,
   private val aiReviewActionService: AiReviewActionService,
   private val aiReviewRunService: AiReviewRunService,
-  private val aiReviewRuleEvaluator: AiReviewRuleEvaluator,
   private val batchJobTargetProvider: BatchJobTargetProvider,
 ) : BypassableActivityListener {
   @Volatile
@@ -157,8 +149,6 @@ class AiReviewActivityListener(
     projectId: Long,
     entities: List<ActivityModifiedEntity>,
   ) {
-    startDemotionForKeyScopeChanges(projectId, entities)
-    startDemotionForBranchRename(projectId, entities)
     val textChanged = textChangedTranslations(entities)
     if (textChanged.isEmpty()) return
     if (!isAiReviewOn(projectId) && !hasRowsOnKeysOf(textChanged)) return
@@ -210,63 +200,6 @@ class AiReviewActivityListener(
     if (entity.revisionType != RevisionType.MOD) return null
     return entity.modifications["state"]
   }
-
-  private fun startDemotionForKeyScopeChanges(
-    projectId: Long,
-    entities: List<ActivityModifiedEntity>,
-  ) {
-    val namespaceChangedKeyIds = namespaceChangedKeyIds(entities)
-    val tagsChangedKeyMetaIds = tagsChangedKeyMetaIds(entities)
-    if (namespaceChangedKeyIds.isEmpty() && tagsChangedKeyMetaIds.isEmpty()) return
-    if (!isAiReviewOn(projectId)) return
-    val keyIds =
-      namespaceChangedKeyIds +
-        tagsChangedKeyMetaIds.chunked(IN_CLAUSE_CHUNK).flatMap { keyMetaRepository.findKeyIdsByIds(it) }
-    if (keyIds.isEmpty()) return
-    aiReviewQueueService.startDemotionJob(projectId, keyIds.distinct())
-  }
-
-  private fun namespaceChangedKeyIds(entities: List<ActivityModifiedEntity>): List<Long> =
-    entities
-      .filter {
-        it.entityClass == Key::class.simpleName &&
-          it.revisionType == RevisionType.MOD &&
-          it.modifications.containsKey("namespace")
-      }.map { it.entityId }
-
-  private fun tagsChangedKeyMetaIds(entities: List<ActivityModifiedEntity>): List<Long> =
-    entities
-      .filter {
-        it.entityClass == KeyMeta::class.simpleName &&
-          it.revisionType != RevisionType.DEL &&
-          it.modifications.containsKey("tags")
-      }.map { it.entityId }
-
-  private fun startDemotionForBranchRename(
-    projectId: Long,
-    entities: List<ActivityModifiedEntity>,
-  ) {
-    val renames = branchRenames(entities)
-    if (renames.isEmpty()) return
-    if (!isAiReviewOn(projectId)) return
-    val rules = aiReviewRuleEvaluator.loadRules(projectId)
-    val coverageChanges =
-      renames.any { (oldName, newName) ->
-        rules.any { RuleScopeMatcher.branchCoverageChanges(it, oldName, newName) }
-      }
-    if (!coverageChanges) return
-    aiReviewQueueService.startDemotionJobForApprovals(projectId)
-  }
-
-  private fun branchRenames(entities: List<ActivityModifiedEntity>): List<Pair<String, String>> =
-    entities
-      .filter { it.entityClass == Branch::class.simpleName && it.revisionType == RevisionType.MOD }
-      .mapNotNull { entity ->
-        val modification = entity.modifications["name"] ?: return@mapNotNull null
-        val oldName = modification.old?.toString() ?: return@mapNotNull null
-        val newName = modification.new?.toString() ?: return@mapNotNull null
-        oldName to newName
-      }
 
   // Runs in beforeTransactionCompletion, where a languageService lookup can write or fail, so the
   // id comes from the modification itself.

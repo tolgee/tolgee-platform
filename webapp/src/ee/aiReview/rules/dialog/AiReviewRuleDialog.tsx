@@ -14,7 +14,6 @@ import { useQueryClient } from 'react-query';
 import { components } from 'tg.service/apiSchema.generated';
 import { matchUrlPrefix, useApiMutation } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
-import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { TextField } from 'tg.component/common/form/fields/TextField';
@@ -28,6 +27,7 @@ import {
   RuleNeverCheckbox,
   RuleNeverInfo,
 } from 'tg.ee.module/aiReview/rules/dialog/RuleNeverCheckbox';
+import { RuleExistingResultsInfo } from 'tg.ee.module/aiReview/rules/dialog/RuleExistingResultsInfo';
 import {
   getRuleInitialValues,
   RuleFormValues,
@@ -35,10 +35,6 @@ import {
 } from 'tg.ee.module/aiReview/rules/dialog/useRuleFormValues';
 
 type AiReviewRuleModel = components['schemas']['AiReviewRuleModel'];
-type RulesList = {
-  _embedded?: { aiReviewRules?: AiReviewRuleModel[] };
-};
-
 const RULES_URL = '/v2/projects/{projectId}/ai-review-rules';
 
 const StyledDialogContent = styled(DialogContent)`
@@ -53,7 +49,6 @@ type Props = {
   onClose: () => void;
   rule?: AiReviewRuleModel;
   duplicateOf?: AiReviewRuleModel;
-  onRequestRun?: (saved: AiReviewRuleModel) => void;
 };
 
 function duplicateName(name?: string) {
@@ -64,43 +59,15 @@ function duplicateName(name?: string) {
   return numbered ? `${numbered[1]} ${Number(numbered[2]) + 1}` : `${name} 2`;
 }
 
-export const AiReviewRuleDialog = ({
-  onClose,
-  rule,
-  duplicateOf,
-  onRequestRun,
-}: Props) => {
+export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
   const messaging = useMessage();
-  const { satisfiesPermission } = useProjectPermissions();
-  const canRun = satisfiesPermission('translations.batch-machine');
 
   const queryClient = useQueryClient();
 
   async function refreshRules() {
     await queryClient.invalidateQueries(matchUrlPrefix(RULES_URL));
-  }
-
-  function cachedRule(ruleId: number) {
-    const rules = queryClient.getQueryData<RulesList>([
-      RULES_URL,
-      { projectId: project.id },
-      undefined,
-      undefined,
-    ]);
-    return rules?._embedded?.aiReviewRules?.find((r) => r.id === ruleId);
-  }
-
-  function offerRun(saved: AiReviewRuleModel) {
-    if (saved.never || !onRequestRun || !canRun) {
-      return;
-    }
-    const refreshed = cachedRule(saved.id);
-    if (!refreshed?.counts?.backlog) {
-      return;
-    }
-    onRequestRun(refreshed);
   }
 
   const createMutation = useApiMutation({
@@ -124,7 +91,7 @@ export const AiReviewRuleDialog = ({
       )
     );
     onClose();
-    refreshRules().then(() => offerRun(data));
+    refreshRules();
   }
 
   function handleSubmit(values: RuleFormValues) {
@@ -201,25 +168,24 @@ export const AiReviewRuleDialog = ({
                     <RulePromptSelect />
                     <Box display="grid" gap={0.5}>
                       <RuleModeSelect />
-                      {values.mode === 'ACTIVE' && (
-                        <Box
-                          display="grid"
-                          gap={1}
-                          mt={0.5}
-                          px={2}
-                          py={1.5}
-                          sx={(theme) => ({
-                            borderRadius: `${theme.shape.borderRadius * 2}px`,
-                            background: theme.palette.tokens.text._states.hover,
-                          })}
-                        >
-                          <RuleThresholdField />
-                        </Box>
-                      )}
+                      <Box
+                        display="grid"
+                        gap={1}
+                        mt={0.5}
+                        px={2}
+                        py={1.5}
+                        sx={(theme) => ({
+                          borderRadius: `${theme.shape.borderRadius * 2}px`,
+                          background: theme.palette.tokens.text._states.hover,
+                        })}
+                      >
+                        <RuleThresholdField />
+                      </Box>
                       <RuleQaCheckbox />
                     </Box>
                   </>
                 )}
+                <RuleExistingResultsInfo />
               </StyledDialogContent>
               <DialogActions>
                 <Button onClick={onClose} data-cy="ai-review-rule-form-cancel">

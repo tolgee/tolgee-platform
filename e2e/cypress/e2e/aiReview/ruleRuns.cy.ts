@@ -27,36 +27,15 @@ describe('AI review rule runs', () => {
     aiReviewTestData.clean();
   });
 
-  it('Review now shows the preview and starts a visible job', () => {
+  it('saving a rule offers no run and points to the batch operation', () => {
     rulesView.visit(projectId);
-    rulesView.clickReviewNow('UI rule');
-    runDialog.assertVariant('review');
-    runDialog.getToReview().should('be.visible');
-    runDialog.start();
-    gcy('batch-operations-summary').should('exist');
-    rulesView.getRule('UI rule').within(() => {
-      gcy('ai-review-rule-review-now', { timeout: 60_000 }).should('not.exist');
-    });
-  });
-
-  it('Run review on the rules page previews all languages', () => {
-    rulesView.visit(projectId);
-    gcy('ai-review-run-button').click();
-    runDialog.assertVariant('review');
-    runDialog.getToReview().should('be.visible');
-    gcy('ai-review-run-re-review').click();
-    runDialog.getToReview().should('be.visible');
-    runDialog.start();
-    gcy('batch-operations-summary').should('exist');
-  });
-
-  it('Score now on a Score only rule', () => {
-    rulesView.visit(projectId);
-    rulesView.clickReviewNow('Legal score only');
-    runDialog.assertVariant('score').start();
-    rulesView.getRule('Legal score only').within(() => {
-      gcy('ai-review-rule-review-now', { timeout: 60_000 }).should('not.exist');
-    });
+    const dialog = rulesView.openEditDialog('UI rule');
+    gcy('ai-review-rule-form-existing-info').should('be.visible');
+    cy.intercept('GET', '**/ai-review-rules*').as('rulesRefresh');
+    dialog.save();
+    gcy('ai-review-rule-dialog').should('not.exist');
+    cy.wait('@rulesRefresh');
+    gcy('ai-review-run-dialog').should('not.exist');
   });
 
   it('Retry failed reviews brings the failed count to 0', () => {
@@ -69,25 +48,10 @@ describe('AI review rule runs', () => {
     ).should('exist');
   });
 
-  it('after save with backlog opens the run dialog and Cancel closes it', () => {
-    rulesView.visit(projectId);
-    rulesView.openEditDialog('UI rule').save();
-    runDialog.assertVariant('review');
-    runDialog.cancel();
-    gcy('ai-review-run-dialog').should('not.exist');
-  });
-
-  it('after save on a score-only rule opens the run dialog with score wording', () => {
-    rulesView.visit(projectId);
-    rulesView.openEditDialog('Legal score only').save();
-    runDialog.assertVariant('score');
-  });
-
-  it('run links are hidden without the batch machine translate scope', () => {
+  it('the retry link is hidden without the batch machine translate scope', () => {
     login('prompts_viewer_username');
     rulesView.visit(projectId);
     gcy('ai-review-rule-item').should('have.length', 2);
-    gcy('ai-review-rule-review-now').should('not.exist');
     gcy('ai-review-rule-retry-failed').should('not.exist');
   });
 });

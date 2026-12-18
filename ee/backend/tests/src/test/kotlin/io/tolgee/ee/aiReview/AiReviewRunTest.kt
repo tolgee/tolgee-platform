@@ -92,11 +92,11 @@ class AiReviewRunTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `a rule backlog run reviews the backlog with a visible job, the user as author and the system actor`() {
+  fun `a run reviews the waiting translations with a visible job, the user as author and the system actor`() {
     val plain = testData.addKeyWithTranslations("plain.key", tags = emptyList())
     save()
 
-    performAuthPost("$projectUrl/ai-review/run", runBody(ruleId = testData.rule.id)).andIsOk
+    performAuthPost("$projectUrl/ai-review/run", allLanguagesBody()).andIsOk
 
     waitForNotThrowing(pollTime = 100, timeout = 30_000) {
       review(testData.deTranslation.id)?.status.assert.isEqualTo(AiReviewStatus.APPROVED)
@@ -118,7 +118,7 @@ class AiReviewRunTest : AbstractAiReviewTest() {
   fun `a run merges the review activity into one visible AI_REVIEW revision`() {
     save()
 
-    performAuthPost("$projectUrl/ai-review/run", runBody(ruleId = testData.rule.id)).andIsOk
+    performAuthPost("$projectUrl/ai-review/run", allLanguagesBody()).andIsOk
 
     waitForNotThrowing(pollTime = 200, timeout = 30_000) {
       executeInNewTransaction(platformTransactionManager) {
@@ -157,7 +157,7 @@ class AiReviewRunTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `a backlog run on the e2e dataset produces only typed AI_REVIEW revisions`() {
+  fun `a run on the e2e dataset produces only typed AI_REVIEW revisions`() {
     val e2eData =
       io.tolgee.development.testDataBuilder.data
         .AiReviewE2eTestData()
@@ -168,7 +168,7 @@ class AiReviewRunTest : AbstractAiReviewTest() {
 
       performAuthPost(
         "/v2/projects/" + projectId + "/ai-review/run",
-        runBody(ruleId = e2eData.activeRule.id),
+        runBody(languageIds = listOf(e2eData.german.id, e2eData.french.id)),
       ).andIsOk
 
       waitForNotThrowing(pollTime = 300, timeout = 40_000) {
@@ -302,21 +302,21 @@ class AiReviewRunTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `a rule run with reReview also covers the rule's reviewed translations`() {
+  fun `a run with reReview also covers the reviewed translations`() {
     val reviewed = testData.addKeyWithTranslations("k.reviewed")
     testData.addReview(reviewed.de, AiReviewStatus.APPROVED, 90)
     save()
 
     performAuthPost(
       "$projectUrl/ai-review/run/preview",
-      runBody(ruleId = testData.rule.id),
+      allLanguagesBody(),
     ).andIsOk.andAssertThatJson {
       node("toReview").isEqualTo(3)
     }
 
     performAuthPost(
       "$projectUrl/ai-review/run/preview",
-      runBody(ruleId = testData.rule.id, reReview = true),
+      allLanguagesBody(reReview = true),
     ).andIsOk.andAssertThatJson {
       node("toReview").isEqualTo(4)
     }
@@ -366,27 +366,40 @@ class AiReviewRunTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `a rule run re-reviews score-only results once the rule is active`() {
+  fun `a rule id selects nothing unless the run retries failed reviews`() {
+    save()
+    val body = runBody(ruleId = testData.rule.id, languageIds = listOf(testData.german.id, testData.french.id))
+
+    performAuthPost("$projectUrl/ai-review/run/preview", body).andIsOk.andAssertThatJson {
+      node("toReview").isEqualTo(0)
+    }
+    performAuthPost("$projectUrl/ai-review/run", body)
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_NOTHING_TO_REVIEW)
+  }
+
+  @Test
+  fun `a run re-reviews score-only results once the rule is active`() {
     val scored = testData.addKeyWithTranslations("k.scored")
     testData.addReview(scored.de, AiReviewStatus.SCORE_ONLY_PASS, 90)
     save()
 
     performAuthPost(
       "$projectUrl/ai-review/run/preview",
-      runBody(ruleId = testData.rule.id),
+      allLanguagesBody(),
     ).andIsOk.andAssertThatJson {
       node("toReview").isEqualTo(4)
       node("scoreOnlyRunCount").isEqualTo(0)
     }
 
-    performAuthPost("$projectUrl/ai-review/run", runBody(ruleId = testData.rule.id)).andIsOk
+    performAuthPost("$projectUrl/ai-review/run", allLanguagesBody()).andIsOk
     waitForNotThrowing(pollTime = 100, timeout = 30_000) {
       review(scored.de.self.id)?.status.assert.isEqualTo(AiReviewStatus.APPROVED)
     }
   }
 
   @Test
-  fun `a score-only rule run does not re-score its own results`() {
+  fun `a run does not re-score the results of a score-only rule`() {
     testData.rule.mode = AiReviewRuleMode.SCORE_ONLY
     val scored = testData.addKeyWithTranslations("k.scored")
     testData.addReview(scored.de, AiReviewStatus.SCORE_ONLY_FAIL, 60)
@@ -394,7 +407,7 @@ class AiReviewRunTest : AbstractAiReviewTest() {
 
     performAuthPost(
       "$projectUrl/ai-review/run/preview",
-      runBody(ruleId = testData.rule.id),
+      allLanguagesBody(),
     ).andIsOk.andAssertThatJson {
       node("toReview").isEqualTo(3)
       node("scoreOnlyRunCount").isEqualTo(3)
@@ -718,7 +731,7 @@ class AiReviewRunTest : AbstractAiReviewTest() {
     }
     save()
 
-    performAuthPost("$projectUrl/ai-review/run", runBody(ruleId = testData.rule.id)).andIsOk
+    performAuthPost("$projectUrl/ai-review/run", allLanguagesBody()).andIsOk
   }
 
   @Test
@@ -743,7 +756,10 @@ class AiReviewRunTest : AbstractAiReviewTest() {
 
   private fun runRequest() =
     io.tolgee.ee.data.aiReview
-      .AiReviewRunRequest(ruleId = testData.rule.id)
+      .AiReviewRunRequest(languageIds = listOf(testData.german.id))
+
+  private fun allLanguagesBody(reReview: Boolean = false) =
+    runBody(languageIds = listOf(testData.german.id, testData.french.id), reReview = reReview)
 
   private fun cancelledJob(): BatchJobDto =
     BatchJobDto(

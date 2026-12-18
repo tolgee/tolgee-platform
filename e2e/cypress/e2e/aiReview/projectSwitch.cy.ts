@@ -59,7 +59,6 @@ describe('AI review project switch', () => {
     rulesView.getEnabledToggleInput().should('not.be.checked');
     gcy('ai-review-rule-item').should('have.length', 2);
     gcy('ai-review-add-rule-button').should('be.disabled');
-    gcy('ai-review-run-button').should('be.disabled');
     gcy('ai-review-rule-edit').should('not.exist');
     gcy('ai-review-rule-menu').should('not.exist');
 

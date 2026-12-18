@@ -153,18 +153,6 @@ class AiReviewRuleStatsTest : AbstractAiReviewTest() {
       }
     save()
 
-    backlogOf(testData.rule.id).assert.containsExactlyInAnyOrder(
-      "checkout.pay/de",
-      "checkout.pay/fr",
-      "k.plain/de",
-      "k.plain/fr",
-      "k.outdated/fr",
-      "k.humanReviewed/fr",
-      "k.hasRow/fr",
-      "k.staleRow/de",
-      "k.staleRow/fr",
-    )
-    backlogOf(checkoutRule.self.id).assert.containsExactlyInAnyOrder("k.checkout/de", "k.checkout/fr")
     val counts = statsService.getCounts(testData.project.id)
     counts
       .getValue(testData.rule.id)
@@ -176,14 +164,6 @@ class AiReviewRuleStatsTest : AbstractAiReviewTest() {
       .isEqualTo(2)
   }
 
-  private fun backlogOf(ruleId: Long): Set<String> {
-    val ids = mutableListOf<Long>()
-    statsService.forEachBacklogItem(testData.project.id, ruleId) { ids.add(it) }
-    return executeInNewTransaction(platformTransactionManager) {
-      ids.map { translationService.get(it) }.map { "${it.key.name}/${it.language.tag}" }.toSet()
-    }
-  }
-
   @Test
   fun `score-only rows join the backlog when the winning rule is active`() {
     review("k.scoredPass", AiReviewStatus.SCORE_ONLY_PASS)
@@ -192,16 +172,6 @@ class AiReviewRuleStatsTest : AbstractAiReviewTest() {
     review("k.belowThreshold", AiReviewStatus.BELOW_THRESHOLD)
     save()
 
-    backlogOf(testData.rule.id).assert.containsExactlyInAnyOrder(
-      "checkout.pay/de",
-      "checkout.pay/fr",
-      "k.scoredPass/de",
-      "k.scoredPass/fr",
-      "k.scoredFail/de",
-      "k.scoredFail/fr",
-      "k.approved/fr",
-      "k.belowThreshold/fr",
-    )
     statsService
       .getCounts(testData.project.id)
       .getValue(testData.rule.id)
@@ -215,11 +185,6 @@ class AiReviewRuleStatsTest : AbstractAiReviewTest() {
     review("k.scored", AiReviewStatus.SCORE_ONLY_FAIL)
     save()
 
-    backlogOf(testData.rule.id).assert.containsExactlyInAnyOrder(
-      "checkout.pay/de",
-      "checkout.pay/fr",
-      "k.scored/fr",
-    )
     statsService
       .getCounts(testData.project.id)
       .getValue(testData.rule.id)
@@ -244,8 +209,6 @@ class AiReviewRuleStatsTest : AbstractAiReviewTest() {
     testData.rule.tagIn = mutableListOf()
     save()
 
-    backlogOf(featureRule.self.id).assert.containsExactlyInAnyOrder("k.onFeature/de", "k.onFeature/fr")
-    backlogOf(testData.rule.id).assert.containsExactlyInAnyOrder("checkout.pay/de", "checkout.pay/fr")
     val counts = statsService.getCounts(testData.project.id)
     counts
       .getValue(featureRule.self.id)

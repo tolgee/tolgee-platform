@@ -88,7 +88,7 @@ class AiReviewGatingTest : AbstractAiReviewTest() {
     val translationUrl = "$projectUrl/translations/${testData.deTranslation.id}/ai-review"
     val ruleBody =
       mapOf("name" to "UI", "mode" to "ACTIVE", "threshold" to 85, "tagIn" to listOf("ui"))
-    val runBody = mapOf("ruleId" to testData.rule.id, "languageIds" to emptyList<Long>())
+    val runBody = mapOf("languageIds" to listOf(testData.german.id))
 
     listOf(
       { performAuthGet("$projectUrl/ai-review-rules") },

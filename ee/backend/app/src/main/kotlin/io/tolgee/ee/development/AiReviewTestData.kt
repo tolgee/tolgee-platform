@@ -12,6 +12,7 @@ import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.UserAccount
 import io.tolgee.model.aiReview.AiReviewRule
 import io.tolgee.model.aiReview.TranslationAiReview
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.PromptType
 import io.tolgee.model.enums.Scope
@@ -21,6 +22,7 @@ import io.tolgee.model.enums.aiReview.AiReviewRuleMode
 import io.tolgee.model.enums.aiReview.AiReviewStatus
 import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
+import java.util.Date
 
 open class AiReviewTestData : BaseTestData() {
   lateinit var german: Language
@@ -54,9 +56,9 @@ open class AiReviewTestData : BaseTestData() {
         addKey { name = "checkout.pay" }
           .build {
             addTag("ui")
-            englishTranslationBuilder = addTranslation("en", "Pay now")
-            deTranslationBuilder = addTranslation("de", "Jetzt bezahlen")
-            frTranslationBuilder = addTranslation("fr", "Payer maintenant")
+            englishTranslationBuilder = addTranslation("en", EN_TEXT)
+            deTranslationBuilder = addTranslation("de", DE_TEXT)
+            frTranslationBuilder = addTranslation("fr", FR_TEXT)
           }.self
       translatePrompt =
         addPrompt {
@@ -210,6 +212,40 @@ open class AiReviewTestData : BaseTestData() {
     return KeyTranslations(keyBuilder, de, fr)
   }
 
+  fun addBranch(
+    name: String,
+    deleted: Boolean = false,
+  ): Branch =
+    projectBuilder
+      .addBranch {
+        this.name = name
+        project = this@AiReviewTestData.project
+        if (deleted) deletedAt = Date()
+      }.self
+
+  fun addKeyOnBranch(
+    branch: Branch,
+    namespace: String? = null,
+    enText: String = EN_TEXT,
+    deText: String = DE_TEXT,
+  ): KeyTranslations {
+    lateinit var de: TranslationBuilder
+    lateinit var fr: TranslationBuilder
+    val keyBuilder =
+      projectBuilder
+        .addKey {
+          name = this@AiReviewTestData.key.name
+          this.branch = branch
+        }.build {
+          setNamespace(namespace)
+          addTag("ui")
+          addTranslation("en", enText)
+          de = addTranslation("de", deText)
+          fr = addTranslation("fr", FR_TEXT)
+        }
+    return KeyTranslations(keyBuilder, de, fr)
+  }
+
   fun addPluralKey(
     name: String,
     deText: String,
@@ -239,5 +275,11 @@ open class AiReviewTestData : BaseTestData() {
         cs = addTranslation("cs", "{count, plural, one {# pes} few {# psi} many {# psa} other {# psů}}")
       }
     return cs
+  }
+
+  companion object {
+    const val EN_TEXT = "Pay now"
+    const val DE_TEXT = "Jetzt bezahlen"
+    const val FR_TEXT = "Payer maintenant"
   }
 }
