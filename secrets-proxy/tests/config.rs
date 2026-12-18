@@ -124,3 +124,26 @@ region = "eu-central-1"
         "sk-very-secret-openai"
     );
 }
+
+#[test]
+fn toml_number_type_error_does_not_echo_value() {
+    let msg = err("caller_secrets = [12345678901234567890123456789012]\n");
+    assert!(!msg.contains("12345678901234567890123456789012"), "{msg}");
+    let msg = err(&format!(
+        "caller_secrets = [\"{SECRET}\"]\n[openai.keys]\nopenai-1 = 987654321\n"
+    ));
+    assert!(!msg.contains("987654321"), "{msg}");
+}
+
+#[test]
+fn rejects_empty_api_key() {
+    err(&format!(
+        "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \"\"\n"
+    ));
+}
+
+#[test]
+fn rejects_whitespace_caller_secret() {
+    let msg = err(&format!(r#"caller_secrets = ["{}"]"#, " ".repeat(40)));
+    assert!(msg.contains("caller_secrets"), "{msg}");
+}

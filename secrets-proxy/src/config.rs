@@ -28,7 +28,19 @@ pub struct Config {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(try_from = "String")]
 pub struct ApiKey(SecretString);
+
+impl TryFrom<String> for ApiKey {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        if value.is_empty() {
+            return Err("empty key");
+        }
+        Ok(ApiKey(value.into()))
+    }
+}
 
 impl ApiKey {
     pub fn expose(&self) -> &str {
@@ -110,10 +122,12 @@ impl Config {
                 .span()
                 .map_or(0, |span| s[..span.start].matches('\n').count() + 1);
             // serde type errors quote the offending value, which can be a key
-            let message = if e.message().contains('"') {
-                "invalid value"
-            } else {
+            let message = if e.message().starts_with("unknown field")
+                || e.message().starts_with("missing field")
+            {
                 e.message()
+            } else {
+                "invalid value"
             };
             anyhow::anyhow!("invalid config TOML at line {line}: {message}")
         })?;
@@ -128,7 +142,7 @@ impl Config {
         if self
             .caller_secrets
             .iter()
-            .any(|s| s.expose_secret().len() < 32)
+            .any(|s| s.expose_secret().len() < 32 || s.expose_secret().trim().is_empty())
         {
             bail!("every caller_secrets entry must be at least 32 bytes");
         }

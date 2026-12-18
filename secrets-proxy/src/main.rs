@@ -15,11 +15,19 @@ async fn main() -> anyhow::Result<()> {
     let metrics_listener = TcpListener::bind(config.metrics_listen).await?;
     tracing::info!(listen = %config.listen, metrics_listen = %config.metrics_listen, "secrets-proxy started");
 
-    tokio::spawn(async move { axum::serve(metrics_listener, metrics_router(metrics)).await });
+    tokio::spawn(async move {
+        if let Err(e) = axum::serve(metrics_listener, metrics_router(metrics)).await {
+            tracing::error!(error = %e, "metrics server exited");
+        }
+    });
     let mut sigterm = signal(SignalKind::terminate())?;
+    let mut sigint = signal(SignalKind::interrupt())?;
     axum::serve(listener, router(AppState::new(config)))
         .with_graceful_shutdown(async move {
-            sigterm.recv().await;
+            tokio::select! {
+                _ = sigterm.recv() => {}
+                _ = sigint.recv() => {}
+            }
         })
         .await?;
     Ok(())
