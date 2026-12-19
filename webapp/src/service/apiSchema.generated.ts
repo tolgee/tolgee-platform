@@ -639,6 +639,25 @@ export interface paths {
     /** Returns all running and pending batch operations. Completed batch operations are returned only if they are not older than 1 hour. If user doesn't have permission to view all batch operations, only their operations are returned. */
     get: operations["currentJobs"];
   };
+  "/v2/projects/{projectId}/documents": {
+    get: operations["listDocuments"];
+    /** Creates a document with a key per paragraph. A file with the name of an existing document replaces it as a new version: unchanged paragraphs keep their translations. */
+    post: operations["uploadDocument"];
+  };
+  "/v2/projects/{projectId}/documents/{documentId}": {
+    get: operations["getDocument"];
+    delete: operations["deleteDocument"];
+  };
+  "/v2/projects/{projectId}/documents/{documentId}/export": {
+    /** Untranslated paragraphs keep the source text. PDF needs a configured document renderer. */
+    get: operations["exportDocument"];
+  };
+  "/v2/projects/{projectId}/documents/{documentId}/preview": {
+    get: operations["getDocumentPreview"];
+  };
+  "/v2/projects/{projectId}/documents/{documentId}/preview/pages/{pageIndex}.png": {
+    get: operations["getDocumentPreviewPage"];
+  };
   "/v2/projects/{projectId}/export": {
     /**
      * Exports project data in various formats (JSON, properties, YAML, etc.).
@@ -3271,6 +3290,11 @@ export interface components {
       organizationId: number;
       /** @description Slug of your project used in url e.g. "/v2/projects/what-a-project". If not provided, it will be generated */
       slug?: string;
+      /**
+       * @description DOCUMENTS projects hold translatable documents and need the DOCUMENT_TRANSLATION feature.
+       * @enum {string}
+       */
+      type: "STRINGS" | "DOCUMENTS";
     };
     CreateProviderRequest: {
       authorizationUri: string;
@@ -3363,6 +3387,37 @@ export interface components {
       displayName?: string;
       name: string;
     };
+    DocumentModel: {
+      /** Format: int64 */
+      createdAt?: number;
+      /** @enum {string} */
+      format: "DOCX" | "PDF";
+      /** Format: int64 */
+      id: number;
+      name: string;
+      /** Format: int32 */
+      segmentCount: number;
+      /** @description Number of segments per language tag and translation state */
+      stateCounts: { [key: string]: { [key: string]: number } };
+      /** Format: int64 */
+      updatedAt?: number;
+      /**
+       * Format: int32
+       * @description Increments with every upload of a file with the same name
+       */
+      version: number;
+      /**
+       * Format: int32
+       * @description Words in the base language
+       */
+      wordCount: number;
+    };
+    /** @description Rendered pages of a translated document. Coordinates are PDF points from the page's top left. */
+    DocumentPreviewModel: {
+      pages: components["schemas"]["PreviewPageModel"][];
+      /** @description Where each segment's text was found in the rendered pages; segments not found are missing */
+      segments: components["schemas"]["SegmentBoxModel"][];
+    };
     DomainRequest: {
       domain: string;
       state: string;
@@ -3449,6 +3504,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "DOCUMENT_TRANSLATION"
       )[];
       isPayAsYouGo: boolean;
       /** Format: int64 */
@@ -3837,7 +3893,17 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
+        | "project_is_not_documents_project"
+        | "unsupported_document_format"
+        | "document_too_large"
+        | "invalid_document"
+        | "document_has_no_text"
+        | "document_has_too_many_segments"
+        | "pdf_documents_not_supported_yet"
+        | "document_rendering_not_configured"
+        | "document_rendering_failed"
+        | "document_not_found";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -5480,6 +5546,12 @@ export interface components {
       };
       page?: components["schemas"]["PageMetadata"];
     };
+    PagedModelDocumentModel: {
+      _embedded?: {
+        documents?: components["schemas"]["DocumentModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
     PagedModelImportFileIssueModel: {
       _embedded?: {
         importFileIssues?: components["schemas"]["ImportFileIssueModel"][];
@@ -6129,6 +6201,16 @@ export interface components {
       plan: components["schemas"]["SelfHostedEePlanModel"];
       usage: components["schemas"]["UsageModel"];
     };
+    PreviewPageModel: {
+      /** Format: float */
+      height: number;
+      /** @description API path of the page PNG, it needs the same authentication as other API calls */
+      imageUrl: string;
+      /** Format: int32 */
+      index: number;
+      /** Format: float */
+      width: number;
+    };
     PrivateOrganizationModel: {
       activeCloudSubscription?: components["schemas"]["PublicCloudSubscriptionModel"];
       avatar?: components["schemas"]["Avatar"];
@@ -6168,6 +6250,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "DOCUMENT_TRANSLATION"
       )[];
       /** Format: int64 */
       id: number;
@@ -6511,6 +6594,8 @@ export interface components {
        * @enum {string}
        */
       translationProtection: "NONE" | "PROTECT_REVIEWED";
+      /** @enum {string} */
+      type: "STRINGS" | "DOCUMENTS";
       /** @description Whether AI review runs in this project */
       useAiReview: boolean;
       useBranching: boolean;
@@ -6730,6 +6815,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "DOCUMENT_TRANSLATION"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -7321,6 +7407,21 @@ export interface components {
       /** Format: int32 */
       width?: number;
     };
+    /** @description Where each segment's text was found in the rendered pages; segments not found are missing */
+    SegmentBoxModel: {
+      /** Format: float */
+      h: number;
+      /** Format: int64 */
+      keyId: number;
+      /** Format: int32 */
+      page: number;
+      /** Format: float */
+      w: number;
+      /** Format: float */
+      x: number;
+      /** Format: float */
+      y: number;
+    };
     SelectAllResponse: {
       ids: number[];
     };
@@ -7352,6 +7453,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "DOCUMENT_TRANSLATION"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
@@ -8160,7 +8262,17 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
+        | "project_is_not_documents_project"
+        | "unsupported_document_format"
+        | "document_too_large"
+        | "invalid_document"
+        | "document_has_no_text"
+        | "document_has_too_many_segments"
+        | "pdf_documents_not_supported_yet"
+        | "document_rendering_not_configured"
+        | "document_rendering_failed"
+        | "document_not_found";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -19898,6 +20010,365 @@ export interface operations {
       };
     };
   };
+  listDocuments: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelDocumentModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Creates a document with a key per paragraph. A file with the name of an existing document replaces it as a new version: unchanged paragraphs keep their translations. */
+  uploadDocument: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["DocumentModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+        };
+      };
+    };
+  };
+  getDocument: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["DocumentModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  deleteDocument: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Untranslated paragraphs keep the source text. PDF needs a configured document renderer. */
+  exportDocument: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+      query: {
+        languageTag: string;
+        format?: "DOCX" | "PDF";
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": string;
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getDocumentPreview: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+      query: {
+        languageTag: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["DocumentPreviewModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getDocumentPreviewPage: {
+    parameters: {
+      path: {
+        documentId: number;
+        pageIndex: number;
+        projectId: number;
+      };
+      query: {
+        languageTag: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "image/png": string;
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   /**
    * Exports project data in various formats (JSON, properties, YAML, etc.).
    *
@@ -21781,6 +22252,8 @@ export interface operations {
         filterKeyName?: string[];
         /** Selects key with provided ID. Use this param multiple times to fetch more keys. */
         filterKeyId?: number[];
+        /** Selects keys of the document with provided ID, ordered by their position in the document. Sorting parameters are ignored when set. */
+        filterDocumentId?: number;
         /** Selects only keys for which the translation is missing in any returned language. It only filters for translations included in returned languages. */
         filterUntranslatedAny?: boolean;
         /** Selects only keys, where translation is provided in any language */
@@ -22088,6 +22561,8 @@ export interface operations {
         filterKeyName?: string[];
         /** Selects key with provided ID. Use this param multiple times to fetch more keys. */
         filterKeyId?: number[];
+        /** Selects keys of the document with provided ID, ordered by their position in the document. Sorting parameters are ignored when set. */
+        filterDocumentId?: number;
         /** Selects only keys for which the translation is missing in any returned language. It only filters for translations included in returned languages. */
         filterUntranslatedAny?: boolean;
         /** Selects only keys, where translation is provided in any language */
@@ -22439,6 +22914,8 @@ export interface operations {
         filterKeyName?: string[];
         /** Selects key with provided ID. Use this param multiple times to fetch more keys. */
         filterKeyId?: number[];
+        /** Selects keys of the document with provided ID, ordered by their position in the document. Sorting parameters are ignored when set. */
+        filterDocumentId?: number;
         /** Selects only keys for which the translation is missing in any returned language. It only filters for translations included in returned languages. */
         filterUntranslatedAny?: boolean;
         /** Selects only keys, where translation is provided in any language */
@@ -28661,6 +29138,8 @@ export interface operations {
         filterKeyName?: string[];
         /** Selects key with provided ID. Use this param multiple times to fetch more keys. */
         filterKeyId?: number[];
+        /** Selects keys of the document with provided ID, ordered by their position in the document. Sorting parameters are ignored when set. */
+        filterDocumentId?: number;
         /** Selects only keys for which the translation is missing in any returned language. It only filters for translations included in returned languages. */
         filterUntranslatedAny?: boolean;
         /** Selects only keys, where translation is provided in any language */
@@ -29180,6 +29659,8 @@ export interface operations {
         filterKeyName?: string[];
         /** Selects key with provided ID. Use this param multiple times to fetch more keys. */
         filterKeyId?: number[];
+        /** Selects keys of the document with provided ID, ordered by their position in the document. Sorting parameters are ignored when set. */
+        filterDocumentId?: number;
         /** Selects only keys for which the translation is missing in any returned language. It only filters for translations included in returned languages. */
         filterUntranslatedAny?: boolean;
         /** Selects only keys, where translation is provided in any language */
