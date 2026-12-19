@@ -23,7 +23,12 @@ class DocumentPreviewService(
   )
 
   // shortcut: in-memory per instance, move to the shared cache when running more replicas matters
-  private val pdfCache = Caffeine.newBuilder().maximumSize(50).build<String, ByteArray>()
+  private val pdfCache =
+    Caffeine
+      .newBuilder()
+      .maximumWeight(200L * 1024 * 1024)
+      .weigher<String, ByteArray> { _, pdf -> pdf.size }
+      .build<String, ByteArray>()
 
   fun exportPdf(
     projectId: Long,

@@ -131,8 +131,10 @@ class DocumentService(
       conversion.cancel(true)
       throw BadRequestException(Message.DOCUMENT_CONVERSION_TIMEOUT)
     } catch (e: ExecutionException) {
-      val cause = e.cause as? PdfConversionException ?: throw e
-      throw BadRequestException(pdfConversionMessage(cause.reason))
+      val cause = e.cause
+      if (cause is PdfConversionException) throw BadRequestException(pdfConversionMessage(cause.reason))
+      logger.info("Cannot convert uploaded PDF", cause)
+      throw BadRequestException(Message.INVALID_DOCUMENT)
     }
   }
 
@@ -154,6 +156,7 @@ class DocumentService(
     if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
     val segments = segment(upload.docx)
     val baseLanguage = project.baseLanguage ?: throw IllegalStateException("Project has no base language")
+    securityService.checkLanguageTranslatePermissionsByTag(setOf(baseLanguage.tag), projectId, null)
 
     val storedFileName = storeFile(projectId, upload.docx, "docx")
     val sourceFileName = upload.pdf?.let { storeFile(projectId, it, "pdf") }
@@ -163,6 +166,7 @@ class DocumentService(
         ?: documentRepository.findByProjectIdAndName(projectId, upload.name)
     if (existing != null) {
       securityService.checkProjectPermission(projectId, Scope.KEYS_DELETE)
+      securityService.checkLanguageTranslatePermissionsByTag(project.languages.map { it.tag }.toSet(), projectId, null)
       return reupload(existing, segments, storedFileName, sourceFileName, project, baseLanguage)
     }
 
@@ -403,11 +407,15 @@ class DocumentService(
     key: Key,
   ) = DocumentSegment(document, key, position, blockType, inlineCodes)
 
+  @Transactional(readOnly = true)
   fun getWorkingDocx(
     projectId: Long,
     documentId: Long,
   ): Pair<Document, ByteArray> {
     val document = get(projectId, documentId)
+    projectService.get(projectId).baseLanguage?.let {
+      securityService.checkLanguageViewPermissionByTag(projectId, listOf(it.tag))
+    }
     return document to fileStorage.readFile(document.storedFileName)
   }
 

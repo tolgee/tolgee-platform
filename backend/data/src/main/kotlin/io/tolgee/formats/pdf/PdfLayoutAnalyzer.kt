@@ -44,7 +44,11 @@ internal object PdfLayoutAnalyzer {
     validateTextLayer(pages)
     val bodySize = bodyFontSize(pages)
     val compounds = compoundsOf(pages)
-    val pageBlocks = pages.map { blocksOf(it, bodySize, compounds, renderer) }
+    val pageBlocks =
+      pages.map {
+        PdfContentReader.checkInterrupted()
+        blocksOf(it, bodySize, compounds, renderer)
+      }
     pageBlocks.forEach { removePageNumbers(it) }
     val (header, footer) = removeRepeatedHeadersAndFooters(pageBlocks)
     val pageItems =

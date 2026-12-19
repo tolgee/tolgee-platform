@@ -151,7 +151,11 @@ class PdfToDocxConverterTest {
         },
       )
 
-    docx.textParagraphs().joinToString(" ") { it.text }.assert.contains("2024")
+    docx
+      .textParagraphs()
+      .joinToString(" ") { it.text }
+      .assert
+      .contains("2024")
   }
 
   @Test

@@ -8,6 +8,7 @@ class DocumentsTestData : BaseTestData() {
   lateinit var document: Document
   lateinit var otherDocument: Document
   val keysCreator = root.addUserAccount { username = "keysCreator" }.self
+  val keysViewer = root.addUserAccount { username = "keysViewer" }.self
 
   init {
     root.apply {
@@ -15,7 +16,11 @@ class DocumentsTestData : BaseTestData() {
         self.type = ProjectType.DOCUMENTS
         addPermission {
           user = keysCreator
-          scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE)
+          scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT)
+        }
+        addPermission {
+          user = keysViewer
+          scopes = arrayOf(Scope.KEYS_VIEW)
         }
         addCzech()
         val keys =

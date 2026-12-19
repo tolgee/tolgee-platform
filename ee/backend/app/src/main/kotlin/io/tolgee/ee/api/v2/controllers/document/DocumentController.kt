@@ -164,7 +164,7 @@ class DocumentController(
     description = "For a PDF document, the DOCX converted from it, which is what gets translated and exported.",
   )
   @ReadOnlyOperation
-  @RequiresProjectPermissions([Scope.KEYS_VIEW])
+  @RequiresProjectPermissions([Scope.TRANSLATIONS_VIEW])
   @AllowApiAccess
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
   fun getConvertedDocx(

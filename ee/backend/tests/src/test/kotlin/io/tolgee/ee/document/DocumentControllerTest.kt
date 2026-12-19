@@ -136,6 +136,15 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `source DOCX needs the permission to view translations`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+    userAccount = testData.keysViewer
+    performProjectAuthGet("documents/$documentId/converted-docx").andIsForbidden
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `re-upload with changed paragraph copies translations as outdated`() {
     save()
     val documentId = upload("dpa.docx", "First.", "Second.", "Third.")
