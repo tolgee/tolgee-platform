@@ -123,15 +123,18 @@ describe('Notification settings', () => {
     page.getToggleInput('MENTIONS', 'EMAIL').should('not.be.checked');
     page.getMuteSwitchInput(projectId).click();
     page.getMuteSwitchInput(projectId).should('be.checked');
-    page.chooseSummaryFrequency('WEEKLY');
-    page.getSummaryFrequencyInput().should('have.value', 'WEEKLY');
+    page.chooseSummaryFrequency('HOURLY');
+    page.getSummaryFrequencyInput().should('have.value', 'HOURLY');
     cy.gcy('notifications-settings-reset').click();
     cy.gcy('global-confirmation-confirm').click();
 
-    page.getSummaryFrequencyInput().should('have.value', 'OFF');
+    page.getSummaryFrequencyInput().should('have.value', 'WEEKLY');
 
     page.getToggleInput('MENTIONS', 'EMAIL').should('be.checked');
-    page.getToggleInput('COMMENTS', 'EMAIL').should('be.disabled');
+    page.getToggleInput('NEW_KEYS', 'EMAIL').should('be.checked');
+    page.getToggleInput('TRANSLATIONS_TO_CHECK', 'EMAIL').should('be.checked');
+    page.getToggleInput('SUGGESTIONS', 'EMAIL').should('be.checked');
+    page.getToggleInput('COMMENTS', 'EMAIL').should('not.be.checked');
     page.getMuteSwitchInput(projectId).should('not.be.checked');
     cy.gcy('notifications-settings-reset').should('not.be.visible');
   });

@@ -12,6 +12,7 @@ import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.repository.QuickStartRepository
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.notification.NotificationSettingRepository
 import io.tolgee.security.InitialPasswordManager
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.UserAccountService
@@ -66,6 +67,9 @@ class CreateEnabledTest : AbstractTransactionalTest() {
 
   @Autowired
   lateinit var quickStartRepository: QuickStartRepository
+
+  @Autowired
+  lateinit var notificationSettingRepository: NotificationSettingRepository
 
   @BeforeAll
   fun callTheRunner() {
@@ -130,6 +134,7 @@ class CreateEnabledTest : AbstractTransactionalTest() {
     resetInitialPassword()
     quickStartRepository.deleteAll()
     val initial = userAccountService.findActive("johny")!!
+    notificationSettingRepository.deleteAll(notificationSettingRepository.findByUserId(initial.id))
     userAccountRepository.delete(initial)
   }
 
