@@ -13,11 +13,12 @@ import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { LoadingSkeleton } from 'tg.component/LoadingSkeleton';
 import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useTimeDistance } from 'tg.hooks/useTimeDistance';
+import { useReportEvent } from 'tg.hooks/useReportEvent';
 
 const StyledItem = styled(ListItemButton)`
   display: grid;
   column-gap: 10px;
-  grid-template-columns: 32px 1fr 120px;
+  grid-template-columns: 32px minmax(0, 1fr) 120px;
   grid-template-rows: auto auto;
   grid-template-areas:
     'notification-avatar notification-detail notification-time'
@@ -54,31 +55,50 @@ const StyledRightDetailText = styled(Typography)`
 
 const StyledProject = styled(StyledTime)`
   grid-area: notification-project;
+
+  & .MuiTypography-root {
+    color: ${({ theme }) => theme.palette.text.primary};
+    font-weight: 500;
+  }
 `;
 
 export type NotificationItemProps = {
   notification: components['schemas']['NotificationModel'];
   destinationUrl?: string;
+  icon?: React.ReactNode;
 } & ListItemButtonProps;
 
 export const NotificationItem: React.FC<
   React.PropsWithChildren<NotificationItemProps>
-> = ({ notification, key, destinationUrl, children }) => {
+> = ({ notification, key, destinationUrl, onClick, icon, children }) => {
   const timeDistance = useTimeDistance();
-  const createdAt = notification?.createdAt || '';
+  const createdAt = notification?.updatedAt || notification?.createdAt || '';
   const originatingUser = notification?.originatingUser;
   const project = notification?.project;
   const formatDate = useDateFormatter();
+  const reportEvent = useReportEvent();
+  const handleClick: ListItemButtonProps['onClick'] = (e) => {
+    reportEvent('NOTIFICATION_OPENED', {
+      channel: 'bell',
+      notificationType: notification.type,
+      number: notification.number,
+      reasons: Object.keys(notification.reasonCounts ?? {}),
+      projectId: project?.id,
+    });
+    onClick?.(e);
+  };
   return (
     <StyledItem
       key={key}
       //@ts-ignore
       component={Link}
       to={destinationUrl}
+      onClick={handleClick}
       data-cy="notifications-list-item"
     >
       <StyledAvatar>
-        {originatingUser && (
+        {icon}
+        {!icon && originatingUser && (
           <AvatarImg
             owner={{
               name: originatingUser.name,

@@ -24,6 +24,7 @@ import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.AllTokensInvalidatedTrigger
 import io.tolgee.model.enums.AuthAuditEventType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.model.isSupporterOrAdmin
@@ -41,7 +42,9 @@ import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.translation.CommentMentions
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
@@ -57,6 +60,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -101,6 +105,10 @@ class UserAccountService(
 
   @Autowired
   private lateinit var notificationService: NotificationService
+
+  @Autowired
+  @Lazy
+  private lateinit var notificationSettingsService: NotificationSettingsService
 
   @Autowired
   @Lazy
@@ -209,6 +217,7 @@ class UserAccountService(
   fun createUser(userAccount: UserAccount): UserAccount {
     applicationEventPublisher.publishEvent(OnUserCreated(this, userAccount))
     userAccountRepository.saveAndFlush(userAccount)
+    notificationSettingsService.applyNewAccountSettings(userAccount)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = false, this))
     return userAccount
   }
@@ -851,6 +860,59 @@ class UserAccountService(
 
   fun findActiveView(id: Long): UserAccountView? = userAccountRepository.findActiveView(id)
 
+  fun findMentionable(
+    projectId: Long,
+    withContributors: Boolean,
+    search: String?,
+    searchUsername: Boolean,
+    pageable: Pageable,
+  ): PageImpl<UserAccount> {
+    val ids =
+      userAccountRepository.findMentionableUserIds(
+        projectId = projectId,
+        filterId = listOf(),
+        scopes = MENTION_ACCESS.filterMinimalScopeExtended,
+        projectRoles = MENTION_ACCESS.filterMinimalPermissionType,
+        viewLanguageId = null,
+        editLanguageId = null,
+        stateLanguageId = null,
+        withContributors = withContributors,
+        search = search?.takeIf { it.isNotBlank() },
+        searchUsername = searchUsername,
+        pageable = PageRequest.of(pageable.pageNumber, pageable.pageSize),
+      )
+    val users = userAccountRepository.findAllById(ids.content).associateBy { it.id }
+    return PageImpl(ids.content.mapNotNull { users[it] }, pageable, ids.totalElements)
+  }
+
+  fun findMentionedUsers(text: String): Map<Long, UserAccount> {
+    val ids = CommentMentions.userIds(text)
+    if (ids.isEmpty()) return emptyMap()
+    return getAllByIdsIncludingDeleted(ids).filter { it.deletedAt == null }.associateBy { it.id }
+  }
+
+  fun findMentionableIds(
+    projectId: Long,
+    withContributors: Boolean,
+    ids: Set<Long>,
+  ): Set<Long> {
+    if (ids.isEmpty()) return emptySet()
+    return userAccountRepository
+      .findMentionableUserIdsAmong(
+        projectId = projectId,
+        filterId = listOf(),
+        scopes = MENTION_ACCESS.filterMinimalScopeExtended,
+        projectRoles = MENTION_ACCESS.filterMinimalPermissionType,
+        viewLanguageId = null,
+        editLanguageId = null,
+        stateLanguageId = null,
+        withContributors = withContributors,
+        search = null,
+        searchUsername = false,
+        ids = ids,
+      ).toSet()
+  }
+
   fun findWithMinimalPermissions(
     filters: UserAccountPermissionsFilters,
     projectId: Long,
@@ -870,5 +932,13 @@ class UserAccountService(
         pageable,
       )
     return PageImpl(userAccountRepository.findAllById(ids.content), pageable, ids.totalElements)
+  }
+
+  companion object {
+    private val MENTION_ACCESS =
+      UserAccountPermissionsFilters().apply {
+        filterMinimalScope =
+          Scope.TRANSLATIONS_VIEW.name
+      }
   }
 }

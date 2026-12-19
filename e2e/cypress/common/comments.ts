@@ -55,3 +55,14 @@ export function resolveComment(text: string) {
     .findDcy('comment-resolve')
     .should('not.exist');
 }
+
+export function translationCellEditor() {
+  return cy.gcy('translations-table-cell-translation').findDcy('global-editor');
+}
+
+export function pickMentionOption(userId: number) {
+  gcyAdvanced({
+    value: 'comment-mention-option',
+    'user-id': String(userId),
+  }).click();
+}

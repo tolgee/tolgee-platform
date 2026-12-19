@@ -30,4 +30,9 @@ class NotificationsTestData : BaseTestData("test_user@example.com") {
 
     return notification.self
   }
+
+  fun generateNotificationOfAnotherUser(taskNumber: Long): Notification =
+    generateNotificationWithTask(taskNumber).apply {
+      user = root.addUserAccountWithoutOrganization { username = "Different User" }.self
+    }
 }
