@@ -129,6 +129,8 @@ export const SourceChangeSettings = () => {
             <Box display="grid" gap={0.5} justifyItems="start" width={230}>
               <Select
                 size="small"
+                fullWidth
+                sx={{ minWidth: 0 }}
                 value={settings[row.field]}
                 disabled={!canEdit || row.locked || updateMutation.isLoading}
                 onChange={(e) =>
