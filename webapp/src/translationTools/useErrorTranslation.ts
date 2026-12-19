@@ -599,6 +599,30 @@ export function useErrorTranslation() {
         return t('passkeys_not_available');
       case 'admin_access_not_allowed_from_ip':
         return t('admin_access_not_allowed_from_ip');
+      case 'project_is_not_documents_project':
+        return t('project_is_not_documents_project');
+      case 'unsupported_document_format':
+        return t('unsupported_document_format');
+      case 'document_too_large':
+        return t('document_too_large');
+      case 'invalid_document':
+        return t('invalid_document');
+      case 'document_has_no_text':
+        return t('document_has_no_text');
+      case 'document_has_too_many_segments':
+        return t('document_has_too_many_segments');
+      case 'document_encrypted':
+        return t('document_encrypted');
+      case 'pdf_has_no_text_layer':
+        return t('pdf_has_no_text_layer');
+      case 'document_conversion_timeout':
+        return t('document_conversion_timeout');
+      case 'document_rendering_not_configured':
+        return t('document_rendering_not_configured');
+      case 'document_rendering_failed':
+        return t('document_rendering_failed');
+      case 'document_not_found':
+        return t('document_not_found');
       default:
         return code;
     }
