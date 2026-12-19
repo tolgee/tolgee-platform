@@ -623,6 +623,8 @@ export function useErrorTranslation() {
         return t('document_rendering_failed');
       case 'document_not_found':
         return t('document_not_found');
+      case 'document_ai_translation_invalid_output':
+        return t('document_ai_translation_invalid_output');
       default:
         return code;
     }

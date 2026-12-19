@@ -26,10 +26,13 @@ import { useTranslationsShortcuts } from 'tg.views/projects/translations/context
 import { useAiReviewFeatureEnabled, useQaChecksEnabled } from 'tg.ee';
 import { HideObserver } from 'tg.component/layout/TopBar/HideObserver';
 import { components } from 'tg.service/apiSchema.generated';
+import { useConfig } from 'tg.globalContext/helpers';
+import { Stars } from 'tg.component/CustomIcons';
 
 import { DocumentExportMenu } from './DocumentExportMenu';
 import { DocumentPreview } from './DocumentPreview';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
+import { DocumentAiTranslateDialog } from './DocumentAiTranslateDialog';
 
 type DocumentModel = components['schemas']['DocumentModel'];
 
@@ -117,7 +120,13 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
   const { t } = useTranslate();
   const [previewOpen, setPreviewOpen] = useState(true);
   const [previewWide, setPreviewWide] = useState(false);
+  const [aiTranslateOpen, setAiTranslateOpen] = useState(false);
   const { onKey } = useTranslationsShortcuts();
+  const { refetchTranslations } = useTranslationsActions();
+  const { satisfiesPermission } = useProjectPermissions();
+  const config = useConfig();
+  const canAiTranslate =
+    config.llm.enabled && satisfiesPermission('translations.batch-machine');
 
   const translations = useTranslationsSelector((c) => c.translations);
   const isLoading = useTranslationsSelector((c) => c.isLoading || c.isFetching);
@@ -193,6 +202,16 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
                 <T keyName="document_preview_show" />
               </Button>
             )}
+            {canAiTranslate && (
+              <Button
+                size="small"
+                startIcon={<Stars width={18} height={18} />}
+                onClick={() => setAiTranslateOpen(true)}
+                data-cy="document-ai-translate-button"
+              >
+                <T keyName="document_ai_translate_button" />
+              </Button>
+            )}
             <DocumentExportMenu
               projectId={project.id}
               document={document}
@@ -227,6 +246,14 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
         )}
       </StyledColumns>
       <TranslationsToolbar />
+      {aiTranslateOpen && (
+        <DocumentAiTranslateDialog
+          projectId={project.id}
+          documentId={document.id}
+          onClose={() => setAiTranslateOpen(false)}
+          onFinished={() => refetchTranslations()}
+        />
+      )}
     </BaseProjectView>
   );
 };

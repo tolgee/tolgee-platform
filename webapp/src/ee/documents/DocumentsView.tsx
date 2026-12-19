@@ -16,7 +16,12 @@ import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectLanguages } from 'tg.hooks/useProjectLanguages';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
-import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+import {
+  invalidateUrlPrefix,
+  useApiMutation,
+  useApiQuery,
+} from 'tg.service/http/useQueryApi';
+import { useQueryClient } from 'react-query';
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
 import { EmptyListMessage } from 'tg.component/common/EmptyListMessage';
 import { TranslationStatesBar } from 'tg.views/projects/TranslationStatesBar';
@@ -25,9 +30,12 @@ import { useDateFormatter } from 'tg.hooks/useLocale';
 import { useEnabledFeatures } from 'tg.globalContext/helpers';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { components } from 'tg.service/apiSchema.generated';
+import { useConfig } from 'tg.globalContext/helpers';
+import { Stars } from 'tg.component/CustomIcons';
 
 import { DocumentUploadDialog } from './DocumentUploadDialog';
 import { DocumentExportMenu } from './DocumentExportMenu';
+import { DocumentAiTranslateDialog } from './DocumentAiTranslateDialog';
 
 type DocumentModel = components['schemas']['DocumentModel'];
 type LanguageModel = components['schemas']['LanguageModel'];
@@ -92,6 +100,9 @@ const DocumentRow = ({
 }) => {
   const { satisfiesPermission } = useProjectPermissions();
   const formatDate = useDateFormatter();
+  const config = useConfig();
+  const [aiTranslateOpen, setAiTranslateOpen] = useState(false);
+  const queryClient = useQueryClient();
   const deleteMutation = useApiMutation({
     url: '/v2/projects/{projectId}/documents/{documentId}',
     method: 'delete',
@@ -156,6 +167,18 @@ const DocumentRow = ({
         {document.updatedAt ? formatDate(new Date(document.updatedAt)) : null}
       </Typography>
       <Box display="flex" alignItems="center">
+        {config.llm.enabled &&
+          satisfiesPermission('translations.batch-machine') && (
+            <Tooltip title={<T keyName="document_ai_translate_button" />}>
+              <IconButton
+                size="small"
+                onClick={() => setAiTranslateOpen(true)}
+                data-cy="document-row-ai-translate"
+              >
+                <Stars width={18} height={18} />
+              </IconButton>
+            </Tooltip>
+          )}
         <DocumentExportMenu projectId={projectId} document={document} />
         {satisfiesPermission('keys.delete') && (
           <Tooltip title={<T keyName="document_delete_tooltip" />}>
@@ -170,6 +193,19 @@ const DocumentRow = ({
           </Tooltip>
         )}
       </Box>
+      {aiTranslateOpen && (
+        <DocumentAiTranslateDialog
+          projectId={projectId}
+          documentId={document.id}
+          onClose={() => setAiTranslateOpen(false)}
+          onFinished={() =>
+            invalidateUrlPrefix(
+              queryClient,
+              '/v2/projects/{projectId}/documents'
+            )
+          }
+        />
+      )}
     </StyledRow>
   );
 };

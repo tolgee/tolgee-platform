@@ -5,6 +5,7 @@ import { useRouteMatch } from 'react-router-dom';
 
 import { getPermissionTools } from 'tg.fixtures/getPermissionTools';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useProject } from 'tg.hooks/useProject';
 import {
   AiContextData,
   AiPromptsList,
@@ -16,6 +17,7 @@ export const useAiViewItems = () => {
   const { t } = useTranslate();
   const aiReviewFeatureEnabled = useAiReviewFeatureEnabled();
   const { satisfiesPermission } = useProjectPermissions();
+  const isDocuments = useProject().type === 'DOCUMENTS';
 
   const items: AiViewItem[] = [
     {
@@ -34,7 +36,7 @@ export const useAiViewItems = () => {
       tab: {
         label: t('ai_menu_prompts'),
         dataCy: 'ai-menu-prompts',
-        condition: () => true,
+        condition: () => !isDocuments,
       },
       link: LINKS.PROJECT_AI_PROMPTS,
       requireExactMatch: true,

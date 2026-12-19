@@ -73,6 +73,7 @@ export const BatchOperationDialog = ({
     'AI_PLAYGROUND_REVIEW',
     'MACHINE_TRANSLATE',
     'AUTO_TRANSLATE',
+    'DOCUMENT_AI_TRANSLATE',
   ].includes(data.type);
   const isFinalizing =
     data.status === 'RUNNING' && data.progress === data.totalItems;

@@ -12,6 +12,8 @@ export function useBatchOperationTypeTranslate() {
         return t('batch_operation_type_moving_keys_to_trash');
       case 'MACHINE_TRANSLATE':
         return t('batch_operation_type_machine_translation');
+      case 'DOCUMENT_AI_TRANSLATE':
+        return t('batch_operation_type_document_ai_translate');
       case 'AI_PLAYGROUND_TRANSLATE':
         return t('batch_operation_type_ai_playground_translate');
       case 'AI_PLAYGROUND_REVIEW':

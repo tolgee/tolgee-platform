@@ -11,6 +11,7 @@ export function useBatchOperationActionPhrase() {
       case 'AI_PLAYGROUND_TRANSLATE':
       case 'MACHINE_TRANSLATE':
       case 'AUTO_TRANSLATE':
+      case 'DOCUMENT_AI_TRANSLATE':
         return t('batch_operation_action_translating');
       case 'PRE_TRANSLATE_BT_TM':
         return t('batch_operation_action_finding_translations');
