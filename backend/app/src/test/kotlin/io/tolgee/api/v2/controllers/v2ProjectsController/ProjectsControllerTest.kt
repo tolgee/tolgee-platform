@@ -84,6 +84,7 @@ class ProjectsControllerTest : ProjectAuthControllerTest("/v2/projects/") {
         node("_embedded.projects") {
           isArray.hasSize(2)
           node("[0].organizationOwner.name").isEqualTo("test_username")
+          node("[0].type").isEqualTo("STRINGS")
           node("[0].directPermission.scopes").isPermissionScopes(ProjectPermissionType.MANAGE)
           node("[0].computedPermission.scopes").isPermissionScopes(ProjectPermissionType.MANAGE)
           node("[0].stats.translationStatePercentages").isEqualTo(

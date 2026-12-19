@@ -7,6 +7,7 @@ import io.tolgee.hateoas.language.LanguageModel
 import io.tolgee.hateoas.organization.SimpleOrganizationModel
 import io.tolgee.hateoas.permission.ComputedPermissionModel
 import io.tolgee.hateoas.permission.PermissionModel
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.OrganizationRoleType
 import org.springframework.hateoas.RepresentationModel
 import org.springframework.hateoas.server.core.Relation
@@ -35,4 +36,5 @@ open class ProjectWithStatsModel(
   val public: Boolean,
   @Schema(description = "Whether to disable ICU placeholder visualization in the editor and it's support.")
   var icuPlaceholders: Boolean,
+  val type: ProjectType,
 ) : RepresentationModel<ProjectWithStatsModel>()

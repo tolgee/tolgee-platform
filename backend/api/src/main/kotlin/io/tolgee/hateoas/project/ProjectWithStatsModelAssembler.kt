@@ -61,6 +61,7 @@ class ProjectWithStatsModelAssembler(
       languages = view.languages.map { languageModelAssembler.toModel(it) },
       public = view.public,
       icuPlaceholders = view.icuPlaceholders,
+      type = view.type,
     )
   }
 }
