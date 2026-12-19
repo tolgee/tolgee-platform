@@ -4856,6 +4856,11 @@ export interface components {
        */
       createdAt: number;
       /**
+       * Format: int32
+       * @description Zero-based position of the paragraph in the document, present when filtered by a document
+       */
+      documentPosition?: number;
+      /**
        * @description The namespace of the key
        * @example homepage
        */

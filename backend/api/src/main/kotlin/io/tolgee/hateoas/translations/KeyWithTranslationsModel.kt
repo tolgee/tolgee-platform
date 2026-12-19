@@ -53,4 +53,6 @@ open class KeyWithTranslationsModel(
   val translations: Map<String, TranslationViewModel>,
   @Schema(description = "Tasks related to this key")
   val tasks: List<KeyTaskViewModel>?,
+  @Schema(description = "Zero-based position of the paragraph in the document, present when filtered by a document")
+  val documentPosition: Int? = null,
 ) : RepresentationModel<KeyWithTranslationsModel>()

@@ -11,7 +11,6 @@ import { wrapIf } from 'tg.fixtures/wrapIf';
 import { Tags } from './Tags/Tags';
 import { KeyCellContent, StyledKey } from './KeyCellContent';
 import { DocumentBlockLabel } from './DocumentBlockLabel';
-import { countFilters } from './TranslationFilters/summary';
 import {
   CELL_CLICKABLE,
   CELL_PLAIN,
@@ -161,12 +160,6 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
   const documentMode = useTranslationsSelector(
     (c) => c.documentId !== undefined
   );
-  // shortcut: the position is the row index, so it is hidden while a search or filter is applied, send the segment position from the API when that matters
-  const documentPosition = useTranslationsSelector((c) =>
-    c.documentId !== undefined && !c.urlSearch && !countFilters(c.filters)
-      ? (c.translations?.findIndex((k) => k.keyId === data.keyId) ?? -1) + 1
-      : 0
-  );
 
   const handleToggleSelect = (e: React.PointerEvent) => {
     const shiftPressed = e.nativeEvent.shiftKey;
@@ -230,7 +223,11 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
             <StyledKey data-cy="translations-key-name">
               <DocumentBlockLabel
                 type={data.keyDescription}
-                position={documentPosition || undefined}
+                position={
+                  data.documentPosition === undefined
+                    ? undefined
+                    : data.documentPosition + 1
+                }
               />
             </StyledKey>
           ) : (
