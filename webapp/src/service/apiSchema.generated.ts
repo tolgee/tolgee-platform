@@ -648,6 +648,10 @@ export interface paths {
     get: operations["getDocument"];
     delete: operations["deleteDocument"];
   };
+  "/v2/projects/{projectId}/documents/{documentId}/converted-docx": {
+    /** For a PDF document, the DOCX converted from it, which is what gets translated and exported. */
+    get: operations["getConvertedDocx"];
+  };
   "/v2/projects/{projectId}/documents/{documentId}/export": {
     /** Untranslated paragraphs keep the source text. PDF needs a configured document renderer. */
     get: operations["exportDocument"];
@@ -3900,7 +3904,9 @@ export interface components {
         | "invalid_document"
         | "document_has_no_text"
         | "document_has_too_many_segments"
-        | "pdf_documents_not_supported_yet"
+        | "document_encrypted"
+        | "pdf_has_no_text_layer"
+        | "document_conversion_timeout"
         | "document_rendering_not_configured"
         | "document_rendering_failed"
         | "document_not_found";
@@ -8269,7 +8275,9 @@ export interface components {
         | "invalid_document"
         | "document_has_no_text"
         | "document_has_too_many_segments"
-        | "pdf_documents_not_supported_yet"
+        | "document_encrypted"
+        | "pdf_has_no_text_layer"
+        | "document_conversion_timeout"
         | "document_rendering_not_configured"
         | "document_rendering_failed"
         | "document_not_found";
@@ -20179,6 +20187,55 @@ export interface operations {
     responses: {
       /** OK */
       200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** For a PDF document, the DOCX converted from it, which is what gets translated and exported. */
+  getConvertedDocx: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": string;
+        };
+      };
       /** Bad Request */
       400: {
         content: {
