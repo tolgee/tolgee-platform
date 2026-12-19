@@ -1,7 +1,7 @@
+import { Box } from '@mui/material';
 import { T } from '@tolgee/react';
 
-/** Keys of a document carry the type of their paragraph in the key description. */
-export const DocumentBlockLabel = ({ type }: { type?: string }) => {
+const BlockType = ({ type }: { type?: string }) => {
   const heading = type?.match(/^heading(\d)$/);
   if (heading) {
     return (
@@ -23,3 +23,26 @@ export const DocumentBlockLabel = ({ type }: { type?: string }) => {
       return <T keyName="document_block_paragraph" />;
   }
 };
+
+/** Keys of a document carry the type of their paragraph in the key description. */
+export const DocumentBlockLabel = ({
+  type,
+  position,
+}: {
+  type?: string;
+  position?: number;
+}) => (
+  <Box display="flex" gap={1} alignItems="baseline">
+    <BlockType type={type} />
+    {position !== undefined && (
+      <Box
+        component="span"
+        color="text.secondary"
+        fontSize={13}
+        data-cy="document-block-position"
+      >
+        #{position}
+      </Box>
+    )}
+  </Box>
+);

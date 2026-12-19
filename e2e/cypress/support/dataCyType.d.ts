@@ -421,6 +421,7 @@ declare namespace DataCy {
         "developer-menu-storage": true;
         "developer-menu-webhooks": true;
         "disabled-feature-banner": true;
+        "document-block-position": true;
         "document-delete-button": true;
         "document-download-button": true;
         "document-download-item": true;
@@ -428,7 +429,7 @@ declare namespace DataCy {
         "document-pdf-download-docx": true;
         "document-pdf-replace": true;
         "document-preview": true;
-        "document-preview-active-box": true;
+        "document-preview-box": true;
         "document-preview-error": true;
         "document-preview-hide": true;
         "document-preview-page": true;

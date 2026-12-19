@@ -19,7 +19,10 @@ import { apiV2HttpService } from 'tg.service/http/ApiV2HttpService';
 import { ApiError } from 'tg.service/http/ApiError';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
-import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
+import {
+  useTranslationsActions,
+  useTranslationsSelector,
+} from 'tg.views/projects/translations/context/TranslationsContext';
 import { useHeaderNsContext } from 'tg.views/projects/translations/context/HeaderNsContext';
 import { components } from 'tg.service/apiSchema.generated';
 
@@ -66,30 +69,62 @@ const StyledPage = styled('div')`
   }
 `;
 
-const StyledBox = styled('div')`
+const StyledBox = styled('button')`
   position: absolute;
-  outline: 2px solid ${({ theme }) => theme.palette.primary.main};
-  outline-offset: 2px;
+  padding: 0;
+  border: 0;
   border-radius: 2px;
-  background: ${({ theme }) => theme.palette.primary.main}22;
-  pointer-events: none;
+  background: transparent;
+  cursor: pointer;
+  outline-offset: 2px;
+
+  &:hover,
+  &:focus-visible {
+    outline: 1px solid ${({ theme }) => theme.palette.primary.light};
+  }
+
+  &.active {
+    outline: 2px solid ${({ theme }) => theme.palette.primary.main};
+    background: ${({ theme }) => theme.palette.primary.main}22;
+  }
 `;
 
 const PreviewPage = ({
   page,
   version,
-  activeBoxes,
+  boxes,
+  activeKeyId,
+  onSelect,
+  scrollRoot,
 }: {
   page: PreviewPageModel;
   version: number;
-  activeBoxes: SegmentBoxModel[];
+  boxes: SegmentBoxModel[];
+  activeKeyId: number | undefined;
+  onSelect: (keyId: number) => void;
+  scrollRoot: HTMLElement | null;
 }) => {
   const { t } = useTranslate();
-  // shortcut: every page image is loaded eagerly, load only visible pages when long documents get slow
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const element = pageRef.current;
+    if (!element || visible) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setVisible(true);
+      },
+      { root: scrollRoot, rootMargin: '300px 0px' }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible, scrollRoot]);
+
   const image = useQuery(
     ['documentPreviewPage', page.imageUrl, version],
     () => apiV2HttpService.getFile(page.imageUrl.replace(/^\/v2\//, '')),
-    { keepPreviousData: true, staleTime: Infinity }
+    { keepPreviousData: true, staleTime: Infinity, enabled: visible }
   );
   const [src, setSrc] = useState<string>();
 
@@ -102,6 +137,7 @@ const PreviewPage = ({
 
   return (
     <StyledPage
+      ref={pageRef}
       style={{ aspectRatio: `${page.width} / ${page.height}` }}
       data-cy="document-preview-page"
     >
@@ -111,19 +147,26 @@ const PreviewPage = ({
           alt={t('document_preview_page_alt', { page: page.index + 1 })}
         />
       )}
-      {activeBoxes.map((box, i) => (
-        <StyledBox
-          key={i}
-          data-preview-active
-          data-cy="document-preview-active-box"
-          style={{
-            left: `${(box.x / page.width) * 100}%`,
-            top: `${(box.y / page.height) * 100}%`,
-            width: `${(box.w / page.width) * 100}%`,
-            height: `${(box.h / page.height) * 100}%`,
-          }}
-        />
-      ))}
+      {boxes.map((box, i) => {
+        const active = box.keyId === activeKeyId;
+        return (
+          <StyledBox
+            key={i}
+            className={active ? 'active' : undefined}
+            data-preview-active={active || undefined}
+            data-cy="document-preview-box"
+            data-cy-active={active}
+            aria-label={t('document_preview_select_paragraph')}
+            onClick={() => onSelect(box.keyId)}
+            style={{
+              left: `${(box.x / page.width) * 100}%`,
+              top: `${(box.y / page.height) * 100}%`,
+              width: `${(box.w / page.width) * 100}%`,
+              height: `${(box.h / page.height) * 100}%`,
+            }}
+          />
+        );
+      })}
     </StyledPage>
   );
 };
@@ -191,9 +234,6 @@ export const DocumentPreview = ({
     return () => clearTimeout(timer);
   }, [textsSignature]);
 
-  const activeBoxes =
-    preview.data?.segments.filter((s) => s.keyId === activeKeyId) ?? [];
-
   useEffect(() => {
     const container = pagesRef.current;
     const box = container?.querySelector('[data-preview-active]');
@@ -209,6 +249,28 @@ export const DocumentPreview = ({
       behavior: 'smooth',
     });
   }, [activeKeyId, preview.data]);
+
+  const translations = useTranslationsSelector((c) => c.translations);
+  const reactList = useTranslationsSelector((c) => c.reactList);
+  const hasMoreToFetch = useTranslationsSelector((c) => c.hasMoreToFetch);
+  const { setEdit, fetchMore } = useTranslationsActions();
+  const [pendingKeyId, setPendingKeyId] = useState<number>();
+
+  useEffect(() => {
+    if (pendingKeyId === undefined || !translations) return;
+    const index = translations.findIndex((k) => k.keyId === pendingKeyId);
+    if (index === -1) {
+      if (hasMoreToFetch) fetchMore();
+      else setPendingKeyId(undefined);
+      return;
+    }
+    setPendingKeyId(undefined);
+    reactList?.scrollAround(index);
+    // the row registers its editor element only after the list renders it
+    setTimeout(() =>
+      setEdit({ keyId: pendingKeyId, language: targetLanguage ?? baseLanguage })
+    );
+  }, [pendingKeyId, translations]);
 
   const errorCode = (preview.error as ApiError | null)?.code;
   const targetName = languages?.find((l) => l.tag === targetLanguage)?.name;
@@ -262,7 +324,10 @@ export const DocumentPreview = ({
             key={page.index}
             page={page}
             version={preview.dataUpdatedAt}
-            activeBoxes={activeBoxes.filter((b) => b.page === page.index)}
+            boxes={preview.data!.segments.filter((b) => b.page === page.index)}
+            activeKeyId={activeKeyId}
+            onSelect={setPendingKeyId}
+            scrollRoot={pagesRef.current}
           />
         ))}
       </StyledPages>
