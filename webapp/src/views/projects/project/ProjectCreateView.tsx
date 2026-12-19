@@ -11,9 +11,13 @@ import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { components } from 'tg.service/apiSchema.generated';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
-import { usePreferredOrganization } from 'tg.globalContext/helpers';
+import {
+  useEnabledFeatures,
+  usePreferredOrganization,
+} from 'tg.globalContext/helpers';
 import { OrganizationSwitch } from 'tg.component/organizationSwitch/OrganizationSwitch';
 import { messageService } from 'tg.service/MessageService';
+import { ModeSelector } from 'tg.component/common/ModeSelector';
 
 import { BaseLanguageSelect } from 'tg.views/projects/project/components/BaseLanguageSelect';
 import { CreateProjectLanguagesArrayField } from 'tg.views/projects/project/components/CreateProjectLanguagesArrayField';
@@ -36,6 +40,7 @@ export const ProjectCreateView: FunctionComponent<
   const { t } = useTranslate();
   const { preferredOrganization, updatePreferredOrganization } =
     usePreferredOrganization();
+  const { isEnabled } = useEnabledFeatures();
 
   const onSubmit = (values: CreateProjectValueType) => {
     values.name = values.name.trim();
@@ -51,7 +56,10 @@ export const ProjectCreateView: FunctionComponent<
           updatePreferredOrganization(values.organizationId);
           messageService.success(<T keyName="project_created_message" />);
           history.push(
-            LINKS.PROJECT_DASHBOARD.build({ [PARAMS.PROJECT_ID]: data.id })
+            (data.type === 'DOCUMENTS'
+              ? LINKS.PROJECT_DOCUMENTS
+              : LINKS.PROJECT_DASHBOARD
+            ).build({ [PARAMS.PROJECT_ID]: data.id })
           );
           quickStartCompleteStep('new_project');
         },
@@ -107,6 +115,35 @@ export const ProjectCreateView: FunctionComponent<
                   required={true}
                 />
               </Box>
+              {isEnabled('DOCUMENT_TRANSLATION') && (
+                <Box mt={2}>
+                  <Typography variant="h6" mb={1}>
+                    <T keyName="project_create_type_label" />
+                  </Typography>
+                  <ModeSelector
+                    value={props.values.type}
+                    onChange={(type) => props.setFieldValue('type', type)}
+                    options={[
+                      {
+                        value: 'STRINGS',
+                        title: <T keyName="project_type_strings_title" />,
+                        description: (
+                          <T keyName="project_type_strings_description" />
+                        ),
+                        dataCy: 'project-type-strings',
+                      },
+                      {
+                        value: 'DOCUMENTS',
+                        title: <T keyName="project_type_documents_title" />,
+                        description: (
+                          <T keyName="project_type_documents_description" />
+                        ),
+                        dataCy: 'project-type-documents',
+                      },
+                    ]}
+                  />
+                </Box>
+              )}
               <Box mb={2}>
                 <Typography variant="h6">
                   <T keyName="project_create_languages_title" />

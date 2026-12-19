@@ -66,6 +66,7 @@ export enum PARAMS {
   BRANCH = 'branch',
   MERGE_ID = 'mergeId',
   PLAN_MIGRATION_ID = 'migrationId',
+  DOCUMENT_ID = 'documentId',
 }
 
 export class LINKS {
@@ -352,6 +353,13 @@ export class LINKS {
   );
 
   static PROJECT_TASKS = Link.ofParent(LINKS.PROJECT, 'tasks');
+
+  static PROJECT_DOCUMENTS = Link.ofParent(LINKS.PROJECT, 'documents');
+
+  static PROJECT_DOCUMENT = Link.ofParent(
+    LINKS.PROJECT_DOCUMENTS,
+    p(PARAMS.DOCUMENT_ID)
+  );
 
   static PROJECT_BRANCHES = Link.ofParent(LINKS.PROJECT, 'branches');
 

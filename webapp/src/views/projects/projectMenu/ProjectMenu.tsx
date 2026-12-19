@@ -46,6 +46,7 @@ export const ProjectMenu = () => {
 
   const topBarHeight = useGlobalContext((c) => c.layout.topBarHeight);
   const isGuest = useIsGuest();
+  const isStrings = project.type !== 'DOCUMENTS';
 
   const baseItems = [
     {
@@ -66,7 +67,8 @@ export const ProjectMenu = () => {
     },
     {
       id: 'translations',
-      condition: ({ satisfiesPermission }) => satisfiesPermission('keys.view'),
+      condition: ({ satisfiesPermission }) =>
+        isStrings && satisfiesPermission('keys.view'),
       link: LINKS.PROJECT_TRANSLATIONS,
       icon: Translate01,
       text: t('project_menu_translations'),
@@ -98,6 +100,7 @@ export const ProjectMenu = () => {
     {
       id: 'import',
       condition: ({ satisfiesPermission }) =>
+        isStrings &&
         satisfiesPermission('translations.edit') &&
         satisfiesPermission('keys.view'),
       link: LINKS.PROJECT_IMPORT,
@@ -109,7 +112,7 @@ export const ProjectMenu = () => {
     {
       id: 'export',
       condition: ({ satisfiesPermission }) =>
-        !isGuest && satisfiesPermission('translations.view'),
+        isStrings && !isGuest && satisfiesPermission('translations.view'),
       link: LINKS.PROJECT_EXPORT,
       icon: FileDownload03,
       text: t('project_menu_export'),
@@ -119,8 +122,9 @@ export const ProjectMenu = () => {
     {
       id: 'developer',
       condition: ({ satisfiesPermission }) =>
-        satisfiesPermission('content-delivery.publish') ||
-        satisfiesPermission('webhooks.manage'),
+        isStrings &&
+        (satisfiesPermission('content-delivery.publish') ||
+          satisfiesPermission('webhooks.manage')),
       link: canPublishCd
         ? LINKS.PROJECT_CONTENT_STORAGE
         : LINKS.PROJECT_WEBHOOKS,
@@ -133,7 +137,7 @@ export const ProjectMenu = () => {
     {
       id: 'integrate',
       condition: ({ satisfiesPermission }) =>
-        !isGuest && satisfiesPermission('keys.view'),
+        isStrings && !isGuest && satisfiesPermission('keys.view'),
       link: LINKS.PROJECT_INTEGRATE,
       icon: Integration,
       text: t('project_menu_integrate'),
