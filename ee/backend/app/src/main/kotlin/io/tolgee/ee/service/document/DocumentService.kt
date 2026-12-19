@@ -59,6 +59,7 @@ class DocumentService(
     const val MAX_FILE_SIZE = 50L * 1024 * 1024
     const val MAX_SEGMENTS = 20_000
     const val PDF_CONVERSION_TIMEOUT_SECONDS = 120L
+    private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
   }
 
   data class Stats(
@@ -111,7 +112,7 @@ class DocumentService(
   ): PreparedUpload {
     if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
     if (bytes.size > MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
-    val format = formatOf(fileName)
+    val format = formatOf(bytes)
     if (format == DocumentFormat.DOCX) return PreparedUpload(fileName, format, bytes, null)
     return PreparedUpload(fileName, format, convertPdf(bytes), bytes)
   }
@@ -141,6 +142,7 @@ class DocumentService(
   fun upload(
     projectId: Long,
     upload: PreparedUpload,
+    replacedDocumentId: Long? = null,
   ): Document {
     val project = projectService.get(projectId)
     if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
@@ -150,7 +152,9 @@ class DocumentService(
     val storedFileName = storeFile(projectId, upload.docx, "docx")
     val sourceFileName = upload.pdf?.let { storeFile(projectId, it, "pdf") }
 
-    val existing = documentRepository.findByProjectIdAndName(projectId, upload.name)
+    val existing =
+      replacedDocumentId?.let { get(projectId, it) }
+        ?: documentRepository.findByProjectIdAndName(projectId, upload.name)
     if (existing != null) return reupload(existing, segments, storedFileName, sourceFileName, project, baseLanguage)
 
     val document =
@@ -185,13 +189,16 @@ class DocumentService(
     val reusedKeys = segments.map { unusedByText[it.text]?.removeFirstOrNull()?.key }
     val reusedKeyIds = reusedKeys.mapNotNull { it?.id }.toSet()
     val oldKeysByPosition = oldSegments.associate { it.position to it.key }
-    val oldFiles = listOfNotNull(document.storedFileName, document.sourceFileName)
+    val oldFiles = listOfNotNull(document.storedFileName, document.sourceFileName.takeIf { sourceFileName != null })
 
     documentSegmentRepository.deleteAll(oldSegments)
     documentSegmentRepository.flush()
     document.version++
     document.storedFileName = storedFileName
-    document.sourceFileName = sourceFileName
+    if (sourceFileName != null) {
+      document.sourceFileName = sourceFileName
+      document.format = DocumentFormat.PDF
+    }
     documentRepository.save(document)
 
     segments.forEachIndexed { index, segment ->
@@ -332,12 +339,16 @@ class DocumentService(
     return "doc_" + hash.joinToString("") { "%02x".format(it) }.take(12)
   }
 
-  private fun formatOf(fileName: String): DocumentFormat =
-    when (fileName.substringAfterLast('.', "").lowercase()) {
-      "docx" -> DocumentFormat.DOCX
-      "pdf" -> DocumentFormat.PDF
-      else -> throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
-    }
+  private fun formatOf(bytes: ByteArray): DocumentFormat {
+    if (bytes.startsWith(ZIP_MAGIC)) return DocumentFormat.DOCX
+    // the PDF spec allows junk before the header within the first 1024 bytes
+    val head = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
+    if (head.contains("%PDF-")) return DocumentFormat.PDF
+    throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
+  }
+
+  private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
+    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
   // POI's ZipSecureFile defaults reject zip bombs and encrypted files fail to open, both end up as INVALID_DOCUMENT
   private fun segment(bytes: ByteArray): List<DocxSegment> {

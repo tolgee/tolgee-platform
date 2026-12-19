@@ -1,6 +1,7 @@
 package io.tolgee.ee.api.v2.controllers.document
 
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
@@ -69,13 +70,16 @@ class DocumentController(
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
   fun uploadDocument(
     @RequestParam("file") file: MultipartFile,
+    @Parameter(description = "Document to replace with a new version; its name is kept")
+    @RequestParam("documentId", required = false)
+    documentId: Long?,
   ): DocumentModel {
     val name =
       file.originalFilename?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
     if (file.size > DocumentService.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
     val prepared = documentService.prepareUpload(projectHolder.project, name, file.bytes)
-    return toModel(documentService.upload(projectHolder.project.id, prepared))
+    return toModel(documentService.upload(projectHolder.project.id, prepared, documentId))
   }
 
   @GetMapping("")

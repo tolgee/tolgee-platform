@@ -226,7 +226,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     uploadRaw("notes.txt", "hello".toByteArray())
       .andIsBadRequest
       .andHasErrorMessage(Message.UNSUPPORTED_DOCUMENT_FORMAT)
-    uploadRaw("broken.docx", "not a zip".toByteArray())
+    uploadRaw("broken.docx", byteArrayOf(0x50, 0x4B, 0x03, 0x04) + "not a zip".toByteArray())
       .andIsBadRequest
       .andHasErrorMessage(Message.INVALID_DOCUMENT)
     uploadRaw("empty.docx", docx())
@@ -285,9 +285,50 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `replaces the converted DOCX of a PDF document by id`() {
+    save()
+    var documentId = 0L
+    uploadRaw("contract.pdf", pdf("Data Processing Agreement", "The parties agree."))
+      .andIsOk
+      .andAssertThatJson { node("id").asNumber().satisfies { documentId = it.toLong() } }
+    val firstKeyId = segmentKeyIds(documentId).first()
+    translate(firstKeyId, "Smlouva")
+
+    uploadRaw("edited.docx", docx("Data Processing Agreement", "The parties fully agree."), documentId)
+      .andIsOk
+      .andAssertThatJson {
+        node("id").isEqualTo(documentId)
+        node("name").isEqualTo("contract.pdf")
+        node("format").isEqualTo("PDF")
+        node("version").isEqualTo(2)
+        node("stateCounts.cs.TRANSLATED").isEqualTo(1)
+      }
+
+    segmentKeyIds(documentId).first().assert.isEqualTo(firstKeyId)
+    val converted = performProjectAuthGet("documents/$documentId/converted-docx").andIsOk.andReturn()
+    XWPFDocument(converted.response.contentAsByteArray.inputStream()).use { doc ->
+      doc.paragraphs
+        .map { it.text }
+        .assert
+        .contains("The parties fully agree.")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `detects the format from the content`() {
+    save()
+    uploadRaw("misnamed.pdf", docx("Hello world.")).andIsOk.andAssertThatJson {
+      node("format").isEqualTo("DOCX")
+      node("name").isEqualTo("misnamed.pdf")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `rejects PDFs that cannot be converted`() {
     save()
-    uploadRaw("broken.pdf", "not a pdf".toByteArray())
+    uploadRaw("broken.pdf", "%PDF-1.7 not a pdf".toByteArray())
       .andIsBadRequest
       .andHasErrorMessage(Message.INVALID_DOCUMENT)
     uploadRaw("scan.pdf", pdf())
@@ -330,7 +371,13 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   private fun uploadRaw(
     name: String,
     bytes: ByteArray,
-  ): ResultActions = performProjectAuthMultipart("documents", listOf(MockMultipartFile("file", name, null, bytes)))
+    documentId: Long? = null,
+  ): ResultActions =
+    performProjectAuthMultipart(
+      "documents",
+      listOf(MockMultipartFile("file", name, null, bytes)),
+      documentId?.let { mapOf("documentId" to arrayOf(it.toString())) } ?: mapOf(),
+    )
 
   private fun segmentKeyIds(documentId: Long): List<Long> =
     executeInNewTransaction(platformTransactionManager) {
