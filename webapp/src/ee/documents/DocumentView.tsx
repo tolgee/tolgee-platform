@@ -24,6 +24,7 @@ import { TranslationsToolbar } from 'tg.views/projects/translations/Translations
 import { BatchOperationsChangeIndicator } from 'tg.views/projects/translations/BatchOperations/BatchOperationsChangeIndicator';
 import { useTranslationsShortcuts } from 'tg.views/projects/translations/context/shortcuts/useTranslationsShortcuts';
 import { useAiReviewFeatureEnabled, useQaChecksEnabled } from 'tg.ee';
+import { HideObserver } from 'tg.component/layout/TopBar/HideObserver';
 import { components } from 'tg.service/apiSchema.generated';
 
 import { DocumentExportMenu } from './DocumentExportMenu';
@@ -31,8 +32,6 @@ import { DocumentPreview } from './DocumentPreview';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
 
 type DocumentModel = components['schemas']['DocumentModel'];
-
-const PREVIEW_WIDTH = 420;
 
 const StyledColumns = styled('div')`
   display: grid;
@@ -124,7 +123,9 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
   const mainContentWidth = useTranslationsSelector(
     (c) => c.layout.mainContentWidth
   );
-  const previewWidth = previewOpen ? PREVIEW_WIDTH : 0;
+  const previewWidth = previewOpen
+    ? Math.min(640, Math.max(420, mainContentWidth * 0.4))
+    : 0;
 
   useEffect(() => {
     window.document.body?.addEventListener('keydown', onKey);
@@ -244,6 +245,7 @@ export const DocumentView = () => {
       aiReviewFeatureEnabled={aiReviewFeatureEnabled}
       documentId={documentId}
     >
+      <HideObserver />
       <HeaderNsContext>
         <DocumentContent document={documentLoadable.data} />
       </HeaderNsContext>

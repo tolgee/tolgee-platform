@@ -89,6 +89,7 @@ import { OperationAiReview } from 'tg.ee.module/aiReview/batch/OperationAiReview
 import { BranchesView } from '../ee/branching/BranchesView';
 import { BranchMergePage } from '../ee/branching/BranchMergePage';
 import { DocumentsView } from '../ee/documents/DocumentsView';
+import { ProjectLanguagesProvider } from '../hooks/ProjectLanguagesProvider';
 import { DocumentView } from '../ee/documents/DocumentView';
 import { Branch } from '../component/CustomIcons';
 import { QaCheck } from '../component/CustomIcons';
@@ -206,10 +207,14 @@ export const routes = {
         <ProjectTasksView />
       </Route>
       <PrivateRoute exact path={LINKS.PROJECT_DOCUMENTS.template}>
-        <DocumentsView />
+        <ProjectLanguagesProvider>
+          <DocumentsView />
+        </ProjectLanguagesProvider>
       </PrivateRoute>
       <PrivateRoute exact path={LINKS.PROJECT_DOCUMENT.template}>
-        <DocumentView />
+        <ProjectLanguagesProvider>
+          <DocumentView />
+        </ProjectLanguagesProvider>
       </PrivateRoute>
       <Route path={LINKS.PROJECT_BRANCHES_MERGE.template}>
         <BranchMergePage />

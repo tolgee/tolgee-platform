@@ -20,6 +20,7 @@ import { ApiError } from 'tg.service/http/ApiError';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
+import { useHeaderNsContext } from 'tg.views/projects/translations/context/HeaderNsContext';
 import { components } from 'tg.service/apiSchema.generated';
 
 type PreviewPageModel = components['schemas']['PreviewPageModel'];
@@ -144,7 +145,10 @@ export const DocumentPreview = ({
   const pagesRef = useRef<HTMLDivElement>(null);
   const topBannerHeight = useGlobalContext((c) => c.layout.topBannerHeight);
   const topBarHeight = useGlobalContext((c) => c.layout.topBarHeight);
-  const top = topBannerHeight + topBarHeight;
+  const floatingBannerHeight = useHeaderNsContext(
+    (c) => c?.floatingBannerHeight ?? 0
+  );
+  const top = topBannerHeight + topBarHeight + floatingBannerHeight;
 
   const baseLanguage = useTranslationsSelector((c) => c.baseLanguage);
   const languages = useTranslationsSelector((c) => c.languages);
