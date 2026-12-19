@@ -64,6 +64,7 @@ type Props = {
   aiPlayground: boolean;
   qaChecksEnabled: boolean;
   aiReviewFeatureEnabled: boolean;
+  documentId?: number;
 };
 
 export const [
@@ -139,6 +140,7 @@ export const [
     prefilter: props.prefilter,
     allLanguageTags,
     qaChecksEnabled: props.qaChecksEnabled,
+    documentId: props.documentId,
   });
 
   const aiPlaygroundService = useAiPlaygroundService({
@@ -417,6 +419,7 @@ export const [
     elementsRef: viewRefs.elementsRef,
     reactList: viewRefs.reactList,
     prefilter: props.prefilter,
+    documentId: props.documentId,
     prefilteredTask: prefilteredTaskLoadable.data,
     layout,
     aiPlaygroundData: aiPlaygroundService.data,

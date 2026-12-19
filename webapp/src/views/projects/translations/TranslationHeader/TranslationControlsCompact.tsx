@@ -126,6 +126,9 @@ export const TranslationControlsCompact: React.FC<
   const { setSearch, changeView, selectLanguages, setOrder } =
     useTranslationsActions();
   const view = useTranslationsSelector((v) => v.view);
+  const documentMode = useTranslationsSelector(
+    (c) => c.documentId !== undefined
+  );
   const selectedLanguages = useTranslationsSelector((c) => c.selectedLanguages);
   const selectedLanguagesMapped =
     allLanguages?.filter((l) => selectedLanguages?.includes(l.tag)) ?? [];
@@ -225,22 +228,24 @@ export const TranslationControlsCompact: React.FC<
                   showClearButton
                 />
               )}
-              <Tooltip title={t('translation_controls_sort_tooltip')}>
-                <Badge
-                  color="primary"
-                  variant="dot"
-                  badgeContent={order === 'keyName' ? 0 : 1}
-                  overlap="circular"
-                >
-                  <StyledIconButton
-                    size="small"
-                    onClick={(e) => setAnchorSortEl(e.currentTarget)}
-                    data-cy="translation-controls-sort"
+              {!documentMode && (
+                <Tooltip title={t('translation_controls_sort_tooltip')}>
+                  <Badge
+                    color="primary"
+                    variant="dot"
+                    badgeContent={order === 'keyName' ? 0 : 1}
+                    overlap="circular"
                   >
-                    <Sort />
-                  </StyledIconButton>
-                </Badge>
-              </Tooltip>
+                    <StyledIconButton
+                      size="small"
+                      onClick={(e) => setAnchorSortEl(e.currentTarget)}
+                      data-cy="translation-controls-sort"
+                    >
+                      <Sort />
+                    </StyledIconButton>
+                  </Badge>
+                </Tooltip>
+              )}
 
               {trashCount > 0 && (
                 <Tooltip title={t('translation_controls_trash_tooltip')}>
@@ -295,35 +300,38 @@ export const TranslationControlsCompact: React.FC<
                 />
               )}
 
-              <ButtonGroup>
-                <StyledToggleButton
-                  color={view === 'LIST' ? 'primary' : 'default'}
-                  onClick={() => handleViewChange('LIST')}
-                  data-cy="translations-view-list-button"
-                >
-                  <LayoutLeft />
-                </StyledToggleButton>
-                <StyledToggleButton
-                  color={view === 'TABLE' ? 'primary' : 'default'}
-                  onClick={() => handleViewChange('TABLE')}
-                  data-cy="translations-view-table-button"
-                >
-                  <LayoutGrid02 />
-                </StyledToggleButton>
-              </ButtonGroup>
-
-              {projectPermissions.satisfiesPermission('keys.edit') && (
-                <QuickStartHighlight itemKey="add_key">
-                  <StyledIconButton
-                    color="primary"
-                    size="small"
-                    onClick={handleAddTranslation}
-                    data-cy="translations-add-button"
+              {!documentMode && (
+                <ButtonGroup>
+                  <StyledToggleButton
+                    color={view === 'LIST' ? 'primary' : 'default'}
+                    onClick={() => handleViewChange('LIST')}
+                    data-cy="translations-view-list-button"
                   >
-                    <Plus />
-                  </StyledIconButton>
-                </QuickStartHighlight>
+                    <LayoutLeft />
+                  </StyledToggleButton>
+                  <StyledToggleButton
+                    color={view === 'TABLE' ? 'primary' : 'default'}
+                    onClick={() => handleViewChange('TABLE')}
+                    data-cy="translations-view-table-button"
+                  >
+                    <LayoutGrid02 />
+                  </StyledToggleButton>
+                </ButtonGroup>
               )}
+
+              {projectPermissions.satisfiesPermission('keys.edit') &&
+                !documentMode && (
+                  <QuickStartHighlight itemKey="add_key">
+                    <StyledIconButton
+                      color="primary"
+                      size="small"
+                      onClick={handleAddTranslation}
+                      data-cy="translations-add-button"
+                    >
+                      <Plus />
+                    </StyledIconButton>
+                  </QuickStartHighlight>
+                )}
             </StyledSpaced>
           </>
         )}

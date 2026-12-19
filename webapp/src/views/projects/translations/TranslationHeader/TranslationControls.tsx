@@ -77,6 +77,9 @@ export const TranslationControls: React.FC<React.PropsWithChildren<Props>> = ({
   const { setSearch, selectLanguages, changeView, setOrder } =
     useTranslationsActions();
   const view = useTranslationsSelector((v) => v.view);
+  const documentMode = useTranslationsSelector(
+    (c) => c.documentId !== undefined
+  );
   const selectedLanguages = useTranslationsSelector((c) => c.selectedLanguages);
   const allLanguages = useTranslationsSelector((c) => c.languages);
   const languageTags = allLanguages?.map((l) => l.tag) ?? [];
@@ -110,21 +113,23 @@ export const TranslationControls: React.FC<React.PropsWithChildren<Props>> = ({
           />
 
           <div style={{ display: 'flex' }}>
-            <Tooltip title={t('translation_controls_sort_tooltip')}>
-              <Badge
-                color="primary"
-                variant="dot"
-                badgeContent={order === 'keyName' ? 0 : 1}
-                overlap="circular"
-              >
-                <IconButton
-                  onClick={(e) => setAnchorSortEl(e.currentTarget)}
-                  data-cy="translation-controls-sort"
+            {!documentMode && (
+              <Tooltip title={t('translation_controls_sort_tooltip')}>
+                <Badge
+                  color="primary"
+                  variant="dot"
+                  badgeContent={order === 'keyName' ? 0 : 1}
+                  overlap="circular"
                 >
-                  <Sort />
-                </IconButton>
-              </Badge>
-            </Tooltip>
+                  <IconButton
+                    onClick={(e) => setAnchorSortEl(e.currentTarget)}
+                    data-cy="translation-controls-sort"
+                  >
+                    <Sort />
+                  </IconButton>
+                </Badge>
+              </Tooltip>
+            )}
 
             {trashCount > 0 && (
               <Tooltip title={t('translation_controls_trash_tooltip')}>
@@ -157,24 +162,26 @@ export const TranslationControls: React.FC<React.PropsWithChildren<Props>> = ({
             languages={languages || []}
             context="translations"
           />
-          <ButtonGroup>
-            <StyledToggleButton
-              color={view === 'LIST' ? 'primary' : 'default'}
-              onClick={() => changeView('LIST')}
-              data-cy="translations-view-list-button"
-            >
-              <LayoutLeft />
-            </StyledToggleButton>
-            <StyledToggleButton
-              color={view === 'TABLE' ? 'primary' : 'default'}
-              onClick={() => changeView('TABLE')}
-              data-cy="translations-view-table-button"
-            >
-              <LayoutGrid02 />
-            </StyledToggleButton>
-          </ButtonGroup>
+          {!documentMode && (
+            <ButtonGroup>
+              <StyledToggleButton
+                color={view === 'LIST' ? 'primary' : 'default'}
+                onClick={() => changeView('LIST')}
+                data-cy="translations-view-list-button"
+              >
+                <LayoutLeft />
+              </StyledToggleButton>
+              <StyledToggleButton
+                color={view === 'TABLE' ? 'primary' : 'default'}
+                onClick={() => changeView('TABLE')}
+                data-cy="translations-view-table-button"
+              >
+                <LayoutGrid02 />
+              </StyledToggleButton>
+            </ButtonGroup>
+          )}
 
-          {canCreateKeys && (
+          {canCreateKeys && !documentMode && (
             <QuickStartHighlight itemKey="add_key">
               <Button
                 startIcon={<Plus width={19} height={19} />}

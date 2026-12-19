@@ -51,6 +51,7 @@ type Props = {
   prefilter?: PrefilterType;
   allLanguageTags?: string[];
   qaChecksEnabled: boolean;
+  documentId?: number;
 };
 
 const addBaseIfMissing = (languages: string[] | undefined, base: string) => {
@@ -180,6 +181,7 @@ export const useTranslationsService = (props: Props) => {
         ? undefined
         : filtersQuery.filterTaskInLang,
     filterTaskKeysNotDone: props.prefilter?.taskFilterNotDone || undefined,
+    filterDocumentId: props.documentId,
     branch: props.branchName,
     sort: ['keyNamespace', order, 'keyId'],
     includeQaIssues: qaChecksEnabled,

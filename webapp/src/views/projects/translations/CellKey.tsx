@@ -9,7 +9,8 @@ import { stopBubble } from 'tg.fixtures/eventHandler';
 import { wrapIf } from 'tg.fixtures/wrapIf';
 
 import { Tags } from './Tags/Tags';
-import { KeyCellContent } from './KeyCellContent';
+import { KeyCellContent, StyledKey } from './KeyCellContent';
+import { DocumentBlockLabel } from './DocumentBlockLabel';
 import {
   CELL_CLICKABLE,
   CELL_PLAIN,
@@ -156,6 +157,9 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
   const somethingSelected = useTranslationsSelector((c) =>
     Boolean(c.selection.length)
   );
+  const documentMode = useTranslationsSelector(
+    (c) => c.documentId !== undefined
+  );
 
   const handleToggleSelect = (e: React.PointerEvent) => {
     const shiftPressed = e.nativeEvent.shiftKey;
@@ -215,11 +219,17 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
                 <div />
               </Tooltip>
             )}
-          <KeyCellContent
-            keyName={data.keyName}
-            description={data.keyDescription}
-            width={widthPercent}
-          />
+          {documentMode ? (
+            <StyledKey data-cy="translations-key-name">
+              <DocumentBlockLabel type={data.keyDescription} />
+            </StyledKey>
+          ) : (
+            <KeyCellContent
+              keyName={data.keyName}
+              description={data.keyDescription}
+              width={widthPercent}
+            />
+          )}
           {data.screenshots && (
             <StyledScreenshots>
               <Screenshots

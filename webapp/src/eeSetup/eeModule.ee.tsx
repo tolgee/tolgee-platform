@@ -2,7 +2,7 @@
 import { OrganizationSsoView } from '../views/organizations/sso/OrganizationSsoView';
 import { RecaptchaProvider } from '../component/common/RecaptchaProvider';
 import { T, useTranslate } from '@tolgee/react';
-import { BookClosed, ClipboardCheck } from '@untitled-ui/icons-react';
+import { BookClosed, ClipboardCheck, File06 } from '@untitled-ui/icons-react';
 import { Link, Route, Switch, useRouteMatch } from 'react-router-dom';
 import { Badge, Box, MenuItem } from '@mui/material';
 
@@ -39,7 +39,10 @@ import { tasksCount, TasksPanel } from '../ee/task/components/TasksPanel';
 import { addDeveloperViewItems } from '../views/projects/developer/developerViewItems';
 import { StorageList } from '../ee/developer/storage/StorageList';
 import { WebhookList } from '../ee/developer/webhook/WebhookList';
-import { addProjectMenuItems } from '../views/projects/projectMenu/ProjectMenu';
+import {
+  addProjectMenuItems,
+  ProjectMenuItem,
+} from '../views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
 import { OperationOrderTranslation } from '../views/projects/translations/BatchOperations/OperationOrderTranslation';
@@ -85,6 +88,8 @@ import { OperationQaRecheck } from '../ee/qa/components/OperationQaRecheck';
 import { OperationAiReview } from 'tg.ee.module/aiReview/batch/OperationAiReview';
 import { BranchesView } from '../ee/branching/BranchesView';
 import { BranchMergePage } from '../ee/branching/BranchMergePage';
+import { DocumentsView } from '../ee/documents/DocumentsView';
+import { DocumentView } from '../ee/documents/DocumentView';
 import { Branch } from '../component/CustomIcons';
 import { QaCheck } from '../component/CustomIcons';
 
@@ -200,6 +205,12 @@ export const routes = {
       <Route path={LINKS.PROJECT_TASKS.template}>
         <ProjectTasksView />
       </Route>
+      <PrivateRoute exact path={LINKS.PROJECT_DOCUMENTS.template}>
+        <DocumentsView />
+      </PrivateRoute>
+      <PrivateRoute exact path={LINKS.PROJECT_DOCUMENT.template}>
+        <DocumentView />
+      </PrivateRoute>
       <Route path={LINKS.PROJECT_BRANCHES_MERGE.template}>
         <BranchMergePage />
       </Route>
@@ -434,11 +445,28 @@ export const useAddUserMenuItems = () => {
 export const useAddProjectMenuItems = () => {
   const { t } = useTranslate();
 
-  return addProjectMenuItems(
+  const addDocuments = addProjectMenuItems(
+    [
+      {
+        id: 'documents',
+        condition: ({ project, satisfiesPermission }) =>
+          project.type === 'DOCUMENTS' && satisfiesPermission('keys.view'),
+        link: LINKS.PROJECT_DOCUMENTS,
+        icon: File06,
+        text: t('project_menu_documents'),
+        dataCy: 'project-menu-item-documents',
+        matchAsPrefix: true,
+      },
+    ],
+    { position: 'after', value: 'dashboard' }
+  );
+
+  const addOthers = addProjectMenuItems(
     [
       {
         id: 'branches',
-        condition: ({ project }) => project.useBranching,
+        condition: ({ project }) =>
+          project.useBranching && project.type !== 'DOCUMENTS',
         link: LINKS.PROJECT_BRANCHES,
         icon: Branch,
         text: t('project_menu_branches'),
@@ -461,6 +489,8 @@ export const useAddProjectMenuItems = () => {
       value: 'translations',
     }
   );
+
+  return (items: ProjectMenuItem[]) => addDocuments(addOthers(items));
 };
 
 export const useAddAdministrationMenuItems = () => {
