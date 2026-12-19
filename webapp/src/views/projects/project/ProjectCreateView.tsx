@@ -76,6 +76,7 @@ export const ProjectCreateView: FunctionComponent<
     organizationId: preferredOrganization?.id || 0,
     baseLanguageTag: 'en',
     icuPlaceholders: true,
+    type: 'STRINGS',
   };
 
   return (
