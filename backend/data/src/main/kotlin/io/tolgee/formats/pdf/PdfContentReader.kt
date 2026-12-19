@@ -81,7 +81,7 @@ internal object PdfContentReader {
       }
       val text = sanitize(position.unicode ?: return)
       if (text.isEmpty()) return
-      val size = abs(position.yScale).takeIf { it > 0 } ?: position.fontSizeInPt.toFloat()
+      val size = abs(position.yScale).takeIf { it > 0 } ?: position.fontSizeInPt
       val baseline = position.yDirAdj
       pageGlyphs +=
         Glyph(
@@ -96,6 +96,7 @@ internal object PdfContentReader {
           baseline = baseline,
           size = size,
           style = styleOf(position, size),
+          direction = position.dir,
         )
     }
 
@@ -148,7 +149,7 @@ internal object PdfContentReader {
       }
 
     companion object {
-      private val BOLD_MARKERS = listOf("bold", "black", "heavy", "semibold", "demi")
+      private val BOLD_MARKERS = listOf("bold", "black", "heavy", "semibold", "demi", "medi")
       private val CAMEL_CASE_BOUNDARY = Regex("(?<=[a-z])(?=[A-Z])")
     }
   }

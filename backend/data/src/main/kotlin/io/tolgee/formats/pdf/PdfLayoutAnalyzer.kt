@@ -11,6 +11,9 @@ internal object PdfLayoutAnalyzer {
   private const val HEADER_FOOTER_ZONE = 0.1f
   private const val TERMINAL_PUNCTUATION = ".!?:;)\"\u201D"
   private val DIGITS = Regex("\\d+")
+  private val PAGE_NUMBER =
+    Regex("^\\W*(page\\s*)?(\\d{1,4}|[ivxlc]{1,6})(\\s*(of|/)\\s*\\d{1,4})?\\W*$", RegexOption.IGNORE_CASE)
+  private const val MAX_EMPTY_CELL_RATIO = 0.4
 
   private class PageBlocks(
     val page: PageContent,
@@ -22,6 +25,7 @@ internal object PdfLayoutAnalyzer {
     validateTextLayer(pages)
     val bodySize = bodyFontSize(pages)
     val pageBlocks = pages.map { blocksOf(it) }
+    pageBlocks.forEach { removePageNumbers(it) }
     val (header, footer) = removeRepeatedHeadersAndFooters(pageBlocks)
     val pageItems =
       pageBlocks.map { blocks ->
@@ -61,11 +65,18 @@ internal object PdfLayoutAnalyzer {
       .key
 
   private fun blocksOf(page: PageContent): PageBlocks {
-    var flowGlyphs = page.glyphs
+    val direction =
+      page.glyphs
+        .groupingBy { it.direction }
+        .eachCount()
+        .maxByOrNull { it.value }
+        ?.key
+    // shortcut: text in other directions (rotated diagram labels, vertical side notes) is dropped, give it its own text frame if it matters
+    var flowGlyphs = page.glyphs.filter { it.direction == direction }
     val tables =
-      TableDetector.detect(page.segments).map { detected ->
+      TableDetector.detect(page.segments).mapNotNull { detected ->
         val inside = flowGlyphs.filter { detected.box.contains(it.box.centerX, it.box.centerY) }
-        val (table, used) = tableOf(detected, inside)
+        val (table, used) = tableOf(detected, inside) ?: return@mapNotNull null
         flowGlyphs = flowGlyphs - used
         TableBlock(detected.box, table)
       }
@@ -87,7 +98,7 @@ internal object PdfLayoutAnalyzer {
   private fun tableOf(
     detected: TableDetector.DetectedTable,
     glyphs: List<Glyph>,
-  ): Pair<Table, Set<Glyph>> {
+  ): Pair<Table, Set<Glyph>>? {
     val used = mutableSetOf<Glyph>()
     val cells =
       detected.cells.map { cell ->
@@ -103,8 +114,17 @@ internal object PdfLayoutAnalyzer {
         .toSortedMap()
         .values
         .map { row -> row.map { (cell, paragraphs) -> TableCell(paragraphs, cell.colSpan, cell.verticalMerge) } }
+    // Boxes and arrows of vector diagrams also form grids, but most of their "cells" stay empty.
+    val textCells = cells.filter { it.first.verticalMerge != VerticalMerge.CONTINUE }
+    if (textCells.count { it.second.isEmpty() } >= MAX_EMPTY_CELL_RATIO * textCells.size) return null
     val widths = detected.xs.zipWithNext { a, b -> b - a }
     return Table(rows, widths) to used
+  }
+
+  private fun removePageNumbers(blocks: PageBlocks) {
+    val sorted = blocks.lines.sortedBy { it.box.top }
+    val edges = listOfNotNull(sorted.firstOrNull(), sorted.lastOrNull())
+    blocks.lines = blocks.lines.filterNot { it in edges && PAGE_NUMBER.matches(it.text.trim()) }
   }
 
   /**
@@ -292,14 +312,41 @@ internal object PdfLayoutAnalyzer {
       val size = max(previous.size, next.size)
       if (abs(previous.size - next.size) > 1f) return false
       val distance = next.baseline - previous.baseline
-      if (distance <= 0.3f * size) return false
+      if (abs(distance) <= 0.3f * size) return continuesOnSameLine(previous, next, size)
+      if (distance < 0) return continuesInNextColumn(previous, next)
       if (distance > (leading?.let { it * 1.25f + 0.5f } ?: (1.6f * size))) return false
       if (next.box.left > previous.box.right || next.box.right < previous.box.left) return false
       if (TextLines.listMarker(next.text, next.box.left) != null) return false
       if (previous.allBold != next.allBold) return false
       if (endsShort(previous, next, size)) return false
-      if (marker != null) return abs(next.box.left - textLeft) < size
+      if (marker != null) return abs(next.box.left - textLeft) < size || abs(next.box.left - marker.markerLeft) < size
       return next.box.left <= previous.box.left + 0.8f * size
+    }
+
+    /** A sentence running from the bottom of one column to the top of the next. */
+    private fun continuesInNextColumn(
+      previous: TextLine,
+      next: TextLine,
+    ): Boolean {
+      if (marker != null || previous.allBold != next.allBold || next.box.left < previous.box.left) return false
+      if (previous.text
+          .trimEnd()
+          .lastOrNull()
+          ?.let { it in TERMINAL_PUNCTUATION } != false
+      ) {
+        return false
+      }
+      return next.text.firstOrNull()?.isLowerCase() == true
+    }
+
+    /** A justified line with a very wide space was split into two pieces. */
+    private fun continuesOnSameLine(
+      previous: TextLine,
+      next: TextLine,
+      size: Float,
+    ): Boolean {
+      val gap = next.box.left - previous.box.right
+      return gap > 0 && gap < 2.5f * size
     }
 
     /** A line that stops well before the column edge and ends a sentence closes the paragraph. */
@@ -318,7 +365,8 @@ internal object PdfLayoutAnalyzer {
     }
 
     fun add(next: TextLine) {
-      if (leading == null) leading = next.baseline - lines.last().baseline
+      val distance = next.baseline - lines.last().baseline
+      if (leading == null && distance > 0.3f * next.size) leading = distance
       lines += next
     }
 
@@ -390,12 +438,19 @@ internal object PdfLayoutAnalyzer {
     bodySize: Float,
   ) {
     items.filterIsInstance<Paragraph>().forEach { paragraph ->
-      if (paragraph.list != null || paragraph.text.length > 200) return@forEach
+      val text = paragraph.text
+      if (text.length > 200 || text.count { it.isLetter() } < 2) return@forEach
       val ratio = paragraph.size / bodySize
+      val boldLabel =
+        ratio >= 0.95f &&
+          text.length <= 80 &&
+          paragraph.runs.all { it.style.bold } &&
+          text.last() !in ".,;:"
       paragraph.heading =
         when {
           ratio >= 1.6f -> 1
           ratio >= 1.2f -> 2
+          boldLabel -> 3
           else -> null
         }
     }
@@ -405,10 +460,10 @@ internal object PdfLayoutAnalyzer {
     val runs = mutableListOf<MutableList<Paragraph>>()
     var previousWasList = false
     items.forEach { item ->
-      val isList = item is Paragraph && item.list != null
-      if (isList && previousWasList) runs.last() += item as Paragraph
-      if (isList && !previousWasList) runs += mutableListOf(item as Paragraph)
-      previousWasList = isList
+      val listItem = (item as? Paragraph)?.takeIf { it.list != null }
+      if (listItem != null && previousWasList) runs.last() += listItem
+      if (listItem != null && !previousWasList) runs += mutableListOf(listItem)
+      previousWasList = listItem != null
     }
     runs.forEach { run ->
       val minLeft = run.minOf { it.list!!.markerLeft }

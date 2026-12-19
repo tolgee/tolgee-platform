@@ -37,6 +37,8 @@ internal class Glyph(
   val baseline: Float,
   val size: Float,
   val style: RunStyle,
+  /** Text direction in degrees, 0 for upright text on an unrotated page. */
+  val direction: Float = 0f,
 ) {
   val isSpace get() = text.isBlank()
 }

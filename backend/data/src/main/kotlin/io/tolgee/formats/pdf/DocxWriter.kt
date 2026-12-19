@@ -149,6 +149,7 @@ internal object DocxWriter {
       listOf(
         1 to 240,
         2 to 200,
+        3 to 160,
       ).joinToString("", """<w:styles xmlns:w="$W_NAMESPACE">""", "</w:styles>") { (level, spaceBefore) ->
         """<w:style w:type="paragraph" w:styleId="Heading$level"><w:name w:val="heading $level"/>""" +
           """<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/>""" +

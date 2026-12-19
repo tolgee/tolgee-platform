@@ -200,6 +200,62 @@ class PdfToDocxConverterTest {
   }
 
   @Test
+  fun `joins a sentence running from one column into the next`() {
+    val docx =
+      convert(
+        page {
+          lines(50f, 100f, "This sentence starts at the", "bottom of the left")
+          lines(320f, 100f, "column and ends in the right one.", "It keeps going here.")
+        },
+      )
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "This sentence starts at the bottom of the left column and ends in the right one. It keeps going here.",
+    )
+  }
+
+  @Test
+  fun `keeps wrapped lines of a list item in the item`() {
+    val docx =
+      convert(
+        page {
+          lines(50f, 100f, "1. Term. This agreement starts today", "and wraps back to the left margin.")
+          text(50f, 124f, "2. Law. Czech law applies.")
+        },
+      )
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "Term. This agreement starts today and wraps back to the left margin.",
+      "Law. Czech law applies.",
+    )
+  }
+
+  @Test
+  fun `moves repeated headers to the word header and drops page numbers`() {
+    val pages =
+      (1..3).map { number ->
+        page {
+          text(50f, 30f, "ACME Confidential")
+          text(50f, 100f, "Body of page $number.")
+          text(280f, 820f, "Page $number")
+        }
+      }
+    val docx = convert(*pages.toTypedArray())
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "Body of page 1.",
+      "Body of page 2.",
+      "Body of page 3.",
+    )
+    docx.headerList
+      .single()
+      .text
+      .trim()
+      .assert
+      .isEqualTo("ACME Confidential")
+  }
+
+  @Test
   fun `rejects a pdf without a text layer`() {
     val bytes =
       pdfBytes(

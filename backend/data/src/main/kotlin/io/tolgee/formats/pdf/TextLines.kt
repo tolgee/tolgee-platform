@@ -40,7 +40,7 @@ internal class ImageBlock(
 
 internal object TextLines {
   /** Gap between glyphs on one baseline, in font sizes, that splits them into separate lines (columns, cells). */
-  private const val FRAGMENT_GAP = 1.5f
+  private const val FRAGMENT_GAP = 1.0f
   private const val SPACE_GAP = 0.15f
   private val MULTIPLE_SPACES = Regex(" {2,}")
 
