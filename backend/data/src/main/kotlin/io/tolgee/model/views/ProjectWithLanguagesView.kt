@@ -2,6 +2,7 @@ package io.tolgee.model.views
 
 import io.tolgee.model.Organization
 import io.tolgee.model.Permission
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
@@ -32,6 +33,7 @@ open class ProjectWithLanguagesView(
   override val communityInContext: Boolean,
   override val communityAppUrl: String?,
   override val createdAt: Date?,
+  override val type: ProjectType,
   val permittedLanguageIds: List<Long>?,
 ) : ProjectView {
   companion object {
@@ -64,6 +66,7 @@ open class ProjectWithLanguagesView(
         communityInContext = view.communityInContext,
         communityAppUrl = view.communityAppUrl,
         createdAt = view.createdAt,
+        type = view.type,
       )
     }
   }

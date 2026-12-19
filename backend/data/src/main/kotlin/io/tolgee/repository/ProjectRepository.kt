@@ -31,6 +31,7 @@ interface ProjectRepository : JpaRepository<Project, Long> {
         r.communityInContext as communityInContext,
         r.communityAppUrl as communityAppUrl,
         r.createdAt as createdAt,
+        r.type as type,
         dn as defaultNamespace, o as organizationOwner,
         role.type as organizationRole, p as directPermission, r.icuPlaceholders as icuPlaceholders
         from Project r

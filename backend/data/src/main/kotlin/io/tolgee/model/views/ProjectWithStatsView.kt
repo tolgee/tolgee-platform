@@ -31,5 +31,6 @@ class ProjectWithStatsView(
     view.communityInContext,
     view.communityAppUrl,
     view.createdAt,
+    view.type,
     view.permittedLanguageIds,
   )

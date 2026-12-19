@@ -6839,4 +6839,77 @@
             <column name="acting_user_account_id"/>
         </createIndex>
     </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-1">
+        <addColumn tableName="project">
+            <column name="type" type="VARCHAR(255)" defaultValue="STRINGS">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-2">
+        <createTable tableName="document">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="documentPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="format" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="stored_file_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="document" columnNames="project_id, name"
+                             constraintName="document_project_id_name_unique"/>
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="document"
+                                 constraintName="FK_document_project_id" onDelete="CASCADE"
+                                 referencedColumnNames="id" referencedTableName="project"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-3">
+        <createTable tableName="document_segment">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="document_segmentPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="document_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="position" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="block_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="inline_codes" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex indexName="document_segment_document_id_position" tableName="document_segment">
+            <column name="document_id"/>
+            <column name="position"/>
+        </createIndex>
+        <createIndex indexName="document_segment_key_id" tableName="document_segment">
+            <column name="key_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="document_id" baseTableName="document_segment"
+                                 constraintName="FK_document_segment_document_id" onDelete="CASCADE"
+                                 referencedColumnNames="id" referencedTableName="document"/>
+        <addForeignKeyConstraint baseColumnNames="key_id" baseTableName="document_segment"
+                                 constraintName="FK_document_segment_key_id" onDelete="CASCADE"
+                                 referencedColumnNames="id" referencedTableName="key"/>
+    </changeSet>
 </databaseChangeLog>

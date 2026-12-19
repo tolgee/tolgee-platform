@@ -83,6 +83,7 @@ class ProjectsControllerCreateTest : AuthorizedControllerTest() {
     createProjectWithSlug().andPrettyPrint.andIsOk.andAssertThatJson {
       node("name").isString.isEqualTo("What a project")
       node("slug").isString.isEqualTo("my-slug-11")
+      node("type").isString.isEqualTo("STRINGS")
     }
   }
 

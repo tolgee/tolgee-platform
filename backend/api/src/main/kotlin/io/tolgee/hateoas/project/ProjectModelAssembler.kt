@@ -71,6 +71,7 @@ class ProjectModelAssembler(
       communityInContext = view.communityInContext,
       communityAppUrl = view.communityAppUrl,
       createdAt = view.createdAt,
+      type = view.type,
     )
   }
 

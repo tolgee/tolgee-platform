@@ -2,6 +2,7 @@ package io.tolgee.model.views
 
 import io.tolgee.model.Organization
 import io.tolgee.model.Permission
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
@@ -32,4 +33,5 @@ interface ProjectView {
   val communityInContext: Boolean
   val communityAppUrl: String?
   val createdAt: Date?
+  val type: ProjectType
 }

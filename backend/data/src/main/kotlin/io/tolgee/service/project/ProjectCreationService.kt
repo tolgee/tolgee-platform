@@ -1,12 +1,15 @@
 package io.tolgee.service.project
 
+import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.constants.Caches
+import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.Language
 import io.tolgee.model.Project
 import io.tolgee.model.branching.Branch
+import io.tolgee.model.document.ProjectType
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.translationMemory.TranslationMemoryManagementService
@@ -20,13 +23,18 @@ class ProjectCreationService(
   private val languageService: LanguageService,
   private val projectService: ProjectService,
   private val translationMemoryManagementService: TranslationMemoryManagementService,
+  private val enabledFeaturesProvider: EnabledFeaturesProvider,
 ) {
   @Transactional
   @CacheEvict(cacheNames = [Caches.PROJECTS], key = "#result.id")
   fun createProject(dto: CreateProjectRequest): Project {
+    if (dto.type == ProjectType.DOCUMENTS) {
+      enabledFeaturesProvider.checkFeatureEnabled(dto.organizationId, Feature.DOCUMENT_TRANSLATION)
+    }
     val project = Project()
     project.name = dto.name
     project.icuPlaceholders = dto.icuPlaceholders
+    project.type = dto.type
 
     project.organizationOwner = organizationService.get(dto.organizationId)
 

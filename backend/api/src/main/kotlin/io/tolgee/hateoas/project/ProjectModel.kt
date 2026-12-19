@@ -7,6 +7,7 @@ import io.tolgee.hateoas.language.LanguageModel
 import io.tolgee.hateoas.organization.SimpleOrganizationModel
 import io.tolgee.hateoas.permission.ComputedPermissionModel
 import io.tolgee.hateoas.permission.PermissionModel
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
@@ -53,4 +54,5 @@ open class ProjectModel(
   @Schema(description = "Link to the app that supports in-context translation, http or https.")
   val communityAppUrl: String?,
   val createdAt: Date?,
+  val type: ProjectType,
 ) : RepresentationModel<ProjectModel>()

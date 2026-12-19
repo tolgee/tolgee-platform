@@ -2,6 +2,7 @@ package io.tolgee.dtos.request.project
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.dtos.request.LanguageRequest
+import io.tolgee.model.document.ProjectType
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -35,4 +36,6 @@ data class CreateProjectRequest(
   var baseLanguageTag: String? = null,
   @Schema(description = "Whether to use ICU placeholder visualization in the editor and it's support.")
   var icuPlaceholders: Boolean = true,
+  @Schema(description = "DOCUMENTS projects hold translatable documents and need the DOCUMENT_TRANSLATION feature.")
+  var type: ProjectType = ProjectType.STRINGS,
 )

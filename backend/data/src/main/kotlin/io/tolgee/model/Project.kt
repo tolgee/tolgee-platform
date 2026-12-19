@@ -7,6 +7,7 @@ import io.tolgee.model.automations.Automation
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.contentDelivery.ContentDeliveryConfig
 import io.tolgee.model.contentDelivery.ContentStorage
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.SourceChangeAction
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
@@ -225,6 +226,11 @@ class Project(
   @Enumerated(EnumType.STRING)
   @ActivityLoggedProp
   var humanReviewedSourceChangeAction: SourceChangeAction = SourceChangeAction.MARK_OUTDATED
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  @ColumnDefault("'STRINGS'")
+  var type: ProjectType = ProjectType.STRINGS
 
   @ColumnDefault("0")
   var lastTaskNumber: Long = 0

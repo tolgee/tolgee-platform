@@ -2,6 +2,7 @@ package io.tolgee.dtos.cacheable
 
 import io.tolgee.api.ISimpleProject
 import io.tolgee.model.Project
+import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.SourceChangeAction
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationProtection
@@ -26,6 +27,7 @@ data class ProjectDto(
   var aiApprovedSourceChangeAction: SourceChangeAction = SourceChangeAction.RETRANSLATE,
   var humanEditedSourceChangeAction: SourceChangeAction = SourceChangeAction.MARK_OUTDATED,
   var humanReviewedSourceChangeAction: SourceChangeAction = SourceChangeAction.MARK_OUTDATED,
+  var type: ProjectType = ProjectType.STRINGS,
 ) : Serializable,
   ISimpleProject {
   companion object {
@@ -49,6 +51,7 @@ data class ProjectDto(
         aiApprovedSourceChangeAction = entity.aiApprovedSourceChangeAction,
         humanEditedSourceChangeAction = entity.humanEditedSourceChangeAction,
         humanReviewedSourceChangeAction = entity.humanReviewedSourceChangeAction,
+        type = entity.type,
       )
   }
 }
