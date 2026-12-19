@@ -74,25 +74,28 @@ const PdfBanner = ({
       data-cy="document-pdf-banner"
       action={
         <Box display="flex" gap={1}>
-          <Button
-            size="small"
-            color="inherit"
-            onClick={handleDownload}
-            disabled={downloadLoadable.isLoading}
-            data-cy="document-pdf-download-docx"
-          >
-            <T keyName="document_pdf_download_docx" />
-          </Button>
-          {satisfiesPermission('keys.create') && (
+          {satisfiesPermission('translations.view') && (
             <Button
               size="small"
               color="inherit"
-              onClick={() => setReplaceOpen(true)}
-              data-cy="document-pdf-replace"
+              onClick={handleDownload}
+              disabled={downloadLoadable.isLoading}
+              data-cy="document-pdf-download-docx"
             >
-              <T keyName="document_pdf_replace" />
+              <T keyName="document_pdf_download_docx" />
             </Button>
           )}
+          {satisfiesPermission('keys.create') &&
+            satisfiesPermission('keys.delete') && (
+              <Button
+                size="small"
+                color="inherit"
+                onClick={() => setReplaceOpen(true)}
+                data-cy="document-pdf-replace"
+              >
+                <T keyName="document_pdf_replace" />
+              </Button>
+            )}
         </Box>
       }
     >
