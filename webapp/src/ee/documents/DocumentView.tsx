@@ -122,13 +122,14 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
   const [previewWide, setPreviewWide] = useState(false);
   const [aiTranslateOpen, setAiTranslateOpen] = useState(false);
   const { onKey } = useTranslationsShortcuts();
-  const { refetchTranslations } = useTranslationsActions();
+  const { refetchTranslations, selectionClear } = useTranslationsActions();
   const { satisfiesPermission } = useProjectPermissions();
   const config = useConfig();
   const canAiTranslate =
     config.llm.enabled && satisfiesPermission('translations.batch-machine');
 
   const translations = useTranslationsSelector((c) => c.translations);
+  const selection = useTranslationsSelector((c) => c.selection);
   const isLoading = useTranslationsSelector((c) => c.isLoading || c.isFetching);
   const sidePanelWidth = useTranslationsSelector(
     (c) => c.layout.sidePanelWidth
@@ -250,8 +251,12 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
         <DocumentAiTranslateDialog
           projectId={project.id}
           documentId={document.id}
+          keyIds={selection.length ? selection : undefined}
           onClose={() => setAiTranslateOpen(false)}
-          onFinished={() => refetchTranslations()}
+          onFinished={() => {
+            selectionClear();
+            refetchTranslations();
+          }}
         />
       )}
     </BaseProjectView>

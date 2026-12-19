@@ -27,6 +27,7 @@ import { BatchJobModel } from 'tg.views/projects/translations/BatchOperations/ty
 type Props = {
   projectId: number;
   documentId: number;
+  keyIds?: number[];
   onClose: () => void;
   onFinished?: () => void;
 };
@@ -34,6 +35,7 @@ type Props = {
 export const DocumentAiTranslateDialog = ({
   projectId,
   documentId,
+  keyIds,
   onClose,
   onFinished,
 }: Props) => {
@@ -57,6 +59,7 @@ export const DocumentAiTranslateDialog = ({
           'application/json': {
             languageTags: selected,
             overwriteExisting: overwrite,
+            keyIds,
           },
         },
       },
@@ -100,6 +103,14 @@ export const DocumentAiTranslateDialog = ({
         <Typography variant="body2" color="text.secondary" mb={2}>
           <T keyName="document_ai_translate_description" />
         </Typography>
+        {keyIds && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <T
+              keyName="document_ai_translate_selected"
+              params={{ count: keyIds.length }}
+            />
+          </Alert>
+        )}
         <Typography variant="subtitle2">
           <T keyName="document_ai_translate_languages" />
         </Typography>
