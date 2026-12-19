@@ -122,6 +122,7 @@ export type DeleteKeysRequest = components['schemas']['DeleteKeysRequest'];
 export type DeleteMultipleGlossaryTermsRequest = components['schemas']['DeleteMultipleGlossaryTermsRequest'];
 export type DeleteMultipleTranslationMemoryEntriesRequest = components['schemas']['DeleteMultipleTranslationMemoryEntriesRequest'];
 export type DocItem = components['schemas']['DocItem'];
+export type DocumentAiTranslateRequest = components['schemas']['DocumentAiTranslateRequest'];
 export type DocumentModel = components['schemas']['DocumentModel'];
 export type DocumentPreviewModel = components['schemas']['DocumentPreviewModel'];
 export type DomainRequest = components['schemas']['DomainRequest'];

@@ -421,6 +421,12 @@ declare namespace DataCy {
         "developer-menu-storage": true;
         "developer-menu-webhooks": true;
         "disabled-feature-banner": true;
+        "document-ai-translate-button": true;
+        "document-ai-translate-dialog": true;
+        "document-ai-translate-language": true;
+        "document-ai-translate-only-empty": true;
+        "document-ai-translate-overwrite": true;
+        "document-ai-translate-submit": true;
         "document-block-position": true;
         "document-delete-button": true;
         "document-download-button": true;
@@ -441,6 +447,7 @@ declare namespace DataCy {
         "document-preview-zoom-in": true;
         "document-preview-zoom-out": true;
         "document-row": true;
+        "document-row-ai-translate": true;
         "document-row-name": true;
         "document-title": true;
         "document-upload-dialog": true;

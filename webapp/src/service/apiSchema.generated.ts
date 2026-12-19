@@ -648,6 +648,10 @@ export interface paths {
     get: operations["getDocument"];
     delete: operations["deleteDocument"];
   };
+  "/v2/projects/{projectId}/documents/{documentId}/ai-translate": {
+    /** Starts a batch job translating the paragraphs in document order, many per LLM request, with the surrounding paragraphs as context. Reviewed translations are never changed. */
+    post: operations["aiTranslateDocument"];
+  };
   "/v2/projects/{projectId}/documents/{documentId}/converted-docx": {
     /** For a PDF document, the DOCX converted from it, which is what gets translated and exported. */
     get: operations["getConvertedDocx"];
@@ -2019,7 +2023,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
-        | "NO_OP";
+        | "NO_OP"
+        | "DOCUMENT_AI_TRANSLATE";
       /**
        * Format: int64
        * @description The time when the job was last updated (status change)
@@ -3391,6 +3396,14 @@ export interface components {
       displayName?: string;
       name: string;
     };
+    DocumentAiTranslateRequest: {
+      /** @description Paragraph keys to translate; all paragraphs of the document when omitted */
+      keyIds?: number[];
+      /** @description Tags of the languages to translate the document to */
+      languageTags: string[];
+      /** @description Also replace existing translations that are not reviewed */
+      overwriteExisting: boolean;
+    };
     DocumentModel: {
       /** Format: int64 */
       createdAt?: number;
@@ -3909,7 +3922,8 @@ export interface components {
         | "document_conversion_timeout"
         | "document_rendering_not_configured"
         | "document_rendering_failed"
-        | "document_not_found";
+        | "document_not_found"
+        | "document_ai_translation_invalid_output";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4527,7 +4541,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
-        | "NO_OP";
+        | "NO_OP"
+        | "DOCUMENT_AI_TRANSLATE";
     };
     JsonNode: {
       array?: boolean;
@@ -8282,7 +8297,8 @@ export interface components {
         | "document_conversion_timeout"
         | "document_rendering_not_configured"
         | "document_rendering_failed"
-        | "document_not_found";
+        | "document_not_found"
+        | "document_ai_translation_invalid_output";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -20224,6 +20240,60 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Starts a batch job translating the paragraphs in document order, many per LLM request, with the surrounding paragraphs as context. Reviewed translations are never changed. */
+  aiTranslateDocument: {
+    parameters: {
+      path: {
+        documentId: number;
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BatchJobModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DocumentAiTranslateRequest"];
       };
     };
   };
