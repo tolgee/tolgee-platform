@@ -14,6 +14,7 @@ import io.tolgee.formats.toIcuPluralString
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.translation.Translation
+import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.key.ScreenshotService
 import io.tolgee.service.language.LanguageService
@@ -39,6 +40,7 @@ class PromptVariablesHelper(
   private val promptFragmentsHelper: PromptFragmentsHelper,
   private val screenshotService: ScreenshotService,
   private val glossaryTermService: GlossaryTermService,
+  private val documentSegmentRepository: DocumentSegmentRepository,
 ) {
   private val nonNullMapper: ObjectMapper =
     JsonMapper
@@ -300,6 +302,8 @@ class PromptVariablesHelper(
         "json",
         description = "Related keys in json format (based on context extraction)",
         lazyValue = {
+          val documentNeighbours = key?.let { getDocumentNeighbours(it, sLanguage, tLanguage) }
+          if (documentNeighbours != null) return@Variable documentNeighbours.ifEmpty { null }
           val context = MtTranslatorContext(projectId, applicationContext, false)
           val metadataProvider = MetadataProvider(context)
           val closeItems =
@@ -323,6 +327,35 @@ class PromptVariablesHelper(
       ),
     )
     return relatedKeys
+  }
+
+  /** For a document paragraph, the paragraphs around it as JSON lines; null for other keys. */
+  private fun getDocumentNeighbours(
+    key: Key,
+    sLanguage: LanguageDto,
+    tLanguage: LanguageDto?,
+  ): String? {
+    val segment = documentSegmentRepository.findFirstByKeyId(key.id) ?: return null
+    val neighbours =
+      documentSegmentRepository
+        .findAllByDocumentIdAndPositionBetween(
+          segment.document.id,
+          segment.position - DOCUMENT_CONTEXT_SIZE,
+          segment.position + DOCUMENT_CONTEXT_SIZE,
+        ).filter { it.key.id != key.id }
+    val tags = listOfNotNull(sLanguage.tag, tLanguage?.tag)
+    val translations =
+      translationService
+        .getForKeys(neighbours.map { it.key.id }, tags)
+        .associateBy { it.key.id to it.language.tag }
+    return neighbours
+      .mapNotNull { neighbour ->
+        val source = translations[neighbour.key.id to sLanguage.tag]?.text ?: return@mapNotNull null
+        val paragraph = if (neighbour.position < segment.position) "previous" else "next"
+        val target = tLanguage?.let { translations[neighbour.key.id to it.tag]?.text }
+        val item = mapOf("paragraph" to paragraph, "source" to source, "target" to target).filterValues { it != null }
+        nonNullMapper.writeValueAsString(item)
+      }.joinToString("\n")
   }
 
   @Transactional
@@ -434,6 +467,8 @@ class PromptVariablesHelper(
   }
 
   companion object {
+    private const val DOCUMENT_CONTEXT_SIZE = 5
+
     enum class ScreenshotSize(
       val value: String,
     ) {

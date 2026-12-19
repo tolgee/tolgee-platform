@@ -377,6 +377,7 @@ enum class Message : MessageInterface {
   DOCUMENT_RENDERING_NOT_CONFIGURED,
   DOCUMENT_RENDERING_FAILED,
   DOCUMENT_NOT_FOUND,
+  DOCUMENT_AI_TRANSLATION_INVALID_OUTPUT,
   ;
 
   override val code: String

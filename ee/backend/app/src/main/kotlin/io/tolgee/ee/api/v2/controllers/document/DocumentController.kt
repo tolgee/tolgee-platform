@@ -3,6 +3,9 @@ package io.tolgee.ee.api.v2.controllers.document
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.batch.BatchJobService
+import io.tolgee.batch.data.BatchJobType
+import io.tolgee.batch.request.DocumentAiTranslationRequest
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.ee.api.v2.hateoas.assemblers.document.DocumentModelAssembler
@@ -10,19 +13,29 @@ import io.tolgee.ee.api.v2.hateoas.model.document.DocumentModel
 import io.tolgee.ee.api.v2.hateoas.model.document.DocumentPreviewModel
 import io.tolgee.ee.api.v2.hateoas.model.document.PreviewPageModel
 import io.tolgee.ee.api.v2.hateoas.model.document.SegmentBoxModel
+import io.tolgee.ee.data.document.DocumentAiTranslateRequest
+import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.document.DocumentPreviewService
 import io.tolgee.ee.service.document.DocumentService
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.hateoas.batch.BatchJobModel
+import io.tolgee.hateoas.batch.BatchJobModelAssembler
 import io.tolgee.model.document.Document
 import io.tolgee.model.document.DocumentFormat
 import io.tolgee.model.enums.Scope
 import io.tolgee.openApiDocs.OpenApiUnstableOperationExtension
+import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresProjectPermissions
+import io.tolgee.service.LlmPropertiesService
+import io.tolgee.service.language.LanguageService
 import io.tolgee.service.security.SecurityService
+import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PagedResourcesAssembler
@@ -36,6 +49,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -53,6 +67,12 @@ class DocumentController(
   private val documentModelAssembler: DocumentModelAssembler,
   private val pagedAssembler: PagedResourcesAssembler<Pair<Document, DocumentService.Stats?>>,
   private val securityService: SecurityService,
+  private val documentSegmentRepository: DocumentSegmentRepository,
+  private val languageService: LanguageService,
+  private val llmProviderResolver: LlmProviderResolver,
+  private val batchJobService: BatchJobService,
+  private val batchJobModelAssembler: BatchJobModelAssembler,
+  private val authenticationFacade: AuthenticationFacade,
 ) {
   companion object {
     private const val DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -220,6 +240,46 @@ class DocumentController(
     securityService.checkLanguageViewPermissionByTag(projectId, listOf(languageTag))
     val png = documentPreviewService.pagePng(projectId, documentId, languageTag, pageIndex)
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(png)
+  }
+
+  @PostMapping("/{documentId:[0-9]+}/ai-translate")
+  @Operation(
+    summary = "Translate a document with AI",
+    description =
+      "Starts a batch job translating the paragraphs in document order, many per LLM request, " +
+        "with the surrounding paragraphs as context. Reviewed translations are never changed.",
+  )
+  @RequiresProjectPermissions([Scope.BATCH_MACHINE_TRANSLATE])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  fun aiTranslateDocument(
+    @PathVariable documentId: Long,
+    @RequestBody @Valid
+    request: DocumentAiTranslateRequest,
+  ): BatchJobModel {
+    val project = projectHolder.project
+    val languages = languageService.findByTags(request.languageTags, project.id).filter { !it.base }
+    if (languages.size != request.languageTags.toSet().size) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    val languageIds = languages.map { it.id }
+    securityService.checkLanguageTranslatePermission(project.id, languageIds)
+    llmProviderResolver.resolveProviderName(project.organizationOwnerId, LlmPropertiesService.DEFAULT_PROVIDER_ALIAS)
+    documentService.get(project.id, documentId)
+    val documentKeyIds = documentSegmentRepository.findAllByDocumentIdOrderByPosition(documentId).map { it.key.id }
+    val requested = request.keyIds?.toSet()
+    if (requested != null && !documentKeyIds.containsAll(requested)) {
+      throw BadRequestException(Message.KEY_NOT_FROM_PROJECT)
+    }
+    val keyIds = requested?.let { documentKeyIds.filter { it in requested } } ?: documentKeyIds
+    if (keyIds.isEmpty()) throw BadRequestException(Message.DOCUMENT_HAS_NO_TEXT)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, keyIds)
+    val job =
+      batchJobService.startJob(
+        DocumentAiTranslationRequest(documentId, keyIds, languageIds, request.overwriteExisting),
+        projectHolder.projectEntity,
+        authenticationFacade.authenticatedUserEntity,
+        BatchJobType.DOCUMENT_AI_TRANSLATE,
+      )
+    return batchJobModelAssembler.toModel(batchJobService.getView(job))
   }
 
   private fun toModel(document: Document): DocumentModel {

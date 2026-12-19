@@ -10,6 +10,18 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
   @Query("from DocumentSegment s join fetch s.key where s.document.id = :documentId order by s.position")
   fun findAllByDocumentIdOrderByPosition(documentId: Long): List<DocumentSegment>
 
+  fun findFirstByKeyId(keyId: Long): DocumentSegment?
+
+  @Query(
+    "from DocumentSegment s join fetch s.key where s.document.id = :documentId " +
+      "and s.position between :from and :to order by s.position",
+  )
+  fun findAllByDocumentIdAndPositionBetween(
+    documentId: Long,
+    from: Int,
+    to: Int,
+  ): List<DocumentSegment>
+
   /** Rows of documentId, segment count, sum of word counts of the base translations. */
   @Query(
     """

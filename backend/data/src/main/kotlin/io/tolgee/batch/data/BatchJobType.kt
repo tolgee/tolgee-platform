@@ -13,6 +13,7 @@ import io.tolgee.batch.processors.AutomationChunkProcessor
 import io.tolgee.batch.processors.ClearTranslationsChunkProcessor
 import io.tolgee.batch.processors.CopyTranslationsChunkProcessor
 import io.tolgee.batch.processors.DeleteKeysChunkProcessor
+import io.tolgee.batch.processors.DocumentAiTranslationChunkProcessor
 import io.tolgee.batch.processors.HardDeleteKeysChunkProcessor
 import io.tolgee.batch.processors.MachineTranslationChunkProcessor
 import io.tolgee.batch.processors.NoOpChunkProcessor
@@ -173,5 +174,10 @@ enum class BatchJobType(
     maxRetries = 0,
     processor = NoOpChunkProcessor::class,
     defaultExclusive = false,
+  ),
+  DOCUMENT_AI_TRANSLATE(
+    activityType = ActivityType.BATCH_MACHINE_TRANSLATE,
+    maxRetries = 3,
+    processor = DocumentAiTranslationChunkProcessor::class,
   ),
 }
