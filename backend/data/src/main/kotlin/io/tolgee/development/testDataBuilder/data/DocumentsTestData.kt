@@ -2,15 +2,21 @@ package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.model.document.Document
 import io.tolgee.model.document.ProjectType
+import io.tolgee.model.enums.Scope
 
 class DocumentsTestData : BaseTestData() {
   lateinit var document: Document
   lateinit var otherDocument: Document
+  val keysCreator = root.addUserAccount { username = "keysCreator" }.self
 
   init {
     root.apply {
       projectBuilder.apply {
         self.type = ProjectType.DOCUMENTS
+        addPermission {
+          user = keysCreator
+          scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE)
+        }
         addCzech()
         val keys =
           listOf("doc_c", "doc_a", "doc_b", "doc_other").map { keyName ->

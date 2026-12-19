@@ -17,6 +17,7 @@ import io.tolgee.model.document.Document
 import io.tolgee.model.document.DocumentFormat
 import io.tolgee.model.document.DocumentSegment
 import io.tolgee.model.document.ProjectType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
 import io.tolgee.repository.TranslationRepository
@@ -26,6 +27,7 @@ import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
@@ -36,12 +38,14 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.zip.ZipInputStream
 
 @Service
 class DocumentService(
@@ -54,10 +58,12 @@ class DocumentService(
   private val translationService: TranslationService,
   private val languageService: LanguageService,
   private val fileStorage: FileStorage,
+  private val securityService: SecurityService,
 ) : Logging {
   companion object {
     const val MAX_FILE_SIZE = 50L * 1024 * 1024
     const val MAX_SEGMENTS = 20_000
+    const val MAX_UNCOMPRESSED_SIZE = 200L * 1024 * 1024
     const val PDF_CONVERSION_TIMEOUT_SECONDS = 120L
     private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
   }
@@ -155,7 +161,10 @@ class DocumentService(
     val existing =
       replacedDocumentId?.let { get(projectId, it) }
         ?: documentRepository.findByProjectIdAndName(projectId, upload.name)
-    if (existing != null) return reupload(existing, segments, storedFileName, sourceFileName, project, baseLanguage)
+    if (existing != null) {
+      securityService.checkProjectPermission(projectId, Scope.KEYS_DELETE)
+      return reupload(existing, segments, storedFileName, sourceFileName, project, baseLanguage)
+    }
 
     val document =
       documentRepository.save(
@@ -350,8 +359,9 @@ class DocumentService(
   private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
     size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
-  // POI's ZipSecureFile defaults reject zip bombs and encrypted files fail to open, both end up as INVALID_DOCUMENT
+  // encrypted files fail to open and end up as INVALID_DOCUMENT
   private fun segment(bytes: ByteArray): List<DocxSegment> {
+    if (uncompressedSizeExceeds(bytes, MAX_UNCOMPRESSED_SIZE)) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
     val segments =
       try {
         DocxSegmenter.segment(bytes.inputStream())
@@ -362,6 +372,30 @@ class DocumentService(
     if (segments.isEmpty()) throw BadRequestException(Message.DOCUMENT_HAS_NO_TEXT)
     if (segments.size > MAX_SEGMENTS) throw BadRequestException(Message.DOCUMENT_HAS_TOO_MANY_SEGMENTS)
     return segments
+  }
+
+  // POI holds every inflated entry in memory, so a small zip of many highly compressed entries exhausts the heap
+  private fun uncompressedSizeExceeds(
+    zip: ByteArray,
+    limit: Long,
+  ): Boolean {
+    var total = 0L
+    val buffer = ByteArray(64 * 1024)
+    try {
+      ZipInputStream(zip.inputStream()).use { stream ->
+        while (stream.nextEntry != null) {
+          while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > limit) return true
+          }
+        }
+      }
+    } catch (e: IOException) {
+      return false
+    }
+    return false
   }
 
   private fun DocxSegment.toEntity(

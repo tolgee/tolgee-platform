@@ -11,6 +11,7 @@ import io.tolgee.ee.service.document.GotenbergClient
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
@@ -39,6 +40,8 @@ import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
 import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
@@ -119,6 +122,16 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       node("_embedded.keys[0].translations.cs.text").isEqualTo("První.")
       node("_embedded.keys[0].translations.cs.outdated").isEqualTo(false)
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `re-upload needs the permission to delete keys`() {
+    save()
+    upload("dpa.docx", "First.")
+    userAccount = testData.keysCreator
+    uploadRaw("dpa.docx", docx("Changed.")).andIsForbidden
+    uploadRaw("new.docx", docx("First.")).andIsOk
   }
 
   @Test
@@ -232,6 +245,26 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     uploadRaw("empty.docx", docx())
       .andIsBadRequest
       .andHasErrorMessage(Message.DOCUMENT_HAS_NO_TEXT)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `rejects DOCX that inflates beyond the limit`() {
+    save()
+    val zeros = ByteArray(1024 * 1024)
+    val bomb =
+      ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zip ->
+          repeat(3) { index ->
+            zip.putNextEntry(ZipEntry("word/media/padding$index.bin"))
+            repeat(80) { zip.write(zeros) }
+            zip.closeEntry()
+          }
+        }
+      }
+    uploadRaw("bomb.docx", bomb.toByteArray())
+      .andIsBadRequest
+      .andHasErrorMessage(Message.DOCUMENT_TOO_LARGE)
   }
 
   @Test
