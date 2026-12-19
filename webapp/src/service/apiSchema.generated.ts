@@ -6686,6 +6686,8 @@ export interface components {
       public: boolean;
       slug?: string;
       stats: components["schemas"]["ProjectStatistics"];
+      /** @enum {string} */
+      type: "STRINGS" | "DOCUMENTS";
     };
     PromptDto: {
       basicPromptOptions?: (
@@ -20076,6 +20078,10 @@ export interface operations {
   /** Creates a document with a key per paragraph. A file with the name of an existing document replaces it as a new version: unchanged paragraphs keep their translations. */
   uploadDocument: {
     parameters: {
+      query: {
+        /** Document to replace with a new version; its name is kept */
+        documentId?: number;
+      };
       path: {
         projectId: number;
       };
