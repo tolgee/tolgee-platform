@@ -25,6 +25,7 @@ data class KeyWithTranslationsView(
   val deletedByUserUsername: String? = null,
   val deletedByUserAvatarHash: String? = null,
   val deletedByUserDeletedAt: Timestamp? = null,
+  val documentPosition: Int? = null,
 ) : Cursorable {
   lateinit var keyTags: List<Tag>
   var screenshots: Collection<Screenshot>? = null
@@ -91,6 +92,7 @@ data class KeyWithTranslationsView(
         deletedByUserUsername = if (trashed) data.removeFirst() as String? else null,
         deletedByUserAvatarHash = if (trashed) data.removeFirst() as String? else null,
         deletedByUserDeletedAt = if (trashed) data.removeFirst() as Timestamp? else null,
+        documentPosition = data.removeFirstOrNull() as Int?,
       )
     }
   }
@@ -112,6 +114,7 @@ data class KeyWithTranslationsView(
       KeyWithTranslationsView::keyName.name -> keyName
       KeyWithTranslationsView::screenshotCount.name -> screenshotCount.toString()
       KeyWithTranslationsView::branch.name -> branch
+      KeyWithTranslationsView::documentPosition.name -> documentPosition?.toString()
       else -> null
     }
   }

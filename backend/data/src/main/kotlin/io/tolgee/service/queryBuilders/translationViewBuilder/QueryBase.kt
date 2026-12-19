@@ -10,6 +10,9 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.UserAccount_
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.Branch_
+import io.tolgee.model.document.DocumentSegment
+import io.tolgee.model.document.DocumentSegment_
+import io.tolgee.model.document.Document_
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyMeta_
 import io.tolgee.model.key.Key_
@@ -125,6 +128,15 @@ class QueryBase<T>(
       addDeletedAtSelection()
       addDeletedBySelection()
     }
+    addDocumentPosition()
+  }
+
+  private fun addDocumentPosition() {
+    val documentId = params.filterDocumentId ?: return
+    val segment = query.from(DocumentSegment::class.java)
+    whereConditions.add(cb.equal(segment.get(DocumentSegment_.key).get(Key_.id), keyIdExpression))
+    whereConditions.add(cb.equal(segment.get(DocumentSegment_.document).get(Document_.id), documentId))
+    querySelection[KeyWithTranslationsView::documentPosition.name] = segment.get(DocumentSegment_.position)
   }
 
   /**

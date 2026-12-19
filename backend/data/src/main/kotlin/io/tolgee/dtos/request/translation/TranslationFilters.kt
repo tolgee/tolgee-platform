@@ -43,6 +43,13 @@ To add multiple languages, repeat this param (eg. ?languages=en&languages=de)"""
 
   @field:Parameter(
     description =
+      "Selects keys of the document with provided ID, ordered by their position in the document. " +
+        "Sorting parameters are ignored when set.",
+  )
+  var filterDocumentId: Long? = null
+
+  @field:Parameter(
+    description =
       "Selects only keys for which the translation is missing in any returned language. " +
         "It only filters for translations included in returned languages.",
   )

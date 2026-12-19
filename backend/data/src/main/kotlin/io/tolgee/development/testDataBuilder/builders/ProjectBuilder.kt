@@ -24,6 +24,7 @@ import io.tolgee.model.contentDelivery.ContentDeliveryConfig
 import io.tolgee.model.contentDelivery.ContentStorage
 import io.tolgee.model.dataImport.Import
 import io.tolgee.model.dataImport.ImportSettings
+import io.tolgee.model.document.Document
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Namespace
@@ -103,6 +104,7 @@ class ProjectBuilder(
     val keySnapshots = mutableListOf<KeySnapshotBuilder>()
     val tags = mutableListOf<TagBuilder>()
     val aiReviewRules = mutableListOf<AiReviewRuleBuilder>()
+    val documents = mutableListOf<DocumentBuilder>()
   }
 
   var data = DATA()
@@ -285,6 +287,8 @@ class ProjectBuilder(
   fun addAiPlaygroundResult(ft: FT<AiPlaygroundResult>) = addOperation(data.aiPlaygroundResults, ft)
 
   fun addAiReviewRule(ft: FT<AiReviewRule>) = addOperation(data.aiReviewRules, ft)
+
+  fun addDocument(ft: FT<Document>) = addOperation(data.documents, ft)
 
   val onlyUser
     get() =

@@ -260,7 +260,7 @@ When null, resulting file will be a flat key-value object.
         authenticationFacade.authenticatedUserOrGuest.id,
       )
 
-    val pageableWithSort = getSafeSortPageable(pageable)
+    val pageableWithSort = getSafeSortPageable(pageable, params)
 
     val data =
       translationService
@@ -384,8 +384,14 @@ When null, resulting file will be a flat key-value object.
     return historyPagedAssembler.toModel(translations, historyModelAssembler)
   }
 
-  private fun getSafeSortPageable(pageable: Pageable): Pageable {
+  private fun getSafeSortPageable(
+    pageable: Pageable,
+    params: GetTranslationsParams,
+  ): Pageable {
     var sort = pageable.sort
+    if (params.filterDocumentId != null) {
+      sort = Sort.by(Sort.Direction.ASC, KeyWithTranslationsView::documentPosition.name)
+    }
     if (sort.getOrderFor(KeyWithTranslationsView::keyId.name) == null) {
       sort = sort.and(Sort.by(Sort.Direction.ASC, KeyWithTranslationsView::keyId.name))
     }

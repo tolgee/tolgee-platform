@@ -411,6 +411,14 @@ class TestDataService(
     saveSuggestions(builder)
     saveAiReviewRules(builder)
     saveAiReviews(builder)
+    saveDocuments(builder)
+  }
+
+  private fun saveDocuments(builder: ProjectBuilder) {
+    builder.data.documents.forEach { document ->
+      entityManager.persist(document.self)
+      document.segments.forEach { entityManager.persist(it) }
+    }
   }
 
   private fun saveAiReviewRules(builder: ProjectBuilder) {
