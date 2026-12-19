@@ -24,6 +24,7 @@ import kotlin.math.min
 internal object PdfContentReader {
   const val MAX_GLYPHS_PER_PAGE = 100_000
   const val MAX_SEGMENTS_PER_PAGE = 5_000
+  const val MAX_DRAWINGS_PER_PAGE = 5_000
   const val MAX_IMAGES_PER_PAGE = 50
   const val MAX_IMAGE_PIXELS = 16_000_000L
 
@@ -35,11 +36,13 @@ internal object PdfContentReader {
       // shortcut: drawings and images on rotated pages are skipped, handle /Rotate when real files need it
       if (page.rotation == 0) graphics.processPage(page)
       PageContent(
+        index = index,
         width = page.cropBox.width,
         height = page.cropBox.height,
         glyphs = text.glyphs[index + 1].orEmpty(),
         unmappedGlyphCount = text.unmapped[index + 1] ?: 0,
         segments = graphics.segments,
+        drawings = graphics.drawings,
         images = graphics.images,
       )
     }
@@ -160,9 +163,11 @@ internal object PdfContentReader {
     private val cropBox = page.cropBox
     private val edges = mutableListOf<Pair<Point2D, Point2D>>()
     private val rectangles = mutableListOf<Box>()
+    private val pathPoints = mutableListOf<Point2D>()
     private var subpathStart: Point2D? = null
     private var current: Point2D? = null
     val segments = mutableListOf<Segment>()
+    val drawings = mutableListOf<Box>()
     val images = mutableListOf<PageImage>()
 
     override fun appendRectangle(
@@ -173,6 +178,7 @@ internal object PdfContentReader {
     ) {
       edges += listOf(p0 to p1, p1 to p2, p2 to p3, p3 to p0)
       rectangles += boxOf(listOf(p0, p1, p2, p3))
+      pathPoints += listOf(p0, p1, p2, p3)
       subpathStart = p0
       current = p0
     }
@@ -183,6 +189,7 @@ internal object PdfContentReader {
     ) {
       current = Point2D.Float(x, y)
       subpathStart = current
+      pathPoints += Point2D.Float(x, y)
     }
 
     override fun lineTo(
@@ -192,6 +199,7 @@ internal object PdfContentReader {
       val point = Point2D.Float(x, y)
       current?.let { edges += it to point }
       current = point
+      pathPoints += point
     }
 
     override fun curveTo(
@@ -203,6 +211,7 @@ internal object PdfContentReader {
       y3: Float,
     ) {
       current = Point2D.Float(x3, y3)
+      pathPoints += listOf(Point2D.Float(x1, y1), Point2D.Float(x2, y2), Point2D.Float(x3, y3))
     }
 
     override fun getCurrentPoint(): Point2D? = current
@@ -216,11 +225,13 @@ internal object PdfContentReader {
     override fun endPath() = clearPath()
 
     override fun strokePath() {
+      addDrawing()
       edges.forEach { (from, to) -> addSegment(from, to) }
       clearPath()
     }
 
     override fun fillPath(windingRule: Int) {
+      addDrawing()
       // Table rules are often drawn as thin filled rectangles instead of stroked lines.
       rectangles.filter { min(it.width, it.bottom - it.top) <= 3f }.forEach { addThinRectangle(it) }
       clearPath()
@@ -246,8 +257,14 @@ internal object PdfContentReader {
       images += PageImage(png, box)
     }
 
+    private fun addDrawing() {
+      if (pathPoints.isEmpty() || drawings.size >= MAX_DRAWINGS_PER_PAGE) return
+      drawings += boxOf(pathPoints)
+    }
+
     private fun clearPath() {
       edges.clear()
+      pathPoints.clear()
       rectangles.clear()
       subpathStart = null
       current = null

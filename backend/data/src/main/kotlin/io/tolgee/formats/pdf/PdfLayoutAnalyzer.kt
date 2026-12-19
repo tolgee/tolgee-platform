@@ -14,6 +14,22 @@ internal object PdfLayoutAnalyzer {
   private val PAGE_NUMBER =
     Regex("^\\W*(page\\s*)?(\\d{1,4}|[ivxlc]{1,6})(\\s*(of|/)\\s*\\d{1,4})?\\W*$", RegexOption.IGNORE_CASE)
   private const val MAX_EMPTY_CELL_RATIO = 0.4
+  private val HYPHENATED_WORD = Regex("\\p{L}+(?:-\\p{L}+)+")
+  private val COMPOUND_PREFIXES = setOf("self", "well", "cross", "half")
+  private val PAGE_REFERENCE = "(?:\\d{1,4}|[ivxlc]{1,6})"
+  private val LEADER_SUFFIX =
+    Regex(
+      "\\s*(?:(?:[.\u2026\u00B7_]\\s*){4,}$PAGE_REFERENCE?|(?:[.\u2026\u00B7_]\\s*){3,}$PAGE_REFERENCE)\\s*$",
+      RegexOption.IGNORE_CASE,
+    )
+
+  /** Renders a region of a page (0-based index, page coordinates) to PNG, null when that fails. */
+  fun interface RegionRenderer {
+    fun render(
+      pageIndex: Int,
+      region: Box,
+    ): ByteArray?
+  }
 
   private class PageBlocks(
     val page: PageContent,
@@ -21,19 +37,23 @@ internal object PdfLayoutAnalyzer {
     val others: List<Block>,
   )
 
-  fun analyze(pages: List<PageContent>): DocModel {
+  fun analyze(
+    pages: List<PageContent>,
+    renderer: RegionRenderer,
+  ): DocModel {
     validateTextLayer(pages)
     val bodySize = bodyFontSize(pages)
-    val pageBlocks = pages.map { blocksOf(it) }
+    val compounds = compoundsOf(pages)
+    val pageBlocks = pages.map { blocksOf(it, bodySize, compounds, renderer) }
     pageBlocks.forEach { removePageNumbers(it) }
     val (header, footer) = removeRepeatedHeadersAndFooters(pageBlocks)
     val pageItems =
       pageBlocks.map { blocks ->
         PdfContentReader.checkInterrupted()
         val ordered = readingOrder(blocks.lines + blocks.others, max(bodySize, 6f))
-        paragraphsOf(ordered).also { items -> assignHeadings(items, bodySize) }
+        paragraphsOf(ordered, compounds).also { items -> assignHeadings(items, bodySize) }
       }
-    val items = joinPages(pageItems)
+    val items = joinPages(pageItems, compounds)
     assignListLevels(items)
     val first = pages.first()
     return DocModel(first.width, first.height, margins(pageBlocks), items, header, footer)
@@ -64,7 +84,19 @@ internal object PdfLayoutAnalyzer {
       .maxBy { it.value }
       .key
 
-  private fun blocksOf(page: PageContent): PageBlocks {
+  /** Hyphenated words as written inside lines, to keep the hyphen when such a word breaks at a line end. */
+  private fun compoundsOf(pages: List<PageContent>): Set<String> =
+    pages
+      .flatMap { page -> TextLines.build(page.glyphs) }
+      .flatMap { line -> HYPHENATED_WORD.findAll(line.text).map { it.value.lowercase() } }
+      .toSet()
+
+  private fun blocksOf(
+    page: PageContent,
+    bodySize: Float,
+    compounds: Set<String>,
+    renderer: RegionRenderer,
+  ): PageBlocks {
     val direction =
       page.glyphs
         .groupingBy { it.direction }
@@ -76,13 +108,28 @@ internal object PdfLayoutAnalyzer {
     val tables =
       TableDetector.detect(page.segments).mapNotNull { detected ->
         val inside = flowGlyphs.filter { detected.box.contains(it.box.centerX, it.box.centerY) }
-        val (table, used) = tableOf(detected, inside) ?: return@mapNotNull null
+        val (table, used) = tableOf(detected, inside, compounds) ?: return@mapNotNull null
         flowGlyphs = flowGlyphs - used
         TableBlock(detected.box, table)
       }
-    val lines = TextLines.build(flowGlyphs)
+    var lines = TextLines.build(flowGlyphs)
+    val figures =
+      FigureDetector.detect(page, lines, tables.map { it.box }, bodySize).mapNotNull { figure ->
+        val png = renderer.render(page.index, figure.box) ?: return@mapNotNull null
+        lines = lines - figure.lines
+        ImageBlock(PageImage(png, figure.box))
+      }
+    val borderless =
+      BorderlessTableDetector.detect(lines).map { detected ->
+        lines = lines -
+          detected.rows
+            .flatten()
+            .flatten()
+            .toSet()
+        TableBlock(detected.box, borderlessTableOf(detected, compounds))
+      }
     val images = page.images.filterNot { isBackground(it, page) }.map { ImageBlock(it) }
-    return PageBlocks(page, lines, tables + images)
+    return PageBlocks(page, lines, tables + borderless + figures + images)
   }
 
   /** Full page backgrounds and scans under an OCR text layer would only duplicate the text. */
@@ -95,9 +142,24 @@ internal object PdfLayoutAnalyzer {
     return page.glyphs.count { !it.isSpace && image.box.contains(it.box.centerX, it.box.centerY) } > 20
   }
 
+  private fun borderlessTableOf(
+    detected: BorderlessTableDetector.Detected,
+    compounds: Set<String>,
+  ): Table {
+    val rows =
+      detected.rows.map { row ->
+        row.map { cellLines ->
+          val paragraphs = paragraphsOf(cellLines.sortedWith(compareBy({ it.baseline }, { it.box.left })), compounds)
+          TableCell(paragraphs.filterIsInstance<Paragraph>(), 1, VerticalMerge.NONE)
+        }
+      }
+    return Table(rows, detected.columnWidths)
+  }
+
   private fun tableOf(
     detected: TableDetector.DetectedTable,
     glyphs: List<Glyph>,
+    compounds: Set<String>,
   ): Pair<Table, Set<Glyph>>? {
     val used = mutableSetOf<Glyph>()
     val cells =
@@ -106,7 +168,7 @@ internal object PdfLayoutAnalyzer {
         val cellGlyphs = glyphs.filter { it !in used && cell.area.contains(it.box.centerX, it.box.centerY) }
         used += cellGlyphs
         val lines = TextLines.build(cellGlyphs).sortedWith(compareBy({ it.baseline }, { it.box.left }))
-        cell to paragraphsOf(lines).filterIsInstance<Paragraph>()
+        cell to paragraphsOf(lines, compounds).filterIsInstance<Paragraph>()
       }
     val rows =
       cells
@@ -116,7 +178,8 @@ internal object PdfLayoutAnalyzer {
         .map { row -> row.map { (cell, paragraphs) -> TableCell(paragraphs, cell.colSpan, cell.verticalMerge) } }
     // Boxes and arrows of vector diagrams also form grids, but most of their "cells" stay empty.
     val textCells = cells.filter { it.first.verticalMerge != VerticalMerge.CONTINUE }
-    if (textCells.count { it.second.isEmpty() } >= MAX_EMPTY_CELL_RATIO * textCells.size) return null
+    val filled = textCells.count { it.second.isNotEmpty() }
+    if (filled < 2 || textCells.size - filled >= MAX_EMPTY_CELL_RATIO * textCells.size) return null
     val widths = detected.xs.zipWithNext { a, b -> b - a }
     return Table(rows, widths) to used
   }
@@ -258,7 +321,10 @@ internal object PdfLayoutAnalyzer {
     }
   }
 
-  private fun paragraphsOf(ordered: List<Block>): MutableList<DocItem> {
+  private fun paragraphsOf(
+    ordered: List<Block>,
+    compounds: Set<String>,
+  ): MutableList<DocItem> {
     val items = mutableListOf<DocItem>()
     var current: ParagraphBuilder? = null
     for (block in ordered) {
@@ -269,7 +335,7 @@ internal object PdfLayoutAnalyzer {
           continue
         }
         builder?.let { items.addParagraph(it) }
-        current = ParagraphBuilder(block)
+        current = ParagraphBuilder(block, compounds)
         continue
       }
       current?.let { items.addParagraph(it) }
@@ -291,6 +357,7 @@ internal object PdfLayoutAnalyzer {
 
   private class ParagraphBuilder(
     first: TextLine,
+    private val compounds: Set<String>,
   ) {
     val lines = mutableListOf(first)
     private val markerAndLength = TextLines.listMarker(first.text, first.box.left)
@@ -317,6 +384,7 @@ internal object PdfLayoutAnalyzer {
       if (distance > (leading?.let { it * 1.25f + 0.5f } ?: (1.6f * size))) return false
       if (next.box.left > previous.box.right || next.box.right < previous.box.left) return false
       if (TextLines.listMarker(next.text, next.box.left) != null) return false
+      if (LEADER_SUFFIX.containsMatchIn(previous.text)) return false
       if (previous.allBold != next.allBold) return false
       if (endsShort(previous, next, size)) return false
       if (marker != null) return abs(next.box.left - textLeft) < size || abs(next.box.left - marker.markerLeft) < size
@@ -374,10 +442,11 @@ internal object PdfLayoutAnalyzer {
       val runs = mutableListOf<Run>()
       lines.forEach { line ->
         val lineRuns = line.newRuns()
-        runs.lastOrNull()?.let { joinLines(it, lineRuns.first()) }
+        runs.lastOrNull()?.let { joinLines(it, lineRuns.first(), compounds) }
         runs += lineRuns
       }
       markerAndLength?.let { (_, length) -> removePrefix(runs, length) }
+      LEADER_SUFFIX.find(runs.joinToString("") { it.text })?.let { removeSuffix(runs, it.value.length) }
       return Paragraph(normalize(runs), lines.first().size, marker)
     }
   }
@@ -385,6 +454,7 @@ internal object PdfLayoutAnalyzer {
   private fun joinLines(
     last: Run,
     nextFirst: Run,
+    compounds: Set<String>,
   ) {
     val trimmed = last.text.trimEnd()
     nextFirst.text = nextFirst.text.trimStart()
@@ -392,17 +462,47 @@ internal object PdfLayoutAnalyzer {
       last.text = trimmed.dropLast(1)
       return
     }
-    // shortcut: "well-" + "known" becomes "wellknown", needs a dictionary to tell compounds from hyphenation
-    val hyphenated =
+    val brokenWord =
       trimmed.length >= 2 &&
         trimmed.last() == '-' &&
         trimmed[trimmed.length - 2].isLetter() &&
-        nextFirst.text.firstOrNull()?.isLowerCase() == true
-    if (hyphenated) {
-      last.text = trimmed.dropLast(1)
+        nextFirst.text.firstOrNull()?.isLetter() == true
+    if (!brokenWord) {
+      last.text = "$trimmed "
       return
     }
-    last.text = "$trimmed "
+    val keepHyphen = nextFirst.text.first().isUpperCase() || isCompound(trimmed.dropLast(1), nextFirst.text, compounds)
+    last.text = trimmed.takeIf { keepHyphen } ?: trimmed.dropLast(1)
+  }
+
+  /**
+   * shortcut: without a dictionary, a compound broken at its hyphen is only recognized when the rest is itself
+   * hyphenated ("proof-" + "of-work"), the word appears unbroken elsewhere in the document, or it starts with a
+   * common compound prefix; add a hyphenation dictionary if pilot files still lose hyphens
+   */
+  private fun isCompound(
+    before: String,
+    after: String,
+    compounds: Set<String>,
+  ): Boolean {
+    val head = before.takeLastWhile { it.isLetter() || it == '-' }
+    val tail = after.takeWhile { it.isLetter() || it == '-' }
+    if ('-' in tail) return true
+    if (head.substringAfterLast('-').lowercase() in COMPOUND_PREFIXES) return true
+    return "$head-$tail".lowercase() in compounds
+  }
+
+  private fun removeSuffix(
+    runs: List<Run>,
+    length: Int,
+  ) {
+    var remaining = length
+    for (run in runs.asReversed()) {
+      if (remaining == 0) return
+      val cut = min(remaining, run.text.length)
+      run.text = run.text.dropLast(cut)
+      remaining -= cut
+    }
   }
 
   private fun removePrefix(
@@ -475,13 +575,16 @@ internal object PdfLayoutAnalyzer {
   }
 
   /** A paragraph cut by a page break is joined back, so it stays one translation key. */
-  private fun joinPages(pages: List<List<DocItem>>): List<DocItem> {
+  private fun joinPages(
+    pages: List<List<DocItem>>,
+    compounds: Set<String>,
+  ): List<DocItem> {
     val items = mutableListOf<DocItem>()
     pages.filter { it.isNotEmpty() }.forEach { page ->
       val first = page.first()
       val previous = items.lastOrNull()
       if (previous is Paragraph && first is Paragraph && continuesOnNextPage(previous, first)) {
-        joinLines(previous.runs.last(), first.runs.first())
+        joinLines(previous.runs.last(), first.runs.first(), compounds)
         previous.runs += first.runs
         items += page.drop(1)
         return@forEach

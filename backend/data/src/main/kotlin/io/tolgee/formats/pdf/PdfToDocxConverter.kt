@@ -33,7 +33,7 @@ object PdfToDocxConverter {
         throw PdfConversionException(PdfConversionException.Reason.TOO_LARGE, "The PDF has more than $MAX_PAGES pages")
       }
       val pages = readContent(document)
-      return DocxWriter.write(PdfLayoutAnalyzer.analyze(pages))
+      return DocxWriter.write(PdfLayoutAnalyzer.analyze(pages, PageRegionRenderer(document)))
     }
   }
 

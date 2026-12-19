@@ -43,6 +43,8 @@ internal object TextLines {
   private const val FRAGMENT_GAP = 1.0f
   private const val SPACE_GAP = 0.15f
   private val MULTIPLE_SPACES = Regex(" {2,}")
+  private val LEADER_END = Regex("(?:[.\\u2026\\u00B7_]\\s*){3,}$")
+  private val PAGE_REFERENCE = Regex("\\d{1,4}|[ivxlc]{1,6}", RegexOption.IGNORE_CASE)
 
   private const val BULLETS =
     "[\\u2022\\u25E6\\u25AA\\u25AB\\u2023\\u25CF\\u25CB\\u25A0\\u25A1\\u2043\\u2219\\u00B7\\u2013\\u2014" +
@@ -131,15 +133,22 @@ internal object TextLines {
     val merged = mutableListOf<TextLine>()
     for (fragment in fragments) {
       val previous = merged.lastOrNull()
-      if (previous != null && isMarkerOnly(previous.text) &&
-        fragment.box.left - previous.box.right < 5 * fragment.size
-      ) {
+      if (previous != null && joins(previous, fragment)) {
         merged[merged.lastIndex] = TextLine(previous.glyphs + fragment.glyphs)
         continue
       }
       merged += fragment
     }
     return merged
+  }
+
+  private fun joins(
+    previous: TextLine,
+    next: TextLine,
+  ): Boolean {
+    if (isMarkerOnly(previous.text) && next.box.left - previous.box.right < 5 * next.size) return true
+    // A table of contents entry whose page number sits far right of its dot leader.
+    return LEADER_END.containsMatchIn(previous.text) && PAGE_REFERENCE.matches(next.text)
   }
 
   private fun isMarkerOnly(text: String) = LIST_MARKER.find(text)?.value?.length == text.length

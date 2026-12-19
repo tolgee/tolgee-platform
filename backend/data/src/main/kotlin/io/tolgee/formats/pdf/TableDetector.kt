@@ -57,7 +57,8 @@ internal object TableDetector {
     val hs = segments.filter { it.isHorizontal }
     val vs = segments.filterNot { it.isHorizontal }
     val xs = cluster(vs.map { it.x1 })
-    val ys = cluster(hs.map { it.y1 })
+    // Vertical rules running past the last horizontal one close a row cut off at the page end.
+    val ys = cluster(hs.map { it.y1 } + listOfNotNull(vs.minOfOrNull { it.y1 }, vs.maxOfOrNull { it.y2 }))
     // A single column of boxes reads fine as paragraphs, and page frames would otherwise swallow the page.
     if (xs.size < 3 || ys.size < 2) return null
 

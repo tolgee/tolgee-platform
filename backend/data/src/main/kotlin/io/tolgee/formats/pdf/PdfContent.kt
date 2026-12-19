@@ -59,10 +59,13 @@ internal class PageImage(
 )
 
 internal class PageContent(
+  val index: Int,
   val width: Float,
   val height: Float,
   val glyphs: List<Glyph>,
   val unmappedGlyphCount: Int,
   val segments: List<Segment>,
+  /** Bounding boxes of painted vector paths. */
+  val drawings: List<Box>,
   val images: List<PageImage>,
 )

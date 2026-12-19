@@ -256,6 +256,131 @@ class PdfToDocxConverterTest {
   }
 
   @Test
+  fun `turns aligned columns without rules into a word table`() {
+    val docx =
+      convert(
+        page {
+          text(50f, 100f, "Price list")
+          listOf("Plan" to "Billing", "Basic" to "Monthly", "Business" to "Yearly", "Enterprise" to "Custom")
+            .forEachIndexed { index, (plan, billing) ->
+              val top = 130f + index * 15f
+              text(50f, top, plan)
+              text(200f, top, billing)
+              text(350f, top, "EUR ${index * 10}")
+            }
+          text(50f, 220f, "Prices include VAT and are billed in advance.")
+        },
+      )
+
+    val table = docx.tables.single()
+    table.rows.map { row -> row.tableCells.map { it.text } }.assert.containsExactly(
+      listOf("Plan", "Billing", "EUR 0"),
+      listOf("Basic", "Monthly", "EUR 10"),
+      listOf("Business", "Yearly", "EUR 20"),
+      listOf("Enterprise", "Custom", "EUR 30"),
+    )
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "Price list",
+      "Prices include VAT and are billed in advance.",
+    )
+  }
+
+  @Test
+  fun `keeps diagram labels inside a rendered figure`() {
+    val docx =
+      convert(
+        page {
+          lines(50f, 100f, "The diagram below shows how blocks", "are chained together by their hashes.")
+          listOf(50f, 200f, 350f).forEach { x ->
+            addRect(x, 842f - 220f, 100f, 60f)
+            stroke()
+          }
+          hLine(150f, 200f, 190f)
+          hLine(300f, 350f, 190f)
+          text(60f, 185f, "Block")
+          text(60f, 200f, "Hash")
+          text(210f, 185f, "Block")
+          text(210f, 200f, "Hash")
+          text(360f, 185f, "Tx")
+          lines(50f, 260f, "Each block refers to the previous one.")
+        },
+      )
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "The diagram below shows how blocks are chained together by their hashes.",
+      "Each block refers to the previous one.",
+    )
+    docx.allPictures.size.assert
+      .isEqualTo(1)
+  }
+
+  @Test
+  fun `keeps a formula together as a rendered image`() {
+    val docx =
+      convert(
+        page {
+          lines(50f, 100f, "The probability is computed as follows:")
+          text(80f, 125f, "q")
+          text(70f, 135f, "P = 1 +")
+          text(80f, 145f, "p")
+          lines(50f, 175f, "where p and q are the two probabilities.")
+        },
+      )
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "The probability is computed as follows:",
+      "where p and q are the two probabilities.",
+    )
+    docx.allPictures.size.assert
+      .isEqualTo(1)
+  }
+
+  @Test
+  fun `keeps the hyphen of compounds broken at the line end`() {
+    val docx =
+      convert(
+        page {
+          lines(
+            50f,
+            100f,
+            "Our proof-",
+            "of-work system builds on a well-",
+            "known idea, so its transla-",
+            "tion is simple. Mining is proof-",
+            "of-work too.",
+          )
+        },
+      )
+
+    docx.textParagraphs().single().text.assert.isEqualTo(
+      "Our proof-of-work system builds on a well-known idea, so its translation is simple. " +
+        "Mining is proof-of-work too.",
+    )
+  }
+
+  @Test
+  fun `drops dot leaders and page numbers from table of contents entries`() {
+    val docx =
+      convert(
+        page {
+          text(50f, 100f, "Contents")
+          text(50f, 130f, "Introduction .............................................. 3")
+          text(50f, 150f, "Getting started ..........................................")
+          text(400f, 150f, "12")
+          text(50f, 170f, "Appendix . . . . . . . . . . . . . . . . . . . . . . . . . . iv")
+        },
+      )
+
+    docx.textParagraphs().map { it.text }.assert.containsExactly(
+      "Contents",
+      "Introduction",
+      "Getting started",
+      "Appendix",
+    )
+    docx.tables.assert.isEmpty()
+  }
+
+  @Test
   fun `rejects a pdf without a text layer`() {
     val bytes =
       pdfBytes(
