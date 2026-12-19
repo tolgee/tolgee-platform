@@ -16,6 +16,7 @@ import io.tolgee.model.mtServiceConfig.Formality
 import io.tolgee.service.machineTranslation.MtServiceInfo
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import org.hibernate.Session
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -283,6 +284,17 @@ class MachineTranslationSettingsControllerTest : ProjectAuthControllerTest() {
           node("enabledServices").isArray.isEqualTo("""[ "AWS" ]""")
         }
       }
+    }
+  }
+
+  @Test
+  fun `reading the settings does not modify stored configs`() {
+    executeInNewTransaction {
+      mtServiceConfigService.getProjectSettings(testData.projectBuilder.self)
+      entityManager
+        .unwrap(Session::class.java)
+        .isDirty.assert
+        .isFalse()
     }
   }
 

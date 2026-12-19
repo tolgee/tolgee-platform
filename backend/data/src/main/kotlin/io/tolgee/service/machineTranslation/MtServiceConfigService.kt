@@ -294,13 +294,6 @@ class MtServiceConfigService(
           val defaultConfig = getDefaultConfig(project)
           configs.add(0, defaultConfig)
         }
-        configs.forEach { config ->
-          // put primary service first
-          config.enabledServices =
-            config.enabledServices
-              .sortedByDescending { config.primaryService == it }
-              .toSortedSet()
-        }
       }
   }
 

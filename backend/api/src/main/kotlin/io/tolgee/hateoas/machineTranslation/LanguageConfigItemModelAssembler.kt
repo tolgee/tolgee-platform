@@ -18,8 +18,8 @@ class LanguageConfigItemModelAssembler :
       targetLanguageTag = entity.targetLanguage?.tag,
       targetLanguageName = entity.targetLanguage?.name,
       primaryService = entity.primaryService,
-      enabledServices = entity.enabledServices,
-      enabledServicesInfo = entity.enabledServicesInfo.toSet(),
+      enabledServices = entity.enabledServices.toSortedSet(),
+      enabledServicesInfo = entity.enabledServicesInfo.sortedBy { it.serviceType }.toSet(),
       primaryServiceInfo = entity.primaryServiceInfo,
     )
 }
