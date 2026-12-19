@@ -27,7 +27,14 @@ const StyledDialog = styled(Dialog)`
   transition: 'margin-bottom 0.2s ease-in-out';
 `;
 
-export const TranslationsHeader = () => {
+const TITLE_HEIGHT = 44;
+
+type Props = {
+  /** Rendered in the sticky header above the controls. */
+  title?: React.ReactNode;
+};
+
+export const TranslationsHeader = ({ title }: Props) => {
   const prefilter = useTranslationsSelector((c) => c.prefilter);
   const [newCreateDialog, setNewCreateDialog] = useUrlSearchState('create', {
     defaultVal: 'false',
@@ -87,7 +94,10 @@ export const TranslationsHeader = () => {
       )}
 
       {!prefilter ? (
-        <StickyHeader height={isSmall ? 46 : 55}>{controls}</StickyHeader>
+        <StickyHeader height={(isSmall ? 46 : 55) + (title ? TITLE_HEIGHT : 0)}>
+          {title && <Box height={TITLE_HEIGHT}>{title}</Box>}
+          {controls}
+        </StickyHeader>
       ) : (
         <Box sx={{ marginX: -0.5 }}>{controls}</Box>
       )}

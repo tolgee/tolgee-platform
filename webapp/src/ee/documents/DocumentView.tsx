@@ -100,7 +100,7 @@ const PdfBanner = ({
       {replaceOpen && (
         <DocumentUploadDialog
           projectId={projectId}
-          replaceName={document.name}
+          replaceDocumentId={document.id}
           onClose={() => setReplaceOpen(false)}
           onUploaded={() => refetchTranslations()}
         />
@@ -151,41 +151,50 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
       ]}
       wrapperProps={{ style: { paddingBottom: 0, paddingTop: '3px' } }}
     >
-      <Box display="flex" alignItems="center" gap={1} my={1}>
-        <Typography variant="h5" data-cy="document-title">
-          {document.name}
-        </Typography>
-        <Chip size="small" label={document.format} />
-        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          <T
-            keyName="document_version_and_segments"
-            params={{
-              version: document.version,
-              count: document.segmentCount,
-            }}
-          />
-        </Typography>
-        {!previewOpen && (
-          <Button
-            size="small"
-            startIcon={<Eye width={18} height={18} />}
-            onClick={() => setPreviewOpen(true)}
-            data-cy="document-preview-show"
-          >
-            <T keyName="document_preview_show" />
-          </Button>
-        )}
-        <DocumentExportMenu
-          projectId={project.id}
-          document={document}
-          variant="contained"
-        />
-      </Box>
       {document.format === 'PDF' && (
         <PdfBanner projectId={project.id} document={document} />
       )}
       <BatchOperationsChangeIndicator />
-      <TranslationsHeader />
+      <TranslationsHeader
+        title={
+          <Box
+            display="flex"
+            alignItems="center"
+            gap={1}
+            height="100%"
+            px={0.5}
+          >
+            <Typography variant="h6" data-cy="document-title">
+              {document.name}
+            </Typography>
+            <Chip size="small" label={document.format} />
+            <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+              <T
+                keyName="document_version_and_segments"
+                params={{
+                  version: document.version,
+                  count: document.segmentCount,
+                }}
+              />
+            </Typography>
+            {!previewOpen && (
+              <Button
+                size="small"
+                startIcon={<Eye width={18} height={18} />}
+                onClick={() => setPreviewOpen(true)}
+                data-cy="document-preview-show"
+              >
+                <T keyName="document_preview_show" />
+              </Button>
+            )}
+            <DocumentExportMenu
+              projectId={project.id}
+              document={document}
+              variant="contained"
+            />
+          </Box>
+        }
+      />
       <StyledColumns>
         {translations?.length ? (
           <TranslationsList

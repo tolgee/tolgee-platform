@@ -28,15 +28,15 @@ type Props = {
   projectId: number;
   onClose: () => void;
   onUploaded?: (document: DocumentModel) => void;
-  /** Uploads the selected DOCX as a new version of the document with this name. */
-  replaceName?: string;
+  /** Uploads the selected DOCX as a new version of this document. */
+  replaceDocumentId?: number;
 };
 
 export const DocumentUploadDialog = ({
   projectId,
   onClose,
   onUploaded,
-  replaceName,
+  replaceDocumentId,
 }: Props) => {
   const [file, setFile] = useState<FilesType[number] | null>(null);
 
@@ -49,13 +49,11 @@ export const DocumentUploadDialog = ({
 
   const handleUpload = () => {
     if (!file) return;
-    const content = replaceName
-      ? new File([file.file], replaceName, { type: file.file.type })
-      : file.file;
     uploadMutation.mutate(
       {
         path: { projectId },
-        content: { 'multipart/form-data': { file: content as any } },
+        query: { documentId: replaceDocumentId },
+        content: { 'multipart/form-data': { file: file.file as any } },
       },
       {
         onSuccess(data) {
@@ -79,7 +77,7 @@ export const DocumentUploadDialog = ({
       data-cy="document-upload-dialog"
     >
       <DialogTitle>
-        {replaceName ? (
+        {replaceDocumentId ? (
           <T keyName="document_replace_title" />
         ) : (
           <T keyName="document_upload_title" />
@@ -93,7 +91,7 @@ export const DocumentUploadDialog = ({
             setFile(f);
           }}
           acceptedFileTypes={
-            replaceName
+            replaceDocumentId
               ? [{ extension: '.docx', icon: File06 }]
               : [
                   { extension: '.docx', icon: File06 },
@@ -101,7 +99,7 @@ export const DocumentUploadDialog = ({
                 ]
           }
           helperText={
-            replaceName ? (
+            replaceDocumentId ? (
               <T keyName="document_replace_hint" />
             ) : (
               <T keyName="document_upload_hint" />
