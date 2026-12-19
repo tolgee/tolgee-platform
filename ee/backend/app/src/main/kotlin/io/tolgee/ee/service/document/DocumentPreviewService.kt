@@ -13,7 +13,8 @@ class DocumentPreviewService(
 ) {
   companion object {
     const val PAGE_DPI = 150f
-    private val MARKUP = Regex("""</?[a-z]+\d+>|\{\s*[a-z]+\d+\s*}""")
+    private val TAG = Regex("""</?[a-z]+\d+>""")
+    private val PLACEHOLDER = Regex("""\{\s*[a-z]+\d+\s*}""")
   }
 
   class Preview(
@@ -57,5 +58,6 @@ class DocumentPreviewService(
   private fun renderPdf(rebuilt: DocumentService.RebuiltDocument): ByteArray =
     pdfCache.get(rebuilt.revision) { gotenbergClient.convertDocxToPdf(rebuilt.docx) }
 
-  private fun plainText(segmentText: String): String = IcuUnescaper(segmentText.replace(MARKUP, "")).unescaped
+  private fun plainText(segmentText: String): String =
+    IcuUnescaper(segmentText.replace(TAG, "").replace(PLACEHOLDER, " ")).unescaped
 }
