@@ -1,0 +1,11 @@
+# Document rendering for document translation (preview and PDF export) during development.
+# Run: cd docker && docker compose -f docker-compose.gotenberg-dev.yaml up -d
+# Then set tolgee.document-translation.gotenberg-url: http://localhost:3007 in application-dev.yaml
+name: tolgee-gotenberg-dev
+
+services:
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    ports:
+      - "3007:3000"
+    restart: unless-stopped
