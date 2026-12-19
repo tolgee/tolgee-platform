@@ -99,6 +99,7 @@ const DocumentRow = ({
   languages: LanguageModel[];
 }) => {
   const { satisfiesPermission } = useProjectPermissions();
+  const { t } = useTranslate();
   const formatDate = useDateFormatter();
   const config = useConfig();
   const [aiTranslateOpen, setAiTranslateOpen] = useState(false);
@@ -169,10 +170,11 @@ const DocumentRow = ({
       <Box display="flex" alignItems="center">
         {config.llm.enabled &&
           satisfiesPermission('translations.batch-machine') && (
-            <Tooltip title={<T keyName="document_ai_translate_button" />}>
+            <Tooltip title={t('document_ai_translate_button')}>
               <IconButton
                 size="small"
                 onClick={() => setAiTranslateOpen(true)}
+                aria-label={t('document_ai_translate_button')}
                 data-cy="document-row-ai-translate"
               >
                 <Stars width={18} height={18} />
@@ -181,11 +183,11 @@ const DocumentRow = ({
           )}
         <DocumentExportMenu projectId={projectId} document={document} />
         {satisfiesPermission('keys.delete') && (
-          <Tooltip title={<T keyName="document_delete_tooltip" />}>
+          <Tooltip title={t('document_delete_tooltip')}>
             <IconButton
               size="small"
               onClick={handleDelete}
-              aria-label="delete"
+              aria-label={t('document_delete_tooltip')}
               data-cy="document-delete-button"
             >
               <Trash01 width={18} height={18} />

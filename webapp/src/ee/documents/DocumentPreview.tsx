@@ -396,12 +396,16 @@ export const DocumentPreview = ({
         </Tooltip>
       </StyledHeader>
       <Box height={4}>{preview.isFetching && <LinearProgress />}</Box>
+      {errorCode && (
+        <Alert
+          severity="warning"
+          sx={{ m: 1 }}
+          data-cy="document-preview-error"
+        >
+          <TranslatedError code={errorCode} />
+        </Alert>
+      )}
       <StyledPages ref={pagesRef}>
-        {errorCode && (
-          <Alert severity="warning" data-cy="document-preview-error">
-            <TranslatedError code={errorCode} />
-          </Alert>
-        )}
         {preview.data?.pages.map((page) => (
           <PreviewPage
             key={page.index}

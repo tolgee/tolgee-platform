@@ -58,6 +58,9 @@ export const TranslationsHeader = ({ title }: Props) => {
   const translationsTotal = useTranslationsSelector((c) => c.translationsTotal);
 
   const dataReady = useTranslationsSelector((c) => c.dataReady);
+  const documentMode = useTranslationsSelector(
+    (c) => c.documentId !== undefined
+  );
 
   function closeGracefully() {
     if (dirty) {
@@ -109,10 +112,17 @@ export const TranslationsHeader = ({ title }: Props) => {
             variant="body2"
             data-cy="translations-key-count"
           >
-            <T
-              keyName="translations_results_count"
-              params={{ count: String(translationsTotal) }}
-            />
+            {documentMode ? (
+              <T
+                keyName="document_segment_count"
+                params={{ count: translationsTotal }}
+              />
+            ) : (
+              <T
+                keyName="translations_results_count"
+                params={{ count: String(translationsTotal) }}
+              />
+            )}
           </Typography>
         </StyledResultCount>
       ) : null}

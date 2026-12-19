@@ -3,6 +3,7 @@ import { useTranslate } from '@tolgee/react';
 import { Stars } from 'tg.component/CustomIcons';
 import { usePosthog } from 'tg.hooks/usePosthog';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useProject } from 'tg.hooks/useProject';
 import { usePromptUrlState } from 'tg.views/projects/translations/useUrlPromptState';
 
 const StyledContainer = styled('div')`
@@ -50,6 +51,7 @@ export const MachineTranslationPromptWrapper = ({
 }: Props) => {
   const { setAiPlayground, setOpenPrompt } = usePromptUrlState();
   const { satisfiesPermission } = useProjectPermissions();
+  const isDocuments = useProject().type === 'DOCUMENTS';
 
   const ph = usePosthog();
 
@@ -62,7 +64,7 @@ export const MachineTranslationPromptWrapper = ({
           <StyledTitleText>{t('machine_translation_ai_title')}</StyledTitleText>
         </StyledTitle>
         <Box>
-          {satisfiesPermission('prompts.edit') && (
+          {satisfiesPermission('prompts.edit') && !isDocuments && (
             <Button
               data-cy="llm-machine-translation-customize"
               color="primary"
