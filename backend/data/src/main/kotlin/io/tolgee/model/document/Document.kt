@@ -26,6 +26,9 @@ class Document(
   var format: DocumentFormat,
   @Column(nullable = false)
   var version: Int = 1,
+  /** The working DOCX: the upload itself, or the DOCX converted from an uploaded PDF. */
   @Column(nullable = false)
   var storedFileName: String,
+  /** The uploaded PDF the working DOCX was converted from. */
+  var sourceFileName: String? = null,
 ) : StandardAuditModel()

@@ -74,8 +74,8 @@ class DocumentController(
       file.originalFilename?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
     if (file.size > DocumentService.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
-    val document = documentService.upload(projectHolder.project.id, name, file.bytes)
-    return toModel(document)
+    val prepared = documentService.prepareUpload(projectHolder.project, name, file.bytes)
+    return toModel(documentService.upload(projectHolder.project.id, prepared))
   }
 
   @GetMapping("")
@@ -137,17 +137,37 @@ class DocumentController(
         DocumentFormat.DOCX -> documentService.rebuild(projectId, documentId, languageTag).docx to DOCX_MEDIA_TYPE
         DocumentFormat.PDF -> documentPreviewService.exportPdf(projectId, documentId, languageTag) to "application/pdf"
       }
+    return attachment(bytes, mediaType, "${baseName}_$languageTag.${format.name.lowercase()}")
+  }
+
+  private fun attachment(
+    bytes: ByteArray,
+    mediaType: String,
+    fileName: String,
+  ): ResponseEntity<ByteArray> {
     val headers =
       HttpHeaders().apply {
         contentType = MediaType.parseMediaType(mediaType)
         accessControlExposeHeaders = listOf("Content-Disposition")
-        contentDisposition =
-          ContentDisposition
-            .attachment()
-            .filename("${baseName}_$languageTag.${format.name.lowercase()}", Charsets.UTF_8)
-            .build()
+        contentDisposition = ContentDisposition.attachment().filename(fileName, Charsets.UTF_8).build()
       }
     return ResponseEntity.ok().headers(headers).body(bytes)
+  }
+
+  @GetMapping("/{documentId:[0-9]+}/converted-docx")
+  @Operation(
+    summary = "Download the source DOCX of a document",
+    description = "For a PDF document, the DOCX converted from it, which is what gets translated and exported.",
+  )
+  @ReadOnlyOperation
+  @RequiresProjectPermissions([Scope.KEYS_VIEW])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  fun getConvertedDocx(
+    @PathVariable documentId: Long,
+  ): ResponseEntity<ByteArray> {
+    val (document, docx) = documentService.getWorkingDocx(projectHolder.project.id, documentId)
+    return attachment(docx, DOCX_MEDIA_TYPE, "${document.name.substringBeforeLast('.')}.docx")
   }
 
   @GetMapping("/{documentId:[0-9]+}/preview")

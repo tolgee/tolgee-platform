@@ -20,9 +20,12 @@ import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
+import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import org.apache.pdfbox.pdmodel.font.PDType1Font
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts
 import org.apache.poi.xwpf.usermodel.XWPFDocument
@@ -251,6 +254,51 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  @ProjectJWTAuthTestMethod
+  fun `uploads PDF through DOCX conversion`() {
+    save()
+    var documentId = 0L
+    uploadRaw("contract.pdf", pdf("Data Processing Agreement", "The parties agree on the terms."))
+      .andIsOk
+      .andAssertThatJson {
+        node("format").isEqualTo("PDF")
+        node("id").asNumber().satisfies { documentId = it.toLong() }
+      }
+    performProjectAuthGet("translations?filterDocumentId=$documentId&languages=en").andIsOk.andAssertThatJson {
+      node("_embedded.keys[0].translations.en.text").isString.contains("Data Processing Agreement")
+    }
+
+    val converted = performProjectAuthGet("documents/$documentId/converted-docx").andIsOk.andReturn()
+
+    converted.response
+      .getHeader("Content-Disposition")!!
+      .assert
+      .contains("contract.docx")
+    XWPFDocument(converted.response.contentAsByteArray.inputStream()).use { doc ->
+      doc.paragraphs
+        .joinToString(" ") { it.text }
+        .assert
+        .contains("The parties agree on the terms.")
+    }
+    performProjectAuthGet("documents/$documentId/export?languageTag=cs&format=DOCX").andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `rejects PDFs that cannot be converted`() {
+    save()
+    uploadRaw("broken.pdf", "not a pdf".toByteArray())
+      .andIsBadRequest
+      .andHasErrorMessage(Message.INVALID_DOCUMENT)
+    uploadRaw("scan.pdf", pdf())
+      .andIsBadRequest
+      .andHasErrorMessage(Message.PDF_HAS_NO_TEXT_LAYER)
+    uploadRaw("secret.pdf", encryptedPdf("Secret text"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.DOCUMENT_ENCRYPTED)
+  }
+
+  @Test
   fun `creates documents project only with the feature`() {
     save()
     val request =
@@ -303,6 +351,15 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       paragraphs.forEach { doc.createParagraph().createRun().setText(it) }
       ByteArrayOutputStream().also { doc.write(it) }.toByteArray()
     }
+
+  private fun encryptedPdf(text: String): ByteArray {
+    val encrypted =
+      Loader.loadPDF(pdf(text)).use { document ->
+        document.protect(StandardProtectionPolicy("owner", "user", AccessPermission()))
+        ByteArrayOutputStream().also { document.save(it) }.toByteArray()
+      }
+    return encrypted
+  }
 
   private fun pdf(vararg lines: String): ByteArray =
     PDDocument().use { document ->

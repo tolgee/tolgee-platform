@@ -6912,4 +6912,9 @@
                                  constraintName="FK_document_segment_key_id" onDelete="CASCADE"
                                  referencedColumnNames="id" referencedTableName="key"/>
     </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-4">
+        <addColumn tableName="document">
+            <column name="source_file_name" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

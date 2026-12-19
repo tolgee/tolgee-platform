@@ -3,11 +3,14 @@ package io.tolgee.ee.service.document
 import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.constants.FileStoragePath
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.docx.DocxRebuilder
 import io.tolgee.formats.docx.DocxSegment
 import io.tolgee.formats.docx.DocxSegmenter
+import io.tolgee.formats.pdf.PdfConversionException
+import io.tolgee.formats.pdf.PdfToDocxConverter
 import io.tolgee.model.Language
 import io.tolgee.model.Project
 import io.tolgee.model.document.Document
@@ -26,6 +29,7 @@ import io.tolgee.service.project.ProjectService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
+import jakarta.annotation.PreDestroy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -34,6 +38,10 @@ import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 @Service
 class DocumentService(
@@ -50,6 +58,7 @@ class DocumentService(
   companion object {
     const val MAX_FILE_SIZE = 50L * 1024 * 1024
     const val MAX_SEGMENTS = 20_000
+    const val PDF_CONVERSION_TIMEOUT_SECONDS = 120L
   }
 
   data class Stats(
@@ -79,29 +88,75 @@ class DocumentService(
     documentRepository.findByProjectIdAndId(projectId, documentId)
       ?: throw NotFoundException(Message.DOCUMENT_NOT_FOUND)
 
-  @Transactional
-  fun upload(
-    projectId: Long,
+  class PreparedUpload(
+    val name: String,
+    val format: DocumentFormat,
+    val docx: ByteArray,
+    val pdf: ByteArray?,
+  )
+
+  // shortcut: two conversions at a time per instance, move to a batch job when uploads queue up
+  private val pdfConversionExecutor = Executors.newFixedThreadPool(2)
+
+  @PreDestroy
+  fun shutdown() {
+    pdfConversionExecutor.shutdownNow()
+  }
+
+  /** Validates the file and converts a PDF to DOCX, outside of any transaction because conversion is slow. */
+  fun prepareUpload(
+    project: ProjectDto,
     fileName: String,
     bytes: ByteArray,
-  ): Document {
-    val project = projectService.get(projectId)
+  ): PreparedUpload {
     if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
     if (bytes.size > MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
     val format = formatOf(fileName)
-    // shortcut: PDF upload waits for the PDF to DOCX converter (branch jancizmar/pdf-to-docx)
-    if (format == DocumentFormat.PDF) throw BadRequestException(Message.PDF_DOCUMENTS_NOT_SUPPORTED_YET)
-    val segments = segment(bytes)
+    if (format == DocumentFormat.DOCX) return PreparedUpload(fileName, format, bytes, null)
+    return PreparedUpload(fileName, format, convertPdf(bytes), bytes)
+  }
+
+  private fun convertPdf(pdf: ByteArray): ByteArray {
+    val conversion = pdfConversionExecutor.submit<ByteArray> { PdfToDocxConverter.convert(pdf.inputStream()) }
+    try {
+      return conversion.get(PDF_CONVERSION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    } catch (e: TimeoutException) {
+      conversion.cancel(true)
+      throw BadRequestException(Message.DOCUMENT_CONVERSION_TIMEOUT)
+    } catch (e: ExecutionException) {
+      val cause = e.cause as? PdfConversionException ?: throw e
+      throw BadRequestException(pdfConversionMessage(cause.reason))
+    }
+  }
+
+  private fun pdfConversionMessage(reason: PdfConversionException.Reason): Message =
+    when (reason) {
+      PdfConversionException.Reason.INVALID_PDF -> Message.INVALID_DOCUMENT
+      PdfConversionException.Reason.ENCRYPTED -> Message.DOCUMENT_ENCRYPTED
+      PdfConversionException.Reason.NO_TEXT_LAYER -> Message.PDF_HAS_NO_TEXT_LAYER
+      PdfConversionException.Reason.TOO_LARGE -> Message.DOCUMENT_TOO_LARGE
+    }
+
+  @Transactional
+  fun upload(
+    projectId: Long,
+    upload: PreparedUpload,
+  ): Document {
+    val project = projectService.get(projectId)
+    if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
+    val segments = segment(upload.docx)
     val baseLanguage = project.baseLanguage ?: throw IllegalStateException("Project has no base language")
 
-    val storedFileName = "${FileStoragePath.DOCUMENTS}/$projectId/${UUID.randomUUID()}.docx"
-    fileStorage.storeFile(storedFileName, bytes)
-    deleteFileAfterCompletion(storedFileName, onlyOnRollback = true)
+    val storedFileName = storeFile(projectId, upload.docx, "docx")
+    val sourceFileName = upload.pdf?.let { storeFile(projectId, it, "pdf") }
 
-    val existing = documentRepository.findByProjectIdAndName(projectId, fileName)
-    if (existing != null) return reupload(existing, segments, storedFileName, project, baseLanguage)
+    val existing = documentRepository.findByProjectIdAndName(projectId, upload.name)
+    if (existing != null) return reupload(existing, segments, storedFileName, sourceFileName, project, baseLanguage)
 
-    val document = documentRepository.save(Document(project, fileName, format, 1, storedFileName))
+    val document =
+      documentRepository.save(
+        Document(project, upload.name, upload.format, 1, storedFileName, sourceFileName),
+      )
     segments.forEach { segment ->
       val key = createKey(project, document, segment, baseLanguage)
       documentSegmentRepository.save(segment.toEntity(document, key))
@@ -117,6 +172,7 @@ class DocumentService(
     document: Document,
     segments: List<DocxSegment>,
     storedFileName: String,
+    sourceFileName: String?,
     project: Project,
     baseLanguage: Language,
   ): Document {
@@ -129,12 +185,13 @@ class DocumentService(
     val reusedKeys = segments.map { unusedByText[it.text]?.removeFirstOrNull()?.key }
     val reusedKeyIds = reusedKeys.mapNotNull { it?.id }.toSet()
     val oldKeysByPosition = oldSegments.associate { it.position to it.key }
-    val oldFile = document.storedFileName
+    val oldFiles = listOfNotNull(document.storedFileName, document.sourceFileName)
 
     documentSegmentRepository.deleteAll(oldSegments)
     documentSegmentRepository.flush()
     document.version++
     document.storedFileName = storedFileName
+    document.sourceFileName = sourceFileName
     documentRepository.save(document)
 
     segments.forEachIndexed { index, segment ->
@@ -149,7 +206,7 @@ class DocumentService(
 
     val unusedKeyIds = oldSegments.map { it.key.id }.filter { it !in reusedKeyIds }
     if (unusedKeyIds.isNotEmpty()) keyService.hardDeleteMultiple(unusedKeyIds)
-    deleteFileAfterCompletion(oldFile, onlyOnRollback = false)
+    oldFiles.forEach { deleteFileAfterCompletion(it, onlyOnRollback = false) }
     return document
   }
 
@@ -164,7 +221,9 @@ class DocumentService(
     documentSegmentRepository.deleteAll(segments)
     documentRepository.delete(document)
     if (keyIds.isNotEmpty()) keyService.hardDeleteMultiple(keyIds)
-    deleteFileAfterCompletion(document.storedFileName, onlyOnRollback = false)
+    listOfNotNull(document.storedFileName, document.sourceFileName).forEach {
+      deleteFileAfterCompletion(it, onlyOnRollback = false)
+    }
   }
 
   @Transactional(readOnly = true)
@@ -298,6 +357,25 @@ class DocumentService(
     document: Document,
     key: Key,
   ) = DocumentSegment(document, key, position, blockType, inlineCodes)
+
+  fun getWorkingDocx(
+    projectId: Long,
+    documentId: Long,
+  ): Pair<Document, ByteArray> {
+    val document = get(projectId, documentId)
+    return document to fileStorage.readFile(document.storedFileName)
+  }
+
+  private fun storeFile(
+    projectId: Long,
+    bytes: ByteArray,
+    extension: String,
+  ): String {
+    val path = "${FileStoragePath.DOCUMENTS}/$projectId/${UUID.randomUUID()}.$extension"
+    fileStorage.storeFile(path, bytes)
+    deleteFileAfterCompletion(path, onlyOnRollback = true)
+    return path
+  }
 
   private fun deleteFileAfterCompletion(
     path: String,
