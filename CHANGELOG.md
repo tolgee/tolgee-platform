@@ -1,3 +1,10 @@
+# [3.267.0](https://github.com/tolgee/tolgee-platform/compare/v3.266.1...v3.267.0) (2026-12-19)
+
+
+### Features
+
+* notifications about work waiting for you ([#4149](https://github.com/tolgee/tolgee-platform/issues/4149)) ([b63098a](https://github.com/tolgee/tolgee-platform/commit/b63098a28531e88f07746c8d573d6800429c7f94)), closes [#3292](https://github.com/tolgee/tolgee-platform/issues/3292)
+
 ## [3.266.1](https://github.com/tolgee/tolgee-platform/compare/v3.266.0...v3.266.1) (2026-12-18)
 
 
