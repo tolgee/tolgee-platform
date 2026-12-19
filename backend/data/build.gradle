@@ -222,6 +222,7 @@ dependencies {
     implementation("com.opencsv:opencsv:5.11.1")
     implementation 'org.apache.poi:poi:5.4.0'
     implementation 'org.apache.poi:poi-ooxml:5.4.0'
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8'
 
     /**
      * Google translation API

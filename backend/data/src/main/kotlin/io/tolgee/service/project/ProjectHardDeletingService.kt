@@ -1,7 +1,9 @@
 package io.tolgee.service.project
 
 import io.tolgee.batch.BatchJobService
+import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.constants.Caches
+import io.tolgee.constants.FileStoragePath
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.events.OnProjectSoftDeleted
 import io.tolgee.model.Project
@@ -66,6 +68,7 @@ class ProjectHardDeletingService(
   private val entityManager: EntityManager,
   private val projectQaConfigRepository: ProjectQaConfigRepository,
   private val userPreferencesRepository: UserPreferencesRepository,
+  private val fileStorage: FileStorage,
 ) : Logging {
   @Transactional
   @CacheEvict(cacheNames = [Caches.PROJECTS], key = "#project.id")
@@ -134,6 +137,7 @@ class ProjectHardDeletingService(
       }
 
       avatarService.unlinkAvatarFiles(project)
+      fileStorage.pruneDirectory("${FileStoragePath.DOCUMENTS}/$projectId")
 
       // Flush and clear before batch job deletion to prevent TransientObjectException
       // The batch job service uses entity-based deletion which can cause issues

@@ -1,0 +1,320 @@
+package io.tolgee.ee.service.document
+
+import io.tolgee.component.fileStorage.FileStorage
+import io.tolgee.constants.FileStoragePath
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.formats.docx.DocxRebuilder
+import io.tolgee.formats.docx.DocxSegment
+import io.tolgee.formats.docx.DocxSegmenter
+import io.tolgee.model.Language
+import io.tolgee.model.Project
+import io.tolgee.model.document.Document
+import io.tolgee.model.document.DocumentFormat
+import io.tolgee.model.document.DocumentSegment
+import io.tolgee.model.document.ProjectType
+import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.key.Key
+import io.tolgee.repository.TranslationRepository
+import io.tolgee.repository.document.DocumentRepository
+import io.tolgee.repository.document.DocumentSegmentRepository
+import io.tolgee.service.key.KeyMetaService
+import io.tolgee.service.key.KeyService
+import io.tolgee.service.language.LanguageService
+import io.tolgee.service.project.ProjectService
+import io.tolgee.service.translation.TranslationService
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.security.MessageDigest
+import java.util.UUID
+
+@Service
+class DocumentService(
+  private val documentRepository: DocumentRepository,
+  private val documentSegmentRepository: DocumentSegmentRepository,
+  private val translationRepository: TranslationRepository,
+  private val projectService: ProjectService,
+  private val keyService: KeyService,
+  private val keyMetaService: KeyMetaService,
+  private val translationService: TranslationService,
+  private val languageService: LanguageService,
+  private val fileStorage: FileStorage,
+) : Logging {
+  companion object {
+    const val MAX_FILE_SIZE = 50L * 1024 * 1024
+    const val MAX_SEGMENTS = 20_000
+  }
+
+  data class Stats(
+    val segmentCount: Int,
+    val wordCount: Int,
+    val stateCounts: Map<String, Map<TranslationState, Int>>,
+  )
+
+  class RebuiltDocument(
+    val document: Document,
+    val docx: ByteArray,
+    /** Changes whenever the document or any of its translations in the language changes. */
+    val revision: String,
+    /** Text shown for each segment in segment order: the translation, or the source when untranslated. */
+    val segmentTexts: List<Pair<Long, String>>,
+  )
+
+  fun list(
+    projectId: Long,
+    pageable: Pageable,
+  ): Page<Document> = documentRepository.findAllByProjectId(projectId, pageable)
+
+  fun get(
+    projectId: Long,
+    documentId: Long,
+  ): Document =
+    documentRepository.findByProjectIdAndId(projectId, documentId)
+      ?: throw NotFoundException(Message.DOCUMENT_NOT_FOUND)
+
+  @Transactional
+  fun upload(
+    projectId: Long,
+    fileName: String,
+    bytes: ByteArray,
+  ): Document {
+    val project = projectService.get(projectId)
+    if (project.type != ProjectType.DOCUMENTS) throw BadRequestException(Message.PROJECT_IS_NOT_DOCUMENTS_PROJECT)
+    if (bytes.size > MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
+    val format = formatOf(fileName)
+    // shortcut: PDF upload waits for the PDF to DOCX converter (branch jancizmar/pdf-to-docx)
+    if (format == DocumentFormat.PDF) throw BadRequestException(Message.PDF_DOCUMENTS_NOT_SUPPORTED_YET)
+    val segments = segment(bytes)
+    val baseLanguage = project.baseLanguage ?: throw IllegalStateException("Project has no base language")
+
+    val storedFileName = "${FileStoragePath.DOCUMENTS}/$projectId/${UUID.randomUUID()}.docx"
+    fileStorage.storeFile(storedFileName, bytes)
+    deleteFileAfterCompletion(storedFileName, onlyOnRollback = true)
+
+    val existing = documentRepository.findByProjectIdAndName(projectId, fileName)
+    if (existing != null) return reupload(existing, segments, storedFileName, project, baseLanguage)
+
+    val document = documentRepository.save(Document(project, fileName, format, 1, storedFileName))
+    segments.forEach { segment ->
+      val key = createKey(project, document, segment, baseLanguage)
+      documentSegmentRepository.save(segment.toEntity(document, key))
+    }
+    return document
+  }
+
+  /**
+   * Keeps the key of every paragraph whose source text did not change. A changed paragraph gets a new key; when the
+   * paragraph at the same position in the old version is gone, its translations move to the new key as outdated.
+   */
+  private fun reupload(
+    document: Document,
+    segments: List<DocxSegment>,
+    storedFileName: String,
+    project: Project,
+    baseLanguage: Language,
+  ): Document {
+    val oldSegments = documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id)
+    val baseTexts =
+      translationRepository
+        .findAllWithKeyAndLanguageByKeyIdInAndLanguageIdIn(oldSegments.map { it.key.id }, listOf(baseLanguage.id))
+        .associate { it.key.id to it.text }
+    val unusedByText = oldSegments.groupByTo(mutableMapOf()) { baseTexts[it.key.id] }
+    val reusedKeys = segments.map { unusedByText[it.text]?.removeFirstOrNull()?.key }
+    val reusedKeyIds = reusedKeys.mapNotNull { it?.id }.toSet()
+    val oldKeysByPosition = oldSegments.associate { it.position to it.key }
+    val oldFile = document.storedFileName
+
+    documentSegmentRepository.deleteAll(oldSegments)
+    documentSegmentRepository.flush()
+    document.version++
+    document.storedFileName = storedFileName
+    documentRepository.save(document)
+
+    segments.forEachIndexed { index, segment ->
+      val key =
+        reusedKeys[index] ?: createKey(project, document, segment, baseLanguage).also { newKey ->
+          oldKeysByPosition[segment.position]
+            ?.takeIf { it.id !in reusedKeyIds }
+            ?.let { copyAsOutdated(it, newKey, project, baseLanguage) }
+        }
+      documentSegmentRepository.save(segment.toEntity(document, key))
+    }
+
+    val unusedKeyIds = oldSegments.map { it.key.id }.filter { it !in reusedKeyIds }
+    if (unusedKeyIds.isNotEmpty()) keyService.hardDeleteMultiple(unusedKeyIds)
+    deleteFileAfterCompletion(oldFile, onlyOnRollback = false)
+    return document
+  }
+
+  @Transactional
+  fun delete(
+    projectId: Long,
+    documentId: Long,
+  ) {
+    val document = get(projectId, documentId)
+    val segments = documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id)
+    val keyIds = segments.map { it.key.id }
+    documentSegmentRepository.deleteAll(segments)
+    documentRepository.delete(document)
+    if (keyIds.isNotEmpty()) keyService.hardDeleteMultiple(keyIds)
+    deleteFileAfterCompletion(document.storedFileName, onlyOnRollback = false)
+  }
+
+  @Transactional(readOnly = true)
+  fun rebuild(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+  ): RebuiltDocument {
+    val document = get(projectId, documentId)
+    val project = projectService.get(projectId)
+    val language =
+      languageService.findByTag(languageTag, projectId)
+        ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    val baseLanguageId = project.baseLanguage?.id ?: language.id
+    val segments = documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id)
+    val translations =
+      translationRepository
+        .findAllWithKeyAndLanguageByKeyIdInAndLanguageIdIn(
+          segments.map { it.key.id },
+          setOf(language.id, baseLanguageId),
+        ).filter { !it.text.isNullOrEmpty() }
+    val translated = translations.filter { it.language.id == language.id }.associate { it.key.id to it.text!! }
+    val base = translations.filter { it.language.id == baseLanguageId }.associate { it.key.id to it.text!! }
+
+    val docx =
+      DocxRebuilder.rebuild(
+        fileStorage.readFile(document.storedFileName).inputStream(),
+        segments.mapNotNull { segment -> translated[segment.key.id]?.let { segment.position to it } }.toMap(),
+      )
+    val lastChange = translations.filter { it.language.id == language.id }.maxOfOrNull { it.updatedAt?.time ?: 0 }
+    return RebuiltDocument(
+      document = document,
+      docx = docx,
+      revision = "${document.id}:${document.version}:$languageTag:${translated.size}:$lastChange",
+      segmentTexts = segments.map { it.key.id to (translated[it.key.id] ?: base[it.key.id] ?: "") },
+    )
+  }
+
+  fun getStats(
+    projectId: Long,
+    documentIds: Collection<Long>,
+  ): Map<Long, Stats> {
+    if (documentIds.isEmpty()) return emptyMap()
+    val languages = languageService.getProjectLanguages(projectId)
+    val baseLanguageId = languages.find { it.base }?.id ?: return emptyMap()
+    val sizes =
+      documentSegmentRepository
+        .getSizes(documentIds, baseLanguageId)
+        .associate { (it[0] as Long) to ((it[1] as Long).toInt() to (it[2] as Number).toInt()) }
+    val counts =
+      documentSegmentRepository.getStateCounts(documentIds).groupBy { it[0] as Long }
+
+    return documentIds.associateWith { documentId ->
+      val (segmentCount, wordCount) = sizes[documentId] ?: (0 to 0)
+      val documentCounts = counts[documentId] ?: emptyList()
+      val stateCounts =
+        languages.associate { language ->
+          val byState =
+            documentCounts
+              .filter { it[1] == language.tag }
+              .associate { (it[2] as TranslationState) to (it[3] as Long).toInt() }
+          language.tag to byState + (TranslationState.UNTRANSLATED to segmentCount - byState.values.sum())
+        }
+      Stats(segmentCount, wordCount, stateCounts)
+    }
+  }
+
+  private fun createKey(
+    project: Project,
+    document: Document,
+    segment: DocxSegment,
+    baseLanguage: Language,
+  ): Key {
+    // shortcut: one insert per key, fine for documents of hundreds of paragraphs; batch it for 10k+ segment uploads
+    val key = keyService.createWithoutExistenceCheck(project, keyName(document, segment), null, null, false)
+    keyMetaService.getOrCreateForKey(key).description = segment.blockType
+    translationService.setForKey(key, mapOf(baseLanguage.tag to segment.text))
+    return key
+  }
+
+  private fun copyAsOutdated(
+    from: Key,
+    to: Key,
+    project: Project,
+    baseLanguage: Language,
+  ) {
+    val otherLanguageIds = project.languages.map { it.id }.filter { it != baseLanguage.id }
+    val texts =
+      translationRepository
+        .findAllWithKeyAndLanguageByKeyIdInAndLanguageIdIn(listOf(from.id), otherLanguageIds)
+        .filter { !it.text.isNullOrEmpty() }
+        .associate { it.language.tag to it.text }
+    if (texts.isEmpty()) return
+    translationService.setForKey(to, texts).values.forEach {
+      it.outdated = true
+      translationService.save(it)
+    }
+  }
+
+  private fun keyName(
+    document: Document,
+    segment: DocxSegment,
+  ): String {
+    val source = "${document.id}:${document.version}:${segment.position}:${segment.text}"
+    val hash = MessageDigest.getInstance("SHA-256").digest(source.toByteArray())
+    return "doc_" + hash.joinToString("") { "%02x".format(it) }.take(12)
+  }
+
+  private fun formatOf(fileName: String): DocumentFormat =
+    when (fileName.substringAfterLast('.', "").lowercase()) {
+      "docx" -> DocumentFormat.DOCX
+      "pdf" -> DocumentFormat.PDF
+      else -> throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
+    }
+
+  // POI's ZipSecureFile defaults reject zip bombs and encrypted files fail to open, both end up as INVALID_DOCUMENT
+  private fun segment(bytes: ByteArray): List<DocxSegment> {
+    val segments =
+      try {
+        DocxSegmenter.segment(bytes.inputStream())
+      } catch (e: Exception) {
+        logger.info("Cannot read uploaded document", e)
+        throw BadRequestException(Message.INVALID_DOCUMENT)
+      }
+    if (segments.isEmpty()) throw BadRequestException(Message.DOCUMENT_HAS_NO_TEXT)
+    if (segments.size > MAX_SEGMENTS) throw BadRequestException(Message.DOCUMENT_HAS_TOO_MANY_SEGMENTS)
+    return segments
+  }
+
+  private fun DocxSegment.toEntity(
+    document: Document,
+    key: Key,
+  ) = DocumentSegment(document, key, position, blockType, inlineCodes)
+
+  private fun deleteFileAfterCompletion(
+    path: String,
+    onlyOnRollback: Boolean,
+  ) {
+    TransactionSynchronizationManager.registerSynchronization(
+      object : TransactionSynchronization {
+        override fun afterCompletion(status: Int) {
+          val committed = status == TransactionSynchronization.STATUS_COMMITTED
+          if (committed == onlyOnRollback) return
+          try {
+            fileStorage.deleteFile(path)
+          } catch (e: Exception) {
+            logger.warn("Cannot delete document file $path", e)
+          }
+        }
+      },
+    )
+  }
+}

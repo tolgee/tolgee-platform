@@ -1,0 +1,61 @@
+package io.tolgee.ee.service.document
+
+import com.github.benmanes.caffeine.cache.Caffeine
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.formats.escaping.IcuUnescaper
+import io.tolgee.formats.pdf.PdfPagePreview
+import org.springframework.stereotype.Service
+
+@Service
+class DocumentPreviewService(
+  private val documentService: DocumentService,
+  private val gotenbergClient: GotenbergClient,
+) {
+  companion object {
+    const val PAGE_DPI = 150f
+    private val MARKUP = Regex("""</?[a-z]+\d+>|\{\s*[a-z]+\d+\s*}""")
+  }
+
+  class Preview(
+    val pages: List<PdfPagePreview.Page>,
+    val boxes: List<Pair<Long, PdfPagePreview.Box>>,
+  )
+
+  // shortcut: in-memory per instance, move to the shared cache when running more replicas matters
+  private val pdfCache = Caffeine.newBuilder().maximumSize(50).build<String, ByteArray>()
+
+  fun exportPdf(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+  ): ByteArray = renderPdf(documentService.rebuild(projectId, documentId, languageTag))
+
+  fun preview(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+  ): Preview {
+    val rebuilt = documentService.rebuild(projectId, documentId, languageTag)
+    val pdf = renderPdf(rebuilt)
+    val boxes = PdfPagePreview.findBoxes(pdf, rebuilt.segmentTexts.map { plainText(it.second) })
+    return Preview(
+      pages = PdfPagePreview.pages(pdf),
+      boxes = rebuilt.segmentTexts.zip(boxes).mapNotNull { (segment, box) -> box?.let { segment.first to it } },
+    )
+  }
+
+  fun pagePng(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+    pageIndex: Int,
+  ): ByteArray {
+    val pdf = renderPdf(documentService.rebuild(projectId, documentId, languageTag))
+    return PdfPagePreview.renderPng(pdf, pageIndex, PAGE_DPI) ?: throw NotFoundException()
+  }
+
+  private fun renderPdf(rebuilt: DocumentService.RebuiltDocument): ByteArray =
+    pdfCache.get(rebuilt.revision) { gotenbergClient.convertDocxToPdf(rebuilt.docx) }
+
+  private fun plainText(segmentText: String): String = IcuUnescaper(segmentText.replace(MARKUP, "")).unescaped
+}

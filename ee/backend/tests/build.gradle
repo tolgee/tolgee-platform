@@ -59,6 +59,8 @@ dependencies {
     testImplementation libs.hibernateTypes
     testImplementation libs.jsonUnitAssert
     testImplementation libs.mockito
+    testImplementation 'org.apache.poi:poi-ooxml:5.4.0'
+    testImplementation 'org.apache.pdfbox:pdfbox:3.0.8'
     testImplementation libs.stripe
     testImplementation libs.jacksonModuleKotlin
     testImplementation libs.kotlinCoroutines
