@@ -1,6 +1,7 @@
 package io.tolgee.ee.document
 
 import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.batch.BatchJobCancellationManager
 import io.tolgee.batch.BatchJobService
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.constants.Feature
@@ -34,6 +35,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import kotlin.concurrent.thread
 
 class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
@@ -44,6 +46,9 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Autowired
   private lateinit var promptService: PromptServiceEeImpl
+
+  @Autowired
+  private lateinit var batchJobCancellationManager: BatchJobCancellationManager
 
   @Autowired
   private lateinit var defaultPromptHelper: DefaultPromptHelper
@@ -58,6 +63,9 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
   private var answer: (id: String, text: String, call: Int) -> String? = { _, text, _ -> "CS $text" }
 
   private val prompts = mutableListOf<String>()
+
+  @Volatile
+  private var startedJobId: Long? = null
 
   @BeforeEach
   fun setup() {
@@ -74,6 +82,7 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
       )
     clearInvocations(openaiApiService)
     prompts.clear()
+    startedJobId = null
     answer = { _, text, _ -> "CS $text" }
     whenever(openaiApiService.defaultAttempts()).thenReturn(listOf(30))
     whenever(openaiApiService.translate(any(), any(), any())).thenAnswer { invocation ->
@@ -166,6 +175,19 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `cancelling during an LLM request cancels the job`() {
+    save()
+    answer = { _, text, _ ->
+      waitForNotThrowing(pollTime = 50, timeout = 10_000) { startedJobId.assert.isNotNull() }
+      val cancelling = thread { batchJobCancellationManager.cancel(startedJobId!!) }
+      cancelling.join(2_000)
+      "CS $text"
+    }
+    runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.CANCELLED)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `rejects keys of another document and works only with the feature`() {
     save()
     performProjectAuthPost(
@@ -206,6 +228,7 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
     val response =
       performProjectAuthPost("documents/${testData.document.id}/ai-translate", body).andIsOk.andReturn()
     val jobId = objectMapper.readTree(response.response.contentAsString).get("id").asLong()
+    startedJobId = jobId
     var status: BatchJobStatus? = null
     waitForNotThrowing(pollTime = 100, timeout = 30_000) {
       status = batchJobService.getJobDtoNoCache(jobId).status

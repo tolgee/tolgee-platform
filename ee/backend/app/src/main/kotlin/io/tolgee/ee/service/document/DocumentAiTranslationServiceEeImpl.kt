@@ -27,9 +27,11 @@ import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.translation.TranslationService
+import kotlinx.coroutines.ensureActive
 import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
+import kotlin.coroutines.CoroutineContext
 
 @Primary
 @Service
@@ -54,11 +56,13 @@ class DocumentAiTranslationServiceEeImpl(
     val target: LanguageDto,
     val before: List<ContextParagraph>,
     val after: List<ContextParagraph>,
+    val coroutineContext: CoroutineContext,
   )
 
   override fun translateChunk(
     job: BatchJobDto,
     keyIds: List<Long>,
+    coroutineContext: CoroutineContext,
   ): Set<Long> {
     val params = objectMapper.convertValue(job.params, DocumentAiTranslationJobParams::class.java)
     val project = projectService.getDto(job.projectId ?: return emptySet())
@@ -108,6 +112,7 @@ class DocumentAiTranslationServiceEeImpl(
           target,
           context(beforeIds, target),
           context(afterIds, target),
+          coroutineContext,
         )
       val results = translate(request, items)
       items.forEachIndexed { index, item ->
@@ -160,6 +165,7 @@ class DocumentAiTranslationServiceEeImpl(
     request: Request,
     items: List<Item>,
   ): Map<String, String> {
+    request.coroutineContext.ensureActive()
     val prompt =
       DocumentAiTranslationPrompt.render(
         DocumentAiTranslationPrompt.Input(

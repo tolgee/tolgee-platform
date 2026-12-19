@@ -36,7 +36,7 @@ class DocumentAiTranslationChunkProcessor(
     coroutineContext.ensureActive()
     val invalid =
       try {
-        documentAiTranslationService.translateChunk(job, chunk)
+        documentAiTranslationService.translateChunk(job, chunk, coroutineContext)
       } catch (e: LlmRateLimitedException) {
         throw ChunkItemFailedException(
           Message.LLM_RATE_LIMITED,
@@ -52,6 +52,7 @@ class DocumentAiTranslationChunkProcessor(
         e.findUserLimitMessage()?.let { throw FailedDontRequeueException(it, listOf(), e) }
         throw e
       }
+    coroutineContext.ensureActive()
     val successful = chunk.filter { it !in invalid }
     progressManager.reportSingleChunkProgress(job.id, successful.size)
     if (invalid.isEmpty()) return
