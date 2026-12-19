@@ -174,7 +174,7 @@ class AiReviewActivityListener(
     systemActor: SystemActor?,
     authorId: Long?,
   ) {
-    if (systemActor != null) return
+    if (systemActor == SystemActor.AI_REVIEWER) return
     // Also while the feature is off: a kept row would make the human review AI-managed again
     // when the feature comes back.
     val aiReviewOn by lazy { isAiReviewOn(projectId) }

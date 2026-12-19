@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.tolgee.model.enums.aiReview.AiReviewFilterOutcome
 import io.tolgee.model.enums.aiReview.AiReviewScoreFilterMode
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.service.queryBuilders.translationViewBuilder.WildcardLikeUtil
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -223,6 +224,30 @@ Pattern syntax and limits are the same as for `filterKeyPattern`.""",
     description = "Select only keys which were not successfully translated by batch job with provided id",
   )
   var filterFailedKeysOfJob: Long? = null
+
+  @field:Parameter(
+    description =
+      "Select only keys counted by the work notification with provided id. " +
+        "A notification of another user selects no keys.",
+  )
+  var filterNotification: Long? = null
+
+  @field:Parameter(
+    description =
+      "Select only keys counted for the current user's summary email from this time (epoch milliseconds). " +
+        "Used together with filterSummaryTo.",
+  )
+  var filterSummaryFrom: Long? = null
+
+  @field:Parameter(
+    description = "End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom.",
+  )
+  var filterSummaryTo: Long? = null
+
+  @field:Parameter(
+    description = "Type of the summary email line whose keys are selected. Used together with filterSummaryFrom.",
+  )
+  var filterSummaryType: NotificationType? = null
 
   @field:Parameter(
     description = "Select only keys which are in specified task",

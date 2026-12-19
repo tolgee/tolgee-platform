@@ -6,6 +6,7 @@ package io.tolgee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.dtos.request.SetTimeZoneRequest
 import io.tolgee.dtos.request.UserStorageResponse
 import io.tolgee.hateoas.userPreferences.UserPreferencesModel
 import io.tolgee.security.ProjectContextService
@@ -15,6 +16,7 @@ import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.security.UserPreferencesService
+import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -40,7 +42,11 @@ class UserPreferencesController(
   @BypassForcedSsoAuthentication
   fun get(): UserPreferencesModel {
     return userPreferencesService.findOrCreate(authenticationFacade.authenticatedUser.id).let {
-      UserPreferencesModel(language = it.language, preferredOrganizationId = it.preferredOrganization?.id)
+      UserPreferencesModel(
+        language = it.language,
+        preferredOrganizationId = it.preferredOrganization?.id,
+        timeZone = it.timeZone,
+      )
     }
   }
 
@@ -52,6 +58,20 @@ class UserPreferencesController(
     @PathVariable languageTag: String,
   ) {
     userPreferencesService.setLanguage(languageTag, authenticationFacade.authenticatedUserEntity)
+  }
+
+  @PutMapping("/set-time-zone")
+  @Operation(summary = "Set user's time zone", description = "Used for the times of summary emails")
+  @BypassEmailVerification
+  @BypassForcedSsoAuthentication
+  fun setTimeZone(
+    @RequestBody @Valid request: SetTimeZoneRequest,
+  ) {
+    userPreferencesService.setTimeZone(
+      request.timeZone,
+      request.onlyIfEmpty,
+      authenticationFacade.authenticatedUserEntity,
+    )
   }
 
   @PutMapping("/set-preferred-organization/{organizationId}")

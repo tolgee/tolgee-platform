@@ -34,3 +34,33 @@ describe('EDIT_PROJECT activity title', () => {
     );
   });
 });
+
+describe('comment activity mentions', () => {
+  const commentActivity = {
+    revisionId: 2,
+    timestamp: 0,
+    type: 'TRANSLATION_COMMENT_ADD',
+    params: { mentionedUsers: [{ id: 8, name: 'Tom Novak' }] },
+    modifiedEntities: {
+      TranslationComment: [
+        {
+          entityId: 1,
+          entityClass: 'TranslationComment',
+          modifications: { text: { old: null, new: '@[user:8] hi!' } },
+          description: { text: '@[user:8] hi!' },
+        },
+      ],
+    },
+  } as unknown as ActivityModel;
+
+  it('shows mentioned people by name', () => {
+    const comment = buildActivity(commentActivity).entities.find(
+      (e) => e.type === 'TranslationComment'
+    );
+    expect(comment?.fields[0].value.new).toBe('@Tom Novak hi!');
+    expect(comment?.references).toContainEqual({
+      type: 'comment',
+      text: '@Tom Novak hi!',
+    });
+  });
+});

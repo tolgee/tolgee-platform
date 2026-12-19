@@ -15,14 +15,20 @@ data class NotificationModel(
   var type: NotificationType,
   var originatingUser: SimpleUserAccountModel? = null,
   var linkedTask: TaskModel? = null,
+  var linkedComment: LinkedCommentModel? = null,
   var createdAt: Date?,
+  val updatedAt: Date?,
+  val number: Int,
+  val reasonCounts: Map<String, Int>?,
+  var link: String? = null,
+  var languages: List<NotificationLanguageModel>? = null,
 ) : RepresentationModel<NotificationModel>(),
   Serializable,
   Cursorable {
   override fun toCursorValue(property: String): String? =
     when (property) {
       "id" -> id.toString()
-      "createdAt" -> createdAt?.time?.toString()
+      "updatedAt" -> updatedAt?.time?.toString()
       else -> null
     }
 }

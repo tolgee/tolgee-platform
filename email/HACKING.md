@@ -125,6 +125,8 @@ handled by the renderer (by replacing all newlines from ICU format output by `<b
 
 HTML injection attacks are prevented by Thymeleaf and the template pre-processing, by making sure variables are always
 escaped by default (via `Var` or an ICU string).
+Plural and number arguments of an ICU string are the exception: they are passed unescaped, because they must stay
+numbers. Never pass user text into them.
 
 ### `<Var />`
 Injects a variable as plaintext. Easy, simple. Only useful when a variable is used outside an ICU string.

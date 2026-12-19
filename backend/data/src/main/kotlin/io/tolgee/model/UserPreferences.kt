@@ -33,6 +33,9 @@ class UserPreferences(
 
   var language: String? = null
 
+  @Column(length = 64)
+  var timeZone: String? = null
+
   @ManyToOne(fetch = FetchType.LAZY)
   var preferredOrganization: Organization? = null
 

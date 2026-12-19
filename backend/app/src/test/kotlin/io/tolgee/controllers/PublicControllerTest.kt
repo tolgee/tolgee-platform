@@ -13,6 +13,10 @@ import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.testing.AbstractControllerTest
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -55,6 +59,9 @@ class PublicControllerTest : AbstractControllerTest() {
   @Autowired
   lateinit var postHog: PostHog
 
+  @Autowired
+  lateinit var notificationSettingsService: NotificationSettingsService
+
   @Test
   fun `creates organization`() {
     val dto =
@@ -88,6 +95,26 @@ class PublicControllerTest : AbstractControllerTest() {
     val dto = SignUpDto(name = " Al ", password = "aaaaaaaaa", email = "aaaa@aaaa.com")
     performPost("/api/public/sign_up", dto).andIsOk
     assertThat(organizationRepository.findAllByName("Al Organization")).hasSize(1)
+  }
+
+  @Test
+  fun `a new account gets a weekly summary of new keys, strings to check and suggestions`() {
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "weekly.summary@example.com")
+    performPost("/api/public/sign_up", dto).andIsOk
+
+    val user = userAccountService.findActive("weekly.summary@example.com")!!
+    user.summaryFrequency.assert.isEqualTo(SummaryFrequency.WEEKLY)
+    notificationSettingsService.isCustomized(user).assert.isFalse()
+    notificationSettingsService
+      .getSettings(user)
+      .filter { it.channel == NotificationChannel.EMAIL && it.enabled }
+      .map { it.group }
+      .assert
+      .contains(
+        NotificationTypeGroup.NEW_KEYS,
+        NotificationTypeGroup.TRANSLATIONS_TO_CHECK,
+        NotificationTypeGroup.SUGGESTIONS,
+      ).doesNotContain(NotificationTypeGroup.COMMENTS)
   }
 
   @Test

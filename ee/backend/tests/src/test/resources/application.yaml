@@ -99,6 +99,10 @@ tolgee:
     server: http://localhost:8080
   review-ask:
     enabled: false
+  notifications:
+    sweeper-enabled: false
+    summary-enabled: false
+    cleanup-enabled: false
   ee:
     scheduled-reporting-enabled: false
 

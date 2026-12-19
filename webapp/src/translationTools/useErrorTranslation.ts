@@ -599,6 +599,10 @@ export function useErrorTranslation() {
         return t('passkeys_not_available');
       case 'admin_access_not_allowed_from_ip':
         return t('admin_access_not_allowed_from_ip');
+      case 'summary_email_is_off':
+        return t('summary_email_is_off');
+      case 'invalid_time_zone':
+        return t('invalid_time_zone');
       default:
         return code;
     }
