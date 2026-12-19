@@ -3,6 +3,7 @@ package io.tolgee.ee.service.document
 import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.constants.FileStoragePath
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
@@ -254,9 +255,7 @@ class DocumentService(
   ): RebuiltDocument {
     val document = get(projectId, documentId)
     val project = projectService.get(projectId)
-    val language =
-      languageService.findByTag(languageTag, projectId)
-        ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    val language = findLanguage(projectId, languageTag)
     val baseLanguageId = project.baseLanguage?.id ?: language.id
     val segments = documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id)
     val translations =
@@ -273,14 +272,36 @@ class DocumentService(
         fileStorage.readFile(document.storedFileName).inputStream(),
         segments.mapNotNull { segment -> translated[segment.key.id]?.let { segment.position to it } }.toMap(),
       )
-    val lastChange = translations.filter { it.language.id == language.id }.maxOfOrNull { it.updatedAt?.time ?: 0 }
     return RebuiltDocument(
       document = document,
       docx = docx,
-      revision = "${document.id}:${document.version}:$languageTag:${translated.size}:$lastChange",
+      revision = revision(document, language),
       segmentTexts = segments.map { it.key.id to (translated[it.key.id] ?: base[it.key.id] ?: "") },
     )
   }
+
+  /** The [RebuiltDocument.revision] the document would have now, without rebuilding it. */
+  @Transactional(readOnly = true)
+  fun revision(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+  ): String = revision(get(projectId, documentId), findLanguage(projectId, languageTag))
+
+  private fun revision(
+    document: Document,
+    language: LanguageDto,
+  ): String {
+    val row = documentSegmentRepository.getTranslationRevision(document.id, language.id).first()
+    val lastChange = (row[1] as java.util.Date?)?.time
+    return "${document.id}:${document.version}:${language.tag}:${row[0]}:$lastChange"
+  }
+
+  private fun findLanguage(
+    projectId: Long,
+    languageTag: String,
+  ) = languageService.findByTag(languageTag, projectId)
+    ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
 
   fun getStats(
     projectId: Long,

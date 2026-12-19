@@ -38,4 +38,20 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
     """,
   )
   fun getStateCounts(documentIds: Collection<Long>): List<Array<Any>>
+
+  /** One row of the count and the latest update time of the non-empty translations of the document's keys. */
+  @Query(
+    """
+    select count(t.id), max(t.updatedAt)
+    from DocumentSegment s
+    join Translation t on t.key = s.key
+    where s.document.id = :documentId
+      and t.language.id = :languageId
+      and t.text is not null and t.text <> ''
+    """,
+  )
+  fun getTranslationRevision(
+    documentId: Long,
+    languageId: Long,
+  ): List<Array<Any?>>
 }

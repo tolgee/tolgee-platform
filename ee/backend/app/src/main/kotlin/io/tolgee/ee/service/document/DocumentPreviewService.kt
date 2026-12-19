@@ -56,7 +56,11 @@ class DocumentPreviewService(
     languageTag: String,
     pageIndex: Int,
   ): ByteArray {
-    val pdf = renderPdf(documentService.rebuild(projectId, documentId, languageTag))
+    val revision = documentService.revision(projectId, documentId, languageTag)
+    val pdf =
+      pdfCache.get(revision) {
+        gotenbergClient.convertDocxToPdf(documentService.rebuild(projectId, documentId, languageTag).docx)
+      }
     return PdfPagePreview.renderPng(pdf, pageIndex, PAGE_DPI) ?: throw NotFoundException()
   }
 

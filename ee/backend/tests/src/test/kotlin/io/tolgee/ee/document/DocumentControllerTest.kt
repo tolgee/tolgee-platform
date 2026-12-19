@@ -34,6 +34,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockMultipartFile
@@ -213,6 +216,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     val documentId = upload("dpa.docx", "Data Processing Agreement", "The parties agree.")
     val keyIds = segmentKeyIds(documentId)
     whenever(gotenbergClient.convertDocxToPdf(any())).thenReturn(pdf("Data Processing Agreement", "The parties agree."))
+    clearInvocations(gotenbergClient)
 
     performProjectAuthGet("documents/$documentId/preview?languageTag=cs").andIsOk.andAssertThatJson {
       node("pages").isArray.hasSize(1)
@@ -223,6 +227,11 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     }
     performProjectAuthGet("documents/$documentId/preview/pages/0.png?languageTag=cs").andIsOk
     performProjectAuthGet("documents/$documentId/preview/pages/1.png?languageTag=cs").andIsNotFound
+    verify(gotenbergClient, times(1)).convertDocxToPdf(any())
+
+    translate(keyIds[0], "Smlouva o zpracování osobních údajů")
+    performProjectAuthGet("documents/$documentId/preview/pages/0.png?languageTag=cs").andIsOk
+    verify(gotenbergClient, times(2)).convertDocxToPdf(any())
   }
 
   @Test
