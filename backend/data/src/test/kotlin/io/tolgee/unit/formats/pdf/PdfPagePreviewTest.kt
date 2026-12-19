@@ -11,6 +11,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 
 class PdfPagePreviewTest {
   private val pdf =
@@ -61,5 +62,16 @@ class PdfPagePreviewTest {
       .size.assert
       .isGreaterThan(0)
     PdfPagePreview.renderPng(pdf, 2, 72f).assert.isNull()
+  }
+
+  @Test
+  fun `caps the pixel size of huge pages`() {
+    val huge =
+      PDDocument().use { document ->
+        document.addPage(PDPage(PDRectangle(14_400f, 14_400f)))
+        ByteArrayOutputStream().also { document.save(it) }.toByteArray()
+      }
+    val image = ImageIO.read(PdfPagePreview.renderPng(huge, 0, 150f)!!.inputStream())
+    image.width.assert.isLessThanOrEqualTo(3_500)
   }
 }

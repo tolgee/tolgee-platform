@@ -7,6 +7,7 @@ import org.apache.pdfbox.text.PDFTextStripper
 import org.apache.pdfbox.text.TextPosition
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+import kotlin.math.sqrt
 
 /**
  * Page images and approximate text boxes of a rendered document, for the translation preview.
@@ -14,6 +15,7 @@ import javax.imageio.ImageIO
  */
 object PdfPagePreview {
   private const val MATCH_PREFIX_LENGTH = 40
+  private const val MAX_PAGE_PIXELS = 12_000_000f
 
   data class Page(
     val index: Int,
@@ -41,7 +43,9 @@ object PdfPagePreview {
   ): ByteArray? =
     Loader.loadPDF(pdf).use { document ->
       if (pageIndex !in 0 until document.numberOfPages) return null
-      val image = PDFRenderer(document).renderImageWithDPI(pageIndex, dpi)
+      val box = document.getPage(pageIndex).cropBox
+      val scale = minOf(dpi / 72f, sqrt(MAX_PAGE_PIXELS / (box.width * box.height)))
+      val image = PDFRenderer(document).renderImage(pageIndex, scale)
       ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
     }
 
