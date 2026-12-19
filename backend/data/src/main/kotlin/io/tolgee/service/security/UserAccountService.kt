@@ -42,6 +42,7 @@ import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.translation.CommentMentions
 import io.tolgee.util.Logging
@@ -104,6 +105,10 @@ class UserAccountService(
 
   @Autowired
   private lateinit var notificationService: NotificationService
+
+  @Autowired
+  @Lazy
+  private lateinit var notificationSettingsService: NotificationSettingsService
 
   @Autowired
   @Lazy
@@ -212,6 +217,7 @@ class UserAccountService(
   fun createUser(userAccount: UserAccount): UserAccount {
     applicationEventPublisher.publishEvent(OnUserCreated(this, userAccount))
     userAccountRepository.saveAndFlush(userAccount)
+    notificationSettingsService.applyNewAccountSettings(userAccount)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = false, this))
     return userAccount
   }

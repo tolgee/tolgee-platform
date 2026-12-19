@@ -93,9 +93,12 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
     fun customized(expected: Boolean) =
       performAuthGet("/v2/notification-settings").andAssertThatJson { node("customized").isEqualTo(expected) }
 
-    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
     customized(true)
-    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "OFF")).andIsOk
+    performAuthDelete("/v2/notification-settings").andIsOk
+    customized(false)
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "DAILY")).andIsOk
+    customized(true)
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
     customized(false)
 
     fun mentionEmail(enabled: Boolean) =
@@ -119,16 +122,19 @@ class NotificationSettingsControllerTest : AuthorizedControllerTest() {
       NotificationSettingsRequest(NotificationTypeGroup.MENTIONS, NotificationChannel.EMAIL, false),
     ).andIsOk
     performAuthPut("/v2/notification-settings/projects/${testData.project.id}", mapOf("muted" to true)).andIsOk
-    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "WEEKLY")).andIsOk
+    performAuthPut("/v2/notification-settings/summary", mapOf("frequency" to "DAILY")).andIsOk
     performAuthGet("/v2/notification-settings").andAssertThatJson { node("customized").isEqualTo(true) }
 
     performAuthDelete("/v2/notification-settings").andIsOk
 
     performAuthGet("/v2/notification-settings").andAssertThatJson {
       node("customized").isEqualTo(false)
-      node("summaryFrequency").isEqualTo("OFF")
+      node("summaryFrequency").isEqualTo("WEEKLY")
       node("mentions.email").isEqualTo(true)
-      node("newKeys.email").isEqualTo(false)
+      node("newKeys.email").isEqualTo(true)
+      node("translationsToCheck.email").isEqualTo(true)
+      node("suggestions.email").isEqualTo(true)
+      node("comments.email").isEqualTo(false)
     }
     performAuthGet("/v2/notification-settings/projects").andAssertThatJson {
       node("[0].muted").isEqualTo(false)

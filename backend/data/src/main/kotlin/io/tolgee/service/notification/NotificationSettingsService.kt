@@ -26,15 +26,25 @@ class NotificationSettingsService(
   fun resetAll(user: UserAccount) {
     notificationSettingRepository.deleteByUserId(user.id)
     notificationProjectSettingRepository.deleteByUserId(user.id)
-    summaryScheduleService.setFrequency(user, SummaryFrequency.DEFAULT)
+    applyNewAccountSettings(user)
+  }
+
+  @Transactional
+  fun applyNewAccountSettings(user: UserAccount) {
+    summaryScheduleService.setFrequency(user, SummaryFrequency.WEEKLY)
+    NEW_ACCOUNT_SUMMARY_EMAILS.forEach { save(user, it, NotificationChannel.EMAIL, true) }
   }
 
   fun isCustomized(user: UserAccount): Boolean =
-    user.summaryFrequency != SummaryFrequency.DEFAULT ||
-      notificationSettingRepository
-        .findByUserId(user.id)
-        .any { it.enabled != SettingsSnapshot.isOnByDefault(it.group, it.channel) } ||
+    user.summaryFrequency != SummaryFrequency.WEEKLY ||
+      getSettings(user).any { it.enabled != isOnForNewAccount(it.group, it.channel) } ||
       notificationProjectSettingRepository.findByUserId(user.id).isNotEmpty()
+
+  private fun isOnForNewAccount(
+    group: NotificationTypeGroup,
+    channel: NotificationChannel,
+  ) = SettingsSnapshot.isOnByDefault(group, channel) ||
+    (channel == NotificationChannel.EMAIL && group in NEW_ACCOUNT_SUMMARY_EMAILS)
 
   @Transactional
   fun setSummaryFrequency(
@@ -173,5 +183,14 @@ class NotificationSettingsService(
     this.group = group
     this.channel = channel
     this.enabled = SettingsSnapshot.isOnByDefault(group, channel)
+  }
+
+  companion object {
+    private val NEW_ACCOUNT_SUMMARY_EMAILS =
+      setOf(
+        NotificationTypeGroup.NEW_KEYS,
+        NotificationTypeGroup.TRANSLATIONS_TO_CHECK,
+        NotificationTypeGroup.SUGGESTIONS,
+      )
   }
 }
