@@ -32,8 +32,17 @@ export const DocumentBlockLabel = ({
   type?: string;
   position?: number;
 }) => (
-  <Box display="flex" gap={1} alignItems="baseline">
-    <BlockType type={type} />
+  <Box display="flex" flexWrap="wrap" columnGap={1} alignItems="baseline">
+    <Box
+      component="span"
+      minWidth={0}
+      maxWidth="100%"
+      overflow="hidden"
+      textOverflow="ellipsis"
+      whiteSpace="nowrap"
+    >
+      <BlockType type={type} />
+    </Box>
     {position !== undefined && (
       <Box
         component="span"

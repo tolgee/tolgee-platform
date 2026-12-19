@@ -436,6 +436,10 @@ declare namespace DataCy {
         "document-preview-show": true;
         "document-preview-source": true;
         "document-preview-target": true;
+        "document-preview-wide": true;
+        "document-preview-zoom": true;
+        "document-preview-zoom-in": true;
+        "document-preview-zoom-out": true;
         "document-row": true;
         "document-row-name": true;
         "document-title": true;

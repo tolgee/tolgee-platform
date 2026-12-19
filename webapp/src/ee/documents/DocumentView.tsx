@@ -116,6 +116,7 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
   const project = useProject();
   const { t } = useTranslate();
   const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewWide, setPreviewWide] = useState(false);
   const { onKey } = useTranslationsShortcuts();
 
   const translations = useTranslationsSelector((c) => c.translations);
@@ -126,9 +127,11 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
   const mainContentWidth = useTranslationsSelector(
     (c) => c.layout.mainContentWidth
   );
-  const previewWidth = previewOpen
-    ? Math.min(640, Math.max(420, mainContentWidth * 0.4))
-    : 0;
+  const previewWidth = !previewOpen
+    ? 0
+    : previewWide
+    ? Math.max(420, mainContentWidth * 0.6)
+    : Math.min(640, Math.max(420, mainContentWidth * 0.4));
 
   useEffect(() => {
     window.document.body?.addEventListener('keydown', onKey);
@@ -217,6 +220,8 @@ const DocumentContent = ({ document }: { document: DocumentModel }) => {
             projectId={project.id}
             documentId={document.id}
             width={previewWidth}
+            wide={previewWide}
+            onToggleWide={() => setPreviewWide((w) => !w)}
             onClose={() => setPreviewOpen(false)}
           />
         )}

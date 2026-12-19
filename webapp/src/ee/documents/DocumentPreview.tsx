@@ -11,7 +11,13 @@ import {
   Typography,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
-import { XClose } from '@untitled-ui/icons-react';
+import {
+  Maximize01,
+  Minimize01,
+  XClose,
+  ZoomIn,
+  ZoomOut,
+} from '@untitled-ui/icons-react';
 import { useQuery } from 'react-query';
 
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -30,6 +36,9 @@ type PreviewPageModel = components['schemas']['PreviewPageModel'];
 type SegmentBoxModel = components['schemas']['SegmentBoxModel'];
 
 const REFRESH_DEBOUNCE_MS = 1500;
+const ZOOMS = ['fit', 1, 1.5] as const;
+type Zoom = (typeof ZOOMS)[number];
+const CSS_PX_PER_POINT = 96 / 72;
 
 const StyledContainer = styled('div')`
   position: sticky;
@@ -50,7 +59,7 @@ const StyledHeader = styled('div')`
 
 const StyledPages = styled('div')`
   flex: 1;
-  overflow-y: auto;
+  overflow: auto;
   padding: 12px;
   display: grid;
   gap: 12px;
@@ -96,7 +105,9 @@ const PreviewPage = ({
   activeKeyId,
   onSelect,
   scrollRoot,
+  zoom,
 }: {
+  zoom: Zoom;
   page: PreviewPageModel;
   version: number;
   boxes: SegmentBoxModel[];
@@ -138,7 +149,11 @@ const PreviewPage = ({
   return (
     <StyledPage
       ref={pageRef}
-      style={{ aspectRatio: `${page.width} / ${page.height}` }}
+      style={{
+        aspectRatio: `${page.width} / ${page.height}`,
+        width:
+          zoom === 'fit' ? undefined : page.width * CSS_PX_PER_POINT * zoom,
+      }}
       data-cy="document-preview-page"
     >
       {src && (
@@ -175,6 +190,8 @@ type Props = {
   projectId: number;
   documentId: number;
   width: number;
+  wide: boolean;
+  onToggleWide: () => void;
   onClose: () => void;
 };
 
@@ -182,10 +199,14 @@ export const DocumentPreview = ({
   projectId,
   documentId,
   width,
+  wide,
+  onToggleWide,
   onClose,
 }: Props) => {
   const { t } = useTranslate();
   const pagesRef = useRef<HTMLDivElement>(null);
+  const [zoomIndex, setZoomIndex] = useState(0);
+  const zoom = ZOOMS[zoomIndex];
   const topBannerHeight = useGlobalContext((c) => c.layout.topBannerHeight);
   const topBarHeight = useGlobalContext((c) => c.layout.topBarHeight);
   const floatingBannerHeight = useHeaderNsContext(
@@ -241,6 +262,7 @@ export const DocumentPreview = ({
     const boxRect = box.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
     container.scrollTo({
+      left: container.scrollLeft + boxRect.left - containerRect.left - 12,
       top:
         container.scrollTop +
         boxRect.top -
@@ -248,7 +270,7 @@ export const DocumentPreview = ({
         container.clientHeight / 3,
       behavior: 'smooth',
     });
-  }, [activeKeyId, preview.data]);
+  }, [activeKeyId, preview.data, zoom]);
 
   const translations = useTranslationsSelector((c) => c.translations);
   const reactList = useTranslationsSelector((c) => c.reactList);
@@ -301,6 +323,67 @@ export const DocumentPreview = ({
             </ToggleButton>
           </ToggleButtonGroup>
         )}
+        <Box display="flex" alignItems="center">
+          <Tooltip title={t('document_preview_zoom_out')}>
+            <span>
+              <IconButton
+                size="small"
+                disabled={zoomIndex === 0}
+                onClick={() => setZoomIndex(zoomIndex - 1)}
+                aria-label={t('document_preview_zoom_out')}
+                data-cy="document-preview-zoom-out"
+              >
+                <ZoomOut width={18} height={18} />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Typography
+            variant="caption"
+            textAlign="center"
+            minWidth={36}
+            data-cy="document-preview-zoom"
+          >
+            {zoom === 'fit' ? (
+              <T keyName="document_preview_zoom_fit" />
+            ) : (
+              <T keyName="document_preview_zoom_percent" params={{ zoom }} />
+            )}
+          </Typography>
+          <Tooltip title={t('document_preview_zoom_in')}>
+            <span>
+              <IconButton
+                size="small"
+                disabled={zoomIndex === ZOOMS.length - 1}
+                onClick={() => setZoomIndex(zoomIndex + 1)}
+                aria-label={t('document_preview_zoom_in')}
+                data-cy="document-preview-zoom-in"
+              >
+                <ZoomIn width={18} height={18} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Box>
+        <Tooltip
+          title={
+            wide ? t('document_preview_narrow') : t('document_preview_widen')
+          }
+        >
+          <IconButton
+            size="small"
+            onClick={onToggleWide}
+            aria-label={
+              wide ? t('document_preview_narrow') : t('document_preview_widen')
+            }
+            aria-pressed={wide}
+            data-cy="document-preview-wide"
+          >
+            {wide ? (
+              <Minimize01 width={18} height={18} />
+            ) : (
+              <Maximize01 width={18} height={18} />
+            )}
+          </IconButton>
+        </Tooltip>
         <Tooltip title={t('document_preview_hide')}>
           <IconButton
             size="small"
@@ -328,6 +411,7 @@ export const DocumentPreview = ({
             activeKeyId={activeKeyId}
             onSelect={setPendingKeyId}
             scrollRoot={pagesRef.current}
+            zoom={zoom}
           />
         ))}
       </StyledPages>
