@@ -186,7 +186,12 @@ internal object PdfLayoutAnalyzer {
 
   private fun removePageNumbers(blocks: PageBlocks) {
     val sorted = blocks.lines.sortedBy { it.box.top }
-    val edges = listOfNotNull(sorted.firstOrNull(), sorted.lastOrNull())
+    val zone = blocks.page.height * HEADER_FOOTER_ZONE
+    val edges =
+      listOfNotNull(
+        sorted.firstOrNull()?.takeIf { it.box.bottom < zone },
+        sorted.lastOrNull()?.takeIf { it.box.top > blocks.page.height - zone },
+      )
     blocks.lines = blocks.lines.filterNot { it in edges && PAGE_NUMBER.matches(it.text.trim()) }
   }
 

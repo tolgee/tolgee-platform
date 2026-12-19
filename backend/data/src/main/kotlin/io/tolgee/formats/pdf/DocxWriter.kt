@@ -28,6 +28,7 @@ internal object DocxWriter {
           is Table -> writeTable(document, item, lists)
           is Image -> writeImage(document.createParagraph(), item, textWidth)
         }
+        if (item !is Paragraph || item.list == null) lists.endRun()
       }
       writeSection(document, model)
       return ByteArrayOutputStream().also { document.write(it) }.toByteArray()
@@ -170,6 +171,10 @@ internal object DocxWriter {
     private var lastParagraph: Paragraph? = null
     private var lastNumId: BigInteger? = null
     private var nextAbstractId = 0
+
+    fun endRun() {
+      lastParagraph = null
+    }
 
     fun numIdFor(paragraph: Paragraph): BigInteger {
       val current = lastNumId

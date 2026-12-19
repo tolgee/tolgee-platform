@@ -142,6 +142,38 @@ class PdfToDocxConverterTest {
   }
 
   @Test
+  fun `keeps a number on the last line when it is not in the footer zone`() {
+    val docx =
+      convert(
+        page {
+          text(50f, 100f, "The company was founded in")
+          text(50f, 115f, "2024")
+        },
+      )
+
+    docx.textParagraphs().joinToString(" ") { it.text }.assert.contains("2024")
+  }
+
+  @Test
+  fun `starts a new word list after a paragraph between two lists`() {
+    val docx =
+      convert(
+        page {
+          text(60f, 100f, "1. Open the box")
+          text(60f, 115f, "2. Close the box")
+          text(50f, 145f, "Then wait a little while.")
+          text(60f, 175f, "1. Open the lid")
+          text(60f, 190f, "2. Close the lid")
+        },
+      )
+
+    val paragraphs = docx.textParagraphs()
+    paragraphs[3].text.assert.isEqualTo("Open the lid")
+    paragraphs[3].numID.assert.isNotNull
+    paragraphs[3].numID.assert.isNotEqualTo(paragraphs[0].numID)
+  }
+
+  @Test
   fun `writes a ruled table as a real word table`() {
     val docx =
       convert(
