@@ -60,7 +60,7 @@ export const ProjectMenu = () => {
     {
       id: 'dashboard',
       condition: () => true,
-      link: LINKS.PROJECT_DASHBOARD,
+      link: isStrings ? LINKS.PROJECT_DASHBOARD : LINKS.PROJECT_OVERVIEW,
       icon: LayoutAlt04,
       text: t('project_menu_dashboard'),
       dataCy: 'project-menu-item-dashboard',

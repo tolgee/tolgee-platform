@@ -198,7 +198,11 @@ const DashboardProjectListItem = ({ variant = 'default', ...p }: Props) => {
   const communityLabel = t('project_list_community_badge_tooltip');
 
   const projectUrl = (
-    isPublicVariant ? LINKS.PROJECT_COMMUNITY : LINKS.PROJECT_DASHBOARD
+    isPublicVariant
+      ? LINKS.PROJECT_COMMUNITY
+      : p.type === 'DOCUMENTS'
+      ? LINKS.PROJECT_DOCUMENTS
+      : LINKS.PROJECT_DASHBOARD
   ).build({ [PARAMS.PROJECT_ID]: p.id });
 
   const openProjectUnlessLinkClicked = (e: MouseEvent<HTMLDivElement>) => {

@@ -4,6 +4,7 @@ import { Redirect, Route, Switch, useRouteMatch } from 'react-router-dom';
 import { PrivateRoute } from 'tg.component/common/PrivateRoute';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { ProjectContext } from 'tg.hooks/ProjectContext';
+import { useProject } from 'tg.hooks/useProject';
 import { HideObserver } from 'tg.component/layout/TopBar/HideObserver';
 import { DashboardPage } from 'tg.component/layout/DashboardPage';
 import { ActivityDetailRedirect } from 'tg.component/security/ActivityDetailRedirect';
@@ -26,6 +27,18 @@ import { routes } from 'tg.ee';
 import { IntegrateView } from './integrate/IntegrateView';
 import { AiView } from './ai/AiView';
 import { BRANCH_ROUTES } from '../../branching/branchRoutes';
+
+const ProjectRoot = () => {
+  const project = useProject();
+  if (project.type === 'DOCUMENTS') {
+    return (
+      <Redirect
+        to={LINKS.PROJECT_DOCUMENTS.build({ [PARAMS.PROJECT_ID]: project.id })}
+      />
+    );
+  }
+  return <DashboardView />;
+};
 
 export const ProjectRouter = () => {
   const match = useRouteMatch();
@@ -77,6 +90,10 @@ export const ProjectRouter = () => {
         </PrivateRoute>
 
         <Route exact path={LINKS.PROJECT_DASHBOARD.template}>
+          <ProjectRoot />
+        </Route>
+
+        <Route exact path={LINKS.PROJECT_OVERVIEW.template}>
           <DashboardView />
         </Route>
 

@@ -356,6 +356,8 @@ export class LINKS {
 
   static PROJECT_DOCUMENTS = Link.ofParent(LINKS.PROJECT, 'documents');
 
+  static PROJECT_OVERVIEW = Link.ofParent(LINKS.PROJECT, 'overview');
+
   static PROJECT_DOCUMENT = Link.ofParent(
     LINKS.PROJECT_DOCUMENTS,
     p(PARAMS.DOCUMENT_ID)
