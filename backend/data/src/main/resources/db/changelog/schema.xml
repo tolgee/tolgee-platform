@@ -7133,6 +7133,7 @@
             <column name="type"/>
             <column name="last_added_at"/>
         </createIndex>
+    </changeSet>
     <changeSet author="danielkrizan (generated)" id="1796217114155-1">
         <createTable tableName="git_available_repository">
             <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
