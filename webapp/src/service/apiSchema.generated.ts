@@ -4558,6 +4558,8 @@ export interface components {
         | "otp_code_already_used"
         | "glossary_not_empty"
         | "admin_access_not_allowed_from_ip"
+        | "invalid_time_zone"
+        | "summary_email_is_off"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -6238,7 +6240,9 @@ export interface components {
         | "SUGGESTIONS"
         | "COMMENT_MENTION"
         | "COMMENT_REPLY"
-        | "COMMENT_ADDED";
+        | "COMMENT_ADDED"
+        | "GIT_PUSH_FAILING"
+        | "GIT_UPDATES_PAUSED";
       /** Format: int64 */
       updatedAt?: number;
     };
@@ -6252,6 +6256,7 @@ export interface components {
         | "SUGGESTIONS"
         | "MENTIONS"
         | "COMMENTS"
+        | "GIT_INTEGRATION"
       )[];
       availableLanguages: components["schemas"]["NotificationLanguageModel"][];
       /** @description Chosen languages; null means all available languages */
@@ -6268,8 +6273,6 @@ export interface components {
       languageIds?: number[];
       muted: boolean;
       overrides?: { [key: string]: { [key: string]: boolean } };
-        | "GIT_PUSH_FAILING"
-        | "GIT_UPDATES_PAUSED";
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -6280,6 +6283,7 @@ export interface components {
       comments: components["schemas"]["NotificationSettingGroupModel"];
       /** @description True when any switch, project setting or the summary frequency differs from the defaults */
       customized: boolean;
+      gitIntegration: components["schemas"]["NotificationSettingGroupModel"];
       mentions: components["schemas"]["NotificationSettingGroupModel"];
       newKeys: components["schemas"]["NotificationSettingGroupModel"];
       suggestions: components["schemas"]["NotificationSettingGroupModel"];
@@ -6290,7 +6294,6 @@ export interface components {
         | "DAILY"
         | "WEEKLY"
         | "OFF";
-      gitIntegration: components["schemas"]["NotificationSettingGroupModel"];
       tasks: components["schemas"]["NotificationSettingGroupModel"];
       translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
@@ -6316,7 +6319,8 @@ export interface components {
         | "TRANSLATIONS_TO_CHECK"
         | "SUGGESTIONS"
         | "MENTIONS"
-        | "COMMENTS";
+        | "COMMENTS"
+        | "GIT_INTEGRATION";
     };
     NotificationSummaryRequest: {
       /**
@@ -6325,7 +6329,6 @@ export interface components {
        * @enum {string}
        */
       frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
-      group: "ACCOUNT_SECURITY" | "TASKS" | "GIT_INTEGRATION";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -7352,8 +7355,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
-      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR" | "GIT_INTEGRATION";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -9613,8 +9615,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
-      systemActor?: "AI_REVIEWER" | "GIT_INTEGRATION";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR" | "GIT_INTEGRATION";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -24636,7 +24637,9 @@ export interface operations {
           | "SUGGESTIONS"
           | "COMMENT_MENTION"
           | "COMMENT_REPLY"
-          | "COMMENT_ADDED";
+          | "COMMENT_ADDED"
+          | "GIT_PUSH_FAILING"
+          | "GIT_UPDATES_PAUSED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -24964,7 +24967,9 @@ export interface operations {
           | "SUGGESTIONS"
           | "COMMENT_MENTION"
           | "COMMENT_REPLY"
-          | "COMMENT_ADDED";
+          | "COMMENT_ADDED"
+          | "GIT_PUSH_FAILING"
+          | "GIT_UPDATES_PAUSED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -25336,7 +25341,9 @@ export interface operations {
           | "SUGGESTIONS"
           | "COMMENT_MENTION"
           | "COMMENT_REPLY"
-          | "COMMENT_ADDED";
+          | "COMMENT_ADDED"
+          | "GIT_PUSH_FAILING"
+          | "GIT_UPDATES_PAUSED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -31636,7 +31643,9 @@ export interface operations {
           | "SUGGESTIONS"
           | "COMMENT_MENTION"
           | "COMMENT_REPLY"
-          | "COMMENT_ADDED";
+          | "COMMENT_ADDED"
+          | "GIT_PUSH_FAILING"
+          | "GIT_UPDATES_PAUSED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -32176,7 +32185,9 @@ export interface operations {
           | "SUGGESTIONS"
           | "COMMENT_MENTION"
           | "COMMENT_REPLY"
-          | "COMMENT_ADDED";
+          | "COMMENT_ADDED"
+          | "GIT_PUSH_FAILING"
+          | "GIT_UPDATES_PAUSED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */

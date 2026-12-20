@@ -98,5 +98,5 @@ export const useNotificationKinds = (): NotificationKind[] => {
     });
   }
 
-    return kinds;
+  return kinds;
 };
