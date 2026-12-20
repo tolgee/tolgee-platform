@@ -2,6 +2,7 @@ package io.tolgee.ee.service.branching
 
 import io.tolgee.AbstractSpringTest
 import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.data.BranchMergeBaselineTestData
 import io.tolgee.development.testDataBuilder.data.BranchMergeTestData
 import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
@@ -57,14 +58,11 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   @Autowired
   lateinit var keySnapshotRepository: KeySnapshotRepository
 
-  private lateinit var testData: BranchMergeTestData
+  private lateinit var testData: BranchMergeBaselineTestData
 
   @BeforeEach
   fun setup() {
-    testData = BranchMergeTestData()
-    testData.addBaselineKeys()
-    testDataService.saveTestData(testData.root)
-    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+    saveTestData(BranchMergeBaselineTestData())
   }
 
   @AfterEach
@@ -105,7 +103,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
     softDelete(testData.featureGermanKey)
     promote()
 
-    val created = createKey(BranchMergeTestData.GERMAN_KEY_NAME, testData.featureBranch)
+    val created = createKey(BranchMergeBaselineTestData.GERMAN_KEY_NAME, testData.featureBranch)
 
     val change = previewPromote().changes.single()
     change.change.assert.isEqualTo(BranchKeyMergeChangeType.ADD)
@@ -118,7 +116,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   fun `a key deleted on both branches and created again before any merge is offered as new`() {
     softDelete(testData.mainGermanKey)
     softDelete(testData.featureGermanKey)
-    val created = createKey(BranchMergeTestData.GERMAN_KEY_NAME, testData.featureBranch)
+    val created = createKey(BranchMergeBaselineTestData.GERMAN_KEY_NAME, testData.featureBranch)
 
     val change = previewPromote().changes.single()
     change.change.assert.isEqualTo(BranchKeyMergeChangeType.ADD)
@@ -130,7 +128,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   @Test
   fun `a trashed key of the origin gets no baseline next to the active key of the same name`() {
     softDelete(testData.mainGermanKey)
-    val active = createKey(BranchMergeTestData.GERMAN_KEY_NAME, testData.mainBranch)
+    val active = createKey(BranchMergeBaselineTestData.GERMAN_KEY_NAME, testData.mainBranch)
 
     branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
 
@@ -212,17 +210,14 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
 
   @Test
   fun `the default namespace of the project is kept when its last key moves out`() {
-    executeInNewTransaction {
-      projectService.get(testData.project.id).defaultNamespace =
-        namespaceService.get(testData.project.id, BranchMergeTestData.SHOP_NAMESPACE_NAME)
-    }
+    replaceTestData(BranchMergeBaselineTestData(shopIsDefaultNamespace = true))
     rename(testData.featureShopKeyA, "a", "landing")
     rename(testData.featureShopKeyB, "b", "landing")
 
     promote()
 
     namespaceOf(testData.mainShopKeyA).assert.isEqualTo("landing")
-    namespaceService.find(BranchMergeTestData.SHOP_NAMESPACE_NAME, testData.project.id).assert.isNotNull()
+    namespaceService.find(BranchMergeBaselineTestData.SHOP_NAMESPACE_NAME, testData.project.id).assert.isNotNull()
   }
 
   @Test
@@ -231,7 +226,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
     rename(testData.featureShopKeyB, "a", "shop")
     rename(testData.featureShopKeyA, "b", "shop")
     rename(testData.featureGermanKey, "a", null)
-    rename(testData.mainGermanKey, BranchMergeTestData.GERMAN_KEY_NAME, "shop")
+    rename(testData.mainGermanKey, BranchMergeBaselineTestData.GERMAN_KEY_NAME, "shop")
 
     val exception = assertThrows<BadRequestException> { promote() }
 
@@ -289,7 +284,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
       val key = Key(name = testData.featureShopKeyA.name)
       key.project = projectService.get(testData.project.id)
       key.branch = branchRepository.findById(testData.featureBranch.id).orElseThrow()
-      key.namespace = namespaceService.get(testData.project.id, BranchMergeTestData.SHOP_NAMESPACE_NAME)
+      key.namespace = namespaceService.get(testData.project.id, BranchMergeBaselineTestData.SHOP_NAMESPACE_NAME)
       keyRepository.save(key)
     }
 
@@ -321,10 +316,9 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
 
   @Test
   fun `accepting the source of a key created on both branches takes its empty values`() {
-    val mainKey = createKey("title", testData.mainBranch, english = "Main", german = "Haupt")
+    val mainKey = createKey("title", testData.mainBranch, english = "Main", german = "Haupt", maxCharLimit = 10)
     val featureKey = createKey("title", testData.featureBranch, english = "Feature", german = "Neu")
     executeInNewTransaction {
-      keyService.get(mainKey.id).maxCharLimit = 10
       tagService.tagKey(keyService.get(mainKey.id), "main-tag")
       tagService.tagKey(keyService.get(featureKey.id), "feature-tag")
     }
@@ -356,7 +350,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
     val exception =
       assertThrows<BadRequestException> {
         executeInNewTransaction {
-          testData.mainBranch.refreshed().revision
+          loadIntoThisSession(testData.mainBranch)
           CompletableFuture
             .runAsync { setText(testData.mainGermanKey, testData.englishLanguage, "Main edit") }
             .get()
@@ -427,7 +421,7 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   fun `renaming a namespace keeps a pending deletion and does not make its keys look changed`() {
     softDelete(testData.featureShopKeyA)
     executeInNewTransaction {
-      val namespace = namespaceService.get(testData.project.id, BranchMergeTestData.SHOP_NAMESPACE_NAME)
+      val namespace = namespaceService.get(testData.project.id, BranchMergeBaselineTestData.SHOP_NAMESPACE_NAME)
       namespaceService.update(namespace, UpdateNamespaceDto("store"))
     }
 
@@ -501,6 +495,24 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an addition resolved as target counts as excluded and keeps the source branch`() {
+    createKey("new-key", testData.featureBranch)
+    val merge = previewPromote()
+    val request = ResolveBranchMergeConflictRequest(merge.changes.single().id, BranchKeyMergeResolutionType.TARGET)
+    branchService.resolveConflict(testData.project.id, merge.id, request)
+
+    branchService
+      .getBranchMergeView(testData.project.id, merge.id)
+      .isSelective.assert
+      .isTrue()
+    branchService.applyMerge(testData.project.id, merge.id, deleteBranch = null)
+    testData.featureBranch
+      .refreshed()
+      .deletedAt.assert
+      .isNull()
+  }
+
+  @Test
   fun `baselines can exchange their keys in one transaction like the project import does`() {
     executeInNewTransaction {
       val (first, second) = keySnapshotRepository.findAllByBranchId(testData.featureBranch.id).take(2)
@@ -543,9 +555,11 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
     branch: Branch,
     english: String = "Base",
     german: String = "Basis",
+    maxCharLimit: Int? = null,
   ): Key {
     val translations = mapOf("en" to english, "de" to german)
-    return keyService.create(testData.project, CreateKeyDto(name, translations = translations, branch = branch.name))
+    val dto = CreateKeyDto(name, translations = translations, branch = branch.name, maxCharLimit = maxCharLimit)
+    return keyService.create(testData.project, dto)
   }
 
   private fun softDelete(key: Key) {
@@ -597,4 +611,19 @@ class BranchMergeBaselineTest : AbstractSpringTest() {
   }
 
   private fun Key.text(language: Language): String? = executeInNewTransaction { translationOf(this, language).text }
+
+  private fun loadIntoThisSession(branch: Branch) {
+    branch.refreshed().revision
+  }
+
+  private fun replaceTestData(data: BranchMergeBaselineTestData) {
+    testDataService.cleanTestData(testData.root)
+    saveTestData(data)
+  }
+
+  private fun saveTestData(data: BranchMergeBaselineTestData) {
+    testData = data
+    testDataService.saveTestData(testData.root)
+    branchSnapshotService.createInitialSnapshot(testData.project.id, testData.mainBranch, testData.featureBranch)
+  }
 }

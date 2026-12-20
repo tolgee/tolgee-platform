@@ -56,8 +56,8 @@ open class BranchMergeModel(
   val filters: BranchMergeFilters,
   @Schema(
     description =
-      "Grows by one with every change of the filters, exclusions or resolutions of this session. Send it when " +
-        "applying the merge",
+      "Grows by one with every refresh and every change of the filters, exclusions or resolutions of this " +
+        "session. Send it when applying the merge",
   )
   val previewVersion: Long,
   @Schema(description = "Date of merge. If null, merge was not applied yet")

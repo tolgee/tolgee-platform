@@ -165,6 +165,9 @@ class BranchController(
     @RequestBody request: SetBranchProtectedModel,
   ): BranchModel {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    if (!request.isProtected) {
+      securityService.checkProjectPermission(projectHolder.project.id, Scope.BRANCH_PROTECTED_MODIFY)
+    }
     val branch = branchService.setProtected(projectHolder.project.id, branchId, request.isProtected)
     return branchModelAssembler.toModel(branch)
   }

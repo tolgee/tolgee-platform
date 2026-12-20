@@ -5,9 +5,19 @@ import io.tolgee.model.branching.BranchMerge
 import io.tolgee.repository.branching.BranchMergeRepositoryOss
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 
 interface BranchMergeRepository : BranchMergeRepositoryOss {
+  @Modifying
+  @Query(
+    """
+      update BranchMerge bm set bm.sourceRevision = -1
+      where bm.mergedAt is null and bm.sourceBranch.id in (select b.id from Branch b where b.project.id = :projectId)
+    """,
+  )
+  fun markOpenMergesOutdated(projectId: Long)
+
   @Query(
     """
       select bm from BranchMerge bm 

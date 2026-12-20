@@ -24,6 +24,8 @@ class BranchModelAssembler(
       update = entity.lastUpdate?.let { branchMergeRefModelAssembler.toModel(it) },
       originBranchName = entity.originBranch?.name,
       originBranchId = entity.originBranch?.id,
+      upToDateWithOrigin = entity.isUpToDateWithOrigin,
+      mergedIntoOrigin = entity.isMergedIntoOrigin,
     )
   }
 }

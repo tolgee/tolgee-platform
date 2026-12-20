@@ -144,6 +144,8 @@ class BranchServiceImpl(
       val branch =
         createBranch(projectId, name, author).also {
           it.originBranch = originBranch
+          it.originRevision = originBranch.revision
+          it.mergedRevision = it.revision
           it.isProtected = isProtected
         }
       branchRepository.save(branch)
@@ -239,6 +241,7 @@ class BranchServiceImpl(
     previewVersion: Long?,
   ) {
     val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    branchMergeService.lockBranches(merge)
     if (previewVersion != null && previewVersion != merge.previewVersion) {
       throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
     }

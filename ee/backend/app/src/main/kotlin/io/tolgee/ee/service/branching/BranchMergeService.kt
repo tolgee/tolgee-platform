@@ -30,6 +30,7 @@ import io.tolgee.service.branching.AbstractBranchMergeService
 import io.tolgee.service.language.LanguageService
 import io.tolgee.util.Logging
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Primary
 import org.springframework.data.domain.Page
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class BranchMergeService(
   private val branchMergeRepository: BranchMergeRepository,
+  private val branchSyncState: BranchSyncState,
   private val branchMergeChangeRepository: BranchMergeChangeRepository,
   private val branchMergeAnalyzer: BranchMergeAnalyzer,
   private val branchMergeExecutor: BranchMergeExecutor,
@@ -53,16 +55,6 @@ class BranchMergeService(
   private val entityManager: EntityManager,
 ) : AbstractBranchMergeService(branchMergeChangeRepository, branchMergeRepository),
   Logging {
-  @Transactional
-  fun dryRun(branchMerge: BranchMerge) {
-    val changes = branchMergeAnalyzer.compute(branchMerge)
-    branchMerge.sourceRevision = branchMerge.sourceBranch.revision
-    branchMerge.targetRevision = branchMerge.targetBranch.revision
-    branchMerge.changes.clear()
-    branchMerge.changes.addAll(changes)
-    branchMerge.markPreviewChanged()
-  }
-
   @Transactional
   fun dryRun(
     sourceBranch: Branch,
@@ -78,7 +70,8 @@ class BranchMergeService(
           this.targetRevision = targetBranch.revision
           this.filters = filters
         }
-      dryRun(branchMerge)
+      recomputeChanges(branchMerge)
+      markInSyncWhenEmpty(branchMerge)
       branchMergeRepository.save(branchMerge)
       branchMerge
     }!!
@@ -89,17 +82,37 @@ class BranchMergeService(
     branchMerge: BranchMerge,
     filters: BranchMergeFilters? = null,
   ) {
+    if (filters != null && branchMerge.isRevisionValid) {
+      branchMerge.filters = filters
+      branchMergeAnalyzer.reapplyFilters(branchMerge)
+      branchMerge.markPreviewChanged()
+      return
+    }
     val previousResolutions =
       branchMerge.changes
         .filter { it.resolution != null }
         .associate { it.identity to it.resolution }
 
     filters?.let { branchMerge.filters = it }
-    dryRun(branchMerge)
+    recomputeChanges(branchMerge)
+    markInSyncWhenEmpty(branchMerge)
 
     branchMerge.changes.forEach { change ->
       previousResolutions[change.identity]?.let { change.resolution = it }
     }
+  }
+
+  private fun recomputeChanges(branchMerge: BranchMerge) {
+    val changes = branchMergeAnalyzer.compute(branchMerge)
+    branchMerge.sourceRevision = branchMerge.sourceBranch.revision
+    branchMerge.targetRevision = branchMerge.targetBranch.revision
+    branchMerge.changes.clear()
+    branchMerge.changes.addAll(changes)
+    branchMerge.markPreviewChanged()
+  }
+
+  private fun markInSyncWhenEmpty(branchMerge: BranchMerge) {
+    if (branchMerge.changes.isEmpty()) branchSyncState.markNothingToApply(branchMerge)
   }
 
   private val BranchMergeChange.identity get() = Triple(change, sourceKey?.id, targetKey?.id)
@@ -141,21 +154,10 @@ class BranchMergeService(
     getActiveMerge(project.id, mergeId)
     val conflicts = branchMergeChangeRepository.findBranchMergeConflicts(project.id, mergeId, pageable)
 
-    val languages =
-      languageService.getLanguagesForTranslationsView(
-        project.languages.map { it.tag }.toSet(),
-        project.id,
-        userId,
-      )
-    val allowedLanguageTags = languages.map { it.tag }.toSet()
+    val allowedLanguageTags = allowedLanguageTags(project, userId)
 
     val keyIds = (conflicts.map { it.sourceBranchKeyId } + conflicts.map { it.targetBranchKeyId }).toSet()
-    val keysById =
-      if (keyIds.isEmpty()) {
-        emptyMap()
-      } else {
-        keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
-      }
+    val keysById = findKeysById(keyIds)
 
     conflicts.forEach { conflict ->
       conflict.sourceBranchKey = keysById[conflict.sourceBranchKeyId]!!
@@ -181,15 +183,6 @@ class BranchMergeService(
     return changes
   }
 
-  fun getConflict(
-    projectId: Long,
-    mergeId: Long,
-    changeId: Long,
-  ): BranchMergeChange {
-    return branchMergeChangeRepository.findActiveMergeConflict(projectId, mergeId, changeId)
-      ?: throw NotFoundException(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
-  }
-
   fun getChange(
     project: Project,
     mergeId: Long,
@@ -211,23 +204,12 @@ class BranchMergeService(
     project: Project,
     userId: Long,
   ) {
-    val languages =
-      languageService.getLanguagesForTranslationsView(
-        project.languages.map { it.tag }.toSet(),
-        project.id,
-        userId,
-      )
-    val allowedLanguageTags = languages.map { it.tag }.toSet()
+    val allowedLanguageTags = allowedLanguageTags(project, userId)
 
     val sourceIds = changes.mapNotNull { it.sourceBranchKeyId }
     val targetIds = changes.mapNotNull { it.targetBranchKeyId }
     val keyIds = (sourceIds + targetIds).toSet()
-    val keysById =
-      if (keyIds.isEmpty()) {
-        emptyMap()
-      } else {
-        keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
-      }
+    val keysById = findKeysById(keyIds)
 
     val snapshots = branchSnapshotService.getSnapshots(changes.mapNotNull { it.keySnapshotId })
 
@@ -247,10 +229,23 @@ class BranchMergeService(
     resolution: BranchKeyMergeResolutionType,
   ) {
     branchMergeRepository.lock(projectId, mergeId)
-    val change = getConflict(projectId, mergeId, changeId)
-    change.resolution = resolution
+    val change = getOfferedChange(projectId, mergeId, changeId)
     change.branchMerge.markPreviewChanged()
     metrics.branchMergeConflictCounter(resolution.name).increment()
+    if (change.isAdditionOrDeletion) {
+      change.excluded = resolution == BranchKeyMergeResolutionType.TARGET
+      return
+    }
+    change.resolution = resolution
+  }
+
+  private fun getOfferedChange(
+    projectId: Long,
+    mergeId: Long,
+    changeId: Long,
+  ): BranchMergeChange {
+    return branchMergeChangeRepository.findOfferedActiveMergeChange(projectId, mergeId, changeId)
+      ?: throw NotFoundException(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
   }
 
   @Transactional
@@ -271,9 +266,9 @@ class BranchMergeService(
     request: SetBranchMergeChangesExcludedRequest,
   ) {
     if (request.changeIds?.isEmpty() == true) return
+    val excluded = request.excluded ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR)
     branchMergeRepository.lock(projectId, mergeId)
     getActiveMerge(projectId, mergeId).markPreviewChanged()
-    val excluded = request.excluded ?: throw BadRequestException(Message.REQUEST_VALIDATION_ERROR)
     val changeIds = request.changeIds?.distinct()
     if (changeIds == null) {
       branchMergeChangeRepository.setExcluded(mergeId, null, request.type, excluded)
@@ -313,6 +308,13 @@ class BranchMergeService(
     return merge
   }
 
+  fun lockBranches(merge: BranchMerge) {
+    // In id order, so two applies between the same branches cannot deadlock.
+    listOf(merge.sourceBranch, merge.targetBranch)
+      .sortedBy { it.id }
+      .forEach { entityManager.refresh(it, LockModeType.PESSIMISTIC_WRITE) }
+  }
+
   fun findActiveMergeFull(
     projectId: Long,
     mergeId: Long,
@@ -328,6 +330,20 @@ class BranchMergeService(
       branchMergeRepository.findMerge(projectId, mergeId)
         ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
     branchMergeRepository.delete(merge)
+  }
+
+  private fun allowedLanguageTags(
+    project: Project,
+    userId: Long,
+  ): Set<String> =
+    languageService
+      .getLanguagesForTranslationsView(project.languages.map { it.tag }.toSet(), project.id, userId)
+      .map { it.tag }
+      .toSet()
+
+  private fun findKeysById(ids: Set<Long>): Map<Long, Key> {
+    if (ids.isEmpty()) return emptyMap()
+    return keyRepository.findAllDetailedByIdIn(ids).associateBy { it.id }
   }
 
   private fun enrichConflicts(

@@ -10,12 +10,14 @@ import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
+import io.tolgee.repository.KeyRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class BranchMergeAnalyzer(
   private val branchMergeKeyLoader: BranchMergeKeyLoader,
+  private val keyRepository: KeyRepository,
 ) {
   @Transactional
   fun compute(merge: BranchMerge): List<BranchMergeChange> {
@@ -25,13 +27,16 @@ class BranchMergeAnalyzer(
     return changes
   }
 
+  @Transactional
+  fun reapplyFilters(merge: BranchMerge) {
+    branchMergeKeyLoader.attachKeysAndSnapshots(merge.changes) { keyRepository.getWithTags(it.toSet()) }
+    merge.changes.forEach { it.hiddenByFilters = !merge.filters.accepts(it) }
+  }
+
   private fun computeChanges(
     merge: BranchMerge,
     loaded: BranchMergeKeyLoader.Loaded,
   ): List<BranchMergeChange> {
-    // A snapshot's branchKeyId/originalKeyId may be a negative sentinel from an admin import whose baseline
-    // key wasn't exported (see EntityGraphDeserializer.remapKeyId). It never equals a live key id, so
-    // such a snapshot can be paired only by name.
     val sourceBySnapshot = pairWithSnapshots(loaded.snapshots, loaded.sourceKeys) { merge.sourceKeyIdOf(it) }
     val targetBySnapshot = pairWithSnapshots(loaded.snapshots, loaded.targetKeys) { merge.targetKeyIdOf(it) }
 
@@ -72,6 +77,7 @@ class BranchMergeAnalyzer(
 
     return snapshots
       .mapNotNull { snapshot ->
+        // Admin-import snapshots can carry negative key ids (EntityGraphDeserializer.remapKeyId), found only by name.
         val key = keysById[keyIdOf(snapshot)] ?: recreatedKeyOf(snapshot) ?: return@mapNotNull null
         snapshot.id to key
       }.toMap()
@@ -104,7 +110,7 @@ class BranchMergeAnalyzer(
       sourceKey == null -> change(BranchKeyMergeChangeType.DELETE, sourceKey = null, targetKey)
       targetKey == null && !sourceChanged && !isSourceRecreated -> null
       targetKey == null -> change(BranchKeyMergeChangeType.ADD, sourceKey, targetKey = null)
-      sourceChanged && targetChanged && sourceKey.isConflicting(targetKey, snapshot) ->
+      sourceChanged && targetChanged && targetKey.isConflicting(sourceKey, snapshot) ->
         change(BranchKeyMergeChangeType.CONFLICT, sourceKey, targetKey, resolution = null)
       sourceChanged -> change(BranchKeyMergeChangeType.UPDATE, sourceKey, targetKey)
       // Nothing to copy, but the merge has to move the baseline to the new key.
@@ -133,9 +139,11 @@ class BranchMergeAnalyzer(
     val excluded = previousChanges.filter { it.excluded }
     val sourceIds = excluded.mapNotNull { it.sourceKey?.id }.toSet()
     val targetIds = excluded.mapNotNull { it.targetKey?.id }.toSet()
+    val snapshotIds = excluded.mapNotNull { it.keySnapshot?.id }.toSet()
     changes
-      .filter { it.sourceKey?.id in sourceIds || it.targetKey?.id in targetIds }
-      .forEach { it.excluded = true }
+      .filter {
+        it.sourceKey?.id in sourceIds || it.targetKey?.id in targetIds || it.keySnapshot?.id in snapshotIds
+      }.forEach { it.excluded = true }
   }
 }
 
@@ -154,17 +162,18 @@ private fun isReviewed(
   sourceKey: Key,
 ): Boolean {
   val isNewInTarget = change.change == BranchKeyMergeChangeType.ADD
-  if (isNewInTarget && sourceKey.translations.none { it.state == TranslationState.REVIEWED }) return false
+  if (isNewInTarget && sourceKey.activeTranslations.none { it.state == TranslationState.REVIEWED }) return false
   val baseline = change.keySnapshot.takeUnless { isNewInTarget }
-  return sourceKey.translations
+  return sourceKey.activeTranslations
     .filter { it.hasChangedSince(baseline) }
     .all { it.state in READY_TO_PROMOTE }
 }
 
 private fun Translation.hasChangedSince(keySnapshot: KeySnapshot?): Boolean {
-  val snapshot = keySnapshot?.translations?.find { it.language == language.tag }
-  if (text.isNullOrEmpty() && snapshot?.value.isNullOrEmpty()) return false
-  return snapshot == null || hasChanged(snapshot)
+  val snapshot =
+    keySnapshot?.translations?.find { it.language == language.tag }
+      ?: return !text.isNullOrEmpty()
+  return hasChanged(snapshot)
 }
 
 private fun BranchMergeFilters.acceptsTags(key: Key?): Boolean {

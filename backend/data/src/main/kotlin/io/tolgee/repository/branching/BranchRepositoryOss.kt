@@ -51,4 +51,8 @@ interface BranchRepositoryOss : JpaRepository<Branch, Long> {
   fun detachOriginReferencesByProjectId(projectId: Long)
 
   fun deleteAllByProjectId(projectId: Long)
+
+  @Modifying
+  @Query("update Branch b set b.revision = b.revision + 1 where b.id in :branchIds")
+  fun incrementRevisions(branchIds: Collection<Long>)
 }

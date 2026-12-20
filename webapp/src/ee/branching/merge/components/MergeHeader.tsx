@@ -14,6 +14,8 @@ type Props = {
   onFiltersChange: (filters: BranchMergeFilters) => void;
   filtersBusy: boolean;
   willDeleteBranch: boolean;
+  showStats?: boolean;
+  showFilters?: boolean;
 };
 
 const StyledHead = styled(Box)`
@@ -34,6 +36,8 @@ export const MergeHeader: React.FC<React.PropsWithChildren<Props>> = ({
   onFiltersChange,
   filtersBusy,
   willDeleteBranch,
+  showStats = true,
+  showFilters = true,
 }) => {
   const hasUnresolvedConflicts = merge.keyUnresolvedConflictsCount > 0;
 
@@ -80,13 +84,15 @@ export const MergeHeader: React.FC<React.PropsWithChildren<Props>> = ({
           </Alert>
         )}
 
-        <StatsBlock merge={merge} />
+        {showStats && <StatsBlock merge={merge} />}
 
-        <MergeFilters
-          merge={merge}
-          onChange={onFiltersChange}
-          disabled={Boolean(merge.mergedAt) || filtersBusy}
-        />
+        {showFilters && (
+          <MergeFilters
+            merge={merge}
+            onChange={onFiltersChange}
+            disabled={Boolean(merge.mergedAt) || filtersBusy}
+          />
+        )}
       </StyledBody>
     </>
   );

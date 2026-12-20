@@ -1,5 +1,5 @@
 import { Box, Chip, styled, Tab, Tabs, Typography } from '@mui/material';
-import { BranchMergeChangeType } from '../../types';
+import { BranchMergeChangeType } from 'tg.ee.module/branching/merge/types';
 
 type TabConfig = {
   key: BranchMergeChangeType;

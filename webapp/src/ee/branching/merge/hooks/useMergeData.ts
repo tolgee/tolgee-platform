@@ -110,21 +110,21 @@ export const useMergeData = (
   };
 
   // When the preview grew by exactly one version, only the user's own action changed it, so one row is enough.
-  const refetchAfterAction = async (
-    versionBefore: number | undefined,
-    changeId?: number
+  const refetchAfterOwnRowChange = async (
+    versionBefore: number,
+    changeId: number
   ) => {
-    const ownVersion =
-      versionBefore === undefined || changeId === undefined
-        ? undefined
-        : versionBefore + 1;
-    if (ownVersion !== undefined) {
-      listedVersion.current = ownVersion;
+    const ownVersion = versionBefore + 1;
+    listedVersion.current = ownVersion;
+    const { data, isError } = await refetchPreview();
+    if (isError) {
+      queryClient.invalidateQueries([CHANGES_URL, { projectId, mergeId }]);
+      return;
     }
-    const { data } = await refetchPreview();
-    if (changeId !== undefined && data?.previewVersion === ownVersion) {
-      await refetchChange(changeId);
-    }
+    if (data?.previewVersion !== ownVersion) return;
+    await refetchChange(changeId).catch(() =>
+      queryClient.invalidateQueries([CHANGES_URL, { projectId, mergeId }])
+    );
   };
 
   const changes: BranchMergeChangeModel[] =
@@ -135,7 +135,7 @@ export const useMergeData = (
   return {
     previewLoadable,
     refetchPreview,
-    refetchAfterAction,
+    refetchAfterOwnRowChange,
     merge: previewLoadable.data,
     changesLoadable,
     changes,

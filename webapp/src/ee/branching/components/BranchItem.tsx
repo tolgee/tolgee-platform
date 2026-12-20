@@ -81,6 +81,13 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
     formatDate(date, { dateStyle: 'long', timeStyle: 'short' });
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const openMenu = Boolean(menuAnchor);
+  const upToDate = branch.upToDateWithOrigin;
+  const merged = branch.mergedIntoOrigin;
+  // A preview left open on a branch that is in sync can only be empty.
+  const updatePending =
+    !upToDate && Boolean(branch.update && !branch.update.mergedAt);
+  const mergePending =
+    !merged && Boolean(branch.merge && !branch.merge.mergedAt);
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
     setMenuAnchor(event.currentTarget);
@@ -190,12 +197,7 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
           </Tooltip>
         )}
         {branch.createdAt && !branch.isDefault && (
-          <Tooltip
-            title={formatDate(new Date(branch.createdAt), {
-              dateStyle: 'long',
-              timeStyle: 'short',
-            })}
-          >
+          <Tooltip title={formatDateTime(branch.createdAt)}>
             <span>{timeDistance(branch.createdAt)}</span>
           </Tooltip>
         )}
@@ -203,45 +205,63 @@ export const BranchItem: React.FC<React.PropsWithChildren<Props>> = ({
       <StyledItemActions>
         {!branch.isDefault && onUpdateFrom && (
           <BranchAction
-            pending={Boolean(branch.update && !branch.update.mergedAt)}
-            active={branch.active}
+            pending={updatePending}
             tooltip={
-              <T
-                keyName="branch_update_from_tooltip"
-                params={{ origin: branch.originBranchName!, b: <b /> }}
-              />
+              upToDate ? (
+                <T
+                  keyName="branch_up_to_date_tooltip"
+                  params={{ origin: branch.originBranchName!, b: <b /> }}
+                />
+              ) : (
+                <T
+                  keyName="branch_update_from_tooltip"
+                  params={{ origin: branch.originBranchName!, b: <b /> }}
+                />
+              )
             }
             pendingTooltip={<T keyName="branch_update_from_warning_tooltip" />}
           >
-            <IconButton
-              data-cy="project-settings-branches-update-from-button"
-              size="medium"
-              onClick={onUpdateFrom}
-            >
-              <RefreshCcw01 width={20} height={20} />
-            </IconButton>
+            <span>
+              <IconButton
+                data-cy="project-settings-branches-update-from-button"
+                size="medium"
+                disabled={upToDate}
+                onClick={onUpdateFrom}
+              >
+                <RefreshCcw01 width={20} height={20} />
+              </IconButton>
+            </span>
           </BranchAction>
         )}
 
         {!branch.isDefault && onMergeInto && (
           <BranchAction
-            pending={Boolean(branch.merge && !branch.merge.mergedAt)}
-            active={branch.active}
+            pending={mergePending}
             tooltip={
-              <T
-                keyName="branch_merge_into_tooltip"
-                params={{ target: branch.originBranchName!, b: <b /> }}
-              />
+              merged ? (
+                <T
+                  keyName="branch_nothing_to_merge_tooltip"
+                  params={{ target: branch.originBranchName!, b: <b /> }}
+                />
+              ) : (
+                <T
+                  keyName="branch_merge_into_tooltip"
+                  params={{ target: branch.originBranchName!, b: <b /> }}
+                />
+              )
             }
             pendingTooltip={<T keyName="branch_merge_into_warning_tooltip" />}
           >
-            <IconButton
-              data-cy="project-settings-branches-merge-into-button"
-              size="medium"
-              onClick={onMergeInto}
-            >
-              <GitMerge width={20} height={20} />
-            </IconButton>
+            <span>
+              <IconButton
+                data-cy="project-settings-branches-merge-into-button"
+                size="medium"
+                disabled={merged}
+                onClick={onMergeInto}
+              >
+                <GitMerge width={20} height={20} />
+              </IconButton>
+            </span>
           </BranchAction>
         )}
 

@@ -1,5 +1,8 @@
 import { useEffect, useMemo } from 'react';
-import { BranchMergeChangeType, BranchMergeModel } from '../types';
+import {
+  BranchMergeChangeType,
+  BranchMergeModel,
+} from 'tg.ee.module/branching/merge/types';
 
 type TabConfig = {
   key: BranchMergeChangeType;
@@ -15,14 +18,6 @@ export const useMergeTabs = (
   setSelectedTab: (tab: BranchMergeChangeType) => void,
   userSelected: boolean
 ) => {
-  const totalConflicts = useMemo(
-    () =>
-      merge
-        ? merge.keyResolvedConflictsCount + merge.keyUnresolvedConflictsCount
-        : 0,
-    [merge]
-  );
-
   const tabs: TabConfig[] = useMemo(() => {
     if (!merge) return [];
     return (
@@ -48,12 +43,13 @@ export const useMergeTabs = (
         {
           key: 'CONFLICT',
           label: labels.CONFLICT,
-          count: totalConflicts,
+          count:
+            merge.keyResolvedConflictsCount + merge.keyUnresolvedConflictsCount,
           excluded: merge.keyExcludedConflictsCount,
         },
       ] satisfies TabConfig[]
     ).filter((tab) => tab.count > 0 || tab.excluded > 0);
-  }, [merge, labels, totalConflicts]);
+  }, [merge, labels]);
 
   useEffect(() => {
     if (!tabs.length) return;
@@ -70,5 +66,5 @@ export const useMergeTabs = (
     }
   }, [tabs, selectedTab, setSelectedTab, userSelected]);
 
-  return { tabs, totalConflicts };
+  return { tabs };
 };

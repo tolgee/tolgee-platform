@@ -252,6 +252,7 @@ declare namespace DataCy {
         "billing-plan-onboarding-boost": true;
         "billing-plan-subtitle": true;
         "billing-progress-label-item": true;
+        "branch-action-pending": true;
         "branch-default-chip": true;
         "branch-name-input": true;
         "branch-protected-checkbox": true;
@@ -912,11 +913,13 @@ declare namespace DataCy {
         "project-base-language-tm-conflict-list": true;
         "project-branch-merge-accept": true;
         "project-branch-merge-apply": true;
+        "project-branch-merge-back": true;
         "project-branch-merge-cancel": true;
         "project-branch-merge-change": true;
         "project-branch-merge-change-include": true;
         "project-branch-merge-delete-branch-checkbox": true;
         "project-branch-merge-detail": true;
+        "project-branch-merge-empty": true;
         "project-branch-merge-filter-existing-keys-only": true;
         "project-branch-merge-filter-reviewed-only": true;
         "project-branch-merge-include-all": true;

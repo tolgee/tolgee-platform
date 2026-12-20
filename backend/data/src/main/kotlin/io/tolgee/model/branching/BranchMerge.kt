@@ -54,7 +54,7 @@ class BranchMerge :
   @Column(nullable = true)
   var mergedAt: Date? = null
 
-  /** Grows with every change of the filters, exclusions and resolutions, so a client can apply what it shows. */
+  /** Grows with every refresh and change of the filters, exclusions and resolutions, so a client applies what it shows. */
   @Column(nullable = false)
   @ColumnDefault("0")
   var previewVersion: Long = 0
@@ -77,7 +77,10 @@ class BranchMerge :
     get() = changes.filter { !it.hiddenByFilters }
 
   val includedChanges: List<BranchMergeChange>
-    get() = offeredChanges.filter { !it.excluded && !it.isDeclined }
+    get() = offeredChanges.filter { !it.excluded }
+
+  val takesEverything: Boolean
+    get() = includedChanges.size == changes.size
 
   val isResolved: Boolean
     get() = includedChanges.all { it.isResolved }

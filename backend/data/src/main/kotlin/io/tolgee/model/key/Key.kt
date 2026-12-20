@@ -126,6 +126,9 @@ class Key(
     this.translations = translations
   }
 
+  /** Translations of a deleted language stay until its asynchronous hard delete. */
+  val activeTranslations get() = translations.filter { it.language.deletedAt == null }
+
   val path: PathDTO
     get() = PathDTO.fromFullPath(name)
 
@@ -247,7 +250,7 @@ class Key(
     snapshot: KeySnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ) {
-    val base = snapshot ?: targetAsBaseline().takeIf { resolution == BranchKeyMergeResolutionType.SOURCE }
+    val base = snapshot ?: baselineWhenBothBranchesCreatedIt(resolution)
     this.isPlural = chooseThreeWay(source.isPlural, this.isPlural, base?.isPlural, resolution) ?: false
     this.pluralArgName = chooseThreeWay(source.pluralArgName, this.pluralArgName, base?.pluralArgName, resolution)
     this.maxCharLimit = chooseThreeWay(source.maxCharLimit, this.maxCharLimit, base?.maxCharLimit, resolution)
@@ -260,11 +263,8 @@ class Key(
     mergeScreenshots(source, base, resolution)
   }
 
-  /**
-   * Both branches created the key, so it has no baseline and the user chose the whole source. Everything except the
-   * tags, labels and screenshots, which are combined, counts as changed only on the source.
-   */
-  private fun targetAsBaseline(): KeySnapshot {
+  private fun baselineWhenBothBranchesCreatedIt(resolution: BranchKeyMergeResolutionType): KeySnapshot? {
+    if (resolution != BranchKeyMergeResolutionType.SOURCE) return null
     val baseline = KeySnapshot(isPlural = isPlural, pluralArgName = pluralArgName, maxCharLimit = maxCharLimit)
     baseline.translations =
       activeTranslations
@@ -281,9 +281,6 @@ class Key(
 
   private val metaOrEmpty get() = keyMeta ?: KeyMeta()
 
-  /** Translations of a deleted language stay until its asynchronous hard delete. */
-  val activeTranslations get() = translations.filter { it.language.deletedAt == null }
-
   private fun mergeTranslations(
     source: Key,
     snapshot: KeySnapshot?,
@@ -292,7 +289,7 @@ class Key(
     val snapshotTranslations = snapshot?.translations?.associateBy { it.language } ?: emptyMap()
     val targetTranslations = this.activeTranslations.associateBy { it.language.tag }
     val textMovedLanguageTags = mutableSetOf<String>()
-    val outdatedBefore = this.translations.filter { it.outdated }.map { it.language.tag }
+    val outdatedBefore = this.activeTranslations.filter { it.outdated }.map { it.language.tag }
 
     source.activeTranslations.forEach { sourceTranslation ->
       val languageTag = sourceTranslation.language.tag
@@ -318,6 +315,7 @@ class Key(
               auto = sourceTranslation.auto
               outdated = sourceTranslation.outdated
               mtProvider = sourceTranslation.mtProvider
+              promptId = sourceTranslation.promptId
             }
           newTranslation.labels.addAll(sourceTranslation.labels)
           this.translations.add(newTranslation)
@@ -339,10 +337,10 @@ class Key(
     val baseTag = project.baseLanguage?.tag ?: return
     val hasBaseTextOfSource = this.textOf(baseTag) == source.textOf(baseTag)
     val checkedOnSource =
-      source.translations
+      source.activeTranslations
         .filter { !it.outdated }
         .associate { it.language.tag to it.text }
-    translations
+    activeTranslations
       .filter { it.language.tag != baseTag && !it.text.isNullOrEmpty() }
       .forEach {
         val tag = it.language.tag
@@ -357,7 +355,7 @@ class Key(
       }
   }
 
-  private fun textOf(languageTag: String) = translations.find { it.language.tag == languageTag }?.text.orEmpty()
+  private fun textOf(languageTag: String) = activeTranslations.find { it.language.tag == languageTag }?.text.orEmpty()
 
   private fun mergeScreenshots(
     source: Key,

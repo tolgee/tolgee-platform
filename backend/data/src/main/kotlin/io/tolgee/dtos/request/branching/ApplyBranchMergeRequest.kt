@@ -14,8 +14,8 @@ data class ApplyBranchMergeRequest(
   val deleteBranch: Boolean? = null,
   @Schema(
     description =
-      "Version of the preview to apply. When given and somebody has changed the filters, exclusions or " +
-        "resolutions since, the request is rejected.",
+      "Version of the preview to apply. When given and the preview was refreshed or somebody has changed its " +
+        "filters, exclusions or resolutions since, the request is rejected.",
     requiredMode = Schema.RequiredMode.NOT_REQUIRED,
   )
   val previewVersion: Long? = null,

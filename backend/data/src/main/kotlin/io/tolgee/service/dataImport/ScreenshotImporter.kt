@@ -53,6 +53,7 @@ class ScreenshotImporter(
         ).toMutableList()
 
     val referencesToDelete = mutableListOf<KeyScreenshotReference>()
+    val referencedKeys = mutableListOf<Key>()
 
     screenshots.forEach {
       val screenshot = it.screenshot
@@ -82,7 +83,9 @@ class ScreenshotImporter(
         info = info,
         originalDimension = screenshotResult.originalDimension,
         targetDimension = screenshotResult.targetDimension,
+        raisesBranchRevision = false,
       )
+      referencedKeys.add(key)
 
       val toDelete =
         allReferences.filter { reference ->
@@ -92,6 +95,7 @@ class ScreenshotImporter(
       referencesToDelete.addAll(toDelete)
     }
 
+    screenshotService.raiseBranchRevisions(referencedKeys)
     screenshotService.removeScreenshotReferences(referencesToDelete)
   }
 

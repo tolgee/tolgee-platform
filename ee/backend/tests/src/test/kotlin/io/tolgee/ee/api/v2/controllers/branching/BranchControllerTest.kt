@@ -239,6 +239,30 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.BRANCH_MANAGEMENT],
+  )
+  fun `unprotecting a branch requires the protected-modify scope`() {
+    performProjectAuthPost(
+      "branches/${testData.mainBranch.id}/protected",
+      mapOf("isProtected" to false),
+    ).andIsForbidden
+  }
+
+  @Test
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.BRANCH_MANAGEMENT, Scope.BRANCH_PROTECTED_MODIFY],
+  )
+  fun `unprotects a branch with the protected-modify scope`() {
+    performProjectAuthPost(
+      "branches/${testData.mainBranch.id}/protected",
+      mapOf("isProtected" to false),
+    ).andIsOk.andAssertThatJson {
+      node("isProtected").isEqualTo(false)
+    }
+  }
+
+  @Test
   @ProjectJWTAuthTestMethod
   fun `set protected fails when branch not found`() {
     performProjectAuthPost(

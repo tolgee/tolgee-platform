@@ -19,6 +19,8 @@ const defaultBranchObject: BranchModel = {
   name: DEFAULT_BRANCH_NAME,
   isProtected: true,
   isDefault: true,
+  upToDateWithOrigin: false,
+  mergedIntoOrigin: false,
 };
 
 export const useBranchesService = ({

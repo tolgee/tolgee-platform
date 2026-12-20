@@ -8,6 +8,7 @@ import io.tolgee.ee.data.branching.signature
 import io.tolgee.ee.exceptions.BranchMergeConflictNotResolvedException
 import io.tolgee.ee.repository.branching.BranchRepository
 import io.tolgee.ee.service.branching.BranchSnapshotService
+import io.tolgee.ee.service.branching.BranchSyncState
 import io.tolgee.ee.service.branching.LiveKeySignatures
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.branching.Branch
@@ -38,6 +39,8 @@ class BranchMergeExecutor(
   private val currentDateProvider: CurrentDateProvider,
   private val branchSnapshotService: BranchSnapshotService,
   private val branchRepository: BranchRepository,
+  private val branchSyncState: BranchSyncState,
+  private val branchMergeKeyLoader: BranchMergeKeyLoader,
   private val liveKeySignatures: LiveKeySignatures,
   private val entityManager: EntityManager,
 ) {
@@ -47,39 +50,35 @@ class BranchMergeExecutor(
     keepsSourceBranch: Boolean,
   ): BranchMerge {
     val included = merge.includedChanges
-    attachKeysAndSnapshots(included)
+    val takesEverything = merge.takesEverything
+    branchMergeKeyLoader.attachKeysAndSnapshots(included) { keys ->
+      keyRepository.findAllWithScreenshotsByIdIn(keys.map { it.id })
+    }
     val renames = included.mapNotNull { renameOf(it) }
     checkKeyNamesDoNotCollide(merge.targetBranch, included, renames)
     val applied = applyChanges(merge.targetBranch, included, renames)
     // Clears the changes, which have to go before the snapshots they point to.
     merge.markMerged(currentDateProvider.date)
     entityManager.flush()
-    if (keepsSourceBranch) {
-      branchSnapshotService.advanceSnapshot(merge, applied)
-      invalidateOtherOpenMerges(merge)
-    }
+    if (keepsSourceBranch) branchSnapshotService.advanceSnapshot(merge, applied)
+    val raised = raiseRevisions(merge, included, keepsSourceBranch)
+    branchSyncState.markApplied(merge, keepsSourceBranch, takesEverything, raised)
     return merge
   }
 
-  private fun applyChanges(
-    targetBranch: Branch,
-    changes: List<BranchMergeChange>,
-    renames: List<Rename>,
-  ): List<AppliedChange> {
-    val (deletions, rest) = changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
-    val (additions, edits) = rest.partition { it.targetKey == null }
-    val deleted = deletions.mapNotNull { appliedDeletionOf(it) }
-    keyService.softDeleteMultiple(deleted.map { it.targetKey.id })
-    // The unique index on active key names is checked per statement, and Hibernate orders the statements of one
-    // flush its own way. Names freed by deletions and renames have to be in the database before they are reused.
-    entityManager.flush()
-    val edited = edits.mapNotNull { applyEdit(it) }
-    applyRenames(renames)
-    return deleted + edited + additions.mapNotNull { applyAddition(it, targetBranch) }
-  }
+  private class Rename(
+    val key: Key,
+    val to: KeySignature,
+  )
 
-  private fun invalidateOtherOpenMerges(merge: BranchMerge) {
-    branchRepository.incrementRevisions(listOf(merge.childBranch.id))
+  private fun renameOf(change: BranchMergeChange): Rename? {
+    val sourceKey = change.sourceKey ?: return null
+    val targetKey = change.targetKey ?: return null
+    val resolution = change.resolution ?: return null
+    if (keepsWholeTarget(change.keySnapshot, resolution)) return null
+    val to = mergeKeySignature(sourceKey, targetKey, change.keySnapshot, resolution)
+    if (to == targetKey.signature) return null
+    return Rename(targetKey, to)
   }
 
   private fun checkKeyNamesDoNotCollide(
@@ -100,19 +99,45 @@ class BranchMergeExecutor(
     }
   }
 
-  private class Rename(
-    val key: Key,
-    val to: KeySignature,
-  )
+  private fun applyChanges(
+    targetBranch: Branch,
+    changes: List<BranchMergeChange>,
+    renames: List<Rename>,
+  ): List<AppliedChange> {
+    val (deletions, rest) = changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
+    val (additions, edits) = rest.partition { it.targetKey == null }
+    val deleted = deletions.mapNotNull { appliedDeletionOf(it) }
+    keyService.softDeleteMultiple(deleted.map { it.targetKey.id })
+    // The unique index on active key names is checked per statement, and Hibernate orders the statements of one
+    // flush its own way. Names freed by deletions and renames have to be in the database before they are reused.
+    entityManager.flush()
+    val edited = edits.mapNotNull { applyEdit(it) }
+    applyRenames(renames)
+    return deleted + edited + additions.mapNotNull { applyAddition(it, targetBranch) }
+  }
 
-  private fun renameOf(change: BranchMergeChange): Rename? {
+  private fun appliedDeletionOf(change: BranchMergeChange): AppliedChange? {
+    val targetKey = change.targetKey ?: return null
+    return AppliedChange(sourceKey = null, targetKey, change.keySnapshot)
+  }
+
+  private fun applyEdit(change: BranchMergeChange): AppliedChange? {
     val sourceKey = change.sourceKey ?: return null
     val targetKey = change.targetKey ?: return null
-    val resolution = change.resolution ?: return null
-    if (keepsWholeTarget(change.keySnapshot, resolution)) return null
-    val to = mergeKeySignature(sourceKey, targetKey, change.keySnapshot, resolution)
-    if (to == targetKey.signature) return null
-    return Rename(targetKey, to)
+    val resolution = change.resolution ?: throw BranchMergeConflictNotResolvedException()
+    if (!keepsWholeTarget(change.keySnapshot, resolution)) {
+      targetKey.merge(sourceKey, change.keySnapshot, resolution)
+      persistAfterMerge(targetKey)
+    }
+    return AppliedChange(sourceKey, targetKey, change.keySnapshot)
+  }
+
+  private fun persistAfterMerge(key: Key) {
+    key.translations.forEach {
+      if (it.id == 0L) {
+        translationService.save(it)
+      }
+    }
   }
 
   /**
@@ -137,35 +162,6 @@ class BranchMergeExecutor(
     }
     entityManager.flush()
     namespaceService.deleteUnusedNamespaces(oldNamespaces)
-  }
-
-  private fun attachKeysAndSnapshots(changes: List<BranchMergeChange>) {
-    val keyIds = changes.flatMap { listOfNotNull(it.sourceKey?.id, it.targetKey?.id) }.toSet()
-    if (keyIds.isEmpty()) {
-      return
-    }
-    val keysById = keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
-    if (keysById.isNotEmpty()) {
-      keyRepository.findAllWithScreenshotsByIdIn(keysById.keys)
-    }
-    val snapshotsById = branchSnapshotService.getSnapshots(changes.mapNotNull { it.keySnapshot?.id })
-
-    changes.forEach { change ->
-      change.sourceKey = keysById[change.sourceKey?.id]
-      change.targetKey = keysById[change.targetKey?.id]
-      change.keySnapshot = snapshotsById[change.keySnapshot?.id]
-    }
-  }
-
-  private fun applyEdit(change: BranchMergeChange): AppliedChange? {
-    val sourceKey = change.sourceKey ?: return null
-    val targetKey = change.targetKey ?: return null
-    val resolution = change.resolution ?: throw BranchMergeConflictNotResolvedException()
-    if (!keepsWholeTarget(change.keySnapshot, resolution)) {
-      targetKey.merge(sourceKey, change.keySnapshot, resolution)
-      persistAfterMerge(targetKey)
-    }
-    return AppliedChange(sourceKey, targetKey, change.keySnapshot)
   }
 
   private fun applyAddition(
@@ -224,17 +220,16 @@ class BranchMergeExecutor(
     return AppliedChange(sourceKey, newKey, change.keySnapshot)
   }
 
-  private fun appliedDeletionOf(change: BranchMergeChange): AppliedChange? {
-    val targetKey = change.targetKey ?: return null
-    return AppliedChange(sourceKey = null, targetKey, change.keySnapshot)
-  }
-
-  private fun persistAfterMerge(key: Key) {
-    key.translations.forEach {
-      if (it.id == 0L) {
-        translationService.save(it)
-      }
-    }
+  /** Returns by how much the revisions of the branches went up. */
+  private fun raiseRevisions(
+    merge: BranchMerge,
+    included: List<BranchMergeChange>,
+    keepsSourceBranch: Boolean,
+  ): Int {
+    if (included.isEmpty()) return 0
+    val keptChild = merge.childBranch.id.takeIf { keepsSourceBranch }
+    branchRepository.incrementRevisions(setOfNotNull(merge.targetBranch.id, keptChild))
+    return 1
   }
 
   companion object {
