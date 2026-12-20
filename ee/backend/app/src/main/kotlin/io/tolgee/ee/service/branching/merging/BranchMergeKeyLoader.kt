@@ -1,9 +1,11 @@
 package io.tolgee.ee.service.branching.merging
 
+import io.tolgee.ee.service.branching.BranchSnapshotService
 import io.tolgee.model.Language
 import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeChange
 import io.tolgee.model.branching.snapshot.KeyMetaSnapshot
 import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.branching.snapshot.TranslationSnapshot
@@ -15,6 +17,7 @@ import io.tolgee.model.key.Tag
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import io.tolgee.model.translation.Label
 import io.tolgee.model.translation.Translation
+import io.tolgee.repository.KeyRepository
 import io.tolgee.util.forEachRow
 import io.tolgee.util.getJson
 import io.tolgee.util.getJsonSet
@@ -25,13 +28,11 @@ import org.springframework.stereotype.Component
 import java.sql.Connection
 import java.sql.ResultSet
 
-/**
- * The returned keys and snapshots are detached and carry only the columns selected here. Reload a key by
- * id before modifying it or reading anything else from it.
- */
 @Component
 class BranchMergeKeyLoader(
   private val entityManager: EntityManager,
+  private val keyRepository: KeyRepository,
+  private val branchSnapshotService: BranchSnapshotService,
 ) {
   class Loaded(
     val snapshots: List<KeySnapshot>,
@@ -39,6 +40,26 @@ class BranchMergeKeyLoader(
     val targetKeys: List<Key>,
   )
 
+  fun attachKeysAndSnapshots(
+    changes: List<BranchMergeChange>,
+    loadAlsoForKeys: (List<Key>) -> Unit,
+  ) {
+    val keyIds = changes.flatMap { listOfNotNull(it.sourceKey?.id, it.targetKey?.id) }.toSet()
+    val keys = keyIds.chunked(IDS_CHUNK_SIZE).flatMap { keyRepository.findAllDetailedByIdIn(it) }
+    keys.chunked(IDS_CHUNK_SIZE).forEach(loadAlsoForKeys)
+    val keysById = keys.associateBy { it.id }
+    val snapshotsById = branchSnapshotService.getSnapshots(changes.mapNotNull { it.keySnapshot?.id })
+    changes.forEach { change ->
+      change.sourceKey = keysById[change.sourceKey?.id]
+      change.targetKey = keysById[change.targetKey?.id]
+      change.keySnapshot = snapshotsById[change.keySnapshot?.id]
+    }
+  }
+
+  /**
+   * The returned keys and snapshots are detached and carry only the columns selected here. Reload a key by
+   * id before modifying it or reading anything else from it.
+   */
   fun load(merge: BranchMerge): Loaded {
     // Plain JDBC skips Hibernate's auto-flush, so without this the queries miss changes still pending
     // in the persistence context.
@@ -274,5 +295,6 @@ class BranchMergeKeyLoader(
 
   companion object {
     private val TRANSLATION_STATES = TranslationState.entries
+    private const val IDS_CHUNK_SIZE = 10_000
   }
 }

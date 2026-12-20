@@ -42,4 +42,17 @@ data class BranchModel(
   val originBranchName: String? = null,
   @Schema(description = "Id of the origin branch, null for the default branch")
   val originBranchId: Long? = null,
+  @Schema(
+    description =
+      "True when the origin branch has nothing this branch lacks: it has not changed since this branch last " +
+        "took its changes, or changed only by taking this branch's changes. False when it may have, and always " +
+        "false for the default branch.",
+  )
+  val upToDateWithOrigin: Boolean = false,
+  @Schema(
+    description =
+      "True when this branch has not changed since its changes were last all in the origin branch. False when " +
+        "it may have, and always false for the default branch.",
+  )
+  val mergedIntoOrigin: Boolean = false,
 ) : RepresentationModel<BranchModel>()

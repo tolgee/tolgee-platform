@@ -8,7 +8,7 @@ import { MinusCircle, PlusCircle } from '@untitled-ui/icons-react';
 import { LimitedHeightText } from 'tg.component/LimitedHeightText';
 import { MarkdownLink } from 'tg.component/common/MarkdownLink';
 import { CELL_PLAIN } from 'tg.views/projects/translations/cell/styles';
-import { BranchMergeKeyModel } from '../../types';
+import { BranchMergeKeyModel } from 'tg.ee.module/branching/merge/types';
 
 const StyledKey = styled('div')`
   overflow: hidden;

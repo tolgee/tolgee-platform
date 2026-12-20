@@ -5,10 +5,10 @@ import {
   KeyHeader,
   KeyPanel,
   KeyWrapper,
-} from './KeyPanelBase';
-import { KeyTranslations } from './KeyTranslations';
-import { MergeKeyHeader } from './MergeKeyHeader';
-import { BranchMergeKeyModel } from '../../types';
+} from 'tg.ee.module/branching/merge/components/changes/KeyPanelBase';
+import { KeyTranslations } from 'tg.ee.module/branching/merge/components/changes/KeyTranslations';
+import { MergeKeyHeader } from 'tg.ee.module/branching/merge/components/changes/MergeKeyHeader';
+import { BranchMergeKeyModel } from 'tg.ee.module/branching/merge/types';
 
 type Props = {
   keyData: BranchMergeKeyModel;

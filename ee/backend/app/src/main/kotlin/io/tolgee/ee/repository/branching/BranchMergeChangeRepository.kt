@@ -74,9 +74,10 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
         and bm.id = :mergeId 
         and bmc.id = :changeId
         and bm.mergedAt IS NULL
+        and bmc.hiddenByFilters = false
     """,
   )
-  fun findActiveMergeConflict(
+  fun findOfferedActiveMergeChange(
     projectId: Long,
     mergeId: Long,
     changeId: Long,

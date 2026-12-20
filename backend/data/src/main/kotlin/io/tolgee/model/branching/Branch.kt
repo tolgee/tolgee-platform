@@ -56,9 +56,15 @@ class Branch(
   var isProtected: Boolean = false,
   @Column(name = "pending")
   var pending: Boolean = false,
-  @Column(name = "revision")
+  @Column(name = "revision", updatable = false)
   @ColumnDefault("0")
   var revision: Int = 0,
+  /** The origin's revision when this branch last had all of the origin's changes. */
+  @Column(name = "origin_revision", updatable = false)
+  var originRevision: Int? = null,
+  /** This branch's own revision when the origin last had all of this branch's changes. */
+  @Column(name = "merged_revision", updatable = false)
+  var mergedRevision: Int? = null,
   // Hibernate 7 cannot filter a fetch-joined collection, so the restriction has to stay here, not in the query.
   @OneToMany(targetEntity = BranchMerge::class, mappedBy = "sourceBranch", fetch = FetchType.LAZY)
   @OrderBy("createdAt DESC")
@@ -111,4 +117,13 @@ class Branch(
 
   val isActive: Boolean
     get() = deletedAt == null
+
+  val isUpToDateWithOrigin: Boolean
+    get() {
+      val origin = originBranch ?: return false
+      return originRevision == origin.revision
+    }
+
+  val isMergedIntoOrigin: Boolean
+    get() = originBranch != null && mergedRevision == revision
 }

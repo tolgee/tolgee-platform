@@ -9,6 +9,9 @@ type Props = {
 
 export const BranchEventChip: FC<Props> = ({ label, tooltip }) => (
   <Tooltip title={tooltip}>
-    <DefaultChip label={<Typography variant="caption">{label}</Typography>} />
+    <DefaultChip
+      tabIndex={0}
+      label={<Typography variant="caption">{label}</Typography>}
+    />
   </Tooltip>
 );

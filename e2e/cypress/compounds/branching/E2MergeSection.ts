@@ -1,5 +1,6 @@
 import { waitForGlobalLoading } from '../../common/loading';
 import { confirmStandard, gcy, gcyAdvanced } from '../../common/shared';
+import { E2BranchesSection } from './E2BranchesSection';
 
 export class E2MergeSection {
   initiateMergeFromBranches(branchName: string) {
@@ -13,12 +14,29 @@ export class E2MergeSection {
   }
 
   initiateUpdateFromBranches(branchName: string) {
-    gcy('project-settings-branch-item-name')
-      .contains(branchName)
-      .closestDcy('project-settings-branch-item')
+    new E2BranchesSection()
+      .getBranchItem(branchName)
       .findDcy('project-settings-branches-update-from-button')
       .click();
     waitForGlobalLoading();
+  }
+
+  assertDetailVisible() {
+    gcy('project-branch-merge-detail').should('be.visible');
+  }
+
+  assertStayedOnBranchList() {
+    gcy('notistack-snackbar').should('be.visible');
+    cy.url().should('not.include', '/merge/');
+  }
+
+  assertNothingToMerge() {
+    gcy('project-branch-merge-empty').should('be.visible');
+    gcy('project-branch-merge-apply').should('not.exist');
+  }
+
+  goBackToBranches() {
+    gcy('project-branch-merge-back').click();
   }
 
   confirmMergeCreation() {
@@ -27,7 +45,7 @@ export class E2MergeSection {
     // Wait for merge creation to complete
     waitForGlobalLoading();
     // After confirming, we should be redirected to the merge detail page
-    gcy('project-branch-merge-detail').should('be.visible');
+    this.assertDetailVisible();
   }
 
   assertStats({
@@ -168,7 +186,7 @@ export class E2MergeSection {
         if ($input.is(':checked') !== on) cy.wrap($input).click();
       });
     waitForGlobalLoading();
-    gcy('project-branch-merge-detail').should('be.visible');
+    this.assertDetailVisible();
   }
 
   delayChangeReload() {

@@ -62,6 +62,36 @@ export class E2BranchesSection {
     gcy('global-confirmation-confirm').click();
   }
 
+  assertUpdateDisabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-update-from-button')
+      .should('be.disabled');
+  }
+
+  assertUpdateEnabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-update-from-button')
+      .should('be.enabled');
+  }
+
+  assertNoPendingAction(name: string) {
+    this.getBranchItem(name)
+      .findDcy('branch-action-pending')
+      .should('not.exist');
+  }
+
+  assertMergeDisabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-merge-into-button')
+      .should('be.disabled');
+  }
+
+  assertMergeEnabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-merge-into-button')
+      .should('be.enabled');
+  }
+
   assertBranchExists(name: string) {
     gcy('project-settings-branch-item-name')
       .contains(name)

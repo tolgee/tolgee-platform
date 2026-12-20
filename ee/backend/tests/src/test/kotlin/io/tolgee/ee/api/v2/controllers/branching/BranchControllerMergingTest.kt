@@ -3,6 +3,7 @@ package io.tolgee.ee.api.v2.controllers.branching
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
+import io.tolgee.development.testDataBuilder.data.BranchMergeBaselineTestData
 import io.tolgee.development.testDataBuilder.data.BranchMergeTestData
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
@@ -42,7 +43,7 @@ import org.springframework.test.web.servlet.ResultActions
 
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
 class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
-  lateinit var testData: BranchMergeTestData
+  lateinit var testData: BranchMergeBaselineTestData
 
   @Autowired
   lateinit var branchRepository: BranchRepository
@@ -64,8 +65,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @BeforeEach
   fun setup() {
-    testData = BranchMergeTestData()
-    testData.addBaselineKeys()
+    testData = BranchMergeBaselineTestData()
     projectSupplier = { testData.projectBuilder.self }
     testDataService.saveTestData(testData.root)
     userAccount = testData.user
@@ -378,7 +378,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
     createInitialSnapshot()
     keyService.hardDelete(testData.mainGermanKey.id)
     val translations = mapOf("en" to "Base", "de" to "Main edit")
-    val dto = CreateKeyDto(BranchMergeTestData.GERMAN_KEY_NAME, translations = translations, branch = "main")
+    val dto = CreateKeyDto(BranchMergeBaselineTestData.GERMAN_KEY_NAME, translations = translations, branch = "main")
     keyService.create(testData.project, dto)
     updateKeyTranslation(testData.featureGermanKey, "Feature edit")
     val mergeId = createMergePreview(testData.featureBranch.id)
@@ -715,7 +715,7 @@ class BranchControllerMergingTest : ProjectAuthControllerTest("/v2/projects/") {
   ) {
     executeInNewTransaction {
       val current = keyService.get(key.id)
-      keyService.edit(current, name, BranchMergeTestData.SHOP_NAMESPACE_NAME, current.branch!!.name)
+      keyService.edit(current, name, BranchMergeBaselineTestData.SHOP_NAMESPACE_NAME, current.branch!!.name)
     }
   }
 

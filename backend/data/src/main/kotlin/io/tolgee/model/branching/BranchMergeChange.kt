@@ -57,7 +57,6 @@ class BranchMergeChange :
   @OnDelete(action = OnDeleteAction.SET_NULL)
   var targetKey: Key? = null
 
-  /** The baseline both keys were compared with. */
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "key_snapshot_id", nullable = true)
   @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -82,9 +81,6 @@ class BranchMergeChange :
   val isResolved: Boolean
     get() = resolution != null
 
-  /** The API can resolve an addition or a deletion as target, which keeps the target as it is. */
-  val isDeclined: Boolean
-    get() =
-      change in setOf(BranchKeyMergeChangeType.ADD, BranchKeyMergeChangeType.DELETE) &&
-        resolution == BranchKeyMergeResolutionType.TARGET
+  val isAdditionOrDeletion: Boolean
+    get() = change == BranchKeyMergeChangeType.ADD || change == BranchKeyMergeChangeType.DELETE
 }

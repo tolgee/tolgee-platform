@@ -277,6 +277,7 @@ class Translation(
       this.outdated = source.outdated
       this.auto = source.auto
       this.mtProvider = source.mtProvider
+      this.promptId = source.promptId
     }
 
     val snapshotLabels = snapshot?.labels?.toSet() ?: emptySet()
@@ -296,20 +297,23 @@ class Translation(
     snapshot: TranslationSnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ): Pair<String?, TranslationState> {
-    val sourceSide = source.text.orEmpty() to source.state
-    val targetSide = this.text.orEmpty() to this.state
-    val base = snapshot?.value.orEmpty() to (snapshot?.state ?: TranslationState.UNTRANSLATED)
+    val sourceText = source.text.orEmpty()
+    val targetText = this.text.orEmpty()
+    val baseText = snapshot?.value.orEmpty()
     if (isOneDisabled(source)) {
-      val (text, state) = chooseThreeWay(sourceSide, targetSide, base, resolution) ?: targetSide
+      val baseState = snapshot?.state ?: TranslationState.UNTRANSLATED
+      val targetSide = targetText to this.state
+      val (text, state) =
+        chooseThreeWay(sourceText to source.state, targetSide, baseText to baseState, resolution) ?: targetSide
       return text.ifEmpty { null } to state
     }
-    if (sourceSide.first == targetSide.first) {
-      val baseState = snapshot?.state?.takeIf { snapshot.value == sourceSide.first }
+    if (sourceText == targetText) {
+      val baseState = snapshot?.state?.takeIf { snapshot.value == sourceText }
       return this.text to (chooseThreeWay(source.state, this.state, baseState, resolution) ?: this.state)
     }
     // A review is valid only for the text it was done on, so the state always comes from the side of the text.
-    val text = chooseThreeWay(sourceSide.first, targetSide.first, base.first, resolution)
-    if (text == sourceSide.first) {
+    val text = chooseThreeWay(sourceText, targetText, baseText, resolution)
+    if (text == sourceText) {
       return source.text to source.state
     }
     return this.text to this.state

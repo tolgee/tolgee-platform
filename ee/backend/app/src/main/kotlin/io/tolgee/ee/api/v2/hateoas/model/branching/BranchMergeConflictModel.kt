@@ -8,7 +8,7 @@ import org.springframework.hateoas.server.core.Relation
 @Suppress("unused")
 @Relation(itemRelation = "branchMergeConflict", collectionRelation = "branchMergeConflicts")
 open class BranchMergeConflictModel(
-  @Schema(description = "Branch merge session id")
+  @Schema(description = "Branch merge change id")
   val id: Long,
   @Schema(description = "Source branch key")
   val sourceKey: BranchMergeKeyModel,

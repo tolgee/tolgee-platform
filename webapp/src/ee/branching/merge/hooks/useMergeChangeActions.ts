@@ -10,9 +10,10 @@ type Props = {
   projectId: number;
   mergeId: number;
   previewVersion: number | undefined;
-  refetchAfterAction: (
-    versionBefore: number | undefined,
-    changeId?: number
+  refetchPreview: () => Promise<unknown>;
+  refetchAfterOwnRowChange: (
+    versionBefore: number,
+    changeId: number
   ) => Promise<unknown>;
 };
 
@@ -20,7 +21,8 @@ export const useMergeChangeActions = ({
   projectId,
   mergeId,
   previewVersion,
-  refetchAfterAction,
+  refetchPreview,
+  refetchAfterOwnRowChange,
 }: Props) => {
   const resolveMutation = useApiMutation({
     url: '/v2/projects/{projectId}/branches/merge/{mergeId}/resolve',
@@ -53,7 +55,11 @@ export const useMergeChangeActions = ({
         () => true,
         () => false
       );
-      await refetchAfterAction(versionBefore, succeeded ? changeId : undefined);
+      if (succeeded && changeId !== undefined && versionBefore !== undefined) {
+        await refetchAfterOwnRowChange(versionBefore, changeId);
+        return;
+      }
+      await refetchPreview();
     } finally {
       setIsSaving(false);
     }

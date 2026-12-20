@@ -43,7 +43,7 @@ describe('Branch update', () => {
     branchesSection.visit(projectId);
     mergeSection.initiateUpdateFromBranches('feature');
 
-    gcy('project-branch-merge-detail').should('be.visible');
+    mergeSection.assertDetailVisible();
     mergeSection.assertStats({ modifications: 1 });
     gcy('project-branch-merge-detail').should(
       'have.attr',
@@ -65,15 +65,98 @@ describe('Branch update', () => {
     branchesSection.assertBranchExists('feature');
   });
 
-  it('reopens the pending update instead of creating a second one', () => {
+  it('disables the update of a branch that is up to date with main', () => {
+    branchesSection.visit(projectId);
+    branchesSection.createBranch('fresh');
+    branchesSection.assertUpdateDisabled('fresh');
+  });
+
+  it('stays on the list when main has nothing new for the branch', () => {
+    branchesSection.visit(projectId);
+    branchesSection.createBranch('fresh');
+    branchesSection.assertUpdateDisabled('fresh');
+    translationsView.visitWithBranch(projectId, 'main');
+    waitForGlobalLoading();
+    translationsView.editTranslation('shared-update-key', 'en', 'Temporary');
+    translationsView.editTranslation(
+      'shared-update-key',
+      'en',
+      'Original base text'
+    );
+
+    branchesSection.visit(projectId);
+    branchesSection.assertUpdateEnabled('fresh');
+    mergeSection.initiateUpdateFromBranches('fresh');
+
+    mergeSection.assertStayedOnBranchList();
+    branchesSection.assertUpdateDisabled('fresh');
+  });
+
+  it('disables the update when the open preview has nothing left', () => {
+    translationsView.visitWithBranch(projectId, 'main');
+    waitForGlobalLoading();
+    translationsView.editTranslation('shared-update-key', 'en', 'Temporary');
     branchesSection.visit(projectId);
     mergeSection.initiateUpdateFromBranches('feature');
-    gcy('project-branch-merge-detail').should('be.visible');
+    mergeSection.assertStats({ modifications: 1 });
+
+    translationsView.visitWithBranch(projectId, 'main');
+    waitForGlobalLoading();
+    translationsView.editTranslation(
+      'shared-update-key',
+      'en',
+      'Original base text'
+    );
+    branchesSection.visit(projectId);
+    mergeSection.initiateUpdateFromBranches('feature');
+    mergeSection.assertNothingToMerge();
+    mergeSection.goBackToBranches();
+    branchesSection.assertUpdateDisabled('feature');
+    branchesSection.assertNoPendingAction('feature');
+  });
+
+  it('disables the merge of a branch with nothing to merge', () => {
+    branchesSection.visit(projectId);
+    branchesSection.createBranch('fresh');
+    branchesSection.assertMergeDisabled('fresh');
+  });
+
+  it('stays on the list when the branch has nothing new to merge', () => {
+    branchesSection.visit(projectId);
+    branchesSection.createBranch('fresh');
+    translationsView.visitWithBranch(projectId, 'fresh');
+    waitForGlobalLoading();
+    translationsView.editTranslation('shared-update-key', 'en', 'Temporary');
+    translationsView.editTranslation(
+      'shared-update-key',
+      'en',
+      'Original base text'
+    );
+
+    branchesSection.visit(projectId);
+    branchesSection.assertMergeEnabled('fresh');
+    mergeSection.initiateMergeFromBranches('fresh');
+
+    mergeSection.assertStayedOnBranchList();
+    branchesSection.assertMergeDisabled('fresh');
+  });
+
+  it('reopens the pending update instead of creating a second one', () => {
+    translationsView.visitWithBranch(projectId, 'main');
+    waitForGlobalLoading();
+    translationsView.editTranslation(
+      'shared-update-key',
+      'en',
+      'Hotfix on main'
+    );
+    branchesSection.visit(projectId);
+    mergeSection.initiateUpdateFromBranches('feature');
+    mergeSection.assertDetailVisible();
     cy.url().should('include', '/merge/');
     cy.url().then((firstUrl) => {
       branchesSection.visit(projectId);
       mergeSection.initiateUpdateFromBranches('feature');
-      gcy('project-branch-merge-detail').should('be.visible');
+      mergeSection.assertDetailVisible();
       cy.url().should('eq', firstUrl);
     });
   });

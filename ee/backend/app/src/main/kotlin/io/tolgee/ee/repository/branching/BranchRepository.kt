@@ -69,8 +69,18 @@ interface BranchRepository : BranchRepositoryOss {
   fun existsActiveByOriginBranchId(branchId: Long): Boolean
 
   @Modifying
-  @Query("update Branch b set b.revision = b.revision + 1 where b.id in :branchIds")
-  fun incrementRevisions(branchIds: Collection<Long>)
+  @Query("update Branch b set b.originRevision = :originRevision where b.id = :branchId")
+  fun setOriginRevision(
+    branchId: Long,
+    originRevision: Int,
+  )
+
+  @Modifying
+  @Query("update Branch b set b.mergedRevision = :mergedRevision where b.id = :branchId")
+  fun setMergedRevision(
+    branchId: Long,
+    mergedRevision: Int,
+  )
 
   @Query(
     """

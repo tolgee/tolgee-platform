@@ -116,6 +116,8 @@ class BranchServiceImpl(
     val branch = getActiveBranchWithMerge(projectId, branchId)
     branch.isProtected = isProtected
     branchRepository.save(branch)
+    // Who may apply them was checked before the branch became protected.
+    if (isProtected) branchMergeService.markOpenMergesIntoOutdated(branch)
     return branch
   }
 
@@ -144,6 +146,8 @@ class BranchServiceImpl(
       val branch =
         createBranch(projectId, name, author).also {
           it.originBranch = originBranch
+          it.originRevision = originBranch.revision
+          it.mergedRevision = it.revision
           it.isProtected = isProtected
         }
       branchRepository.save(branch)
@@ -239,6 +243,10 @@ class BranchServiceImpl(
     previewVersion: Long?,
   ) {
     val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    branchMergeService.lockBranches(merge)
+    if (!merge.sourceBranch.isActive || !merge.targetBranch.isActive) {
+      throw NotFoundException(Message.BRANCH_NOT_FOUND)
+    }
     if (previewVersion != null && previewVersion != merge.previewVersion) {
       throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
     }

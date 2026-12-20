@@ -3,7 +3,6 @@ import { Badge, Tooltip } from '@mui/material';
 
 type Props = {
   pending: boolean;
-  active: boolean;
   tooltip: ReactNode;
   pendingTooltip: ReactNode;
   children: ReactElement;
@@ -11,22 +10,16 @@ type Props = {
 
 export const BranchAction: FC<Props> = ({
   pending,
-  active,
   tooltip,
   pendingTooltip,
   children,
 }) => {
   if (pending) {
     return (
-      <Tooltip title={pendingTooltip}>
-        <Badge variant="dot" color="warning">
-          {children}
-        </Badge>
-      </Tooltip>
+      <Badge variant="dot" color="warning" data-cy="branch-action-pending">
+        <Tooltip title={pendingTooltip}>{children}</Tooltip>
+      </Badge>
     );
-  }
-  if (!active) {
-    return null;
   }
   return <Tooltip title={tooltip}>{children}</Tooltip>;
 };

@@ -1893,7 +1893,7 @@ export interface components {
       deleteBranch?: boolean;
       /**
        * Format: int64
-       * @description Version of the preview to apply. When given and somebody has changed the filters, exclusions or resolutions since, the request is rejected.
+       * @description Version of the preview to apply. When given and the preview was refreshed or somebody has changed its filters, exclusions or resolutions since, the request is rejected.
        */
       previewVersion?: number;
     };
@@ -2098,7 +2098,7 @@ export interface components {
       excluded: boolean;
       /**
        * Format: int64
-       * @description Branch merge session id
+       * @description Branch merge change id
        */
       id: number;
       mergedKey?: components["schemas"]["BranchMergeKeyModel"];
@@ -2213,7 +2213,7 @@ export interface components {
       outdated: boolean;
       /**
        * Format: int64
-       * @description Grows by one with every change of the filters, exclusions or resolutions of this session. Send it when applying the merge
+       * @description Grows by one with every refresh and every change of the filters, exclusions or resolutions of this session. Send it when applying the merge
        */
       previewVersion: number;
       /**
@@ -2292,6 +2292,8 @@ export interface components {
       /** @description Is branch protected */
       isProtected: boolean;
       merge?: components["schemas"]["BranchMergeRefModel"];
+      /** @description True when this branch has not changed since its changes were last all in the origin branch. False when it may have, and always false for the default branch. */
+      mergedIntoOrigin: boolean;
       /** @description Human-readable name of the branch. Similar to Git branch names, it identifies the feature or purpose of this branch (e.g. 'feature-login-page') */
       name: string;
       /**
@@ -2301,6 +2303,8 @@ export interface components {
       originBranchId?: number;
       /** @description Name of the branch this branch was created from */
       originBranchName?: string;
+      /** @description True when the origin branch has nothing this branch lacks: it has not changed since this branch last took its changes, or changed only by taking this branch's changes. False when it may have, and always false for the default branch. */
+      upToDateWithOrigin: boolean;
       update?: components["schemas"]["BranchMergeRefModel"];
     };
     Bucket: {

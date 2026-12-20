@@ -6,6 +6,7 @@ import {
   BranchMergeFilters,
   BranchMergeModel,
 } from 'tg.ee.module/branching/merge/types';
+import { showsExistingKeysOnlyFilter } from 'tg.ee.module/branching/merge/mergeFilterVisibility';
 
 type Props = {
   merge: BranchMergeModel;
@@ -30,7 +31,7 @@ export const MergeFilters: FC<Props> = ({ merge, onChange, disabled }) => (
         />
       }
     />
-    {!merge.isUpdate && (
+    {showsExistingKeysOnlyFilter(merge.isUpdate) && (
       <Switch
         data-cy="project-branch-merge-filter-existing-keys-only"
         checked={merge.filters.existingKeysOnly}
