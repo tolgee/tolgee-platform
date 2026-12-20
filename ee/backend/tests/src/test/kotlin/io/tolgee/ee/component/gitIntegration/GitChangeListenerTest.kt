@@ -80,6 +80,8 @@ class GitChangeListenerTest : ProjectAuthControllerTest("/v2/projects/") {
       }
 
     executeInNewTransaction(platformTransactionManager) {
+      entityManager.persist(revision)
+      entityManager.flush()
       applicationContext.publishEvent(OnProjectActivityStoredEvent(this, revision))
       Thread.sleep(1500)
       lastChangeAt()!!.time.assert.isNotEqualTo(changedAt.time)
