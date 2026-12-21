@@ -3828,6 +3828,7 @@
   "registration-welcome-text": "欢迎并感谢您创建账户！要开始使用 Tolgee ，您需要确认您的邮箱。",
   "request_parse_error": "发生了内部错误",
   "reset_password_back_to_login": "返回登录界面",
+  "reset_password_code_expired": "此密码重置链接已过期。请重新申请。",
   "reset_password_email_field": "电子邮箱地址",
   "reset_password_registration_email_field": "注册电子邮件",
   "reset_password_send_link_button": "发送链接",

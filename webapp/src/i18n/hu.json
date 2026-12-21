@@ -3821,6 +3821,7 @@
   "registration-welcome-text": "Üdvözlünk, és köszönjük, hogy létrehoztad a fiókodat! Ahhoz, hogy elkezdhesd használni a Tolgee-t, meg kell erősítened az e-mail címedet.",
   "request_parse_error": "Belső hiba történt",
   "reset_password_back_to_login": "Vissza a bejelentkezéshez",
+  "reset_password_code_expired": "Ez a jelszó-visszaállító hivatkozás lejárt. Kérjen újat.",
   "reset_password_email_field": "E-mail",
   "reset_password_registration_email_field": "Regisztrációs e-mail",
   "reset_password_send_link_button": "Link küldése",

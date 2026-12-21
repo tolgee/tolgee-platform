@@ -3819,6 +3819,7 @@
   "registration-welcome-text": "¡Bienvenido y gracias por crear una cuenta!\nPara empezar a usar Tolgee, necesitas confirmar tu correo electrónico.",
   "request_parse_error": "Se ha producido un error interno",
   "reset_password_back_to_login": "Volver al inicio de sesión",
+  "reset_password_code_expired": "Este enlace para restablecer la contraseña ha caducado. Solicita uno nuevo.",
   "reset_password_email_field": "E-mail",
   "reset_password_registration_email_field": "Correo electrónico de registro",
   "reset_password_send_link_button": "Enviar enlace",

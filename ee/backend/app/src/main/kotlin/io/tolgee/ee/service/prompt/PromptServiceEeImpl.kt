@@ -289,7 +289,7 @@ class PromptServiceEeImpl(
   }
 
   @Transactional
-  override fun translate(
+  override fun translateAndChargeCredits(
     projectId: Long,
     data: PromptRunDto,
     priority: LlmProviderPriority?,
@@ -304,7 +304,7 @@ class PromptServiceEeImpl(
         data.basicPromptOptions,
       )
     val params = getLlmParamsFromPrompt(prompt, data.keyId, priority ?: LlmProviderPriority.HIGH)
-    val result = runPromptWithoutChargingCredits(project.organizationOwner.id, params, data.provider)
+    val result = runPromptAndChargeCredits(project.organizationOwner.id, params, data.provider)
     return getTranslationFromPromptResult(result)
   }
 

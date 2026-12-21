@@ -3809,6 +3809,7 @@
   "registration-welcome-text": "Bun venit și mulțumim că ți-ai creat un cont! Pentru a începe să folosești Tolgee, trebuie să îți confirmi adresa de email.",
   "request_parse_error": "A apărut o eroare internă",
   "reset_password_back_to_login": "Înapoi la autentificare",
+  "reset_password_code_expired": "Acest link de resetare a parolei a expirat. Solicitați unul nou.",
   "reset_password_email_field": "Email",
   "reset_password_registration_email_field": "Email de înregistrare",
   "reset_password_send_link_button": "Trimite link-ul",

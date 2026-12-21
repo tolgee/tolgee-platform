@@ -54,6 +54,9 @@ class UrlSecurityTest {
 
   @Test
   fun `blocks carrier-grade NAT and other reserved IPv4 ranges`() {
+    assertThrows<BadRequestException> { urlSecurity.validateUrl("http://0.0.0.1:8080/x") }
+    assertThrows<BadRequestException> { urlSecurity.validateUrl("http://0.255.255.255/") }
+    assertThrows<BadRequestException> { urlSecurity.validateUrl("http://1/") }
     assertThrows<BadRequestException> { urlSecurity.validateUrl("http://100.64.0.1/internal") }
     assertThrows<BadRequestException> { urlSecurity.validateUrl("http://100.127.255.254/internal") }
     assertThrows<BadRequestException> { urlSecurity.validateUrl("http://192.0.0.1/internal") }
@@ -170,6 +173,11 @@ class UrlSecurityTest {
     ).forEach { url ->
       assertUrlNotValid { urlSecurity.resolveAndValidateUrl(url) }
     }
+  }
+
+  @Test
+  fun `resolveAndValidateHost blocks a reserved IPv4 address`() {
+    assertUrlNotValid { urlSecurity.resolveAndValidateHost("0.0.0.1") }
   }
 
   @Test

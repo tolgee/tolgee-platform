@@ -60,7 +60,7 @@ class AiPlaygroundChunkProcessor(
       return
     }
     val result =
-      promptService.translate(
+      promptService.translateAndChargeCredits(
         job.projectId!!,
         PromptRunDto(
           template = llmPrompt.template,

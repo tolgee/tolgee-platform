@@ -3838,6 +3838,7 @@
   "registration-welcome-text": "ようこそ、アカウントを作成していただきありがとうございます。 Tolgee の使用を開始するには、メールアドレスを確認する必要があります。",
   "request_parse_error": "内部エラーが発生しました",
   "reset_password_back_to_login": "ログインに戻る",
+  "reset_password_code_expired": "このパスワードリセットリンクは有効期限が切れています。新しいリンクをリクエストしてください。",
   "reset_password_email_field": "メール",
   "reset_password_registration_email_field": "登録時のメールアドレス",
   "reset_password_send_link_button": "リンクを送信",

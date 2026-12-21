@@ -3823,6 +3823,7 @@
   "registration-welcome-text": "Willkommen und danke, dass du ein Konto erstellt hast!\nUm Tolgee zu verwenden, musst du deine E-Mail bestätigen.",
   "request_parse_error": "Interner Fehler aufgetreten",
   "reset_password_back_to_login": "Zurück zur Anmeldung",
+  "reset_password_code_expired": "Dieser Link zum Zurücksetzen des Passworts ist abgelaufen. Fordere einen neuen an.",
   "reset_password_email_field": "E-Mail",
   "reset_password_registration_email_field": "Registrierungs-E-Mail",
   "reset_password_send_link_button": "Link senden",

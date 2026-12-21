@@ -7,7 +7,7 @@ import io.tolgee.model.Prompt
 import io.tolgee.model.enums.LlmProviderPriority
 
 interface PromptService {
-  fun translate(
+  fun translateAndChargeCredits(
     projectId: Long,
     data: PromptRunDto,
     priority: LlmProviderPriority?,

@@ -37,6 +37,7 @@ import io.tolgee.model.task.Task
 import io.tolgee.model.task.TaskKey
 import io.tolgee.model.translation.Label
 import io.tolgee.model.translation.Translation
+import io.tolgee.model.translationAgency.TranslationAgency
 import io.tolgee.model.translationMemory.TranslationMemory
 import io.tolgee.model.translationMemory.TranslationMemoryType
 import io.tolgee.model.webhook.WebhookConfig
@@ -145,6 +146,13 @@ class ProjectBuilder(
   ): BranchMergeChangeBuilder {
     val builder = BranchMergeChangeBuilder(branchMergeBuilder)
     return addOperation(data.branchMergeChanges, builder, ft)
+  }
+
+  fun inviteTranslationAgency(ft: FT<TranslationAgency>): InvitationBuilder {
+    val agencyBuilder = TranslationAgencyBuilder()
+    testDataBuilder.data.translationAgencies.add(agencyBuilder)
+    ft(agencyBuilder.self)
+    return inviteUser { self.agency = agencyBuilder.self }
   }
 
   fun inviteUser(buildPermission: PermissionBuilder.() -> Unit = {}): InvitationBuilder {

@@ -3830,6 +3830,7 @@
   "registration-welcome-text": "Velkommen og tak fordi du har oprettet en konto! For at begynde at bruge Tolgee, skal du bekræfte din e-mail.",
   "request_parse_error": "Der opstod en intern fejl",
   "reset_password_back_to_login": "Tilbage til login",
+  "reset_password_code_expired": "Dette link til nulstilling af adgangskode er udløbet. Anmod om et nyt.",
   "reset_password_email_field": "E-mail",
   "reset_password_registration_email_field": "Registrerings-e-mail",
   "reset_password_send_link_button": "Send link",

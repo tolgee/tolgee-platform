@@ -1,3 +1,13 @@
+## [3.267.4](https://github.com/tolgee/tolgee-platform/compare/v3.267.3...v3.267.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* count AI playground batch preview against MT credits ([#4228](https://github.com/tolgee/tolgee-platform/issues/4228)) ([aacfa2f](https://github.com/tolgee/tolgee-platform/commit/aacfa2fba193dbccf58650a9f6384d808e948588))
+* only the owner of a project API key can regenerate it ([#4232](https://github.com/tolgee/tolgee-platform/issues/4232)) ([323e131](https://github.com/tolgee/tolgee-platform/commit/323e1314673723c1973990527e0fb5dc03a2441e))
+* return invitation code and accept link only to users who can manage members ([#4229](https://github.com/tolgee/tolgee-platform/issues/4229)) ([7e808f0](https://github.com/tolgee/tolgee-platform/commit/7e808f0ec45101f11cf06f9e499e7b694cb1f05a))
+* treat 0.0.0.0/8 as a reserved range in URL validation ([#4224](https://github.com/tolgee/tolgee-platform/issues/4224)) ([de47236](https://github.com/tolgee/tolgee-platform/commit/de47236785054c6194554349a9dd220d20ebbfa1))
+
 ## [3.267.3](https://github.com/tolgee/tolgee-platform/compare/v3.267.2...v3.267.3) (2026-12-21)
 
 

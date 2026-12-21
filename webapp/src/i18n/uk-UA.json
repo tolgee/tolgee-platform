@@ -3602,6 +3602,7 @@
   "registration-welcome-text": "Ласкаво просимо та дякуємо за створення облікового запису! Щоб почати користуватися Tolgee, вам потрібно підтвердити свою електронну пошту.",
   "request_parse_error": "Сталася внутрішня помилка",
   "reset_password_back_to_login": "Повернутися до входу",
+  "reset_password_code_expired": "Термін дії цього посилання для скидання пароля минув. Запросіть нове.",
   "reset_password_email_field": "Електронна пошта",
   "reset_password_registration_email_field": "Реєстраційна електронна пошта",
   "reset_password_send_link_button": "Надіслати посилання",

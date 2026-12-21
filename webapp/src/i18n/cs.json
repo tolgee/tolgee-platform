@@ -3838,6 +3838,7 @@
   "registration-welcome-text": "Vítejte a děkujeme za vytvoření účtu! Abyste mohli začít používat Tolgee, je potřeba potvrdit svůj e-mail.",
   "request_parse_error": "Vyskytla se interní chyba",
   "reset_password_back_to_login": "Zpět na přihlášení",
+  "reset_password_code_expired": "Platnost tohoto odkazu pro obnovení hesla vypršela. Vyžádejte si nový.",
   "reset_password_email_field": "E-mail",
   "reset_password_registration_email_field": "Registrační e-mail",
   "reset_password_send_link_button": "Odeslat odkaz",
