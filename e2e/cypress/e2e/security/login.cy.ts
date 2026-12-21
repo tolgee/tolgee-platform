@@ -102,19 +102,38 @@ context('Login', () => {
   });
 
   context('expired reset link', () => {
+    const expireResetLink = () => forceDate(Date.now() + 61 * 60 * 1000);
+
+    beforeEach(() => {
+      deleteAllEmails();
+      const username = 'test@testuser.com';
+      createUser(username);
+      requestPasswordReset(username);
+    });
+
     afterEach(() => {
       releaseForcedDate();
     });
 
     it('leads to the reset request form', () => {
-      deleteAllEmails();
-      const username = 'test@testuser.com';
-      createUser(username);
-      requestPasswordReset(username);
       getParsedResetPasswordEmail().then((r) => {
-        forceDate(Date.now() + 61 * 60 * 1000);
+        expireResetLink();
         cy.visit(r.resetLink);
       });
+      cy.location('pathname').should('eq', '/reset_password_request');
+    });
+
+    it('leads to the reset request form when it expires while its form is open', () => {
+      getParsedResetPasswordEmail().then((r) => {
+        cy.visit(r.resetLink);
+      });
+      cy.gcy('reset-password-set-password-input')
+        .should('be.visible')
+        .then(expireResetLink);
+      cy.gcy('reset-password-set-password-input').type(
+        'new_very.strong.password'
+      );
+      cy.gcy('reset-password-set-submit-button').click();
       cy.location('pathname').should('eq', '/reset_password_request');
     });
   });
