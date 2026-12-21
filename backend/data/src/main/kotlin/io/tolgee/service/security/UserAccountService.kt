@@ -347,17 +347,6 @@ class UserAccountService(
     return userAccountRepository.save(userAccount)
   }
 
-  private fun revokeSessionsAndReplacePassword(
-    userAccount: UserAccount,
-    password: String?,
-    trigger: AllTokensInvalidatedTrigger,
-    callerRefreshesTokenAfter: Boolean,
-  ) {
-    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
-    userAccount.password = passwordEncoder.encode(password)
-    userAccount.resetPasswordCode = null
-  }
-
   fun matchesResetCode(
     userAccount: UserAccount,
     code: String?,
@@ -368,7 +357,7 @@ class UserAccountService(
 
   fun isResetCodeExpired(userAccount: UserAccount): Boolean {
     val expiry = userAccount.resetPasswordCodeExpiry ?: return true
-    return expiry < currentDateProvider.date
+    return expiry <= currentDateProvider.date
   }
 
   @Transactional
@@ -627,6 +616,17 @@ class UserAccountService(
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.PASSWORD_CHANGED)
     return savedUser
+  }
+
+  private fun revokeSessionsAndReplacePassword(
+    userAccount: UserAccount,
+    password: String?,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean,
+  ) {
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
+    userAccount.password = passwordEncoder.encode(password)
+    userAccount.resetPasswordCode = null
   }
 
   private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {

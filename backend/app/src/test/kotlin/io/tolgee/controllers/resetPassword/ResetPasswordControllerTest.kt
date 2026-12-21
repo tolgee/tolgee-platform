@@ -83,6 +83,14 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `reset code is rejected at the end of its lifetime`() {
+    setForcedDate()
+    val code = requestResetCode()
+    moveCurrentDate(Duration.ofMinutes(60))
+    performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.RESET_PASSWORD_CODE_EXPIRED)
+  }
+
+  @Test
   fun `a different code after the lifetime of the reset code gets the generic answer`() {
     requestResetCode()
     moveCurrentDate(Duration.ofMinutes(61))
