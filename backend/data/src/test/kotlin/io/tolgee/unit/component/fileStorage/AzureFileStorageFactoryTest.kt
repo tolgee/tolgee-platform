@@ -96,24 +96,13 @@ class AzureFileStorageFactoryTest {
   }
 
   @Test
-  fun `the pinned client asks a proxy to connect to the address the resolver vetted`() {
-    val urlSecurity =
-      mock<UrlSecurity> {
-        on { resolveAndValidateHost(eq(STORAGE_HOST), eq(false)) } doReturn listOf(InetAddress.getByName("127.0.0.1"))
-      }
-    val request = HttpRequest(HttpMethod.GET, "http://$STORAGE_HOST/")
+  fun `the pinned client resolves the target host itself and names it to a proxy`() {
+    proxyRequestLineFor("http://$STORAGE_HOST/").assert.isEqualTo("CONNECT $STORAGE_HOST:80 HTTP/1.1")
+  }
 
-    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { proxy ->
-      val requestLine = CompletableFuture.supplyAsync { readRequestLine(proxy) }
-      val sending =
-        withProxyProperties(host = "127.0.0.1", port = proxy.localPort) {
-          factory(urlSecurity).pinnedHttpClient.send(request).subscribe({}, {})
-        }
-      requestLine.get(10, TimeUnit.SECONDS).assert.isEqualTo("CONNECT 127.0.0.1:80 HTTP/1.1")
-      sending.dispose()
-    }
-
-    verify(urlSecurity, atLeastOnce()).resolveAndValidateHost(STORAGE_HOST, false)
+  @Test
+  fun `the pinned client names an https target host to a proxy`() {
+    proxyRequestLineFor("https://$STORAGE_HOST/").assert.isEqualTo("CONNECT $STORAGE_HOST:443 HTTP/1.1")
   }
 
   @Test
@@ -197,6 +186,26 @@ class AzureFileStorageFactoryTest {
 
   private fun factory(urlSecurity: UrlSecurity) =
     AzureFileStorageFactory(urlSecurity, SsrfSafeRequestFactoryProvider(urlSecurity, tolgeeProperties))
+
+  private fun proxyRequestLineFor(url: String): String {
+    val resolved = InetAddress.getByAddress(STORAGE_HOST, byteArrayOf(127, 0, 0, 1))
+    val urlSecurity =
+      mock<UrlSecurity> {
+        on { resolveAndValidateHost(eq(STORAGE_HOST), eq(false)) } doReturn listOf(resolved)
+      }
+
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { proxy ->
+      val requestLine = CompletableFuture.supplyAsync { readRequestLine(proxy) }
+      val sending =
+        withProxyProperties(host = "127.0.0.1", port = proxy.localPort) {
+          factory(urlSecurity).pinnedHttpClient.send(HttpRequest(HttpMethod.GET, url)).subscribe({}, {})
+        }
+      val receivedByProxy = requestLine.get(10, TimeUnit.SECONDS)
+      sending.dispose()
+      verify(urlSecurity, atLeastOnce()).resolveAndValidateHost(STORAGE_HOST, false)
+      return receivedByProxy
+    }
+  }
 
   private fun readRequestLine(proxy: ServerSocket): String =
     proxy.accept().use {
