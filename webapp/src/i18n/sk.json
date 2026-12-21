@@ -1304,6 +1304,7 @@
   "qa_issue_brackets_unclosed_plural": "{count, plural, one {# neuzavretá zátvorka: {brackets}} few {# neuzavreté zátvorky: {brackets}} many {# neuzavretej zátvorky: {brackets}} other {# neuzavretých zátvoriek: {brackets}}}",
   "qa_issue_key_length_limit_exceeded_plural": "{limit, plural, one {Preklad presahuje limit znakov ({count}/# znak)} few {Preklad presahuje limit znakov ({count}/# znaky)} many {Preklad presahuje limit znakov ({count}/# znaku)} other {Preklad presahuje limit znakov ({count}/# znakov)}}",
   "qa_issue_special_char_missing_plural": "{count, plural, one {V zdroji chýba # špeciálny znak: {characters}} few {V zdroji chýbajú # špeciálne znaky: {characters}} many {V zdroji chýba # špeciálneho znaku: {characters}} other {V zdroji chýba # špeciálnych znakov: {characters}}}",
+  "reset_password_code_expired": "Platnosť tohto odkazu na obnovenie hesla vypršala. Požiadajte o nový.",
   "review_prompt_cannot_translate": "Výzvu na kontrolu nemožno použiť na preklad",
   "sensitive-dialog-use-2fa-code-instead": "Použiť radšej kód 2FA",
   "sensitive-dialog-use-password-instead": "Použiť radšej heslo",
