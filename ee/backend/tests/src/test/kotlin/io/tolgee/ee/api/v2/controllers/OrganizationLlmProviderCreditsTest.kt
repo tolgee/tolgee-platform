@@ -13,7 +13,10 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.mapResponseTo
+import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.LlmProviderType
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -100,6 +103,68 @@ class OrganizationLlmProviderCreditsTest : ProjectAuthControllerTest("/v2/projec
       .andIsBadRequest
       .andHasErrorMessage(Message.OUT_OF_CREDITS)
   }
+
+  @Test
+  fun `playground batch preview fails on server provider when out of credits`() {
+    val jobId = startPlaygroundBatch("default")
+
+    waitForJobStatus(jobId, "FAILED")
+    getJob(jobId).andAssertThatJson { node("errorMessage").isEqualTo(Message.OUT_OF_CREDITS.code) }
+    playgroundResults().andAssertThatJson { node("_embedded").isAbsent() }
+  }
+
+  @Test
+  fun `playground batch preview consumes credits on server provider`() {
+    initMachineTranslationProperties(1000)
+    val balanceBefore = creditBalance()
+
+    waitForJobStatus(startPlaygroundBatch("default"), "SUCCESS")
+
+    playgroundResults().andAssertThatJson { node("_embedded.results").isArray.hasSize(1) }
+    creditBalance().assert.isLessThan(balanceBefore)
+  }
+
+  @Test
+  fun `playground batch preview runs on organization provider when out of credits`() {
+    waitForJobStatus(startPlaygroundBatch(ORGANIZATION_PROVIDER), "SUCCESS")
+
+    playgroundResults().andAssertThatJson {
+      node("_embedded.results[0].translation").isEqualTo("response from: $ORGANIZATION_PROVIDER")
+    }
+  }
+
+  private fun startPlaygroundBatch(provider: String): Long {
+    val response =
+      performAuthPost(
+        "/v2/projects/${testData.project.id}/start-batch-job/ai-playground-translate",
+        mapOf(
+          "keyIds" to listOf(testData.key.id),
+          "targetLanguageIds" to listOf(testData.czech.id),
+          "llmPrompt" to mapOf("name" to "Preview", "providerName" to provider),
+        ),
+      ).andIsOk.andReturn().mapResponseTo<Map<String, Any>>()
+    return (response["id"] as Number).toLong()
+  }
+
+  private fun getJob(jobId: Long) = performAuthGet("/v2/projects/${testData.project.id}/batch-jobs/$jobId")
+
+  private fun waitForJobStatus(
+    jobId: Long,
+    status: String,
+  ) {
+    waitForNotThrowing(pollTime = 100, timeout = 30_000) {
+      getJob(jobId).andIsOk.andAssertThatJson { node("status").isEqualTo(status) }
+    }
+  }
+
+  private fun playgroundResults(): ResultActions =
+    performAuthPost(
+      "/v2/projects/${testData.project.id}/ai-playground-result",
+      mapOf("keys" to listOf(testData.key.id), "languages" to listOf(testData.czech.id)),
+    ).andIsOk
+
+  private fun creditBalance(): Long =
+    mtCreditBucketService.getCreditBalances(testData.project.organizationOwner.id).creditBalance
 
   private fun runPrompt(provider: String): ResultActions {
     return performAuthPost(

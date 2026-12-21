@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service
 
 @Service
 class PromptServiceOssImpl : PromptService {
-  override fun translate(
+  override fun translateAndChargeCredits(
     projectId: Long,
     data: PromptRunDto,
     priority: LlmProviderPriority?,
