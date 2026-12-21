@@ -1,5 +1,7 @@
 package io.tolgee.unit
 
+import io.tolgee.constants.Message
+import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.testing.assert
 import io.tolgee.util.ImageConverter
@@ -125,6 +127,20 @@ class ImageConverterTest {
     val converter = ImageConverter(solidPng(100_000, 1).inputStream())
     val exception = assertThrows<BadRequestException> { converter.originalDimension }
     exception.code.assert.isEqualTo("image_too_large")
+  }
+
+  @Test
+  fun `rejects an image in a format other than PNG, JPEG and GIF`() {
+    listOf("tiff", "bmp").forEach { format ->
+      val converter = ImageConverter(encoded(format).inputStream())
+      val exception = assertThrows<ValidationException>(format) { converter.originalDimension }
+      assertThat(exception.validationErrors.single().message).describedAs(format).isEqualTo(Message.FILE_NOT_IMAGE)
+    }
+  }
+
+  private fun encoded(format: String): ByteArray {
+    val image = BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB)
+    return ByteArrayOutputStream().also { ImageIO.write(image, format, it).assert.isTrue() }.toByteArray()
   }
 
   private fun nonInterlacedGif(image: BufferedImage): ByteArray {
