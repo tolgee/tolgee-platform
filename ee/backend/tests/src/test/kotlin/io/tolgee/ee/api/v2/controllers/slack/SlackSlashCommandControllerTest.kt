@@ -5,12 +5,17 @@ import com.slack.api.Slack
 import com.slack.api.methods.request.conversations.ConversationsInfoRequest
 import com.slack.api.methods.response.conversations.ConversationsInfoResponse
 import com.slack.api.model.Conversation
+import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.SlackTestData
+import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.service.slackIntegration.SlackConfigReadService
 import io.tolgee.ee.slack.MockedSlackClient
+import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.slackIntegration.SlackEventType
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assert
+import io.tolgee.util.I18n
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
@@ -36,6 +41,12 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
   @Autowired
   lateinit var slackConfigReadService: SlackConfigReadService
 
+  @Autowired
+  lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
+
+  @Autowired
+  lateinit var i18n: I18n
+
   lateinit var testData: SlackTestData
 
   @BeforeAll
@@ -48,6 +59,8 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
   fun setup() {
     testData = SlackTestData()
     testData.connectOutsideAdmin()
+    testData.addOtherOrganizationProjectSubscribedInSlackWorkspace()
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.SLACK_INTEGRATION)
     testDataService.saveTestData(testData.root)
     val mockedSlackClient = MockedSlackClient.mockSlackClient(slackClient)
     whenever(
@@ -65,6 +78,8 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
   @AfterEach
   fun cleanup() {
     tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
+    tolgeeProperties.slack.token = "token"
+    enabledFeaturesProvider.forceEnabled = null
     testDataService.cleanTestData(testData.root)
   }
 
@@ -100,17 +115,81 @@ class SlackSlashCommandControllerTest : AuthorizedControllerTest() {
     findSlackConfig().assert.isNull()
   }
 
+  @Test
+  fun `subscribes a project in a workspace of its own organization`() {
+    tolgeeProperties.slack.token = null
+
+    performSlashCommand("subscribe ${testData.projectBuilder.self.id}", channelId = "newChannel").andIsOk
+
+    executeInNewTransaction {
+      val config = slackConfigReadService.find(testData.projectBuilder.self.id, "newChannel")!!
+      config.organizationSlackWorkspace!!
+        .id.assert
+        .isEqualTo(testData.slackWorkspace.id)
+    }
+  }
+
+  @Test
+  fun `does not subscribe a project in a workspace of another organization`() {
+    tolgeeProperties.slack.token = null
+    val projectId = testData.otherOrganizationProject.id
+
+    performSlashCommand("subscribe $projectId", channelId = "newChannel")
+      .andIsOk.andGetContentAsString.assert
+      .contains(i18n.translate("slack.common.message.slack-project-not-found-error").format(projectId))
+
+    slackConfigReadService.find(projectId, "newChannel").assert.isNull()
+  }
+
+  @Test
+  fun `does not change a subscription of a project in a workspace of another organization`() {
+    tolgeeProperties.slack.token = null
+    val projectId = testData.otherOrganizationProject.id
+    val channelId = testData.otherOrganizationProjectSlackConfig.channelId
+
+    performSlashCommand("subscribe $projectId --on new_key", channelId = channelId)
+      .andIsOk.andGetContentAsString.assert
+      .contains(i18n.translate("slack.common.message.slack-project-not-found-error").format(projectId))
+
+    slackConfigReadService
+      .find(projectId, channelId)!!
+      .events.assert
+      .containsExactly(SlackEventType.ALL)
+  }
+
+  @Test
+  fun `unsubscribes a project subscribed in a workspace of another organization`() {
+    tolgeeProperties.slack.token = null
+    val projectId = testData.otherOrganizationProject.id
+    val channelId = testData.otherOrganizationProjectSlackConfig.channelId
+
+    performSlashCommand("unsubscribe $projectId", channelId = channelId).andIsOk
+
+    slackConfigReadService.find(projectId, channelId).assert.isNull()
+  }
+
+  @Test
+  fun `subscribes a project of any organization when the instance uses a single Slack workspace`() {
+    tolgeeProperties.slack.token = "token"
+    val projectId = testData.otherOrganizationProject.id
+
+    performSlashCommand("subscribe $projectId", channelId = "newChannel").andIsOk
+
+    slackConfigReadService.find(projectId, "newChannel").assert.isNotNull()
+  }
+
   private fun findSlackConfig() =
     slackConfigReadService.find(testData.projectBuilder.self.id, testData.slackConfig.channelId)
 
   private fun performSlashCommand(
     text: String,
     slackUserId: String = "slackUserId",
+    channelId: String = testData.slackConfig.channelId,
   ): ResultActions {
     val fields =
       mapOf(
         "team_id" to "slackTeamId",
-        "channel_id" to testData.slackConfig.channelId,
+        "channel_id" to channelId,
         "command" to "/tolgee",
         "channel_name" to "test",
         "user_id" to slackUserId,
