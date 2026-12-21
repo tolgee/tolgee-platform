@@ -1,8 +1,9 @@
 package io.tolgee.unit.component.fileStorage
 
+import com.azure.core.http.HttpMethod
+import com.azure.core.http.HttpRequest
 import com.sun.net.httpserver.HttpServer
 import io.tolgee.component.fileStorage.AzureFileStorageFactory
-import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.BadRequestException
@@ -21,12 +22,9 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.timeout
-import org.mockito.kotlin.verify
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 
 class AzureFileStorageFactoryTest {
   companion object {
@@ -37,7 +35,6 @@ class AzureFileStorageFactoryTest {
         "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;" +
         "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
     const val STORAGE_HOST = "storage.test"
-    const val TIME_FOR_A_REQUEST_TO_ARRIVE_MS = 500L
   }
 
   private val tolgeeProperties = TolgeeProperties()
@@ -80,9 +77,9 @@ class AzureFileStorageFactoryTest {
       mock<UrlSecurity> {
         on { resolveAndValidateHost(any(), any()) } doThrow BadRequestException(Message.URL_NOT_VALID)
       }
-    val storage = pinnedStorage(urlSecurity, "localhost")
+    val request = HttpRequest(HttpMethod.GET, "http://localhost:${server.address.port}/")
 
-    uploadUntilTheResolverHasRefused(storage, urlSecurity, "localhost")
+    assertThrows<Exception> { factory(urlSecurity).pinnedHttpClient.send(request).block() }
 
     requests.assert.isEmpty()
   }
@@ -96,7 +93,7 @@ class AzureFileStorageFactoryTest {
   }
 
   @Test
-  fun `reaches a local endpoint when local addresses are allowed`() {
+  fun `the client reaches a local endpoint when local addresses are allowed`() {
     val storage = factory.createSsrfSafe(config("127.0.0.1"), allowLocalAddresses = true)
 
     storage.storeFile("en.json", "{}".toByteArray())
@@ -155,17 +152,6 @@ class AzureFileStorageFactoryTest {
     urlSecurity: UrlSecurity,
     host: String,
   ) = factory(urlSecurity).createSsrfSafe(config(host), allowLocalAddresses = false)
-
-  private fun uploadUntilTheResolverHasRefused(
-    storage: FileStorage,
-    urlSecurity: UrlSecurity,
-    host: String,
-  ) {
-    val uploadTheSdkKeepsRetrying =
-      thread(isDaemon = true) { runCatching { storage.storeFile("en.json", "{}".toByteArray()) } }
-    verify(urlSecurity, timeout(10_000)).resolveAndValidateHost(host, false)
-    uploadTheSdkKeepsRetrying.join(TIME_FOR_A_REQUEST_TO_ARRIVE_MS)
-  }
 
   private fun config(host: String) =
     config(

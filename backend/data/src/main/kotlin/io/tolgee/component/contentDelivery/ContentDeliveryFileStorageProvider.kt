@@ -22,13 +22,25 @@ class ContentDeliveryFileStorageProvider(
 
   fun getStorage(config: StorageConfig): FileStorage {
     return bypassForTesting() ?: when (config) {
-      is AzureBlobConfig -> azureFileStorageFactory.createSsrfSafe(config, allowLocalAddresses)
-      is S3Config -> s3FileStorageFactory.createSsrfSafe(config, allowLocalAddresses)
-      else -> throw Exception("Unknown storage config")
+      is AzureBlobConfig -> {
+        azureFileStorageFactory.createSsrfSafe(
+          config,
+          allowLocalAddresses = tolgeeProperties.contentDelivery.storage.allowLocalAddresses,
+        )
+      }
+
+      is S3Config -> {
+        s3FileStorageFactory.createSsrfSafe(
+          config,
+          allowLocalAddresses = tolgeeProperties.contentDelivery.storage.allowLocalAddresses,
+        )
+      }
+
+      else -> {
+        throw Exception("Unknown storage config")
+      }
     }
   }
-
-  private val allowLocalAddresses get() = tolgeeProperties.contentDelivery.storage.allowLocalAddresses
 
   val defaultStorage: FileStorage by lazy {
     when (val props = getDefaultStorageProperties()) {

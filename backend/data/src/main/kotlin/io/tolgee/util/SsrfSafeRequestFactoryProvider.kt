@@ -16,11 +16,6 @@
 
 package io.tolgee.util
 
-import io.netty.resolver.AddressResolver
-import io.netty.resolver.AddressResolverGroup
-import io.netty.resolver.InetNameResolver
-import io.netty.util.concurrent.EventExecutor
-import io.netty.util.concurrent.Promise
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import jakarta.annotation.PreDestroy
 import org.apache.hc.client5.http.DnsResolver
@@ -42,7 +37,6 @@ import org.springframework.http.client.ClientHttpRequestFactory
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.ProxySelector
 import java.net.UnknownHostException
 import java.time.Duration
@@ -106,42 +100,7 @@ class SsrfSafeRequestFactoryProvider(
       override fun resolveCanonicalHostname(host: String): String = host
     }
 
-  /**
-   * Applies the address rules of [validatingResolver] in a Reactor Netty client, without its operator proxy exemption:
-   * Reactor Netty asks this resolver for the target host only, also when the request goes out through a proxy, and
-   * never for the proxy's own host.
-   */
-  internal fun validatingNettyResolverGroup(): AddressResolverGroup<InetSocketAddress> =
-    object : AddressResolverGroup<InetSocketAddress>() {
-      override fun newResolver(executor: EventExecutor): AddressResolver<InetSocketAddress> =
-        validatingNettyNameResolver(executor).asAddressResolver()
-    }
-
-  private fun validatingNettyNameResolver(executor: EventExecutor) =
-    object : InetNameResolver(executor) {
-      override fun doResolve(
-        host: String,
-        promise: Promise<InetAddress>,
-      ) = complete(promise) { resolveValidated(host, allowLocalAddresses = false).first() }
-
-      override fun doResolveAll(
-        host: String,
-        promise: Promise<List<InetAddress>>,
-      ) = complete(promise) { resolveValidated(host, allowLocalAddresses = false) }
-    }
-
-  private fun <T> complete(
-    promise: Promise<T>,
-    resolve: () -> T,
-  ) {
-    try {
-      promise.setSuccess(resolve())
-    } catch (e: Exception) {
-      promise.setFailure(e)
-    }
-  }
-
-  private fun resolveValidated(
+  internal fun resolveValidated(
     host: String,
     allowLocalAddresses: Boolean,
   ): List<InetAddress> =
