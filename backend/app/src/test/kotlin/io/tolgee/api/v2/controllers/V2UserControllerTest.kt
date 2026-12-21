@@ -219,6 +219,32 @@ class V2UserControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `it cancels a pending email change`() {
+    val oldNeedsVerification = tolgeeProperties.authentication.needsEmailVerification
+    tolgeeProperties.authentication.needsEmailVerification = true
+    try {
+      val requestDTO =
+        UserUpdateRequestDto(
+          email = "ben@ben.aaa",
+          name = "Ben Ben",
+          currentPassword = initialPassword,
+        )
+      performAuthPut("/v2/user", requestDTO).andIsOk
+      performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+        node("emailAwaitingVerification").isEqualTo("ben@ben.aaa")
+      }
+
+      performAuthDelete("/v2/user/email-change").andIsOk
+
+      performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+        node("emailAwaitingVerification").isNull()
+      }
+    } finally {
+      tolgeeProperties.authentication.needsEmailVerification = oldNeedsVerification
+    }
+  }
+
+  @Test
   fun `it doesn't allow updating the email without password`() {
     loginAsUser(dbPopulator.createUserIfNotExists("ben@ben.aa"))
     val requestDTO = UserUpdateRequestDto(name = "a", email = "ben@ben.zz")

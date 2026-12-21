@@ -77,7 +77,6 @@ class PasswordResetController(
       userAccountService.setAccountType(userAccount, UserAccount.AccountType.LOCAL)
     }
     userAccountService.setUserPassword(userAccount, request.password, AllTokensInvalidatedTrigger.PASSWORD_RESET)
-    userAccountService.removeResetCode(userAccount)
   }
 
   private fun validateEmailCode(

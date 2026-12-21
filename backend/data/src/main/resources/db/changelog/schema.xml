@@ -7134,4 +7134,16 @@
             <column name="last_added_at"/>
         </createIndex>
     </changeSet>
+    <changeSet author="anty" id="1794528000000-1">
+        <addColumn tableName="user_account">
+            <column name="reset_password_code_expiry" type="timestamp(6)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="anty" id="1794528000000-2">
+        <addColumn tableName="email_verification">
+            <column name="verified_before_email_change" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

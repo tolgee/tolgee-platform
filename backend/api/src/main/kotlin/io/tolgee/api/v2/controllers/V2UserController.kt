@@ -87,6 +87,18 @@ class V2UserController(
   }
 
   @Operation(
+    summary = "Cancel email change",
+    description =
+      "Cancels the pending change of currently authenticated user's email address. " +
+        "A user who has not verified their email address yet gets a new verification email to the current address.",
+  )
+  @DeleteMapping("/email-change")
+  @BypassEmailVerification
+  fun cancelEmailChange() {
+    emailVerificationService.cancelEmailChange(authenticationFacade.authenticatedUserEntity)
+  }
+
+  @Operation(
     summary = "Get user info",
     description =
       "Returns information about currently authenticated user. " +

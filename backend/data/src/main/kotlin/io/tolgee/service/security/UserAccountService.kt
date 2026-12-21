@@ -331,6 +331,7 @@ class UserAccountService(
     code: String?,
   ): UserAccount {
     userAccount.resetPasswordCode = passwordEncoder.encode(code)
+    userAccount.resetPasswordCodeExpiry = currentDateProvider.date.addMinutes(RESET_PASSWORD_CODE_LIFETIME_MINUTES)
     return userAccountRepository.save(userAccount)
   }
 
@@ -341,10 +342,20 @@ class UserAccountService(
     password: String?,
     trigger: AllTokensInvalidatedTrigger,
   ): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter = false)
-    userAccount.password = passwordEncoder.encode(password)
+    revokeSessionsAndReplacePassword(userAccount, password, trigger, callerRefreshesTokenAfter = false)
     requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
+  }
+
+  private fun revokeSessionsAndReplacePassword(
+    userAccount: UserAccount,
+    password: String?,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean,
+  ) {
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
+    userAccount.password = passwordEncoder.encode(password)
+    userAccount.resetPasswordCode = null
   }
 
   @Transactional
@@ -352,14 +363,10 @@ class UserAccountService(
     userAccount: UserAccount,
     code: String?,
   ): Boolean {
-    return passwordEncoder.matches(code, userAccount.resetPasswordCode)
-  }
-
-  @Transactional
-  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
-  fun removeResetCode(userAccount: UserAccount): UserAccount {
-    userAccount.resetPasswordCode = null
-    return userAccountRepository.save(userAccount)
+    val storedCode = userAccount.resetPasswordCode ?: return false
+    val expiry = userAccount.resetPasswordCodeExpiry ?: return false
+    if (expiry < currentDateProvider.date) return false
+    return passwordEncoder.matches(code, storedCode)
   }
 
   @Transactional
@@ -607,12 +614,12 @@ class UserAccountService(
     val matches = passwordEncoder.matches(dto.currentPassword, userAccount.password)
     if (!matches) throw PermissionException(Message.WRONG_CURRENT_PASSWORD)
 
-    revokeSessionsAndOAuthGrants(
+    revokeSessionsAndReplacePassword(
       userAccount,
+      dto.password,
       AllTokensInvalidatedTrigger.PASSWORD_CHANGE,
       callerRefreshesTokenAfter = true,
     )
-    userAccount.password = passwordEncoder.encode(dto.password)
     userAccount.passwordChanged = true
     requirePasskeysReviewIfAny(userAccount)
     val savedUser = userAccountRepository.save(userAccount)
@@ -935,6 +942,8 @@ class UserAccountService(
   }
 
   companion object {
+    private const val RESET_PASSWORD_CODE_LIFETIME_MINUTES = 60
+
     private val MENTION_ACCESS =
       UserAccountPermissionsFilters().apply {
         filterMinimalScope =

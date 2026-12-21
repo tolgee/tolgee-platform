@@ -7,6 +7,7 @@ import { TimeZoneField } from 'tg.views/userSettings/userProfile/TimeZoneField';
 import { T, useTranslate } from '@tolgee/react';
 import { useConfig, useUser } from 'tg.globalContext/helpers';
 import { FunctionComponent } from 'react';
+import { PendingEmailChange } from 'tg.views/userSettings/userProfile/PendingEmailChange';
 
 export const UserProfileFields: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -15,6 +16,8 @@ export const UserProfileFields: FunctionComponent<
   const config = useConfig();
   const user = useUser();
   const isManaged = user?.accountType === 'MANAGED';
+  const isSignUpVerification =
+    user?.emailAwaitingVerification === user?.username;
 
   const formik = useFormikContext();
   const initialEmail = formik.getFieldMeta('email').initialValue;
@@ -41,16 +44,10 @@ export const UserProfileFields: FunctionComponent<
           <TimeZoneField />
           <ProfileVisibilityField />
           {user?.emailAwaitingVerification && (
-            <Box>
-              <Typography variant="body1">
-                <T
-                  keyName="email_waiting_for_verification"
-                  params={{
-                    email: user.emailAwaitingVerification!,
-                  }}
-                />
-              </Typography>
-            </Box>
+            <PendingEmailChange
+              email={user.emailAwaitingVerification}
+              cancellable={!isSignUpVerification}
+            />
           )}
 
           {emailChanged && config.needsEmailVerification && (
