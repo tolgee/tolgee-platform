@@ -3,6 +3,7 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
 import io.tolgee.development.testDataBuilder.data.McpSuggestionTestData
+import io.tolgee.mcp.McpConstants
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -161,4 +162,29 @@ class McpSuggestionToolsTest : AbstractMcpTest() {
       .map {
         json["items"][it]["keyName"].asString()
       }.toSet()
+
+  @Test
+  fun `create_suggestion on the linguist endpoint files an active suggestion`() {
+    val suggestOnly = createMcpClientWithPak(data.suggestOnlyApiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH)
+
+    val created =
+      callToolAndGetJson(
+        suggestOnly,
+        "create_suggestion",
+        mapOf("keyName" to "key 0", "languageTag" to "cs", "translation" to "Navrh z MCP"),
+      )
+
+    assertThat(created["state"].asString()).isEqualTo("ACTIVE")
+    val listed = callToolAndGetJson(suggestOnly, "list_suggestions", mapOf("keyName" to "key 0", "languageTag" to "cs"))
+    assertThat(listed["totalItems"].asLong()).isEqualTo(3)
+  }
+
+  @Test
+  fun `create_suggestion is refused without the suggest scope`() {
+    assertToolFails(
+      createMcpClientWithPak(data.viewOnlyApiKey.encodedKey!!, McpConstants.LINGUIST_ENDPOINT_PATH),
+      "create_suggestion",
+      mapOf("keyName" to "key 0", "languageTag" to "cs", "translation" to "Navrh z MCP"),
+    )
+  }
 }

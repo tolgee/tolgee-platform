@@ -1,8 +1,12 @@
 package io.tolgee.dtos.request.translation
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.dtos.request.key.KeyScreenshotDto
+import io.tolgee.model.key.KeyUsageContextItem
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Size
 import org.hibernate.validator.constraints.Length
 
 class ImportKeysItemDto(
@@ -35,4 +39,20 @@ class ImportKeysItemDto(
     example = "[\"homepage\", \"user-profile\"]",
   )
   val tags: List<String>? = null,
+  @Schema(
+    description = "Arbitrary structured metadata (custom values) stored on the key",
+    example = "{\"reactComponent\": \"SignUpButton\"}",
+  )
+  val custom: Map<String, Any?>? = null,
+  @Schema(
+    description =
+      "Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. " +
+        "Unlike the other fields, screenshots are attached even when the key already exists.",
+  )
+  @field:Valid
+  val screenshots: List<KeyScreenshotDto>? = null,
+  @field:Valid
+  @field:Size(max = KeyUsageContextItem.MAX_ITEMS)
+  @Schema(description = KeyUsageContextItem.SCHEMA_DESCRIPTION)
+  val usageContext: List<KeyUsageContextItem>? = null,
 )

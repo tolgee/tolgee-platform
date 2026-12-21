@@ -3,10 +3,10 @@ package io.tolgee.ee.service.glossary
 import io.tolgee.component.machineTranslation.metadata.TranslationGlossaryItem
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.ProjectDto
+import io.tolgee.dtos.glossary.GlossaryTermHighlight
+import io.tolgee.dtos.glossary.Position
 import io.tolgee.ee.data.glossary.CreateGlossaryTermRequest
 import io.tolgee.ee.data.glossary.CreateGlossaryTermWithTranslationRequest
-import io.tolgee.ee.data.glossary.GlossaryTermHighlight
-import io.tolgee.ee.data.glossary.Position
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermTranslationRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermWithTranslationRequest
@@ -49,6 +49,8 @@ class GlossaryTermService(
     val glossary = glossaryService.get(organizationId, glossaryId)
     return glossaryTermRepository.findByGlossary(glossary)
   }
+
+  fun hasTerms(glossary: Glossary): Boolean = glossaryTermRepository.existsByGlossary(glossary)
 
   fun findAllPaged(
     organizationId: Long,

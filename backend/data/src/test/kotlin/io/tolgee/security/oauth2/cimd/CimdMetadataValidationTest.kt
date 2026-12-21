@@ -1,11 +1,15 @@
 package io.tolgee.security.oauth2.cimd
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.security.oauth2.OAuth2Constants
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.mock
 
 class CimdMetadataValidationTest {
-  private val fetcher = CimdMetadataFetcher(mock())
+  private val fetcher = CimdMetadataFetcher(mock(), TolgeeProperties())
 
   private val clientId = "https://app.example.com/.well-known/oauth-client"
 
@@ -27,6 +31,61 @@ class CimdMetadataValidationTest {
       .containsExactly("https://app.example.com/callback")
     result.clientOrigin.assert.isEqualTo("https://app.example.com")
   }
+
+  @Test
+  fun `the common AI agents are verified by default`() {
+    OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS.assert.hasSize(7)
+    OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS.forEach { agentClientId ->
+      fetcher
+        .buildClient(agentClientId, loopbackDocument(agentClientId))!!
+        .client.verified.assert
+        .isTrue()
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
+      "https://claude.ai/oauth/other-client-metadata",
+      "https://claude.ai/oauth/claude-code-client-metadata/",
+      "https://claude.ai/oauth/claude-code-client-metadata?x=1",
+      "https://claude.ai.example.com/oauth/claude-code-client-metadata",
+      "https://evil.example.com/oauth/claude-code-client-metadata",
+      "http://claude.ai/oauth/claude-code-client-metadata",
+      "https://CLAUDE.AI/oauth/claude-code-client-metadata",
+      "https://www.claude.ai/oauth/claude-code-client-metadata",
+      "https://claude.ai/OAuth/claude-code-client-metadata",
+      "https://claude.ai/oauth/claude-code-client-metadata/extra",
+      "https://claude.ai:443/oauth/claude-code-client-metadata",
+    ],
+  )
+  fun `a look-alike of a verified client id stays unverified`(lookAlike: String) {
+    val result = fetcher.buildClient(lookAlike, loopbackDocument(lookAlike))
+
+    result
+      ?.client
+      ?.verified.assert
+      .isNotEqualTo(true)
+  }
+
+  @Test
+  fun `an operator can verify another client and the common AI agents stay verified`() {
+    val properties = TolgeeProperties().apply { oauth2.verifiedClientIds = listOf(clientId) }
+    val custom = CimdMetadataFetcher(mock(), properties)
+
+    custom
+      .buildClient(clientId, document())!!
+      .client.verified.assert
+      .isTrue()
+    custom
+      .buildClient(OAuth2Constants.CLAUDE_CODE_CLIENT_ID, loopbackDocument(OAuth2Constants.CLAUDE_CODE_CLIENT_ID))!!
+      .client.verified.assert
+      .isTrue()
+  }
+
+  private fun loopbackDocument(id: String) =
+    """{"client_id":"$id","client_name":"Claude Code","token_endpoint_auth_method":"none",""" +
+      """"grant_types":["authorization_code","refresh_token"],"redirect_uris":["http://127.0.0.1/callback"]}"""
 
   @Test
   fun `a loopback redirect is accepted for a native client`() {

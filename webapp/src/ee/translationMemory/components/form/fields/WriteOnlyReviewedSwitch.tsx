@@ -34,16 +34,10 @@ export const WriteOnlyReviewedSwitch = ({
     label={
       <LabelHint
         title={
-          <T
-            keyName="translation_memory_settings_write_only_reviewed_hint"
-            defaultValue="Only translations in the Reviewed state are surfaced as virtual TM entries from connected projects. Stored entries (manual or imported via TMX) are unaffected."
-          />
+          <T keyName="translation_memory_settings_write_only_reviewed_hint" />
         }
       >
-        <T
-          keyName="translation_memory_settings_write_only_reviewed"
-          defaultValue="Accept only reviewed translations"
-        />
+        <T keyName="translation_memory_settings_write_only_reviewed" />
       </LabelHint>
     }
   />

@@ -19,6 +19,7 @@ import io.tolgee.model.key.Tag
 import io.tolgee.model.translation.Translation
 import io.tolgee.model.translation.Translation_
 import io.tolgee.service.key.TaggedKeyIdsProvider
+import io.tolgee.util.nullIfBlank
 import jakarta.persistence.EntityManager
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.CriteriaQuery
@@ -215,6 +216,7 @@ class ExportDataProvider(
   private fun transformResult(resultList: MutableList<ExportDataView>): HashMap<Long, ExportKeyView> {
     val keyMap = LinkedHashMap<Long, ExportKeyView>()
     resultList.forEach { dataView ->
+      val description = dataView.keyDescription.nullIfBlank
       val keyView =
         keyMap.computeIfAbsent(dataView.keyId) {
           @Suppress("UNCHECKED_CAST")
@@ -222,7 +224,7 @@ class ExportDataProvider(
             dataView.keyId,
             dataView.keyName,
             dataView.keyCustom as? Map<String, Any?>?,
-            dataView.keyDescription,
+            description,
             dataView.namespace,
             dataView.keyIsPlural,
           )
@@ -235,7 +237,7 @@ class ExportDataProvider(
           state = dataView.translationState ?: TranslationState.UNTRANSLATED,
           key = keyView,
           languageTag = dataView.languageTag,
-          description = dataView.keyDescription,
+          description = description,
         )
     }
     return keyMap

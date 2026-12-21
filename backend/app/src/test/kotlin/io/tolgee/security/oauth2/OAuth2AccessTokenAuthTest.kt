@@ -111,13 +111,13 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `reaches the non-project endpoints every other API credential reaches`() {
+  fun `reads the account info like a project API key, not the personal access token only endpoints`() {
     val token = mint(scopes = listOf("translations.view"), projects = listOf(testData.project.id))
 
     performGet("/v2/user", bearerHeaders(token)).andIsOk
-    performGet("/v2/notification", bearerHeaders(token)).andIsOk
-    performGet("/v2/notification-settings", bearerHeaders(token)).andIsOk
-    performGet("/v2/user-tasks", bearerHeaders(token)).andIsOk
+    performGet("/v2/notification", bearerHeaders(token)).andIsForbidden
+    performGet("/v2/notification-settings", bearerHeaders(token)).andIsForbidden
+    performGet("/v2/user-tasks", bearerHeaders(token)).andIsForbidden
   }
 
   @Test
@@ -145,6 +145,32 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
   fun `refuses a project outside the token project set`() {
     val token = mint(scopes = listOf("translations.view"), projects = listOf(testData.project.id + 999))
     performGet(translationsUrl(), bearerHeaders(token)).andIsForbidden
+  }
+
+  @Test
+  fun `an all-projects token bound to another organization neither reads nor writes the project`() {
+    val token =
+      mintForOrganization(
+        scopes = listOf("translations.view", "translations.edit", "keys.edit"),
+        organizationId = testData.strangerBuilder.defaultOrganizationBuilder.self.id,
+      )
+
+    performGet(translationsUrl(), bearerHeaders(token)).andIsForbidden
+    setTranslation("en", token).andIsForbidden
+    performGet("/v2/api-keys/current-permissions?projectId=${testData.project.id}", bearerHeaders(token))
+      .andIsNotFound
+  }
+
+  @Test
+  fun `an all-projects token bound to the project's organization reads and writes the project`() {
+    val token =
+      mintForOrganization(
+        scopes = listOf("translations.view", "translations.edit", "keys.edit"),
+        organizationId = testData.project.organizationOwner.id,
+      )
+
+    performGet(translationsUrl(), bearerHeaders(token)).andIsOk
+    setTranslation("en", token).andIsOk
   }
 
   @Test
@@ -421,6 +447,17 @@ class OAuth2AccessTokenAuthTest : AbstractControllerTest() {
     scopes: List<String>,
     subject: Long = testData.user.id,
   ): String = mint(scopes = scopes, projects = null, subject = subject)
+
+  private fun mintForOrganization(
+    scopes: List<String>,
+    organizationId: Long,
+  ): String =
+    oauth2Tokens.issue(
+      subject = testData.user.id,
+      scopes = scopes,
+      projectIds = null,
+      organizationId = organizationId,
+    )
 
   private fun mint(
     scopes: List<String>,

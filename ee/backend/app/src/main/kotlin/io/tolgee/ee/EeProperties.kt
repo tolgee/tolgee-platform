@@ -1,12 +1,16 @@
 package io.tolgee.ee
 
 import io.tolgee.configuration.annotations.DocProperty
+import io.tolgee.configuration.tolgee.validateNestedProperties
+import jakarta.annotation.PostConstruct
 import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties(prefix = "tolgee.ee")
 class EeProperties(
   @DocProperty(hidden = true)
   var licenseServer: String = "https://app.tolgee.io",
+  @DocProperty(hidden = true)
+  var licenseServerResponseTimeoutInMs: Long = 15_000,
   @DocProperty(hidden = true)
   var reportUsageFixedDelayInMs: Long = 60_000,
   /**
@@ -27,4 +31,10 @@ class EeProperties(
    */
   @DocProperty(hidden = true)
   var checkPeriodInMs: Long = 1000 * 60 * 5,
-)
+) {
+  // Keep: nested SelfValidatingProperties are validated only through this call (see SelfValidatingProperties).
+  @PostConstruct
+  fun validateProperties() {
+    validateNestedProperties(this)
+  }
+}

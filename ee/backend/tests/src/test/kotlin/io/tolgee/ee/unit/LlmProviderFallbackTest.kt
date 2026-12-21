@@ -3,7 +3,7 @@ package io.tolgee.ee.unit
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
-import io.tolgee.configuration.tolgee.InternalProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Caches
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.LlmProviderDto
@@ -48,7 +48,7 @@ class LlmProviderFallbackTest {
   private lateinit var cacheManager: CacheManager
   private lateinit var cache: Cache
   private lateinit var openaiApiService: OpenaiApiService
-  private lateinit var internalProperties: InternalProperties
+  private lateinit var tolgeeProperties: TolgeeProperties
   private lateinit var currentDateProvider: CurrentDateProvider
   private lateinit var restTemplateBuilder: RestTemplateBuilder
   private lateinit var adminMtServiceFilter: AdminMtServiceFilter
@@ -63,7 +63,7 @@ class LlmProviderFallbackTest {
     cacheManager = mock()
     cache = mock()
     openaiApiService = mock()
-    internalProperties = mock()
+    tolgeeProperties = TolgeeProperties().apply { internal.fakeLlmProviders = true }
     currentDateProvider = mock()
     restTemplateBuilder = mock()
     adminMtServiceFilter = mock()
@@ -72,7 +72,6 @@ class LlmProviderFallbackTest {
     whenever(cacheManager.getCache(Caches.LLM_PROVIDERS)).thenReturn(cache)
     whenever(cache.get(any<String>(), any<Class<*>>())).thenReturn(null)
     whenever(currentDateProvider.date).thenReturn(Date())
-    whenever(internalProperties.fakeLlmProviders).thenReturn(true)
     whenever(openaiApiService.defaultAttempts()).thenReturn(listOf(30))
     whenever(llmProviderRepository.getAll(orgId)).thenReturn(emptyList())
 
@@ -97,7 +96,7 @@ class LlmProviderFallbackTest {
         cacheManager = cacheManager,
         currentDateProvider = currentDateProvider,
         restTemplateBuilder = restTemplateBuilder,
-        internalProperties = internalProperties,
+        tolgeeProperties = tolgeeProperties,
         anthropicApiService = mock<AnthropicApiService>(),
         googleAiApiService = mock<GoogleAiApiService>(),
         llmProviderResolver = resolver,

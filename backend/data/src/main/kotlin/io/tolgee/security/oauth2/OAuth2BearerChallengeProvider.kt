@@ -67,14 +67,16 @@ class OAuth2BearerChallengeProvider(
     return header.removePrefix(OAuth2Constants.BEARER_PREFIX).startsWith(OAUTH_ACCESS_TOKEN_PREFIX)
   }
 
-  private fun isProtectedResourcePath(request: HttpServletRequest): Boolean =
-    OAuth2Audience.forRequestPath(UrlPathHelper.defaultInstance.getPathWithinApplication(request)) == OAuth2Audience.MCP
+  private fun isProtectedResourcePath(request: HttpServletRequest): Boolean = resourcePath(request) != null
+
+  private fun resourcePath(request: HttpServletRequest): String? =
+    OAuth2Audience.forRequestPath(UrlPathHelper.defaultInstance.getPathWithinApplication(request)).pathPrefix
 
   // RFC 9728 §5.1: the challenge names the metadata document for the resource that was requested, and Tolgee publishes
-  // one only for the MCP resource.
+  // one only for the MCP resources.
   private fun resourceMetadataUrl(request: HttpServletRequest): String? {
-    if (!isProtectedResourcePath(request)) return null
+    val path = resourcePath(request) ?: return null
     if (!oauth2IssuerResolver.isConfigured) return null
-    return oauth2IssuerResolver.issuerUrl + OAuth2Constants.PROTECTED_RESOURCE_METADATA_PATH
+    return oauth2IssuerResolver.issuerUrl + OAuth2Constants.PROTECTED_RESOURCE_METADATA_PREFIX + path
   }
 }

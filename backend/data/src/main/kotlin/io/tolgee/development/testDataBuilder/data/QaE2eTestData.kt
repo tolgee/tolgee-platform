@@ -171,6 +171,27 @@ class QaE2eTestData : BaseTestData() {
           }
         }
       }
+
+      // key_plural_issue: missing . in FR "one" variant
+      addKey {
+        name = "key_plural_issue"
+        isPlural = true
+      }.build {
+        addTranslation("en", "{value, plural, one {# item.} other {# items.}}")
+        val frText = "{value, plural, one {# élément} other {# éléments.}}"
+        val oneVariantEnd = frText.indexOf("# élément") + "# élément".length
+        addTranslation("fr", frText).build {
+          addQaIssue {
+            type = QaCheckType.PUNCTUATION_MISMATCH
+            message = QaIssueMessage.QA_PUNCTUATION_ADD
+            state = QaIssueState.OPEN
+            positionStart = oneVariantEnd
+            positionEnd = oneVariantEnd
+            replacement = "."
+            pluralVariant = "one"
+          }
+        }
+      }
     }
 
     // Mark all translations as not stale — the seeded QA issues represent the final

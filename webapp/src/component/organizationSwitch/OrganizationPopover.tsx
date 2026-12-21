@@ -15,7 +15,7 @@ type Props = {
   onClose: () => void;
   onSelect: (value: OrganizationModel) => void;
   anchorEl: HTMLElement;
-  selected: OrganizationModel | undefined;
+  selected: Pick<OrganizationModel, 'id'> | undefined;
   onAddNew?: () => void;
   ownedOnly?: boolean;
   onCommunityNavigate?: () => void;

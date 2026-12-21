@@ -20,6 +20,8 @@ tolgee:
       - http://localhost:${TOLGEE_E2E_PORT:8201}/internal/e2e-data/oauth2-consent/callback
       # Keep in sync with e2e/docker-compose.yml; used by oauth2Consent.cy.ts SITE_REDIRECT_URI.
       - https://e2e-site.test/callback
+    cli-redirect-uris:
+      - http://127.0.0.1:9876/callback
   authentication:
     enabled: true
     needs-email-verification: true

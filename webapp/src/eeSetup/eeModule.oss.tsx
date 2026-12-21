@@ -40,6 +40,8 @@ export const billingMenuItems = [] as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
 export const apps = [] as React.FC<React.PropsWithChildren<unknown>>[];
+export const AccountSessions = Empty;
+export const AccountConnectedApps = Empty;
 export const AgencyLabel = NotIncludedInOss('AgencyLabel');
 export const OrderTranslationsDialog = Empty;
 export const TaskItem = Empty;

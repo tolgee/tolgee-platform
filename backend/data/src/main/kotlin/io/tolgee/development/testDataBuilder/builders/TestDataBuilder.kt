@@ -1,5 +1,6 @@
 package io.tolgee.development.testDataBuilder.builders
 
+import io.tolgee.model.AuthAuditEvent
 import io.tolgee.model.Organization
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
@@ -19,6 +20,7 @@ class TestDataBuilder(
     val organizations = mutableListOf<OrganizationBuilder>()
     val mtCreditBuckets = mutableListOf<MtCreditBucketBuilder>()
     val invitations = mutableListOf<InvitationBuilder>()
+    val authAuditEvents = mutableListOf<AuthAuditEventBuilder>()
 
     /**
      * These data are populated by external modules and saved via one of the
@@ -84,6 +86,13 @@ class TestDataBuilder(
   fun addOrganization(ft: Organization.() -> Unit): OrganizationBuilder {
     val builder = OrganizationBuilder(testDataBuilder = this)
     data.organizations.add(builder)
+    ft(builder.self)
+    return builder
+  }
+
+  fun addAuthAuditEvent(ft: AuthAuditEvent.() -> Unit): AuthAuditEventBuilder {
+    val builder = AuthAuditEventBuilder()
+    data.authAuditEvents.add(builder)
     ft(builder.self)
     return builder
   }

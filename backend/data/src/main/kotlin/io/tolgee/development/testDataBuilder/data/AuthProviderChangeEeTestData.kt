@@ -14,6 +14,7 @@ class AuthProviderChangeEeTestData(
   currentDate: Date,
 ) : AuthProviderChangeTestData(currentDate) {
   var userNoProviderForcedSsoOrganization: UserAccount
+  var userPasskeysReviewForcedSso: UserAccount
   var userSsoGlobal: UserAccount
   var userSsoOrganizations: UserAccount
   var userChangeNoneToSsoGlobal: UserAccount
@@ -65,6 +66,13 @@ class AuthProviderChangeEeTestData(
       root
         .addUserAccount {
           username = "userNoProviderForcedSsoOrganization@org-forced.com"
+        }.self
+
+    userPasskeysReviewForcedSso =
+      root
+        .addUserAccount {
+          username = "userPasskeysReviewForcedSso@org-forced.com"
+          passkeysReviewRequired = true
         }.self
 
     userSsoGlobal =

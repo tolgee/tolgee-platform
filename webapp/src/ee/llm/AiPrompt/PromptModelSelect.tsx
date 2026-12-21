@@ -24,12 +24,9 @@ export const PromptModelSelect = ({
     <Box display="grid" gap={0.5}>
       <Box display="flex" alignItems="center" gap={0.5}>
         <Typography variant="caption" color="textSecondary">
-          {t('ai_prompt_model_label', 'Model')}
+          {t('ai_prompt_model_label')}
         </Typography>
-        <Tooltip
-          title={t('ai_prompt_model_tooltip', 'Each prompt has its own model.')}
-          disableInteractive
-        >
+        <Tooltip title={t('ai_prompt_model_tooltip')} disableInteractive>
           <Box display="flex">
             <InfoCircle width={16} height={16} />
           </Box>
@@ -49,7 +46,7 @@ export const PromptModelSelect = ({
             data-cy="ai-prompt-provider-item"
           >
             {i.resolvesToName
-              ? t('ai_prompt_provider_server_default', 'default ({name})', {
+              ? t('ai_prompt_provider_server_default', {
                   name: i.resolvesToName,
                 })
               : i.name}

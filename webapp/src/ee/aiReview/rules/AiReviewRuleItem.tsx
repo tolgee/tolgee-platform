@@ -133,23 +133,14 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
   function handleDelete() {
     setMenuOpen(false);
     confirmation({
-      message: (
-        <T
-          keyName="ai_review_rule_delete_message"
-          defaultValue="Delete the AI review rule {label}?"
-          params={{ label }}
-        />
-      ),
+      message: <T keyName="ai_review_rule_delete_message" params={{ label }} />,
       onConfirm() {
         deleteLoadable.mutate(
           { path: { projectId: project.id, ruleId: rule.id } },
           {
             onSuccess() {
               messageService.success(
-                <T
-                  keyName="ai_review_rule_delete_success"
-                  defaultValue="Rule deleted"
-                />
+                <T keyName="ai_review_rule_delete_success" />
               );
             },
           }
@@ -182,16 +173,13 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
           </Box>
           {!rule.enabled && (
             <Tooltip
-              title={t(
-                'ai_review_rule_disabled_hint',
-                'This rule is off. Turn it on from the menu.'
-              )}
+              title={t('ai_review_rule_disabled_hint')}
               disableInteractive
             >
               <Chip
                 size="small"
                 variant="outlined"
-                label={t('ai_review_rule_disabled', 'Disabled')}
+                label={t('ai_review_rule_disabled')}
                 data-cy="ai-review-rule-disabled"
               />
             </Tooltip>
@@ -205,7 +193,7 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
               onClick={() => setEditOpen(true)}
               data-cy="ai-review-rule-edit"
               data-cy-name={label}
-              aria-label={t('ai_review_rule_edit_label', 'Edit rule')}
+              aria-label={t('ai_review_rule_edit_label')}
             >
               <Edit02 width={20} height={20} />
             </IconButton>
@@ -217,7 +205,7 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
               onClick={() => setMenuOpen(true)}
               data-cy="ai-review-rule-menu"
               data-cy-name={label}
-              aria-label={t('ai_review_rule_menu_label', 'Rule actions')}
+              aria-label={t('ai_review_rule_menu_label')}
               sx={{ marginRight: -1 }}
             >
               <DotsVertical width={20} height={20} />
@@ -259,8 +247,8 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
             data-cy-name={label}
           >
             {rule.enabled
-              ? t('ai_review_rule_menu_disable', 'Disable')
-              : t('ai_review_rule_menu_enable', 'Enable')}
+              ? t('ai_review_rule_menu_disable')
+              : t('ai_review_rule_menu_enable')}
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -269,10 +257,10 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
             }}
             data-cy="ai-review-rule-menu-duplicate"
           >
-            {t('ai_review_rule_duplicate', 'Duplicate')}
+            {t('ai_review_rule_duplicate')}
           </MenuItem>
           <MenuItem onClick={handleDelete} data-cy="ai-review-rule-menu-delete">
-            {t('ai_review_rule_delete', 'Delete')}
+            {t('ai_review_rule_delete')}
           </MenuItem>
         </Menu>
       )}

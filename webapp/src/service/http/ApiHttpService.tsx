@@ -42,7 +42,7 @@ export class ApiHttpService {
       location.href = LINKS.PROJECTS.build();
     }
     return new Promise((resolve, reject) => {
-      const fetchIt = () => {
+      const fetchIt = (): Promise<boolean> => {
         const jwtToken = tokenService.getToken();
         if (jwtToken) {
           init = init || {};
@@ -54,7 +54,7 @@ export class ApiHttpService {
           addUtmHeader(init.headers!);
         }
 
-        fetch(this.apiUrl + input, init)
+        return fetch(this.apiUrl + input, init)
           .then(async (r) => {
             this.handleTestClock(r);
             if (r.status >= 400) {
@@ -70,9 +70,7 @@ export class ApiHttpService {
                 responseData.code === 'expired_super_jwt_token'
               ) {
                 globalContext.actions?.waitForSuperToken({
-                  onSuccess: () => {
-                    fetchIt();
-                  },
+                  onSuccess: () => fetchIt(),
                   onCancel: () => {
                     reject({ code: 'authentication_cancelled' });
                   },
@@ -85,15 +83,17 @@ export class ApiHttpService {
                   reject(resultError);
                 }
               }
+              return false;
             } else {
               resolve(r);
+              return true;
             }
           })
           .catch((e) => {
             if (e instanceof DOMException) {
               if (e.name === 'AbortError') {
                 reject(new Error('aborted'));
-                return;
+                return false;
               }
             }
             // eslint-disable-next-line no-console
@@ -108,6 +108,7 @@ export class ApiHttpService {
               );
             }
             reject(e);
+            return false;
           });
       };
       fetchIt();

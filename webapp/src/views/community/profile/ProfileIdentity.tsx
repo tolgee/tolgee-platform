@@ -98,7 +98,7 @@ export const ProfileIdentity = ({ profile, isMe, isPublic }: Props) => {
       >
         {isMe ? (
           <Tooltip
-            title={t('community_profile_change_photo', 'Change photo')}
+            title={t('community_profile_change_photo')}
             open={photoHint && !photoMenuOpen}
             onOpen={() => setPhotoHint(true)}
             onClose={() => setPhotoHint(false)}
@@ -152,22 +152,17 @@ export const ProfileIdentity = ({ profile, isMe, isPublic }: Props) => {
             {isMe && isPublic && (
               <ClipboardCopy
                 value={profileUrl}
-                tooltip={t('community_profile_copy_link', 'Copy profile link')}
+                tooltip={t('community_profile_copy_link')}
                 icon={<Link01 width={20} height={20} />}
               />
             )}
             {isMe && (
-              <Tooltip
-                title={t('community_profile_edit_tooltip', 'Edit your profile')}
-              >
+              <Tooltip title={t('community_profile_edit_tooltip')}>
                 <IconButton
                   className="editProfile"
                   component={Link}
                   to={LINKS.USER_PROFILE.build()}
-                  aria-label={t(
-                    'community_profile_edit_tooltip',
-                    'Edit your profile'
-                  )}
+                  aria-label={t('community_profile_edit_tooltip')}
                   data-cy="community-profile-edit-name"
                 >
                   <Edit02 width={20} height={20} />
@@ -197,7 +192,7 @@ export const ProfileIdentity = ({ profile, isMe, isPublic }: Props) => {
               gap={0.5}
             >
               <Calendar width={16} height={16} />
-              {t('community_profile_since', 'Since {date}', {
+              {t('community_profile_since', {
                 date: formatDate(firstContribution, {
                   month: 'long',
                   year: 'numeric',
@@ -211,7 +206,7 @@ export const ProfileIdentity = ({ profile, isMe, isPublic }: Props) => {
       {profile.projects.length > 0 && (
         <Box display="grid" gap={0.5} pt={compact ? 0 : 1}>
           <ProfileSectionTitle>
-            {t('community_profile_projects', 'Projects')}
+            {t('community_profile_projects')}
           </ProfileSectionTitle>
           {shownProjects.map((p) => (
             <Box
@@ -257,7 +252,7 @@ export const ProfileIdentity = ({ profile, isMe, isPublic }: Props) => {
               style={{ justifySelf: 'start', margin: '4px 0 0' }}
               data-cy="community-profile-projects-show-all"
             >
-              {t('community_profile_projects_show_all', 'Show all ({count})', {
+              {t('community_profile_projects_show_all', {
                 count: profile.projects.length,
               })}
             </ProfileShowMore>

@@ -62,7 +62,7 @@ export const KeySingle: React.FC<React.PropsWithChildren<Props>> = ({
   const translation = translations?.[0];
   const urlSearch = useUrlSearch();
 
-  if (keyId && translation?.branch) {
+  if (keyId && translation?.branch && translation.keyId === keyId) {
     const { id: _id, ...searchWithoutId } = urlSearch;
 
     history.replace(

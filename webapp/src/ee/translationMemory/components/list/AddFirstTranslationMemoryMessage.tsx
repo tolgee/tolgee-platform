@@ -12,16 +12,12 @@ export const AddFirstTranslationMemoryMessage: React.VFC<
     <EmptyResourceMessage
       title={{
         keyName: 'translation_memories_list_empty_title',
-        defaultValue: 'No translation memories yet',
       }}
       message={{
         keyName: 'translation_memories_list_empty_message',
-        defaultValue:
-          'Create a translation memory to reuse existing translations across projects.',
       }}
       button={{
         keyName: 'translation_memories_add_first_button',
-        defaultValue: 'New translation memory',
         dataCy: 'translation-memories-empty-add-button',
         onClick: onCreateClick,
       }}

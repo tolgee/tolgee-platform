@@ -10,6 +10,7 @@ import io.tolgee.fixtures.waitFor
 import io.tolgee.model.Pat
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
@@ -71,6 +72,8 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
 
   @AfterEach
   fun cleanUp() {
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
+    tolgeeProperties.trustedProxies = listOf()
     oauthTokens.deleteAll()
     testDataService.cleanTestData(testData.root)
   }
@@ -108,7 +111,9 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
   fun `forbidden with insufficient scopes on user with JWT`() {
     val user2 = testData.addSecondUser()
     saveTestData()
-    assertProjectSubscribeForbidden(auth = Auth(jwtToken = jwtService.emitToken(user2.self.id)))
+    assertProjectSubscribeForbidden(
+      auth = Auth(jwtToken = jwtService.emitToken(user2.self.id, type = UserSessionType.TEST)),
+    )
   }
 
   @Test
@@ -190,6 +195,67 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
 
     assertProjectSubscribeForbidden(
       auth = Auth(apiKey = adminKey.key),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an admin connecting from a disallowed address cannot subscribe to a project of others`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertProjectSubscribeForbidden(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an admin connecting from an allowed address can subscribe to a project of others`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("127.0.0.1", "::1")
+    assertProjectEventsReceived(Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the address forwarded on the handshake is ignored when the proxy is not trusted`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertProjectSubscribeForbidden(
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)),
+      handshakeForwardedFor = "203.0.113.7",
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the address forwarded on the handshake by a trusted proxy is used`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    tolgeeProperties.trustedProxies = listOf("127.0.0.1", "::1")
+    assertProjectEventsReceived(
+      Auth(jwtToken = jwtService.emitToken(outsideAdmin.id, type = UserSessionType.TEST)),
+      handshakeForwardedFor = "203.0.113.7",
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `an impersonation token from a disallowed address is unauthenticated`() {
+    val outsideAdmin = testData.addOutsideAdmin()
+    saveTestData()
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.0/24")
+    assertSocketClosedAsUnauthenticated(
+      Auth(
+        jwtToken =
+          jwtService.emitToken(
+            testData.user.id,
+            type = UserSessionType.TEST,
+            actingAsUserAccountId = outsideAdmin.id,
+          ),
+      ),
     )
   }
 
@@ -360,7 +426,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     assertSocketClosedAsUnauthenticated(
       auth = Auth(jwtToken = "not-a-jwt"),
-      handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+      handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
     )
   }
 
@@ -369,7 +435,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
   fun `works with a JWT presented as a bearer token`() {
     saveTestData()
     assertProjectEventsReceived(
-      auth = Auth(bearerToken = jwtService.emitToken(testData.user.id)),
+      auth = Auth(bearerToken = jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)),
     )
   }
 
@@ -419,7 +485,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val socket =
       socketFor(
         Auth(jwtToken = "not-a-jwt"),
-        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
         useHttpTransport = true,
       )
     try {
@@ -455,7 +521,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     assertUserTopicSubscribeForbidden(
       auth = ownerAuth(),
       topicOwner = user2.self,
-      witnessAuth = Auth(jwtToken = jwtService.emitToken(user2.self.id)),
+      witnessAuth = Auth(jwtToken = jwtService.emitToken(user2.self.id, type = UserSessionType.TEST)),
     )
   }
 
@@ -490,7 +556,10 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     val topic = WebsocketEventType.TRANSLATION_DATA_MODIFIED.projectDestinationFor(testData.projectBuilder.self.id)
     val witness = socketSubscribedToProjectTopic(ownerAuth())
-    val forger = RawStompClient(port!!).connect("Bearer ${jwtService.emitToken(testData.user.id)}")
+    val forger =
+      RawStompClient(
+        port!!,
+      ).connect("Bearer ${jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)}")
     try {
       witness.assertNotified({
         forger.sendFrame("MESSAGE", mapOf("destination" to topic), """{"forged":true}""")
@@ -512,7 +581,9 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     saveTestData()
     val topic = WebsocketEventType.TRANSLATION_DATA_MODIFIED.projectDestinationFor(testData.projectBuilder.self.id)
     val socket =
-      RawStompClient(port!!).connect("Bearer ${jwtService.emitToken(testData.user.id)}", command = "STOMP")
+      RawStompClient(
+        port!!,
+      ).connect("Bearer ${jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)}", command = "STOMP")
     try {
       // The barrier only completes for an allowed SUBSCRIBE, which needs a CONNECT verdict on the session.
       assertDoesNotThrow { socket.subscribeBarrierAndAwaitProcessing(topic) }
@@ -528,7 +599,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     val socket =
       socketFor(
         Auth(jwtToken = "not-a-jwt"),
-        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id),
+        handshakeAuthorization = "Bearer " + jwtService.emitToken(testData.user.id, type = UserSessionType.TEST),
         useHttpTransport = true,
       )
     try {
@@ -559,8 +630,11 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     )
   }
 
-  private fun assertProjectEventsReceived(auth: Auth) {
-    val socket = socketSubscribedToProjectTopic(auth)
+  private fun assertProjectEventsReceived(
+    auth: Auth,
+    handshakeForwardedFor: String? = null,
+  ) {
+    val socket = socketSubscribedToProjectTopic(auth, handshakeForwardedFor = handshakeForwardedFor)
     try {
       socket.assertNotified({ createKey() }) {
         assertThatJson(it.poll()).node("data").isObject
@@ -570,8 +644,11 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     }
   }
 
-  private fun assertProjectSubscribeForbidden(auth: Auth) {
-    val forbiddenSocket = socketSubscribedToProjectTopic(auth)
+  private fun assertProjectSubscribeForbidden(
+    auth: Auth,
+    handshakeForwardedFor: String? = null,
+  ) {
+    val forbiddenSocket = socketSubscribedToProjectTopic(auth, handshakeForwardedFor = handshakeForwardedFor)
     val deliveryWitness = socketSubscribedToProjectTopic(ownerAuth())
     try {
       deliveryWitness.assertNotified({ createKey() }) {
@@ -653,20 +730,24 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     scopes: List<String> = listOf(Scope.TRANSLATIONS_VIEW.value, Scope.KEYS_VIEW.value),
   ): String = oauthTokens.issue(subject = testData.user.id, scopes = scopes, projectIds = listOf(projectId))
 
-  private fun ownerAuth(): Auth = Auth(jwtToken = jwtService.emitToken(testData.user.id))
+  private fun ownerAuth(): Auth = Auth(jwtToken = jwtService.emitToken(testData.user.id, type = UserSessionType.TEST))
 
   private fun ownerSocket(): WebsocketTestHelper = socketFor(ownerAuth())
 
   private fun socketSubscribedToProjectTopic(
     auth: Auth,
     handshakeAuthorization: String? = null,
-  ): WebsocketTestHelper = socketFor(auth, handshakeAuthorization).also { it.listenForTranslationDataModified() }
+    handshakeForwardedFor: String? = null,
+  ): WebsocketTestHelper =
+    socketFor(auth, handshakeAuthorization, handshakeForwardedFor = handshakeForwardedFor)
+      .also { it.listenForTranslationDataModified() }
 
   private fun socketFor(
     auth: Auth,
     handshakeAuthorization: String? = null,
     useHttpTransport: Boolean = false,
     userId: Long = testData.user.id,
+    handshakeForwardedFor: String? = null,
   ): WebsocketTestHelper =
     WebsocketTestHelper(
       port,
@@ -675,6 +756,7 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
       userId,
       handshakeAuthorization,
       useHttpTransport,
+      handshakeForwardedFor,
     )
 
   private fun createKey() {

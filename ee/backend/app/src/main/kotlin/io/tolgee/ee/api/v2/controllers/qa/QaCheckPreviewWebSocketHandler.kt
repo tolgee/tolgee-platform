@@ -19,6 +19,7 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.getPluralForms
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.qa.TranslationQaIssue
+import io.tolgee.security.authentication.AdminIpGuard
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.withSecurityContext
 import io.tolgee.service.key.KeyService
@@ -27,6 +28,7 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
+import io.tolgee.websocket.ClientIpHandshakeInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,7 @@ import org.springframework.web.socket.WebSocketSession
 import org.springframework.web.socket.handler.TextWebSocketHandler
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.io.IOException
 
 @Component
 class QaCheckPreviewWebSocketHandler(
@@ -54,6 +57,7 @@ class QaCheckPreviewWebSocketHandler(
   private val qaIssueService: QaIssueService,
   private val qaCheckRunnerService: QaCheckRunnerService,
   private val jwtService: JwtService,
+  private val adminIpGuard: AdminIpGuard,
   private val securityService: SecurityService,
   private val projectFeatureGuard: ProjectFeatureGuard,
   private val projectService: ProjectService,
@@ -152,7 +156,7 @@ class QaCheckPreviewWebSocketHandler(
         json.get("languageTag")?.asString()
           ?: throw IllegalArgumentException("Missing languageTag")
 
-      checkAuth(token, projectId)
+      checkAuth(session, token, projectId)
       checkFeatureEnabled(projectId)
       initializeState(session, projectId, languageTag, keyId)
     } catch (e: IllegalArgumentException) {
@@ -171,10 +175,12 @@ class QaCheckPreviewWebSocketHandler(
   }
 
   private fun checkAuth(
+    session: WebSocketSession,
     token: String,
     projectId: Long,
   ) {
-    val auth = jwtService.validateToken(token)
+    val clientIp = ClientIpHandshakeInterceptor.clientIpFrom(session.attributes)
+    val auth = adminIpGuard.restrict(jwtService.validateToken(token), clientIp)
     withSecurityContext(auth) {
       securityService.checkProjectPermission(
         projectId = projectId,
@@ -292,17 +298,38 @@ class QaCheckPreviewWebSocketHandler(
     session: WebSocketSession,
     data: Any,
   ) {
+    val message = TextMessage(objectMapper.writeValueAsString(data))
     synchronized(session) {
-      if (session.isOpen) {
-        session.sendMessage(TextMessage(objectMapper.writeValueAsString(data)))
+      // Tomcat's WsSession.isOpen() stays true while CLOSING, and a send that fails in that
+      // window leaves the remote endpoint state machine stuck, so every later send throws too.
+      if (!session.isOpen) return
+      try {
+        session.sendMessage(message)
+      } catch (e: IOException) {
+        abandonSession(session, e)
+      } catch (e: IllegalStateException) {
+        abandonSession(session, e)
       }
     }
+  }
+
+  private fun abandonSession(
+    session: WebSocketSession,
+    cause: Exception,
+  ) {
+    logger.debug("Send failed, closing session {}", session.id, cause)
+    cancelChecks(session)
+    runCatching { session.close(CloseStatus.SESSION_NOT_RELIABLE) }
   }
 
   override fun afterConnectionClosed(
     session: WebSocketSession,
     status: CloseStatus,
   ) {
+    cancelChecks(session)
+  }
+
+  private fun cancelChecks(session: WebSocketSession) {
     val state = session.attributes["state"] as? QaPreviewWsSessionState
     state?.cancelJob()
   }

@@ -26,22 +26,14 @@ export const AiReviewIssues = ({ issues }: Props) => {
         sx={{ fontSize: 13, lineHeight: '18px', mb: -0.5 }}
       >
         <span>
-          {t(
-            'ai_review_popover_issues_heading',
-            '{count, plural, one {Issue} other {Issues}}',
-            { count: issues.length }
-          )}
+          {t('ai_review_popover_issues_heading', { count: issues.length })}
         </span>
         {issues.length > 1 && (
           <span
             style={{ fontVariantNumeric: 'tabular-nums' }}
             data-cy="ai-review-popover-points-off"
           >
-            {t(
-              'ai_review_popover_points_off',
-              '{points, plural, one {# point off} other {# points off}}',
-              { points: pointsOff }
-            )}
+            {t('ai_review_popover_points_off', { points: pointsOff })}
           </span>
         )}
       </Box>

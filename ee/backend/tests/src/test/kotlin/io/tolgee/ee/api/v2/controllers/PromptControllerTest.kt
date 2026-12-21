@@ -10,6 +10,7 @@ import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.enums.BasicPromptOption
 import io.tolgee.model.enums.LlmProviderType
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -149,6 +150,39 @@ class PromptControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       node("prompt").isString.contains("Keep the translation concise")
     }
   }
+
+  @Test
+  fun `includes key usage context in prompt`() {
+    runUsageContextPrompt(testData.keys[0].self.id, null).andAssertThatJson {
+      node("prompt").isString.contains("The key is used in these parts of the application:")
+      node("prompt").isString.contains("- CheckoutSummary: Order total box on the last checkout step")
+      node("prompt").isString.contains("- ReceiptEmail")
+    }
+  }
+
+  @Test
+  fun `omits key usage context when the key has none or the option is off`() {
+    runUsageContextPrompt(testData.keys[1].self.id, null).andAssertThatJson {
+      node("prompt").isString.doesNotContain("parts of the application")
+    }
+    runUsageContextPrompt(testData.keys[0].self.id, listOf(BasicPromptOption.KEY_NAME)).andAssertThatJson {
+      node("prompt").isString.doesNotContain("parts of the application")
+    }
+  }
+
+  private fun runUsageContextPrompt(
+    keyId: Long,
+    options: List<BasicPromptOption>?,
+  ) = performAuthPost(
+    "/v2/projects/${testData.promptProject.self.id}/prompts/run",
+    PromptRunDto(
+      template = "{{fragment.keyName}} {{fragment.keyUsageContext}}",
+      keyId = keyId,
+      targetLanguageId = testData.czech.self.id,
+      provider = "default",
+      basicPromptOptions = options,
+    ),
+  ).andIsOk
 
   @Test
   fun `omits character limit hint when not set`() {

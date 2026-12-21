@@ -57,37 +57,25 @@ export const PlanLimitPopoverCloud: React.FC<
         <>
           {wordsAutoUpgrade.available && (
             <DialogContentText data-cy="plan-limit-dialog-words-auto-upgrade-hint">
-              <T
-                keyName="plan_limit_dialog_words_auto_upgrade_hint"
-                defaultValue="Your plan's word limit was reached and auto-upgrade is disabled, so adding more content is blocked. Enable auto-upgrade to move to a higher word tier automatically, or upgrade your plan manually."
-              />
+              <T keyName="plan_limit_dialog_words_auto_upgrade_hint" />
             </DialogContentText>
           )}
           {wordsAutoUpgrade.ineffective &&
             wordsAutoUpgrade.reason === 'largestTier' && (
               <DialogContentText data-cy="plan-limit-dialog-words-largest-tier">
-                <T
-                  keyName="plan_limit_dialog_words_largest_tier"
-                  defaultValue="You're on the largest plan we sell, so auto-upgrade has nothing bigger to move to. Contact us and we'll size a plan to your volume."
-                />
+                <T keyName="plan_limit_dialog_words_largest_tier" />
               </DialogContentText>
             )}
           {wordsAutoUpgrade.ineffective &&
             wordsAutoUpgrade.reason === 'scheduledChange' && (
               <DialogContentText data-cy="plan-limit-dialog-words-scheduled-change">
-                <T
-                  keyName="plan_limit_dialog_words_scheduled_change"
-                  defaultValue="A plan change is already scheduled, so auto-upgrade is paused until it applies. Cancel the scheduled change to let auto-upgrade raise your tier."
-                />
+                <T keyName="plan_limit_dialog_words_scheduled_change" />
               </DialogContentText>
             )}
           {wordsAutoUpgrade.ineffective &&
             wordsAutoUpgrade.reason === 'other' && (
               <DialogContentText data-cy="plan-limit-dialog-words-auto-upgrade-ineffective">
-                <T
-                  keyName="plan_limit_dialog_words_auto_upgrade_ineffective"
-                  defaultValue="Your plan's word limit was reached. Auto-upgrade is already on, but it cannot be applied to this subscription. Contact us to find the right plan."
-                />
+                <T keyName="plan_limit_dialog_words_auto_upgrade_ineffective" />
               </DialogContentText>
             )}
         </>
@@ -102,10 +90,7 @@ export const PlanLimitPopoverCloud: React.FC<
                 loading={wordsAutoUpgrade.isEnabling}
                 onClick={() => wordsAutoUpgrade.enable(onClose)}
               >
-                <T
-                  keyName="plan_limit_dialog_enable_auto_upgrade"
-                  defaultValue="Enable auto-upgrade"
-                />
+                <T keyName="plan_limit_dialog_enable_auto_upgrade" />
               </LoadingButton>
             )}
             {wordsAutoUpgrade.ineffective &&
@@ -115,10 +100,7 @@ export const PlanLimitPopoverCloud: React.FC<
                   color="primary"
                   href="mailto:info@tolgee.io"
                 >
-                  <T
-                    keyName="plan_limit_dialog_contact_us"
-                    defaultValue="Contact us"
-                  />
+                  <T keyName="plan_limit_dialog_contact_us" />
                 </Button>
               )}
             <Button

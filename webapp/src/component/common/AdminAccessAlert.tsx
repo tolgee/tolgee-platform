@@ -9,10 +9,7 @@ type Props = {
 export function AdminAccessAlert(props: Props) {
   return (
     <Alert severity="info" {...props}>
-      <T
-        keyName="machine_translation_admin_access_info"
-        defaultValue="You are accessing this project as an admin. Credits will not be consumed and organization providers are unavailable."
-      />
+      <T keyName="machine_translation_admin_access_info" />
     </Alert>
   );
 }

@@ -16,34 +16,22 @@ export const AiReviewRuleModeChip = ({ rule }: Props) => {
 
   function modeLabel() {
     if (rule.never) {
-      return t('ai_review_rule_mode_no_review', 'No AI review');
+      return t('ai_review_rule_mode_no_review');
     }
     return isScoreOnly
-      ? t('ai_review_rule_mode_score_only', 'AI score only')
-      : t(
-          'ai_review_rule_mode_auto_mark_threshold',
-          'Auto-mark as reviewed · {threshold}+',
-          { threshold: rule.threshold }
-        );
+      ? t('ai_review_rule_mode_score_only')
+      : t('ai_review_rule_mode_auto_mark_threshold', {
+          threshold: rule.threshold,
+        });
   }
 
   function modeHint() {
     if (rule.never) {
-      return t(
-        'ai_review_rule_mode_no_review_hint',
-        'AI never scores or reviews these keys and languages, even if another rule matches them.'
-      );
+      return t('ai_review_rule_mode_no_review_hint');
     }
     return isScoreOnly
-      ? t(
-          'ai_review_rule_mode_score_only_hint',
-          'AI scores translations and lists issues. Nothing else changes.'
-        )
-      : t(
-          'ai_review_rule_mode_auto_mark_hint',
-          'Translations scoring {threshold} or more are marked as reviewed. The rest wait for your team.',
-          { threshold: rule.threshold }
-        );
+      ? t('ai_review_rule_mode_score_only_hint')
+      : t('ai_review_rule_mode_auto_mark_hint', { threshold: rule.threshold });
   }
 
   return (

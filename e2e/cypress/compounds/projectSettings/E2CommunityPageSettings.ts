@@ -3,11 +3,22 @@ import { gcy, gcyAdvanced } from '../../common/shared';
 type CommunityPageItem = 'description' | 'guidelines' | 'share' | 'inContext';
 
 export class E2CommunityPageSettings {
+  getPublicSwitchInput() {
+    return gcy('project-settings-public-switch').find('input');
+  }
+
   getItemStates(done: boolean) {
     return gcyAdvanced({
       value: 'project-settings-community-page-item-state',
       done: String(done),
     });
+  }
+
+  getItemState(item: CommunityPageItem) {
+    return gcyAdvanced({
+      value: 'project-settings-community-page-item',
+      item,
+    }).findDcy('project-settings-community-page-item-state');
   }
 
   openEditor(item: CommunityPageItem) {

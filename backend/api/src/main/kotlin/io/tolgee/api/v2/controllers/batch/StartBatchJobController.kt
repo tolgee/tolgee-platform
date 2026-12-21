@@ -67,6 +67,7 @@ class StartBatchJobController(
   ): BatchJobModel {
     securityService.checkLanguageTranslatePermission(projectHolder.project.id, data.targetLanguageIds)
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -134,6 +135,7 @@ class StartBatchJobController(
     data: DeleteKeysRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -152,6 +154,7 @@ class StartBatchJobController(
     data: SetTranslationsStateStateRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     securityService.checkLanguageStateChangePermission(projectHolder.project.id, data.languageIds)
     return batchJobService
       .startJob(
@@ -174,6 +177,7 @@ class StartBatchJobController(
     data: ClearTranslationsRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     securityService.checkLanguageTranslatePermission(projectHolder.project.id, data.languageIds)
     return batchJobService
       .startJob(
@@ -196,6 +200,7 @@ class StartBatchJobController(
     data: CopyTranslationRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     securityService.checkLanguageTranslatePermission(projectHolder.project.id, data.targetLanguageIds)
     securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(data.sourceLanguageId))
     return batchJobService
@@ -217,6 +222,7 @@ class StartBatchJobController(
   ): BatchJobModel {
     data.tags.validate()
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -235,6 +241,7 @@ class StartBatchJobController(
     data: UntagKeysRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -253,6 +260,7 @@ class StartBatchJobController(
     data: SetKeysNamespaceRequest,
   ): BatchJobModel {
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -271,6 +279,7 @@ class StartBatchJobController(
     data: RestoreKeysRequest,
   ): BatchJobModel {
     securityService.checkSoftDeletedKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,
@@ -289,6 +298,7 @@ class StartBatchJobController(
     data: HardDeleteKeysRequest,
   ): BatchJobModel {
     securityService.checkSoftDeletedKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService
       .startJob(
         data,

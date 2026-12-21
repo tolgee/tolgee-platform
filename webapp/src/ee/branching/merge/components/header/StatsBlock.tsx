@@ -52,7 +52,9 @@ export const StatsBlock: FC<
           </Typography>
         </Box>
         <Typography variant="body1" fontSize={18}>
-          {t('branch_merges_additions')}
+          {t('branch_merges_additions_plural', {
+            count: merge.keyAdditionsCount,
+          })}
         </Typography>
       </StatCard>
       <StatCard data-cy="merge-stat-modifications">
@@ -67,7 +69,9 @@ export const StatsBlock: FC<
           </Typography>
         </Box>
         <Typography variant="body1" fontSize={18}>
-          {t('branch_merges_modifications')}
+          {t('branch_merges_modifications_plural', {
+            count: merge.keyModificationsCount,
+          })}
         </Typography>
       </StatCard>
       <StatCard data-cy="merge-stat-deletions">
@@ -82,7 +86,9 @@ export const StatsBlock: FC<
           </Typography>
         </Box>
         <Typography variant="body1" fontSize={18}>
-          {t('branch_merges_deletions')}
+          {t('branch_merges_deletions_plural', {
+            count: merge.keyDeletionsCount,
+          })}
         </Typography>
       </StatCard>
       <StatCard data-cy="merge-stat-conflicts">
@@ -108,7 +114,9 @@ export const StatsBlock: FC<
         </Box>
         <Typography variant="body1" fontSize={18}>
           {conflictsTotal > 0
-            ? t('branch_merges_conflicts_resolved_unresolved')
+            ? t('branch_merges_conflicts_resolved_unresolved_plural', {
+                count: conflictsTotal,
+              })
             : t('branch_merges_conflicts')}
         </Typography>
       </StatCard>

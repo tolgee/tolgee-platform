@@ -11,7 +11,9 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.MapsId
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Type
+import java.util.Date
 
 @Entity
 @Table(
@@ -30,6 +32,9 @@ class UserPreferences(
   }
 
   var language: String? = null
+
+  @Column(length = 64)
+  var timeZone: String? = null
 
   @ManyToOne(fetch = FetchType.LAZY)
   var preferredOrganization: Organization? = null
@@ -50,4 +55,18 @@ class UserPreferences(
   @Type(JsonBinaryType::class)
   @Column(columnDefinition = "jsonb", insertable = false, updatable = false)
   var projectStorageJson: Map<String, Any>? = null
+
+  @Column(name = "passkey_prompt_sign_in_skipped_at")
+  var passkeyPromptSignInSkippedAt: Date? = null
+
+  @Column(name = "passkey_prompt_step_up_skipped_at")
+  var passkeyPromptStepUpSkippedAt: Date? = null
+
+  @Column(name = "passkey_prompt_sign_in_skip_count", nullable = false)
+  @ColumnDefault("0")
+  var passkeyPromptSignInSkipCount: Int = 0
+
+  @Column(name = "passkey_prompt_step_up_skip_count", nullable = false)
+  @ColumnDefault("0")
+  var passkeyPromptStepUpSkipCount: Int = 0
 }

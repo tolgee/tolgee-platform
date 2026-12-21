@@ -233,14 +233,14 @@ export const ProjectTotals: React.FC<
     <StyledGroups data-cy="project-dashboard-project-totals">
       <StyledGroup data-cy="project-dashboard-content">
         <StyledGroupTitle>
-          {t('project_dashboard_group_content', 'Content')}
+          {t('project_dashboard_group_content')}
         </StyledGroupTitle>
         <StyledContentRow>
           <Stat
             dataCy="project-dashboard-key-count"
             onClick={canViewKeys ? redirectToTranslations : undefined}
             value={Number(stats.keyCount).toLocaleString(locale)}
-            label={t('project_dashboard_key_count_plural', 'Keys', {
+            label={t('project_dashboard_key_count_plural', {
               value: stats.keyCount,
             })}
           />
@@ -262,11 +262,9 @@ export const ProjectTotals: React.FC<
             value={Number(stats.hostedWordsCount).toLocaleString(locale)}
             label={
               <WordsHint>
-                {t(
-                  'project_dashboard_words_count_plural',
-                  '{value, plural, one {Word} other {Words}}',
-                  { value: Number(stats.hostedWordsCount) }
-                )}
+                {t('project_dashboard_words_count_plural', {
+                  value: Number(stats.hostedWordsCount),
+                })}
               </WordsHint>
             }
           />
@@ -286,7 +284,7 @@ export const ProjectTotals: React.FC<
 
       <StyledGroup data-cy="project-dashboard-progress">
         <StyledGroupTitle>
-          {t('project_dashboard_group_progress', 'Progress')}
+          {t('project_dashboard_group_progress')}
         </StyledGroupTitle>
         <StyledRow>
           <Stat
@@ -299,15 +297,13 @@ export const ProjectTotals: React.FC<
             dataCy="project-dashboard-reviewed-percentage"
             onClick={canViewKeys ? redirectToTranslations : undefined}
             value={<PercentFormat number={stats.reviewedPercentage} />}
-            label={t('project_dashboard_reviewed_percent', 'Reviewed')}
+            label={t('project_dashboard_reviewed_percent')}
           />
         </StyledRow>
       </StyledGroup>
 
       <StyledGroup data-cy="project-dashboard-team">
-        <StyledGroupTitle>
-          {t('project_dashboard_group_team', 'Team')}
-        </StyledGroupTitle>
+        <StyledGroupTitle>{t('project_dashboard_group_team')}</StyledGroupTitle>
         <StyledRow>
           <Stat
             dataCy="project-dashboard-task-count"

@@ -11,18 +11,17 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
-import tools.jackson.databind.ObjectMapper
 
 @Component
 class TagMcpTools(
   private val mcpRequestContext: McpRequestContext,
   private val tagsFacade: TagsFacade,
   private val keyFacade: KeyFacade,
-  private val objectMapper: ObjectMapper,
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   private val listTagsSpec = buildSpec(TagsController::getAll, "list_tags")
   private val tagKeysSpec = buildSpec(TagsController::tagKey, "tag_keys")
+  private val untagKeysSpec = buildSpec(TagsController::removeTag, "untag_keys")
 
   override fun register(registrar: McpToolRegistrar) {
     registrar.addTool(
@@ -44,22 +43,16 @@ class TagMcpTools(
           tagsFacade.getProjectTags(
             search = search,
             pageable = PageRequest.of(pageNum, 1000, Sort.by("name")),
+            literalSearch = true,
           )
-        val result =
-          pagedResponse(tags) { tag ->
-            mapOf(
-              "id" to tag.id,
-              "name" to tag.name,
-            )
-          }
-        textResult(objectMapper.writeValueAsString(result))
+        pagedResponse(tags) { TagResult(it.id, it.name) }
       }
     }
 
     registrar.addTool(
       "tag_keys",
       "Tag keys",
-      McpToolEffect.ADDITIVE,
+      McpToolEffect.IDEMPOTENT_WRITE,
       "Add tags to translation keys. Creates tags if they don't exist.",
       toolSchema {
         projectId()
@@ -77,22 +70,38 @@ class TagMcpTools(
         val branch = request.arguments.getString("branch")
 
         executeInNewTransaction(transactionManager) {
-          val (keys, notFound) = keyFacade.resolveKeysByName(keyNames, namespace, branch)
-          if (notFound.isNotEmpty()) {
-            errorResult("Keys not found: ${notFound.joinToString(", ")}")
-          } else {
-            val keyIdToTags = keys.associate { key -> key.id to tags }
-            tagsFacade.tagKeysById(keyIdToTags)
-            textResult(
-              objectMapper.writeValueAsString(
-                mapOf(
-                  "tagged" to true,
-                  "keyCount" to keyNames.size,
-                  "tags" to tags,
-                ),
-              ),
-            )
-          }
+          val keys = keyFacade.getByNames(keyNames, namespace, branch)
+          tagsFacade.tagKeysById(keys.associate { key -> key.id to tags })
+          TaggedKeys(tagged = true, keyCount = keys.size, tags = tags)
+        }
+      }
+    }
+
+    registrar.addTool(
+      "untag_keys",
+      "Untag keys",
+      McpToolEffect.IDEMPOTENT_WRITE,
+      "Remove tags from translation keys. Tags a key does not have are ignored. " +
+        "A tag left on no key is removed from the project.",
+      toolSchema {
+        projectId()
+        stringArray("keyNames", "Names of the keys to remove the tags from", required = true)
+        stringArray("tags", "Names of the tags to remove", required = true)
+        string("namespace", "Optional: namespace of the keys")
+        string("branch", "Optional: branch name")
+      },
+      spec = untagKeysSpec,
+    ) { request ->
+      mcpRequestContext.executeAs(untagKeysSpec, request.arguments.getProjectId()) {
+        val keyNames = request.arguments.requireStringList("keyNames")
+        val tags = request.arguments.requireStringList("tags")
+        val namespace = request.arguments.getString("namespace")
+        val branch = request.arguments.getString("branch")
+
+        executeInNewTransaction(transactionManager) {
+          val keys = keyFacade.getByNames(keyNames, namespace, branch)
+          tagsFacade.untagKeysById(keys.associate { key -> key.id to tags })
+          UntaggedKeys(untagged = true, keyCount = keys.size, tags = tags)
         }
       }
     }

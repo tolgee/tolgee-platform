@@ -135,6 +135,16 @@ dependencies {
     implementation libs.redissonSpringBootStarter
 
     /**
+     * Caching
+     */
+    implementation("com.github.ben-manes.caffeine:caffeine")
+
+    /**
+     * GeoIP (MaxMind-format .mmdb reader; the database file itself is not bundled)
+     */
+    implementation("com.maxmind.geoip2:geoip2:5.2.0")
+
+    /**
      * Liquibase
      */
     implementation libs.liquibaseCore
@@ -198,6 +208,7 @@ dependencies {
     implementation libs.hibernateTypes
     liquibaseRuntime libs.hibernateTypes
     implementation 'com.eatthepath:java-otp:0.4.0'
+    implementation libs.webauthn4jCore
     implementation libs.postHog
     implementation libs.micrometerPrometheus
     implementation 'org.dom4j:dom4j:2.1.4'

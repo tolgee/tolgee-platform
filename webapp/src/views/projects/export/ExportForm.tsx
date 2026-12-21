@@ -193,7 +193,7 @@ export const ExportForm = () => {
                 }}
                 data-cy="export-reset-to-defaults-button"
               >
-                {t('export_reset_to_defaults', 'Reset to defaults')}
+                {t('export_reset_to_defaults')}
               </Button>
               <LoadingButton
                 data-cy="export-submit-button"

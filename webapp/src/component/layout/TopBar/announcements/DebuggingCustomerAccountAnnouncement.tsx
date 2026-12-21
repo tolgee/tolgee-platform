@@ -38,8 +38,8 @@ export const DebuggingCustomerAccountAnnouncement: FC<
           data-cy="administration-debug-customer-exit-button"
           size="small"
           variant="outlined"
-          onClick={() => {
-            exitDebugCustomerAccount();
+          onClick={async () => {
+            await exitDebugCustomerAccount();
             history.push(LINKS.ADMINISTRATION_USERS.build());
           }}
         >

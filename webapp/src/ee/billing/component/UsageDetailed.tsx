@@ -16,11 +16,7 @@ export const UsageDetailed: React.FC<
     },
     {
       getLabel: (params: { limit: number; used: number }) => (
-        <T
-          keyName="dashboard_billing_used_words"
-          defaultValue="Used {used} of {limit} words"
-          params={params}
-        />
+        <T keyName="dashboard_billing_used_words_plural" params={params} />
       ),
       progress: props.wordsProgress,
     },

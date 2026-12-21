@@ -33,6 +33,8 @@ class DefaultPromptHelper {
 
         {{fragment.keyDescription}}
 
+        {{fragment.keyUsageContext}}
+
         {{fragment.charLimit}}
 
         {{fragment.translationInfo}}

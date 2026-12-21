@@ -85,8 +85,8 @@ const Section = ({
           aria-expanded={open}
           aria-label={
             open
-              ? t('community_section_collapse', 'Collapse')
-              : t('community_section_expand', 'Expand')
+              ? t('community_section_collapse')
+              : t('community_section_expand')
           }
           onClick={() => setOpen(!open)}
           data-cy="community-section-toggle"
@@ -137,15 +137,15 @@ export const CommunitySidebar = ({
   const appHref = appUrl && isValidHttpUrl(appUrl) ? appUrl : undefined;
 
   const detailRows: [ReactNode, ReactNode][] = [
-    [t('community_details_project_id', 'Project ID'), details.projectId],
+    [t('community_details_project_id'), details.projectId],
     [
-      t('community_details_last_activity', 'Last activity'),
+      t('community_details_last_activity'),
       details.lastActivity
         ? formatDate(new Date(details.lastActivity), { dateStyle: 'long' })
         : '—',
     ],
     [
-      t('community_details_created', 'Created'),
+      t('community_details_created'),
       details.createdAt
         ? formatDate(new Date(details.createdAt), {
             month: 'long',
@@ -154,21 +154,18 @@ export const CommunitySidebar = ({
         : '—',
     ],
     [
-      t('community_details_words_to_translate', 'Words to translate'),
+      t('community_details_words_to_translate'),
       details.wordsToTranslate != null
         ? formatNumber(details.wordsToTranslate)
         : '—',
     ],
-    [
-      t('community_details_contributors', 'Contributors'),
-      details.contributors ?? '—',
-    ],
+    [t('community_details_contributors'), details.contributors ?? '—'],
   ];
 
   return (
     <Box display="grid" gap={compact ? 0 : 1} alignContent="start">
       <Section
-        title={t('community_how_to_contribute_title', 'How to contribute')}
+        title={t('community_how_to_contribute_title')}
         defaultOpen={!compact}
         data-cy="community-how-to-contribute"
       >
@@ -183,10 +180,7 @@ export const CommunitySidebar = ({
             whiteSpace="pre-line"
             data-cy="community-guidelines"
           >
-            {t(
-              'community_guidelines_default',
-              'Click on a language, sign in and start translating. Suggestions are used once the project team approves them. Thanks for helping!'
-            )}
+            {t('community_guidelines_default')}
           </Box>
         )}
         {showInAppBanner && (
@@ -200,7 +194,7 @@ export const CommunitySidebar = ({
               <Box display="flex" alignItems="center" gap={1}>
                 <CursorClick02 width={20} height={20} />
                 <Typography variant="subtitle2">
-                  {t('community_in_app_title', 'Translate right in the app')}
+                  {t('community_in_app_title')}
                 </Typography>
               </Box>
               {appHref && (
@@ -212,15 +206,12 @@ export const CommunitySidebar = ({
                   variant="body2"
                   data-cy="community-in-app-open"
                 >
-                  {t('community_in_app_open', 'Open app')}
+                  {t('community_in_app_open')}
                 </MuiLink>
               )}
             </Box>
             <Typography variant="body2">
-              {t(
-                'community_in_app_text',
-                'Click any text in the app and translate it on the spot.'
-              )}
+              {t('community_in_app_text')}
             </Typography>
             <MuiLink
               href={IN_APP_DOCS_URL}
@@ -231,7 +222,7 @@ export const CommunitySidebar = ({
               sx={{ justifySelf: 'start' }}
               data-cy="community-in-app-guide"
             >
-              {t('community_in_app_link', 'How it works')}
+              {t('community_in_app_link')}
             </MuiLink>
           </StyledBanner>
         )}
@@ -239,13 +230,8 @@ export const CommunitySidebar = ({
 
       <Section
         title={
-          <LabelHint
-            title={t(
-              'community_top_contributors_info',
-              'Contributions are translations, suggestions, reviews and comments in this project.'
-            )}
-          >
-            {t('community_top_contributors_title', 'Top contributors')}
+          <LabelHint title={t('community_top_contributors_info')}>
+            {t('community_top_contributors_title')}
           </LabelHint>
         }
         aside={
@@ -257,8 +243,8 @@ export const CommunitySidebar = ({
               data-cy-period={top.period}
             >
               {top.period === 'month'
-                ? t('community_period_month', 'Last 30 days')
-                : t('community_period_year', 'Last 12 months')}
+                ? t('community_period_month')
+                : t('community_period_year')}
             </Typography>
           )
         }
@@ -282,7 +268,7 @@ export const CommunitySidebar = ({
               sx={{ justifySelf: 'start' }}
               data-cy="community-all-contributors"
             >
-              {t('community_all_contributors', 'All contributors')}
+              {t('community_all_contributors')}
               <ArrowUpRight
                 style={{
                   display: 'inline-flex',
@@ -300,14 +286,14 @@ export const CommunitySidebar = ({
               color="text.secondary"
               fontStyle="italic"
             >
-              {t('community_top_contributors_empty', 'No contributions yet.')}
+              {t('community_top_contributors_empty')}
             </Typography>
           )
         )}
       </Section>
 
       <Section
-        title={t('community_details_title', 'Project details')}
+        title={t('community_details_title')}
         defaultOpen={false}
         data-cy="community-details"
       >

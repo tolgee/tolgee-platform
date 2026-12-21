@@ -23,10 +23,7 @@ export const SelfHostedPlansPlaceholder = () => {
   return (
     <StyledContainer data-cy="self-hosted-plans-placeholder">
       <Typography variant="h5" mb={1}>
-        <T
-          keyName="self_hosted_plans_placeholder_title"
-          defaultValue="Self-hosted plan"
-        />
+        <T keyName="self_hosted_plans_placeholder_title" />
       </Typography>
       <Typography
         variant="body1"
@@ -34,10 +31,7 @@ export const SelfHostedPlansPlaceholder = () => {
         mb={3}
         textAlign="center"
       >
-        <T
-          keyName="self_hosted_plans_placeholder_description"
-          defaultValue="Self-hosted plans are available on request. Contact us for a custom offer."
-        />
+        <T keyName="self_hosted_plans_placeholder_description" />
       </Typography>
       <Button
         variant="contained"
@@ -45,10 +39,7 @@ export const SelfHostedPlansPlaceholder = () => {
         href="mailto:info@tolgee.io"
         data-cy="self-hosted-plans-placeholder-contact-us"
       >
-        <T
-          keyName="self_hosted_plans_placeholder_contact_us"
-          defaultValue="Contact us"
-        />
+        <T keyName="self_hosted_plans_placeholder_contact_us" />
       </Button>
       <StyledIcon />
     </StyledContainer>

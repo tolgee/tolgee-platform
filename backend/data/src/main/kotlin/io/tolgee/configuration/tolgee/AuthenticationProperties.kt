@@ -7,9 +7,8 @@ package io.tolgee.configuration.tolgee
 import io.tolgee.configuration.annotations.AdditionalDocsProperties
 import io.tolgee.configuration.annotations.DocProperty
 import jakarta.validation.constraints.Size
-import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.NestedConfigurationProperty
 
-@ConfigurationProperties(prefix = "tolgee.authentication")
 @AdditionalDocsProperties(
   properties = [
     DocProperty(
@@ -37,7 +36,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties
     ),
   ],
 )
-@DocProperty(description = "Configuration of Tolgee's authentication.", displayName = "Authentication")
+@DocProperty(
+  prefix = "tolgee.authentication",
+  description = "Configuration of Tolgee's authentication.",
+  displayName = "Authentication",
+)
 class AuthenticationProperties(
   @E2eRuntimeMutable
   @DocProperty(
@@ -166,6 +169,12 @@ class AuthenticationProperties(
   var blockEmailAliases: Boolean = true,
   @DocProperty(
     description =
+      "Email domains for which `blockEmailAliases` does not apply, so e.g. `foo+test@example.com` can register " +
+        "even when `foo@example.com` already exists. Matched case-insensitively against the domain part of the email.",
+  )
+  var emailAliasesAllowedDomains: MutableList<String> = mutableListOf(),
+  @DocProperty(
+    description =
       "Additional email domains to block from registration, on top of the bundled disposable-domain list. " +
         "Matched case-insensitively against the domain part of the email.",
   )
@@ -177,9 +186,18 @@ class AuthenticationProperties(
         "bundled list flags by mistake.",
   )
   var allowedEmailDomains: MutableList<String> = mutableListOf(),
+  @NestedConfigurationProperty
+  var sessionAudit: SessionAuditProperties = SessionAuditProperties(),
+  @NestedConfigurationProperty
   var github: GithubAuthenticationProperties = GithubAuthenticationProperties(),
+  @NestedConfigurationProperty
   var google: GoogleAuthenticationProperties = GoogleAuthenticationProperties(),
+  @NestedConfigurationProperty
   var oauth2: OAuth2AuthenticationProperties = OAuth2AuthenticationProperties(),
+  @NestedConfigurationProperty
   var ssoGlobal: SsoGlobalProperties = SsoGlobalProperties(),
+  @NestedConfigurationProperty
   var ssoOrganizations: SsoOrganizationsProperties = SsoOrganizationsProperties(),
+  @NestedConfigurationProperty
+  var adminAccess: AdminAccessProperties = AdminAccessProperties(),
 )

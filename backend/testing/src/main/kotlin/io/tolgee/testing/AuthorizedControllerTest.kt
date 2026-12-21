@@ -1,10 +1,12 @@
 package io.tolgee.testing
 
 import io.tolgee.development.testDataBuilder.ContributorActivityRecorder
+import io.tolgee.exceptions.AuthExpiredException
 import io.tolgee.fixtures.AuthRequestPerformer
 import io.tolgee.fixtures.AuthorizedRequestFactory.init
 import io.tolgee.fixtures.AuthorizedRequestPerformer
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.security.authentication.JwtService
 import org.junit.jupiter.api.AfterEach
 import org.springframework.beans.factory.annotation.Autowired
@@ -20,6 +22,8 @@ abstract class AuthorizedControllerTest :
   AbstractControllerTest(),
   AuthRequestPerformer {
   private var _userAccount: UserAccount? = null
+
+  private var loginDeviceId: String? = null
 
   var userAccount: UserAccount?
     get() {
@@ -67,13 +71,30 @@ abstract class AuthorizedControllerTest :
 
   fun loginAsUser(userAccount: UserAccount) {
     _userAccount = userAccount
+    loginDeviceId = null
     init(generateJwtToken(_userAccount!!.id))
   }
 
-  protected fun generateJwtToken(userAccountId: Long) = jwtService.emitToken(userAccountId, isSuper = true)
+  /**
+   * Reuses the device of the current login so that moving the clock refreshes that session instead
+   * of piling up a new one on every move.
+   */
+  protected fun generateJwtToken(userAccountId: Long): String {
+    val deviceId = loginDeviceId
+    if (deviceId != null) {
+      try {
+        return jwtService.emitRefreshToken(userAccountId, deviceId, isSuper = true)
+      } catch (_: AuthExpiredException) {
+        // the test revoked this login's session, so sign in again
+      }
+    }
+    val token = jwtService.emitToken(userAccountId, type = UserSessionType.TEST, isSuper = true)
+    loginDeviceId = jwtService.validateToken(token).deviceId
+    return token
+  }
 
   protected fun setSecurityContext(userAccount: UserAccount) {
-    val token = jwtService.emitToken(userAccount.id, isSuper = true)
+    val token = jwtService.emitToken(userAccount.id, type = UserSessionType.TEST, isSuper = true)
     val auth = jwtService.validateToken(token)
     val context = SecurityContextHolder.createEmptyContext()
     context.authentication = auth
@@ -86,6 +107,7 @@ abstract class AuthorizedControllerTest :
 
   fun logout() {
     _userAccount = null
+    loginDeviceId = null
     SecurityContextHolder.clearContext()
   }
 
@@ -98,7 +120,7 @@ abstract class AuthorizedControllerTest :
     content: Any?,
     httpHeaders: HttpHeaders,
   ): ResultActions {
-    return requestPerformer.performDelete(url, content)
+    return requestPerformer.performDelete(url, content, httpHeaders)
   }
 
   override fun performGet(
@@ -171,9 +193,9 @@ abstract class AuthorizedControllerTest :
   }
 
   fun refreshJwtToken() {
-    if (_userAccount != null) {
-      init(generateJwtToken(_userAccount!!.id))
-    }
+    val account = _userAccount ?: return
+    if (userAccountService.findActive(account.username) == null) return
+    init(generateJwtToken(account.id))
   }
 
   override fun setForcedDate(date: Date) {

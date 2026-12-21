@@ -17,7 +17,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import { useCurrentLanguage } from '@tginternal/library/hooks/useCurrentLanguage';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 
 // seconds * minutes * hours * milliseconds = 1 day
 const DAY = 60 * 60 * 24 * 1000;
@@ -53,7 +53,7 @@ type Props = {
 export const DailyActivityChart: React.FC<React.PropsWithChildren<Props>> = ({
   dailyActivity,
 }) => {
-  const language = useCurrentLanguage();
+  const formatDate = useDateFormatter();
 
   const [period, setPeriod] = useState<'week' | 'month' | 'year' | 'all'>(
     'month'
@@ -63,9 +63,7 @@ export const DailyActivityChart: React.FC<React.PropsWithChildren<Props>> = ({
 
   const { t } = useTranslate();
 
-  const dateFormatter = (timestamp) => {
-    return new Date(timestamp).toLocaleDateString(language);
-  };
+  const dateFormatter = (timestamp: number) => formatDate(timestamp);
 
   const dailyActivityData = useMemo(() => {
     if (dailyActivity) {
@@ -149,10 +147,7 @@ export const DailyActivityChart: React.FC<React.PropsWithChildren<Props>> = ({
             strokeWidth={2}
             type="monotone"
             dataKey="activityCount"
-            name={t(
-              'project_dashboard_chart_daily_activity_count_tooltip',
-              'Daily Activity'
-            )}
+            name={t('project_dashboard_chart_daily_activity_count_tooltip')}
           />
         </LineChart>
       </ResponsiveContainer>

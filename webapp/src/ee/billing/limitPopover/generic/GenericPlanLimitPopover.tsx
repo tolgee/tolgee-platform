@@ -56,10 +56,7 @@ export const GenericPlanLimitPopover: FC<
         <DialogContentText id="alert-dialog-description">
           {usageUnavailable ? (
             <span data-cy="plan-limit-dialog-organization-limit-message">
-              <T
-                keyName="plan_limit_dialog_organization_limit_description"
-                defaultValue="The organization's plan limit has been reached. Contact the organization owner to upgrade the plan."
-              />
+              <T keyName="plan_limit_dialog_organization_limit_description" />
             </span>
           ) : (
             <T keyName="plan_limit_dialog_description" />

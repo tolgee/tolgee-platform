@@ -6,6 +6,7 @@ import { getGeneralChange } from './types/getGeneralChange';
 import { getCommentStateChange } from './types/getCommentStateChange';
 import { getQaIssueStateChange } from './types/getQaIssueStateChange';
 import { getKeyTagsChange } from './types/getKeyTagsChange';
+import { getKeyUsageContextChange } from 'tg.component/activity/types/getKeyUsageContextChange';
 import { getLanguageFlagChange } from './types/getLanguageFlagChange';
 import { getProjectLanguageChange } from './types/getProjectLanguageChange';
 import { getNoDiffChange } from './types/getNoDiffChange';
@@ -48,6 +49,8 @@ export const formatDiff = ({
       return getQaIssueStateChange(value);
     case 'key_tags':
       return getKeyTagsChange(value);
+    case 'key_usage_context':
+      return getKeyUsageContextChange(value);
     case 'text':
       return diffEnabled
         ? getTextDiff(value, languageTag)

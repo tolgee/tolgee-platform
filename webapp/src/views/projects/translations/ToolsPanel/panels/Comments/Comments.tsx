@@ -1,14 +1,15 @@
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { T } from '@tolgee/react';
-import { Box, IconButton, styled, TextField } from '@mui/material';
-import { Send03 } from '@untitled-ui/icons-react';
+import { Box, styled } from '@mui/material';
 import { LoadingSkeletonFadingIn } from 'tg.component/LoadingSkeleton';
 import { StickyDateSeparator } from 'tg.views/projects/translations/ToolsPanel/common/StickyDateSeparator';
 import { useUser } from 'tg.globalContext/helpers';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
 
 import { Comment } from './Comment';
+import { CommentInput } from 'tg.views/projects/translations/ToolsPanel/panels/Comments/CommentInput';
 import { useComments } from './useComments';
 import {
   PanelContentData,
@@ -27,18 +28,6 @@ const StyledContainer = styled('div')`
   flex-direction: column;
   align-items: stretch;
   margin-top: 4px;
-`;
-
-const StyledTextField = styled(TextField)`
-  flex-grow: 1;
-  margin: 8px;
-  opacity: 0.5;
-  &:focus-within {
-    opacity: 1;
-  }
-  &:focus-within .icon-button {
-    color: ${({ theme }) => theme.palette.primary.main};
-  }
 `;
 
 export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
@@ -65,13 +54,18 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
     satisfiesPermission('translation-comments.set-state') || isAssignedToTask;
 
   const keyId = keyData.keyId;
+  const openedForComments = useTranslationsSelector(
+    (c) =>
+      c.cursor?.mode === 'comments' &&
+      c.cursor.keyId === keyId &&
+      c.cursor.language === language.tag
+  );
 
   const {
     commentsList,
     comments,
     handleAddComment,
     handleDelete,
-    handleKeyDown,
     changeState,
     isAddingComment,
     inputValue,
@@ -150,31 +144,12 @@ export const Comments: React.FC<React.PropsWithChildren<PanelContentProps>> = ({
       )}
 
       {canAddComment && (
-        <StyledTextField
-          multiline
-          variant="outlined"
-          size="small"
+        <CommentInput
           value={inputValue}
-          onChange={(e) => setInputValue(e.currentTarget.value)}
-          onKeyDown={handleKeyDown}
-          data-cy="translations-comments-input"
-          InputProps={{
-            sx: {
-              padding: '8px 4px 8px 12px',
-              borderRadius: '8px',
-            },
-            endAdornment: (
-              <IconButton
-                className="icon-button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={handleAddComment}
-                disabled={isAddingComment}
-                sx={{ my: '-6px', alignSelf: 'end' }}
-              >
-                <Send03 width={20} height={20} color="inherit" />
-              </IconButton>
-            ),
-          }}
+          onChange={setInputValue}
+          onSubmit={handleAddComment}
+          submitDisabled={isAddingComment}
+          autoFocus={openedForComments}
         />
       )}
     </StyledContainer>

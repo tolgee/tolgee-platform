@@ -7,6 +7,8 @@ import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import { RootRouter } from './RootRouter';
 import { MandatoryDataProvider } from './MandatoryDataProvider';
 import { SensitiveOperationAuthDialog } from './SensitiveOperationAuthDialog';
+import { PasskeysReviewDialog } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysReviewDialog';
+import { PasskeyPrompt } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeyPrompt';
 import { Ga4Tag } from './Ga4Tag';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { globalContext } from 'tg.globalContext/globalActions';
@@ -66,6 +68,8 @@ export class App extends React.Component {
         <Head />
         <MandatoryDataProvider>
           <SensitiveOperationAuthDialog />
+          <PasskeysReviewDialog />
+          <PasskeyPrompt />
           <Ga4Tag />
           {/* Must stay below BrowserRouter: when a boundary above it suspends,
               react-router 5 loses its popstate listener and Back/Forward stop rendering. */}

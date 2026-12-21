@@ -58,7 +58,7 @@ class McpTokenTypeEnforcementTest : AbstractMcpTest() {
     base.projectBuilder.build {
       addApiKey {
         key = "cross_project_pak"
-        scopesEnum = Scope.entries.toMutableSet()
+        scopesEnum = Scope.projectAssignable.toMutableSet()
         userAccount = base.userAccountBuilder.self
         apiKey = this
       }

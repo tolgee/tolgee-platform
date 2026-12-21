@@ -1,41 +1,39 @@
 package io.tolgee.mcp.tools
 
+import io.modelcontextprotocol.json.McpJsonDefaults
 import io.modelcontextprotocol.server.McpStatelessServerFeatures
 import io.modelcontextprotocol.server.McpStatelessSyncServer
-import io.modelcontextprotocol.spec.McpError
 import io.modelcontextprotocol.spec.McpSchema
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import io.modelcontextprotocol.spec.McpSchema.JsonSchema
 import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.tolgee.constants.Message
+import io.tolgee.dtos.request.validators.exceptions.ValidationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.ExceptionWithCode
+import io.tolgee.exceptions.ExceptionWithMessage
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.exceptions.OutOfCreditsException
+import io.tolgee.mcp.McpEndpoint
 import io.tolgee.mcp.ToolEndpointSpec
-import org.springframework.data.domain.Page
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
+import jakarta.validation.ConstraintViolationException
+import tools.jackson.databind.ObjectMapper
+import kotlin.reflect.typeOf
 
-fun textResult(text: String): CallToolResult {
-  return CallToolResult
-    .builder()
-    .content(listOf(TextContent(text)))
-    .isError(false)
-    .build()
-}
-
-fun errorResult(message: String): CallToolResult {
-  return CallToolResult
-    .builder()
-    .content(listOf(TextContent(message)))
-    .isError(true)
-    .build()
-}
-
+/**
+ * Only [DESTRUCTIVE] removes data for good; a change that history, the trash or the opposite call can undo is a write.
+ */
 enum class McpToolEffect(
   val readOnly: Boolean,
   val destructive: Boolean,
+  val idempotent: Boolean,
 ) {
-  READ_ONLY(readOnly = true, destructive = false),
-  ADDITIVE(readOnly = false, destructive = false),
-  DESTRUCTIVE(readOnly = false, destructive = true),
+  READ_ONLY(readOnly = true, destructive = false, idempotent = true),
+  WRITE(readOnly = false, destructive = false, idempotent = false),
+  IDEMPOTENT_WRITE(readOnly = false, destructive = false, idempotent = true),
+  DESTRUCTIVE(readOnly = false, destructive = true, idempotent = false),
 }
 
 /**
@@ -45,8 +43,10 @@ enum class McpToolEffect(
 class McpToolRegistrar(
   private val server: McpStatelessSyncServer,
   private val oauthOnly: Boolean,
-) {
-  fun addTool(
+  private val endpoint: McpEndpoint,
+  private val objectMapper: ObjectMapper,
+) : Logging {
+  inline fun <reified T : Any> addTool(
     name: String,
     title: String,
     effect: McpToolEffect,
@@ -54,8 +54,35 @@ class McpToolRegistrar(
     schema: JsonSchema,
     spec: ToolEndpointSpec,
     openWorld: Boolean = false,
-    handler: (McpSchema.CallToolRequest) -> CallToolResult,
+    noinline legacyArguments: (Map<String, Any?>) -> Map<String, Any?> = { it },
+    noinline handler: (McpSchema.CallToolRequest) -> T,
+  ) = addTool(
+    name,
+    title,
+    effect,
+    description,
+    schema,
+    spec,
+    outputSchema(typeOf<T>()),
+    openWorld,
+    legacyArguments,
+    handler,
+  )
+
+  @PublishedApi
+  internal fun addTool(
+    name: String,
+    title: String,
+    effect: McpToolEffect,
+    description: String,
+    schema: JsonSchema,
+    spec: ToolEndpointSpec,
+    output: Map<String, Any?>,
+    openWorld: Boolean,
+    legacyArguments: (Map<String, Any?>) -> Map<String, Any?>,
+    handler: (McpSchema.CallToolRequest) -> Any,
   ) {
+    if (!endpoint.offers(name)) return
     if (oauthOnly && !spec.isAvailableToOAuth) return
 
     val tool =
@@ -65,52 +92,97 @@ class McpToolRegistrar(
         .title(title)
         .description(description)
         .inputSchema(schema)
+        .outputSchema(output)
         .annotations(
           McpSchema.ToolAnnotations
             .builder()
             .title(title)
             .readOnlyHint(effect.readOnly)
             .destructiveHint(effect.destructive)
+            .idempotentHint(effect.idempotent)
             .openWorldHint(openWorld)
             .build(),
         ).build()
 
     server.addTool(
       McpStatelessServerFeatures.SyncToolSpecification(tool) { _, request ->
-        withNonNullErrorMessage { handler(request) }
+        try {
+          val arguments = legacyArguments(request.arguments.orEmpty())
+          validateArguments(tool, arguments)
+          toResult(handler(McpSchema.CallToolRequest(request.name, arguments, request.meta)))
+        } catch (e: Exception) {
+          toErrorResult(e)
+        }
       },
     )
   }
-}
 
-private fun <T> withNonNullErrorMessage(block: () -> T): T {
-  try {
-    return block()
-  } catch (e: Exception) {
-    if (e.message != null) throw e
-    throw McpError
-      .builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
-      .message((e as? ExceptionWithCode)?.code ?: e.javaClass.name)
-      .data(McpError.aggregateExceptionMessages(e))
+  private fun toResult(result: Any): CallToolResult {
+    val text = objectMapper.writeValueAsString(result)
+    return CallToolResult
+      .builder()
+      .content(listOf(TextContent(text)))
+      .isError(false)
+      .structuredContent(objectMapper.readValue(text, Map::class.java))
+      .build()
+  }
+
+  internal fun toErrorResult(e: Exception): CallToolResult {
+    if (e is ValidationException) {
+      val error = e.validationErrors.first()
+      return errorResult(error.message.code, error.parameters.toList())
+    }
+    if (e is ConstraintViolationException) {
+      return errorResult(
+        Message.REQUEST_VALIDATION_ERROR.code,
+        e.constraintViolations.map { "${it.propertyPath}: ${it.message}" },
+      )
+    }
+    if (e is NotFoundException) {
+      return errorResult(e.code, (e.resourceId as? Collection<*>)?.toList() ?: listOfNotNull(e.resourceId))
+    }
+    if (e is ExceptionWithMessage) return errorResult(e.code, e.params)
+    if (e is OutOfCreditsException) return errorResult(e.reason.tolgeeMessage.code)
+    if (e is ExceptionWithCode) return errorResult(e.code)
+    logger.error("MCP tool failed unexpectedly", e)
+    return errorResult("unexpected_error_occurred")
+  }
+
+  private fun errorResult(
+    code: String,
+    params: List<Any?>? = null,
+  ): CallToolResult {
+    val body = mapOf("code" to code, "params" to params).filterValues { it != null && it != emptyList<Any?>() }
+    return CallToolResult
+      .builder()
+      .content(listOf(TextContent(objectMapper.writeValueAsString(body))))
+      .isError(true)
       .build()
   }
 }
 
-fun <T : Any> pagedResponse(
-  page: Page<T>,
-  mapper: (T) -> Any?,
-): Map<String, Any?> =
-  mapOf(
-    "items" to page.content.map(mapper),
-    "page" to page.number,
-    "totalPages" to page.totalPages,
-    "totalItems" to page.totalElements,
-  )
+private fun validateArguments(
+  tool: McpSchema.Tool,
+  arguments: Map<String, Any?>,
+) {
+  val response = McpJsonDefaults.getSchemaValidator().validate(tool.inputSchema(), arguments)
+  if (!response.valid()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(response.errorMessage()))
+}
 
 fun Map<String, Any?>.getProjectId(): Long? = getLong("projectId")
 
-private fun missingParam(key: String): Nothing =
-  throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(key))
+fun invalidArgument(
+  name: String,
+  problem: String,
+): Nothing = throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf(name, problem))
+
+private fun missingParam(key: String): Nothing = invalidArgument(key, "required")
+
+fun Map<String, Any?>.renamed(vararg names: Pair<String, String>): Map<String, Any?> =
+  names.fold(this) { arguments, (old, new) ->
+    if (old !in arguments) return@fold arguments
+    arguments - old + (new to (arguments[new] ?: arguments[old]))
+  }
 
 fun Map<String, Any?>.getLong(key: String): Long? = (this[key] as? Number)?.toLong()
 
@@ -124,6 +196,10 @@ fun Map<String, Any?>.getInt(key: String): Int? = (this[key] as? Number)?.toInt(
 
 fun Map<String, Any?>.getBoolean(key: String): Boolean? = this[key] as? Boolean
 
+fun Map<String, Any?>.requireBoolean(key: String): Boolean = getBoolean(key) ?: missingParam(key)
+
+fun Map<String, Any?>.requireInt(key: String): Int = getInt(key) ?: missingParam(key)
+
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getStringList(key: String): List<String>? = this[key] as? List<String>
 
@@ -132,12 +208,19 @@ fun Map<String, Any?>.requireStringList(key: String): List<String> = getStringLi
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getStringMap(key: String): Map<String, String?>? = this[key] as? Map<String, String?>
 
+@Suppress("UNCHECKED_CAST")
+fun Map<String, Any?>.getObjectMap(key: String): Map<String, Any?>? = this[key] as? Map<String, Any?>
+
 fun Map<String, Any?>.requireStringMap(key: String): Map<String, String?> = getStringMap(key) ?: missingParam(key)
 
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getList(key: String): List<Map<String, Any?>>? = this[key] as? List<Map<String, Any?>>
 
 fun Map<String, Any?>.requireList(key: String): List<Map<String, Any?>> = getList(key) ?: missingParam(key)
+
+@Suppress("UNCHECKED_CAST")
+fun Map<String, Any?>.getListOfLists(key: String): List<List<Map<String, Any?>>>? =
+  this[key] as? List<List<Map<String, Any?>>>
 
 @Suppress("UNCHECKED_CAST")
 fun Map<String, Any?>.getLongList(key: String): List<Long>? =

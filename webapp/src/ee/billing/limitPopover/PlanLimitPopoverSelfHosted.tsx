@@ -38,16 +38,10 @@ export const PlanLimitPopoverSelfHosted: FC<
         progressData?.wordsProgress?.isInUse && (
           <>
             <DialogContentText data-cy="plan-limit-dialog-self-hosted-words">
-              <T
-                keyName="plan_limit_dialog_self_hosted_words"
-                defaultValue="Your licence's word limit is reached. Enable auto-upgrade or move to a bigger plan in Tolgee Cloud, or contact us."
-              />
+              <T keyName="plan_limit_dialog_self_hosted_words" />
             </DialogContentText>
             <Typography variant="caption" color="text.secondary">
-              <T
-                keyName="self_hosted_words_usage_reported_periodically"
-                defaultValue="The word count is reported periodically, so this figure can be a few minutes behind. Limits are checked against the live count when you write, not against this figure."
-              />
+              <T keyName="self_hosted_words_usage_reported_periodically" />
             </Typography>
           </>
         )
@@ -59,10 +53,7 @@ export const PlanLimitPopoverSelfHosted: FC<
             color="primary"
             href="mailto:info@tolgee.io"
           >
-            <T
-              keyName="plan_limit_dialog_contact_us"
-              defaultValue="Contact us"
-            />
+            <T keyName="plan_limit_dialog_contact_us" />
           </Button>
         )
       }

@@ -31,6 +31,7 @@ class WebsocketTestHelper(
   val userId: Long,
   val handshakeAuthorization: String? = null,
   val useHttpTransport: Boolean = false,
+  val handshakeForwardedFor: String? = null,
 ) : Logging {
   private var sessionHandler: MySessionHandler? = null
   lateinit var receivedMessages: LinkedBlockingDeque<String>
@@ -114,6 +115,7 @@ class WebsocketTestHelper(
         "http://localhost:$port/websocket",
         WebSocketHttpHeaders().apply {
           handshakeAuthorization?.let { add("Authorization", it) }
+          handshakeForwardedFor?.let { add("X-Forwarded-For", it) }
         },
         getAuthHeaders(),
         handler,

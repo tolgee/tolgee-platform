@@ -61,6 +61,7 @@ class ScreenshotImporter(
         createdScreenshots[screenshot.uploadedImageId]
           ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
       val info = ScreenshotInfoDto(screenshot.text, screenshot.positions)
+      screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
 
       screenshotService.addReference(
         key = key,

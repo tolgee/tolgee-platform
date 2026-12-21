@@ -91,10 +91,7 @@ export const BaseOrganizationSettingsView: React.FC<
       link: LINKS.ORGANIZATION_TRANSLATION_MEMORIES.build({
         [PARAMS.ORGANIZATION_SLUG]: organizationSlug,
       }),
-      label: t(
-        'organization_menu_translation_memories',
-        'Translation memories'
-      ),
+      label: t('organization_menu_translation_memories'),
       'data-cy': 'translation-memories',
     });
   }
@@ -125,7 +122,7 @@ export const BaseOrganizationSettingsView: React.FC<
         link: LINKS.ORGANIZATION_BILLING.build({
           [PARAMS.ORGANIZATION_SLUG]: organizationSlug,
         }),
-        label: t('organization_menu_billing', 'Billing'),
+        label: t('organization_menu_billing'),
       });
       if (config.testClockEnabled && isAdminOrSupporter) {
         menuItems.push({

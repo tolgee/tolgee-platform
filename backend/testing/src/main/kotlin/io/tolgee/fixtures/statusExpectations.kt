@@ -1,5 +1,6 @@
 package io.tolgee.fixtures
 
+import io.tolgee.constants.Message
 import io.tolgee.constants.MessageInterface
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
@@ -55,6 +56,11 @@ fun ResultActions.andHasErrorMessage(message: MessageInterface): ResultActions {
 
 val ResultActions.andIsForbidden: ResultActions
   get() = this.tryPrettyPrinting { this.andExpect(status().isForbidden) }
+
+fun ResultActions.andIsForbiddenFor(scope: Scope): ResultActions =
+  andIsForbidden.andHasErrorMessage(Message.OPERATION_NOT_PERMITTED).andAssertThatJson {
+    node("params").isArray.containsExactly(scope.value)
+  }
 
 val ResultActions.andAssertResponse: MvcResultAssert
   get() = assertThat(this.andReturn())

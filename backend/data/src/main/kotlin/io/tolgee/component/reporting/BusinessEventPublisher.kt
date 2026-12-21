@@ -29,13 +29,16 @@ class BusinessEventPublisher(
   private val resilientCacheAccessor: ResilientCacheAccessor,
 ) : Logging {
   fun publish(request: BusinessEventReportRequest) {
+    if (request.eventName.startsWith(RESERVED_PREFIX)) {
+      logger.debug("Not reporting business event with reserved name: {}", request.eventName)
+      return
+    }
     publish(
       OnBusinessEventToCaptureEvent(
         eventName = request.eventName,
         projectId = request.projectId,
         organizationId = request.organizationId,
-        utmData = getUtmData(),
-        data = request.data,
+        data = withoutReservedKeys(request.data),
         anonymousUserId = request.anonymousUserId,
       ),
     )
@@ -129,5 +132,14 @@ class BusinessEventPublisher(
     }
 
     return data?.plus(sdkInfoMap) ?: sdkInfoMap
+  }
+
+  companion object {
+    private const val RESERVED_PREFIX = '$'
+
+    private val POSTHOG_INGESTION_KEYS = setOf("distinct_id", "token")
+
+    private fun withoutReservedKeys(data: Map<String, Any?>?) =
+      data?.filterKeys { !it.startsWith(RESERVED_PREFIX) && it !in POSTHOG_INGESTION_KEYS }
   }
 }

@@ -7,6 +7,7 @@ import { GlobalError } from 'tg.error/GlobalError';
 import { ApiError } from 'tg.service/http/ApiError';
 import { tokenService } from 'tg.service/TokenService';
 import { useErrorTranslation } from 'tg.translationTools/useErrorTranslation';
+import { brokenMouseUrl } from '@tginternal/library/illustrations';
 
 const StyledImage = styled('img')`
   filter: grayscale(50%);
@@ -40,7 +41,7 @@ export default function GlobalErrorPage({ error }: Props) {
           flexDirection="column"
           alignItems="center"
         >
-          <StyledImage src="/images/brokenMouse.svg" draggable="false" />
+          <StyledImage src={brokenMouseUrl} draggable="false" />
         </Box>
       )}
 

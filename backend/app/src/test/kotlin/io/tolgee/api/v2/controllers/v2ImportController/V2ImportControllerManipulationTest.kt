@@ -1,16 +1,21 @@
 package io.tolgee.api.v2.controllers.v2ImportController
 
 import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.dataImport.ImportNamespaceSelectionTestData
 import io.tolgee.development.testDataBuilder.data.dataImport.ImportNamespacesTestData
 import io.tolgee.development.testDataBuilder.data.dataImport.ImportTestData
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
+import io.tolgee.util.performImport
 import org.junit.jupiter.api.Test
+import org.springframework.core.io.ClassPathResource
 
 class V2ImportControllerManipulationTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
@@ -254,6 +259,51 @@ class V2ImportControllerManipulationTest : ProjectAuthControllerTest("/v2/projec
     performAuthPut(path, null).andIsOk
     assertThat(importService.findLanguage(testData.importFrench.id)?.existingLanguage)
       .isEqualTo(testData.french)
+  }
+
+  @Test
+  fun `it does not select language the user cannot view`() {
+    val testData = ImportTestData()
+    val user = testData.useViewEnOnlyUser()
+    testDataService.saveTestData(testData.root)
+    loginAsUser(user.username)
+    val path =
+      "/v2/projects/${testData.project.id}/import/result/languages/${testData.importEnglish.id}/" +
+        "select-existing/${testData.french.id}"
+    performAuthPut(path, null).andIsForbidden.andHasErrorMessage(Message.LANGUAGE_NOT_PERMITTED)
+    assertThat(importService.findLanguage(testData.importEnglish.id)?.existingLanguage)
+      .isEqualTo(testData.english)
+  }
+
+  @Test
+  fun `it does not return translations paired with language the user cannot view`() {
+    val testData = ImportTestData()
+    val user = testData.useViewEnOnlyUser()
+    testData.importFrench.existingLanguage = testData.french
+    testDataService.saveTestData(testData.root)
+    loginAsUser(user.username)
+    val languagesUrl = "/v2/projects/${testData.project.id}/import/result/languages"
+    performAuthGet("$languagesUrl/${testData.importEnglish.id}/translations").andIsOk
+    performAuthGet("$languagesUrl/${testData.importFrench.id}/translations")
+      .andIsForbidden
+      .andHasErrorMessage(Message.LANGUAGE_NOT_PERMITTED)
+  }
+
+  @Test
+  fun `uploaded file is paired only with language the user can view`() {
+    val testData = ImportTestData()
+    val user = testData.useViewEnOnlyUser()
+    testDataService.saveTestData(testData.root)
+    loginAsUser(user.username)
+    val file = ClassPathResource("import/simple.json")
+    performImport(mvc, testData.project.id, listOf("uploaded/en.json" to file, "uploaded/fr.json" to file)).andIsOk
+
+    executeInNewTransaction {
+      val uploaded =
+        importService.findLanguages(testData.import).filter { it.file.name!!.startsWith("uploaded/") }
+      assertThat(uploaded.associate { it.name to it.existingLanguage?.tag })
+        .isEqualTo(mapOf("en" to "en", "fr" to null))
+    }
   }
 
   @Test

@@ -50,7 +50,7 @@ class UserPreferencesProjectStorageTestData : BaseTestData("project_storage_user
         projectBuilder
           .addApiKey {
             key = "project_storage_first_project_key"
-            scopesEnum = Scope.entries.toMutableSet()
+            scopesEnum = Scope.projectAssignable.toMutableSet()
             userAccount = user
           }.self
 
@@ -58,7 +58,7 @@ class UserPreferencesProjectStorageTestData : BaseTestData("project_storage_user
         secondProjectBuilder
           .addApiKey {
             key = "project_storage_second_project_key"
-            scopesEnum = Scope.entries.toMutableSet()
+            scopesEnum = Scope.projectAssignable.toMutableSet()
             userAccount = user
           }.self
     }

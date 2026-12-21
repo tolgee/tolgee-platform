@@ -8,14 +8,14 @@ import { RequestOptions } from './ApiHttpService';
 import { globalContext } from 'tg.globalContext/globalActions';
 import { LINKS } from 'tg.constants/links';
 import { matchPath } from 'react-router-dom';
+import { tokenService } from 'tg.service/TokenService';
+import { errorAction } from 'tg.service/http/errorAction';
 
 // Paths which user must be able to access during SSO migration
 const SSO_MIGRATION_PATHS = [
   LINKS.SSO_MIGRATION,
   LINKS.ACCEPT_AUTH_PROVIDER_CHANGE,
 ];
-import { errorAction } from './errorAction';
-import { tokenService } from 'tg.service/TokenService';
 
 export const handleApiError = (
   r: Response,
@@ -57,6 +57,11 @@ export const handleApiError = (
         return;
       }
 
+      if (resObject?.code === 'admin_access_not_allowed_from_ip') {
+        handleBlockedAdminAccess(r, resObject.params?.[0]);
+        return;
+      }
+
       if (resObject?.code === 'sso_login_forced_for_this_account') {
         const currentLocation = globalContext.actions?.currentLocation();
         const alreadyCorrectPath =
@@ -88,6 +93,10 @@ export const handleApiError = (
         globalContext.actions?.redirectTo(LINKS.AFTER_LOGIN.build());
       }
 
+      if (explainedByBlockedAdminAccess()) {
+        return;
+      }
+
       messageService.error(
         resObject?.code ? (
           <TranslatedError code={resObject?.code} params={resObject?.params} />
@@ -102,6 +111,9 @@ export const handleApiError = (
   if (r.status == 404 && !options.disable404Redirect) {
     if (isGetRequest) {
       globalContext.actions?.redirectTo(LINKS.AFTER_LOGIN.build());
+    }
+    if (explainedByBlockedAdminAccess()) {
+      return;
     }
     messageService.error(<T keyName="resource_not_found_message" />);
     return;
@@ -127,4 +139,29 @@ export const handleApiError = (
     );
     return;
   }
+};
+
+const handleBlockedAdminAccess = (r: Response, customMessage?: string) => {
+  showAdminAccessBlocked(customMessage);
+  const refetchWouldLoop = r.url?.includes('/v2/public/initial-data');
+  if (tokenService.isDebuggingCustomerAccount() || refetchWouldLoop) {
+    globalContext.actions?.exitDebugCustomerAccountOrLogout();
+    return;
+  }
+  globalContext.actions?.refetchInitialData();
+};
+
+const explainedByBlockedAdminAccess = () => {
+  const authInfo = globalContext.authInfo;
+  if (!authInfo?.isAdminAccessBlocked) {
+    return false;
+  }
+  showAdminAccessBlocked(authInfo.adminAccessBlockedMessage);
+  return true;
+};
+
+const showAdminAccessBlocked = (customMessage?: string) => {
+  messageService.error(
+    customMessage || <TranslatedError code="admin_access_not_allowed_from_ip" />
+  );
 };

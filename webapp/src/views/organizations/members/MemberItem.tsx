@@ -137,12 +137,7 @@ export const MemberItem: React.FC<React.PropsWithChildren<Props>> = ({
               <Chip
                 size="small"
                 data-cy="organization-member-disabled-label"
-                label={
-                  <T
-                    keyName="organization_member_disabled_label"
-                    defaultValue="Disabled"
-                  />
-                }
+                label={<T keyName="organization_member_disabled_label" />}
               />
             </>
           )}

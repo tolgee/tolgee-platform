@@ -31,10 +31,7 @@ export const KeyNameWhitespaceWarning: React.FC<Props> = ({
       {Boolean(value) && hasOuterWhitespace(value) && (
         <StyledWarning data-cy="key-name-whitespace-warning">
           <StyledMessage>
-            <T
-              keyName="key_whitespace_warning_message"
-              defaultValue="This key has extra spaces. They can cause duplicate or mismatched keys."
-            />
+            <T keyName="key_whitespace_warning_message" />
           </StyledMessage>
           <Link
             component="button"
@@ -42,7 +39,7 @@ export const KeyNameWhitespaceWarning: React.FC<Props> = ({
             data-cy="key-name-whitespace-trim"
             onClick={onTrim}
           >
-            <T keyName="key_whitespace_warning_trim" defaultValue="Trim" />
+            <T keyName="key_whitespace_warning_trim" />
           </Link>
         </StyledWarning>
       )}

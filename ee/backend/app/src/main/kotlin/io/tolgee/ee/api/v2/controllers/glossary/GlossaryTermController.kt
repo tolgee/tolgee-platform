@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryTermTranslationModelAssembler
@@ -17,12 +18,12 @@ import io.tolgee.ee.data.glossary.CreateUpdateGlossaryTermResponse
 import io.tolgee.ee.data.glossary.DeleteMultipleGlossaryTermsRequest
 import io.tolgee.ee.data.glossary.UpdateGlossaryTermWithTranslationRequest
 import io.tolgee.ee.service.glossary.GlossaryTermService
-import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.glossary.GlossaryTerm
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authorization.RequiresFeatures
-import io.tolgee.security.authorization.RequiresOrganizationRole
+import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.UseDefaultPermissions
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -31,6 +32,7 @@ import org.springframework.data.web.PagedResourcesAssembler
 import org.springframework.hateoas.CollectionModel
 import org.springframework.hateoas.PagedModel
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -43,10 +45,12 @@ import org.springframework.web.bind.annotation.RestController
 
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
 @RestController
+@CrossOrigin(origins = ["*"])
 @RequestMapping("/v2/organizations/{organizationId:[0-9]+}/glossaries/{glossaryId:[0-9]+}")
 @Tag(name = "Glossary term")
 class GlossaryTermController(
   private val glossaryTermService: GlossaryTermService,
+  private val glossaryFacade: GlossaryFacade,
   private val glossaryTermModelAssembler: GlossaryTermModelAssembler,
   private val simpleGlossaryTermModelAssembler: SimpleGlossaryTermModelAssembler,
   private val simpleGlossaryTermWithTranslationsModelAssembler: SimpleGlossaryTermWithTranslationsModelAssembler,
@@ -56,7 +60,7 @@ class GlossaryTermController(
   @PostMapping("/terms")
   @Operation(summary = "Create a new glossary term")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE])
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
   @RequestActivity(ActivityType.GLOSSARY_TERM_CREATE)
@@ -78,7 +82,7 @@ class GlossaryTermController(
   @DeleteMapping("/terms")
   @Operation(summary = "Batch delete multiple terms")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE])
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
   @RequestActivity(ActivityType.GLOSSARY_TERM_DELETE)
@@ -87,13 +91,13 @@ class GlossaryTermController(
     @PathVariable glossaryId: Long,
     @RequestBody @Valid dto: DeleteMultipleGlossaryTermsRequest,
   ) {
-    glossaryTermService.deleteMultiple(organizationId, glossaryId, dto.termIds)
+    glossaryFacade.deleteTerms(glossaryId, dto.termIds)
   }
 
   @PutMapping("/terms/{termId:[0-9]+}")
   @Operation(summary = "Update glossary term")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE])
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
   @RequestActivity(ActivityType.GLOSSARY_TERM_UPDATE)
@@ -103,7 +107,17 @@ class GlossaryTermController(
     @PathVariable termId: Long,
     @RequestBody @Valid dto: UpdateGlossaryTermWithTranslationRequest,
   ): CreateUpdateGlossaryTermResponse {
-    val (term, translation) = glossaryTermService.updateWithTranslation(organizationId, glossaryId, termId, dto)
+    val (term, translation) =
+      glossaryFacade.updateTerm(
+        glossaryId,
+        termId,
+        dto.text,
+        dto.description,
+        dto.flagNonTranslatable,
+        dto.flagCaseSensitive,
+        dto.flagAbbreviation,
+        dto.flagForbiddenTerm,
+      )
     return CreateUpdateGlossaryTermResponse(
       term = simpleGlossaryTermModelAssembler.toModel(term),
       translation = translation?.let { glossaryTermTranslationModelAssembler.toModel(translation) },
@@ -113,7 +127,7 @@ class GlossaryTermController(
   @DeleteMapping("/terms/{termId:[0-9]+}")
   @Operation(summary = "Delete glossary term")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARY_TERMS_MANAGE])
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
   @RequestActivity(ActivityType.GLOSSARY_TERM_DELETE)
@@ -167,14 +181,7 @@ class GlossaryTermController(
     @RequestParam("search", required = false) search: String?,
     @RequestParam("languageTags", required = false) languageTags: List<String>?,
   ): PagedModel<SimpleGlossaryTermWithTranslationsModel> {
-    val terms =
-      glossaryTermService.findAllWithTranslationsPaged(
-        organizationId,
-        glossaryId,
-        pageable,
-        search,
-        languageTags?.toSet(),
-      )
+    val terms = glossaryFacade.getTermsWithTranslationsPaged(glossaryId, pageable, search, languageTags?.toSet())
     return pagedAssembler.toModel(terms, simpleGlossaryTermWithTranslationsModelAssembler)
   }
 

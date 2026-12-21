@@ -100,12 +100,7 @@ export const WebhookItem = ({ data }: Props) => {
           </Tooltip>
         )}
         {data.autoDisabled && (
-          <Tooltip
-            title={t(
-              'webhook_auto_disabled_hint',
-              'This webhook was automatically disabled after failing continuously for an extended period.'
-            )}
-          >
+          <Tooltip title={t('webhook_auto_disabled_hint')}>
             <Box
               sx={{
                 fontSize: '0.75rem',
@@ -113,10 +108,7 @@ export const WebhookItem = ({ data }: Props) => {
               }}
               data-cy="webhook-auto-disabled-label"
             >
-              <T
-                keyName="webhook_auto_disabled_label"
-                defaultValue="Automatically disabled"
-              />
+              <T keyName="webhook_auto_disabled_label" />
             </Box>
           </Tooltip>
         )}

@@ -56,10 +56,7 @@ export const ContributorPopoverCard = ({
       component="div"
       data-cy="contributor-popover-card-no-stats"
     >
-      <T
-        keyName="community_contributor_card_no_stats"
-        defaultValue="No contribution stats available"
-      />
+      <T keyName="community_contributor_card_no_stats" />
     </Typography>
   ) : undefined;
 

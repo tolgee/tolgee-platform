@@ -17,6 +17,23 @@ class ComputedPermissionDto(
 
   fun checkViewPermitted(vararg languageIds: Long) = checkLanguagePermitted(languageIds.toList(), viewLanguageIds)
 
+  fun canViewTranslations(languageId: Long) = isLanguagePermitted(Scope.TRANSLATIONS_VIEW, viewLanguageIds, languageId)
+
+  fun canTranslate(languageId: Long) = isLanguagePermitted(Scope.TRANSLATIONS_EDIT, translateLanguageIds, languageId)
+
+  fun canChangeState(languageId: Long) =
+    isLanguagePermitted(Scope.TRANSLATIONS_STATE_EDIT, stateChangeLanguageIds, languageId)
+
+  private fun isLanguagePermitted(
+    scope: Scope,
+    permittedLanguageIds: Collection<Long>?,
+    languageId: Long,
+  ): Boolean {
+    if (scope !in expandedScopes) return false
+    if (isAllLanguagesPermitted(permittedLanguageIds)) return true
+    return permittedLanguageIds?.contains(languageId) == true
+  }
+
   fun checkTranslatePermitted(vararg languageIds: Long) =
     checkLanguagePermitted(
       languageIds.toList(),
@@ -69,7 +86,7 @@ class ComputedPermissionDto(
     }
   }
 
-  val isAllPermitted = this.expandedScopes.toSet().containsAll(Scope.entries)
+  val isAllPermitted = this.expandedScopes.toSet().containsAll(Scope.projectAssignable)
 
   /**
    * Admin and Supporter users have some additional permissions on all projects compared to other users.

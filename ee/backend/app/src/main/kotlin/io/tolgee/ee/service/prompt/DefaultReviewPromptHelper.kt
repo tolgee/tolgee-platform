@@ -30,6 +30,8 @@ object DefaultReviewPromptHelper {
 
         {{fragment.keyDescription}}
 
+        {{fragment.keyUsageContext}}
+
         {{fragment.charLimit}}
 
         {{fragment.reviewInfo}}

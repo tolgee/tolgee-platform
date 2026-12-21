@@ -6,9 +6,11 @@ package io.tolgee.service
 
 import io.tolgee.AbstractSpringTest
 import io.tolgee.development.testDataBuilder.data.TagsTestData
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.key.Key
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
 
@@ -24,6 +26,15 @@ class TagServiceTest : AbstractSpringTest() {
     entityManager.clear()
     assertThat(tagService.find(tagsTestData.existingTag2.id)).isNotNull
     assertThat(tagService.find(tagsTestData.existingTag.id)).isNull()
+  }
+
+  @Test
+  fun `rejects a new tag with an empty name`() {
+    val tagsTestData = TagsTestData()
+    testDataService.saveTestData(tagsTestData.root)
+
+    assertThrows<BadRequestException> { tagService.tagKey(tagsTestData.noTagKey, "") }
+    assertThat(tagService.getAllFromProject(tagsTestData.projectBuilder.self.id).map { it.name }).doesNotContain("")
   }
 
   @Test

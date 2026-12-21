@@ -106,6 +106,7 @@ class OAuth2FlowDriver(
     pending: PendingConsent,
     approvedScopes: List<String> = listOf("translations.view"),
     projectId: Long? = null,
+    organizationId: Long? = null,
   ): ResultActions {
     val body =
       mutableMapOf<String, Any>(
@@ -114,6 +115,7 @@ class OAuth2FlowDriver(
         "projectScope" to if (projectId == null) "ALL_PROJECTS" else "SINGLE_PROJECT",
       )
     projectId?.let { body["projectId"] = it }
+    organizationId?.let { body["organizationId"] = it }
     return mvc.perform(
       post("/v2/oauth2/consent")
         .header("Authorization", "Bearer ${pending.jwt}")
@@ -138,8 +140,9 @@ class OAuth2FlowDriver(
     pending: PendingConsent,
     approvedScopes: List<String> = listOf("translations.view"),
     projectId: Long? = null,
+    organizationId: Long? = null,
   ): String {
-    val body = submitConsent(pending, approvedScopes, projectId).andReturn().response.contentAsString
+    val body = submitConsent(pending, approvedScopes, projectId, organizationId).andReturn().response.contentAsString
     val url = mapper.readTree(body).get("redirectUrl")?.asString()
     url.assert.withFailMessage("consent returned no redirect: $body").isNotNull()
     return url!!
@@ -149,8 +152,9 @@ class OAuth2FlowDriver(
     pending: PendingConsent,
     approvedScopes: List<String> = listOf("translations.view"),
     projectId: Long? = null,
+    organizationId: Long? = null,
   ): String {
-    val redirectUrl = consentRedirect(pending, approvedScopes, projectId)
+    val redirectUrl = consentRedirect(pending, approvedScopes, projectId, organizationId)
     val code = queryParam(redirectUrl, "code")
     code.assert.withFailMessage("consent did not deliver a code: $redirectUrl").isNotNull()
     return code!!

@@ -53,6 +53,44 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
 
   @Query(
     """
+    from ActivityRevision ar
+    where ar.organizationId = :organizationId and ar.projectId is null and ar.type in :types
+    and (
+      :entityId is null
+      or exists (
+        select 1 from ActivityModifiedEntity me
+        where me.activityRevision = ar and me.entityClass = :entityClass and me.entityId = :entityId
+      )
+      or exists (
+        select 1 from ActivityDescribingEntity de
+        where de.activityRevision = ar and de.entityClass = :entityClass and de.entityId = :entityId
+      )
+    )
+    order by ar.id desc
+  """,
+  )
+  fun getForOrganization(
+    organizationId: Long,
+    types: Collection<ActivityType>,
+    entityClass: String,
+    entityId: Long?,
+    pageable: Pageable,
+  ): Page<ActivityRevision>
+
+  @Query(
+    """
+    from ActivityRevision ar
+    where ar.id = :revisionId and ar.organizationId = :organizationId and ar.projectId is null and ar.type in :types
+  """,
+  )
+  fun findForOrganization(
+    organizationId: Long,
+    revisionId: Long,
+    types: Collection<ActivityType>,
+  ): ActivityRevision?
+
+  @Query(
+    """
       from ActivityRevision ar
       join Project r on r.id = ar.projectId
       left join r.baseLanguage bl

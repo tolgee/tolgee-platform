@@ -11,10 +11,11 @@ open class LlmProviderModel(
   var name: String,
   var type: LlmProviderType,
   var priority: LlmProviderPriority?,
-  var apiKey: String?,
+  var apiKeySet: Boolean,
   var apiUrl: String?,
   var model: String?,
   var deployment: String?,
   var format: String?,
   var reasoningEffort: String?,
+  var thinking: String?,
 ) : RepresentationModel<LlmProviderModel>()

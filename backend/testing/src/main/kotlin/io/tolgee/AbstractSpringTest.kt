@@ -6,16 +6,7 @@ import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.component.machineTranslation.MtServiceManager
 import io.tolgee.config.TestEmailConfiguration
 import io.tolgee.config.TestPostHogConfiguration
-import io.tolgee.configuration.tolgee.AuthenticationProperties
-import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
-import io.tolgee.configuration.tolgee.machineTranslation.AwsMachineTranslationProperties
-import io.tolgee.configuration.tolgee.machineTranslation.AzureCognitiveTranslationProperties
-import io.tolgee.configuration.tolgee.machineTranslation.BaiduMachineTranslationProperties
-import io.tolgee.configuration.tolgee.machineTranslation.DeeplMachineTranslationProperties
-import io.tolgee.configuration.tolgee.machineTranslation.GoogleMachineTranslationProperties
-import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
-import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
 import io.tolgee.constants.MtServiceType
 import io.tolgee.development.DbPopulatorReal
 import io.tolgee.development.testDataBuilder.TestDataService
@@ -26,6 +17,7 @@ import io.tolgee.repository.OrganizationRepository
 import io.tolgee.repository.OrganizationRoleRepository
 import io.tolgee.repository.ProjectRepository
 import io.tolgee.security.InitialPasswordManager
+import io.tolgee.security.authentication.UserSessionHotCache
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.dataImport.ImportService
@@ -101,7 +93,7 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   protected lateinit var invitationService: InvitationService
 
   @Autowired
-  open lateinit var tolgeeProperties: TolgeeProperties
+  lateinit var tolgeeProperties: TolgeeProperties
 
   @Autowired
   lateinit var mapper: ObjectMapper
@@ -149,29 +141,23 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   @Autowired
   lateinit var fileStorage: FileStorage
 
-  @Autowired
-  open lateinit var machineTranslationProperties: MachineTranslationProperties
+  val machineTranslationProperties get() = tolgeeProperties.machineTranslation
 
-  @Autowired
-  lateinit var awsMachineTranslationProperties: AwsMachineTranslationProperties
+  val awsMachineTranslationProperties get() = tolgeeProperties.machineTranslation.aws
 
-  @Autowired
-  lateinit var googleMachineTranslationProperties: GoogleMachineTranslationProperties
+  val googleMachineTranslationProperties get() = tolgeeProperties.machineTranslation.google
 
-  @Autowired
-  lateinit var deeplMachineTranslationProperties: DeeplMachineTranslationProperties
+  val deeplMachineTranslationProperties get() = tolgeeProperties.machineTranslation.deepl
 
-  @Autowired
-  lateinit var azureCognitiveTranslationProperties: AzureCognitiveTranslationProperties
+  val azureCognitiveTranslationProperties get() = tolgeeProperties.machineTranslation.azurecognitive
 
-  @Autowired
-  lateinit var baiduMachineTranslationProperties: BaiduMachineTranslationProperties
+  val baiduMachineTranslationProperties get() = tolgeeProperties.machineTranslation.baidu
 
-  @Autowired
-  lateinit var llmProperties: LlmProperties
+  val llmProperties get() = tolgeeProperties.llm
 
-  @Autowired
-  open lateinit var internalProperties: InternalProperties
+  val internalProperties get() = tolgeeProperties.internal
+
+  val webhookProperties get() = tolgeeProperties.webhook
 
   @Autowired
   lateinit var mtServiceConfigService: MtServiceConfigService
@@ -219,6 +205,9 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
   open lateinit var cacheManager: CacheManager
 
   @Autowired
+  lateinit var userSessionHotCache: UserSessionHotCache
+
+  @Autowired
   lateinit var currentDateProvider: CurrentDateProvider
 
   @Autowired
@@ -235,11 +224,13 @@ abstract class AbstractSpringTest : AbstractTransactionalTest() {
     cacheManager.cacheNames.forEach { cacheName ->
       cacheManager.getCache(cacheName)?.clear()
     }
+    // lives outside the cache manager, so it survives the loop above
+    userSessionHotCache.invalidateAll()
   }
 
   @Autowired
-  private fun initInitialUser(authenticationProperties: AuthenticationProperties) {
-    initialUsername = authenticationProperties.initialUsername
+  private fun initInitialUser(tolgeeProperties: TolgeeProperties) {
+    initialUsername = tolgeeProperties.authentication.initialUsername
     initialPassword = initialPasswordManager.initialPassword
   }
 

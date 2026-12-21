@@ -4,6 +4,7 @@ import { T } from '@tolgee/react';
 
 import { SPLIT_CONTENT_BREAK_POINT } from 'tg.component/layout/CompactView';
 import { PUBLIC_CONTENT_MAX_WIDTH } from './publicProjectsLayout';
+import { communityMouseUrl } from '@tginternal/library/illustrations';
 
 const StyledBanner = styled('div')`
   position: relative;
@@ -123,7 +124,7 @@ export const CommunityTranslationBanner = () => {
             </StyledBullet>
           </StyledBullets>
         </StyledContent>
-        <StyledMouse src="/images/communityMouse.svg" alt="" />
+        <StyledMouse src={communityMouseUrl} alt="" />
       </StyledInner>
     </StyledBanner>
   );

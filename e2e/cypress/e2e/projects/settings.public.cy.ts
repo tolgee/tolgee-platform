@@ -3,6 +3,10 @@ import {
   deleteProject,
   login,
 } from '../../common/apiCalls/common';
+import {
+  getProjectByNameFromTestData,
+  tasks,
+} from '../../common/apiCalls/testData/testData';
 import { gcyAdvanced, visitProjectSettingsAdvanced } from '../../common/shared';
 import { E2CommunityPageSettings } from '../../compounds/projectSettings/E2CommunityPageSettings';
 
@@ -37,21 +41,18 @@ describe('Project public toggle', () => {
 
   const visitAdvanced = () => visitProjectSettingsAdvanced(projectId);
 
-  const publicSwitchInput = () =>
-    cy.gcy('project-settings-public-switch').find('input');
-
   it('starts private', () => {
     visitAdvanced();
-    publicSwitchInput().should('not.be.checked');
+    settings.getPublicSwitchInput().should('not.be.checked');
   });
 
   it('cancelling the confirmation leaves the project private', () => {
     visitAdvanced();
     cy.gcy('project-settings-public-switch').click();
     cy.gcy('global-confirmation-cancel').click();
-    publicSwitchInput().should('not.be.checked');
+    settings.getPublicSwitchInput().should('not.be.checked');
     cy.reload();
-    publicSwitchInput().should('not.be.checked');
+    settings.getPublicSwitchInput().should('not.be.checked');
   });
 
   it('publishes then unpublishes', () => {
@@ -59,18 +60,18 @@ describe('Project public toggle', () => {
 
     cy.gcy('project-settings-public-switch').click();
     cy.gcy('global-confirmation-confirm').click();
-    publicSwitchInput().should('be.checked');
+    settings.getPublicSwitchInput().should('be.checked');
     cy.gcy('community-setup-dialog').should('be.visible');
     cy.gcy('community-setup-later').click();
     cy.gcy('community-setup-dialog').should('not.exist');
     cy.reload();
-    publicSwitchInput().should('be.checked');
+    settings.getPublicSwitchInput().should('be.checked');
 
     cy.gcy('project-settings-public-switch').click();
     cy.gcy('global-confirmation-confirm').click();
-    publicSwitchInput().should('not.be.checked');
+    settings.getPublicSwitchInput().should('not.be.checked');
     cy.reload();
-    publicSwitchInput().should('not.be.checked');
+    settings.getPublicSwitchInput().should('not.be.checked');
   });
 
   it('keeps the setup text typed before "Finish later"', () => {
@@ -82,6 +83,30 @@ describe('Project public toggle', () => {
     cy.gcy('community-setup-later').click();
     cy.gcy('community-setup-dialog').should('not.exist');
     settings.getItemStates(true).should('have.length', 1);
+  });
+
+  it('marks the share step done with "Next" in the setup', () => {
+    visitAdvanced();
+
+    cy.gcy('project-settings-public-switch').click();
+    cy.gcy('global-confirmation-confirm').click();
+    gcyAdvanced({ value: 'community-setup-step', step: '2' }).click();
+    cy.gcy('community-setup-next').click();
+    cy.gcy('community-setup-later').click();
+    cy.gcy('community-setup-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'true');
+  });
+
+  it('leaves the share step undone with "Skip" in the setup', () => {
+    visitAdvanced();
+
+    cy.gcy('project-settings-public-switch').click();
+    cy.gcy('global-confirmation-confirm').click();
+    gcyAdvanced({ value: 'community-setup-step', step: '2' }).click();
+    cy.gcy('community-setup-skip').click();
+    cy.gcy('community-setup-later').click();
+    cy.gcy('community-setup-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'false');
   });
 
   it('keeps the setup open on its step when the save is rejected', () => {
@@ -123,5 +148,25 @@ describe('Project public toggle', () => {
     settings
       .getInContextAppUrl()
       .should('have.value', 'https://localhost:3000');
+  });
+});
+
+describe('Project public toggle for a non-owner', () => {
+  beforeEach(() => {
+    tasks.clean();
+    tasks.generateStandard().then((res) => {
+      login('project.manage.role.user@test.com');
+      visitProjectSettingsAdvanced(
+        getProjectByNameFromTestData(res.body, 'Project with tasks').id
+      );
+    });
+  });
+
+  afterEach(() => {
+    tasks.clean();
+  });
+
+  it('shows the switch as disabled', () => {
+    settings.getPublicSwitchInput().should('be.disabled');
   });
 });

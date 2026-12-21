@@ -26,12 +26,12 @@ function accessChips(read: boolean, write: boolean, t: TranslateFn) {
       <>
         <Chip
           size="small"
-          label={t('project_settings_tm_access_read', 'Read')}
+          label={t('project_settings_tm_access_read')}
           sx={mutedChipSx}
         />
         <Chip
           size="small"
-          label={t('project_settings_tm_access_write', 'Write')}
+          label={t('project_settings_tm_access_write')}
           sx={mutedChipSx}
         />
       </>
@@ -41,7 +41,7 @@ function accessChips(read: boolean, write: boolean, t: TranslateFn) {
     return (
       <Chip
         size="small"
-        label={t('project_settings_tm_access_read_only', 'Read-only')}
+        label={t('project_settings_tm_access_read_only')}
         sx={mutedChipSx}
       />
     );
@@ -50,7 +50,7 @@ function accessChips(read: boolean, write: boolean, t: TranslateFn) {
     return (
       <Chip
         size="small"
-        label={t('project_settings_tm_access_write_only', 'Write-only')}
+        label={t('project_settings_tm_access_write_only')}
         sx={mutedChipSx}
       />
     );
@@ -59,7 +59,7 @@ function accessChips(read: boolean, write: boolean, t: TranslateFn) {
   // keeps the row readable without the visual weight of a chip border.
   return (
     <Typography variant="body2" color="text.disabled" fontStyle="italic">
-      {t('project_settings_tm_access_none', 'No access')}
+      {t('project_settings_tm_access_none')}
     </Typography>
   );
 }
@@ -145,8 +145,8 @@ export const SortableTmRow = ({ tm, index, onSettings, canEdit }: Props) => {
           size="small"
           label={
             tm.type === 'PROJECT'
-              ? t('translation_memory_type_project_only', 'Project only')
-              : t('translation_memory_type_shared', 'Shared')
+              ? t('translation_memory_type_project_only')
+              : t('translation_memory_type_shared')
           }
           color={tm.type === 'PROJECT' ? undefined : 'primary'}
           sx={(theme) => ({
@@ -164,17 +164,12 @@ export const SortableTmRow = ({ tm, index, onSettings, canEdit }: Props) => {
       </StyledName>
       <StyledBadges>
         {tm.type === 'PROJECT' ? (
-          <Tooltip
-            title={t(
-              'project_settings_tm_always_on_tooltip',
-              'The project’s own TM is always read and written — it is the implicit translation memory built from this project’s translations. Read/write access can be configured per project only on shared TMs.'
-            )}
-          >
+          <Tooltip title={t('project_settings_tm_always_on_tooltip')}>
             <Chip
               size="small"
               color="default"
               variant="outlined"
-              label={t('project_settings_tm_always_on', 'Always on')}
+              label={t('project_settings_tm_always_on')}
             />
           </Tooltip>
         ) : (
@@ -182,11 +177,11 @@ export const SortableTmRow = ({ tm, index, onSettings, canEdit }: Props) => {
         )}
       </StyledBadges>
       {canEdit && (
-        <Tooltip title={t('project_settings_tm_settings', 'Settings')}>
+        <Tooltip title={t('project_settings_tm_settings')}>
           <IconButton
             size="small"
             onClick={onSettings}
-            aria-label={t('project_settings_tm_settings', 'Settings')}
+            aria-label={t('project_settings_tm_settings')}
           >
             <Settings01 width={16} height={16} />
           </IconButton>

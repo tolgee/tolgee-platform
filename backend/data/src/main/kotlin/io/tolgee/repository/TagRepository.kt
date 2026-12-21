@@ -1,6 +1,7 @@
 package io.tolgee.repository
 
 import io.tolgee.model.Project
+import io.tolgee.model.SEQUENCE_NAME
 import io.tolgee.model.dataImport.ImportKey
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Tag
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.util.Date
 
 @Repository
 @Lazy
@@ -24,13 +26,18 @@ interface TagRepository : JpaRepository<Tag, Long> {
   @Query(
     """
     from Tag t where t.project.id = :projectId
-    and (:search is null or lower(name) like lower(concat('%', cast(:search as text),'%')))
+    and (
+      :search is null
+      or (:literalSearch = false and lower(name) like lower(concat('%', cast(:search as text),'%')))
+      or (:literalSearch = true and locate(lower(cast(:search as text)), lower(name)) > 0)
+    )
   """,
   )
   fun findAllByProject(
     projectId: Long,
     search: String? = null,
     pageable: Pageable,
+    literalSearch: Boolean = false,
   ): Page<Tag>
 
   @Query(
@@ -103,6 +110,21 @@ interface TagRepository : JpaRepository<Tag, Long> {
     nativeQuery = true,
   )
   fun deleteAllUnused(projectId: Long)
+
+  @Modifying
+  @Query(
+    """
+    insert into tag (id, name, project_id, created_at, updated_at)
+    select nextval('$SEQUENCE_NAME'), name, :projectId, :now, :now from unnest(:names) as name
+    on conflict (project_id, name) do nothing
+    """,
+    nativeQuery = true,
+  )
+  fun insertMissing(
+    projectId: Long,
+    names: Array<String>,
+    now: Date,
+  )
 
   @Query(
     """

@@ -10,9 +10,9 @@ const StyledState = styled('div')`
 
 const getTranslation = (value: boolean | undefined) => {
   return value ? (
-    <T keyName="activity_ai_review_on" defaultValue="On" />
+    <T keyName="activity_ai_review_on" />
   ) : (
-    <T keyName="activity_ai_review_off" defaultValue="Off" />
+    <T keyName="activity_ai_review_off" />
   );
 };
 

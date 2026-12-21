@@ -27,9 +27,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority
 
 class TolgeeAuthentication(
   private val credentials: Any?,
-  /**
-   * Device id - unique for each token. For activity logging.
-   */
   val deviceId: String?,
   private val userAccount: UserAccountDto,
   /**
@@ -46,6 +43,7 @@ class TolgeeAuthentication(
    */
   val isSuperToken: Boolean = false,
   private val details: TolgeeAuthenticationDetails? = null,
+  val isServerRoleSuspended: Boolean = false,
 ) : Authentication {
   var userAccountEntity: UserAccount? = null
   var userAccountView: UserAccountView? = null
@@ -103,6 +101,18 @@ class TolgeeAuthentication(
   override fun getPrincipal(): UserAccountDto {
     return userAccount
   }
+
+  fun withSuspendedServerRole() =
+    TolgeeAuthentication(
+      credentials = credentials,
+      deviceId = deviceId,
+      userAccount = userAccount.copy(role = UserAccount.Role.USER),
+      actingAsUserAccount = actingAsUserAccount,
+      isReadOnly = isReadOnly,
+      isSuperToken = isSuperToken,
+      details = details,
+      isServerRoleSuspended = true,
+    )
 
   val isGuest: Boolean
     get() = userAccount.id == GUEST_USER_ID

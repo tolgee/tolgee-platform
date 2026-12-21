@@ -18,12 +18,13 @@ class LlmProviderModelAssembler :
       name = entity.name,
       type = entity.type,
       priority = entity.priority,
-      apiKey = entity.apiKey,
+      apiKeySet = !entity.apiKey.isNullOrBlank(),
       apiUrl = entity.apiUrl,
       model = entity.model,
       deployment = entity.deployment,
       format = entity.format,
       reasoningEffort = entity.reasoningEffort,
+      thinking = entity.thinking,
     )
   }
 }

@@ -7,6 +7,7 @@ package io.tolgee.model
 import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
 import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
+import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Index
 import jakarta.persistence.OneToMany
@@ -69,6 +70,9 @@ class Screenshot : StandardAuditModel() {
 
   var location: String? = null
 
+  @Column(length = DESCRIPTION_MAX_LENGTH)
+  var description: String? = null
+
   @ColumnDefault("0")
   var width: Int = 0
 
@@ -86,5 +90,9 @@ class Screenshot : StandardAuditModel() {
 
   override fun hashCode(): Int {
     return id.hashCode()
+  }
+
+  companion object {
+    const val DESCRIPTION_MAX_LENGTH = 500
   }
 }

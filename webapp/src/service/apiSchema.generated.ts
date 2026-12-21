@@ -25,6 +25,14 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
+  "/api/public/passkey/authentication-options": {
+    /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+    post: operations["getPasskeyLoginOptions"];
+  };
+  "/api/public/passkey/login": {
+    /** Verifies the passkey assertion and returns a super JWT */
+    post: operations["loginWithPasskey"];
+  };
   "/api/public/reset_password_request": {
     post: operations["resetPasswordRequest"];
   };
@@ -169,13 +177,38 @@ export interface paths {
     get: operations["getNotifications"];
   };
   "/v2/notification-settings": {
-    /** Returns notification settings of the currently logged in user */
+    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. Summary emails are the exception: a project can turn them on, and the summary frequency OFF turns them off everywhere. */
     get: operations["getNotificationsSettings"];
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
+    /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
+    delete: operations["resetNotificationSettings"];
+  };
+  "/v2/notification-settings/projects": {
+    /** Returns the notification settings of each project the currently logged in user can access */
+    get: operations["getProjectSettings"];
+  };
+  "/v2/notification-settings/projects/{projectId}": {
+    /** Mute, languages and overrides of a project */
+    put: operations["putProjectSettings"];
+    /** The project follows the global settings */
+    delete: operations["deleteProjectSettings"];
+  };
+  "/v2/notification-settings/summary": {
+    /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
+    put: operations["putSummaryFrequency"];
+  };
+  "/v2/notification/{id}": {
+    get: operations["getNotification"];
   };
   "/v2/notifications-mark-seen": {
     put: operations["markNotificationsAsSeen"];
+  };
+  "/v2/notifications/activity-ping": {
+    post: operations["activityPing"];
+  };
+  "/v2/notifications/{id}/close": {
+    put: operations["closeNotification"];
   };
   "/v2/oauth2/authorize": {
     post: operations["authorize"];
@@ -266,6 +299,13 @@ export interface paths {
   };
   "/v2/organizations/{organizationId}/glossaries/{glossaryId}/termsWithTranslations": {
     get: operations["getAllWithTranslations"];
+  };
+  "/v2/organizations/{organizationId}/glossary-activity": {
+    /** Lists the changes made to the glossaries of the organization, newest first. */
+    get: operations["getGlossaryActivity"];
+  };
+  "/v2/organizations/{organizationId}/glossary-activity/revisions/{revisionId}/modified-entities": {
+    get: operations["getGlossaryActivityModifiedEntities"];
   };
   "/v2/organizations/{organizationId}/invitations": {
     get: operations["getInvitations"];
@@ -908,6 +948,10 @@ export interface paths {
   "/v2/projects/{projectId}/machine-translation-service-settings/set-default-prompt/{promptId}": {
     put: operations["setMachineTranslationSettings_1"];
   };
+  "/v2/projects/{projectId}/mentionable-users": {
+    /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+    get: operations["getMentionableUsers"];
+  };
   "/v2/projects/{projectId}/my-batch-jobs": {
     /** List all batch operations started by current user */
     get: operations["myList"];
@@ -1059,7 +1103,7 @@ export interface paths {
     put: operations["executeComplexTagOperation"];
   };
   "/v2/projects/{projectId}/tags": {
-    get: operations["getAll_15"];
+    get: operations["getAll_17"];
   };
   "/v2/projects/{projectId}/tasks": {
     get: operations["getTasks"];
@@ -1253,6 +1297,10 @@ export interface paths {
   "/v2/public/export-info/formats": {
     get: operations["get_20"];
   };
+  "/v2/public/image-upload": {
+    /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+    post: operations["uploadWithToken"];
+  };
   "/v2/public/initial-data": {
     /** Returns initial data required by the UI to load */
     get: operations["get_19"];
@@ -1325,7 +1373,7 @@ export interface paths {
     get: operations["validateProjectSlug"];
   };
   "/v2/user": {
-    /** Returns information about currently authenticated user. */
+    /** Returns information about currently authenticated user. Every API key can call this endpoint: a project API key gets the user who created it. */
     get: operations["getInfo"];
     /** Updates current user's profile information. */
     put: operations["updateUser"];
@@ -1347,6 +1395,10 @@ export interface paths {
   "/v2/user-preferences/set-preferred-organization/{organizationId}": {
     put: operations["setPreferredOrganization"];
   };
+  "/v2/user-preferences/set-time-zone": {
+    /** Used for the times of summary emails */
+    put: operations["setTimeZone"];
+  };
   "/v2/user-preferences/storage/{fieldName}": {
     get: operations["getStorageField"];
     put: operations["setStorageField"];
@@ -1357,6 +1409,12 @@ export interface paths {
   "/v2/user/avatar": {
     put: operations["uploadAvatar"];
     delete: operations["removeAvatar"];
+  };
+  "/v2/user/connected-apps": {
+    get: operations["getAll_16"];
+  };
+  "/v2/user/connected-apps/{id}": {
+    delete: operations["revoke_1"];
   };
   "/v2/user/generate-super-token": {
     /** Generates new JWT token permitted to sensitive operations */
@@ -1376,6 +1434,32 @@ export interface paths {
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
   };
+  "/v2/user/passkeys": {
+    /** Returns passkeys of the current user */
+    get: operations["listPasskeys"];
+    /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+    post: operations["registerPasskey"];
+  };
+  "/v2/user/passkeys/authentication-options": {
+    /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+    post: operations["getPasskeyAuthenticationOptions"];
+  };
+  "/v2/user/passkeys/prompt-skipped": {
+    /** Records that the user declined the offer to add a passkey. The offer is made again on the same occasion 3 days after the first skip, 14 days after the second one and 90 days after each later one. A call made while the offer is still skipped changes nothing. */
+    put: operations["skipPasskeyPrompt"];
+  };
+  "/v2/user/passkeys/registration-options": {
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+    post: operations["getPasskeyRegistrationOptions"];
+  };
+  "/v2/user/passkeys/review-confirmed": {
+    /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+    put: operations["confirmPasskeysReview"];
+  };
+  "/v2/user/passkeys/{id}": {
+    put: operations["renamePasskey"];
+    delete: operations["deletePasskey"];
+  };
   "/v2/user/password": {
     /** Updates current user's password. Invalidates all previous sessions upon success. */
     put: operations["updateUserPassword"];
@@ -1383,6 +1467,18 @@ export interface paths {
   "/v2/user/send-email-verification": {
     /** Resends email verification email to currently authenticated user. */
     post: operations["sendEmailVerification"];
+  };
+  "/v2/user/sessions": {
+    get: operations["getAll_15"];
+  };
+  "/v2/user/sessions/current": {
+    delete: operations["revokeCurrent"];
+  };
+  "/v2/user/sessions/other": {
+    delete: operations["revokeOtherSessionsAndDisconnectApps"];
+  };
+  "/v2/user/sessions/{id}": {
+    delete: operations["revoke"];
   };
   "/v2/user/single-owned-organizations": {
     /** Returns all organizations owned only by current user */
@@ -1631,6 +1727,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -1721,6 +1832,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can view. If null, all languages view is permitted.
@@ -1773,6 +1899,10 @@ export interface components {
       writeAccess: boolean;
     };
     AuthInfoModel: {
+      /** @description Custom explanation configured on the server, present only when the admin access is blocked */
+      adminAccessBlockedMessage?: string;
+      /** @description Whether the user is a server admin or supporter who can't use these privileges from their current IP address */
+      isAdminAccessBlocked: boolean;
       isReadOnly: boolean;
     };
     AuthMethodsDTO: {
@@ -1787,6 +1917,11 @@ export interface components {
       authType?: "GOOGLE" | "GITHUB" | "OAUTH2" | "SSO" | "SSO_GLOBAL";
       id?: string;
       ssoDomain?: string;
+    };
+    AuthenticatorSelectionJson: {
+      requireResidentKey: boolean;
+      residentKey: string;
+      userVerification: string;
     };
     AutoTranslationConfigModel: {
       /**
@@ -1894,6 +2029,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
       /**
        * Format: int64
@@ -2222,6 +2359,11 @@ export interface components {
         organizationInvitations?: components["schemas"]["OrganizationInvitationModel"][];
       };
     };
+    CollectionModelPasskeyModel: {
+      _embedded?: {
+        passkeys?: components["schemas"]["PasskeyModel"][];
+      };
+    };
     CollectionModelProjectInvitationModel: {
       _embedded?: {
         invitations?: components["schemas"]["ProjectInvitationModel"][];
@@ -2532,6 +2674,8 @@ export interface components {
       tags?: string[];
       /** @description Translations to update */
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
       /** @description If true, it will fail with 400 (with code plural_forms_data_loss) if plural is disabled and there are plural forms, which would be lost by the action. You can get rid of this warning by setting this value to false. */
       warnOnDataLoss?: boolean;
     };
@@ -2625,6 +2769,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -2678,10 +2837,31 @@ export interface components {
     ConnectToSlackUrlModel: {
       url: string;
     };
+    ConnectedAppModel: {
+      allProjects: boolean;
+      /** Format: int64 */
+      authorizedAt: number;
+      clientId: string;
+      clientName: string;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastActiveAt?: number;
+      projects: components["schemas"]["ConnectedAppProjectModel"][];
+      scopes: string[];
+    };
+    ConnectedAppProjectModel: {
+      /** Format: int64 */
+      id: number;
+      name: string;
+    };
     ConsentInfoModel: {
       appName: string;
       clientOrigin?: string;
+      organizationScopes: string[];
+      organizationScopesByRole: { [key: string]: string[] };
       project?: components["schemas"]["OAuth2ProjectModel"];
+      redirectHost?: string;
       redirectsToLocalApp: boolean;
       /** Format: int64 */
       requestedProjectId?: number;
@@ -3074,6 +3254,8 @@ export interface components {
       states?: { [key: string]: "TRANSLATED" | "REVIEWED" };
       tags?: string[];
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     CreateMultipleTasksRequest: {
       tasks: components["schemas"]["CreateTaskRequest"][];
@@ -3163,6 +3345,11 @@ export interface components {
       term: components["schemas"]["SimpleGlossaryTermModel"];
       translation?: components["schemas"]["GlossaryTermTranslationModel"];
     };
+    CredentialDescriptorJson: {
+      id: string;
+      transports: string[];
+      type: string;
+    };
     CreditBalanceModel: {
       /** Format: int64 */
       bucketSize: number;
@@ -3238,6 +3425,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     EditProjectRequest: {
       /** Format: int64 */
@@ -3348,6 +3537,7 @@ export interface components {
         | "project_not_found"
         | "resource_not_found"
         | "scope_not_found"
+        | "organization_scope_not_assignable_to_project"
         | "key_exists"
         | "third_party_auth_error_message"
         | "third_party_auth_no_email"
@@ -3413,6 +3603,7 @@ export interface components {
         | "dont_have_direct_permissions"
         | "tag_too_log"
         | "too_many_uploaded_images"
+        | "image_too_large"
         | "one_or_more_images_not_found"
         | "screenshot_not_of_key"
         | "service_not_found"
@@ -3498,6 +3689,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"
@@ -3671,7 +3863,19 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used"
+        | "glossary_not_empty"
+        | "admin_access_not_allowed_from_ip"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3943,7 +4147,22 @@ export interface components {
         | "all.view"
         | "branch.management"
         | "branch.protected-modify"
-        | "organization-quotas.view";
+        | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage";
     };
     IdentifyRequest: {
       anonymousUserId: string;
@@ -4059,8 +4278,17 @@ export interface components {
     };
     ImportKeysDto: {
       keys: components["schemas"]["ImportKeysItemDto"][];
+      /** @description Groups of keys that appear together, each group listing its keys in the order they appear (e.g. one group per screen). Stored as key context together with the keys, so the translations of the other keys in a group are available to machine translation. Keys in different groups are not related. */
+      relatedKeysInOrder?: components["schemas"]["RelatedKeyDto"][][];
     };
     ImportKeysItemDto: {
+      /**
+       * @description Arbitrary structured metadata (custom values) stored on the key
+       * @example {
+       *   "reactComponent": "SignUpButton"
+       * }
+       */
+      custom?: { [key: string]: { [key: string]: unknown } };
       /**
        * @description Description of key
        * @example This key is used on homepage. It's a label of sign up button.
@@ -4073,6 +4301,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. Unlike the other fields, screenshots are attached even when the key already exists. */
+      screenshots?: components["schemas"]["KeyScreenshotDto"][];
       /**
        * @description Tags of the key
        * @example [
@@ -4089,6 +4319,8 @@ export interface components {
        * }
        */
       translations: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     ImportKeysResolvableDto: {
       keys: components["schemas"]["ImportKeysResolvableItemDto"][];
@@ -4150,13 +4382,13 @@ export interface components {
     ImportSettingsModel: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportSettingsRequest: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportTranslationModel: {
@@ -4261,6 +4493,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
     };
     JsonNode: {
@@ -4410,8 +4644,12 @@ export interface components {
        * @example homepage
        */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyScreenshotDto: {
+      /** @description What the screenshot shows, e.g. the page, the component and its state. Not shown in the Tolgee UI: it is mainly for agents, so they can tell screenshots apart without opening the images. Stored on the screenshot, so every key using the image shares it. */
+      description?: string;
       positions?: components["schemas"]["KeyInScreenshotPositionDto"][];
       text?: string;
       /**
@@ -4468,6 +4706,19 @@ export interface components {
       /** @enum {string} */
       type: "TRANSLATE" | "REVIEW";
       userAssigned: boolean;
+    };
+    /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+    KeyUsageContextItem: {
+      /**
+       * @description Name of the UI component (or other place in the app) using the key
+       * @example CheckoutSummary
+       */
+      component: string;
+      /**
+       * @description What this text is for in that component, in terms a translator who cannot read the code understands
+       * @example Label of the order total on the last checkout step. Space is tight.
+       */
+      description: string;
     };
     KeyWithBaseTranslationModel: {
       /**
@@ -4541,6 +4792,8 @@ export interface components {
       translations: {
         [key: string]: components["schemas"]["TranslationModel"];
       };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyWithTranslationsModel: {
       /**
@@ -4846,8 +5099,19 @@ export interface components {
       /** Format: int64 */
       untranslatedWordCount: number;
     };
+    LinkedCommentModel: {
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      keyId: number;
+      keyName: string;
+      keyNamespace?: string;
+      languageTag: string;
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
+      text: string;
+    };
     LlmProviderModel: {
-      apiKey?: string;
+      apiKeySet: boolean;
       apiUrl?: string;
       deployment?: string;
       format?: string;
@@ -4858,6 +5122,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -4872,6 +5137,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -4985,14 +5251,27 @@ export interface components {
       /** @example homepage */
       name: string;
     };
+    NotificationLanguageModel: {
+      flagEmoji?: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      tag: string;
+    };
     NotificationModel: {
       /** Format: int64 */
       createdAt?: number;
       /** Format: int64 */
       id: number;
+      languages?: components["schemas"]["NotificationLanguageModel"][];
+      link?: string;
+      linkedComment?: components["schemas"]["LinkedCommentModel"];
       linkedTask?: components["schemas"]["TaskModel"];
+      /** Format: int32 */
+      number: number;
       originatingUser?: components["schemas"]["SimpleUserAccountModel"];
       project?: components["schemas"]["SimpleProjectModel"];
+      reasonCounts?: { [key: string]: number };
       /** @enum {string} */
       type:
         | "TASK_ASSIGNED"
@@ -5000,7 +5279,43 @@ export interface components {
         | "TASK_CANCELED"
         | "MFA_ENABLED"
         | "MFA_DISABLED"
-        | "PASSWORD_CHANGED";
+        | "PASSKEY_ADDED"
+        | "PASSWORD_CHANGED"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "COMMENT_MENTION"
+        | "COMMENT_REPLY"
+        | "COMMENT_ADDED";
+      /** Format: int64 */
+      updatedAt?: number;
+    };
+    NotificationProjectSettingsModel: {
+      /** @description Groups the person's permission allows in this project */
+      availableGroups: (
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "MENTIONS"
+        | "COMMENTS"
+      )[];
+      availableLanguages: components["schemas"]["NotificationLanguageModel"][];
+      /** @description Chosen languages; null means all available languages */
+      languageIds?: number[];
+      muted: boolean;
+      /** @description Switches set for this project; a switch that is not here follows the global settings */
+      overrides?: { [key: string]: { [key: string]: boolean } };
+      /** Format: int64 */
+      projectId: number;
+      projectName: string;
+    };
+    NotificationProjectSettingsRequest: {
+      /** @description Chosen languages; null means all available languages */
+      languageIds?: number[];
+      muted: boolean;
+      overrides?: { [key: string]: { [key: string]: boolean } };
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -5008,7 +5323,21 @@ export interface components {
     };
     NotificationSettingModel: {
       accountSecurity: components["schemas"]["NotificationSettingGroupModel"];
+      comments: components["schemas"]["NotificationSettingGroupModel"];
+      /** @description True when any switch, project setting or the summary frequency differs from the defaults */
+      customized: boolean;
+      mentions: components["schemas"]["NotificationSettingGroupModel"];
+      newKeys: components["schemas"]["NotificationSettingGroupModel"];
+      suggestions: components["schemas"]["NotificationSettingGroupModel"];
+      /** @enum {string} */
+      summaryFrequency:
+        | "HOURLY"
+        | "THREE_TIMES_A_DAY"
+        | "DAILY"
+        | "WEEKLY"
+        | "OFF";
       tasks: components["schemas"]["NotificationSettingGroupModel"];
+      translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
     NotificationSettingsRequest: {
       /**
@@ -5025,7 +5354,22 @@ export interface components {
        * @example TASKS
        * @enum {string}
        */
-      group: "ACCOUNT_SECURITY" | "TASKS";
+      group:
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "MENTIONS"
+        | "COMMENTS";
+    };
+    NotificationSummaryRequest: {
+      /**
+       * @description How often the summary email is sent. OFF turns it off.
+       * @example DAILY
+       * @enum {string}
+       */
+      frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -5058,6 +5402,11 @@ export interface components {
     OAuth2ConsentRequest: {
       /**
        * Format: int64
+       * @description The only organization the token reaches. Null binds it to every organization of the user.
+       */
+      organizationId?: number;
+      /**
+       * Format: int64
        * @description Required when projectScope is SINGLE_PROJECT
        */
       projectId?: number;
@@ -5074,6 +5423,11 @@ export interface components {
       /** Format: int64 */
       id: number;
       name: string;
+      /** Format: int64 */
+      organizationId: number;
+      organizationName: string;
+      /** @enum {string} */
+      organizationRole?: "MEMBER" | "OWNER" | "MAINTAINER";
     };
     OAuth2RedirectModel: {
       redirectUrl: string;
@@ -5227,6 +5581,12 @@ export interface components {
     PagedModelCommunityContributorModel: {
       _embedded?: {
         contributors?: components["schemas"]["CommunityContributorModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
+    PagedModelConnectedAppModel: {
+      _embedded?: {
+        connectedApps?: components["schemas"]["ConnectedAppModel"][];
       };
       page?: components["schemas"]["PageMetadata"];
     };
@@ -5470,6 +5830,12 @@ export interface components {
       };
       page?: components["schemas"]["PageMetadata"];
     };
+    PagedModelUserSessionModel: {
+      _embedded?: {
+        sessions?: components["schemas"]["UserSessionModel"][];
+      };
+      page?: components["schemas"]["PageMetadata"];
+    };
     PagedModelWebhookConfigModel: {
       _embedded?: {
         webhookConfigs?: components["schemas"]["WebhookConfigModel"][];
@@ -5487,6 +5853,93 @@ export interface components {
       nextCursor?: string;
       page?: components["schemas"]["PageMetadata"];
       pagedModel?: components["schemas"]["PagedModelNotificationModel"];
+    };
+    /** @description The PublicKeyCredential returned by navigator.credentials.get(), serialized with toJSON() */
+    PasskeyAssertionCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAssertionResponseDto"];
+      type?: string;
+    };
+    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
+    PasskeyAssertionDto: {
+      /** @description The challengeId returned together with the authentication options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyAssertionCredentialDto"];
+    };
+    PasskeyAssertionResponseDto: {
+      /** @description Base64url encoded authenticator data */
+      authenticatorData: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Base64url encoded signature */
+      signature: string;
+      /** @description Base64url encoded user handle */
+      userHandle?: string;
+    };
+    PasskeyAttestationResponseDto: {
+      /** @description Base64url encoded attestation object */
+      attestationObject: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Result of AuthenticatorAttestationResponse.getTransports() */
+      transports?: string[];
+    };
+    PasskeyAuthenticationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the assertion */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
+    };
+    PasskeyModel: {
+      /** Format: int64 */
+      createdAt?: number;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastUsedAt?: number;
+      name: string;
+    };
+    PasskeyPromptModel: {
+      /** @description Whether to offer adding a passkey after the user signed in with their password */
+      signIn: boolean;
+      /** @description Whether to offer adding a passkey after the user confirmed a sensitive operation without a passkey */
+      stepUp: boolean;
+    };
+    PasskeyPromptSkippedRequestDto: {
+      /**
+       * @description The occasion on which the user declined the offer to add a passkey
+       * @enum {string}
+       */
+      trigger: "SIGN_IN" | "STEP_UP";
+    };
+    /** @description The PublicKeyCredential returned by navigator.credentials.create(), serialized with toJSON() */
+    PasskeyRegistrationCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAttestationResponseDto"];
+      type?: string;
+    };
+    PasskeyRegistrationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the created credential */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialCreationOptionsJson"];
+    };
+    PasskeyRegistrationOptionsRequestDto: {
+      /** @description TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted. */
+      otp?: string;
+      /** @description Current password, always required */
+      password?: string;
+    };
+    PasskeyRegistrationRequestDto: {
+      /** @description The challengeId returned together with the registration options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyRegistrationCredentialDto"];
+      name?: string;
+    };
+    PasskeyRenameRequestDto: {
+      name: string;
     };
     PatModel: {
       /** Format: int64 */
@@ -5576,6 +6029,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5685,6 +6153,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5837,11 +6320,14 @@ export interface components {
       emailAwaitingVerification?: string;
       /** @enum {string} */
       globalServerRole: "USER" | "ADMIN" | "SUPPORTER";
+      hasPasskeys: boolean;
       /** Format: int64 */
       id: number;
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
+      passkeyPrompt: components["schemas"]["PasskeyPromptModel"];
+      passkeysReviewRequired: boolean;
       /** @enum {string} */
       profileVisibility: "PUBLIC" | "PRIVATE" | "DEFAULT";
       /** @enum {string} */
@@ -5896,6 +6382,7 @@ export interface components {
     ProjectActivityModel: {
       author?: components["schemas"]["ProjectActivityAuthorModel"];
       counts?: { [key: string]: number };
+      impersonatedBy?: components["schemas"]["ProjectActivityAuthorModel"];
       meta?: { [key: string]: { [key: string]: unknown } };
       modifiedEntities?: {
         [key: string]: components["schemas"]["ModifiedEntityModel"][];
@@ -5904,7 +6391,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -6241,6 +6728,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6260,6 +6748,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6302,6 +6791,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6330,6 +6820,11 @@ export interface components {
     PropertyModification: {
       new?: { [key: string]: unknown };
       old?: { [key: string]: unknown };
+    };
+    PubKeyCredParamJson: {
+      /** Format: int64 */
+      alg: number;
+      type: string;
     };
     PublicBillingConfigurationDTO: {
       enabled: boolean;
@@ -6417,6 +6912,7 @@ export interface components {
       maxUploadFileSize: number;
       nativeEnabled: boolean;
       needsEmailVerification: boolean;
+      passkeysEnabled: boolean;
       /**
        * @deprecated
        * @description Use nativeEnabled instead
@@ -6443,6 +6939,27 @@ export interface components {
       inviteeEmail?: string;
       organizationName?: string;
       projectName?: string;
+    };
+    /** @description PublicKeyCredentialCreationOptionsJSON, pass to PublicKeyCredential.parseCreationOptionsFromJSON() */
+    PublicKeyCredentialCreationOptionsJson: {
+      attestation: string;
+      authenticatorSelection: components["schemas"]["AuthenticatorSelectionJson"];
+      challenge: string;
+      excludeCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      pubKeyCredParams: components["schemas"]["PubKeyCredParamJson"][];
+      rp: components["schemas"]["RelyingPartyJson"];
+      /** Format: int64 */
+      timeout: number;
+      user: components["schemas"]["UserEntityJson"];
+    };
+    /** @description PublicKeyCredentialRequestOptionsJSON, pass to PublicKeyCredential.parseRequestOptionsFromJSON() */
+    PublicKeyCredentialRequestOptionsJson: {
+      allowCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      challenge: string;
+      rpId: string;
+      /** Format: int64 */
+      timeout: number;
+      userVerification: string;
     };
     PublicLlmConfigurationDTO: {
       enabled: boolean;
@@ -6807,6 +7324,10 @@ export interface components {
       keyName: string;
       namespace?: string;
     };
+    RelyingPartyJson: {
+      id: string;
+      name: string;
+    };
     RenameBranchModel: {
       /**
        * @description New branch name
@@ -6901,6 +7422,8 @@ export interface components {
     ScreenshotModel: {
       /** Format: int64 */
       createdAt?: number;
+      /** @description What the screenshot shows. Set when the screenshot is attached. Not shown in the Tolgee UI: it is mainly for agents managing screenshots. */
+      description?: string;
       fileUrl: string;
       /**
        * @description File name, which may be downloaded from the screenshot path.
@@ -7018,6 +7541,15 @@ export interface components {
     SetProjectPublicRequest: {
       /** @description Whether the project should be public (discoverable and open to community suggestions) */
       public: boolean;
+    };
+    SetTimeZoneRequest: {
+      /** @description When true, the time zone is stored only if the user has none yet */
+      onlyIfEmpty: boolean;
+      /**
+       * @description IANA time zone name
+       * @example Europe/Prague
+       */
+      timeZone: string;
     };
     SetTranslationsResponseModel: {
       /**
@@ -7219,7 +7751,7 @@ export interface components {
       /** @enum {string} */
       type: "PROJECT" | "SHARED";
     };
-    /** @description User who created the comment */
+    /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
     SimpleUserAccountModel: {
       avatar?: components["schemas"]["Avatar"];
       deleted: boolean;
@@ -7264,7 +7796,7 @@ export interface components {
        * Example: In xliff files, there are `source-language` and `target-language` attributes defined on `file` element. Using this field you can map source and target values to languages stored in the Tolgee Platform.
        */
       languageMappings?: components["schemas"]["LanguageMapping"][];
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
       /**
        * @description Some translations are forbidden or protected:
@@ -7395,11 +7927,10 @@ export interface components {
     SsoTenantModel: {
       authorizationUri: string;
       clientId: string;
-      clientSecret: string;
+      clientSecretSet: boolean;
       domain: string;
       enabled: boolean;
       force: boolean;
-      global: boolean;
       tokenUri: string;
     };
     SsoUrlResponse: {
@@ -7430,6 +7961,7 @@ export interface components {
         | "project_not_found"
         | "resource_not_found"
         | "scope_not_found"
+        | "organization_scope_not_assignable_to_project"
         | "key_exists"
         | "third_party_auth_error_message"
         | "third_party_auth_no_email"
@@ -7495,6 +8027,7 @@ export interface components {
         | "dont_have_direct_permissions"
         | "tag_too_log"
         | "too_many_uploaded_images"
+        | "image_too_large"
         | "one_or_more_images_not_found"
         | "screenshot_not_of_key"
         | "service_not_found"
@@ -7580,6 +8113,7 @@ export interface components {
         | "oauth_unknown_state"
         | "oauth_project_required"
         | "oauth_project_scope_required"
+        | "oauth_project_not_in_organization"
         | "cannot_modify_disabled_translation"
         | "azure_config_required"
         | "s3_config_required"
@@ -7753,7 +8287,19 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used"
+        | "glossary_not_empty"
+        | "admin_access_not_allowed_from_ip"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -7851,6 +8397,7 @@ export interface components {
     SuperTokenRequest: {
       /** @description Has to be provided when TOTP enabled */
       otp?: string;
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
       /** @description Has to be provided when TOTP not enabled */
       password?: string;
     };
@@ -8045,6 +8592,8 @@ export interface components {
        * @description Id of translation comment record
        */
       id: number;
+      /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
       /**
        * @description State of translation
        * @enum {string}
@@ -8079,7 +8628,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -8530,6 +9079,10 @@ export interface components {
       dueDate?: number;
       name?: string;
     };
+    UploadedImageMcpModel: {
+      /** Format: int64 */
+      uploadedImageId: number;
+    };
     UploadedImageModel: {
       /** Format: int64 */
       createdAt: number;
@@ -8606,6 +9159,11 @@ export interface components {
       projectsWithDirectPermission: components["schemas"]["SimpleProjectModel"][];
       username: string;
     };
+    UserEntityJson: {
+      displayName: string;
+      id: string;
+      name: string;
+    };
     UserMfaRecoveryRequestDto: {
       password: string;
     };
@@ -8613,6 +9171,36 @@ export interface components {
       language?: string;
       /** Format: int64 */
       preferredOrganizationId?: number;
+      timeZone?: string;
+    };
+    UserSessionModel: {
+      city?: string;
+      country?: string;
+      countryCode?: string;
+      /** Format: int64 */
+      createdAt: number;
+      /** Format: int64 */
+      expiresAt: number;
+      /** Format: int64 */
+      id: number;
+      ip?: string;
+      isCurrent: boolean;
+      /** Format: int64 */
+      lastUsedAt?: number;
+      /** @enum {string} */
+      type:
+        | "LOGIN_NATIVE"
+        | "LOGIN_GITHUB"
+        | "LOGIN_GOOGLE"
+        | "LOGIN_OAUTH2"
+        | "LOGIN_SSO"
+        | "LOGIN_PASSKEY"
+        | "SIGN_UP"
+        | "EMAIL_VERIFICATION"
+        | "IMPERSONATION"
+        | "TEST"
+        | "UNKNOWN";
+      userAgent?: string;
     };
     UserStorageResponse: {
       /** @description The data stored for the field */
@@ -8969,6 +9557,97 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+  getPasskeyLoginOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Verifies the passkey assertion and returns a super JWT */
+  loginWithPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JwtAuthenticationResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyAssertionDto"];
       };
     };
   };
@@ -11028,7 +11707,7 @@ export interface operations {
       };
     };
   };
-  /** Returns notification settings of the currently logged in user */
+  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. Summary emails are the exception: a project can turn them on, and the summary frequency OFF turns them off everywhere. */
   getNotificationsSettings: {
     responses: {
       /** OK */
@@ -11115,6 +11794,272 @@ export interface operations {
       };
     };
   };
+  /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
+  resetNotificationSettings: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns the notification settings of each project the currently logged in user can access */
+  getProjectSettings: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationProjectSettingsModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Mute, languages and overrides of a project */
+  putProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationProjectSettingsRequest"];
+      };
+    };
+  };
+  /** The project follows the global settings */
+  deleteProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
+  putSummaryFrequency: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationSummaryRequest"];
+      };
+    };
+  };
+  getNotification: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   markNotificationsAsSeen: {
     responses: {
       /** OK */
@@ -11155,6 +12100,87 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["NotificationsMarkSeenRequest"];
+      };
+    };
+  };
+  activityPing: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  closeNotification: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };
@@ -12919,6 +13945,230 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PagedModelSimpleGlossaryTermWithTranslationsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Lists the changes made to the glossaries of the organization, newest first. */
+  getGlossaryActivity: {
+    parameters: {
+      path: {
+        organizationId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterType?: (
+          | "UNKNOWN"
+          | "SET_TRANSLATION_STATE"
+          | "SET_TRANSLATIONS"
+          | "DISMISS_AUTO_TRANSLATED_STATE"
+          | "SET_OUTDATED_FLAG"
+          | "TRANSLATION_COMMENT_ADD"
+          | "TRANSLATION_COMMENT_DELETE"
+          | "TRANSLATION_COMMENT_EDIT"
+          | "TRANSLATION_COMMENT_SET_STATE"
+          | "SCREENSHOT_DELETE"
+          | "SCREENSHOT_ADD"
+          | "KEY_TAGS_EDIT"
+          | "KEY_NAME_EDIT"
+          | "KEY_CHARACTER_LIMIT_EDIT"
+          | "KEY_DELETE"
+          | "KEY_SOFT_DELETE"
+          | "KEY_RESTORE"
+          | "KEY_HARD_DELETE"
+          | "BATCH_KEY_RESTORE"
+          | "BATCH_KEY_HARD_DELETE"
+          | "CREATE_KEY"
+          | "COMPLEX_EDIT"
+          | "IMPORT"
+          | "CREATE_LANGUAGE"
+          | "EDIT_LANGUAGE"
+          | "DELETE_LANGUAGE"
+          | "HARD_DELETE_LANGUAGE"
+          | "CREATE_PROJECT"
+          | "EDIT_PROJECT"
+          | "NAMESPACE_EDIT"
+          | "BATCH_PRE_TRANSLATE_BY_TM"
+          | "BATCH_MACHINE_TRANSLATE"
+          | "AUTO_TRANSLATE"
+          | "BATCH_CLEAR_TRANSLATIONS"
+          | "BATCH_COPY_TRANSLATIONS"
+          | "BATCH_SET_TRANSLATION_STATE"
+          | "BATCH_TAG_KEYS"
+          | "BATCH_UNTAG_KEYS"
+          | "BATCH_SET_KEYS_NAMESPACE"
+          | "BATCH_ASSIGN_TRANSLATION_LABEL"
+          | "BATCH_UNASSIGN_TRANSLATION_LABEL"
+          | "AUTOMATION"
+          | "CONTENT_DELIVERY_CONFIG_CREATE"
+          | "CONTENT_DELIVERY_CONFIG_UPDATE"
+          | "CONTENT_DELIVERY_CONFIG_DELETE"
+          | "CONTENT_STORAGE_CREATE"
+          | "CONTENT_STORAGE_UPDATE"
+          | "CONTENT_STORAGE_DELETE"
+          | "WEBHOOK_CONFIG_CREATE"
+          | "WEBHOOK_CONFIG_UPDATE"
+          | "WEBHOOK_CONFIG_DELETE"
+          | "COMPLEX_TAG_OPERATION"
+          | "TASKS_CREATE"
+          | "TASK_CREATE"
+          | "TASK_UPDATE"
+          | "TASK_KEYS_UPDATE"
+          | "TASK_FINISH"
+          | "TASK_CLOSE"
+          | "TASK_REOPEN"
+          | "TASK_KEY_UPDATE"
+          | "ORDER_TRANSLATION"
+          | "GLOSSARY_CREATE"
+          | "GLOSSARY_UPDATE"
+          | "GLOSSARY_DELETE"
+          | "GLOSSARY_IMPORT"
+          | "GLOSSARY_TERM_CREATE"
+          | "GLOSSARY_TERM_UPDATE"
+          | "GLOSSARY_TERM_DELETE"
+          | "GLOSSARY_TERM_TRANSLATION_UPDATE"
+          | "TRANSLATION_MEMORY_CREATE"
+          | "TRANSLATION_MEMORY_UPDATE"
+          | "TRANSLATION_MEMORY_DELETE"
+          | "TRANSLATION_MEMORY_ASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UNASSIGN_PROJECT"
+          | "TRANSLATION_MEMORY_UPDATE_PROJECT_CONFIG"
+          | "TRANSLATION_MEMORY_ENTRY_CREATE"
+          | "TRANSLATION_MEMORY_ENTRY_UPDATE"
+          | "TRANSLATION_MEMORY_ENTRY_DELETE"
+          | "TRANSLATION_MEMORY_IMPORT"
+          | "TRANSLATION_MEMORY_COPY_FROM_PROJECT"
+          | "TRANSLATION_LABELS_EDIT"
+          | "TRANSLATION_LABEL_ASSIGN"
+          | "TRANSLATION_LABEL_CREATE"
+          | "TRANSLATION_LABEL_UPDATE"
+          | "TRANSLATION_LABEL_DELETE"
+          | "CREATE_SUGGESTION"
+          | "DECLINE_SUGGESTION"
+          | "ACCEPT_SUGGESTION"
+          | "REVERSE_SUGGESTION"
+          | "DELETE_SUGGESTION"
+          | "SUGGESTION_SET_ACTIVE"
+          | "AI_PROMPT_CREATE"
+          | "AI_PROMPT_UPDATE"
+          | "AI_PROMPT_DELETE"
+          | "AI_REVIEW_SETTINGS_UPDATE"
+          | "AI_REVIEW_ENABLED_UPDATE"
+          | "AI_REVIEW_RULE_CREATE"
+          | "AI_REVIEW_RULE_UPDATE"
+          | "AI_REVIEW_RULE_DELETE"
+          | "AI_REVIEW"
+          | "AI_REVIEW_DEMOTION"
+          | "BRANCH_CREATE"
+          | "BRANCH_RENAME"
+          | "BRANCH_DELETE"
+          | "BRANCH_PROTECTION_CHANGE"
+          | "BRANCH_MERGE"
+          | "QA_ISSUE_IGNORE"
+          | "QA_ISSUE_UNIGNORE"
+        )[];
+        filterGlossaryId?: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelProjectActivityModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getGlossaryActivityModifiedEntities: {
+    parameters: {
+      path: {
+        organizationId: number;
+        revisionId: number;
+      };
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        filterEntityClass?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelModifiedEntityModel"];
         };
       };
       /** Bad Request */
@@ -21030,6 +22280,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21201,6 +22453,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -21335,6 +22608,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21506,6 +22781,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -21684,6 +22980,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21855,6 +23153,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -23875,6 +25194,63 @@ export interface operations {
     responses: {
       /** OK */
       200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+  getMentionableUsers: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        search?: string;
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelSimpleUserAccountModel"];
+        };
+      };
       /** Bad Request */
       400: {
         content: {
@@ -26524,7 +27900,7 @@ export interface operations {
       };
     };
   };
-  getAll_15: {
+  getAll_17: {
     parameters: {
       query: {
         search?: string;
@@ -27904,6 +29280,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -28075,6 +29453,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -28421,6 +29820,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -28592,6 +29993,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -30482,6 +31904,62 @@ export interface operations {
       };
     };
   };
+  /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+  uploadWithToken: {
+    parameters: {
+      query: {
+        token: string;
+      };
+    };
+    responses: {
+      /** Created */
+      201: {
+        content: {
+          "*/*": components["schemas"]["UploadedImageMcpModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          image: string;
+        };
+      };
+    };
+  };
   /** Returns initial data required by the UI to load */
   get_19: {
     responses: {
@@ -30722,6 +32200,21 @@ export interface operations {
               | "branch.management"
               | "branch.protected-modify"
               | "organization-quotas.view"
+              | "organization-members.view"
+              | "organization-members.manage"
+              | "organization-usage.view"
+              | "organization-projects.create"
+              | "organization-settings.manage"
+              | "organization.delete"
+              | "organization-slack.manage"
+              | "organization-ai.manage"
+              | "organization-glossaries.manage"
+              | "organization-glossary-terms.manage"
+              | "organization-translation-memory.view"
+              | "organization-translation-memory.manage"
+              | "organization-translation-memory-entries.manage"
+              | "organization-billing.view"
+              | "organization-billing.manage"
             )[];
           };
         };
@@ -31341,7 +32834,7 @@ export interface operations {
       };
     };
   };
-  /** Returns information about currently authenticated user. */
+  /** Returns information about currently authenticated user. Every API key can call this endpoint: a project API key gets the user who created it. */
   getInfo: {
     responses: {
       /** OK */
@@ -31744,6 +33237,50 @@ export interface operations {
       };
     };
   };
+  /** Used for the times of summary emails */
+  setTimeZone: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetTimeZoneRequest"];
+      };
+    };
+  };
   getStorageField: {
     parameters: {
       path: {
@@ -31976,6 +33513,101 @@ export interface operations {
           "application/json": components["schemas"]["PrivateUserAccountModel"];
         };
       };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getAll_16: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelConnectedAppModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  revoke_1: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
       /** Bad Request */
       400: {
         content: {
@@ -32247,6 +33879,366 @@ export interface operations {
       };
     };
   };
+  /** Returns passkeys of the current user */
+  listPasskeys: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelPasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+  registerPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+  getPasskeyAuthenticationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Records that the user declined the offer to add a passkey. The offer is made again on the same occasion 3 days after the first skip, 14 days after the second one and 90 days after each later one. A call made while the offer is still skipped changes nothing. */
+  skipPasskeyPrompt: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyPromptSkippedRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+  getPasskeyRegistrationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyRegistrationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationOptionsRequestDto"];
+      };
+    };
+  };
+  /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+  confirmPasskeysReview: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  renamePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRenameRequestDto"];
+      };
+    };
+  };
+  deletePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   /** Updates current user's password. Invalidates all previous sessions upon success. */
   updateUserPassword: {
     responses: {
@@ -32297,6 +34289,177 @@ export interface operations {
   };
   /** Resends email verification email to currently authenticated user. */
   sendEmailVerification: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  getAll_15: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelUserSessionModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  revokeCurrent: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  revokeOtherSessionsAndDisconnectApps: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  revoke: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
     responses: {
       /** OK */
       200: unknown;

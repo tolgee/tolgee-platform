@@ -69,19 +69,14 @@ export const LlmProviderPricingDialog = ({
       data-cy="llm-provider-pricing-dialog"
     >
       <DialogTitle>
-        {t(
-          'llm_provider_pricing_dialog_title',
-          'Pricing information — {providerName}',
-          { providerName: provider.name }
-        )}
+        {t('llm_provider_pricing_dialog_title', {
+          providerName: provider.name,
+        })}
       </DialogTitle>
       <DialogContent>
         {!hasPricing ? (
           <Typography color="text.secondary">
-            <T
-              keyName="llm_provider_pricing_no_pricing"
-              defaultValue="No pricing information available for this provider."
-            />
+            <T keyName="llm_provider_pricing_no_pricing" />
           </Typography>
         ) : (
           <Box display="grid" gap={3}>
@@ -111,10 +106,7 @@ export const LlmProviderPricingDialog = ({
               </Box>
             )}
             <Typography variant="body2" color="text.secondary">
-              <T
-                keyName="llm_provider_pricing_plan_note"
-                defaultValue="All values are estimates. Actual costs may vary depending on language pair and how much context is provided."
-              />
+              <T keyName="llm_provider_pricing_plan_note" />
             </Typography>
           </Box>
         )}

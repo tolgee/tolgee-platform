@@ -85,7 +85,11 @@ export const TaskPreview = ({
 
       <Box display="flex" gap="60px" justifyContent="center">
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_keys')}</StyledMetric>
+          <StyledMetric>
+            {t('create_task_preview_keys_plural', {
+              count: scope?.keyCount ?? 0,
+            })}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-keys">
             {scope ? (
               <Box display="flex" alignItems="center">
@@ -115,13 +119,21 @@ export const TaskPreview = ({
           </StyledMetric>
         </Box>
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_words')}</StyledMetric>
+          <StyledMetric>
+            {t('create_task_preview_words_plural', {
+              count: scope?.wordCount ?? 0,
+            })}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-words">
             {scope ? formatNumber(scope.wordCount) : <Skeleton />}
           </StyledMetric>
         </Box>
         <Box display="grid" alignContent="center">
-          <StyledMetric>{t('create_task_preview_characters')}</StyledMetric>
+          <StyledMetric>
+            {t('create_task_preview_characters_plural', {
+              count: scope?.characterCount ?? 0,
+            })}
+          </StyledMetric>
           <StyledMetric data-cy="task-preview-characters">
             {scope ? formatNumber(scope.characterCount) : <Skeleton />}
           </StyledMetric>

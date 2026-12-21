@@ -8,6 +8,7 @@ import {
 } from 'tg.service/http/useQueryApi';
 import { components, operations } from 'tg.service/apiSchema.generated';
 import { useUrlSearchState } from 'tg.hooks/useUrlSearchState';
+import { useUrlSearchArray } from 'tg.hooks/useUrlSearch';
 import { projectPreferencesService } from 'tg.service/ProjectPreferencesService';
 import { putBaseLangFirst } from 'tg.fixtures/putBaseLangFirst';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
@@ -20,7 +21,6 @@ import {
 } from '../types';
 import { PrefilterType } from '../../prefilters/usePrefilter';
 import { useConfig } from 'tg.globalContext/helpers';
-import { useQaChecksEnabled } from 'tg.ee';
 import { useTranslationFiltersService } from './useTranslationFilterService';
 import {
   buildSearchRequestParams,
@@ -51,6 +51,7 @@ type Props = {
   baseLang: string | undefined;
   prefilter?: PrefilterType;
   allLanguageTags?: string[];
+  qaChecksEnabled: boolean;
 };
 
 const addBaseIfMissing = (languages: string[] | undefined, base: string) => {
@@ -80,7 +81,7 @@ const flattenKeys = (
 
 export const useTranslationsService = (props: Props) => {
   const config = useConfig();
-  const qaChecksEnabled = useQaChecksEnabled();
+  const { qaChecksEnabled } = props;
 
   const [order, setOrder] = useUrlSearchState('order', {
     defaultVal: 'keyName',
@@ -98,6 +99,22 @@ export const useTranslationsService = (props: Props) => {
   const [languages, _setLanguages] = useState<string[] | undefined>(
     props.initialLangs || undefined
   );
+
+  const urlLanguages = useUrlSearchArray().languages;
+  const urlLanguagesKey = urlLanguages?.join(',');
+  useEffect(() => {
+    if (!urlLanguages?.length) {
+      return;
+    }
+    const limit = config.translationsViewLanguagesLimit;
+    const linked =
+      limit >= 0 ? urlLanguages.slice(0, limit) : [...urlLanguages];
+    if (linked.join(',') === languages?.join(',')) {
+      return;
+    }
+    _setLanguages(linked);
+    updateQuery({ languages: linked });
+  }, [urlLanguagesKey]);
 
   const [manuallyInserted, setManuallyInserted] = useState(0);
 
@@ -172,6 +189,10 @@ export const useTranslationsService = (props: Props) => {
         ? [props.prefilter.activity]
         : undefined,
     filterFailedKeysOfJob: props.prefilter?.failedJob,
+    filterNotification: props.prefilter?.notification,
+    filterSummaryFrom: props.prefilter?.summary?.from,
+    filterSummaryTo: props.prefilter?.summary?.to,
+    filterSummaryType: props.prefilter?.summary?.type,
     filterTaskNumber:
       props.prefilter?.task !== undefined ? [props.prefilter.task] : undefined,
     // the task filter is hidden while prefiltered by a task, so it must not apply unseen
@@ -327,7 +348,7 @@ export const useTranslationsService = (props: Props) => {
     if (limit >= 0 && value && value.length > limit) {
       messaging.error(
         <T
-          keyName="translations_languages_limit_reached"
+          keyName="translations_languages_limit_reached_plural"
           params={{ max: limit }}
         />
       );

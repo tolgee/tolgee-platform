@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { T } from '@tolgee/react';
 import {
   TolgeeFormat,
@@ -6,7 +7,6 @@ import {
 } from '@tginternal/editor';
 
 import { useProject } from 'tg.hooks/useProject';
-import { useQaChecksEnabled } from 'tg.ee';
 import { messageService } from 'tg.service/MessageService';
 
 import {
@@ -17,7 +17,7 @@ import {
   usePutTranslation,
 } from 'tg.service/TranslationHooks';
 import { components } from 'tg.service/apiSchema.generated';
-import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/SuggestionsFirst';
+import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/utils';
 
 import type { useTranslationsService } from './useTranslationsService';
 import type { useRefsService } from './useRefsService';
@@ -32,6 +32,7 @@ import type { usePositionService } from './usePositionService';
 import { TranslationViewModel } from '../../ToolsPanel/common/types';
 import { getTranslationPermissions } from '../../cell/editorMainActions/getEditorActions';
 import { applyQaReplacement, QaReplacementParams } from 'tg.fixtures/qaUtils';
+import { createRepeatSkippingInsert } from 'tg.component/editor/utils/insertAtSelection';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 type TranslationModel = components['schemas']['TranslationViewModel'];
@@ -43,6 +44,7 @@ type Props = {
   taskService: ReturnType<typeof useTaskService>;
   branchName?: string;
   allLanguages: LanguageModel[];
+  qaChecksEnabled: boolean;
 };
 
 export type CorrectTranslationParams = {
@@ -83,9 +85,11 @@ function findTranslationInList(
 export const useEditService = ({
   positionService,
   translationService,
+  viewRefs,
   taskService,
   branchName,
   allLanguages,
+  qaChecksEnabled,
 }: Props) => {
   const {
     position,
@@ -97,13 +101,13 @@ export const useEditService = ({
   } = positionService;
 
   const project = useProject();
-  const qaChecksEnabled = useQaChecksEnabled();
 
   const putKey = usePutKey();
   const putTranslation = usePutTranslation();
   const putTag = usePutTag();
   const deleteTag = useDeleteTag();
   const postSuggestion = usePostTranslationSuggestion();
+  const insertUnlessRepeated = useRef(createRepeatSkippingInsert());
 
   const mutateTranslationKey = async (payload: SetEdit) => {
     if (payload.value !== getEditOldValue()) {
@@ -391,13 +395,22 @@ export const useEditService = ({
     setEditValueString(currentValue + value);
   };
 
+  const insertEditValueAtCursor = (value: string) => {
+    const view = viewRefs.activeEditorRef.current?.current;
+    if (!view) {
+      appendEditValueString(value);
+      return;
+    }
+    insertUnlessRepeated.current(view, value);
+  };
+
   return {
     changeField,
     canEditTranslation,
     correctTranslation,
     setEditValue,
     setEditValueString,
-    appendEditValueString,
+    insertEditValueAtCursor,
     isLoading:
       putKey.isLoading ||
       putTranslation.isLoading ||

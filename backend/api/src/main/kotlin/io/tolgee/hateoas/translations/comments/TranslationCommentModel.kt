@@ -22,4 +22,6 @@ open class TranslationCommentModel(
   val createdAt: Date,
   @Schema(description = "Date when it was updated")
   val updatedAt: Date,
+  @Schema(description = "People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed.")
+  val mentionedUsers: List<SimpleUserAccountModel> = emptyList(),
 ) : RepresentationModel<TranslationCommentModel>()

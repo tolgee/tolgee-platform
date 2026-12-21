@@ -37,7 +37,7 @@ import io.tolgee.repository.aiReview.TranslationAiReviewRepository
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
-import io.tolgee.util.runSentryCatching
+import io.tolgee.util.runSentryRethrowing
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -64,7 +64,7 @@ class AiReviewActivityListener(
   @EventListener
   fun onActivity(event: OnProjectActivityEvent) {
     if (bypass) return
-    runSentryCatching {
+    runSentryRethrowing {
       val revision = event.activityRevision
       val projectId = revision.projectId ?: return
       val entities = event.modifiedEntities.values.flatMap { it.values }
@@ -82,7 +82,7 @@ class AiReviewActivityListener(
   @EventListener
   fun onBatchJobFinalized(event: OnBatchJobFinalized) {
     if (bypass) return
-    runSentryCatching {
+    runSentryRethrowing {
       val projectId = event.job.projectId ?: return
       when (event.job.type) {
         BatchJobType.AI_REVIEW -> Unit
@@ -96,7 +96,7 @@ class AiReviewActivityListener(
   @EventListener
   fun onQaIssuesIgnored(event: OnQaIssuesIgnored) {
     if (bypass) return
-    runSentryCatching {
+    runSentryRethrowing {
       aiReviewQueueService.onQaIssuesIgnored(event.projectId, event.translationIds)
     }
   }
@@ -105,7 +105,7 @@ class AiReviewActivityListener(
   fun onBatchJobCancelled(event: OnBatchJobCancelled) {
     if (bypass) return
     if (event.job.type != BatchJobType.AI_REVIEW) return
-    runSentryCatching {
+    runSentryRethrowing {
       aiReviewRunService.onRunCancelled(event.job.id)
     }
   }
@@ -174,7 +174,7 @@ class AiReviewActivityListener(
     systemActor: SystemActor?,
     authorId: Long?,
   ) {
-    if (systemActor != null) return
+    if (systemActor == SystemActor.AI_REVIEWER) return
     // Also while the feature is off: a kept row would make the human review AI-managed again
     // when the feature comes back.
     val aiReviewOn by lazy { isAiReviewOn(projectId) }

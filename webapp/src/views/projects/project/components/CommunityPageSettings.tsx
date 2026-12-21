@@ -14,6 +14,7 @@ import { useProject } from 'tg.hooks/useProject';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 import { CommunityInContextDialog } from 'tg.views/projects/project/components/CommunityInContextDialog';
+import { CommunityOssFreePlanNote } from 'tg.views/projects/project/components/CommunityOssFreePlanNote';
 import { CommunitySetupStepper } from 'tg.views/projects/project/components/CommunitySetupStepper';
 import { CommunityShareDialog } from 'tg.views/projects/project/components/CommunityShareDialog';
 import { CommunityTextDialog } from 'tg.views/projects/project/components/CommunityTextDialog';
@@ -133,9 +134,8 @@ export const CommunityPageSettings = (props: {
         projectId={project.id}
         shared={values.communityShared}
         saving={communityPageLoadable.isLoading}
-        onSave={(communityShared) =>
-          saveCommunityPage({ communityShared }, closeEditor)
-        }
+        onDone={() => saveCommunityPage({ communityShared: true }, closeEditor)}
+        onClose={closeEditorUnlessSaving}
       />
     ),
   };
@@ -172,7 +172,7 @@ export const CommunityPageSettings = (props: {
           data-cy="project-settings-community-page-toggle"
         >
           <Typography fontSize={16}>
-            {t('community_settings_page_title', 'Community project page')}
+            {t('community_settings_page_title')}
           </Typography>
           {open ? (
             <ChevronUp width={20} height={20} />
@@ -188,7 +188,7 @@ export const CommunityPageSettings = (props: {
           variant="body2"
           data-cy="project-settings-community-page-view"
         >
-          {t('community_settings_view_page', 'View page')}
+          {t('community_settings_view_page')}
         </LinkExternal>
       </Box>
       <Collapse in={open}>
@@ -228,7 +228,7 @@ export const CommunityPageSettings = (props: {
                 size="small"
                 disabled={!props.canEdit}
                 onClick={() => openEditor(row.key)}
-                aria-label={t('community_settings_edit', 'Edit')}
+                aria-label={t('community_settings_edit')}
                 data-cy="project-settings-community-page-edit"
                 data-cy-item={row.key}
               >
@@ -238,6 +238,7 @@ export const CommunityPageSettings = (props: {
           ))}
         </Box>
       </Collapse>
+      <CommunityOssFreePlanNote />
       {editing && editors[editing]}
       {props.setupOpen && props.canEdit && (
         <CommunitySetupStepper

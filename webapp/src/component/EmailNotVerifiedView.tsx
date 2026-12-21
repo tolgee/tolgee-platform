@@ -10,6 +10,10 @@ import { BaseView } from 'tg.component/layout/BaseView';
 import { Redirect } from 'react-router-dom';
 import { useState } from 'react';
 import { useTimerCountdown } from 'tg.fixtures/useTimerCountdown';
+import {
+  emailVerificationDarkUrl,
+  emailVerificationLightUrl,
+} from '@tginternal/library/illustrations';
 
 const StyledContainer = styled('div')`
   display: flex;
@@ -61,8 +65,8 @@ export const EmailNotVerifiedView = () => {
   const theme = useTheme();
   const imageSrc =
     theme.palette.mode === 'dark'
-      ? '/images/emailVerificationDark.svg'
-      : '/images/emailVerification.svg';
+      ? emailVerificationDarkUrl
+      : emailVerificationLightUrl;
 
   const email = useEmailAwaitingVerification();
 

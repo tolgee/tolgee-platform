@@ -891,19 +891,19 @@ class ProjectExportImportImporterTest : AbstractSpringTest() {
     }
 
   @Test
-  fun `rejects an archive whose avatar blob is a decodable but non-thumbnailable image`() {
-    // 200x1 decodes and survives getThumbnail(200) but floors to a zero dimension at storeAvatarFiles'
-    // getThumbnail(50) — a decodable-but-unthumbnailable avatar that must be a clean 400, not a 500.
-    val degenerate =
+  fun `imports an archive whose avatar is one pixel high`() {
+    val onePixelHigh =
       ByteArrayOutputStream().use { out ->
         ImageIO.write(BufferedImage(200, 1, BufferedImage.TYPE_INT_RGB), "png", out)
         out.toByteArray()
       }
     val zip =
-      rezipReplacing(exportZip(source.project.id), degenerate) {
+      rezipReplacing(exportZip(source.project.id), onePixelHigh) {
         it.startsWith("${ExportZipLayout.BLOBS_DIR}avatar/")
       }
-    assertImportRejected(zip, Message.PROJECT_IMPORT_CORRUPT_ARCHIVE)
+    importer.import(ByteArrayInputStream(zip), target.targetProject.id, source.adminUser.id, VERSION)
+
+    assertThat(projectAvatarHash(target.targetProject.id)).isNotNull()
   }
 
   private fun rezipReplacing(

@@ -263,10 +263,7 @@ export const LanguageSettingsForm = ({
         <StyledSettings>
           <FormControlLabel
             data-cy="mt-language-dialog-auto-machine-translation"
-            label={t(
-              'project_languages_new_keys_machine_translations_switch',
-              'Enable machine translation with primary provider'
-            )}
+            label={t('project_languages_new_keys_machine_translations_switch')}
             checked={values.autoTranslation?.usingMachineTranslation || false}
             onChange={() =>
               toggleCheckBox('autoTranslation.usingMachineTranslation')
@@ -276,10 +273,7 @@ export const LanguageSettingsForm = ({
           />
           <FormControlLabel
             data-cy="mt-language-dialog-auto-translation-memory"
-            label={t(
-              'project_languages_new_keys_translation_memory_switch',
-              'Enable translation memory'
-            )}
+            label={t('project_languages_new_keys_translation_memory_switch')}
             checked={values.autoTranslation?.usingTranslationMemory || false}
             onChange={() =>
               toggleCheckBox('autoTranslation.usingTranslationMemory')
@@ -289,8 +283,7 @@ export const LanguageSettingsForm = ({
           <FormControlLabel
             data-cy="mt-language-dialog-auto-for-import"
             label={t(
-              'project_languages_auto_translation_enable_for_import_switch',
-              'Enable for import'
+              'project_languages_auto_translation_enable_for_import_switch'
             )}
             checked={values.autoTranslation?.enableForImport || false}
             onChange={() => toggleCheckBox('autoTranslation.enableForImport')}

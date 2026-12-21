@@ -17,6 +17,7 @@ import io.tolgee.model.Permission
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.isAdmin
 import io.tolgee.repository.OrganizationRepository
@@ -171,7 +172,9 @@ class OrganizationService(
         tolgeeProperties.authentication.userCanCreateOrganizations &&
           userAccount.thirdPartyAuthType !== ThirdPartyAuthType.SSO
 
-      if (canCreateOrganizations || userAccount.isAdmin()) {
+      val hasUsableAdminRole =
+        userAccount.isAdmin() && !authenticationFacade.isServerRoleSuspendedFor(userAccount.id)
+      if (canCreateOrganizations || hasUsableAdminRole) {
         return@let createPreferred(userAccount)
       }
       null
@@ -184,25 +187,37 @@ class OrganizationService(
     requestParamsDto: OrganizationRequestParamsDto,
     exceptOrganizationId: Long? = null,
   ): Page<OrganizationView> {
-    return findPermittedPaged(
-      pageable,
-      requestParamsDto.filterCurrentUserOwner,
-      requestParamsDto.search,
-      exceptOrganizationId,
-    )
+    if (requestParamsDto.filterCurrentUserOwner) {
+      return findPermittedPaged(
+        pageable,
+        listOf(OrganizationRoleType.OWNER),
+        requestParamsDto.search,
+        exceptOrganizationId,
+      )
+    }
+    return findPermittedPaged(pageable, OrganizationRoleType.entries, requestParamsDto.search, exceptOrganizationId)
   }
 
   @Transactional(readOnly = true)
-  fun findPermittedPaged(
+  fun findPermittedPagedByScopes(
     pageable: Pageable,
-    filterCurrentUserOwner: Boolean = false,
+    requiredScopes: Collection<Scope>,
     search: String? = null,
     exceptOrganizationId: Long? = null,
+  ): Page<OrganizationView> {
+    return findPermittedPaged(pageable, OrganizationRoleType.holding(requiredScopes), search, exceptOrganizationId)
+  }
+
+  private fun findPermittedPaged(
+    pageable: Pageable,
+    roleTypes: Collection<OrganizationRoleType>,
+    search: String?,
+    exceptOrganizationId: Long?,
   ): Page<OrganizationView> {
     return organizationRepository.findAllPermitted(
       userId = authenticationFacade.authenticatedUser.id,
       pageable = pageable,
-      roleType = if (filterCurrentUserOwner) OrganizationRoleType.OWNER else null,
+      roleTypes = roleTypes,
       search = search,
       exceptOrganizationId = exceptOrganizationId,
     )
@@ -322,8 +337,8 @@ class OrganizationService(
   @Transactional
   @Caching(
     evict = [
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.id"),
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.slug"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'id', #organization.id}"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'slug', #organization.slug}"),
     ],
   )
   fun removeAvatar(organization: Organization) {
@@ -333,8 +348,8 @@ class OrganizationService(
   @Transactional
   @Caching(
     evict = [
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.id"),
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.slug"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'id', #organization.id}"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'slug', #organization.slug}"),
     ],
   )
   fun setAvatar(
@@ -374,8 +389,8 @@ class OrganizationService(
 
   @Caching(
     evict = [
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.id"),
-      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "#organization.slug"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'id', #organization.id}"),
+      CacheEvict(cacheNames = [Caches.ORGANIZATIONS], key = "{'slug', #organization.slug}"),
     ],
   )
   fun save(organization: Organization) {

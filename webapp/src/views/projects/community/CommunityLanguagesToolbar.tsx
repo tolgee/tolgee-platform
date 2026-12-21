@@ -28,16 +28,16 @@ export const CommunityLanguagesToolbar = ({
   const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
 
   const sortOptions = [
-    { value: 'name', label: t('community_languages_sort_name', 'A to Z') },
+    { value: 'name', label: t('community_languages_sort_name') },
     {
       value: 'nameDesc',
-      label: t('community_languages_sort_name_desc', 'Z to A'),
+      label: t('community_languages_sort_name_desc'),
     },
     {
       value: 'workLeft',
-      label: t('community_languages_sort_work_left', 'Most work left'),
+      label: t('community_languages_sort_work_left'),
     },
-    { value: 'done', label: t('community_languages_sort_done', 'Most done') },
+    { value: 'done', label: t('community_languages_sort_done') },
   ];
 
   return (
@@ -58,10 +58,10 @@ export const CommunityLanguagesToolbar = ({
         onSearch={onSearch}
         variant="outlined"
         size="small"
-        placeholder={t('community_languages_search', 'Search languages')}
+        placeholder={t('community_languages_search')}
         sx={{ width: { xs: '100%', sm: 250 } }}
       />
-      <Tooltip title={t('community_languages_sort_tooltip', 'Sort languages')}>
+      <Tooltip title={t('community_languages_sort_tooltip')}>
         <Badge
           color="primary"
           variant="dot"

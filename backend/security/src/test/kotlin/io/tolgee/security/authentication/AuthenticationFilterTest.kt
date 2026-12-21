@@ -26,6 +26,7 @@ import io.tolgee.dtos.cacheable.PatDto
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.model.UserAccount
+import io.tolgee.security.ClientIpResolver
 import io.tolgee.security.oauth2.OAuth2AccessTokenResolver
 import io.tolgee.security.oauth2.OAuth2Audience
 import io.tolgee.security.ratelimit.RateLimitPolicy
@@ -105,6 +106,7 @@ class AuthenticationFilterTest {
       patService,
       DisabledAuthenticationResolver(userAccountService, tolgeeProperties),
       ssoDelegate,
+      TolgeeProperties().let { AdminIpGuard(it, ClientIpResolver(it)) },
     )
 
   private val authenticationFacade =

@@ -2,6 +2,7 @@ package io.tolgee.service.projectExportImport
 
 import io.tolgee.model.AiPlaygroundResult
 import io.tolgee.model.ApiKey
+import io.tolgee.model.AuthAuditEvent
 import io.tolgee.model.AuthProviderChangeRequest
 import io.tolgee.model.AutoTranslationConfig
 import io.tolgee.model.DismissedAnnouncement
@@ -26,6 +27,7 @@ import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.UploadedImage
 import io.tolgee.model.UserAccount
 import io.tolgee.model.UserPreferences
+import io.tolgee.model.UserSession
 import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
@@ -69,10 +71,13 @@ import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import io.tolgee.model.keyBigMeta.KeysDistance
 import io.tolgee.model.mtServiceConfig.MtServiceConfig
 import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationProjectSetting
 import io.tolgee.model.notifications.NotificationSetting
 import io.tolgee.model.oauth2.OAuth2ClientDocumentCheck
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.oauth2.OAuth2SupersededRefreshToken
+import io.tolgee.model.passkey.UserPasskey
+import io.tolgee.model.passkey.WebauthnChallenge
 import io.tolgee.model.qa.LanguageQaConfig
 import io.tolgee.model.qa.ProjectQaConfig
 import io.tolgee.model.qa.TranslationQaIssue
@@ -84,6 +89,7 @@ import io.tolgee.model.slackIntegration.SlackMessageInfo
 import io.tolgee.model.slackIntegration.SlackUserConnection
 import io.tolgee.model.task.Task
 import io.tolgee.model.task.TaskKey
+import io.tolgee.model.temp.NotificationKey
 import io.tolgee.model.temp.UnsuccessfulJobKey
 import io.tolgee.model.translation.Label
 import io.tolgee.model.translation.Translation
@@ -143,10 +149,14 @@ object ProjectExportImportPolicyRegistry {
         OAuth2Grant::class,
         OAuth2ClientDocumentCheck::class,
         OAuth2SupersededRefreshToken::class,
+        UserSession::class,
+        AuthAuditEvent::class,
         UserPreferences::class,
         EmailVerification::class,
         SsoTenant::class,
         AuthProviderChangeRequest::class,
+        UserPasskey::class,
+        WebauthnChallenge::class,
         DismissedAnnouncement::class,
         QuickStart::class,
         ActivityRevision::class,
@@ -198,6 +208,8 @@ object ProjectExportImportPolicyRegistry {
         TranslationMemoryProject::class,
         Notification::class,
         NotificationSetting::class,
+        NotificationProjectSetting::class,
+        NotificationKey::class,
         UploadedImage::class,
         TranslationAgency::class,
         InstanceId::class,

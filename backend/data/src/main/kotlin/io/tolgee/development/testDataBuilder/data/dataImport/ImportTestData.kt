@@ -214,6 +214,28 @@ class ImportTestData {
     return user.self
   }
 
+  fun addViewOnlyMember(): UserAccount {
+    val user =
+      this.root.addUserAccount {
+        name = "View only member"
+        username = "view_only_member"
+      }
+    this.projectBuilder.addPermission {
+      this.user = user.self
+      this.type = ProjectPermissionType.VIEW
+    }
+    return user.self
+  }
+
+  fun makeProjectPublicAndAddNonMember(): UserAccount {
+    project.public = true
+    return this.root
+      .addUserAccount {
+        name = "Non member"
+        username = "non_member"
+      }.self
+  }
+
   fun addImportSettingsOfTwoMembers() {
     val secondMember =
       this.root.addUserAccount {
@@ -264,6 +286,30 @@ class ImportTestData {
       viewLanguages.add(english)
     }
     return user.self
+  }
+
+  fun useTranslateAndCreateKeysUser(): UserAccount {
+    val user =
+      this.root.addUserAccount {
+        name = "Translate and create keys user"
+        username = "translate_and_create_keys_user"
+      }
+    this.import.author = user.self
+    this.projectBuilder.addPermission {
+      this.user = user.self
+      this.scopes = arrayOf(Scope.TRANSLATIONS_EDIT, Scope.KEYS_CREATE)
+      this.type = null
+    }
+    return user.self
+  }
+
+  fun addImportedDescriptionToExistingKey() {
+    importBuilder.data.importFiles
+      .flatMap { it.data.importKeys }
+      .single { it.self.name == "what a beautiful key" }
+      .addMeta {
+        description = "Imported description"
+      }
   }
 
   fun addEmptyKey() {

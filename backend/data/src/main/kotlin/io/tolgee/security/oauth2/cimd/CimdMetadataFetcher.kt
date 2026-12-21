@@ -16,7 +16,9 @@
 
 package io.tolgee.security.oauth2.cimd
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.security.oauth2.OAuth2Client
+import io.tolgee.security.oauth2.OAuth2Constants
 import io.tolgee.security.oauth2.UrlOrigins
 import io.tolgee.security.oauth2.lowercaseHost
 import io.tolgee.security.oauth2.lowercaseScheme
@@ -29,7 +31,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 /**
- * Resolves an unknown client presenting an HTTPS URL as its `client_id` into an unverified [CimdClient]. No
+ * Resolves an unknown client presenting an HTTPS URL as its `client_id` into a [CimdClient]. No
  * document can make it throw, because this runs on `/oauth2/authorize` and a throw would turn a crafted document
  * into a 500. It does propagate [CimdNoCapacityException] from the fetcher, which says nothing about the client and
  * which every caller must catch.
@@ -37,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper
 @Component
 class CimdMetadataFetcher(
   private val documentFetcher: CimdDocumentFetcher,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
   private val mapper = JsonMapper.builder().build()
 
@@ -83,7 +86,9 @@ class CimdMetadataFetcher(
         name = name,
         redirectUris = redirectUris,
         requiredScopes = emptyList(),
-        verified = false,
+        verified =
+          clientIdUrl in OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS ||
+            clientIdUrl in tolgeeProperties.oauth2.verifiedClientIds,
         hasMetadataDocument = true,
         metadataHash = consentedTermsHash(clientIdUrl, redirectUris, grantTypes),
       )

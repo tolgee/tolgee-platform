@@ -125,12 +125,13 @@ class BranchSnapshotService(
     val sql =
       """
       INSERT INTO branch_key_meta_snapshot (
-        id, description, custom, tags, key_snapshot_id, created_at, updated_at
+        id, description, custom, usage_context, tags, key_snapshot_id, created_at, updated_at
       )
       SELECT
         nextval('hibernate_sequence'),
         km.description,
         km.custom,
+        km.usage_context,
         (SELECT coalesce(jsonb_agg(t.name), '[]'::jsonb)
          FROM key_meta_tags kmt
          JOIN tag t ON t.id = kmt.tags_id

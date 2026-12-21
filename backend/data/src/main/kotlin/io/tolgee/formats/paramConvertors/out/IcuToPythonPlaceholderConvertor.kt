@@ -6,9 +6,7 @@ import io.tolgee.formats.escapePercentSign
 
 class IcuToPythonPlaceholderConvertor : FromIcuPlaceholderConvertor {
   private val baseToCLikePlaceholderConvertor =
-    BaseToCLikePlaceholderConvertor(
-      defaultSpecifier = "s",
-    ) {
+    BaseToCLikePlaceholderConvertor {
       getArgNameString(it)
     }
 

@@ -3,13 +3,14 @@ import { Box, Link as MuiLink, styled, useTheme } from '@mui/material';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { BatchIndicator } from './BatchIndicator';
-import { useTolgee, useTranslate } from '@tolgee/react';
+import { useTranslate } from '@tolgee/react';
 import { AvatarImg } from 'tg.component/common/avatar/AvatarImg';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { useBatchOperationTypeTranslate } from 'tg.translationTools/useBatchOperationTypeTranslation';
 import { OperationAbortButton } from './OperationAbortButton';
 import { LINKS, PARAMS, QUERY } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
+import { useDateFormatter } from 'tg.hooks/useLocale';
 import { Link } from 'react-router-dom';
 
 type BatchJobModel = components['schemas']['BatchJobModel'];
@@ -41,7 +42,7 @@ type Props = {
 };
 
 export const OperationsList = ({ data }: Props) => {
-  const tolgee = useTolgee(['language']);
+  const formatDate = useDateFormatter();
   const project = useProject();
   const translateType = useBatchOperationTypeTranslate();
   const theme = useTheme();
@@ -52,13 +53,11 @@ export const OperationsList = ({ data }: Props) => {
       {data?.map((o) => (
         <React.Fragment key={o.id}>
           <StyledCell>
-            {Intl.DateTimeFormat(tolgee.getLanguage(), {
-              timeStyle: 'short',
-            }).format(o.updatedAt)}
+            {formatDate(o.updatedAt, { timeStyle: 'short' })}
           </StyledCell>
           <StyledCell>{translateType(o.type)}</StyledCell>
           <StyledCell>
-            {t('batch_operation_progress', {
+            {t('batch_operation_progress_plural', {
               totalItems: o.totalItems,
               progress: o.progress,
             })}

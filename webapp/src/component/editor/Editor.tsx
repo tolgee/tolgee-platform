@@ -85,6 +85,7 @@ export type EditorProps = {
   editorRef?: React.RefObject<EditorView | null>;
   examplePluralNum?: number;
   nested?: boolean;
+  extensions?: Extension[];
 };
 
 function useRefGroup<T>(value: T): RefObject<T> {
@@ -107,6 +108,7 @@ export const Editor: React.FC<React.PropsWithChildren<EditorProps>> = ({
   editorRef,
   examplePluralNum,
   nested,
+  extensions,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>();
@@ -198,6 +200,7 @@ export const Editor: React.FC<React.PropsWithChildren<EditorProps>> = ({
           placeholders.current.of([]),
           isolates.current.of([]),
           direction === 'rtl' ? htmlIsolatesPlugin : [],
+          extensions ?? [],
         ],
       }),
     });
@@ -245,8 +248,10 @@ export const Editor: React.FC<React.PropsWithChildren<EditorProps>> = ({
     }
     const editorValue = state.doc.toString();
     if (isExternalValue(value, editorValue, emittedValues.current)) {
+      const text = state.toText(value || '');
       const transaction = state.update({
-        changes: { from: 0, to: state.doc.length, insert: value || '' },
+        changes: { from: 0, to: state.doc.length, insert: text },
+        selection: { anchor: text.length },
       });
       editor.current?.update([transaction]);
       emittedValues.current.clear();

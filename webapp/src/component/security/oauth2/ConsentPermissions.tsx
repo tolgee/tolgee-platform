@@ -20,18 +20,18 @@ import {
 } from 'tg.component/security/oauth2/consentScopeGroups';
 import { clampApprovedScopes } from 'tg.component/security/oauth2/consentScopeSelection';
 
-const StyledPermissionsHeader = styled(Box)`
+export const StyledPermissionsHeader = styled(Box)`
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   margin-top: ${({ theme }) => theme.spacing(2)};
 `;
 
-const StyledSectionTitle = styled('div')`
+export const StyledSectionTitle = styled('div')`
   font-weight: 600;
 `;
 
-const StyledGroup = styled('div')`
+export const StyledGroup = styled('div')`
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -39,12 +39,13 @@ const StyledGroup = styled('div')`
   margin-top: ${({ theme }) => theme.spacing(1)};
 `;
 
-const StyledGroupLabel = styled('div')`
+export const StyledGroupLabel = styled('div')`
   color: ${({ theme }) => theme.palette.text.secondary};
   margin-right: ${({ theme }) => theme.spacing(0.5)};
 `;
 
 type Props = {
+  title?: React.ReactNode;
   requestedScopes: string[];
   requiredScopes: string[];
   selectedScopes: string[];
@@ -52,6 +53,7 @@ type Props = {
 };
 
 export const ConsentPermissions: React.FC<Props> = ({
+  title,
   requestedScopes,
   requiredScopes,
   selectedScopes,
@@ -90,10 +92,7 @@ export const ConsentPermissions: React.FC<Props> = ({
     <>
       <StyledPermissionsHeader>
         <StyledSectionTitle>
-          <T
-            keyName="oauth2_consent_permissions_title"
-            defaultValue="Permissions"
-          />
+          {title ?? <T keyName="oauth2_consent_permissions_title" />}
         </StyledSectionTitle>
         {editing ? (
           <Link
@@ -102,7 +101,7 @@ export const ConsentPermissions: React.FC<Props> = ({
             data-cy="oauth2-consent-deselect-all"
             onClick={() => selectScopes([])}
           >
-            {t('oauth2_consent_deselect_all', 'Deselect all')}
+            {t('oauth2_consent_deselect_all')}
           </Link>
         ) : (
           <Link
@@ -111,7 +110,7 @@ export const ConsentPermissions: React.FC<Props> = ({
             data-cy="oauth2-consent-modify"
             onClick={() => setEditing(true)}
           >
-            {t('oauth2_consent_modify', 'Modify')}
+            {t('oauth2_consent_modify')}
           </Link>
         )}
       </StyledPermissionsHeader>
@@ -122,11 +121,8 @@ export const ConsentPermissions: React.FC<Props> = ({
             <StyledGroupLabel>
               <T
                 keyName="oauth2_consent_scope_group_label"
-                defaultValue="{group}:"
                 params={{
-                  group:
-                    group.label ??
-                    t('oauth2_consent_scope_group_global', 'Global'),
+                  group: group.label ?? t('oauth2_consent_scope_group_global'),
                 }}
               />
             </StyledGroupLabel>
@@ -135,7 +131,7 @@ export const ConsentPermissions: React.FC<Props> = ({
                 size="small"
                 data-cy="oauth2-consent-scope"
                 data-cy-scope="_all"
-                label={t('oauth2_consent_scope_all', 'All permissions')}
+                label={t('oauth2_consent_scope_all')}
               />
             ) : (
               group.scopes.map((s) => (

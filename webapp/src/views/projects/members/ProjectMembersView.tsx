@@ -146,12 +146,12 @@ export const ProjectMembersView: FunctionComponent<
               >
                 <Tab
                   value="team"
-                  label={t('project_members_tab_team', 'Team')}
+                  label={t('project_members_tab_team')}
                   data-cy="project-members-tab-team"
                 />
                 <Tab
                   value="community"
-                  label={t('project_members_tab_community', 'Community')}
+                  label={t('project_members_tab_community')}
                   data-cy="project-members-tab-community"
                 />
               </StyledTabs>

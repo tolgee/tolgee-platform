@@ -60,6 +60,12 @@ class ActivityRevision : java.io.Serializable {
    */
   var authorId: Long? = null
 
+  /**
+   * The impersonator, when the change was made through impersonation. Same no-foreign-key reasoning
+   * as [authorId].
+   */
+  var actingAuthorId: Long? = null
+
   @Column(columnDefinition = "jsonb")
   @Type(JsonBinaryType::class)
   var meta: MutableMap<String, Any?>? = null
@@ -111,6 +117,17 @@ class ActivityRevision : java.io.Serializable {
 
   @Transient
   var cancelledBatchJobExecutionCount: Int? = null
+
+  fun copyForRetry(): ActivityRevision =
+    ActivityRevision().also {
+      it.type = type
+      it.systemActor = systemActor
+      it.projectId = projectId
+      it.organizationId = organizationId
+      it.authorId = authorId
+      it.actingAuthorId = actingAuthorId
+      it.batchJobChunkExecution = batchJobChunkExecution
+    }
 
   companion object {
     @Configurable

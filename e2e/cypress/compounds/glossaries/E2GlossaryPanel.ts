@@ -2,11 +2,14 @@ import { gcy } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
 export class E2GlossaryPanel {
-  hoverOnTermPreview(name: string) {
-    gcy('glossary-term-preview-container')
+  getTermPreview(name: string) {
+    return gcy('glossary-term-preview-container')
       .filter(`:contains("${name}")`)
-      .first()
-      .trigger('mouseover');
+      .first();
+  }
+
+  hoverOnTermPreview(name: string) {
+    this.getTermPreview(name).trigger('mouseover');
 
     // Wait for the edit button to appear in the tooltip
     gcy('glossary-term-preview-edit-button').should('be.visible');

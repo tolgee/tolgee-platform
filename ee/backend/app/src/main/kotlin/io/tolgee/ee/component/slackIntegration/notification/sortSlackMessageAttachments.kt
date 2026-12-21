@@ -2,33 +2,40 @@ package io.tolgee.ee.component.slackIntegration.notification
 
 import com.slack.api.model.Attachment
 
-fun sortSlackMessageAttachments(attachments: MutableList<Attachment>): MutableList<Attachment> {
-  fun getLanguageName(attachment: Attachment): String {
-    val textBlock = attachment.blocks[0].toString()
-    // Assuming the language name is surrounded by asterisks (e.g., 🇸🇬 *Chinese*)
-    return textBlock.substringAfter('*').substringBefore('*').trim()
+/** Slack rejects a message with more attachments with the `too_many_attachments` error. */
+const val MAX_SLACK_MESSAGE_ATTACHMENTS = 100
+
+fun sortAndLimitSlackMessageAttachments(
+  languageAttachmentsByPriority: List<Attachment>,
+  buttonAttachment: Attachment,
+  createHiddenLanguagesAttachment: (hiddenCount: Int) -> Attachment,
+): List<Attachment> {
+  val slotsBesideButton = MAX_SLACK_MESSAGE_ATTACHMENTS - 1
+  if (languageAttachmentsByPriority.size <= slotsBesideButton) {
+    return sortLanguageAttachments(languageAttachmentsByPriority) + buttonAttachment
   }
 
-  val baseLanguageAttachmentIndex =
-    attachments.indexOfFirst {
-      it.blocks[0].toString().contains("(base)")
-    }
-  val baseLanguageAttachment =
-    if (baseLanguageAttachmentIndex != -1) {
-      attachments.removeAt(baseLanguageAttachmentIndex)
-    } else {
-      null
-    }
+  val slotsBesideButtonAndHiddenLanguages = slotsBesideButton - 1
+  val shownLanguageAttachments =
+    languageAttachmentsByPriority
+      .sortedByDescending { isBaseLanguageAttachment(it) }
+      .take(slotsBesideButtonAndHiddenLanguages)
+  val hiddenCount = languageAttachmentsByPriority.size - shownLanguageAttachments.size
 
-  val buttonAttachment = attachments.removeAt(attachments.size - 1)
+  return sortLanguageAttachments(shownLanguageAttachments) +
+    createHiddenLanguagesAttachment(hiddenCount) +
+    buttonAttachment
+}
 
-  attachments.sortBy { getLanguageName(it) }
+private fun sortLanguageAttachments(attachments: List<Attachment>): List<Attachment> =
+  attachments.sortedWith(
+    compareByDescending<Attachment> { isBaseLanguageAttachment(it) }.thenBy { getLanguageName(it) },
+  )
 
-  baseLanguageAttachment?.let {
-    attachments.add(0, it)
-  }
+private fun isBaseLanguageAttachment(attachment: Attachment) = attachment.blocks[0].toString().contains("(base)")
 
-  attachments.add(buttonAttachment)
-
-  return attachments
+private fun getLanguageName(attachment: Attachment): String {
+  val textBlock = attachment.blocks[0].toString()
+  // Assuming the language name is surrounded by asterisks (e.g., 🇸🇬 *Chinese*)
+  return textBlock.substringAfter('*').substringBefore('*').trim()
 }

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.dtos.request.slack.SlackCommandDto
 import io.tolgee.dtos.response.SlackMessageDto
 import io.tolgee.dtos.slackintegration.SlackConfigDto
@@ -26,6 +27,9 @@ import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.slackIntegration.SlackEventType
+import io.tolgee.security.authentication.AdminIpGuard
+import io.tolgee.security.authentication.TolgeeAuthentication
+import io.tolgee.security.authentication.withSecurityContext
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.PermissionService
 import io.tolgee.util.I18n
@@ -61,6 +65,7 @@ class SlackSlashCommandController(
   private val slackSlackCommandBlocksProvider: SlackSlackCommandBlocksProvider,
   private val tolgeeProperties: TolgeeProperties,
   private val enabledFeaturesProvider: EnabledFeaturesProvider,
+  private val adminIpGuard: AdminIpGuard,
 ) : Logging {
   @Suppress("UastIncorrectHttpHeaderInspection")
   @PostMapping
@@ -218,7 +223,7 @@ class SlackSlashCommandController(
     isGlobal: Boolean?,
   ): SlackMessageDto {
     val user = getUserAccount(payload)
-    checkPermissions(projectId, userAccountId = user.id)
+    checkPermissions(projectId, user)
     val slackConfigDto =
       SlackConfigDto(
         project = getProject(projectId),
@@ -246,7 +251,7 @@ class SlackSlashCommandController(
     languageTag: String,
   ): SlackMessageDto {
     val user = getUserAccount(payload)
-    checkPermissions(projectId, user.id)
+    checkPermissions(projectId, user)
 
     slackConfigManageService.delete(projectId, payload.channel_id, languageTag)
 
@@ -257,20 +262,32 @@ class SlackSlashCommandController(
 
   private fun checkPermissions(
     projectId: Long,
-    userAccountId: Long,
+    userAccount: UserAccount,
   ) {
     try {
-      if (
-        permissionService
-          .getProjectPermissionScopesNoApiKey(projectId, userAccountId)
-          ?.contains(Scope.ACTIVITY_VIEW) != true
-      ) {
+      val scopes =
+        withSecurityContext(authenticationRestrictedForUnknownAddress(userAccount)) {
+          permissionService.getProjectPermissionScopesNoApiKey(projectId, userAccount.id)
+        }
+      if (scopes?.contains(Scope.ACTIVITY_VIEW) != true) {
         throw SlackErrorException(slackErrorProvider.getNoPermissionError())
       }
     } catch (e: NotFoundException) {
       throw SlackErrorException(slackErrorProvider.getProjectNotFoundError(projectId = projectId))
     }
   }
+
+  private fun authenticationRestrictedForUnknownAddress(userAccount: UserAccount): TolgeeAuthentication =
+    adminIpGuard.restrict(
+      TolgeeAuthentication(
+        credentials = null,
+        deviceId = null,
+        userAccount = UserAccountDto.fromEntity(userAccount),
+        actingAsUserAccount = null,
+        isReadOnly = false,
+      ),
+      clientIp = null,
+    )
 
   private fun checkFeatureEnabled(
     teamId: String,

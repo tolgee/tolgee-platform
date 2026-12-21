@@ -58,6 +58,32 @@ describe('consentRequest', () => {
     expect(request.projectId).toBeUndefined();
   });
 
+  it('names the chosen organization', () => {
+    const request = consentRequest({
+      state: 's',
+      approvedScopes: ['keys.view'],
+      projectChoice: { kind: 'all' as const },
+      organizationChoice: {
+        kind: 'one' as const,
+        organization: { id: 5, name: 'Acme' },
+      },
+    });
+    expect(request.organizationId).toBe(5);
+  });
+
+  it('names no organization for all organizations or when none was offered', () => {
+    const base = {
+      state: 's',
+      approvedScopes: ['keys.view'],
+      projectChoice: { kind: 'all' as const },
+    };
+    expect(
+      consentRequest({ ...base, organizationChoice: { kind: 'all' as const } })
+        .organizationId
+    ).toBeUndefined();
+    expect(consentRequest(base).organizationId).toBeUndefined();
+  });
+
   it('reports the real choice on a denial rather than the widest one', () => {
     const request = consentRequest({
       state: 's',

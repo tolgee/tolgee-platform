@@ -22,7 +22,7 @@ import java.util.Date
  * Service for managing usage data that needs to be reported to Tolgee Cloud.
  *
  * This service is a key part of the deferred reporting mechanism. It stores
- * usage data locally when immediate reporting is deferred (due to the 1-minute rule),
+ * usage data locally when immediate reporting is deferred or fails,
  * and provides access to this data when it's time to send a report.
  */
 @Service
@@ -97,7 +97,7 @@ class UsageToReportService(
         // Not counted here: on a word-metered instance the flag makes the first periodic report
         // take the count, and on any other instance nothing pays for an aggregation it cannot use.
         wordsDirty = true
-        // we can use this far in past distant date, because we haven't reported yes
+        // we can use this far in past distant date, because we haven't reported yet
         reportedAt = Date(1)
       }
     entityManager.persist(entity)
@@ -128,17 +128,23 @@ class UsageToReportService(
       .executeUpdate()
   }
 
-  /**
-   * Stores current usage data without reporting it immediately.
-   *
-   * This method is called when usage reporting is deferred due to the 1-minute rule.
-   * It updates the local storage with the current usage data, which will be reported
-   * later when the deferral period has passed.
-   *
-   * @param keys The current number of keys, or null if unchanged
-   * @param seats The current number of seats, or null if unchanged
-   * @param words The current number of words, or null if unchanged
-   */
+  @Transactional
+  @CacheEvict(Caches.EE_LAST_REPORTED_USAGE, key = "1")
+  fun storeUsageAndPostponeReporting(
+    keys: Long?,
+    seats: Long?,
+  ) {
+    storeCurrentUsage(keys = keys, seats = seats)
+    entityManager
+      .createQuery(
+        """
+      update UsageToReport lru
+      set lru.reportedAt = :reportedAt
+      """,
+      ).setParameter("reportedAt", currentDateProvider.date)
+      .executeUpdate()
+  }
+
   @Transactional
   @CacheEvict(Caches.EE_LAST_REPORTED_USAGE, key = "1")
   fun storeCurrentUsage(

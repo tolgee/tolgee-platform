@@ -201,9 +201,35 @@ class SlackTestData {
           }.self
     }
 
+  fun connectOutsideAdmin() {
+    root
+      .addUserAccount {
+        username = "slack_outside_admin"
+        role = UserAccount.Role.ADMIN
+      }.apply {
+        addSlackUserConnection {
+          userAccount = this@apply.self
+          slackUserId = "slackOutsideAdminId"
+          slackTeamId = "slackTeamId"
+        }
+      }
+  }
+
   fun addMoreLanguages() {
     projectBuilder.addGerman()
     listOf("es" to "Spanish", "it" to "Italian", "pl" to "Polish").forEach { (languageTag, languageName) ->
+      projectBuilder.addLanguage {
+        tag = languageTag
+        name = languageName
+        originalName = languageName
+      }
+    }
+  }
+
+  fun addLanguagesOverSlackAttachmentLimit() {
+    (1..100).forEach { number ->
+      val languageTag = "x-%03d".format(number)
+      val languageName = "Language $languageTag"
       projectBuilder.addLanguage {
         tag = languageTag
         name = languageName

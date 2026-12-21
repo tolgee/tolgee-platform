@@ -5,6 +5,7 @@ import { T, useTranslate } from '@tolgee/react';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { StandardForm } from 'tg.component/common/form/StandardForm';
 import { CheckBoxGroupMultiSelect } from 'tg.component/PermissionsSettings/CheckBoxGroupMultiSelect';
+import { ApiKeyAccountInfoScope } from 'tg.views/userSettings/apiKeys/ApiKeyAccountInfoScope';
 import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { components } from 'tg.service/apiSchema.generated';
@@ -141,7 +142,9 @@ export const EditApiKeyDialog: FunctionComponent<
                     label="Scopes"
                     name="scopes"
                     options={availableScopes}
-                  />
+                  >
+                    <ApiKeyAccountInfoScope />
+                  </CheckBoxGroupMultiSelect>
                 </Box>
               </>
             </StandardForm>

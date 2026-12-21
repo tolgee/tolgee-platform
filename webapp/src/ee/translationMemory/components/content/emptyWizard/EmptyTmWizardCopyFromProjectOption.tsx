@@ -22,32 +22,18 @@ export const EmptyTmWizardCopyFromProjectOption: React.VFC<Props> = ({
       <EmptyWizardCard
         dataCy="tm-empty-wizard-copy"
         icon={<Folder />}
-        title={
-          <T
-            keyName="tm_empty_wizard_sync_projects_title"
-            defaultValue="Sync from projects"
-          />
-        }
+        title={<T keyName="tm_empty_wizard_sync_projects_title" />}
         description={
           assignedProjectsCount > 0 ? (
             <T
               keyName="tm_empty_wizard_sync_projects_description_connected"
-              defaultValue="Connected to {count, plural, one {1 project} other {# projects}}. Translations will appear here once added."
               params={{ count: assignedProjectsCount }}
             />
           ) : (
-            <T
-              keyName="tm_empty_wizard_sync_projects_description"
-              defaultValue="Choose which projects write into TM"
-            />
+            <T keyName="tm_empty_wizard_sync_projects_description" />
           )
         }
-        buttonLabel={
-          <T
-            keyName="tm_empty_wizard_sync_projects_button"
-            defaultValue="Manage projects"
-          />
-        }
+        buttonLabel={<T keyName="tm_empty_wizard_sync_projects_button" />}
         onClick={() => setOpen(true)}
       />
       {open && (

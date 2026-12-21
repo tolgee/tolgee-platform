@@ -53,68 +53,32 @@ export const useCommunitySetupTexts = (): Record<
 
   return {
     descriptionField: {
-      fieldLabel: t(
-        'community_settings_description_label',
-        'Description (markdown)'
-      ),
-      placeholder: t(
-        'community_settings_description_placeholder',
-        'Say what the project is and add a link to your website or repository.'
-      ),
+      fieldLabel: t('community_settings_description_label'),
+      placeholder: t('community_settings_description_placeholder'),
     },
     guidelinesField: {
-      fieldLabel: t(
-        'community_settings_guidelines_label',
-        'Rules and tips (markdown)'
-      ),
-      placeholder: t(
-        'community_guidelines_default',
-        'Click on a language, sign in and start translating. Suggestions are used once the project team approves them. Thanks for helping!'
-      ),
+      fieldLabel: t('community_settings_guidelines_label'),
+      placeholder: t('community_guidelines_default'),
     },
     description: {
-      label: t('community_settings_project_description', 'Project description'),
-      short: t(
-        'community_settings_project_description_purpose',
-        'Main info about the project, important links'
-      ),
-      hint: t(
-        'community_setup_hint_description',
-        'Introduce the project and add links where people can learn more.'
-      ),
+      label: t('community_settings_project_description'),
+      short: t('community_settings_project_description_purpose'),
+      hint: t('community_setup_hint_description'),
     },
     guidelines: {
-      label: t('community_settings_guidelines_short', 'How to contribute'),
-      short: t(
-        'community_settings_guidelines_purpose',
-        'Rules and extra info for contributors'
-      ),
-      hint: t(
-        'community_setup_hint_guidelines',
-        'Tell contributors what to keep in mind, like tone, terms or rules.'
-      ),
+      label: t('community_settings_guidelines_short'),
+      short: t('community_settings_guidelines_purpose'),
+      hint: t('community_setup_hint_guidelines'),
     },
     share: {
-      label: t('community_settings_share', 'Share it'),
-      short: t(
-        'community_settings_share_purpose',
-        'Link and badge for your README or website'
-      ),
-      hint: t(
-        'community_setup_hint_share',
-        'Add the link or badge to your README and website.'
-      ),
+      label: t('community_settings_share'),
+      short: t('community_settings_share_purpose'),
+      hint: t('community_setup_hint_share'),
     },
     inContext: {
-      label: t('community_settings_in_context', 'In-context translation'),
-      short: t(
-        'community_settings_in_context_purpose',
-        'For web apps: translate right in the app'
-      ),
-      hint: t(
-        'community_setup_hint_in_context',
-        'Let contributors translate right in your web app.'
-      ),
+      label: t('community_settings_in_context'),
+      short: t('community_settings_in_context_purpose'),
+      hint: t('community_setup_hint_in_context'),
     },
   };
 };

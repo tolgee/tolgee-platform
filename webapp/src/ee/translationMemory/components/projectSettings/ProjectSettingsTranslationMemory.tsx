@@ -199,7 +199,7 @@ export const ProjectSettingsTranslationMemory = () => {
         mb={1}
       >
         <Typography variant="h5">
-          {t('project_settings_translation_memory_title', 'Translation memory')}
+          {t('project_settings_translation_memory_title')}
         </Typography>
         {orgSlug && canEditProject && (
           <Button
@@ -209,17 +209,14 @@ export const ProjectSettingsTranslationMemory = () => {
             onClick={handleManage}
             data-cy="project-settings-tm-configure"
           >
-            {t('project_settings_tm_manage_all', 'Manage all TMs')}
+            {t('project_settings_tm_manage_all')}
           </Button>
         )}
       </Box>
 
       <Box data-cy="project-settings-tm-shared">
         <Typography variant="body2" color="text.secondary" mb={1}>
-          <T
-            keyName="project_settings_tm_description"
-            defaultValue="Control which translation memories are active in this project and set their priority. Memories higher in the list are preferred when suggesting translations in the editor."
-          />
+          <T keyName="project_settings_tm_description" />
         </Typography>
 
         {sorted.length > 0 && (
@@ -230,20 +227,15 @@ export const ProjectSettingsTranslationMemory = () => {
                 color="text.secondary"
                 sx={{ display: 'block', mb: 0.5 }}
               >
-                {t(
-                  'project_settings_tm_priority_hint',
-                  'Priority order — drag to reorder'
-                )}
+                {t('project_settings_tm_priority_hint')}
               </Typography>
             )}
             <StyledTable data-cy="project-settings-tm-table">
               <StyledHeader>
                 <span />
-                <span>{t('project_settings_tm_col_priority', '#')}</span>
-                <span>
-                  {t('project_settings_tm_col_name', 'Translation memory')}
-                </span>
-                <span>{t('project_settings_tm_col_access', 'Access')}</span>
+                <span>{t('project_settings_tm_col_priority')}</span>
+                <span>{t('project_settings_tm_col_name')}</span>
+                <span>{t('project_settings_tm_col_access')}</span>
                 <span />
               </StyledHeader>
               <DndContext
@@ -287,10 +279,7 @@ export const ProjectSettingsTranslationMemory = () => {
                 onSuccess: finishSettings,
                 onError: () =>
                   messageService.error(
-                    <T
-                      keyName="translation_memory_save_settings_error"
-                      defaultValue="Failed to save settings"
-                    />
+                    <T keyName="translation_memory_save_settings_error" />
                   ),
               }
             )

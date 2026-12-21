@@ -140,7 +140,10 @@ data class OAuth2Client(
     internal fun isLoopbackHost(host: String?): Boolean = host in LOOPBACK_HOSTS
 
     /** Whether the code goes to something listening on the user's own machine rather than to a website. */
-    fun redirectsToLocalApp(redirectUri: String): Boolean = isLoopbackHost(UrlOrigins.parse(redirectUri)?.host)
+    fun redirectsToLocalApp(redirectUri: String): Boolean = isLoopbackHost(UrlOrigins.parse(redirectUri)?.lowercaseHost)
+
+    fun redirectHost(redirectUri: String): String? =
+      UrlOrigins.parse(redirectUri)?.lowercaseHost?.takeUnless { isLoopbackHost(it) }
 
     /**
      * The spelling two registered redirects share exactly when [allowsRedirectUri] accepts the same presented URIs

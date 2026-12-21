@@ -18,9 +18,12 @@ import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.TranslationMemoryBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.development.testDataBuilder.builders.UserPreferencesBuilder
+import io.tolgee.development.testDataBuilder.builders.UserSessionBuilder
 import io.tolgee.development.testDataBuilder.builders.slack.SlackUserConnectionBuilder
 import io.tolgee.model.Project
 import io.tolgee.model.activity.ActivityModifiedEntity
+import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationType
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
 import io.tolgee.service.TenantService
 import io.tolgee.service.aiReview.AiReviewTextHash
@@ -125,6 +128,7 @@ class TestDataService(
         generateSlugsForOrganizations(builder)
         saveAllUsers(builder)
         saveOrganizationData(builder)
+        builder.data.authAuditEvents.forEach { entityManager.persist(it.self) }
       }
 
       executeInNewTransaction(transactionManager) {
@@ -218,6 +222,7 @@ class TestDataService(
 
   private fun saveOrganizationData(builder: TestDataBuilder) {
     saveAllOrganizations(builder)
+    saveQuickStarts(builder)
     saveOrganizationDependants(builder)
   }
 
@@ -408,6 +413,14 @@ class TestDataService(
     saveSuggestions(builder)
     saveAiReviewRules(builder)
     saveAiReviews(builder)
+    saveNotificationProjectSettings(builder)
+  }
+
+  private fun saveNotificationProjectSettings(builder: ProjectBuilder) {
+    builder.data.notificationProjectSettings.forEach {
+      it.self.languageIds = it.languages?.map { language -> language.id }
+      entityManager.persist(it.self)
+    }
   }
 
   private fun saveAiReviewRules(builder: ProjectBuilder) {
@@ -643,8 +656,10 @@ class TestDataService(
     saveAuthProviderChangeRequests(userAccountBuilders.mapNotNull { it.data.authProviderChangeRequest })
     saveEmailVerifications(userAccountBuilders.mapNotNull { it.data.emailVerification })
     saveUserPats(userAccountBuilders.flatMap { it.data.pats })
+    saveUserSessions(userAccountBuilders.flatMap { it.data.sessions })
     saveUserSlackConnections(userAccountBuilders.flatMap { it.data.slackUserConnections })
     saveUserOAuth2Grants(userAccountBuilders.flatMap { it.data.oauth2Grants })
+    userAccountBuilders.flatMap { it.data.notificationSettings }.forEach { entityManager.persist(it.self) }
   }
 
   private fun saveUserOAuth2Grants(data: List<OAuth2GrantBuilder>) {
@@ -655,8 +670,21 @@ class TestDataService(
     data.forEach { entityManager.persist(it.self) }
   }
 
+  private fun saveQuickStarts(builder: TestDataBuilder) {
+    builder.data.userAccounts
+      .mapNotNull { it.data.quickStart }
+      .forEach { entityManager.persist(it.self) }
+  }
+
   private fun saveUserPats(data: List<PatBuilder>) {
     data.forEach { patService.save(it.self) }
+  }
+
+  private fun saveUserSessions(data: List<UserSessionBuilder>) {
+    data.forEach {
+      it.self.userAccountId = it.userAccountBuilder.self.id
+      entityManager.persist(it.self)
+    }
   }
 
   private fun saveUserSlackConnections(data: List<SlackUserConnectionBuilder>) {
@@ -669,9 +697,15 @@ class TestDataService(
     builder.data.userAccounts
       .flatMap { it.data.notifications }
       .sortedBy { it.self.linkedTask?.name }
-      .forEach {
-        notificationService.notify(it.self)
-      }
+      .forEach { saveNotification(it.self) }
+  }
+
+  private fun saveNotification(notification: Notification) {
+    if (notification.type in NotificationType.WORK_TYPES) {
+      entityManager.persist(notification)
+      return
+    }
+    notificationService.notify(notification)
   }
 
   private fun saveUserPreferences(data: List<UserPreferencesBuilder>) {

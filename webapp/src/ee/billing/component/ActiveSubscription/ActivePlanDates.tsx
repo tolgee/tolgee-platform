@@ -19,11 +19,7 @@ export const ActivePlanDates = ({
           variant="caption"
           data-cy="billing-active-card-subscribed-at"
         >
-          <T
-            keyName="active-plan-subscribed-at"
-            defaultValue="Subscribed at {date, date}"
-            params={{ date: createdAt }}
-          />
+          <T keyName="active-plan-subscribed-at" params={{ date: createdAt }} />
         </Typography>
       )}
       {Boolean(periodStart && periodEnd) && (

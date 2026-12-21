@@ -16,7 +16,7 @@ class BranchCopyServiceSql(
    * Copies keys and its related entities from a source branch to target branch
    * - translations
    * - translation labels
-   * - key metas (description, custom) + tags
+   * - key metas (description, custom, usage context) + tags
    * - key meta comments & code references
    * - key screenshot references
    * - translation comments
@@ -96,8 +96,8 @@ class BranchCopyServiceSql(
    */
   private fun copyKeyMetas(targetBranch: Branch) {
     val sql = """
-      INSERT INTO key_meta (id, key_id, description, custom, created_at, updated_at)
-      SELECT nextval('hibernate_sequence'), m.target_key_id, km.description, km.custom, 
+      INSERT INTO key_meta (id, key_id, description, custom, usage_context, created_at, updated_at)
+      SELECT nextval('hibernate_sequence'), m.target_key_id, km.description, km.custom, km.usage_context,
              :targetBranchCreatedAt, :targetBranchCreatedAt
       FROM key_meta km
       JOIN temp_key_mapping m ON m.source_key_id = km.key_id

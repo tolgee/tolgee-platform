@@ -126,6 +126,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
           targetLocale={editingLanguageTag}
           disabled={disabled}
           showHighlights={isEditingRow && language.base}
+          maxLines={isEditingRow && language.base ? 0 : undefined}
           isPlural={keyData.keyIsPlural}
           qaIssues={languageQaEnabled ? translation?.qaIssues : undefined}
           translationId={translation?.id}

@@ -35,33 +35,17 @@ type ImportMode = 'keep' | 'override';
 const IMPORT_MODE_OPTIONS: ModeOption<ImportMode>[] = [
   {
     value: 'keep',
-    title: (
-      <T
-        keyName="translation_memory_import_mode_keep_title"
-        defaultValue="Keep existing entries"
-      />
-    ),
+    title: <T keyName="translation_memory_import_mode_keep_title" />,
     description: (
-      <T
-        keyName="translation_memory_import_mode_keep_description"
-        defaultValue="New entries are always added. Previously imported entries are kept unchanged."
-      />
+      <T keyName="translation_memory_import_mode_keep_description" />
     ),
     dataCy: 'tm-import-mode-keep',
   },
   {
     value: 'override',
-    title: (
-      <T
-        keyName="translation_memory_import_mode_override_title"
-        defaultValue="Override existing entries"
-      />
-    ),
+    title: <T keyName="translation_memory_import_mode_override_title" />,
     description: (
-      <T
-        keyName="translation_memory_import_mode_override_description"
-        defaultValue="New entries are always added. Previously imported entries are replaced with new translations."
-      />
+      <T keyName="translation_memory_import_mode_override_description" />
     ),
     dataCy: 'tm-import-mode-override',
   },
@@ -110,14 +94,10 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
             result.skipped === 0;
           messageService.success(
             noChanges ? (
-              <T
-                keyName="translation_memory_import_no_changes"
-                defaultValue="No changes"
-              />
+              <T keyName="translation_memory_import_no_changes" />
             ) : (
               <T
                 keyName="translation_memory_import_summary"
-                defaultValue="{created} created, {updated} updated, {skipped} skipped"
                 params={{
                   created: result.created,
                   updated: result.updated,
@@ -129,12 +109,7 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
           onFinished();
         },
         onError: () =>
-          messageService.error(
-            <T
-              keyName="translation_memory_import_error"
-              defaultValue="Import failed"
-            />
-          ),
+          messageService.error(<T keyName="translation_memory_import_error" />),
       }
     );
   };
@@ -148,10 +123,7 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
       data-cy="tm-import-dialog"
     >
       <DialogTitle>
-        <T
-          keyName="translation_memory_import_title"
-          defaultValue="Import TMX file"
-        />
+        <T keyName="translation_memory_import_title" />
       </DialogTitle>
 
       <DialogContent>
@@ -159,12 +131,7 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
           file={file}
           onFileSelect={setFile}
           acceptedFileTypes={[{ extension: '.tmx', icon: File02 }]}
-          helperText={
-            <T
-              keyName="translation_memory_import_tmx_format_note"
-              defaultValue="Only TMX 1.4b files are supported."
-            />
-          }
+          helperText={<T keyName="translation_memory_import_tmx_format_note" />}
         />
 
         <Box mt={2} mb={2}>
@@ -172,7 +139,6 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
             <Alert severity="warning" data-cy="tm-import-oversize-warning">
               <T
                 keyName="translation_memory_import_oversize_warning"
-                defaultValue="Found {count, plural, one {# text} other {# texts}} over {limit} characters. {count, plural, one {This} other {These}} will be skipped unless changed."
                 params={{
                   count: scan.oversizeSegments,
                   limit: TM_ENTRY_TEXT_MAX_LENGTH,
@@ -185,7 +151,6 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
             <Alert severity="info" data-cy="tm-import-large-file-notice">
               <T
                 keyName="translation_memory_import_large_file_notice"
-                defaultValue="File too large to pre-check. Texts over {limit} characters will be skipped on import."
                 params={{ limit: TM_ENTRY_TEXT_MAX_LENGTH }}
               />
             </Alert>
@@ -203,7 +168,7 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
 
       <DialogActions>
         <Button onClick={onClose} data-cy="tm-import-cancel">
-          <T keyName="global_form_cancel" defaultValue="Cancel" />
+          <T keyName="global_form_cancel" />
         </Button>
         <LoadingButton
           onClick={handleImport}
@@ -213,7 +178,7 @@ export const TranslationMemoryImportDialog: React.VFC<Props> = ({
           loading={importMutation.isLoading}
           data-cy="tm-import-submit"
         >
-          <T keyName="translation_memory_import_submit" defaultValue="Import" />
+          <T keyName="translation_memory_import_submit" />
         </LoadingButton>
       </DialogActions>
     </Dialog>

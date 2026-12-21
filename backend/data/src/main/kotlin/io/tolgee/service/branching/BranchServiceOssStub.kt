@@ -39,6 +39,7 @@ class BranchServiceOssStub(
     projectId: Long,
     page: Pageable,
     search: String?,
+    literalSearch: Boolean,
   ): Page<Branch> {
     return Page.empty()
   }

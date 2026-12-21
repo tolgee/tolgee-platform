@@ -1,5 +1,6 @@
 package io.tolgee.repository
 
+import io.tolgee.batch.data.BatchJobType
 import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.views.JobErrorMessagesView
@@ -7,6 +8,7 @@ import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.Date
@@ -39,7 +41,8 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
     select j from BatchJob j
     left join fetch j.author
     left join fetch j.activityRevision
-    where j.project.id = :projectId and (j.hidden = false or j.status = 'FAILED')
+    where j.project.id = :projectId
+    and (j.hidden = false or (j.status = 'FAILED' and j.type not in :quietFailureTypes))
     and (:userAccountId is null or j.author.id = :userAccountId)
     and (j.status not in :completedStatuses or j.updatedAt > :oneHourAgo)
     order by j.updatedAt
@@ -50,6 +53,7 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
     userAccountId: Long?,
     oneHourAgo: Date,
     completedStatuses: List<BatchJobStatus>,
+    quietFailureTypes: List<BatchJobType>,
   ): List<BatchJob>
 
   @Query(
@@ -118,4 +122,18 @@ interface BatchJobRepository : JpaRepository<BatchJob, Long> {
   """,
   )
   fun findBatchJobByDebouncingKey(debouncingKey: String): BatchJob?
+
+  @Modifying
+  @Query(
+    """
+    update BatchJob j
+    set j.lastDebouncingEvent = :now, j.debounceDurationInMs = :durationMs
+    where j.id = :id and j.status = 'PENDING'
+  """,
+  )
+  fun updateDebouncingIfPending(
+    id: Long,
+    now: Date,
+    durationMs: Long?,
+  ): Int
 }

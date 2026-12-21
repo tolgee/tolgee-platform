@@ -25,6 +25,7 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.util.runSentryCatching
+import io.tolgee.util.runSentryRethrowing
 import jakarta.persistence.EntityManager
 import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.Async
@@ -64,7 +65,7 @@ class QaActivityListener(
   @EventListener
   fun onActivity(event: OnProjectActivityEvent) {
     if (bypass) return
-    runSentryCatching {
+    runSentryRethrowing {
       val projectId = event.activityRevision.projectId ?: return
       val isBatchChunk = event.activityRevision.batchJobChunkExecution != null
 
@@ -94,15 +95,15 @@ class QaActivityListener(
   @EventListener
   fun onBatchJobFinalized(event: OnBatchJobFinalized) {
     if (bypass) return
-    runSentryCatching {
+    runSentryRethrowing {
       val projectId = event.job.projectId ?: return
 
-      val project = projectService.findDto(projectId) ?: return@runSentryCatching
-      if (!projectFeatureGuard.isFeatureEnabled(Feature.QA_CHECKS, project)) return@runSentryCatching
+      val project = projectService.findDto(projectId) ?: return@runSentryRethrowing
+      if (!projectFeatureGuard.isFeatureEnabled(Feature.QA_CHECKS, project)) return@runSentryRethrowing
 
-      val activityRevisionId = event.activityRevisionId ?: return@runSentryCatching
+      val activityRevisionId = event.activityRevisionId ?: return@runSentryRethrowing
       val entities = activityService.findModifiedEntitiesByRevisionId(activityRevisionId)
-      if (entities.isEmpty()) return@runSentryCatching
+      if (entities.isEmpty()) return@runSentryRethrowing
 
       processModifiedEntities(projectId, entities)
     }
@@ -127,7 +128,7 @@ class QaActivityListener(
       // Avoid endless loop
       return
     }
-    runSentryCatching {
+    runSentryRethrowing {
       qaRecheckService.recheckStuckStaleTranslationsInProject(projectId)
     }
   }

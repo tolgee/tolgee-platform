@@ -154,6 +154,7 @@ class PermissionService(
     isGuest: Boolean,
   ): UserAccount.Role? {
     if (isGuest) return null
+    if (authenticationFacade.isServerRoleSuspendedFor(userAccountId)) return UserAccount.Role.USER
     return userAccountService.findDto(userAccountId)?.role ?: throw IllegalStateException("User not found")
   }
 

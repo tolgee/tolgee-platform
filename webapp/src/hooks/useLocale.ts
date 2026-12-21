@@ -47,12 +47,37 @@ export const useMoneyFormatter = () => {
     formatMoney(language, contextCurrency, number, options);
 };
 
+export const dateLocale = (uiLanguage: string | undefined) => {
+  if (!uiLanguage) {
+    return undefined;
+  }
+  const ui = new Intl.Locale(uiLanguage);
+  const uiScript = ui.maximize().script;
+  const tags = [...(navigator.languages ?? []), navigator.language].filter(
+    Boolean
+  );
+  for (const tag of tags) {
+    try {
+      const locale = new Intl.Locale(tag);
+      if (
+        locale.language === ui.language &&
+        locale.maximize().script === uiScript
+      ) {
+        return tag;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return uiLanguage;
+};
+
 export const useDateFormatter = () => {
-  const language = useCurrentLanguage();
+  const locale = dateLocale(useCurrentLanguage());
   return (
     date: number | Date | undefined,
     options?: Intl.DateTimeFormatOptions
-  ) => new Intl.DateTimeFormat(language, options).format(date);
+  ) => new Intl.DateTimeFormat(locale, options).format(date);
 };
 
 export const useNumberFormatter = () => {

@@ -20,6 +20,7 @@ import io.tolgee.fixtures.satisfies
 import io.tolgee.model.enums.AssignableTranslationState
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.bigMeta.BigMetaService
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
@@ -65,6 +66,23 @@ class KeyControllerCreationTest : ProjectAuthControllerTest("/v2/projects/") {
         node("name").isEqualTo("super_key")
         node("branch").isEqualTo("main")
       }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `creates key with usage context and refuses a blank component`() {
+    performProjectAuthPost(
+      "keys",
+      CreateKeyDto(name = "super_key", usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total"))),
+    ).andIsCreated.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+      node("usageContext[0].description").isEqualTo("Order total")
+    }
+
+    performProjectAuthPost(
+      "keys",
+      CreateKeyDto(name = "other_key", usageContext = listOf(KeyUsageContextItem(" ", ""))),
+    ).andIsBadRequest
   }
 
   @ProjectJWTAuthTestMethod

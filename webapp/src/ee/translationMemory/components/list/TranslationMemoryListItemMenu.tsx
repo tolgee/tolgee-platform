@@ -54,18 +54,8 @@ export const TranslationMemoryListItemMenu: FC<
   const onDelete = () => {
     setAnchorEl(null);
     confirmation({
-      title: (
-        <T
-          keyName="delete_translation_memory_confirmation_title"
-          defaultValue="Delete translation memory"
-        />
-      ),
-      message: (
-        <T
-          keyName="delete_translation_memory_confirmation_message"
-          defaultValue="This will permanently delete this translation memory and all its entries. This action cannot be undone."
-        />
-      ),
+      title: <T keyName="delete_translation_memory_confirmation_title" />,
+      message: <T keyName="delete_translation_memory_confirmation_message" />,
       hardModeText: translationMemory.name.toUpperCase(),
       onConfirm() {
         deleteMutation.mutate(
@@ -78,10 +68,7 @@ export const TranslationMemoryListItemMenu: FC<
           {
             onSuccess: () =>
               messageService.success(
-                <T
-                  keyName="translation_memory_deleted"
-                  defaultValue="Translation memory deleted"
-                />
+                <T keyName="translation_memory_deleted" />
               ),
           }
         );
@@ -95,19 +82,14 @@ export const TranslationMemoryListItemMenu: FC<
 
   return (
     <>
-      <Tooltip
-        title={t('translation_memories_list_more_button', 'More options')}
-      >
+      <Tooltip title={t('translation_memories_list_more_button')}>
         <IconButton
           onClick={(e) => {
             e.stopPropagation();
             handleOpen(e);
           }}
           data-cy="translation-memories-list-more-button"
-          aria-label={t(
-            'translation_memories_list_more_button',
-            'More options'
-          )}
+          aria-label={t('translation_memories_list_more_button')}
           size="small"
         >
           <DotsVertical />
@@ -136,10 +118,7 @@ export const TranslationMemoryListItemMenu: FC<
             setIsEditing(true);
           }}
         >
-          <T
-            keyName="translation_memory_settings_button"
-            defaultValue="Settings"
-          />
+          <T keyName="translation_memory_settings_button" />
         </MenuItem>
         {!isProjectTm && (
           <MenuItem
@@ -147,10 +126,7 @@ export const TranslationMemoryListItemMenu: FC<
             onClick={onDelete}
             sx={{ color: 'error.main' }}
           >
-            <T
-              keyName="translation_memory_delete_button"
-              defaultValue="Delete"
-            />
+            <T keyName="translation_memory_delete_button" />
           </MenuItem>
         )}
       </Menu>
@@ -188,10 +164,7 @@ export const TranslationMemoryListItemMenu: FC<
                   onSuccess: () => setIsEditing(false),
                   onError: () =>
                     messageService.error(
-                      <T
-                        keyName="translation_memory_save_settings_error"
-                        defaultValue="Failed to save settings"
-                      />
+                      <T keyName="translation_memory_save_settings_error" />
                     ),
                 }
               )

@@ -18,9 +18,11 @@ import io.tolgee.model.enums.Scope
 import io.tolgee.model.views.ImportTranslationView
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.service.dataImport.ImportService
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -43,12 +45,14 @@ import org.springframework.web.bind.annotation.RestController
 @ImportDocsTag
 class V2ImportLanguagesController(
   private val importService: ImportService,
+  private val authenticationFacade: AuthenticationFacade,
   private val importLanguageModelAssembler: ImportLanguageModelAssembler,
   private val importTranslationModelAssembler: ImportTranslationModelAssembler,
   @Suppress("SpringJavaInjectionPointsAutowiringInspection")
   private val pagedTranslationsResourcesAssembler: PagedResourcesAssembler<ImportTranslationView>,
   private val projectHolder: ProjectHolder,
   private val languageService: LanguageService,
+  private val securityService: SecurityService,
 ) : Logging {
   @GetMapping("/result/languages/{languageId}")
   @Operation(description = "Returns language prepared to import.", summary = "Get import language")
@@ -57,7 +61,7 @@ class V2ImportLanguagesController(
   fun getImportLanguage(
     @PathVariable("languageId") languageId: Long,
   ): ImportLanguageModel {
-    checkImportLanguageInProject(languageId)
+    getOwnImportLanguage(languageId)
     val language = importService.findLanguageView(languageId) ?: throw NotFoundException()
     return importLanguageModelAssembler.toModel(language)
   }
@@ -90,7 +94,8 @@ class V2ImportLanguagesController(
     @SortDefault("keyName")
     pageable: Pageable,
   ): PagedModel<ImportTranslationModel> {
-    checkImportLanguageInProject(languageId)
+    val importLanguage = getOwnImportLanguage(languageId)
+    importLanguage.existingLanguage?.let { checkViewPermitted(it) }
     val translations =
       importService.getTranslationsView(
         languageId,
@@ -109,7 +114,7 @@ class V2ImportLanguagesController(
   fun deleteLanguage(
     @PathVariable("languageId") languageId: Long,
   ) {
-    val language = checkImportLanguageInProject(languageId)
+    val language = getOwnImportLanguage(languageId)
     this.importService.deleteLanguage(language)
   }
 
@@ -181,7 +186,8 @@ class V2ImportLanguagesController(
     @PathVariable("existingLanguageId") existingLanguageId: Long,
   ) {
     val existingLanguage = checkLanguageFromProject(existingLanguageId)
-    val importLanguage = checkImportLanguageInProject(importLanguageId)
+    checkViewPermitted(existingLanguage)
+    val importLanguage = getOwnImportLanguage(importLanguageId)
     this.importService.selectExistingLanguage(importLanguage, existingLanguage)
   }
 
@@ -195,7 +201,7 @@ class V2ImportLanguagesController(
   fun resetExistingLanguage(
     @PathVariable("importLanguageId") importLanguageId: Long,
   ) {
-    val importLanguage = checkImportLanguageInProject(importLanguageId)
+    val importLanguage = getOwnImportLanguage(importLanguageId)
     this.importService.selectExistingLanguage(importLanguage, null)
   }
 
@@ -203,7 +209,7 @@ class V2ImportLanguagesController(
     languageId: Long,
     override: Boolean,
   ) {
-    val language = checkImportLanguageInProject(languageId)
+    val language = getOwnImportLanguage(languageId)
     importService.resolveAllOfLanguage(language, override)
   }
 
@@ -212,7 +218,7 @@ class V2ImportLanguagesController(
     translationId: Long,
     override: Boolean,
   ) {
-    checkImportLanguageInProject(languageId)
+    getOwnImportLanguage(languageId)
     return importService.resolveTranslationConflict(translationId, languageId, override)
   }
 
@@ -224,11 +230,18 @@ class V2ImportLanguagesController(
     return existingLanguage
   }
 
-  private fun checkImportLanguageInProject(languageId: Long): ImportLanguage {
+  private fun checkViewPermitted(language: Language) {
+    securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(language.id))
+  }
+
+  private fun getOwnImportLanguage(languageId: Long): ImportLanguage {
     val language = importService.findLanguage(languageId) ?: throw NotFoundException()
-    val languageProjectId = language.file.importData.project.id
-    if (languageProjectId != projectHolder.project.id) {
+    val import = language.file.importData
+    if (import.project.id != projectHolder.project.id) {
       throw BadRequestException(io.tolgee.constants.Message.IMPORT_LANGUAGE_NOT_FROM_PROJECT)
+    }
+    if (import.author.id != authenticationFacade.authenticatedUser.id) {
+      throw NotFoundException()
     }
     return language
   }

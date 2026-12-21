@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.component.reporting.BusinessEventPublisher
 import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.constants.Feature
@@ -19,14 +20,14 @@ import io.tolgee.ee.data.glossary.UpdateGlossaryRequest
 import io.tolgee.ee.service.glossary.GlossaryService
 import io.tolgee.hateoas.project.SimpleProjectModel
 import io.tolgee.hateoas.project.SimpleProjectModelAssembler
-import io.tolgee.model.enums.OrganizationRoleType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.security.OrganizationHolder
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authorization.RequiresFeatures
-import io.tolgee.security.authorization.RequiresOrganizationRole
+import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.UseDefaultPermissions
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -52,6 +53,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Glossary")
 class GlossaryController(
   private val glossaryService: GlossaryService,
+  private val glossaryFacade: GlossaryFacade,
   private val glossaryModelAssembler: GlossaryModelAssembler,
   private val simpleGlossaryModelAssembler: SimpleGlossaryModelAssembler,
   private val simpleGlossaryWithStatsModelAssembler: SimpleGlossaryWithStatsModelAssembler,
@@ -67,7 +69,7 @@ class GlossaryController(
   @PostMapping("/glossaries")
   @Operation(summary = "Create glossary")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARIES_MANAGE])
   @RequestActivity(ActivityType.GLOSSARY_CREATE)
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
@@ -77,14 +79,14 @@ class GlossaryController(
     @RequestBody @Valid
     dto: CreateGlossaryRequest,
   ): GlossaryModel {
-    val glossary = glossaryService.create(organizationHolder.organizationEntity, dto)
+    val glossary = glossaryFacade.create(dto.name, dto.baseLanguageTag, dto.assignedProjectIds)
     return glossaryModelAssembler.toModel(glossary)
   }
 
   @PutMapping("/glossaries/{glossaryId:[0-9]+}")
   @Operation(summary = "Update glossary")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARIES_MANAGE])
   @RequestActivity(ActivityType.GLOSSARY_UPDATE)
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
@@ -96,15 +98,14 @@ class GlossaryController(
     @RequestBody @Valid
     dto: UpdateGlossaryRequest,
   ): GlossaryModel {
-    val organization = organizationHolder.organization
-    val glossary = glossaryService.update(organization.id, glossaryId, dto)
+    val glossary = glossaryFacade.update(glossaryId, dto.name, dto.baseLanguageTag, dto.assignedProjectIds)
     return glossaryModelAssembler.toModel(glossary)
   }
 
   @DeleteMapping("/glossaries/{glossaryId:[0-9]+}")
   @Operation(summary = "Delete glossary")
   @AllowApiAccess(AuthTokenType.ONLY_PAT)
-  @RequiresOrganizationRole(OrganizationRoleType.MAINTAINER)
+  @RequiresOrganizationScopes([Scope.ORGANIZATION_GLOSSARIES_MANAGE])
   @RequestActivity(ActivityType.GLOSSARY_DELETE)
   @RequiresFeatures(Feature.GLOSSARY)
   @Transactional
@@ -114,7 +115,7 @@ class GlossaryController(
     @PathVariable
     glossaryId: Long,
   ) {
-    glossaryService.delete(organizationHolder.organization.id, glossaryId)
+    glossaryFacade.delete(glossaryId)
   }
 
   @GetMapping("/glossaries/{glossaryId:[0-9]+}")
@@ -128,9 +129,7 @@ class GlossaryController(
     @PathVariable
     glossaryId: Long,
   ): GlossaryModel {
-    val organization = organizationHolder.organization
-    val glossary = glossaryService.get(organization.id, glossaryId)
-    return glossaryModelAssembler.toModel(glossary)
+    return glossaryModelAssembler.toModel(glossaryFacade.get(glossaryId))
   }
 
   @GetMapping("/glossaries")
@@ -144,8 +143,7 @@ class GlossaryController(
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
   ): PagedModel<SimpleGlossaryModel> {
-    val organization = organizationHolder.organization
-    val glossaries = glossaryService.findAllPaged(organization.id, pageable, search)
+    val glossaries = glossaryFacade.getPaged(pageable, search)
     return pagedAssembler.toModel(glossaries, simpleGlossaryModelAssembler)
   }
 
@@ -176,8 +174,6 @@ class GlossaryController(
     @PathVariable
     glossaryId: Long,
   ): CollectionModel<SimpleProjectModel> {
-    val organization = organizationHolder.organization
-    val glossary = glossaryService.get(organization.id, glossaryId)
-    return simpleProjectModelAssembler.toCollectionModel(glossaryService.getAssignedProjectsForCurrentUser(glossary))
+    return simpleProjectModelAssembler.toCollectionModel(glossaryFacade.getAssignedProjects(glossaryId))
   }
 }
