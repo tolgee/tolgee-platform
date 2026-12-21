@@ -173,7 +173,7 @@ class ApiKeyController(
     @PathVariable apiKeyId: Long,
   ): ApiKeyModel {
     val apiKey = apiKeyService.get(apiKeyId)
-    checkOwner(apiKey)
+    checkOwnerOrProjectAdmin(apiKey)
     securityService.checkApiKeyScopes(dto.scopes, apiKey.project)
     apiKey.scopesEnum = dto.scopes.toMutableSet()
     return apiKeyService.editApiKey(apiKey, dto).let { apiKeyModelAssembler.toModel(it) }
@@ -187,7 +187,7 @@ class ApiKeyController(
     @PathVariable apiKeyId: Long,
   ) {
     val apiKey = apiKeyService.findOptional(apiKeyId).orElseThrow { NotFoundException(Message.API_KEY_NOT_FOUND) }
-    checkOwner(apiKey)
+    checkOwnerOrProjectAdmin(apiKey)
     apiKeyService.deleteApiKey(apiKey)
   }
 
@@ -263,20 +263,17 @@ class ApiKeyController(
     dto: RegenerateApiKeyDto,
     @PathVariable apiKeyId: Long,
   ): RevealedApiKeyModel {
-    checkOwner(apiKeyId)
+    if (apiKeyService.get(apiKeyId).userAccount.id != authenticationFacade.authenticatedUser.id) {
+      throw PermissionException()
+    }
     val regenerated = apiKeyService.regenerate(apiKeyId, dto.expiresAt)
     return revealedApiKeyModelAssembler.toModel(regenerated)
   }
 
-  private fun checkOwner(id: Long) {
-    checkOwner(apiKeyService.get(id))
-  }
-
-  private fun checkOwner(apiKey: ApiKey) {
+  private fun checkOwnerOrProjectAdmin(apiKey: ApiKey) {
     try {
       securityService.checkProjectPermission(apiKey.project.id, Scope.ADMIN)
     } catch (e: PermissionException) {
-      // users can delete their own api keys
       if (apiKey.userAccount.id != authenticationFacade.authenticatedUser.id) {
         throw e
       }

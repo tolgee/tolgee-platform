@@ -461,6 +461,23 @@ class ApiKeyControllerTest : AuthorizedControllerTest() {
     key.keyHash.assert.isNotEqualTo(oldKeyHash)
   }
 
+  @Test
+  fun `only the owner can regenerate a key`() {
+    val oldKeyHash = testData.frantasKey.keyHash
+
+    performAuthPut(
+      "/v2/api-keys/${testData.frantasKey.id}/regenerate",
+      mapOf(
+        "expiresAt" to null,
+      ),
+    ).andIsForbidden
+
+    apiKeyService
+      .get(testData.frantasKey.id)
+      .keyHash.assert
+      .isEqualTo(oldKeyHash)
+  }
+
   private fun apiKeyHeaders(key: String) = HttpHeaders().apply { this["x-api-key"] = key }
 
   private fun patHeaders() = apiKeyHeaders("tgpat_${testData.frantasPat.token!!}")
