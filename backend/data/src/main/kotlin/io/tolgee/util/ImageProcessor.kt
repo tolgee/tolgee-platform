@@ -168,6 +168,6 @@ abstract class ImageProcessor(
     const val MAX_DECODED_PIXELS = 12_000_000
     const val MAX_SOURCE_SIDE = 50_000
     const val MAX_SOURCE_PIXELS = 100_000_000L
-    private val SUPPORTED_FORMATS = setOf("png", "jpeg", "gif")
+    val SUPPORTED_FORMATS = setOf("png", "jpeg", "gif")
   }
 }
