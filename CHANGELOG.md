@@ -1,3 +1,10 @@
+## [3.267.3](https://github.com/tolgee/tolgee-platform/compare/v3.267.2...v3.267.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* evict cached organization data when an organization is saved or its avatar changes ([#4055](https://github.com/tolgee/tolgee-platform/issues/4055)) ([e64aa15](https://github.com/tolgee/tolgee-platform/commit/e64aa15aa0bf034778338870a3436c80a86bfac7))
+
 ## [3.267.2](https://github.com/tolgee/tolgee-platform/compare/v3.267.1...v3.267.2) (2026-12-21)
 
 
