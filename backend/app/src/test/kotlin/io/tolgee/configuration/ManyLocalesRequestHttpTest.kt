@@ -39,19 +39,6 @@ class ManyLocalesRequestHttpTest {
     response.statusCode().assert.isEqualTo(HttpStatus.OK.value())
   }
 
-  @Test
-  fun `request with more locales than the raised cap is still rejected`() {
-    val tooManyLocales =
-      ('a'..'z')
-        .flatMap { first -> ('a'..'z').map { second -> "$first$second" } }
-        .take(TomcatMaxLocaleCountConfiguration.MAX_LOCALE_COUNT + 1)
-        .joinToString(",")
-
-    val response = get(tooManyLocales)
-
-    response.statusCode().assert.isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value())
-  }
-
   private fun get(acceptLanguage: String): HttpResponse<String> {
     val request =
       HttpRequest

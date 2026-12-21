@@ -18,8 +18,6 @@ spring:
           enableDirtyTracking: true
         dialect: io.tolgee.dialects.postgres.CustomPostgreSQLDialect
   mvc:
-    pathmatch:
-      matching-strategy: ant_path_matcher
     converters:
       preferred-json-mapper: jackson
   data:

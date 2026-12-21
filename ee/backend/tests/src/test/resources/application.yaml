@@ -14,9 +14,6 @@ spring:
         order_inserts: true
         order_updates: true
         dialect: io.tolgee.dialects.postgres.CustomPostgreSQLDialect
-  mvc:
-    pathmatch:
-      matching-strategy: ant_path_matcher
   data:
     redis:
       repositories:
