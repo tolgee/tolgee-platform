@@ -45,7 +45,11 @@ export const PendingEmailChange: FunctionComponent<Props> = ({
           size="small"
           variant="outlined"
           loading={cancelEmailChange.isLoading}
-          onClick={() => cancelEmailChange.mutate({})}
+          onClick={() =>
+            cancelEmailChange.mutate({
+              query: { callbackUrl: window.location.origin },
+            })
+          }
           data-cy="cancel-email-change-button"
         >
           <T keyName="email_change_cancel_button" />

@@ -51,13 +51,13 @@ class EmailVerificationService(
       val resultCallbackUrl = getCallbackUrl(callbackUrl)
       val code = generateCode()
 
-      val accountIsVerified = userAccount.emailVerification == null
+      val isEmailChange = newEmail != null
       val emailVerification =
         userAccount.emailVerification?.also {
           it.newEmail = newEmail
           it.code = code
         } ?: EmailVerification(userAccount = userAccount, code = code, newEmail = newEmail).also {
-          it.verifiedBeforeEmailChange = accountIsVerified && newEmail != null
+          it.verifiedBeforeEmailChange = isEmailChange
         }
 
       emailVerificationRepository.save(emailVerification)
@@ -96,17 +96,27 @@ class EmailVerificationService(
   }
 
   @Transactional
-  fun cancelEmailChange(userAccount: UserAccount) {
+  fun cancelEmailChange(
+    userAccount: UserAccount,
+    request: HttpServletRequest,
+    callbackUrl: String? = null,
+  ) {
     val emailChange = userAccount.emailVerification?.takeIf { it.newEmail != null } ?: return
     if (tolgeeProperties.authentication.needsEmailVerification && !emailChange.verifiedBeforeEmailChange) {
-      restartSignUpVerification(userAccount)
+      restartSignUpVerification(userAccount, emailChange, request, callbackUrl)
       return
     }
     remove(emailChange, userAccount)
   }
 
-  private fun restartSignUpVerification(userAccount: UserAccount) {
-    createForUser(userAccount, newEmail = null)
+  private fun restartSignUpVerification(
+    userAccount: UserAccount,
+    emailChange: EmailVerification,
+    request: HttpServletRequest,
+    callbackUrl: String?,
+  ) {
+    emailChange.newEmail = null
+    resendEmailVerification(userAccount, request, callbackUrl)
   }
 
   fun getEmail(userAccount: UserAccount): String {

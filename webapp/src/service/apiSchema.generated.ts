@@ -1417,7 +1417,7 @@ export interface paths {
     delete: operations["revoke_1"];
   };
   "/v2/user/email-change": {
-    /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address. */
+    /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address; its link uses callbackUrl when the server has no frontend URL configured. */
     delete: operations["cancelEmailChange"];
   };
   "/v2/user/generate-super-token": {
@@ -33646,8 +33646,13 @@ export interface operations {
       };
     };
   };
-  /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address. */
+  /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address; its link uses callbackUrl when the server has no frontend URL configured. */
   cancelEmailChange: {
+    parameters: {
+      query: {
+        callbackUrl?: string;
+      };
+    };
     responses: {
       /** OK */
       200: unknown;

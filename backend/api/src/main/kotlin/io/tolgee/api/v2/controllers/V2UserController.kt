@@ -90,12 +90,16 @@ class V2UserController(
     summary = "Cancel email change",
     description =
       "Cancels the pending change of currently authenticated user's email address. " +
-        "A user who has not verified their email address yet gets a new verification email to the current address.",
+        "A user who has not verified their email address yet gets a new verification email to the current address; " +
+        "its link uses callbackUrl when the server has no frontend URL configured.",
   )
   @DeleteMapping("/email-change")
   @BypassEmailVerification
-  fun cancelEmailChange() {
-    emailVerificationService.cancelEmailChange(authenticationFacade.authenticatedUserEntity)
+  fun cancelEmailChange(
+    @RequestParam(required = false) callbackUrl: String?,
+    request: HttpServletRequest,
+  ) {
+    emailVerificationService.cancelEmailChange(authenticationFacade.authenticatedUserEntity, request, callbackUrl)
   }
 
   @Operation(

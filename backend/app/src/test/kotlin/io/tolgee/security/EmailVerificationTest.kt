@@ -187,7 +187,7 @@ class EmailVerificationTest : AbstractControllerTest() {
     val emailVerification = emailVerificationService.createForUser(createUser, newEmail = "this.is@new.email")
     emailTestUtil.initMocks()
 
-    emailVerificationService.cancelEmailChange(createUser)
+    emailVerificationService.cancelEmailChange(createUser, MockHttpServletRequest())
 
     mvc
       .perform(get("/api/public/verify_email/${createUser.id}/${emailVerification!!.code}"))
@@ -205,7 +205,7 @@ class EmailVerificationTest : AbstractControllerTest() {
     emailVerificationService.createForUser(createUser, newEmail = "this.is@another.email")
     emailTestUtil.initMocks()
 
-    emailVerificationService.cancelEmailChange(createUser)
+    emailVerificationService.cancelEmailChange(createUser, MockHttpServletRequest())
 
     assertThat(emailVerificationService.isVerified(createUser)).isTrue()
     emailTestUtil.verifyTimesEmailSent(0)
@@ -219,7 +219,7 @@ class EmailVerificationTest : AbstractControllerTest() {
     val newEmailCode = emailVerificationService.createForUser(createUser, newEmail = "this.is@new.email")!!.code
     emailTestUtil.initMocks()
 
-    emailVerificationService.cancelEmailChange(createUser)
+    emailVerificationService.cancelEmailChange(createUser, MockHttpServletRequest())
 
     mvc
       .perform(get("/api/public/verify_email/${createUser.id}/$newEmailCode"))
@@ -232,12 +232,27 @@ class EmailVerificationTest : AbstractControllerTest() {
 
   @Test
   @Transactional
+  fun cancellingEmailChangeUsesCallbackUrlWhenNoFrontendUrlProvided() {
+    tolgeeProperties.frontEndUrl = null
+    val createUser = dbPopulator.createUserIfNotExists(initialUsername)
+    emailVerificationService.createForUser(createUser, "dummyCallbackUrl")
+    emailVerificationService.createForUser(createUser, "dummyCallbackUrl", "this.is@new.email")
+    emailTestUtil.initMocks()
+
+    emailVerificationService.cancelEmailChange(createUser, MockHttpServletRequest(), "dummyCallbackUrl")
+
+    assertThat(createUser.emailVerification!!.newEmail).isNull()
+    assertThat(getMessageContent()).contains("dummyCallbackUrl/login/verify_email/${createUser.id}/")
+  }
+
+  @Test
+  @Transactional
   fun cancellingWithoutPendingEmailChangeKeepsSignUpVerification() {
     val createUser = dbPopulator.createUserIfNotExists(initialUsername)
     val code = emailVerificationService.createForUser(createUser)!!.code
     emailTestUtil.initMocks()
 
-    emailVerificationService.cancelEmailChange(createUser)
+    emailVerificationService.cancelEmailChange(createUser, MockHttpServletRequest())
 
     emailTestUtil.verifyTimesEmailSent(0)
     assertThat(createUser.emailVerification!!.code).isEqualTo(code)

@@ -69,7 +69,9 @@ describe('User profile', () => {
     cy.gcy('pending-email-change').should('not.exist');
 
     getParsedEmailVerification().then((v) => {
+      cy.intercept('GET', '**/api/public/verify_email/**').as('verifyEmail');
       cy.visit(v.verifyEmailLink);
+      cy.wait('@verifyEmail').its('response.statusCode').should('eq', 400);
       visit();
       cy.gcy('pending-email-change').should('not.exist');
       cy.get('form')
