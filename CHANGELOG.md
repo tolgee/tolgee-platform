@@ -1,3 +1,12 @@
+## [3.267.5](https://github.com/tolgee/tolgee-platform/compare/v3.267.4...v3.267.5) (2026-12-21)
+
+
+### Bug Fixes
+
+* accept only PNG, JPEG and GIF content in image uploads ([#4227](https://github.com/tolgee/tolgee-platform/issues/4227)) ([e50a281](https://github.com/tolgee/tolgee-platform/commit/e50a281203a1cd30552138e97e322e79c6504340))
+* answer not-found consistently for projects and organizations that cannot be resolved ([#4231](https://github.com/tolgee/tolgee-platform/issues/4231)) ([ec66915](https://github.com/tolgee/tolgee-platform/commit/ec66915e7369a3b1e52a972795c036398bdf3e89))
+* subscribe a project to Slack only through a workspace of its own organization ([#4223](https://github.com/tolgee/tolgee-platform/issues/4223)) ([45aed0f](https://github.com/tolgee/tolgee-platform/commit/45aed0fb00dc268f84b179a535dabe2fc8302012))
+
 ## [3.267.4](https://github.com/tolgee/tolgee-platform/compare/v3.267.3...v3.267.4) (2026-12-21)
 
 
