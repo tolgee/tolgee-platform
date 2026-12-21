@@ -39,6 +39,11 @@ runs:
       if: "${{ inputs.java == 'true' }}"
       uses: gradle/actions/setup-gradle@v4
 
+    - name: Use the Maven Central mirror
+      if: "${{ inputs.java == 'true' }}"
+      shell: bash
+      run: mkdir -p ~/.gradle/init.d && cp .github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/
+
     - name: Setup Node
       if: "${{ inputs.node == 'true' }}"
       uses: actions/setup-node@v4
