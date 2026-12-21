@@ -18,6 +18,7 @@ package io.tolgee.security.ratelimit
 
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.util.pathVariableValuesInPatternOrder
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -82,10 +83,9 @@ class RateLimitInterceptor(
     account: UserAccountDto?,
   ): String {
     val matchedPath = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as String
-    val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
 
     val id = if (account?.id != null) "user.${account.id}" else "ip.${request.remoteAddr}"
-    val pathVariables = pathVariablesMap.values.iterator()
+    val pathVariables = request.pathVariableValuesInPatternOrder().iterator()
 
     var bucketName = "endpoint.$id.${annotation.bucketName.ifEmpty { "${request.method} $matchedPath" }}"
 

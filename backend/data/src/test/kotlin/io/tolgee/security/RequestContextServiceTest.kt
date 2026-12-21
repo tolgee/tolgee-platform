@@ -99,6 +99,16 @@ class RequestContextServiceTest {
     return req
   }
 
+  private fun makeRequest(
+    pattern: String,
+    variables: Map<String, String>,
+  ): MockHttpServletRequest {
+    val req = MockHttpServletRequest("GET", pattern)
+    req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, pattern)
+    req.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, variables)
+    return req
+  }
+
   @Test
   fun `it correctly detects the current project`() {
     val reqCommon = makeRequest("/v2/projects/{id}/keys", TEST_PROJECT_ID.toString())
@@ -112,6 +122,39 @@ class RequestContextServiceTest {
     assertThat(project1.id).isEqualTo(TEST_PROJECT_ID)
     assertThat(project2.id).isEqualTo(TEST_PROJECT_ID)
     assertThat(project3.id).isEqualTo(TEST_PROJECT_ID)
+  }
+
+  @Test
+  fun `it reads the project id from the pattern's first variable, not the map's first entry`() {
+    val req =
+      makeRequest(
+        "/v2/projects/{projectId}/users/{userId}/set-permissions/{permissionType}",
+        mapOf("permissionType" to "EDIT", "userId" to "5", "projectId" to TEST_PROJECT_ID.toString()),
+      )
+
+    assertThat(requestContextService.getTargetProject(req)?.id).isEqualTo(TEST_PROJECT_ID)
+  }
+
+  @Test
+  fun `it reads the project id from a variable with a regex`() {
+    val req =
+      makeRequest(
+        "/v2/projects/{projectId:[0-9]+}/activity/revisions/{revisionId}",
+        mapOf("revisionId" to "5", "projectId" to TEST_PROJECT_ID.toString()),
+      )
+
+    assertThat(requestContextService.getTargetProject(req)?.id).isEqualTo(TEST_PROJECT_ID)
+  }
+
+  @Test
+  fun `it reads the organization from the pattern's first variable, not the map's first entry`() {
+    val req =
+      makeRequest(
+        "/v2/organizations/{organizationId}/users/{userId}",
+        mapOf("userId" to "5", "organizationId" to TEST_ORGANIZATION_ID.toString()),
+      )
+
+    assertThat(requestContextService.getTargetOrganization(req)?.id).isEqualTo(TEST_ORGANIZATION_ID)
   }
 
   @Test
@@ -202,13 +245,13 @@ class RequestContextServiceTest {
 
   @Test
   fun `it throws invalid path when the path variable of project is not in proper format`() {
-    val req = makeRequest("/v2/projects/{projectId}")
+    val req = makeRequest("/v2/projects/{id}")
     assertThrows<InvalidPathException> { requestContextService.getTargetProject(req) }
   }
 
   @Test
   fun `it throws invalid path when the path variable of organization is not in proper format`() {
-    val req = makeRequest("/v2/organizations/{organizationId}")
+    val req = makeRequest("/v2/organizations/{id}")
     assertThrows<InvalidPathException> { requestContextService.getTargetOrganization(req) }
   }
 }

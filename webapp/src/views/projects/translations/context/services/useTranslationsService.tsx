@@ -32,7 +32,7 @@ import { adoptFetchedLanguages } from '../../searchQuery/adoptFetchedLanguages';
 const PAGE_SIZE = 60;
 
 type TranslationsQueryType =
-  operations['getTranslations']['parameters']['query'];
+  operations['getTranslations_1']['parameters']['query'];
 export type DeletableKeyWithTranslationsModelType =
   components['schemas']['KeyWithTranslationsModel'] & { deleted?: boolean };
 type TranslationsResponse =

@@ -4,6 +4,7 @@ import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.development.testDataBuilder.data.ProjectsTestData
+import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsNotFound
@@ -19,6 +20,9 @@ import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import java.net.URI
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -163,6 +167,24 @@ class ProjectsControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     loginAsUser(account.name)
 
     performAuthGet("/v2/projects/${base.project.id}").andIsNotFound
+  }
+
+  @Test
+  fun `an encoded spelling of a project path is still authorized`() {
+    val base = dbPopulator.createBase()
+    val outsider = dbPopulator.createUserIfNotExists("peter")
+    val path = "/v2/%70rojects/${base.project.id}"
+
+    getAs(base.userAccount, path).andIsOk
+    getAs(outsider, path).andIsNotFound
+  }
+
+  private fun getAs(
+    user: UserAccount,
+    path: String,
+  ): ResultActions {
+    loginAsUser(user)
+    return mvc.perform(AuthorizedRequestFactory.addToken(get(URI(path))))
   }
 
   @Test

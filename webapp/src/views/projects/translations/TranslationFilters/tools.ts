@@ -2,7 +2,8 @@ import { StateType } from 'tg.constants/translationStates';
 import { operations, components } from 'tg.service/apiSchema.generated';
 import { TaskType } from 'tg.service/apiSchemaTypes';
 
-export type FiltersType = operations['getTranslations']['parameters']['query'];
+export type FiltersType =
+  operations['getTranslations_1']['parameters']['query'];
 
 export type LanguageModel = components['schemas']['LanguageModel'];
 

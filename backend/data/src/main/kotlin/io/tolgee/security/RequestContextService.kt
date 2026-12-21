@@ -25,6 +25,7 @@ import io.tolgee.exceptions.ProjectNotFoundException
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
+import io.tolgee.util.pathVariableValuesInPatternOrder
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
@@ -56,8 +57,7 @@ class RequestContextService(
   }
 
   private fun getTargetProjectExplicit(request: HttpServletRequest): ProjectDto {
-    val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
-    val idAsString = pathVariablesMap.values.first() as String
+    val idAsString = request.pathVariableValuesInPatternOrder().first()
     val id = idAsString.toLongOrNull() ?: throw InvalidPathException("Invalid format of project id: $idAsString")
     return projectService.findDto(id) ?: rejectMissingProject(id)
   }
@@ -83,9 +83,8 @@ class RequestContextService(
    * @throws NotFoundException The targeted organization does not exist.
    */
   fun getTargetOrganization(request: HttpServletRequest): OrganizationDto {
-    val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
     val idOrSlug =
-      pathVariablesMap.values.firstOrNull() as String?
+      request.pathVariableValuesInPatternOrder().firstOrNull()
         ?: error("No organization in the path of ${request.requestURI}; such a route has to be `@IsGlobalRoute`")
     if (idOrSlug.contains(IS_SLUG_RE)) {
       return organizationService.findDto(idOrSlug) ?: throw NotFoundException(Message.ORGANIZATION_NOT_FOUND)

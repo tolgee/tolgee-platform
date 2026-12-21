@@ -7,7 +7,7 @@ import {
   ScopedToken,
 } from './parseSearchQuery';
 
-type TranslationsQuery = operations['getTranslations']['parameters']['query'];
+type TranslationsQuery = operations['getTranslations_1']['parameters']['query'];
 
 // these mirror the backend limits in WildcardLikeUtil and must stay in sync
 const MAX_PATTERN_LENGTH = 500;

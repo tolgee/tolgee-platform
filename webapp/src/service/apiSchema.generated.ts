@@ -6,7 +6,7 @@
 export interface paths {
   "/api/project/{projectId}/export/jsonZip": {
     /** Exports data as ZIP of jsons */
-    get: operations["doExportJsonZip"];
+    get: operations["doExportJsonZip_1"];
   };
   "/api/public/authorize_oauth/sso/authentication-url": {
     /** Returns URL which can be used to authenticate user using third party SSO service */
@@ -485,19 +485,19 @@ export interface paths {
     get: operations["getAllWithStatistics"];
   };
   "/v2/projects/{projectId}": {
-    get: operations["get_2"];
+    get: operations["get"];
     put: operations["editProject"];
     delete: operations["deleteProject"];
   };
   "/v2/projects/{projectId}/activity": {
     /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
-    get: operations["getActivity_1"];
+    get: operations["getActivity_2"];
   };
   "/v2/projects/{projectId}/activity/revisions/{revisionId}": {
     get: operations["getSingleRevision"];
   };
   "/v2/projects/{projectId}/activity/revisions/{revisionId}/modified-entities": {
-    get: operations["getModifiedEntitiesByRevision"];
+    get: operations["getModifiedEntitiesByRevision_1"];
   };
   "/v2/projects/{projectId}/ai-playground-result": {
     post: operations["getAiPlaygroundResult"];
@@ -553,18 +553,18 @@ export interface paths {
     delete: operations["removeAvatar_1"];
   };
   "/v2/projects/{projectId}/batch-jobs": {
-    get: operations["list_4"];
+    get: operations["list_8"];
   };
   "/v2/projects/{projectId}/batch-jobs/{id}": {
     get: operations["get_22"];
   };
   "/v2/projects/{projectId}/batch-jobs/{id}/cancel": {
     /** Stops batch operation if possible. */
-    put: operations["cancel"];
+    put: operations["cancel_1"];
   };
   "/v2/projects/{projectId}/big-meta": {
     /** Stores a bigMeta for a project */
-    post: operations["store_2"];
+    post: operations["store_3"];
   };
   "/v2/projects/{projectId}/branches": {
     get: operations["all"];
@@ -580,10 +580,10 @@ export interface paths {
     post: operations["dryRunMerge"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}": {
-    delete: operations["deleteBranchMerge"];
+    delete: operations["deleteBranchMerge_1"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/apply": {
-    post: operations["merge"];
+    post: operations["merge_1"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/changes": {
     get: operations["getBranchMergeSessionChanges"];
@@ -595,23 +595,23 @@ export interface paths {
     get: operations["getBranchMergeSessionConflicts"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/preview": {
-    get: operations["getBranchMergeSessionPreview"];
+    get: operations["getBranchMergeSessionPreview_1"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/refresh": {
     post: operations["refreshBranchMerge"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/resolve": {
-    put: operations["resolveConflict"];
+    put: operations["resolveConflict_1"];
   };
   "/v2/projects/{projectId}/branches/merge/{mergeId}/resolve-all": {
     put: operations["resolveAllConflicts"];
   };
   "/v2/projects/{projectId}/branches/{branchId}": {
-    post: operations["rename"];
-    delete: operations["delete_15"];
+    post: operations["rename_1"];
+    delete: operations["delete_16"];
   };
   "/v2/projects/{projectId}/branches/{branchId}/protected": {
-    post: operations["setProtected"];
+    post: operations["setProtected_1"];
   };
   "/v2/projects/{projectId}/community-page": {
     /** Sets the texts and flags shown on the project's community page. All fields are replaced: a missing or empty text clears it. The settings stay when the project is closed to the community. Only the organization owner or a server admin can change them. */
@@ -631,26 +631,26 @@ export interface paths {
   };
   "/v2/projects/{projectId}/content-delivery-configs": {
     get: operations["list_2"];
-    post: operations["create_10"];
+    post: operations["create_2"];
   };
   "/v2/projects/{projectId}/content-delivery-configs/{id}": {
-    get: operations["get_11"];
-    put: operations["update_6"];
+    get: operations["get_3"];
+    put: operations["update_2"];
     /** Immediately publishes content to the configured Content Delivery */
     post: operations["post"];
-    delete: operations["delete_5"];
+    delete: operations["delete_3"];
   };
   "/v2/projects/{projectId}/content-storages": {
     get: operations["list_1"];
-    post: operations["create_9"];
+    post: operations["create_1"];
   };
   "/v2/projects/{projectId}/content-storages/test": {
     post: operations["test_1"];
   };
   "/v2/projects/{projectId}/content-storages/{contentStorageId}": {
-    get: operations["get_10"];
-    put: operations["update_5"];
-    delete: operations["delete_4"];
+    get: operations["get_2"];
+    put: operations["update_1"];
+    delete: operations["delete_2"];
   };
   "/v2/projects/{projectId}/content-storages/{id}/test": {
     /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided) */
@@ -662,7 +662,7 @@ export interface paths {
   };
   "/v2/projects/{projectId}/current-batch-jobs": {
     /** Returns all running and pending batch operations. Completed batch operations are returned only if they are not older than 1 hour. If user doesn't have permission to view all batch operations, only their operations are returned. */
-    get: operations["currentJobs"];
+    get: operations["currentJobs_1"];
   };
   "/v2/projects/{projectId}/export": {
     /**
@@ -683,7 +683,7 @@ export interface paths {
      *
      *       Cache-Control header is set to max-age=0 to ensure validation on each request.
      */
-    get: operations["exportData"];
+    get: operations["exportData_1"];
     /**
      * Exports project data in various formats (JSON, properties, YAML, etc.).
      *       Useful when exceeding allowed URL size with GET requests.
@@ -708,7 +708,7 @@ export interface paths {
      *
      *       Cache-Control header is set to max-age=0 to ensure validation on each request.
      */
-    post: operations["exportPost"];
+    post: operations["exportPost_1"];
   };
   "/v2/projects/{projectId}/glossaries": {
     get: operations["getAssignedGlossaries"];
@@ -718,23 +718,23 @@ export interface paths {
   };
   "/v2/projects/{projectId}/import": {
     /** Prepares provided files to import. */
-    post: operations["addFiles"];
+    post: operations["addFiles_1"];
     /** Deletes prepared import data. */
-    delete: operations["cancelImport"];
+    delete: operations["cancelImport_1"];
   };
   "/v2/projects/{projectId}/import-settings": {
     /** Returns import settings for the authenticated user and the project. */
-    get: operations["get"];
+    get: operations["get_10"];
     /** Stores import settings for the authenticated user and the project. */
     put: operations["store"];
   };
   "/v2/projects/{projectId}/import/all-namespaces": {
     /** Returns all existing and imported namespaces */
-    get: operations["getAllNamespaces"];
+    get: operations["getAllNamespaces_3"];
   };
   "/v2/projects/{projectId}/import/apply": {
     /** Imports the data prepared in previous step */
-    put: operations["applyImport"];
+    put: operations["applyImport_1"];
   };
   "/v2/projects/{projectId}/import/apply-streaming": {
     /** Imports the data prepared in previous step. Streams current status. */
@@ -742,7 +742,7 @@ export interface paths {
   };
   "/v2/projects/{projectId}/import/result": {
     /** Returns the result of preparation. */
-    get: operations["getImportResult"];
+    get: operations["getImportResult_1"];
   };
   "/v2/projects/{projectId}/import/result/files/{fileId}/select-namespace": {
     /** Sets namespace for file to import. */
@@ -758,13 +758,13 @@ export interface paths {
   };
   "/v2/projects/{projectId}/import/result/languages/{importLanguageId}/select-existing/{existingLanguageId}": {
     /** Sets existing language to pair with language to import. Data will be imported to selected existing language when applied. */
-    put: operations["selectExistingLanguage"];
+    put: operations["selectExistingLanguage_1"];
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}": {
     /** Returns language prepared to import. */
-    get: operations["getImportLanguage"];
+    get: operations["getImportLanguage_1"];
     /** Deletes language prepared to import. */
-    delete: operations["deleteLanguage_2"];
+    delete: operations["deleteLanguage_3"];
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}/resolve-all/set-keep-existing": {
     /** Resolves all translation conflicts for provided language. The old translations will be kept. */
@@ -772,19 +772,19 @@ export interface paths {
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}/resolve-all/set-override": {
     /** Resolves all translation conflicts for provided language. The old translations will be overridden. */
-    put: operations["resolveTranslationSetOverride_2"];
+    put: operations["resolveTranslationSetOverride_3"];
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}/translations": {
     /** Returns translations prepared to import. */
-    get: operations["getImportTranslations"];
+    get: operations["getImportTranslations_1"];
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}/translations/{translationId}/resolve/set-keep-existing": {
     /** Resolves translation conflict. The old translation will be kept. */
-    put: operations["resolveTranslationSetKeepExisting"];
+    put: operations["resolveTranslationSetKeepExisting_1"];
   };
   "/v2/projects/{projectId}/import/result/languages/{languageId}/translations/{translationId}/resolve/set-override": {
     /** Resolves translation conflict. The old translation will be overridden. */
-    put: operations["resolveTranslationSetOverride"];
+    put: operations["resolveTranslationSetOverride_1"];
   };
   "/v2/projects/{projectId}/invitations": {
     get: operations["getProjectInvitations"];
@@ -794,12 +794,12 @@ export interface paths {
   };
   "/v2/projects/{projectId}/keys": {
     get: operations["getAll_7"];
-    post: operations["create_6"];
+    post: operations["create_8"];
     /** Delete one or multiple keys by their IDs in request body. Useful for larger requests esxceeding allowed URL length. */
     delete: operations["delete_13"];
   };
   "/v2/projects/{projectId}/keys/create": {
-    post: operations["create_5"];
+    post: operations["create_10"];
   };
   "/v2/projects/{projectId}/keys/import": {
     /** Imports new keys with translations. If key already exists, its translations and tags are not updated. */
@@ -810,7 +810,7 @@ export interface paths {
      * Import's new keys with translations. Translations can be updated, when specified.\n\n
      *       DEPRECATED: Use /v2/projects/{projectId}/single-step-import-resolvable instead.
      */
-    post: operations["importKeys"];
+    post: operations["importKeys_1"];
   };
   "/v2/projects/{projectId}/keys/info": {
     /** Returns information about keys. (KeyData, Screenshots, Translation in specified language)If key is not found, it's not included in the response. */
@@ -826,25 +826,25 @@ export interface paths {
   };
   "/v2/projects/{projectId}/keys/select": {
     /** Returns all key IDs for specified filter values. This way, you can apply the same filter as in the translation view and get the resulting key IDs for future use. */
-    get: operations["selectKeys_2"];
+    get: operations["selectKeys_1"];
   };
   "/v2/projects/{projectId}/keys/trash": {
-    get: operations["list_8"];
+    get: operations["list_6"];
   };
   "/v2/projects/{projectId}/keys/trash/deleters": {
-    get: operations["listDeleters"];
+    get: operations["listDeleters_1"];
   };
   "/v2/projects/{projectId}/keys/trash/select-all": {
-    get: operations["selectAll"];
+    get: operations["selectAll_1"];
   };
   "/v2/projects/{projectId}/keys/trash/{keyId}": {
-    delete: operations["permanentlyDelete"];
+    delete: operations["permanentlyDelete_1"];
   };
   "/v2/projects/{projectId}/keys/trash/{keyId}/restore": {
-    put: operations["restore"];
+    put: operations["restore_1"];
   };
   "/v2/projects/{projectId}/keys/{ids}": {
-    delete: operations["delete_17"];
+    delete: operations["delete_18"];
   };
   "/v2/projects/{projectId}/keys/{id}": {
     get: operations["get_8"];
@@ -855,7 +855,7 @@ export interface paths {
   };
   "/v2/projects/{projectId}/keys/{id}/complex-update": {
     /** Edits key name, translations, tags, screenshots, and other data */
-    put: operations["complexEdit"];
+    put: operations["complexEdit_1"];
   };
   "/v2/projects/{projectId}/keys/{id}/disabled-languages": {
     /** Returns languages, in which key is disabled */
@@ -882,53 +882,53 @@ export interface paths {
   };
   "/v2/projects/{projectId}/keys/{keyId}/tags": {
     /** Tags a key with tag. If tag with provided name doesn't exist, it is created */
-    put: operations["tagKey"];
+    put: operations["tagKey_1"];
   };
   "/v2/projects/{projectId}/keys/{keyId}/tags/{tagId}": {
     /** Removes tag with provided id from key with provided id */
-    delete: operations["removeTag"];
+    delete: operations["removeTag_1"];
   };
   "/v2/projects/{projectId}/labels": {
-    get: operations["getAll_1"];
+    get: operations["getAll_5"];
     post: operations["createLabel"];
   };
   "/v2/projects/{projectId}/labels/ids": {
-    get: operations["getLabelsByIds"];
+    get: operations["getLabelsByIds_1"];
   };
   "/v2/projects/{projectId}/labels/{labelId}": {
-    put: operations["updateLabel"];
-    delete: operations["deleteLabel"];
+    put: operations["updateLabel_1"];
+    delete: operations["deleteLabel_1"];
   };
   "/v2/projects/{projectId}/language-ai-prompt-customizations": {
     get: operations["getLanguagePromptCustomizations"];
   };
   "/v2/projects/{projectId}/languages": {
-    get: operations["getAll_5"];
-    post: operations["createLanguage"];
+    get: operations["getAll_4"];
+    post: operations["createLanguage_1"];
   };
   "/v2/projects/{projectId}/languages/{languageId}": {
-    get: operations["get_6"];
-    put: operations["editLanguage"];
-    delete: operations["deleteLanguage"];
+    get: operations["get_7"];
+    put: operations["editLanguage_1"];
+    delete: operations["deleteLanguage_1"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/ai-prompt-customization": {
     put: operations["setLanguagePromptCustomization"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/key/{keyId}/suggestion": {
-    get: operations["getSuggestions"];
-    post: operations["createSuggestion"];
+    get: operations["getSuggestions_1"];
+    post: operations["createSuggestion_1"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/key/{keyId}/suggestion/{suggestionId}": {
-    delete: operations["deleteSuggestion"];
+    delete: operations["deleteSuggestion_1"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/key/{keyId}/suggestion/{suggestionId}/accept": {
     put: operations["acceptSuggestion"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/key/{keyId}/suggestion/{suggestionId}/decline": {
-    put: operations["declineSuggestion"];
+    put: operations["declineSuggestion_1"];
   };
   "/v2/projects/{projectId}/languages/{languageId}/key/{keyId}/suggestion/{suggestionId}/set-active": {
-    put: operations["suggestionSetActive"];
+    put: operations["suggestionSetActive_1"];
   };
   "/v2/projects/{projectId}/leave": {
     put: operations["leaveProject"];
@@ -958,27 +958,27 @@ export interface paths {
   };
   "/v2/projects/{projectId}/namespace-by-name/{name}": {
     /** Returns information about a namespace by its name */
-    get: operations["getByName"];
+    get: operations["getByName_1"];
   };
   "/v2/projects/{projectId}/namespaces": {
-    get: operations["getAllNamespaces_2"];
+    get: operations["getAllNamespaces"];
   };
   "/v2/projects/{projectId}/namespaces/{id}": {
-    put: operations["update_3"];
+    put: operations["update_5"];
   };
   "/v2/projects/{projectId}/per-language-auto-translation-settings": {
     get: operations["getPerLanguageAutoTranslationSettings"];
     put: operations["setPerLanguageAutoTranslationSettings"];
   };
   "/v2/projects/{projectId}/prompts": {
-    get: operations["getAllPaged"];
-    post: operations["createPrompt"];
+    get: operations["getAllPaged_1"];
+    post: operations["createPrompt_1"];
   };
   "/v2/projects/{projectId}/prompts/default": {
-    get: operations["getDefaultPrompt"];
+    get: operations["getDefaultPrompt_1"];
   };
   "/v2/projects/{projectId}/prompts/get-variables": {
-    get: operations["variables"];
+    get: operations["variables_1"];
   };
   "/v2/projects/{projectId}/prompts/run": {
     post: operations["run"];
@@ -1040,33 +1040,33 @@ export interface paths {
   };
   "/v2/projects/{projectId}/start-batch-job/copy-translations": {
     /** Copy translation values from one language to other languages. */
-    post: operations["copyTranslations"];
+    post: operations["copyTranslations_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/delete-keys": {
-    post: operations["deleteKeys"];
+    post: operations["deleteKeys_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/hard-delete-keys": {
-    post: operations["hardDeleteKeys"];
+    post: operations["hardDeleteKeys_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/machine-translate": {
     /** Translate provided keys to provided languages through primary MT provider. */
-    post: operations["machineTranslation"];
+    post: operations["machineTranslation_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/pre-translate-by-tm": {
     /** Pre-translate provided keys to provided languages by TM. */
     post: operations["translate"];
   };
   "/v2/projects/{projectId}/start-batch-job/qa-check": {
-    post: operations["qaCheck"];
+    post: operations["qaCheck_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/restore-keys": {
     post: operations["restoreKeys"];
   };
   "/v2/projects/{projectId}/start-batch-job/set-keys-namespace": {
-    post: operations["setKeysNamespace"];
+    post: operations["setKeysNamespace_1"];
   };
   "/v2/projects/{projectId}/start-batch-job/set-translation-state": {
-    post: operations["setTranslationState_2"];
+    post: operations["setTranslationState_3"];
   };
   "/v2/projects/{projectId}/start-batch-job/tag-keys": {
     post: operations["tagKeys"];
@@ -1075,10 +1075,10 @@ export interface paths {
     post: operations["unassignTranslationLabel"];
   };
   "/v2/projects/{projectId}/start-batch-job/untag-keys": {
-    post: operations["untagKeys"];
+    post: operations["untagKeys_1"];
   };
   "/v2/projects/{projectId}/stats": {
-    get: operations["getProjectStats"];
+    get: operations["getProjectStats_1"];
   };
   "/v2/projects/{projectId}/stats/daily-activity": {
     /** With `activity-contributions.view` alone, only the events the project activity lists for that scope are counted. `activity.view` counts everything. */
@@ -1089,11 +1089,11 @@ export interface paths {
   };
   "/v2/projects/{projectId}/suggest/machine-translations": {
     /** Suggests machine translations from enabled services */
-    post: operations["suggestMachineTranslations"];
+    post: operations["suggestMachineTranslations_1"];
   };
   "/v2/projects/{projectId}/suggest/machine-translations-streaming": {
     /** Suggests machine translations from enabled services. The results are streamed to the output in ndjson format. If an error occurs when for any service provider used, the error information is returned as a part of the result item, while the response has 200 status code. */
-    post: operations["suggestMachineTranslationsStreaming"];
+    post: operations["suggestMachineTranslationsStreaming_1"];
   };
   "/v2/projects/{projectId}/suggest/translation-memory": {
     /** Suggests machine translations from translation memory. The result is always sorted by similarity, so sorting is not supported. */
@@ -1103,14 +1103,14 @@ export interface paths {
     put: operations["executeComplexTagOperation"];
   };
   "/v2/projects/{projectId}/tags": {
-    get: operations["getAll_17"];
+    get: operations["getAll_18"];
   };
   "/v2/projects/{projectId}/tasks": {
-    get: operations["getTasks"];
-    post: operations["createTask"];
+    get: operations["getTasks_1"];
+    post: operations["createTask_1"];
   };
   "/v2/projects/{projectId}/tasks/calculate-scope": {
-    post: operations["calculateScope"];
+    post: operations["calculateScope_1"];
   };
   "/v2/projects/{projectId}/tasks/create-multiple-tasks": {
     post: operations["createTasks"];
@@ -1119,21 +1119,21 @@ export interface paths {
     get: operations["getPossibleAssignees"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}": {
-    get: operations["getTask"];
-    put: operations["updateTask"];
+    get: operations["getTask_1"];
+    put: operations["updateTask_1"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/blocking-tasks": {
     /** If the tasks is blocked by other tasks, it returns numbers of these tasks. */
-    get: operations["getBlockingTasks"];
+    get: operations["getBlockingTasks_1"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/cancel": {
     put: operations["cancelTask"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/close": {
-    put: operations["closeTask"];
+    put: operations["closeTask_1"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/finish": {
-    put: operations["finishTask"];
+    put: operations["finishTask_1"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/keys": {
     get: operations["getTaskKeys"];
@@ -1145,14 +1145,14 @@ export interface paths {
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/per-user-report": {
     /** Detailed statistics for every assignee */
-    get: operations["getPerUserReport"];
+    get: operations["getPerUserReport_1"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/reopen": {
     put: operations["reopenTask"];
   };
   "/v2/projects/{projectId}/tasks/{taskNumber}/xlsx-report": {
     /** Detailed statistics about the task results */
-    get: operations["getXlsxReport"];
+    get: operations["getXlsxReport_1"];
   };
   "/v2/projects/{projectId}/transfer-options": {
     /** Returns organizations to which project can be transferred */
@@ -1164,35 +1164,35 @@ export interface paths {
   };
   "/v2/projects/{projectId}/translation-memories": {
     /** Always readable. When the TRANSLATION_MEMORY feature is not enabled for the organization, only the project-type assignment (if any) is returned so the settings page can still show the row that already drives in-project suggestions. */
-    get: operations["list_6"];
+    get: operations["list_4"];
   };
   "/v2/projects/{projectId}/translation-memories/project-tm-settings": {
     /** Sets TM-level flags on the project's own PROJECT-type TM. The shared-TM update endpoint rejects PROJECT TMs; this narrow endpoint exists so project admins can toggle the `writeOnlyReviewed` flag without org-level privileges. */
-    put: operations["updateProjectTmSettings"];
+    put: operations["updateProjectTmSettings_1"];
   };
   "/v2/projects/{projectId}/translation-memories/{translationMemoryId}": {
-    put: operations["updateAssignment"];
-    post: operations["assign"];
+    put: operations["updateAssignment_1"];
+    post: operations["assign_1"];
     /** Removes the assignment between the project and the shared translation memory. The shared TM and its entries remain intact for other projects. */
-    delete: operations["unassign"];
+    delete: operations["unassign_1"];
   };
   "/v2/projects/{projectId}/translations": {
-    get: operations["getTranslations"];
+    get: operations["getTranslations_1"];
     /** Sets translations for existing key */
-    put: operations["setTranslations"];
+    put: operations["setTranslations_1"];
     /** Sets translations for existing key or creates new key and sets the translations to it. */
-    post: operations["createOrUpdateTranslations"];
+    post: operations["createOrUpdateTranslations_1"];
   };
   "/v2/projects/{projectId}/translations/create-comment": {
     /** Creates a translation comment. Empty translation is stored, when not exists. */
-    post: operations["create_3"];
+    post: operations["create_5"];
   };
   "/v2/projects/{projectId}/translations/label": {
-    put: operations["assignLabel_2"];
+    put: operations["assignLabel_3"];
   };
   "/v2/projects/{projectId}/translations/select-all": {
     /** Returns all key IDs for specified filter values. This way, you can apply the same filter as in the translation view and get the resulting key IDs for future use. */
-    get: operations["selectKeys"];
+    get: operations["selectKeys_3"];
   };
   "/v2/projects/{projectId}/translations/{languages}": {
     /** Returns all translations for specified languages */
@@ -1206,28 +1206,28 @@ export interface paths {
   };
   "/v2/projects/{projectId}/translations/{translationId}/comments": {
     /** Returns translation comments of translation */
-    get: operations["getAll_3"];
-    post: operations["create_1"];
+    get: operations["getAll_1"];
+    post: operations["create_3"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/comments/{commentId}": {
-    get: operations["get_4"];
-    put: operations["update_1"];
-    delete: operations["delete_2"];
+    get: operations["get_5"];
+    put: operations["update_4"];
+    delete: operations["delete_5"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/comments/{commentId}/set-state/{state}": {
     put: operations["setState"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/dismiss-auto-translated-state": {
     /** Removes "auto translated" indication */
-    put: operations["dismissAutoTranslatedState"];
+    put: operations["dismissAutoTranslatedState_1"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/history": {
     /** Sorting is not supported for supported. It is automatically sorted from newest to oldest. */
     get: operations["getTranslationHistory"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/label/{labelId}": {
-    put: operations["assignLabel"];
-    delete: operations["unassignLabel"];
+    put: operations["assignLabel_1"];
+    delete: operations["unassignLabel_1"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/qa-issues": {
     get: operations["getIssues"];
@@ -1244,7 +1244,7 @@ export interface paths {
   };
   "/v2/projects/{projectId}/translations/{translationId}/set-outdated-flag/{state}": {
     /** Set's "outdated" flag indicating the base translation was changed without updating current translation. */
-    put: operations["setOutdated"];
+    put: operations["setOutdated_1"];
   };
   "/v2/projects/{projectId}/translations/{translationId}/set-state/{state}": {
     put: operations["setTranslationState"];
@@ -1276,7 +1276,7 @@ export interface paths {
     post: operations["create"];
   };
   "/v2/projects/{projectId}/webhook-configs/{id}": {
-    get: operations["get_3"];
+    get: operations["get_1"];
     put: operations["update"];
     delete: operations["delete_1"];
   };
@@ -7756,7 +7756,6 @@ export interface components {
       /** @enum {string} */
       type: "PROJECT" | "SHARED";
     };
-    /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
     SimpleUserAccountModel: {
       avatar?: components["schemas"]["Avatar"];
       deleted: boolean;
@@ -9281,7 +9280,7 @@ export interface components {
 
 export interface operations {
   /** Exports data as ZIP of jsons */
-  doExportJsonZip: {
+  doExportJsonZip_1: {
     parameters: {
       path: {
         projectId: number;
@@ -17074,7 +17073,7 @@ export interface operations {
       };
     };
   };
-  get_2: {
+  get: {
     parameters: {
       path: {
         projectId: number;
@@ -17217,7 +17216,7 @@ export interface operations {
     };
   };
   /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
-  getActivity_1: {
+  getActivity_2: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -17324,7 +17323,7 @@ export interface operations {
       };
     };
   };
-  getModifiedEntitiesByRevision: {
+  getModifiedEntitiesByRevision_1: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -18339,7 +18338,7 @@ export interface operations {
       };
     };
   };
-  list_4: {
+  list_8: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -18443,7 +18442,7 @@ export interface operations {
     };
   };
   /** Stops batch operation if possible. */
-  cancel: {
+  cancel_1: {
     parameters: {
       path: {
         id: number;
@@ -18488,7 +18487,7 @@ export interface operations {
     };
   };
   /** Stores a bigMeta for a project */
-  store_2: {
+  store_3: {
     parameters: {
       path: {
         projectId: number;
@@ -18801,7 +18800,7 @@ export interface operations {
       };
     };
   };
-  deleteBranchMerge: {
+  deleteBranchMerge_1: {
     parameters: {
       path: {
         mergeId: number;
@@ -18845,7 +18844,7 @@ export interface operations {
       };
     };
   };
-  merge: {
+  merge_1: {
     parameters: {
       path: {
         mergeId: number;
@@ -19056,7 +19055,7 @@ export interface operations {
       };
     };
   };
-  getBranchMergeSessionPreview: {
+  getBranchMergeSessionPreview_1: {
     parameters: {
       path: {
         mergeId: number;
@@ -19152,7 +19151,7 @@ export interface operations {
       };
     };
   };
-  resolveConflict: {
+  resolveConflict_1: {
     parameters: {
       path: {
         mergeId: number;
@@ -19250,7 +19249,7 @@ export interface operations {
       };
     };
   };
-  rename: {
+  rename_1: {
     parameters: {
       path: {
         branchId: number;
@@ -19303,7 +19302,7 @@ export interface operations {
       };
     };
   };
-  delete_15: {
+  delete_16: {
     parameters: {
       path: {
         branchId: number;
@@ -19347,7 +19346,7 @@ export interface operations {
       };
     };
   };
-  setProtected: {
+  setProtected_1: {
     parameters: {
       path: {
         branchId: number;
@@ -19689,7 +19688,7 @@ export interface operations {
       };
     };
   };
-  create_10: {
+  create_2: {
     parameters: {
       path: {
         projectId: number;
@@ -19741,7 +19740,7 @@ export interface operations {
       };
     };
   };
-  get_11: {
+  get_3: {
     parameters: {
       path: {
         id: number;
@@ -19789,7 +19788,7 @@ export interface operations {
       };
     };
   };
-  update_6: {
+  update_2: {
     parameters: {
       path: {
         id: number;
@@ -19887,7 +19886,7 @@ export interface operations {
       };
     };
   };
-  delete_5: {
+  delete_3: {
     parameters: {
       path: {
         id: number;
@@ -19986,7 +19985,7 @@ export interface operations {
       };
     };
   };
-  create_9: {
+  create_1: {
     parameters: {
       path: {
         projectId: number;
@@ -20090,7 +20089,7 @@ export interface operations {
       };
     };
   };
-  get_10: {
+  get_2: {
     parameters: {
       path: {
         contentStorageId: number;
@@ -20138,7 +20137,7 @@ export interface operations {
       };
     };
   };
-  update_5: {
+  update_1: {
     parameters: {
       path: {
         contentStorageId: number;
@@ -20191,7 +20190,7 @@ export interface operations {
       };
     };
   };
-  delete_4: {
+  delete_2: {
     parameters: {
       path: {
         contentStorageId: number;
@@ -20346,7 +20345,7 @@ export interface operations {
     };
   };
   /** Returns all running and pending batch operations. Completed batch operations are returned only if they are not older than 1 hour. If user doesn't have permission to view all batch operations, only their operations are returned. */
-  currentJobs: {
+  currentJobs_1: {
     parameters: {
       path: {
         projectId: number;
@@ -20411,7 +20410,7 @@ export interface operations {
    *
    *       Cache-Control header is set to max-age=0 to ensure validation on each request.
    */
-  exportData: {
+  exportData_1: {
     parameters: {
       query: {
         /**
@@ -20605,7 +20604,7 @@ export interface operations {
    *
    *       Cache-Control header is set to max-age=0 to ensure validation on each request.
    */
-  exportPost: {
+  exportPost_1: {
     parameters: {
       path: {
         projectId: number;
@@ -20760,7 +20759,7 @@ export interface operations {
     };
   };
   /** Prepares provided files to import. */
-  addFiles: {
+  addFiles_1: {
     parameters: {
       query: {
         /** When importing files in structured formats (e.g., JSON, YAML), this field defines the delimiter which will be used in names of imported keys. */
@@ -20821,7 +20820,7 @@ export interface operations {
     };
   };
   /** Deletes prepared import data. */
-  cancelImport: {
+  cancelImport_1: {
     parameters: {
       query: {
         branch?: string;
@@ -20868,7 +20867,7 @@ export interface operations {
     };
   };
   /** Returns import settings for the authenticated user and the project. */
-  get: {
+  get_10: {
     parameters: {
       path: {
         projectId: number;
@@ -20969,7 +20968,7 @@ export interface operations {
     };
   };
   /** Returns all existing and imported namespaces */
-  getAllNamespaces: {
+  getAllNamespaces_3: {
     parameters: {
       path: {
         projectId: number;
@@ -21017,7 +21016,7 @@ export interface operations {
     };
   };
   /** Imports the data prepared in previous step */
-  applyImport: {
+  applyImport_1: {
     parameters: {
       query: {
         /** Whether override or keep all translations with unresolved conflicts */
@@ -21119,7 +21118,7 @@ export interface operations {
     };
   };
   /** Returns the result of preparation. */
-  getImportResult: {
+  getImportResult_1: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -21328,7 +21327,7 @@ export interface operations {
     };
   };
   /** Sets existing language to pair with language to import. Data will be imported to selected existing language when applied. */
-  selectExistingLanguage: {
+  selectExistingLanguage_1: {
     parameters: {
       path: {
         importLanguageId: number;
@@ -21374,7 +21373,7 @@ export interface operations {
     };
   };
   /** Returns language prepared to import. */
-  getImportLanguage: {
+  getImportLanguage_1: {
     parameters: {
       path: {
         languageId: number;
@@ -21423,7 +21422,7 @@ export interface operations {
     };
   };
   /** Deletes language prepared to import. */
-  deleteLanguage_2: {
+  deleteLanguage_3: {
     parameters: {
       path: {
         languageId: number;
@@ -21513,7 +21512,7 @@ export interface operations {
     };
   };
   /** Resolves all translation conflicts for provided language. The old translations will be overridden. */
-  resolveTranslationSetOverride_2: {
+  resolveTranslationSetOverride_3: {
     parameters: {
       path: {
         languageId: number;
@@ -21558,7 +21557,7 @@ export interface operations {
     };
   };
   /** Returns translations prepared to import. */
-  getImportTranslations: {
+  getImportTranslations_1: {
     parameters: {
       path: {
         projectId: number;
@@ -21621,7 +21620,7 @@ export interface operations {
     };
   };
   /** Resolves translation conflict. The old translation will be kept. */
-  resolveTranslationSetKeepExisting: {
+  resolveTranslationSetKeepExisting_1: {
     parameters: {
       path: {
         languageId: number;
@@ -21667,7 +21666,7 @@ export interface operations {
     };
   };
   /** Resolves translation conflict. The old translation will be overridden. */
-  resolveTranslationSetOverride: {
+  resolveTranslationSetOverride_1: {
     parameters: {
       path: {
         languageId: number;
@@ -21867,7 +21866,7 @@ export interface operations {
       };
     };
   };
-  create_6: {
+  create_8: {
     parameters: {
       path: {
         projectId: number;
@@ -21968,7 +21967,7 @@ export interface operations {
       };
     };
   };
-  create_5: {
+  create_10: {
     parameters: {
       path: {
         projectId: number;
@@ -22076,7 +22075,7 @@ export interface operations {
    * Import's new keys with translations. Translations can be updated, when specified.\n\n
    *       DEPRECATED: Use /v2/projects/{projectId}/single-step-import-resolvable instead.
    */
-  importKeys: {
+  importKeys_1: {
     parameters: {
       query: {
         branch?: string;
@@ -22253,7 +22252,7 @@ export interface operations {
     };
   };
   /** Returns all key IDs for specified filter values. This way, you can apply the same filter as in the translation view and get the resulting key IDs for future use. */
-  selectKeys_2: {
+  selectKeys_1: {
     parameters: {
       query: {
         /**
@@ -22575,7 +22574,7 @@ export interface operations {
       };
     };
   };
-  list_8: {
+  list_6: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -22903,7 +22902,7 @@ export interface operations {
       };
     };
   };
-  listDeleters: {
+  listDeleters_1: {
     parameters: {
       query: {
         branch?: string;
@@ -22953,7 +22952,7 @@ export interface operations {
       };
     };
   };
-  selectAll: {
+  selectAll_1: {
     parameters: {
       query: {
         /**
@@ -23275,7 +23274,7 @@ export interface operations {
       };
     };
   };
-  permanentlyDelete: {
+  permanentlyDelete_1: {
     parameters: {
       path: {
         keyId: number;
@@ -23319,7 +23318,7 @@ export interface operations {
       };
     };
   };
-  restore: {
+  restore_1: {
     parameters: {
       path: {
         keyId: number;
@@ -23367,7 +23366,7 @@ export interface operations {
       };
     };
   };
-  delete_17: {
+  delete_18: {
     parameters: {
       path: {
         ids: number[];
@@ -23561,7 +23560,7 @@ export interface operations {
     };
   };
   /** Edits key name, translations, tags, screenshots, and other data */
-  complexEdit: {
+  complexEdit_1: {
     parameters: {
       path: {
         id: number;
@@ -23928,7 +23927,7 @@ export interface operations {
     };
   };
   /** Tags a key with tag. If tag with provided name doesn't exist, it is created */
-  tagKey: {
+  tagKey_1: {
     parameters: {
       path: {
         keyId: number;
@@ -23982,7 +23981,7 @@ export interface operations {
     };
   };
   /** Removes tag with provided id from key with provided id */
-  removeTag: {
+  removeTag_1: {
     parameters: {
       path: {
         keyId: number;
@@ -24027,7 +24026,7 @@ export interface operations {
       };
     };
   };
-  getAll_1: {
+  getAll_5: {
     parameters: {
       query: {
         search?: string;
@@ -24135,7 +24134,7 @@ export interface operations {
       };
     };
   };
-  getLabelsByIds: {
+  getLabelsByIds_1: {
     parameters: {
       query: {
         id: number[];
@@ -24185,7 +24184,7 @@ export interface operations {
       };
     };
   };
-  updateLabel: {
+  updateLabel_1: {
     parameters: {
       path: {
         labelId: number;
@@ -24238,7 +24237,7 @@ export interface operations {
       };
     };
   };
-  deleteLabel: {
+  deleteLabel_1: {
     parameters: {
       path: {
         labelId: number;
@@ -24329,7 +24328,7 @@ export interface operations {
       };
     };
   };
-  getAll_5: {
+  getAll_4: {
     parameters: {
       path: {
         projectId: number;
@@ -24390,7 +24389,7 @@ export interface operations {
       };
     };
   };
-  createLanguage: {
+  createLanguage_1: {
     parameters: {
       path: {
         projectId: number;
@@ -24442,7 +24441,7 @@ export interface operations {
       };
     };
   };
-  get_6: {
+  get_7: {
     parameters: {
       path: {
         languageId: number;
@@ -24490,7 +24489,7 @@ export interface operations {
       };
     };
   };
-  editLanguage: {
+  editLanguage_1: {
     parameters: {
       path: {
         languageId: number;
@@ -24543,7 +24542,7 @@ export interface operations {
       };
     };
   };
-  deleteLanguage: {
+  deleteLanguage_1: {
     parameters: {
       path: {
         languageId: number;
@@ -24640,7 +24639,7 @@ export interface operations {
       };
     };
   };
-  getSuggestions: {
+  getSuggestions_1: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -24699,7 +24698,7 @@ export interface operations {
       };
     };
   };
-  createSuggestion: {
+  createSuggestion_1: {
     parameters: {
       path: {
         languageId: number;
@@ -24753,7 +24752,7 @@ export interface operations {
       };
     };
   };
-  deleteSuggestion: {
+  deleteSuggestion_1: {
     parameters: {
       path: {
         languageId: number;
@@ -24852,7 +24851,7 @@ export interface operations {
       };
     };
   };
-  declineSuggestion: {
+  declineSuggestion_1: {
     parameters: {
       path: {
         languageId: number;
@@ -24902,7 +24901,7 @@ export interface operations {
       };
     };
   };
-  suggestionSetActive: {
+  suggestionSetActive_1: {
     parameters: {
       path: {
         languageId: number;
@@ -25348,7 +25347,7 @@ export interface operations {
     };
   };
   /** Returns information about a namespace by its name */
-  getByName: {
+  getByName_1: {
     parameters: {
       path: {
         name: string;
@@ -25396,7 +25395,7 @@ export interface operations {
       };
     };
   };
-  getAllNamespaces_2: {
+  getAllNamespaces: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -25452,7 +25451,7 @@ export interface operations {
       };
     };
   };
-  update_3: {
+  update_5: {
     parameters: {
       path: {
         id: number;
@@ -25604,7 +25603,7 @@ export interface operations {
       };
     };
   };
-  getAllPaged: {
+  getAllPaged_1: {
     parameters: {
       query: {
         /** Zero-based page index (0..N) */
@@ -25661,7 +25660,7 @@ export interface operations {
       };
     };
   };
-  createPrompt: {
+  createPrompt_1: {
     parameters: {
       path: {
         projectId: number;
@@ -25713,7 +25712,7 @@ export interface operations {
       };
     };
   };
-  getDefaultPrompt: {
+  getDefaultPrompt_1: {
     parameters: {
       query: {
         type?: "TRANSLATE" | "REVIEW";
@@ -25763,7 +25762,7 @@ export interface operations {
       };
     };
   };
-  variables: {
+  variables_1: {
     parameters: {
       query: {
         keyId?: number;
@@ -26913,7 +26912,7 @@ export interface operations {
     };
   };
   /** Copy translation values from one language to other languages. */
-  copyTranslations: {
+  copyTranslations_1: {
     parameters: {
       path: {
         projectId: number;
@@ -26965,7 +26964,7 @@ export interface operations {
       };
     };
   };
-  deleteKeys: {
+  deleteKeys_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27017,7 +27016,7 @@ export interface operations {
       };
     };
   };
-  hardDeleteKeys: {
+  hardDeleteKeys_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27070,7 +27069,7 @@ export interface operations {
     };
   };
   /** Translate provided keys to provided languages through primary MT provider. */
-  machineTranslation: {
+  machineTranslation_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27175,7 +27174,7 @@ export interface operations {
       };
     };
   };
-  qaCheck: {
+  qaCheck_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27279,7 +27278,7 @@ export interface operations {
       };
     };
   };
-  setKeysNamespace: {
+  setKeysNamespace_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27331,7 +27330,7 @@ export interface operations {
       };
     };
   };
-  setTranslationState_2: {
+  setTranslationState_3: {
     parameters: {
       path: {
         projectId: number;
@@ -27487,7 +27486,7 @@ export interface operations {
       };
     };
   };
-  untagKeys: {
+  untagKeys_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27539,7 +27538,7 @@ export interface operations {
       };
     };
   };
-  getProjectStats: {
+  getProjectStats_1: {
     parameters: {
       query: {
         branch?: string;
@@ -27689,7 +27688,7 @@ export interface operations {
     };
   };
   /** Suggests machine translations from enabled services */
-  suggestMachineTranslations: {
+  suggestMachineTranslations_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27742,7 +27741,7 @@ export interface operations {
     };
   };
   /** Suggests machine translations from enabled services. The results are streamed to the output in ndjson format. If an error occurs when for any service provider used, the error information is returned as a part of the result item, while the response has 200 status code. */
-  suggestMachineTranslationsStreaming: {
+  suggestMachineTranslationsStreaming_1: {
     parameters: {
       path: {
         projectId: number;
@@ -27906,7 +27905,7 @@ export interface operations {
       };
     };
   };
-  getAll_17: {
+  getAll_18: {
     parameters: {
       query: {
         search?: string;
@@ -27962,7 +27961,7 @@ export interface operations {
       };
     };
   };
-  getTasks: {
+  getTasks_1: {
     parameters: {
       query: {
         /** Filter tasks by state */
@@ -28044,7 +28043,7 @@ export interface operations {
       };
     };
   };
-  createTask: {
+  createTask_1: {
     parameters: {
       query: {
         /** Include keys with translation in certain states */
@@ -28113,7 +28112,7 @@ export interface operations {
       };
     };
   };
-  calculateScope: {
+  calculateScope_1: {
     parameters: {
       query: {
         /** Include keys with translation in certain states */
@@ -28313,7 +28312,7 @@ export interface operations {
       };
     };
   };
-  getTask: {
+  getTask_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28361,7 +28360,7 @@ export interface operations {
       };
     };
   };
-  updateTask: {
+  updateTask_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28415,7 +28414,7 @@ export interface operations {
     };
   };
   /** If the tasks is blocked by other tasks, it returns numbers of these tasks. */
-  getBlockingTasks: {
+  getBlockingTasks_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28511,7 +28510,7 @@ export interface operations {
       };
     };
   };
-  closeTask: {
+  closeTask_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28559,7 +28558,7 @@ export interface operations {
       };
     };
   };
-  finishTask: {
+  finishTask_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28760,7 +28759,7 @@ export interface operations {
     };
   };
   /** Detailed statistics for every assignee */
-  getPerUserReport: {
+  getPerUserReport_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -28857,7 +28856,7 @@ export interface operations {
     };
   };
   /** Detailed statistics about the task results */
-  getXlsxReport: {
+  getXlsxReport_1: {
     parameters: {
       path: {
         taskNumber: number;
@@ -29002,7 +29001,7 @@ export interface operations {
     };
   };
   /** Always readable. When the TRANSLATION_MEMORY feature is not enabled for the organization, only the project-type assignment (if any) is returned so the settings page can still show the row that already drives in-project suggestions. */
-  list_6: {
+  list_4: {
     parameters: {
       path: {
         projectId: number;
@@ -29050,7 +29049,7 @@ export interface operations {
     };
   };
   /** Sets TM-level flags on the project's own PROJECT-type TM. The shared-TM update endpoint rejects PROJECT TMs; this narrow endpoint exists so project admins can toggle the `writeOnlyReviewed` flag without org-level privileges. */
-  updateProjectTmSettings: {
+  updateProjectTmSettings_1: {
     parameters: {
       path: {
         projectId: number;
@@ -29098,7 +29097,7 @@ export interface operations {
       };
     };
   };
-  updateAssignment: {
+  updateAssignment_1: {
     parameters: {
       path: {
         translationMemoryId: number;
@@ -29151,7 +29150,7 @@ export interface operations {
       };
     };
   };
-  assign: {
+  assign_1: {
     parameters: {
       path: {
         translationMemoryId: number;
@@ -29205,7 +29204,7 @@ export interface operations {
     };
   };
   /** Removes the assignment between the project and the shared translation memory. The shared TM and its entries remain intact for other projects. */
-  unassign: {
+  unassign_1: {
     parameters: {
       path: {
         translationMemoryId: number;
@@ -29249,7 +29248,7 @@ export interface operations {
       };
     };
   };
-  getTranslations: {
+  getTranslations_1: {
     parameters: {
       query: {
         /** Cursor to get next data */
@@ -29582,7 +29581,7 @@ export interface operations {
     };
   };
   /** Sets translations for existing key */
-  setTranslations: {
+  setTranslations_1: {
     parameters: {
       path: {
         projectId: number;
@@ -29635,7 +29634,7 @@ export interface operations {
     };
   };
   /** Sets translations for existing key or creates new key and sets the translations to it. */
-  createOrUpdateTranslations: {
+  createOrUpdateTranslations_1: {
     parameters: {
       path: {
         projectId: number;
@@ -29688,7 +29687,7 @@ export interface operations {
     };
   };
   /** Creates a translation comment. Empty translation is stored, when not exists. */
-  create_3: {
+  create_5: {
     parameters: {
       path: {
         projectId: number;
@@ -29740,7 +29739,7 @@ export interface operations {
       };
     };
   };
-  assignLabel_2: {
+  assignLabel_3: {
     parameters: {
       path: {
         projectId: number;
@@ -29793,7 +29792,7 @@ export interface operations {
     };
   };
   /** Returns all key IDs for specified filter values. This way, you can apply the same filter as in the translation view and get the resulting key IDs for future use. */
-  selectKeys: {
+  selectKeys_3: {
     parameters: {
       query: {
         /**
@@ -30282,7 +30281,7 @@ export interface operations {
     };
   };
   /** Returns translation comments of translation */
-  getAll_3: {
+  getAll_1: {
     parameters: {
       path: {
         translationId: number;
@@ -30338,7 +30337,7 @@ export interface operations {
       };
     };
   };
-  create_1: {
+  create_3: {
     parameters: {
       path: {
         translationId: number;
@@ -30391,7 +30390,7 @@ export interface operations {
       };
     };
   };
-  get_4: {
+  get_5: {
     parameters: {
       path: {
         translationId: number;
@@ -30440,7 +30439,7 @@ export interface operations {
       };
     };
   };
-  update_1: {
+  update_4: {
     parameters: {
       path: {
         commentId: number;
@@ -30494,7 +30493,7 @@ export interface operations {
       };
     };
   };
-  delete_2: {
+  delete_5: {
     parameters: {
       path: {
         translationId: number;
@@ -30590,7 +30589,7 @@ export interface operations {
     };
   };
   /** Removes "auto translated" indication */
-  dismissAutoTranslatedState: {
+  dismissAutoTranslatedState_1: {
     parameters: {
       path: {
         translationId: number;
@@ -30695,7 +30694,7 @@ export interface operations {
       };
     };
   };
-  assignLabel: {
+  assignLabel_1: {
     parameters: {
       path: {
         translationId: number;
@@ -30744,7 +30743,7 @@ export interface operations {
       };
     };
   };
-  unassignLabel: {
+  unassignLabel_1: {
     parameters: {
       path: {
         translationId: number;
@@ -31026,7 +31025,7 @@ export interface operations {
     };
   };
   /** Set's "outdated" flag indicating the base translation was changed without updating current translation. */
-  setOutdated: {
+  setOutdated_1: {
     parameters: {
       path: {
         translationId: number;
@@ -31545,7 +31544,7 @@ export interface operations {
       };
     };
   };
-  get_3: {
+  get_1: {
     parameters: {
       path: {
         id: number;

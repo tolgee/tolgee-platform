@@ -2,8 +2,10 @@ package io.tolgee.security.oauth2
 
 import io.tolgee.api.v2.controllers.oauth2.OAuth2AuthorizationServerController
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.bearerHeaders
+import io.tolgee.fixtures.node
 import io.tolgee.security.oauth2.OAuth2Constants
 import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.testing.AbstractControllerTest
@@ -13,6 +15,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import java.net.URI
 
 /** Boots the full application context to verify the OAuth2 endpoints are served under the main security chain. */
 class OAuth2AuthorizationServerTest : AbstractControllerTest() {
@@ -80,6 +83,20 @@ class OAuth2AuthorizationServerTest : AbstractControllerTest() {
       ).andReturn()
       .response.status.assert
       .isEqualTo(400)
+  }
+
+  @Test
+  fun `a stale bearer token is ignored on an encoded spelling of the token path`() {
+    mvc
+      .perform(
+        post(URI("/oauth2/%74oken"))
+          .header("Authorization", "Bearer tgoat_expired-or-revoked")
+          .param("grant_type", "refresh_token")
+          .param("client_id", OAuth2Constants.BROWSER_EXTENSION_CLIENT_ID)
+          .param("refresh_token", "tgort_whatever")
+          .contentType(MediaType.APPLICATION_FORM_URLENCODED),
+      ).andIsBadRequest
+      .andAssertThatJson { node("error").isEqualTo("invalid_grant") }
   }
 
   @Test

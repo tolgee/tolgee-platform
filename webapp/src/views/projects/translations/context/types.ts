@@ -6,7 +6,7 @@ type TranslationViewModel = components['schemas']['TranslationViewModel'];
 type KeyWithTranslationsModel =
   components['schemas']['KeyWithTranslationsModel'];
 type TranslationsQueryType =
-  operations['getTranslations']['parameters']['query'];
+  operations['getTranslations_1']['parameters']['query'];
 
 export type DeletableKeyWithTranslationsModelType =
   components['schemas']['KeyWithTranslationsModel'] & { deleted?: boolean };
