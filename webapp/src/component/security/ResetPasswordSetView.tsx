@@ -16,6 +16,7 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import { messageService } from 'tg.service/MessageService';
 import { TranslatedError } from 'tg.translationTools/TranslatedError';
+import { ApiError } from 'tg.service/http/ApiError';
 
 const PasswordFieldWithValidation = React.lazy(
   () => import('tg.component/security/PasswordFieldWithValidation')
@@ -24,6 +25,9 @@ const PasswordFieldWithValidation = React.lazy(
 type ValueType = {
   password: string;
 };
+
+const isExpired = (error: ApiError) =>
+  error.code === 'reset_password_code_expired';
 
 const PasswordResetSetView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -46,8 +50,9 @@ const PasswordResetSetView: FunctionComponent<
     options: {
       onError(error) {
         messageService.error(<TranslatedError code={error.code!} />);
-        const isExpired = error.code === 'reset_password_code_expired';
-        const nextStep = isExpired ? LINKS.RESET_PASSWORD_REQUEST : LINKS.LOGIN;
+        const nextStep = isExpired(error)
+          ? LINKS.RESET_PASSWORD_REQUEST
+          : LINKS.LOGIN;
         history.replace(nextStep.build());
       },
     },
@@ -116,6 +121,12 @@ const PasswordResetSetView: FunctionComponent<
                       messageService.success(
                         <T keyName="password_reset_message" />
                       );
+                    },
+                    onError(error) {
+                      error.handleError?.();
+                      if (isExpired(error)) {
+                        history.replace(LINKS.RESET_PASSWORD_REQUEST.build());
+                      }
                     },
                   }
                 );

@@ -108,14 +108,14 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
     val user = userAccountService.get(testData.user.id)
     user.resetPasswordCodeExpiry = null
     userAccountService.save(user)
-    performPasswordSet(code).andIsBadRequest
+    performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.RESET_PASSWORD_CODE_EXPIRED)
   }
 
   @Test
   fun `reset code is rejected after it was used`() {
     val code = requestResetCode()
     performPasswordSet(code).andIsOk
-    performPasswordSet(code).andIsBadRequest
+    performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.BAD_CREDENTIALS)
   }
 
   private fun requestResetCode(): String {
