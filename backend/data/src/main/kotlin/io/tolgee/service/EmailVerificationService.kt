@@ -51,13 +51,13 @@ class EmailVerificationService(
       val resultCallbackUrl = getCallbackUrl(callbackUrl)
       val code = generateCode()
 
-      val isEmailChange = newEmail != null
+      val isEmailChangeOfVerifiedAccount = userAccount.emailVerification == null && newEmail != null
       val emailVerification =
         userAccount.emailVerification?.also {
           it.newEmail = newEmail
           it.code = code
         } ?: EmailVerification(userAccount = userAccount, code = code, newEmail = newEmail).also {
-          it.verifiedBeforeEmailChange = isEmailChange
+          it.verifiedBeforeEmailChange = isEmailChangeOfVerifiedAccount
         }
 
       emailVerificationRepository.save(emailVerification)
