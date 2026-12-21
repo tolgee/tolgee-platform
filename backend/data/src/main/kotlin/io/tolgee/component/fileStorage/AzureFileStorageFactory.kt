@@ -2,6 +2,7 @@ package io.tolgee.component.fileStorage
 
 import com.azure.core.http.HttpClient
 import com.azure.core.http.netty.NettyAsyncHttpClientBuilder
+import com.azure.storage.blob.BlobContainerClient
 import com.azure.storage.blob.BlobServiceClientBuilder
 import io.netty.resolver.AddressResolver
 import io.netty.resolver.AddressResolverGroup
@@ -24,28 +25,31 @@ class AzureFileStorageFactory(
   private val urlSecurity: UrlSecurity,
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
 ) {
-  fun create(config: AzureBlobConfig): AzureBlobFileStorage =
-    createStorage(config, parseConnectionString(config.connectionString))
+  fun create(config: AzureBlobConfig): AzureBlobFileStorage {
+    val builder = parseConnectionString(config.connectionString)
+    return AzureBlobFileStorage(buildContainerClient(config, builder))
+  }
 
   fun createSsrfSafe(
     config: AzureBlobConfig,
     allowLocalAddresses: Boolean,
   ): AzureBlobFileStorage {
     if (allowLocalAddresses) return create(config)
-    resolveEndpoint(config)?.let { urlSecurity.validateUrl(it) }
-    return createStorage(config, parseConnectionString(config.connectionString).httpClient(pinnedHttpClient))
+    val builder = parseConnectionString(config.connectionString).httpClient(pinnedHttpClient)
+    val containerClient = buildContainerClient(config, builder)
+    // Reactor Netty connects to a host given as an IP address without asking the client's resolver.
+    urlSecurity.validateUrl(containerClient.accountUrl)
+    return AzureBlobFileStorage(containerClient)
   }
 
-  private fun createStorage(
+  private fun buildContainerClient(
     config: AzureBlobConfig,
     builder: BlobServiceClientBuilder,
-  ): AzureBlobFileStorage {
+  ): BlobContainerClient {
     try {
-      val containerClient =
-        builder
-          .buildClient()
-          .getBlobContainerClient(config.containerName)
-      return AzureBlobFileStorage(containerClient)
+      return builder
+        .buildClient()
+        .getBlobContainerClient(config.containerName)
     } catch (e: Exception) {
       throw BadRequestException(Message.CANNOT_CREATE_AZURE_STORAGE_CLIENT, e)
     }
@@ -68,6 +72,7 @@ class AzureFileStorageFactory(
   }
 }
 
+/** Has no exemption for the operator's proxy: Reactor Netty never asks this resolver for the proxy's own host. */
 private class ValidatingResolverGroup(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
 ) : AddressResolverGroup<InetSocketAddress>() {
@@ -77,17 +82,17 @@ private class ValidatingResolverGroup(
         host: String,
         promise: Promise<InetAddress>,
       ) {
-        runCatching { resolveValidated(host).first() }.onSuccess(promise::setSuccess).onFailure(promise::setFailure)
+        runCatching { resolveValidated(host).first() }.fold(promise::setSuccess, promise::setFailure)
       }
 
       override fun doResolveAll(
         host: String,
         promise: Promise<List<InetAddress>>,
       ) {
-        runCatching { resolveValidated(host) }.onSuccess(promise::setSuccess).onFailure(promise::setFailure)
+        runCatching { resolveValidated(host) }.fold(promise::setSuccess, promise::setFailure)
       }
     }.asAddressResolver()
 
   private fun resolveValidated(host: String) =
-    ssrfSafeRequestFactoryProvider.resolveValidated(host, allowLocalAddresses = false)
+    ssrfSafeRequestFactoryProvider.resolveValidated(host, skipAddressRules = false)
 }

@@ -45,7 +45,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Builds a [ClientHttpRequestFactory] that pins DNS, per [UrlSecurity.resolveAndValidateUrl], for every request an
  * SSRF-sensitive [RestTemplate] makes to a user-configured URL (webhooks, custom LLM endpoints, SSO token endpoints).
- * Project content storages' S3 clients pin through the same [validatingResolver] and [proxyHopOnlyRoutePlanner].
+ * Project content storages' S3 clients pin through the same [validatingResolver] and [proxyHopOnlyRoutePlanner]; the
+ * resolver of their Azure clients calls [resolveValidated].
  *
  * The pin is defeated by an egress proxy, which resolves the target host itself — the proxy, not this class, is then
  * the control on where a request may reach. Tolgee honours the JVM's proxy system properties here anyway: an
@@ -95,17 +96,17 @@ class SsrfSafeRequestFactoryProvider(
   internal fun validatingResolver(allowLocalAddresses: Boolean): DnsResolver =
     object : DnsResolver {
       override fun resolve(host: String): Array<InetAddress> =
-        resolveValidated(host, allowLocalAddresses || isOperatorProxy(host)).toTypedArray()
+        resolveValidated(host, skipAddressRules = allowLocalAddresses || isOperatorProxy(host)).toTypedArray()
 
       override fun resolveCanonicalHostname(host: String): String = host
     }
 
   internal fun resolveValidated(
     host: String,
-    allowLocalAddresses: Boolean,
+    skipAddressRules: Boolean,
   ): List<InetAddress> =
     try {
-      urlSecurity.resolveAndValidateHost(host, allowLocalAddresses || skipValidation)
+      urlSecurity.resolveAndValidateHost(host, skipAddressRules || skipValidation)
     } catch (e: Exception) {
       logger.warn("Refusing an outbound connection to {}: {}", host, e.message)
       throw UnknownHostException(host).apply { initCause(e) }

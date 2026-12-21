@@ -2,6 +2,7 @@ package io.tolgee.unit.component.fileStorage
 
 import com.azure.core.http.HttpMethod
 import com.azure.core.http.HttpRequest
+import com.azure.core.util.Configuration
 import com.sun.net.httpserver.HttpServer
 import io.tolgee.component.fileStorage.AzureFileStorageFactory
 import io.tolgee.configuration.tolgee.TolgeeProperties
@@ -12,19 +13,26 @@ import io.tolgee.model.contentDelivery.AzureBlobConfig
 import io.tolgee.testing.assert
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import io.tolgee.util.UrlSecurity
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class AzureFileStorageFactoryTest {
   companion object {
@@ -66,7 +74,9 @@ class AzureFileStorageFactoryTest {
         on { resolveAndValidateHost(eq(STORAGE_HOST), eq(false)) } doReturn listOf(InetAddress.getByName("127.0.0.1"))
       }
 
-    pinnedStorage(urlSecurity, STORAGE_HOST).storeFile("en.json", "{}".toByteArray())
+    factory(urlSecurity)
+      .createSsrfSafe(config(STORAGE_HOST), allowLocalAddresses = false)
+      .storeFile("en.json", "{}".toByteArray())
 
     requests.assert.containsExactly("PUT /account/container/en.json")
   }
@@ -79,13 +89,53 @@ class AzureFileStorageFactoryTest {
       }
     val request = HttpRequest(HttpMethod.GET, "http://localhost:${server.address.port}/")
 
-    assertThrows<Exception> { factory(urlSecurity).pinnedHttpClient.send(request).block() }
+    assertThatThrownBy { factory(urlSecurity).pinnedHttpClient.send(request).block() }
+      .hasRootCauseInstanceOf(BadRequestException::class.java)
 
     requests.assert.isEmpty()
   }
 
   @Test
-  fun `the pinned client refuses an endpoint given as a local address`() {
+  fun `the pinned client asks a proxy to connect to the address the resolver vetted`() {
+    val urlSecurity =
+      mock<UrlSecurity> {
+        on { resolveAndValidateHost(eq(STORAGE_HOST), eq(false)) } doReturn listOf(InetAddress.getByName("127.0.0.1"))
+      }
+    val request = HttpRequest(HttpMethod.GET, "http://$STORAGE_HOST/")
+
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { proxy ->
+      val requestLine = CompletableFuture.supplyAsync { readRequestLine(proxy) }
+      val sending =
+        withProxyProperties(host = "127.0.0.1", port = proxy.localPort) {
+          factory(urlSecurity).pinnedHttpClient.send(request).subscribe({}, {})
+        }
+      requestLine.get(10, TimeUnit.SECONDS).assert.isEqualTo("CONNECT 127.0.0.1:80 HTTP/1.1")
+      sending.dispose()
+    }
+
+    verify(urlSecurity, atLeastOnce()).resolveAndValidateHost(STORAGE_HOST, false)
+  }
+
+  @Test
+  fun `the pinned client does not connect to the proxy for a host the resolver refuses`() {
+    val urlSecurity =
+      mock<UrlSecurity> {
+        on { resolveAndValidateHost(any(), any()) } doThrow BadRequestException(Message.URL_NOT_VALID)
+      }
+    val request = HttpRequest(HttpMethod.GET, "http://$STORAGE_HOST/")
+
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { proxy ->
+      withProxyProperties(host = "127.0.0.1", port = proxy.localPort) {
+        assertThatThrownBy { factory(urlSecurity).pinnedHttpClient.send(request).block() }
+          .hasRootCauseInstanceOf(BadRequestException::class.java)
+      }
+      proxy.soTimeout = 100
+      assertThrows<SocketTimeoutException> { proxy.accept() }
+    }
+  }
+
+  @Test
+  fun `refuses an endpoint given as a local IP address when the storage is created`() {
     val exception =
       assertThrows<BadRequestException> { factory.createSsrfSafe(config("127.0.0.1"), allowLocalAddresses = false) }
 
@@ -93,7 +143,7 @@ class AzureFileStorageFactoryTest {
   }
 
   @Test
-  fun `the client reaches a local endpoint when local addresses are allowed`() {
+  fun `a storage created with local addresses allowed reaches a local endpoint`() {
     val storage = factory.createSsrfSafe(config("127.0.0.1"), allowLocalAddresses = true)
 
     storage.storeFile("en.json", "{}".toByteArray())
@@ -102,7 +152,7 @@ class AzureFileStorageFactoryTest {
   }
 
   @Test
-  fun `the pinned client reaches a local host when the address rules are disabled`() {
+  fun `a storage reaches a local host when the address rules are disabled`() {
     tolgeeProperties.internal.disableUrlSsrfProtection = true
 
     factory.createSsrfSafe(config("localhost"), allowLocalAddresses = false).storeFile("en.json", "{}".toByteArray())
@@ -148,10 +198,29 @@ class AzureFileStorageFactoryTest {
   private fun factory(urlSecurity: UrlSecurity) =
     AzureFileStorageFactory(urlSecurity, SsrfSafeRequestFactoryProvider(urlSecurity, tolgeeProperties))
 
-  private fun pinnedStorage(
-    urlSecurity: UrlSecurity,
+  private fun readRequestLine(proxy: ServerSocket): String =
+    proxy.accept().use {
+      it
+        .getInputStream()
+        .bufferedReader()
+        .readLine()
+    }
+
+  // The SDK reads each JVM proxy property once per JVM, so the test sets them where the SDK keeps them.
+  private fun <T> withProxyProperties(
     host: String,
-  ) = factory(urlSecurity).createSsrfSafe(config(host), allowLocalAddresses = false)
+    port: Int,
+    block: () -> T,
+  ): T {
+    val sdkConfiguration = Configuration.getGlobalConfiguration()
+    sdkConfiguration.put("http.proxyHost", host).put("http.proxyPort", port.toString())
+    try {
+      return block()
+    } finally {
+      sdkConfiguration.remove("http.proxyHost")
+      sdkConfiguration.remove("http.proxyPort")
+    }
+  }
 
   private fun config(host: String) =
     config(
