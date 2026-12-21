@@ -3879,7 +3879,8 @@ export interface components {
         | "glossary_not_empty"
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
-        | "summary_email_is_off";
+        | "summary_email_is_off"
+        | "reset_password_code_expired";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8303,7 +8304,8 @@ export interface components {
         | "glossary_not_empty"
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
-        | "summary_email_is_off";
+        | "summary_email_is_off"
+        | "reset_password_code_expired";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };

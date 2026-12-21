@@ -368,6 +368,7 @@ enum class Message : MessageInterface {
   ADMIN_ACCESS_NOT_ALLOWED_FROM_IP,
   INVALID_TIME_ZONE,
   SUMMARY_EMAIL_IS_OFF,
+  RESET_PASSWORD_CODE_EXPIRED,
   ;
 
   override val code: String

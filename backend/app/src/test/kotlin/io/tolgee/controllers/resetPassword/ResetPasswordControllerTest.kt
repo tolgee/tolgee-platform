@@ -1,10 +1,12 @@
 package io.tolgee.controllers.resetPassword
 
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.dtos.request.UserUpdatePasswordRequestDto
 import io.tolgee.dtos.request.auth.ResetPassword
 import io.tolgee.dtos.request.auth.ResetPasswordRequest
 import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
@@ -74,8 +76,20 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
   fun `reset code is rejected after its lifetime`() {
     val code = requestResetCode()
     moveCurrentDate(Duration.ofMinutes(61))
-    performGet("/api/public/reset_password_validate/${testData.user.username}/$code").andIsBadRequest
-    performPasswordSet(code).andIsBadRequest
+    performGet("/api/public/reset_password_validate/${testData.user.username}/$code")
+      .andIsBadRequest
+      .andHasErrorMessage(Message.RESET_PASSWORD_CODE_EXPIRED)
+    performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.RESET_PASSWORD_CODE_EXPIRED)
+  }
+
+  @Test
+  fun `a different code after the lifetime of the reset code gets the generic answer`() {
+    requestResetCode()
+    moveCurrentDate(Duration.ofMinutes(61))
+    performGet("/api/public/reset_password_validate/${testData.user.username}/differentCode")
+      .andIsBadRequest
+      .andHasErrorMessage(Message.BAD_CREDENTIALS)
+    performPasswordSet("differentCode").andIsBadRequest.andHasErrorMessage(Message.BAD_CREDENTIALS)
   }
 
   @Test
@@ -85,7 +99,7 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
       userAccountService.get(testData.user.id),
       UserUpdatePasswordRequestDto(currentPassword = "admin", password = "changedPassword"),
     )
-    performPasswordSet(code).andIsBadRequest
+    performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.BAD_CREDENTIALS)
   }
 
   @Test

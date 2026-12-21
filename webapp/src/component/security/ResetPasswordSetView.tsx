@@ -46,7 +46,9 @@ const PasswordResetSetView: FunctionComponent<
     options: {
       onError(error) {
         messageService.error(<TranslatedError code={error.code!} />);
-        history.replace(LINKS.LOGIN.build());
+        const isExpired = error.code === 'reset_password_code_expired';
+        const nextStep = isExpired ? LINKS.RESET_PASSWORD_REQUEST : LINKS.LOGIN;
+        history.replace(nextStep.build());
       },
     },
   });

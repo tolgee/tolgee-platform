@@ -358,15 +358,17 @@ class UserAccountService(
     userAccount.resetPasswordCode = null
   }
 
-  @Transactional
-  fun isResetCodeValid(
+  fun matchesResetCode(
     userAccount: UserAccount,
     code: String?,
   ): Boolean {
     val storedCode = userAccount.resetPasswordCode ?: return false
-    val expiry = userAccount.resetPasswordCodeExpiry ?: return false
-    if (expiry < currentDateProvider.date) return false
     return passwordEncoder.matches(code, storedCode)
+  }
+
+  fun isResetCodeExpired(userAccount: UserAccount): Boolean {
+    val expiry = userAccount.resetPasswordCodeExpiry ?: return true
+    return expiry < currentDateProvider.date
   }
 
   @Transactional

@@ -17,6 +17,9 @@ import {
   userDisableMfa,
   userEnableMfa,
   deleteUserSql,
+  forceDate,
+  releaseForcedDate,
+  requestPasswordReset,
 } from '../../common/apiCalls/common';
 import { assertMessage, getPopover } from '../../common/shared';
 import {
@@ -96,6 +99,24 @@ context('Login', () => {
     cy.contains('Set new password').click();
     assertMessage('Password successfully reset');
     login(username, newPassword);
+  });
+
+  context('expired reset link', () => {
+    afterEach(() => {
+      releaseForcedDate();
+    });
+
+    it('leads to the reset request form', () => {
+      deleteAllEmails();
+      const username = 'test@testuser.com';
+      createUser(username);
+      requestPasswordReset(username);
+      getParsedResetPasswordEmail().then((r) => {
+        forceDate(Date.now() + 61 * 60 * 1000);
+        cy.visit(r.resetLink);
+      });
+      cy.location('pathname').should('eq', '/reset_password_request');
+    });
   });
 
   context('MFA', () => {
