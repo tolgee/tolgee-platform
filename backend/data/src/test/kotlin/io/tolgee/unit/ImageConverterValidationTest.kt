@@ -25,9 +25,9 @@ class ImageConverterValidationTest {
   }
 
   @Test
-  fun `degenerate over-3M-px aspect does not produce a zero dimension`() {
-    val converter = ImageConverter(ByteArrayInputStream(pngBytes(3_000_001, 1)))
-    assertDoesNotThrow { converter.getImage() }
+  fun `degenerate aspect does not produce a zero dimension`() {
+    val converter = ImageConverter(ByteArrayInputStream(pngBytes(50_000, 1)))
+    assertDoesNotThrow { converter.getThumbnail() }
   }
 
   private fun pngBytes(

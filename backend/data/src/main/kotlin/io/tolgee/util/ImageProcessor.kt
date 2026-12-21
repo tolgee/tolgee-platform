@@ -2,33 +2,86 @@ package io.tolgee.util
 
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
+import io.tolgee.exceptions.BadRequestException
+import java.awt.Dimension
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageReader
 import javax.imageio.ImageWriteParam
 import javax.imageio.ImageWriter
+import javax.imageio.stream.ImageInputStream
+import kotlin.math.sqrt
 
 abstract class ImageProcessor(
   protected val imageStream: InputStream,
-) {
-  protected val sourceBufferedImage: BufferedImage by lazy {
-    // ImageIO.read throws unchecked exceptions on malformed bytes.
-    val decoded =
-      try {
-        ImageIO.read(imageStream)
-      } catch (e: IOException) {
-        null
-      } catch (e: IllegalArgumentException) {
-        null
-      } catch (e: ArrayIndexOutOfBoundsException) {
-        null
-      } catch (e: NegativeArraySizeException) {
-        null
+) : Closeable {
+  private var imageInput: ImageInputStream? = null
+  private var imageReader: ImageReader? = null
+
+  private val reader: ImageReader by lazy {
+    closingOnFailure {
+      val stream = ImageIO.createImageInputStream(imageStream) ?: throw ValidationException(Message.FILE_NOT_IMAGE)
+      imageInput = stream
+      val readers = ImageIO.getImageReaders(stream)
+      if (!readers.hasNext()) throw ValidationException(Message.FILE_NOT_IMAGE)
+      readers.next().also {
+        it.setInput(stream, true, true)
+        imageReader = it
       }
-    decoded ?: throw ValidationException(Message.FILE_NOT_IMAGE)
+    }
+  }
+
+  val originalDimension: Dimension by lazy {
+    closingOnFailure {
+      val dimension = Dimension(reader.getWidth(0), reader.getHeight(0))
+      val sideTooLong = dimension.width > MAX_SOURCE_SIDE || dimension.height > MAX_SOURCE_SIDE
+      if (sideTooLong || dimension.width.toLong() * dimension.height > MAX_SOURCE_PIXELS) {
+        throw BadRequestException(Message.IMAGE_TOO_LARGE)
+      }
+      dimension
+    }
+  }
+
+  protected val sourceBufferedImage: BufferedImage by lazy {
+    val pixels = originalDimension.width.toLong() * originalDimension.height
+    val step = sqrt(pixels.toDouble() / MAX_STORED_PIXELS).toInt().coerceAtLeast(1)
+    val decoded =
+      closingOnFailure {
+        val params = reader.defaultReadParam.apply { setSourceSubsampling(step, step, 0, 0) }
+        reader.read(0, params)
+      }
+    close()
+    decoded
+  }
+
+  // Image readers throw unchecked exceptions on malformed bytes.
+  private fun <T> closingOnFailure(read: () -> T): T {
+    var succeeded = false
+    try {
+      return read().also { succeeded = true }
+    } catch (e: IOException) {
+      throw ValidationException(Message.FILE_NOT_IMAGE)
+    } catch (e: IllegalArgumentException) {
+      throw ValidationException(Message.FILE_NOT_IMAGE)
+    } catch (e: IndexOutOfBoundsException) {
+      throw ValidationException(Message.FILE_NOT_IMAGE)
+    } catch (e: NegativeArraySizeException) {
+      throw ValidationException(Message.FILE_NOT_IMAGE)
+    } finally {
+      if (!succeeded) close()
+    }
+  }
+
+  override fun close() {
+    imageReader?.dispose()
+    imageReader = null
+    imageInput?.close()
+    imageInput = null
   }
 
   protected fun writeImage(
@@ -60,4 +113,10 @@ abstract class ImageProcessor(
   }
 
   protected fun getWriter() = ImageIO.getImageWritersByFormatName("png").next() as ImageWriter
+
+  companion object {
+    const val MAX_STORED_PIXELS = 3_000_000
+    const val MAX_SOURCE_SIDE = 50_000
+    const val MAX_SOURCE_PIXELS = 100_000_000L
+  }
 }
