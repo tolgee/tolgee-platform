@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "Grenen <branch>{sourceName}</branch> ble flettet inn i <branch>{targetName}</branch> den {date}",
   "branch_merging_into_title": "Fletter fra <branch>{sourceName}</branch> til <branch>{targetName}</branch>",
   "branch_not_found": "Branch ikke funnet",
+  "branch_nothing_to_merge_tooltip": "Ingenting å slå sammen inn i <b>{target}</b>",
   "branch_operation_in_progress": "Operasjon pågår",
   "branch_protected_tooltip": "Gren er beskyttet. Brukere uten tillatelse kan ikke redigere nøkler. Les mer i <a>dokumentasjonen</a>",
   "branch_update_apply_button": "Oppdater gren",

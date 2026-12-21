@@ -1473,6 +1473,7 @@
   "branch_merging_from_title_merged": "Ramura <branch>{sourceName}</branch> a fost îmbinată în <branch>{targetName}</branch> la {date}",
   "branch_merging_into_title": "Se îmbină din <branch>{sourceName}</branch> în <branch>{targetName}</branch>",
   "branch_not_found": "Branch nu a fost găsit",
+  "branch_nothing_to_merge_tooltip": "Nu există nimic de îmbinat în <b>{target}</b>",
   "branch_operation_in_progress": "Operațiune în desfășurare",
   "branch_protected_tooltip": "Ramura este protejată. Utilizatorii fără permisiuni nu pot edita cheile. Află mai multe în <a>docs</a>.",
   "branch_update_apply_button": "Actualizare ramură",

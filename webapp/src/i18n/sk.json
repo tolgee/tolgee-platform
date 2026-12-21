@@ -554,6 +554,7 @@
   "branch_merges_conflicts_resolved_unresolved_plural": "{count, plural, one {Vyriešené / Konflikt} few {Vyriešené / Konflikty} many {Vyriešené / Konfliktu} other {Vyriešené / Konfliktov}}",
   "branch_merges_deletions_plural": "{count, plural, one {Vymazaný} few {Vymazané} many {Vymazaného} other {Vymazaných}}",
   "branch_merges_modifications_plural": "{count, plural, one {Zmenený} few {Zmenené} many {Zmeneného} other {Zmenených}}",
+  "branch_nothing_to_merge_tooltip": "Nič na zlúčenie do <b>{target}</b>",
   "branch_update_apply_button": "Aktualizovať vetvu",
   "branch_update_applying_message": "Počkajte prosím, kým sa vetva aktualizuje...",
   "branch_update_applying_title": "Aktualizácia vetvy",

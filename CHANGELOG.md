@@ -1,3 +1,10 @@
+## [3.267.2](https://github.com/tolgee/tolgee-platform/compare/v3.267.1...v3.267.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* decode uploaded images at reduced size so huge screenshots don't exhaust memory ([#4044](https://github.com/tolgee/tolgee-platform/issues/4044)) ([3a5439a](https://github.com/tolgee/tolgee-platform/commit/3a5439a9ae43f4b424f2a3925f6bb17b31c4fcd5)), closes [tolgee/figma-plugin#108](https://github.com/tolgee/figma-plugin/issues/108)
+
 ## [3.267.1](https://github.com/tolgee/tolgee-platform/compare/v3.267.0...v3.267.1) (2026-12-21)
 
 

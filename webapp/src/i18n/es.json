@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "La rama <branch>{sourceName}</branch> se combinó en <branch>{targetName}</branch> el {date}",
   "branch_merging_into_title": "Combinando desde <branch>{sourceName}</branch> en <branch>{targetName}</branch>",
   "branch_not_found": "Branch no encontrado",
+  "branch_nothing_to_merge_tooltip": "Nada que combinar en <b>{target}</b>",
   "branch_operation_in_progress": "Operación en progreso",
   "branch_protected_tooltip": "La rama está protegida. Los usuarios sin permiso no pueden editar claves. Más información en <a>docs</a>.",
   "branch_update_apply_button": "Actualizar rama",

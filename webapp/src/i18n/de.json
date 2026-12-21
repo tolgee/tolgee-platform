@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "Zweig <branch>{sourceName}</branch> wurde am {date} in <branch>{targetName}</branch> zusammengeführt",
   "branch_merging_into_title": "Zusammenführen von <branch>{sourceName}</branch> in <branch>{targetName}</branch>",
   "branch_not_found": "Branch nicht gefunden",
+  "branch_nothing_to_merge_tooltip": "Nichts zum Zusammenführen in <b>{target}</b>",
   "branch_operation_in_progress": "Operation in Bearbeitung",
   "branch_protected_tooltip": "Branch ist geschützt. Benutzer ohne Berechtigung können keine Keys bearbeiten. Mehr erfahren in den <a>Docs</a>.",
   "branch_update_apply_button": "Branch aktualisieren",

@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "La branche <branch>{sourceName}</branch> a été fusionnée dans <branch>{targetName}</branch> le {date}",
   "branch_merging_into_title": "Fusion de <branch>{sourceName}</branch> vers <branch>{targetName}</branch>",
   "branch_not_found": "Branche pas trouvée",
+  "branch_nothing_to_merge_tooltip": "Rien à fusionner dans <b>{target}</b>",
   "branch_operation_in_progress": "Opération en cours",
   "branch_protected_tooltip": "La branche est protégée. Les utilisateurs sans autorisation ne peuvent pas modifier les clés. En savoir plus dans la <a>documentation</a>.",
   "branch_update_apply_button": "Mettre à jour la branche",

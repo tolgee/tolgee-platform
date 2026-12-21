@@ -1474,6 +1474,7 @@
   "branch_merging_into_title": "<branch>{sourceName}</branch> から <branch>{targetName}</branch> へマージ",
   "branch_name_rules": "ブランチの命名ルール\n<ul>\n<li>先頭/末尾: 文字、数字、またはドット（先頭のみ）</li>\n<li>使用可能な文字: a～z、0～9、. - _ /</li>\n<li>連続するスラッシュまたはドットは使用不可</li>\n<li>スラッシュで区切られた部分は、ドットで始まったり、.lock で終わったりすることはできません</li>\n<li>2～100文字</li>\n</ul>",
   "branch_not_found": "ブランチが見つかりません",
+  "branch_nothing_to_merge_tooltip": "<b>{target}</b> にマージする変更はありません",
   "branch_operation_in_progress": "操作が進行中",
   "branch_protected_tooltip": "ブランチは保護されています。 権限のないユーザーはキーを編集できません。 <a>ドキュメント</a> で詳細を確認してください",
   "branch_update_apply_button": "ブランチを更新",

@@ -1473,6 +1473,7 @@
   "branch_merging_into_title": "从 <branch>{sourceName}</branch> 合并到 <branch>{targetName}</branch>",
   "branch_name_rules": "分支命名规则\n<ul>\n<li>开头/结尾：字符，数字或者点 (仅限开头)</li>\n<li>允许： a-z，0-9，. - _ /</li>\n<li>不包含连续的斜杠或点</li>\n<li>以斜杠分隔的各部分不能以点号开头或以 .lock 结尾</li>\n<li>2至100个字符</li>\n</ul>",
   "branch_not_found": "分支未找到",
+  "branch_nothing_to_merge_tooltip": "没有可合并到 <b>{target}</b> 的内容",
   "branch_operation_in_progress": "操作进行中",
   "branch_protected_tooltip": "分支已受保护。无权限的用户无法编辑词条。更多信息请查看 <a>文档</a>。",
   "branch_update_apply_button": "更新分支",

@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "A branch <branch>{sourceName}</branch> foi mesclada em <branch>{targetName}</branch> em {date}",
   "branch_merging_into_title": "Mesclando de <branch>{sourceName}</branch> para <branch>{targetName}</branch>",
   "branch_not_found": "Branch não encontrado",
+  "branch_nothing_to_merge_tooltip": "Nada para mesclar em <b>{target}</b>",
   "branch_operation_in_progress": "Operação em andamento",
   "branch_protected_tooltip": "Branch está protegida. Usuários sem permissão não podem editar chaves. Saiba mais na <a>documentação</a>.",
   "branch_update_apply_button": "Atualizar branch",

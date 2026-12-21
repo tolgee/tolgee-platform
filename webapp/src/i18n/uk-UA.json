@@ -1326,6 +1326,7 @@
   "branch_merges_uncompleted_tasks_confirmation_title": "Підтвердити злиття",
   "branch_merges_unresolved_conflicts_alert": "{value, plural, one {Усуньте <b># конфлікт</b> перед злиттям.} few {Усуньте <b># конфлікти</b> перед злиттям.} many {Усуньте <b># конфліктів</b> перед злиттям.} other {Усуньте <b># конфлікту</b> перед злиттям.}}",
   "branch_not_found": "Гілку не знайдено",
+  "branch_nothing_to_merge_tooltip": "Немає чого об’єднувати з <b>{target}</b>",
   "branch_operation_in_progress": "Операція у процесі",
   "branch_protected_tooltip": "Гілка захищена. Користувачі без дозволу не можуть редагувати ключі. Докладніше в <a>документації</a>.",
   "branch_update_apply_button": "Оновити гілку",

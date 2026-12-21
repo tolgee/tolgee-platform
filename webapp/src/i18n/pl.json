@@ -1325,6 +1325,7 @@
   "branch_merges_uncompleted_tasks_confirmation_title": "Potwierdź scalenie",
   "branch_merges_unresolved_conflicts_alert": "{value, plural, one {Rozwiąż <b># konflikt</b> przed scaleniem.} few {Rozwiąż <b># konflikty</b> przed scaleniem.} many {Rozwiąż <b># konfliktów</b> przed scaleniem.} other {Rozwiąż <b># konfliktu</b> przed scaleniem.}}",
   "branch_not_found": "Nie znaleziono gałęzi",
+  "branch_nothing_to_merge_tooltip": "Brak zmian do scalenia z <b>{target}</b>",
   "branch_operation_in_progress": "Operacja w toku",
   "branch_protected_tooltip": "Gałąź jest chroniona. Użytkownicy bez uprawnień nie mogą edytować kluczy. Więcej informacji w <a>dokumentacji</a>",
   "branch_update_apply_button": "Aktualizuj gałąź",

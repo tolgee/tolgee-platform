@@ -1472,6 +1472,7 @@
   "branch_merging_from_title_merged": "A(z) <branch>{sourceName}</branch> ág egyesítve lett a(z) <branch>{targetName}</branch> ágba ekkor: {date}",
   "branch_merging_into_title": "Egyesítés innen: <branch>{sourceName}</branch> ide: <branch>{targetName}</branch>",
   "branch_not_found": "Branch nem található",
+  "branch_nothing_to_merge_tooltip": "Nincs mit egyesíteni ebbe: <b>{target}</b>",
   "branch_operation_in_progress": "Művelet folyamatban",
   "branch_protected_tooltip": "Az ág védett. Engedély nélküli felhasználók nem tudják szerkeszteni a kulcsokat. További információk a <a>docs</a>-ban",
   "branch_update_apply_button": "Ág frissítése",

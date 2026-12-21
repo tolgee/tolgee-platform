@@ -1468,6 +1468,7 @@
   "branch_merging_from_title_merged": "Il ramo <branch>{sourceName}</branch> è stato unito nel ramo <branch>{targetName}</branch> il {date}",
   "branch_merging_into_title": "Unione da <branch>{sourceName}</branch> a <branch>{targetName}</branch>",
   "branch_not_found": "Branch non trovato",
+  "branch_nothing_to_merge_tooltip": "Niente da unire in <b>{target}</b>",
   "branch_operation_in_progress": "Operazione in corso",
   "branch_protected_tooltip": "Il branch è protetto. Gli utenti senza autorizzazione non possono modificare le chiavi. Scopri di più nella <a>documentazione</a>",
   "branch_update_apply_button": "Aggiorna ramo",

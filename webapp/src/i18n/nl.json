@@ -1473,6 +1473,7 @@
   "branch_merging_from_title_merged": "Branch <branch>{sourceName}</branch> is samengevoegd in <branch>{targetName}</branch> op {date}",
   "branch_merging_into_title": "Mergen van <branch>{sourceName}</branch> in <branch>{targetName}</branch>",
   "branch_not_found": "Branch niet gevonden",
+  "branch_nothing_to_merge_tooltip": "Niets om samen te voegen in <b>{target}</b>",
   "branch_operation_in_progress": "Operatie in uitvoering",
   "branch_protected_tooltip": "Branch is beveiligd. Gebruikers zonder toestemming kunnen geen keys bewerken. Lees meer in <a>docs</a>.",
   "branch_update_apply_button": "Branch bijwerken",

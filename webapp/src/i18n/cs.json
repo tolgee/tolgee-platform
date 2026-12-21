@@ -1474,6 +1474,7 @@
   "branch_merging_into_title": "Sloučení z <branch>{sourceName}</branch> do <branch>{targetName}</branch>",
   "branch_name_rules": "Pravidla pojmenování branchí\n<ul>\n<li>Začátek/konec: písmeno, číslo nebo tečka (pouze začátek)</li>\n<li>Povolené znaky: a-z, 0-9, . - _ /</li>\n<li>Žádné po sobě jdoucí lomítka nebo tečky</li>\n<li>Části oddělené lomítkem nemohou začínat tečkou nebo končit na .lock</li>\n<li>2-100 znaků</li>\n</ul>",
   "branch_not_found": "Branch nenalezen",
+  "branch_nothing_to_merge_tooltip": "Není co sloučit do <b>{target}</b>",
   "branch_operation_in_progress": "Operace probíhá",
   "branch_protected_tooltip": "Branch je chráněná. Uživatelé bez oprávnění nemohou upravovat klíče. Více informací v <a>dokumentaci</a>.",
   "branch_update_apply_button": "Aktualizovat branch",

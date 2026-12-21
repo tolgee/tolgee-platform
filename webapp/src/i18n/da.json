@@ -1474,6 +1474,7 @@
   "branch_merging_into_title": "Fletter fra <branch>{sourceName}</branch> ind i <branch>{targetName}</branch>",
   "branch_name_rules": "Regler for branch-navngivning\n<ul>\n<li>Start/slut: bogstav, tal eller punktum (kun start)</li>\n<li>Tilladt: a-z, 0-9, . - _ /</li>\n<li>Ingen på hinanden følgende skråstreger eller punktummer</li>\n<li>Skråstreg-separerede dele kan ikke starte med punktum eller slutte med .lock</li>\n<li>2-100 tegn</li>\n</ul>",
   "branch_not_found": "Branch ikke fundet",
+  "branch_nothing_to_merge_tooltip": "Intet at flette ind i <b>{target}</b>",
   "branch_operation_in_progress": "Operation i gang",
   "branch_protected_tooltip": "Gren er beskyttet. Brugere uden tilladelse kan ikke redigere nøgler. Læs mere i <a>docs</a>.",
   "branch_update_apply_button": "Opdater branch",
