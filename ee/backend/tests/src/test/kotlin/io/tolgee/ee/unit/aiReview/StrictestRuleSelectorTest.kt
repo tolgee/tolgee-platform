@@ -27,24 +27,41 @@ class StrictestRuleSelectorTest {
   }
 
   @Test
-  fun `highest threshold wins`() {
-    decide(rule(id = 1, threshold = 85), rule(id = 2, threshold = 92))
-      .review()
+  fun `among Active rules the highest threshold wins`() {
+    decide(
+      rule(id = 1, threshold = 85, mode = AiReviewRuleMode.ACTIVE),
+      rule(id = 2, threshold = 92, mode = AiReviewRuleMode.ACTIVE),
+    ).review()
       .rule.id.assert
       .isEqualTo(2)
   }
 
   @Test
-  fun `on a tie Score only wins over Active`() {
-    val decision =
-      decide(
-        rule(id = 1, threshold = 90, mode = AiReviewRuleMode.ACTIVE),
-        rule(id = 2, threshold = 90, mode = AiReviewRuleMode.SCORE_ONLY),
-      )
-    decision
-      .review()
+  fun `Score only wins over an Active rule with a higher threshold`() {
+    decide(
+      rule(id = 1, threshold = 95, mode = AiReviewRuleMode.ACTIVE),
+      rule(id = 2, threshold = 60, mode = AiReviewRuleMode.SCORE_ONLY),
+    ).review()
       .rule.id.assert
       .isEqualTo(2)
+  }
+
+  @Test
+  fun `Never wins over a Score only rule`() {
+    decide(
+      rule(id = 1, mode = AiReviewRuleMode.SCORE_ONLY),
+      rule(id = 2, never = true),
+    ).assert.isEqualTo(RuleDecision.Never)
+  }
+
+  @Test
+  fun `of two Score only rules the lowest id wins, not the highest threshold`() {
+    decide(
+      rule(id = 7, threshold = 95, mode = AiReviewRuleMode.SCORE_ONLY),
+      rule(id = 3, threshold = 60, mode = AiReviewRuleMode.SCORE_ONLY),
+    ).review()
+      .rule.id.assert
+      .isEqualTo(3)
   }
 
   @Test

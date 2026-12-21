@@ -137,9 +137,6 @@ class PromptServiceEeImpl(
     prompt.basicPromptOptions = dto.basicPromptOptions?.toTypedArray()
     if (outputChanges) prompt.revision += 1
     promptRepository.save(prompt)
-    if (outputChanges && prompt.type == PromptType.REVIEW) {
-      aiReviewRuleService.switchRulesUsingPromptToScoreOnly(projectId, prompt.id)
-    }
     return withResolvedProviderName(prompt)
   }
 
@@ -158,7 +155,7 @@ class PromptServiceEeImpl(
     val prompt = this.findPrompt(projectId, promptId)
     val project = projectService.get(projectId)
     mtServiceConfigService.removePrompt(project, prompt.id)
-    if (prompt.type == PromptType.REVIEW) aiReviewRuleService.detachPromptAndSwitchToScoreOnly(projectId, prompt.id)
+    if (prompt.type == PromptType.REVIEW) aiReviewRuleService.detachPrompt(projectId, prompt.id)
     promptRepository.delete(prompt)
   }
 

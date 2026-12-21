@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.component.LockingProvider
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.aiReview.AiReviewRuleModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.aiReview.AiReviewRuleModel
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController
 class AiReviewRuleController(
   private val projectHolder: ProjectHolder,
   private val aiReviewRuleService: AiReviewRuleService,
+  private val lockingProvider: LockingProvider,
   private val aiReviewRuleModelAssembler: AiReviewRuleModelAssembler,
   private val aiReviewRuleStatsService: AiReviewRuleStatsService,
 ) {
@@ -82,7 +84,8 @@ class AiReviewRuleController(
   fun createAiReviewRule(
     @RequestBody @Valid
     request: AiReviewRuleRequest,
-  ): AiReviewRuleModel = toModelWithoutCounts(aiReviewRuleService.create(projectHolder.project.id, request))
+  ): AiReviewRuleModel =
+    toModelWithoutCounts(withRuleLock { aiReviewRuleService.create(projectHolder.project.id, request) })
 
   @PutMapping("/{ruleId:[0-9]+}")
   @Operation(summary = "Update an AI review rule")
@@ -94,7 +97,8 @@ class AiReviewRuleController(
     @PathVariable ruleId: Long,
     @RequestBody @Valid
     request: AiReviewRuleRequest,
-  ): AiReviewRuleModel = toModelWithoutCounts(aiReviewRuleService.update(projectHolder.project.id, ruleId, request))
+  ): AiReviewRuleModel =
+    toModelWithoutCounts(withRuleLock { aiReviewRuleService.update(projectHolder.project.id, ruleId, request) })
 
   @PutMapping("/enabled")
   @Operation(summary = "Enable or disable AI review for the project")
@@ -133,6 +137,11 @@ class AiReviewRuleController(
   ) {
     aiReviewRuleService.delete(projectHolder.project.id, ruleId)
   }
+
+  // The lock must be held until the transaction of the service call commits. Inside the
+  // transaction, a second request could read the rules before the first one is committed.
+  private fun <T> withRuleLock(save: () -> T): T =
+    lockingProvider.withLocking("ai-review-rules-${projectHolder.project.id}", save)
 
   private fun toModelWithoutCounts(rule: AiReviewRule): AiReviewRuleModel =
     aiReviewRuleModelAssembler.toModel(rule, null)

@@ -153,7 +153,7 @@ class AiReviewRuleCacheTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `prompt change and prompt delete evict the rule cache`() {
+  fun `a prompt change keeps the cached rule and a prompt delete evicts the rule cache`() {
     val projectId = testData.project.id
     executeInNewTransaction(platformTransactionManager) {
       val rule = aiReviewRuleRepository.findById(testData.rule.id).get()
@@ -176,16 +176,14 @@ class AiReviewRuleCacheTest : AbstractSpringTest() {
         type = PromptType.REVIEW,
       ),
     )
-    rules()
-      .single()
-      .mode.assert
-      .isEqualTo(AiReviewRuleMode.SCORE_ONLY)
+    val rulesAfterChange = rules().single()
+    rulesAfterChange.mode.assert.isEqualTo(AiReviewRuleMode.ACTIVE)
+    rulesAfterChange.promptId.assert.isEqualTo(testData.reviewPrompt.id)
 
     promptService.deletePrompt(projectId, testData.reviewPrompt.id)
-    rules()
-      .single()
-      .promptId.assert
-      .isNull()
+    val rulesAfterDelete = rules().single()
+    rulesAfterDelete.promptId.assert.isNull()
+    rulesAfterDelete.mode.assert.isEqualTo(AiReviewRuleMode.ACTIVE)
   }
 
   private fun rules() = evaluator.loadRules(testData.project.id)

@@ -121,22 +121,12 @@ describe('AI review badge', () => {
     }).should('be.visible');
   });
 
-  it('a score only popover shows that the translation would pass', () => {
+  it('a score only popover shows the status without a threshold line', () => {
     visitKey('key_score_only_pass');
     new E2AiReviewBadge('key_score_only_pass').openPopover('SCORE_ONLY_PASS');
-    gcyAdvanced({
-      value: 'ai-review-popover-score-only',
-      passes: 'true',
-    }).should('be.visible');
-  });
-
-  it('a score only popover shows that the translation would not pass', () => {
-    visitKey('key_score_only_fail');
-    new E2AiReviewBadge('key_score_only_fail').openPopover('SCORE_ONLY_FAIL');
-    gcyAdvanced({
-      value: 'ai-review-popover-score-only',
-      passes: 'false',
-    }).should('be.visible');
+    gcy('ai-review-popover-status').should('be.visible');
+    // The title says it was only scored; no outcome or threshold line.
+    gcy('ai-review-popover-score').should('not.exist');
   });
 
   it('shows "Deleted rule" when the rule no longer exists', () => {
