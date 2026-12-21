@@ -70,7 +70,7 @@ export const InvitationItem: React.FC<React.PropsWithChildren<Props>> = ({
   const handleGetLink = () => {
     navigator.clipboard.writeText(
       LINKS.ACCEPT_INVITATION.buildWithOrigin({
-        [PARAMS.INVITATION_CODE]: invitation.code,
+        [PARAMS.INVITATION_CODE]: invitation.code!,
       })
     );
     messageService.success(<T keyName="invite_user_invitation_copy_success" />);
