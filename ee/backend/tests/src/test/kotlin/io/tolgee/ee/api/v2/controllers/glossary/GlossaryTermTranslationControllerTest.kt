@@ -8,6 +8,7 @@ import io.tolgee.ee.data.glossary.UpdateGlossaryTermTranslationRequest
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
+import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.AuthorizedControllerTest
 import org.junit.jupiter.api.AfterEach
@@ -90,8 +91,8 @@ class GlossaryTermTranslationControllerTest : AuthorizedControllerTest() {
     performAuthPost(
       "/v2/organizations/999999999/glossaries/${testData.glossary.id}/terms/${testData.term.id}/translations",
       request,
-    ).andIsBadRequest
-      .andHasErrorMessage(Message.ORGANIZATION_NOT_SELECTED)
+    ).andIsNotFound
+      .andHasErrorMessage(Message.ORGANIZATION_NOT_FOUND)
   }
 
   @Test

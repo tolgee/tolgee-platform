@@ -16,9 +16,12 @@
 
 package io.tolgee.security
 
+import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.OrganizationDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.exceptions.InvalidPathException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.exceptions.ProjectNotFoundException
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
@@ -40,10 +43,10 @@ class RequestContextService(
    * Resolves the "implicit project" from the Project API Key if necessary.
    * **Must be called on relevant endpoints, or invalid data may be returned!**
    *
-   * @return The project, or null if the request does not target a specific project.
    * @throws ProjectNotSelectedException The request uses implicit project but didn't use a PAK.
+   * @throws ProjectNotFoundException The targeted project does not exist (a guest is asked to sign in instead).
    */
-  fun getTargetProject(request: HttpServletRequest): ProjectDto? {
+  fun getTargetProject(request: HttpServletRequest): ProjectDto {
     val matchedPath = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as String
     if (matchedPath.contains(IS_EXPLICIT_RE)) {
       return getTargetProjectExplicit(request)
@@ -52,49 +55,43 @@ class RequestContextService(
     return getTargetProjectImplicit()
   }
 
-  private fun getTargetProjectExplicit(request: HttpServletRequest): ProjectDto? {
+  private fun getTargetProjectExplicit(request: HttpServletRequest): ProjectDto {
     val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
-    if (pathVariablesMap.isEmpty()) {
-      // This is possible if we're creating a project or listing all visible projects.
-      // No permission check needs to occur here.
-      return null
-    }
     val idAsString = pathVariablesMap.values.first() as String
-    return runCatching { projectService.findDto(idAsString.toLong()) }
-      .onFailure { throw InvalidPathException("Invalid format of project id: $idAsString") }
-      .getOrNull()
+    val id = idAsString.toLongOrNull() ?: throw InvalidPathException("Invalid format of project id: $idAsString")
+    return projectService.findDto(id) ?: rejectMissingProject(id)
   }
 
-  private fun getTargetProjectImplicit(): ProjectDto? {
+  private fun getTargetProjectImplicit(): ProjectDto {
     val projectId =
       authenticationFacade.implicitProjectId ?: run {
         authenticationFacade.requireNotGuest()
         throw ProjectNotSelectedException()
       }
-    return projectService.findDto(projectId)
+    return projectService.findDto(projectId) ?: rejectMissingProject(projectId)
+  }
+
+  private fun rejectMissingProject(id: Long): Nothing {
+    authenticationFacade.requireNotGuest()
+    throw ProjectNotFoundException(id)
   }
 
   /**
    * Detects and returns the target organization for the current request.
    * **Must be called on relevant endpoints, or invalid data may be returned!**
    *
-   * @return The organization, or null if the request does not target a specific organization.
+   * @throws NotFoundException The targeted organization does not exist.
    */
-  fun getTargetOrganization(request: HttpServletRequest): OrganizationDto? {
+  fun getTargetOrganization(request: HttpServletRequest): OrganizationDto {
     val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
-    if (pathVariablesMap.isEmpty()) {
-      // This is possible if we're creating an org or listing all visible organizations.
-      // No permission check needs to occur here.
-      return null
-    }
-
-    val idOrSlug = pathVariablesMap.values.first() as String
+    val idOrSlug =
+      pathVariablesMap.values.firstOrNull() as String?
+        ?: error("No organization in the path of ${request.requestURI}; such a route has to be `@IsGlobalRoute`")
     if (idOrSlug.contains(IS_SLUG_RE)) {
-      return organizationService.findDto(idOrSlug)
+      return organizationService.findDto(idOrSlug) ?: throw NotFoundException(Message.ORGANIZATION_NOT_FOUND)
     }
-    return runCatching { organizationService.findDto(idOrSlug.toLong()) }
-      .onFailure { throw InvalidPathException("Invalid format of organization id: $idOrSlug") }
-      .getOrNull()
+    val id = idOrSlug.toLongOrNull() ?: throw InvalidPathException("Invalid format of organization id: $idOrSlug")
+    return organizationService.findDto(id) ?: throw NotFoundException(Message.ORGANIZATION_NOT_FOUND)
   }
 
   companion object {

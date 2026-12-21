@@ -16,10 +16,13 @@
 
 package io.tolgee.security
 
+import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.ApiKeyDto
 import io.tolgee.dtos.cacheable.OrganizationDto
 import io.tolgee.dtos.cacheable.ProjectDto
+import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.InvalidPathException
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
@@ -106,9 +109,9 @@ class RequestContextServiceTest {
     val project2 = requestContextService.getTargetProject(reqOldApi)
     val project3 = requestContextService.getTargetProject(reqOldRepo)
 
-    assertThat(project1?.id).isEqualTo(TEST_PROJECT_ID)
-    assertThat(project2?.id).isEqualTo(TEST_PROJECT_ID)
-    assertThat(project3?.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(project1.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(project2.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(project3.id).isEqualTo(TEST_PROJECT_ID)
   }
 
   @Test
@@ -118,19 +121,54 @@ class RequestContextServiceTest {
     val reqCommon = makeRequest("/v2/projects/keys")
     val reqOldApi = makeRequest("/api/project/keys")
     val reqOldRepo = makeRequest("/api/repository/keys")
-    val reqExplicit = makeRequest("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
 
     val project1 = requestContextService.getTargetProject(reqCommon)
     val project2 = requestContextService.getTargetProject(reqOldApi)
     val project3 = requestContextService.getTargetProject(reqOldRepo)
-    val project4 = requestContextService.getTargetProject(reqExplicit)
 
-    assertThat(project1?.id).isEqualTo(TEST_PROJECT_ID)
-    assertThat(project2?.id).isEqualTo(TEST_PROJECT_ID)
-    assertThat(project3?.id).isEqualTo(TEST_PROJECT_ID)
-    assertThat(project4).isNull() // Null because no project TEST_PROJECT_ID + 1 exists
+    assertThat(project1.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(project2.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(project3.id).isEqualTo(TEST_PROJECT_ID)
+  }
 
-    Mockito.verify(projectService, Mockito.times(1)).findDto(TEST_PROJECT_ID + 1)
+  @Test
+  fun `it throws not found when the explicit project does not exist`() {
+    val req = makeRequest("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
+
+    assertThrows<NotFoundException> { requestContextService.getTargetProject(req) }
+  }
+
+  @Test
+  fun `it asks a guest to sign in when the explicit project does not exist`() {
+    Mockito.`when`(authenticationFacade.requireNotGuest()).thenThrow(AuthenticationException(Message.UNAUTHENTICATED))
+    val req = makeRequest("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
+
+    assertThrows<AuthenticationException> { requestContextService.getTargetProject(req) }
+  }
+
+  @Test
+  fun `it throws not found when the implicit project does not exist`() {
+    setupApiKey()
+    Mockito.`when`(authenticationFacade.implicitProjectId).thenReturn(TEST_PROJECT_ID + 1)
+
+    assertThrows<NotFoundException> { requestContextService.getTargetProject(makeRequest("/v2/projects/keys")) }
+  }
+
+  @Test
+  fun `it throws not found when the organization does not exist`() {
+    val reqId = makeRequest("/v2/organizations/{id}/projects", (TEST_ORGANIZATION_ID + 1).toString())
+    val reqSlug = makeRequest("/v2/organizations/{id}/projects", "no-such-org")
+
+    assertThrows<NotFoundException> { requestContextService.getTargetOrganization(reqId) }
+    assertThrows<NotFoundException> { requestContextService.getTargetOrganization(reqSlug) }
+  }
+
+  @Test
+  fun `it fails on a route that has no organization in the path`() {
+    val req = MockHttpServletRequest("GET", "/v2/organizations/current")
+    req.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, emptyMap<String, String>())
+
+    assertThrows<IllegalStateException> { requestContextService.getTargetOrganization(req) }
   }
 
   @Test
@@ -149,8 +187,8 @@ class RequestContextServiceTest {
     val req = makeRequest("/v2/organizations/{id}/projects", TEST_ORGANIZATION_ID.toString())
     val org = requestContextService.getTargetOrganization(req)
 
-    assertThat(org?.id).isEqualTo(TEST_ORGANIZATION_ID)
-    assertThat(org?.slug).isEqualTo(TEST_ORGANIZATION_SLUG)
+    assertThat(org.id).isEqualTo(TEST_ORGANIZATION_ID)
+    assertThat(org.slug).isEqualTo(TEST_ORGANIZATION_SLUG)
   }
 
   @Test
@@ -158,8 +196,8 @@ class RequestContextServiceTest {
     val req = makeRequest("/v2/organizations/{id}/projects", TEST_ORGANIZATION_SLUG)
     val org = requestContextService.getTargetOrganization(req)
 
-    assertThat(org?.id).isEqualTo(TEST_ORGANIZATION_ID)
-    assertThat(org?.slug).isEqualTo(TEST_ORGANIZATION_SLUG)
+    assertThat(org.id).isEqualTo(TEST_ORGANIZATION_ID)
+    assertThat(org.slug).isEqualTo(TEST_ORGANIZATION_SLUG)
   }
 
   @Test
