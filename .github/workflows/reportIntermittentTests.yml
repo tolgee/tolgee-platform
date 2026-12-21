@@ -10,7 +10,7 @@ jobs:
     name: Build backend 🏗️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -40,7 +40,7 @@ jobs:
             "ktlint:test",
           ]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -70,7 +70,7 @@ jobs:
           reportName=${{ matrix.command }}
           echo "reportName=${reportName//\:/_}" >> $GITHUB_OUTPUT
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend_test_reports_${{ steps.reportName.outputs.reportName }}
@@ -91,7 +91,7 @@ jobs:
         continue-on-error: true
         run: python3 scripts/collect-flaky-tests.py "${{ steps.reportName.outputs.reportName }}"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: flaky_tests_${{ steps.reportName.outputs.reportName }}
@@ -104,7 +104,7 @@ jobs:
     name: Build frontend 🏗️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -116,7 +116,7 @@ jobs:
           TOLGEE_API_URL: ${{secrets.TOLGEE_API_URL}}
 
       - name: Upload built webapp
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v4
         with:
           name: webapp
           path: webapp/dist
@@ -125,7 +125,7 @@ jobs:
     name: Install E2E dependencies ⬇️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -145,7 +145,7 @@ jobs:
           tar --zstd -cf ~/cypress_cache.tar.zst ./Cypress
         working-directory: /home/runner/.cache/
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         with:
           name: e2e_deps
           path: |
@@ -162,7 +162,7 @@ jobs:
         total_jobs: [15]
         job_index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -171,13 +171,13 @@ jobs:
         uses: ./.github/actions/download-backend-build
 
       - name: Download frontend build result
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@v4
         with:
           name: webapp
           path: ./webapp/dist
 
       - name: Download dependencies
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@v4
         with:
           name: e2e_deps
           path: ~/
@@ -209,7 +209,7 @@ jobs:
           E2E_JOB_INDEX: ${{matrix.job_index}}
           DETECT_FLAKY_TESTS: true
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: flaky_tests_e2e_${{ matrix.job_index }}
@@ -218,7 +218,7 @@ jobs:
             ./e2e/failed-tests-e2e-${{ matrix.job_index }}.txt
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: e2e_${{ matrix.job_index }}
@@ -227,7 +227,7 @@ jobs:
             ./e2e/cypress/screenshots/**/*
             ./e2e/server
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: e2e_server_log_${{ matrix.job_index }}
@@ -254,11 +254,11 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@v4
         with:
           pattern: flaky_tests_*
           merge-multiple: true
