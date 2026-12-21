@@ -24,6 +24,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.notifications.Notification
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.translationAgency.TranslationAgency
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
 import io.tolgee.service.TenantService
 import io.tolgee.service.aiReview.AiReviewTextHash
@@ -129,6 +130,7 @@ class TestDataService(
         saveAllUsers(builder)
         saveOrganizationData(builder)
         builder.data.authAuditEvents.forEach { entityManager.persist(it.self) }
+        builder.data.translationAgencies.forEach { entityManager.persist(it.self) }
       }
 
       executeInNewTransaction(transactionManager) {
@@ -176,6 +178,9 @@ class TestDataService(
   @Transactional
   fun cleanTestData(builder: TestDataBuilder) {
     runBeforeCleanMethodsOfAdditionalSavers(builder)
+    executeInNewTransaction(transactionManager) {
+      builder.data.translationAgencies.forEach { deleteTranslationAgency(it.self.id) }
+    }
     tryUntilItDoesntBreakConstraint {
       executeInNewTransaction(transactionManager) {
         builder.data.userAccounts.forEach {
@@ -205,6 +210,12 @@ class TestDataService(
       }
     }
     runAfterCleanMethodsOfAdditionalSavers(builder)
+  }
+
+  private fun deleteTranslationAgency(id: Long) {
+    val agency = entityManager.find(TranslationAgency::class.java, id) ?: return
+    permissionService.getAgencyPermissions(id).mapNotNull { it.invitation }.forEach { invitationService.delete(it) }
+    entityManager.remove(agency)
   }
 
   private fun updateLanguageStats(builder: TestDataBuilder) {

@@ -136,6 +136,14 @@ class OrganizationRoleService(
     )
   }
 
+  fun currentUserHoldsScopesOrIsAdmin(
+    organizationId: Long,
+    scopes: Collection<Scope>,
+  ): Boolean {
+    val user = authenticationFacade.authenticatedUser
+    return user.isAdmin() || getOrganizationScopes(user.id, organizationId).containsAll(scopes)
+  }
+
   fun getOrganizationScopes(
     userId: Long,
     organizationId: Long,

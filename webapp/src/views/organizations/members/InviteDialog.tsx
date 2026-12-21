@@ -81,7 +81,7 @@ export const InviteDialog: React.FC<React.PropsWithChildren<Props>> = ({
             },
             {
               onSuccess(data) {
-                if (!data.invitedUserEmail) {
+                if (!data.invitedUserEmail && data.code) {
                   copy(
                     LINKS.ACCEPT_INVITATION.buildWithOrigin({
                       [PARAMS.INVITATION_CODE]: data.code,

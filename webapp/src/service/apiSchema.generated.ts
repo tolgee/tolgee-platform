@@ -5451,7 +5451,7 @@ export interface components {
       slug?: string;
     };
     OrganizationInvitationModel: {
-      code: string;
+      code?: string;
       /** Format: int64 */
       createdAt: number;
       createdBy?: components["schemas"]["SimpleUserAccountModel"];

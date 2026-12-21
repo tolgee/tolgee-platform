@@ -9,7 +9,7 @@ import java.util.Date
 @Relation(collectionRelation = "organizationInvitations", itemRelation = "organizationInvitation")
 open class OrganizationInvitationModel(
   val id: Long,
-  val code: String,
+  val code: String?,
   val type: OrganizationRoleType,
   val createdAt: Date,
   val invitedUserName: String?,
