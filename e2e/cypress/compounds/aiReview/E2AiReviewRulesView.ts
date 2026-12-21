@@ -38,12 +38,6 @@ export class E2AiReviewRulesView {
     return this;
   }
 
-  duplicateRule(name: string) {
-    this.openRuleMenu(name);
-    gcy('ai-review-rule-menu-duplicate').click();
-    return this;
-  }
-
   toggleRule(name: string) {
     this.openRuleMenu(name);
     gcyAdvanced({ value: 'ai-review-rule-switch', name }).click();

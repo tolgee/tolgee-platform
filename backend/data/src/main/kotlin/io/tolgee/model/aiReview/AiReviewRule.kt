@@ -116,4 +116,6 @@ class AiReviewRule(
   @ColumnDefault("0")
   @Column(nullable = false, updatable = false)
   var autoReviewedCount: Long = 0
+
+  fun isScoreOnly(): Boolean = !never && mode == AiReviewRuleMode.SCORE_ONLY
 }

@@ -62,16 +62,20 @@ stay.
 
 ### 3.1 Rule matching
 
-- **Strictest rule wins.** Never beats any number; otherwise the highest threshold wins; on a tie a
-  Score only rule wins over an Active one, then the lowest rule id.
-  *Why:* adding a tag can only make auto-review harder, so tagging a key `legal` is a reliable off
-  switch for the next review. Results that already exist stay (see 3.4).
-- **The threshold of a Score only rule is visible and has a meaning.** It takes part in the rule
-  order, and the review card shows if the translation would have passed it. The text under the
-  threshold in the rule dialog explains the order in both modes. *Why:* while it was hidden, the
-  "Default rule" (Score only, 85) silently blocked a new Active rule with the preselected 85. To only
-  score some keys and never approve them, set the threshold of their Score only rule to 100. Known
-  limit: the card shows the threshold at the time of the review.
+- **The order is: Never, then the Score only rule, then the live rule with the highest
+  threshold.** A matching `Never` rule wins first. Then a matching Score only rule wins. Then the
+  live rule with the highest threshold wins, and the lowest rule id breaks a tie. If old data has
+  several Score only rules, the lowest id wins. *Why:* people can understand this order without
+  thinking about thresholds. Adding a tag to a key can switch auto-review off with `Never`. Results
+  that already exist stay (see 3.4).
+- **A project has one Score only rule.** Create and update fail with
+  `AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS` when the request is Score only, the rule was not Score
+  only before, and another rule of the project is Score only. A disabled Score only rule counts;
+  `Never` rules do not. A request without `mode` is Score only, so it fails when the slot is taken.
+  *Why:* one Score only rule makes the order clear. The limit is only checked in the service: there
+  is no unique index, so two requests at the same moment can create two rules. Then the lowest id
+  wins. The stored threshold of a Score only rule is not shown and decides nothing in the order;
+  the pass and fail result is still computed from it.
 - **Never is a blocker, not a mode.** It is checked across all matching rules, in every mode.
   *Why:* a Score only rule with Never would otherwise contradict itself ("score it" vs "never
   look").
@@ -84,8 +88,8 @@ stay.
     read it as a human review. The AI would stop checking it, and the next MT text would stay
     Reviewed unseen. Counting Score only rows as AI-managed is not safe either: a bulk-reviewed
     text can have a leftover Score only row.
-  - "Strictest wins" includes Score only rules. A stricter rule tested in Score only would take
-    over the approvals after the next source change. Score only must never change anything live.
+  - The Score only rule comes before the live rules in the order. It would take over the approvals
+    after the next source change. Score only must never change anything live.
   The cost: these translations get no Score only scores. If no Active rule wins for such a
   translation, or it can no longer be reviewed (for example it is outdated), its row stays: an
   approval stays `APPROVED`, any other row becomes `FAILED`. It leaves the queue, and the
@@ -224,15 +228,15 @@ stay.
   popover must name the rule and prompt that produced the result.
 - **Rule and scope changes never change an existing result.** Saving, enabling or disabling a rule,
   changing a key's tags or namespace, and renaming a branch leave every stored result and every
-  translation state as they are. A stricter rule or a Never rule applies from the next review of the
-  text. A lower threshold does not turn an old score into an approval on save. *Why:* a Reviewed
-  translation must not go back to Translated without anyone asking for it. Teams move keys between
-  release tags, and each move would take their approvals away. A result changes only when the text
-  or the source text changes, a human changes it, the user starts a review, or the base language
-  changes (see below). This also holds while a run is in progress: a queued row that already has
-  a result keeps it when its rule stops matching before the job claims the row. The QA gate is
-  the one exception: a queued row with an open QA issue becomes `SKIPPED_QA_ISSUES`, also when it
-  had a result. Its score stays on the row but is not shown or reused. The batch job type
+  translation state as they are. A rule that now wins, or a Never rule, applies from the next review
+  of the text. A lower threshold does not turn an old score into an approval on save. *Why:* a
+  Reviewed translation must not go back to Translated without anyone asking for it. Teams move keys
+  between release tags, and each move would take their approvals away. A result changes only when
+  the text or the source text changes, a human changes it, the user starts a review, or the base
+  language changes (see below). This also holds while a run is in progress: a queued row that
+  already has a result keeps it when its rule stops matching before the job claims the row. The QA
+  gate is the one exception: a queued row with an open QA issue becomes `SKIPPED_QA_ISSUES`, also
+  when it had a result. Its score stays on the row but is not shown or reused. The batch job type
   `AI_REVIEW_DEMOTION` stays only so that stored jobs and activity records still load; it does
   nothing.
 - **A review reuses a stored score when it is still valid** (`AiReviewScoreReuse`). Before the job
@@ -331,16 +335,20 @@ stay.
   claims it. *Why:* cancelling a run must undo only its own rows, while an automatic job may queue
   the same translation after an edit. The claiming job also reads the run's `reuseScores` flag
   through it, so code that queues a row with a result must set it.
-- **A prompt change switches its rules to Score only**, and an LLM call that was already running
-  with the old prompt is dropped (`Prompt.revision`). *Why:* an approval must never come from a
-  prompt the rule no longer uses.
-- **Known limit: a change of the LLM model or of the built-in default review prompt does not switch
-  rules to Score only.** A rule without a prompt uses the built-in prompt, which can change in a
+- **A prompt change or delete never changes a rule.** A prompt change that changes its output (the
+  template, the provider or the options) raises `Prompt.revision`, and an LLM call that was already
+  running with the old prompt is dropped. A delete only removes the prompt from its rules (mode and
+  enabled stay), as machine translation does. *Why:* the team decided that a prompt change must not
+  change rules. An approval must never come from an old version of the prompt, and the revision
+  check on the call keeps that true.
+- **Known limit: a change of the LLM model or of the built-in default review prompt does not
+  change rules.** A rule without a prompt uses the built-in prompt, which can change in a
   Tolgee release. A prompt that uses the organization's default provider gets a new model when an
   admin changes the provider. Scores depend on the model and the prompt, so after such a change a
-  team should test its thresholds again in Score only. Tolgee does not detect this yet. Score reuse
-  (3.4) compares the provider name and model, so a new model means a new LLM call. It cannot see a
-  model change behind a provider without a model name, or a change of the built-in prompt.
+  team should test its thresholds again in the Score only rule. Tolgee does not detect this yet.
+  Score reuse (3.4) compares the provider name and model, so a new model means a new LLM call. It
+  cannot see a model change behind a provider without a model name, or a change of the built-in
+  prompt.
 
 ### 3.6 Activity log
 

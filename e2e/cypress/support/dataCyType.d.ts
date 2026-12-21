@@ -134,7 +134,6 @@ declare namespace DataCy {
         "ai-review-popover-score-value": true;
         "ai-review-popover-status": true;
         "ai-review-prompt-delete-warning": true;
-        "ai-review-prompt-save-warning": true;
         "ai-review-rule-counts": true;
         "ai-review-rule-dialog": true;
         "ai-review-rule-dialog-content": true;
@@ -156,6 +155,7 @@ declare namespace DataCy {
         "ai-review-rule-form-mode": true;
         "ai-review-rule-form-mode-active": true;
         "ai-review-rule-form-mode-score-only": true;
+        "ai-review-rule-form-mode-score-only-wrapper": true;
         "ai-review-rule-form-name": true;
         "ai-review-rule-form-never": true;
         "ai-review-rule-form-never-info": true;
@@ -164,10 +164,11 @@ declare namespace DataCy {
         "ai-review-rule-form-prompt-playground": true;
         "ai-review-rule-form-save": true;
         "ai-review-rule-form-scope-option": true;
+        "ai-review-rule-form-score-only-priority-warning": true;
+        "ai-review-rule-form-score-only-taken-hint": true;
         "ai-review-rule-form-skip-qa": true;
         "ai-review-rule-form-threshold-docs": true;
         "ai-review-rule-form-threshold-input": true;
-        "ai-review-rule-form-threshold-order": true;
         "ai-review-rule-form-threshold-slider": true;
         "ai-review-rule-item": true;
         "ai-review-rule-label": true;
@@ -177,7 +178,6 @@ declare namespace DataCy {
         "ai-review-rule-marked": true;
         "ai-review-rule-menu": true;
         "ai-review-rule-menu-delete": true;
-        "ai-review-rule-menu-duplicate": true;
         "ai-review-rule-mode": true;
         "ai-review-rule-not-reviewed": true;
         "ai-review-rule-not-reviewed-tooltip": true;

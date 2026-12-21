@@ -11,7 +11,6 @@ type PromptDto = components['schemas']['PromptDto'];
 
 export type PromptItem = PromptDto & {
   id?: number;
-  activeRuleCount?: number;
 };
 
 type Props = {

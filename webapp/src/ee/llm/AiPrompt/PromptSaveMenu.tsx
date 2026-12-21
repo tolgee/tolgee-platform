@@ -13,7 +13,6 @@ import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { ArrowDropDown } from 'tg.component/CustomIcons';
 import { messageService } from 'tg.service/MessageService';
-import { confirmation } from 'tg.hooks/confirmation';
 
 import { PromptItem } from './PromptLoadMenu';
 import {
@@ -64,44 +63,27 @@ export const PromptSaveMenu = ({
             disabled={disabled || !unsavedChanges}
             loading={updatePrompt.isLoading}
             data-cy="ai-prompt-save-button"
-            onClick={() => {
-              const activeRuleCount = existingPrompt.activeRuleCount ?? 0;
-              const doUpdate = () =>
-                updatePrompt.mutate(
-                  {
-                    path: { projectId, promptId: existingPrompt.id! },
-                    content: {
-                      'application/json': {
-                        ...data,
-                        name: existingPrompt.name,
-                      },
+            onClick={() =>
+              updatePrompt.mutate(
+                {
+                  path: { projectId, promptId: existingPrompt.id! },
+                  content: {
+                    'application/json': {
+                      ...data,
+                      name: existingPrompt.name,
                     },
                   },
-                  {
-                    onSuccess(data) {
-                      messageService.success(
-                        <T keyName="ai_prompt_update_success" />
-                      );
-                      onSuccess(data);
-                    },
-                  }
-                );
-              if (activeRuleCount === 0) {
-                doUpdate();
-                return;
-              }
-              confirmation({
-                message: (
-                  <span data-cy="ai-review-prompt-save-warning">
-                    <T
-                      keyName="ai_review_prompt_save_warning"
-                      params={{ count: activeRuleCount }}
-                    />
-                  </span>
-                ),
-                onConfirm: doUpdate,
-              });
-            }}
+                },
+                {
+                  onSuccess(data) {
+                    messageService.success(
+                      <T keyName="ai_prompt_update_success" />
+                    );
+                    onSuccess(data);
+                  },
+                }
+              )
+            }
           >
             {t('ai_prompt_save_label')}
           </LoadingButton>

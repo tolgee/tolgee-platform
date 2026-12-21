@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   Button,
   Dialog,
@@ -12,7 +13,11 @@ import { Formik } from 'formik';
 import { useQueryClient } from 'react-query';
 
 import { components } from 'tg.service/apiSchema.generated';
-import { matchUrlPrefix, useApiMutation } from 'tg.service/http/useQueryApi';
+import {
+  matchUrlPrefix,
+  useApiMutation,
+  useApiQuery,
+} from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
@@ -33,6 +38,7 @@ import {
   RuleFormValues,
   ruleValuesToRequest,
 } from 'tg.ee.module/aiReview/rules/dialog/useRuleFormValues';
+import { ruleKind } from 'tg.ee.module/aiReview/rules/ruleKind';
 
 type AiReviewRuleModel = components['schemas']['AiReviewRuleModel'];
 const RULES_URL = '/v2/projects/{projectId}/ai-review-rules';
@@ -48,23 +54,25 @@ const StyledDialogContent = styled(DialogContent)`
 type Props = {
   onClose: () => void;
   rule?: AiReviewRuleModel;
-  duplicateOf?: AiReviewRuleModel;
 };
 
-function duplicateName(name?: string) {
-  if (!name) {
-    return '';
-  }
-  const numbered = name.match(/^(.*\S)\s+(\d+)$/);
-  return numbered ? `${numbered[1]} ${Number(numbered[2]) + 1}` : `${name} 2`;
-}
-
-export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
+export const AiReviewRuleDialog = ({ onClose, rule }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
   const messaging = useMessage();
 
   const queryClient = useQueryClient();
+
+  const rulesLoadable = useApiQuery({
+    url: RULES_URL,
+    method: 'get',
+    path: { projectId: project.id },
+  });
+  const otherScoreOnlyRule = rulesLoadable.data?._embedded?.aiReviewRules?.find(
+    (other) => ruleKind(other) === 'SCORE_ONLY' && other.id !== rule?.id
+  );
+  const scoreOnlyTaken =
+    !!otherScoreOnlyRule && !(rule && ruleKind(rule) === 'SCORE_ONLY');
 
   async function refreshRules() {
     await queryClient.invalidateQueries(matchUrlPrefix(RULES_URL));
@@ -114,6 +122,10 @@ export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
     );
   }
 
+  if (!rulesLoadable.data) {
+    return null;
+  }
+
   return (
     <Dialog
       open={true}
@@ -122,14 +134,7 @@ export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
       data-cy="ai-review-rule-dialog"
     >
       <Formik
-        initialValues={
-          duplicateOf
-            ? {
-                ...getRuleInitialValues(duplicateOf),
-                name: duplicateName(duplicateOf.name),
-              }
-            : getRuleInitialValues(rule)
-        }
+        initialValues={getRuleInitialValues(rule, scoreOnlyTaken)}
         onSubmit={handleSubmit}
       >
         {({ isSubmitting, handleSubmit, values }) => {
@@ -147,8 +152,6 @@ export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
                 <span>
                   {rule
                     ? t('ai_review_rule_dialog_edit_title')
-                    : duplicateOf
-                    ? t('ai_review_rule_dialog_duplicate_title')
                     : t('ai_review_rule_dialog_create_title')}
                 </span>
                 <RuleNeverCheckbox />
@@ -167,20 +170,38 @@ export const AiReviewRuleDialog = ({ onClose, rule, duplicateOf }: Props) => {
                   <>
                     <RulePromptSelect />
                     <Box display="grid" gap={0.5}>
-                      <RuleModeSelect />
-                      <Box
-                        display="grid"
-                        gap={1}
-                        mt={0.5}
-                        px={2}
-                        py={1.5}
-                        sx={(theme) => ({
-                          borderRadius: `${theme.shape.borderRadius * 2}px`,
-                          background: theme.palette.tokens.text._states.hover,
-                        })}
-                      >
-                        <RuleThresholdField />
-                      </Box>
+                      <RuleModeSelect
+                        takenBy={
+                          scoreOnlyTaken ? otherScoreOnlyRule?.name : undefined
+                        }
+                      />
+                      {values.mode === 'ACTIVE' &&
+                        otherScoreOnlyRule?.enabled && (
+                          <Alert
+                            severity="warning"
+                            data-cy="ai-review-rule-form-score-only-priority-warning"
+                          >
+                            {t(
+                              'ai_review_rule_form_score_only_priority_warning',
+                              { name: otherScoreOnlyRule.name }
+                            )}
+                          </Alert>
+                        )}
+                      {values.mode === 'ACTIVE' && (
+                        <Box
+                          display="grid"
+                          gap={1}
+                          mt={0.5}
+                          px={2}
+                          py={1.5}
+                          sx={(theme) => ({
+                            borderRadius: `${theme.shape.borderRadius * 2}px`,
+                            background: theme.palette.tokens.text._states.hover,
+                          })}
+                        >
+                          <RuleThresholdField />
+                        </Box>
+                      )}
                       <RuleQaCheckbox />
                     </Box>
                   </>

@@ -99,17 +99,17 @@ describe('AI review prompts in the playground', () => {
     });
   });
 
-  it('saving a changed prompt switches the active rule to Score only', () => {
+  it('saving a changed prompt keeps the rule live', () => {
     openPlayground(projectId, 'key_untagged');
     loadPrompt('Brand review');
     gcyAdvanced({ value: 'prompt-basic-option', option: 'KEY_NAME' }).click();
+    cy.intercept('PUT', '**/prompts/*').as('savePrompt');
     gcy('ai-prompt-save-button').click();
-    gcy('ai-review-prompt-save-warning').should('be.visible');
-    cy.gcy('global-confirmation-confirm').click();
+    cy.wait('@savePrompt').its('response.statusCode').should('eq', 200);
     const rulesView = new E2AiReviewRulesView();
     rulesView.visit(projectId);
     rulesView.getRule('UI rule').within(() => {
-      rulesView.getRuleMode('SCORE_ONLY').should('exist');
+      rulesView.getRuleMode('ACTIVE').should('exist');
     });
   });
 

@@ -94,7 +94,6 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
   const label = rule.name;
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [retryOpen, setRetryOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const canRetry =
@@ -242,15 +241,6 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
               ? t('ai_review_rule_menu_disable')
               : t('ai_review_rule_menu_enable')}
           </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setMenuOpen(false);
-              setDuplicateOpen(true);
-            }}
-            data-cy="ai-review-rule-menu-duplicate"
-          >
-            {t('ai_review_rule_duplicate')}
-          </MenuItem>
           <MenuItem onClick={handleDelete} data-cy="ai-review-rule-menu-delete">
             {t('ai_review_rule_delete')}
           </MenuItem>
@@ -259,12 +249,6 @@ export const AiReviewRuleItem = ({ rule, promptNames }: Props) => {
       <div style={{ display: 'contents' }} onClick={stopBubble()}>
         {editOpen && (
           <AiReviewRuleDialog rule={rule} onClose={() => setEditOpen(false)} />
-        )}
-        {duplicateOpen && (
-          <AiReviewRuleDialog
-            duplicateOf={rule}
-            onClose={() => setDuplicateOpen(false)}
-          />
         )}
         {retryOpen && (
           <AiReviewRunDialog

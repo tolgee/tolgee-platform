@@ -16,18 +16,10 @@ object StrictestRuleSelector {
     val candidates = matching.filter { !activeOnly || it.mode == AiReviewRuleMode.ACTIVE }
     if (candidates.isEmpty()) return RuleDecision.NoRule
 
-    val winner =
-      candidates.minWith(
-        compareByDescending<RuleSnapshot> { it.threshold }
-          .thenBy { tieOrder(it.mode) }
-          .thenBy { it.id },
-      )
+    val scoreOnly = candidates.filter { it.mode == AiReviewRuleMode.SCORE_ONLY }.minByOrNull { it.id }
+    if (scoreOnly != null) return RuleDecision.Review(scoreOnly, scoreOnly.threshold)
+
+    val winner = candidates.minWith(compareByDescending<RuleSnapshot> { it.threshold }.thenBy { it.id })
     return RuleDecision.Review(winner, winner.threshold)
   }
-
-  private fun tieOrder(mode: AiReviewRuleMode): Int =
-    when (mode) {
-      AiReviewRuleMode.SCORE_ONLY -> 0
-      AiReviewRuleMode.ACTIVE -> 1
-    }
 }

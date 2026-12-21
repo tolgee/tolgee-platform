@@ -90,6 +90,7 @@ class AiReviewRuleService(
   ): AiReviewRule {
     checkProjectSwitchOn(projectId)
     val rule = AiReviewRule(project = entityManager.getReference(Project::class.java, projectId))
+    checkScoreOnlySlot(projectId, null, request)
     applyRequest(projectId, rule, request)
     saveAndEvict(projectId, rule)
     return rule
@@ -103,6 +104,7 @@ class AiReviewRuleService(
   ): AiReviewRule {
     checkProjectSwitchOn(projectId)
     val rule = get(projectId, ruleId)
+    checkScoreOnlySlot(projectId, rule, request)
     applyRequest(projectId, rule, request)
     saveAndEvict(projectId, rule)
     return rule
@@ -119,6 +121,18 @@ class AiReviewRuleService(
     rule.enabled = enabled
     saveAndEvict(projectId, rule)
     return rule
+  }
+
+  private fun checkScoreOnlySlot(
+    projectId: Long,
+    existing: AiReviewRule?,
+    request: AiReviewRuleRequest,
+  ) {
+    if (request.never || request.mode != AiReviewRuleMode.SCORE_ONLY) return
+    if (existing?.isScoreOnly() == true) return
+    val others = aiReviewRuleRepository.findAllByProjectIdOrderById(projectId).filter { it.id != existing?.id }
+    val taken = others.any { it.isScoreOnly() }
+    if (taken) throw BadRequestException(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
   }
 
   private fun checkProjectSwitchOn(projectId: Long) {
@@ -150,25 +164,12 @@ class AiReviewRuleService(
   }
 
   @Transactional
-  fun switchRulesUsingPromptToScoreOnly(
+  fun detachPrompt(
     projectId: Long,
     promptId: Long,
   ) {
     val rules = aiReviewRuleRepository.findAllByProjectIdAndPromptId(projectId, promptId)
-    rules.forEach { it.mode = AiReviewRuleMode.SCORE_ONLY }
-    saveAllAndEvict(projectId, rules)
-  }
-
-  @Transactional
-  fun detachPromptAndSwitchToScoreOnly(
-    projectId: Long,
-    promptId: Long,
-  ) {
-    val rules = aiReviewRuleRepository.findAllByProjectIdAndPromptId(projectId, promptId)
-    rules.forEach {
-      it.prompt = null
-      it.mode = AiReviewRuleMode.SCORE_ONLY
-    }
+    rules.forEach { it.prompt = null }
     saveAllAndEvict(projectId, rules)
   }
 
