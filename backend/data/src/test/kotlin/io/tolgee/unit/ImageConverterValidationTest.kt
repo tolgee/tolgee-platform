@@ -25,6 +25,16 @@ class ImageConverterValidationTest {
   }
 
   @Test
+  fun `throws FILE_NOT_IMAGE when reading fails with an unchecked exception`() {
+    val throwing =
+      object : InputStream() {
+        override fun read(): Int = throw ArithmeticException("/ by zero")
+      }
+    val converter = ImageConverter(throwing)
+    assertThrows<ValidationException> { converter.originalDimension }
+  }
+
+  @Test
   fun `degenerate aspect does not produce a zero dimension`() {
     val converter = ImageConverter(ByteArrayInputStream(pngBytes(50_000, 1)))
     assertDoesNotThrow { converter.getThumbnail() }

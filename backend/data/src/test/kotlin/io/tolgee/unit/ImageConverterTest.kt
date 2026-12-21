@@ -1,35 +1,108 @@
 package io.tolgee.unit
 
-import com.sun.management.ThreadMXBean
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.testing.assert
 import io.tolgee.util.ImageConverter
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import java.awt.Color
 import java.awt.Dimension
+import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
-import java.lang.management.ManagementFactory
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
 
 class ImageConverterTest {
   @Test
-  fun `shrinks a huge image without holding all its pixels in memory`() {
-    val converter = ImageConverter(solidPng(8000, 8000).inputStream())
-    val thread = ManagementFactory.getThreadMXBean() as ThreadMXBean
-    val allocatedBefore = thread.currentThreadAllocatedBytes
+  fun `shrinks a huge image in a heap smaller than its pixels`(
+    @TempDir tempDir: File,
+  ) {
+    val source = File(tempDir, "source.png").apply { writeBytes(solidPng(8000, 12000)) }
+    val target = File(tempDir, "target.png")
 
-    converter.originalDimension.assert.isEqualTo(Dimension(8000, 8000))
-    val stored = converter.getImage().toByteArray()
+    val process =
+      ProcessBuilder(
+        File(System.getProperty("java.home"), "bin/java").path,
+        "-Xmx160m",
+        "-Djava.awt.headless=true",
+        ShrinkImage::class.java.name,
+        source.path,
+        target.path,
+      ).redirectErrorStream(true).apply { environment()["CLASSPATH"] = System.getProperty("java.class.path") }.start()
+    val output = process.inputStream.bufferedReader().readText()
 
-    val allocatedMb = (thread.currentThreadAllocatedBytes - allocatedBefore) / 1024 / 1024
-    allocatedMb.assert.isLessThan(100)
-    val storedImage = ImageIO.read(stored.inputStream())
-    storedImage.width.assert.isEqualTo(1732)
-    storedImage.height.assert.isEqualTo(1732)
+    assertThat(process.waitFor()).describedAs(output).isEqualTo(0)
+    val stored = ImageIO.read(target)
+    Dimension(stored.width, stored.height).assert.isEqualTo(Dimension(1414, 2121))
+  }
+
+  object ShrinkImage {
+    @JvmStatic
+    fun main(args: Array<String>) {
+      val shrunk = File(args[0]).inputStream().use { ImageConverter(it).getImage() }
+      File(args[1]).writeBytes(shrunk.toByteArray())
+    }
+  }
+
+  @Test
+  fun `blends thin lines instead of dropping them when shrinking a big image`() {
+    val source = BufferedImage(4000, 3500, BufferedImage.TYPE_BYTE_GRAY)
+    for (y in 0 until source.height step 2) {
+      source.raster.setSamples(0, y, source.width, 1, 0, IntArray(source.width) { 255 })
+    }
+    val png = ByteArrayOutputStream().also { ImageIO.write(source, "png", it) }.toByteArray()
+
+    val stored = ImageIO.read(ImageConverter(png.inputStream()).getImage().toByteArray().inputStream())
+
+    val rows = (0 until stored.height).map { Color(stored.getRGB(stored.width / 2, it)).red }
+    assertThat(rows.average()).isBetween(80.0, 200.0)
+  }
+
+  @Test
+  fun `keeps the vertical position of content in a big image`() {
+    val source = BufferedImage(4000, 8000, BufferedImage.TYPE_BYTE_GRAY)
+    source.createGraphics().apply {
+      color = Color.WHITE
+      fillRect(0, 6000, 4000, 2000)
+      dispose()
+    }
+    val png = ByteArrayOutputStream().also { ImageIO.write(source, "png", it) }.toByteArray()
+
+    val stored = ImageIO.read(ImageConverter(png.inputStream()).getImage().toByteArray().inputStream())
+
+    val firstWhite = (0 until stored.height).first { Color(stored.getRGB(10, it)).red > 127 }
+    assertThat(firstWhite.toDouble() / stored.height).isBetween(0.748, 0.752)
+    Color(stored.getRGB(10, stored.height - 1)).red.assert.isGreaterThan(250)
+  }
+
+  @Test
+  fun `leaves the missing part of a truncated big image blank`() {
+    val source = BufferedImage(4000, 1000, BufferedImage.TYPE_BYTE_GRAY)
+    source.createGraphics().apply {
+      color = Color.WHITE
+      fillRect(0, 0, 4000, 1000)
+      dispose()
+    }
+    val gif = nonInterlacedGif(source)
+    val declaredSize = byteArrayOf(0xA0.toByte(), 0x0F, 0xE8.toByte(), 0x03)
+    (0 until 2000)
+      .filter { gif.copyOfRange(it, it + 4).contentEquals(declaredSize) }
+      .forEach { ByteBuffer.wrap(gif).order(ByteOrder.LITTLE_ENDIAN).putShort(it + 2, 8000) }
+
+    val stored = ImageIO.read(ImageConverter(gif.inputStream()).getImage().toByteArray().inputStream())
+
+    Color(stored.getRGB(10, stored.height / 16)).red.assert.isEqualTo(255)
+    Color(stored.getRGB(10, stored.height * 7 / 16)).red.assert.isEqualTo(0)
   }
 
   @Test
@@ -52,6 +125,18 @@ class ImageConverterTest {
     val converter = ImageConverter(solidPng(100_000, 1).inputStream())
     val exception = assertThrows<BadRequestException> { converter.originalDimension }
     exception.code.assert.isEqualTo("image_too_large")
+  }
+
+  private fun nonInterlacedGif(image: BufferedImage): ByteArray {
+    val output = ByteArrayOutputStream()
+    val writer = ImageIO.getImageWritersByFormatName("gif").next()
+    val params = writer.defaultWriteParam.apply { progressiveMode = ImageWriteParam.MODE_DISABLED }
+    ImageIO.createImageOutputStream(output).use {
+      writer.output = it
+      writer.write(null, IIOImage(image, null, null), params)
+    }
+    writer.dispose()
+    return output.toByteArray()
   }
 
   private fun solidPng(

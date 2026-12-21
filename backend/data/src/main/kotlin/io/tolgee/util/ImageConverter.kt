@@ -5,8 +5,6 @@ import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import kotlin.math.floor
-import kotlin.math.sqrt
 
 class ImageConverter(
   imageStream: InputStream,
@@ -76,18 +74,5 @@ class ImageConverter(
       return BufferedImage.TYPE_INT_ARGB
     }
     return BufferedImage.TYPE_INT_RGB
-  }
-
-  val targetDimension: Dimension by lazy {
-    val width = originalDimension.width
-    val height = originalDimension.height
-    val imagePxs = width.toLong() * height
-    val newHeight = floor(sqrt(MAX_STORED_PIXELS.toDouble() * height / width)).toInt()
-    val newWidth = floor(sqrt(MAX_STORED_PIXELS.toDouble() * width / height)).toInt()
-
-    if (imagePxs > MAX_STORED_PIXELS) {
-      return@lazy Dimension(newWidth, newHeight)
-    }
-    return@lazy Dimension(width, height)
   }
 }
