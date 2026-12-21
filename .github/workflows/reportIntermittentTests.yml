@@ -78,7 +78,7 @@ jobs:
             ./**/build/reports/**/*
 
       - name: Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
         if: always()
         with:
           name: Test report for ${{ matrix.command }}
@@ -240,7 +240,7 @@ jobs:
     name: Delete artifacts 🧹
     runs-on: ubuntu-24.04
     steps:
-      - uses: geekyeggo/delete-artifact@v5
+      - uses: geekyeggo/delete-artifact@f275313e70c08f6120db482d7a6b98377786765b # v5
         with:
           name: |
             e2e_deps
