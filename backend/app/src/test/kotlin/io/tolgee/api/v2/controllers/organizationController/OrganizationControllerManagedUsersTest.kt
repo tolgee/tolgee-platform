@@ -15,6 +15,7 @@ import io.tolgee.fixtures.node
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
 import net.javacrumbs.jsonunit.core.internal.Node.JsonMap
@@ -241,7 +242,7 @@ class OrganizationControllerManagedUsersTest : BaseOrganizationControllerTest() 
 
   @Test
   fun `org-disable rejects the managed user's pre-existing JWT and PAT`() {
-    val jwt = jwtService.emitToken(testData.managedMember.id)
+    val jwt = jwtService.emitToken(testData.managedMember.id, type = UserSessionType.TEST)
     val pat = testData.managedMemberPat
 
     disable(testData.managedMember.id).andIsOk
@@ -261,13 +262,17 @@ class OrganizationControllerManagedUsersTest : BaseOrganizationControllerTest() 
     disable(testData.managedMember.id).andIsOk
     performGet(
       "/v2/user",
-      HttpHeaders().apply { add("Authorization", "Bearer ${jwtService.emitToken(testData.managedMember.id)}") },
+      HttpHeaders().apply {
+        add("Authorization", "Bearer ${jwtService.emitToken(testData.managedMember.id, type = UserSessionType.TEST)}")
+      },
     ).andIsUnauthorized
 
     enable(testData.managedMember.id).andIsOk
     performGet(
       "/v2/user",
-      HttpHeaders().apply { add("Authorization", "Bearer ${jwtService.emitToken(testData.managedMember.id)}") },
+      HttpHeaders().apply {
+        add("Authorization", "Bearer ${jwtService.emitToken(testData.managedMember.id, type = UserSessionType.TEST)}")
+      },
     ).andIsOk
   }
 

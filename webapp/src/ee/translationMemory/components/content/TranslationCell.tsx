@@ -109,10 +109,7 @@ export const TranslationCell: React.VFC<Props> = ({
       },
       onError: () =>
         messageService.error(
-          <T
-            keyName="translation_memory_save_entry_error"
-            defaultValue="Failed to save entry"
-          />
+          <T keyName="translation_memory_save_entry_error" />
         ),
     };
     // Empty value clears the cell. For an existing entry that means deleting the row;

@@ -1,6 +1,7 @@
 package io.tolgee.hateoas.key
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.model.key.KeyUsageContextItem
 import org.springframework.hateoas.RepresentationModel
 import org.springframework.hateoas.server.core.Relation
 import java.io.Serializable
@@ -25,5 +26,7 @@ open class KeyModel(
   val maxCharLimit: Int?,
   @Schema(description = "Branch of key", example = "dev")
   val branch: String?,
+  @Schema(description = KeyUsageContextItem.SCHEMA_DESCRIPTION)
+  val usageContext: List<KeyUsageContextItem>? = null,
 ) : RepresentationModel<KeyModel>(),
   Serializable

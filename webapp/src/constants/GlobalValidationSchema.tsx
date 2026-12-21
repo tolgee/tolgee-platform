@@ -1,5 +1,10 @@
 import { DefaultParamType, T, TFnType, TranslationKey } from '@tolgee/react';
 import * as Yup from 'yup';
+import {
+  USAGE_CONTEXT_COMPONENT_MAX_LENGTH,
+  USAGE_CONTEXT_DESCRIPTION_MAX_LENGTH,
+  USAGE_CONTEXT_MAX_ITEMS,
+} from 'tg.views/projects/translations/KeyEdit/usageContextLimits';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { organizationService } from '../service/OrganizationService';
@@ -52,7 +57,6 @@ Yup.setLocale({
     moreThan: ({ more }) => (
       <T
         keyName="validation_schema_number_more_than_message"
-        defaultValue="Value must be greater than {value}"
         params={{ value: more.toString() }}
       />
     ),
@@ -226,6 +230,10 @@ export class Validation {
     password: Yup.string().required(),
   });
 
+  static readonly PASSKEY_RENAME = Yup.object().shape({
+    name: Yup.string().trim().required().max(100),
+  });
+
   static readonly API_KEY_SCOPES = Yup.mixed().test(
     'is-set',
     'Set at least one scope',
@@ -339,18 +347,8 @@ export class Validation {
       .transform((value, originalValue) =>
         originalValue === '' || originalValue === null ? 0 : value
       )
-      .typeError(() => (
-        <T
-          keyName="validation_must_be_whole_number"
-          defaultValue="Must be a whole number between 0 and 100"
-        />
-      ))
-      .integer(() => (
-        <T
-          keyName="validation_must_be_whole_number"
-          defaultValue="Must be a whole number between 0 and 100"
-        />
-      ))
+      .typeError(() => <T keyName="validation_must_be_whole_number" />)
+      .integer(() => <T keyName="validation_must_be_whole_number" />)
       .min(0)
       .max(100)
       .required(),
@@ -546,6 +544,20 @@ export class Validation {
 
   static readonly KEY_SETTINGS_FORM = (t: TranslateFunction) =>
     Yup.object().shape({
+      usageContext: Yup.array()
+        .max(USAGE_CONTEXT_MAX_ITEMS)
+        .of(
+          Yup.object().shape({
+            component: Yup.string()
+              .trim()
+              .max(USAGE_CONTEXT_COMPONENT_MAX_LENGTH)
+              .when('description', {
+                is: (description?: string) => Boolean(description?.trim()),
+                then: (schema) => schema.required(),
+              }),
+            description: Yup.string().max(USAGE_CONTEXT_DESCRIPTION_MAX_LENGTH),
+          })
+        ),
       custom: Yup.string().test(
         'invalid-custom-values',
         t('validation_invalid_custom_values'),
@@ -580,12 +592,20 @@ export class Validation {
     return urlPattern.test(value);
   };
 
-  static readonly SSO_PROVIDER_ENABLED = (t: TranslateFunction) =>
+  static readonly SSO_PROVIDER_ENABLED = (
+    t: TranslateFunction,
+    keepsStoredSecret: (tokenUri: string | undefined) => boolean
+  ) =>
     Yup.object().shape({
       force: Yup.boolean().required(),
       clientId: Yup.string().required().max(255),
       domain: Yup.string().required().max(255),
-      clientSecret: Yup.string().required().max(255),
+      clientSecret: Yup.string()
+        .max(255)
+        .when('tokenUri', {
+          is: (tokenUri: string | undefined) => !keepsStoredSecret(tokenUri),
+          then: Yup.string().required(),
+        }),
       authorizationUri: Yup.string()
         .required()
         .max(255)

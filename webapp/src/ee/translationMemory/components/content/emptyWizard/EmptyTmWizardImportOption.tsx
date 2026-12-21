@@ -23,22 +23,9 @@ export const EmptyTmWizardImportOption: React.VFC<Props> = ({
       <EmptyWizardCard
         dataCy="tm-empty-wizard-import"
         icon={<UploadCloud02 />}
-        title={
-          <T
-            keyName="tm_empty_wizard_import_title"
-            defaultValue="Import from file"
-          />
-        }
-        description={t(
-          'tm_empty_wizard_import_description',
-          'Upload a TMX file with existing translations.'
-        )}
-        buttonLabel={
-          <T
-            keyName="tm_empty_wizard_import_button"
-            defaultValue="Import file"
-          />
-        }
+        title={<T keyName="tm_empty_wizard_import_title" />}
+        description={t('tm_empty_wizard_import_description')}
+        buttonLabel={<T keyName="tm_empty_wizard_import_button" />}
         onClick={() => setOpen(true)}
       />
       {open && (

@@ -83,7 +83,7 @@ export const TranslationMemory: React.FC<
         ))
       ) : (
         <TabMessage data-cy="translation-tools-translation-memory-empty">
-          {t('translation_tools_nothing_found', 'Nothing found')}
+          {t('translation_tools_nothing_found')}
         </TabMessage>
       )}
     </StyledContainer>

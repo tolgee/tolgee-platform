@@ -28,6 +28,7 @@ import { useOperationCancel } from './useOperationCancel';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useLoadingRegister } from 'tg.component/GlobalLoading';
 import { useGlobalActions } from 'tg.globalContext/GlobalContext';
+import { getLimitErrorOrganization } from 'tg.globalContext/useOrganizationUsageService';
 import { errorAction } from 'tg.service/http/errorAction';
 
 type Props = {
@@ -102,7 +103,10 @@ export const BatchOperationDialog = ({
       return;
     }
     if (data.errorMessage === 'credit_spending_limit_exceeded') {
-      incrementSpendingLimitErrors();
+      incrementSpendingLimitErrors(
+        data.errorMessage,
+        getLimitErrorOrganization(project)
+      );
       return;
     }
     // A batch job fails asynchronously, so its limit errors never pass through the HTTP handler.
@@ -117,7 +121,7 @@ export const BatchOperationDialog = ({
         <Box display="flex" justifyContent="space-between" mt={1}>
           <Box>
             <T
-              keyName="batch_operation_progress"
+              keyName="batch_operation_progress_plural"
               params={{
                 totalItems: data.totalItems,
                 progress: data.progress,
@@ -174,10 +178,7 @@ export const BatchOperationDialog = ({
             }}
             data-cy="batch-operation-dialog-view-trash"
           >
-            <T
-              keyName="batch_operations_dialog_view_trash"
-              defaultValue="View Trash"
-            />
+            <T keyName="batch_operations_dialog_view_trash" />
           </Button>
         ) : (
           <div />

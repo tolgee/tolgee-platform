@@ -43,13 +43,13 @@ export const ContributorsToolbar = ({
   const sortOptions = [
     {
       value: 'suggested',
-      label: t('community_sort_suggested', 'Most suggestions'),
+      label: t('community_sort_suggested'),
     },
-    { value: 'accepted', label: t('community_sort_accepted', 'Most accepted') },
-    { value: 'recent', label: t('community_sort_recent', 'Recently active') },
+    { value: 'accepted', label: t('community_sort_accepted') },
+    { value: 'recent', label: t('community_sort_recent') },
     {
       value: 'contributions',
-      label: t('community_sort_contributions', 'Most contributions'),
+      label: t('community_sort_contributions'),
     },
   ];
 
@@ -79,7 +79,7 @@ export const ContributorsToolbar = ({
           sx={{ flexGrow: isSmall ? 1 : 0 }}
           data-cy="community-contributors-section-title"
         >
-          {t('community_contributors_section_title', 'Contributors')}
+          {t('community_contributors_section_title')}
         </StyledSectionTitle>
       )}
       <Box

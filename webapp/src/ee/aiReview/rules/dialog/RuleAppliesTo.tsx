@@ -40,7 +40,6 @@ export const RuleAppliesTo = () => {
   const branchesHint = (
     <T
       keyName="ai_review_rule_form_branches_hint"
-      defaultValue="Type a branch name or a pattern like {example}"
       params={{
         example: <span style={{ whiteSpace: 'nowrap' }}>feature/*</span>,
       }}
@@ -56,7 +55,7 @@ export const RuleAppliesTo = () => {
       {isBranchingEnabled && (
         <StyledTwoColumns>
           <ScopeAutocomplete
-            label={t('ai_review_rule_form_branches_label', 'Branches')}
+            label={t('ai_review_rule_form_branches_label')}
             value={values.branchIn}
             options={branchOptions.filter(
               (o) => !values.branchNotIn.includes(o)
@@ -66,10 +65,7 @@ export const RuleAppliesTo = () => {
             onChange={setScope('branchIn', 'branchNotIn')}
           />
           <ScopeAutocomplete
-            label={t(
-              'ai_review_rule_form_branches_except_label',
-              'Except branches'
-            )}
+            label={t('ai_review_rule_form_branches_except_label')}
             value={values.branchNotIn}
             options={branchOptions.filter((o) => !values.branchIn.includes(o))}
             dataCy="ai-review-rule-form-branch-not-in"

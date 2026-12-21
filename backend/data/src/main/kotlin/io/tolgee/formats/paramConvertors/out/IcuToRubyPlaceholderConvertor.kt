@@ -7,7 +7,7 @@ import io.tolgee.formats.MessagePatternUtil
 class IcuToRubyPlaceholderConvertor : FromIcuPlaceholderConvertor {
   private val baseToCLikePlaceholderConvertor =
     BaseToCLikePlaceholderConvertor(
-      defaultSpecifier = "s",
+      simpleNamedArgumentSpecifier = "",
     ) {
       getArgNameString(it)
     }

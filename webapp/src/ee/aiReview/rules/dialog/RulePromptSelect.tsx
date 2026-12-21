@@ -21,7 +21,7 @@ export const RulePromptSelect = () => {
   });
 
   const prompts = promptsLoadable.data?._embedded?.prompts ?? [];
-  const label = t('ai_review_rule_form_prompt_label', 'Review prompt');
+  const label = t('ai_review_rule_form_prompt_label');
 
   return (
     <Box display="grid" gap={0.5}>
@@ -44,7 +44,7 @@ export const RulePromptSelect = () => {
           variant="body2"
           data-cy="ai-review-rule-form-prompt-playground"
         >
-          {t('ai_review_rule_form_prompt_playground_short', 'AI playground')}
+          {t('ai_review_rule_form_prompt_playground_short')}
         </Link>
       </Box>
       <FormControl size="small" fullWidth>
@@ -64,7 +64,7 @@ export const RulePromptSelect = () => {
           }
         >
           <MenuItem value="">
-            {t('ai_review_rule_form_prompt_default', 'Default review prompt')}
+            {t('ai_review_rule_form_prompt_default')}
           </MenuItem>
           {prompts.map((prompt) => (
             <MenuItem

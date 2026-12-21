@@ -15,16 +15,17 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
-import { useIsEmailVerified } from 'tg.globalContext/helpers';
-import { useUserTasks } from '../globalContext/useUserTasks';
-import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
-import { SlackApp } from '../ee/organizationApps/SlackApp';
+import { SessionsSection } from 'tg.ee.module/sessions/SessionsSection';
+import { ConnectedAppsSection } from 'tg.ee.module/connectedApps/ConnectedAppsSection';
 import {
   useConfig,
   useEnabledFeatures,
-  useIsAdminOrSupporter,
-  useIsBeingImpersonated,
-} from '../globalContext/helpers';
+  useIsEmailVerified,
+} from 'tg.globalContext/helpers';
+import { useQaChecksEnabled } from 'tg.ee.module/qa/hooks/useQaChecksEnabled';
+import { useUserTasks } from '../globalContext/useUserTasks';
+import { AdministrationEeLicenseView } from 'tg.ee.module/billing/administration/AdministrationEeLicenseView';
+import { SlackApp } from '../ee/organizationApps/SlackApp';
 import { ProjectTasksView } from '../ee/task/views/projectTasks/ProjectTasksView';
 import { addOperations } from '../views/projects/translations/BatchOperations/operations';
 import { OperationTaskCreate } from '../ee/batchOperations/OperationTaskCreate';
@@ -132,6 +133,8 @@ export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
 export const apps = [SlackApp] as React.FC<React.PropsWithChildren<unknown>>[];
+export const AccountSessions = SessionsSection;
+export const AccountConnectedApps = ConnectedAppsSection;
 
 export const routes = {
   Root: () => {
@@ -228,14 +231,10 @@ export const useAddBatchOperations = () => {
   const canAssignLabels = satisfiesPermission('translation-labels.assign');
   const taskFeature = isEnabled('TASKS');
   const labelFeature = isEnabled('TRANSLATION_LABELS');
-  const qaChecksFeature = isEnabled('QA_CHECKS');
   const orderTranslationsFeature = isEnabled('ORDER_TRANSLATION');
-  const qaChecksProjectFeature = qaChecksFeature && project.useQaChecks;
+  const qaChecksEnabled = useQaChecksEnabled();
   const aiReviewFeature = isEnabled('AI_REVIEW');
   const canBatchMachine = satisfiesPermission('translations.batch-machine');
-  const isAdminOrSupporter = useIsAdminOrSupporter();
-  const isBeingImpersonated = useIsBeingImpersonated();
-  const hasPrivilegedAccess = isAdminOrSupporter || isBeingImpersonated;
   const { t } = useTranslate();
 
   return addOperations([
@@ -243,26 +242,13 @@ export const useAddBatchOperations = () => {
       items: [
         {
           id: 'ai_review',
-          label: t('batch_operations_ai_review', 'AI review'),
+          label: t('batch_operations_ai_review'),
           enabled: canBatchMachine,
           hidden: !aiReviewFeature || !project.useAiReview,
           component: OperationAiReview,
         },
       ],
       placement: { position: 'after', value: 'machine_translate' },
-    },
-    {
-      items: [
-        {
-          id: 'qa_recheck',
-          label: t('batch_operations_qa_recheck'),
-          divider: true,
-          enabled: canEditTranslations,
-          hidden: !qaChecksProjectFeature || !hasPrivilegedAccess,
-          component: OperationQaRecheck,
-        },
-      ],
-      placement: { position: 'after', value: 'clear_translations' },
     },
     {
       items: [
@@ -296,6 +282,19 @@ export const useAddBatchOperations = () => {
           enabled: canEditTasks,
           hidden: !orderTranslationsFeature,
           component: OperationOrderTranslation,
+        },
+      ],
+      placement: { position: 'after', value: 'export_translations' },
+    },
+    {
+      items: [
+        {
+          id: 'qa_recheck',
+          label: t('batch_operations_rerun_qa_checks'),
+          divider: true,
+          enabled: canEditTranslations,
+          hidden: !qaChecksEnabled,
+          component: OperationQaRecheck,
         },
       ],
       placement: { position: 'after', value: 'export_translations' },

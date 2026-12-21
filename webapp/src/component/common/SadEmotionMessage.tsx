@@ -1,11 +1,6 @@
 import { styled, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
-
-const StyledImage = styled('img')`
-  filter: grayscale(50%);
-  opacity: 0.3;
-  max-width: 100%;
-`;
+import { SleepyMouseImage } from 'tg.component/common/SleepyMouseImage';
 
 const StyledText = styled('div')`
   opacity: 0.8;
@@ -14,7 +9,7 @@ const StyledText = styled('div')`
 
 export type SadEmotionMessageProps = {
   hint?: React.ReactNode;
-  height?: string;
+  hideImage?: boolean;
 };
 
 export const SadEmotionMessage: React.FC<
@@ -32,11 +27,11 @@ export const SadEmotionMessage: React.FC<
           <Typography>{props.children}</Typography>
         </StyledText>
       )}
-      <StyledImage
-        src="/images/sleepingMouse.svg"
-        draggable="false"
-        height={props.height || '300px'}
-      />
+      {!props.hideImage && (
+        <Box mt={3} maxWidth="100%">
+          <SleepyMouseImage />
+        </Box>
+      )}
       {props.hint && <Box py={4}>{props.hint}</Box>}
     </Box>
   );

@@ -17,6 +17,4 @@ class NamespacesFacade(
     pageable: Pageable,
     search: String?,
   ): Page<Namespace> = namespaceService.getAllInProject(projectHolder.project.id, pageable, search)
-
-  fun getAllInProject(): List<Namespace> = namespaceService.getAllInProject(projectHolder.project.id)
 }

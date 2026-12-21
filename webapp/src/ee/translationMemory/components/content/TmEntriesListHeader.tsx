@@ -71,9 +71,7 @@ export const TmEntriesListHeader: React.VFC<Props> = ({
       </span>
       <DefaultChip
         data-cy="tm-entries-header-base-badge"
-        label={
-          <T keyName="translation_memory_header_base" defaultValue="Base" />
-        }
+        label={<T keyName="translation_memory_header_base" />}
       />
     </StyledDataCell>
     {displayLanguages.map((tag) => {

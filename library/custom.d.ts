@@ -1,4 +1,5 @@
 /// <reference types="storybook/test" />
+/// <reference types="vite-plugin-svgr/client" />
 
 // ^ Load Storybook types (play, queries...)
 
@@ -11,6 +12,7 @@ interface ViteTypeOptions {
 interface ImportMetaEnv {
   readonly VITE_APP_TOLGEE_API_URL: string;
   readonly VITE_APP_TOLGEE_API_KEY: string;
+  readonly VITE_BRANCH_NAME: string;
 }
 
 interface ImportMeta {

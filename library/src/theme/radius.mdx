@@ -1,0 +1,24 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { RadiusAndElevation } from '../../.storybook/docs/RadiusAndElevation';
+
+<Meta title="Foundations/Radius and elevation" />
+
+# Radius and elevation
+
+How a surface is cut and how far it sits off the page.
+
+```
+<Box sx={{ borderRadius: 1, boxShadow: 2 }} />   // 4px, elevation 2
+```
+
+Both are written as numbers. Radius multiplies `shape.borderRadius`; elevation indexes the shadow
+array.
+
+## Where this comes from
+
+**Material UI's defaults**, like spacing and breakpoints. `borderRadius: 4` and the 25 shadow levels
+are inherited — Tolgee has changed neither. The one place the product does decide is per component,
+in the `components` block of `getThemeOptions`, which is what **Foundations → Component styles**
+lists.
+
+<RadiusAndElevation />

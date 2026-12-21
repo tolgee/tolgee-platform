@@ -51,7 +51,7 @@ describe('Translations Base', () => {
     setTranslationsViewLanguagesLimit(1);
     visit();
     toggleLang('German');
-    assertMessage('Cannot select more than 1 languages');
+    assertMessage('Cannot select more than 1 language');
     setTranslationsViewLanguagesLimit(3);
     visit();
     toggleLang('German');

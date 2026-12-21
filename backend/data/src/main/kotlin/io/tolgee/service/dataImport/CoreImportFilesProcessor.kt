@@ -23,6 +23,7 @@ import io.tolgee.model.key.KeyMeta
 import io.tolgee.service.dataImport.processors.FileProcessorContext
 import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
 import io.tolgee.util.filterFiles
 import io.tolgee.util.getOrThrowIfMoreThanOne
@@ -49,6 +50,8 @@ class CoreImportFilesProcessor(
   private val keyMetaService: KeyMetaService by lazy {
     applicationContext.getBean(KeyMetaService::class.java)
   }
+
+  private val securityService: SecurityService by lazy { applicationContext.getBean(SecurityService::class.java) }
 
   private val existingLanguages by lazy {
     languageService.getProjectLanguages(projectId = import.project.id)
@@ -253,8 +256,13 @@ class CoreImportFilesProcessor(
   }
 
   private fun FileProcessorContext.preselectExistingLanguage(languageEntity: ImportLanguage) {
-    val existingLanguageDto = findExistingLanguage(languageEntity)
-    languageEntity.existingLanguage = existingLanguageDto?.id?.let { languageService.getEntity(it) }
+    val existingLanguageDto = findExistingLanguage(languageEntity) ?: return
+    if (saveData && !isViewPermitted(existingLanguageDto)) return
+    languageEntity.existingLanguage = languageService.getEntity(existingLanguageDto.id)
+  }
+
+  private fun isViewPermitted(language: LanguageDto): Boolean {
+    return securityService.filterViewPermissionByTag(import.project.id, listOf(language.tag)).isNotEmpty()
   }
 
   private fun FileProcessorContext.findExistingLanguage(languageEntity: ImportLanguage): LanguageDto? {

@@ -9,6 +9,7 @@ interface BranchesFacade : McpFacade {
   fun getBranches(
     pageable: Pageable,
     search: String?,
+    literalSearch: Boolean = false,
   ): Page<Branch>
 
   fun createBranch(

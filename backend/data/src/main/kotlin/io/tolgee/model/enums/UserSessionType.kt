@@ -1,0 +1,16 @@
+package io.tolgee.model.enums
+
+enum class UserSessionType {
+  LOGIN_NATIVE,
+  LOGIN_GITHUB,
+  LOGIN_GOOGLE,
+  LOGIN_OAUTH2,
+  LOGIN_SSO,
+  LOGIN_PASSKEY,
+  SIGN_UP,
+  EMAIL_VERIFICATION,
+  IMPERSONATION,
+  TEST,
+
+  UNKNOWN,
+}

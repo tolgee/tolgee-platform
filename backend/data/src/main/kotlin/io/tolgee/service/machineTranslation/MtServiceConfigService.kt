@@ -1,5 +1,6 @@
 package io.tolgee.service.machineTranslation
 
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.constants.MtServiceType
 import io.tolgee.dtos.cacheable.LanguageDto
@@ -32,6 +33,7 @@ class MtServiceConfigService(
   private val applicationContext: ApplicationContext,
   private val mtServiceConfigRepository: MtServiceConfigRepository,
   private val entityManager: EntityManager,
+  private val tolgeeProperties: TolgeeProperties,
 ) : Logging {
   @Autowired
   private lateinit var promptService: PromptService
@@ -73,9 +75,9 @@ class MtServiceConfigService(
       services
         .asSequence()
         .sortedBy { it.key.order }
-        .sortedByDescending { it.value.first?.defaultPrimary ?: true }
+        .sortedByDescending { it.value.first.defaultPrimary }
         .filter {
-          it.value.first?.defaultEnabled ?: true &&
+          it.value.first.defaultEnabled &&
             it.value.second.isEnabled &&
             language.isSupportedBy(
               it.key,
@@ -94,7 +96,7 @@ class MtServiceConfigService(
   private fun getPrimaryServiceByDefaultConfig(): MtServiceType? {
     return services
       .filter {
-        (it.value.first?.defaultPrimary ?: true) && it.value.second.isEnabled
+        it.value.first.defaultPrimary && it.value.second.isEnabled
       }.keys
       .minByOrNull { it.order }
   }
@@ -335,7 +337,7 @@ class MtServiceConfigService(
     return MtServiceConfig().apply {
       enabledServices =
         services
-          .filter { it.value.first?.defaultEnabled ?: true && it.value.second.isEnabled }
+          .filter { it.value.first.defaultEnabled && it.value.second.isEnabled }
           .keys
           .toMutableSet()
       this.project = project
@@ -426,7 +428,7 @@ class MtServiceConfigService(
 
   val services by lazy {
     MtServiceType.entries.associateWith {
-      (it.propertyClass?.let { applicationContext.getBean(it) } to applicationContext.getBean(it.providerClass))
+      it.propertiesGetter(tolgeeProperties) to applicationContext.getBean(it.providerClass)
     }
   }
 

@@ -11,5 +11,20 @@ enum class NotificationType(
   TASK_CANCELED(TASKS),
   MFA_ENABLED(ACCOUNT_SECURITY),
   MFA_DISABLED(ACCOUNT_SECURITY),
+  PASSKEY_ADDED(ACCOUNT_SECURITY),
   PASSWORD_CHANGED(ACCOUNT_SECURITY),
+  NEW_KEYS(NotificationTypeGroup.NEW_KEYS),
+  TRANSLATIONS_TO_CHECK(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
+  SUGGESTIONS(NotificationTypeGroup.SUGGESTIONS),
+  COMMENT_MENTION(NotificationTypeGroup.MENTIONS),
+  COMMENT_REPLY(NotificationTypeGroup.MENTIONS),
+  COMMENT_ADDED(NotificationTypeGroup.COMMENTS),
+  ;
+
+  companion object {
+    val WORK_TYPES = setOf(NEW_KEYS, TRANSLATIONS_TO_CHECK, SUGGESTIONS, COMMENT_ADDED)
+
+    /** Must match the predicate of the `notification_open_work_uq` index, or `on conflict` finds no index. */
+    val WORK_TYPES_SQL = WORK_TYPES.joinToString(", ", "(", ")") { "'${it.name}'" }
+  }
 }

@@ -22,6 +22,7 @@ type BasicPromptOption = NonNullable<
 const DEFAULT_BASIC_OPTIONS: BasicPromptOption[] = [
   'KEY_NAME',
   'KEY_DESCRIPTION',
+  'KEY_USAGE_CONTEXT',
   'KEY_CONTEXT',
   'LANGUAGE_NOTES',
   'PROJECT_DESCRIPTION',

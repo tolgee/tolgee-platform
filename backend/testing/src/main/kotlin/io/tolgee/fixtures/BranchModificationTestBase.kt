@@ -10,6 +10,7 @@ import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.dtos.request.key.EditKeyDto
 import io.tolgee.dtos.request.key.TagKeyDto
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.AssignableTranslationState
 import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
@@ -37,6 +38,24 @@ abstract class BranchModificationTestBase : ProjectAuthControllerTest("/v2/proje
     testDataService.saveTestData(testData.root)
     userAccount = testData.user
     projectSupplier = { testData.project }
+  }
+
+  protected fun trashProtectedKey() {
+    executeInNewTransaction {
+      keyService.softDeleteMultiple(listOf(testData.protectedKey.id), deletedBy = testData.user)
+    }
+  }
+
+  protected fun protectDefaultBranch() {
+    executeInNewTransaction {
+      entityManager.find(Branch::class.java, testData.mainBranch.id).isProtected = true
+    }
+  }
+
+  protected fun detachFromBranch(key: Key) {
+    executeInNewTransaction {
+      entityManager.find(Key::class.java, key.id).branch = null
+    }
   }
 
   protected fun expectForbidden(action: () -> ResultActions) = action().andIsForbidden

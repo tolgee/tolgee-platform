@@ -96,7 +96,7 @@ export const PreviewBatchDialog = ({
   return (
     <Dialog open={true} onClose={onClose}>
       <DialogTitle>
-        {t('ai_prompt_batch_dialog_title', { value: numberOfKeys })}
+        {t('ai_prompt_batch_dialog_title_plural', { value: numberOfKeys })}
       </DialogTitle>
       <DialogContent sx={{ display: 'grid', gap: 2 }}>
         <BatchOperationsLanguagesSelect

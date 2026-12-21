@@ -103,6 +103,7 @@ class ProjectBuilder(
     val keySnapshots = mutableListOf<KeySnapshotBuilder>()
     val tags = mutableListOf<TagBuilder>()
     val aiReviewRules = mutableListOf<AiReviewRuleBuilder>()
+    val notificationProjectSettings = mutableListOf<NotificationProjectSettingBuilder>()
   }
 
   var data = DATA()
@@ -285,6 +286,11 @@ class ProjectBuilder(
   fun addAiPlaygroundResult(ft: FT<AiPlaygroundResult>) = addOperation(data.aiPlaygroundResults, ft)
 
   fun addAiReviewRule(ft: FT<AiReviewRule>) = addOperation(data.aiReviewRules, ft)
+
+  fun addNotificationProjectSetting(
+    user: UserAccount,
+    ft: NotificationProjectSettingBuilder.() -> Unit,
+  ) = NotificationProjectSettingBuilder(this, user).apply(ft).also { data.notificationProjectSettings.add(it) }
 
   val onlyUser
     get() =

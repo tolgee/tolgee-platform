@@ -34,7 +34,7 @@ export const AiReviewRetryButton = ({ translationId, onClose }: Props) => {
         }
         data-cy="ai-review-popover-retry"
       >
-        {t('ai_review_popover_retry', 'Retry')}
+        {t('ai_review_popover_retry')}
       </LoadingButton>
     </Box>
   );

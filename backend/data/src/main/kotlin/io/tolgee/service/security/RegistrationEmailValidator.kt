@@ -42,9 +42,14 @@ class RegistrationEmailValidator(
   }
 
   private fun findExistingAccounts(email: String): List<UserAccount> {
-    if (!tolgeeProperties.authentication.blockEmailAliases) {
+    if (!tolgeeProperties.authentication.blockEmailAliases || isAliasAllowedDomain(email)) {
       return listOfNotNull(userAccountRepository.findActiveOrDisabled(email))
     }
     return userAccountRepository.findNonDeletedByNormalizedEmail(EmailNormalizer.normalize(email))
+  }
+
+  private fun isAliasAllowedDomain(email: String): Boolean {
+    val domain = EmailNormalizer.domainOf(email) ?: return false
+    return tolgeeProperties.authentication.emailAliasesAllowedDomains.any { it.equals(domain, ignoreCase = true) }
   }
 }

@@ -19,10 +19,13 @@ package io.tolgee.security.authentication
 import io.jsonwebtoken.Jwts
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.configuration.tolgee.AuthenticationProperties
+import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.service.security.UserAccountService
+import io.tolgee.service.security.UserSessionService
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -54,11 +57,17 @@ class JwtServiceTest {
 
   private val authenticationProperties = Mockito.mock(AuthenticationProperties::class.java)
 
+  private val tolgeeProperties = Mockito.mock(TolgeeProperties::class.java)
+
   private val currentDateProvider = Mockito.mock(CurrentDateProvider::class.java)
 
   private val userAccountService = Mockito.mock(UserAccountService::class.java)
 
   private val authenticationFacade = Mockito.mock(AuthenticationFacade::class.java)
+
+  private val userSessionService = Mockito.mock(UserSessionService::class.java)
+
+  private val userSessionAccessManager = Mockito.mock(UserSessionAccessManager::class.java)
 
   private val userAccount = Mockito.mock(UserAccountDto::class.java)
   private val adminActor = Mockito.mock(UserAccountDto::class.java)
@@ -67,20 +76,36 @@ class JwtServiceTest {
   private val jwtService: JwtService =
     JwtService(
       testSigningKey,
-      authenticationProperties,
+      tolgeeProperties,
       currentDateProvider,
       userAccountService,
       authenticationFacade,
+      userSessionService,
+      userSessionAccessManager,
     )
 
   @BeforeEach
   fun setupMocks() {
     val now = Date()
 
+    Mockito.`when`(tolgeeProperties.authentication).thenReturn(authenticationProperties)
     Mockito.`when`(authenticationProperties.jwtExpiration).thenReturn(JWT_LIFETIME)
     Mockito.`when`(authenticationProperties.jwtSuperExpiration).thenReturn(SUPER_JWT_LIFETIME)
 
     Mockito.`when`(currentDateProvider.date).thenReturn(now)
+    Mockito
+      .`when`(
+        userSessionAccessManager.requireLiveSessionAndTrackUsage(Mockito.anyString(), Mockito.anyLong(), Mockito.any()),
+      ).thenReturn(
+        UserSessionHotCache.Entry(
+          userAccountId = TEST_USER_ID,
+          actingUserAccountId = null,
+          revoked = false,
+          expiresAt = Long.MAX_VALUE,
+          superExpiresAt = Long.MAX_VALUE,
+          lastUsedWrittenAt = now.time,
+        ),
+      )
 
     Mockito.`when`(userAccountService.findDto(Mockito.anyLong())).thenReturn(null)
     Mockito.`when`(userAccountService.findDto(TEST_USER_ID)).thenReturn(userAccount)
@@ -103,12 +128,19 @@ class JwtServiceTest {
 
   @AfterEach
   fun resetMocks() {
-    Mockito.reset(authenticationProperties, currentDateProvider, userAccountService, authenticationFacade, userAccount)
+    Mockito.reset(
+      authenticationProperties,
+      currentDateProvider,
+      userAccountService,
+      authenticationFacade,
+      userAccount,
+      userSessionAccessManager,
+    )
   }
 
   @Test
   fun `it generates and understands tokens`() {
-    val token = jwtService.emitToken(TEST_USER_ID)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
     val auth = jwtService.validateToken(token)
 
     assertThat(auth.principal.id).isEqualTo(TEST_USER_ID)
@@ -122,7 +154,8 @@ class JwtServiceTest {
     val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
     val claimsJson =
       """{"iat":${now.time / 1000},"aud":"${JwtService.JWT_TOKEN_AUDIENCE}",""" +
-        """"sub":"$TEST_USER_ID","exp":${(now.time + JWT_LIFETIME) / 1000}}"""
+        """"sub":"$TEST_USER_ID","exp":${(now.time + JWT_LIFETIME) / 1000},""" +
+        """"${JwtService.JWT_TOKEN_DEVICE_ID_CLAIM}":"device"}"""
     val payload = encoder.encodeToString(claimsJson.toByteArray())
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(testSigningKey)
@@ -145,8 +178,8 @@ class JwtServiceTest {
 
   @Test
   fun `it stores the super powers of tokens when it has them`() {
-    val token = jwtService.emitToken(TEST_USER_ID)
-    val superToken = jwtService.emitToken(TEST_USER_ID, isSuper = true)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
+    val superToken = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isSuper = true)
 
     val auth = jwtService.validateToken(token)
     val superAuth = jwtService.validateToken(superToken)
@@ -158,7 +191,7 @@ class JwtServiceTest {
   @Test
   fun `it ignores super powers when they are expired`() {
     val now = currentDateProvider.date.time
-    val superToken = jwtService.emitToken(TEST_USER_ID, isSuper = true)
+    val superToken = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isSuper = true)
 
     Mockito.`when`(currentDateProvider.date).thenReturn(Date(now + SUPER_JWT_LIFETIME + 1000))
 
@@ -189,6 +222,23 @@ class JwtServiceTest {
   }
 
   @Test
+  fun `it rejects a validly-signed ticket with an unknown type as a clean AuthenticationException`() {
+    val now = currentDateProvider.date
+    val token =
+      Jwts
+        .builder()
+        .signWith(testSigningKey)
+        .setIssuedAt(now)
+        .setAudience(JwtService.JWT_TICKET_AUDIENCE)
+        .setSubject(TEST_USER_ID.toString())
+        .setExpiration(Date(now.time + 60_000))
+        .claim(JwtService.JWT_TICKET_TYPE_CLAIM, "NOT_A_REAL_TYPE")
+        .compact()
+
+    assertThrows<AuthenticationException> { jwtService.validateTicket(token, JwtService.TicketType.IMG_UPLOAD) }
+  }
+
+  @Test
   fun `it stores arbitrary data in tickets`() {
     val data = mapOf("owo" to "uwu", "meow" to "nya", "testing" to "yes yes")
 
@@ -202,7 +252,7 @@ class JwtServiceTest {
   @Test
   fun `it rejects expired tokens`() {
     val now = currentDateProvider.date.time
-    val token = jwtService.emitToken(TEST_USER_ID)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
 
     assertDoesNotThrow { jwtService.validateToken(token) }
 
@@ -214,7 +264,7 @@ class JwtServiceTest {
   @Test
   fun `it rejects tokens emitted before user tokens validity period`() {
     val now = currentDateProvider.date.time
-    val token = jwtService.emitToken(TEST_USER_ID)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
 
     assertDoesNotThrow { jwtService.validateToken(token) }
 
@@ -256,7 +306,7 @@ class JwtServiceTest {
     val noSigToken =
       "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0." +
         "eyJzdWIiOiIxMzM3IiwiaWF0IjoxNTE2MjM5MDIyLCJleHAiOjE5MTYyMzkwMjJ9"
-    val token = jwtService.emitToken(TEST_USER_ID)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST)
     val ticket = jwtService.emitTicket(TEST_USER_ID, JwtService.TicketType.AUTH_MFA)
 
     assertThrows<AuthenticationException> { jwtService.validateToken(invalidToken) }
@@ -272,7 +322,7 @@ class JwtServiceTest {
 
   @Test
   fun `it sets read-only flag in tokens`() {
-    val token = jwtService.emitToken(TEST_USER_ID, isReadOnly = true)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isReadOnly = true)
     val auth = jwtService.validateToken(token)
 
     assertThat(auth.isReadOnly).isTrue()
@@ -281,7 +331,7 @@ class JwtServiceTest {
 
   @Test
   fun `it carries actor information for admin actor`() {
-    val token = jwtService.emitToken(TEST_USER_ID, actingAsUserAccountId = ADMIN_ACTOR_ID)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, actingAsUserAccountId = ADMIN_ACTOR_ID)
     val auth = jwtService.validateToken(token)
 
     assertThat(auth.isReadOnly).isFalse()
@@ -293,21 +343,33 @@ class JwtServiceTest {
   fun `it rejects read-only tokens for admin subject`() {
     Mockito.`when`(userAccount.role).thenReturn(UserAccount.Role.ADMIN)
 
-    val token = jwtService.emitToken(TEST_USER_ID, isReadOnly = true)
+    val token = jwtService.emitToken(TEST_USER_ID, type = UserSessionType.TEST, isReadOnly = true)
 
     assertThrows<AuthenticationException> { jwtService.validateToken(token) }
   }
 
   @Test
   fun `it rejects supporter actor impersonation when not read-only`() {
-    val token = jwtService.emitToken(TEST_USER_ID, actingAsUserAccountId = SUPPORTER_ACTOR_ID, isReadOnly = false)
+    val token =
+      jwtService.emitToken(
+        TEST_USER_ID,
+        type = UserSessionType.TEST,
+        actingAsUserAccountId = SUPPORTER_ACTOR_ID,
+        isReadOnly = false,
+      )
 
     assertThrows<AuthenticationException> { jwtService.validateToken(token) }
   }
 
   @Test
   fun `it allows supporter actor impersonation when read-only`() {
-    val token = jwtService.emitToken(TEST_USER_ID, actingAsUserAccountId = SUPPORTER_ACTOR_ID, isReadOnly = true)
+    val token =
+      jwtService.emitToken(
+        TEST_USER_ID,
+        type = UserSessionType.TEST,
+        actingAsUserAccountId = SUPPORTER_ACTOR_ID,
+        isReadOnly = true,
+      )
     val auth = jwtService.validateToken(token)
 
     assertThat(auth.isReadOnly).isTrue()
@@ -321,6 +383,7 @@ class JwtServiceTest {
     Mockito.`when`(authenticationFacade.actingUser).thenReturn(supporterActor)
     Mockito.`when`(authenticationFacade.isReadOnly).thenReturn(true)
     Mockito.`when`(authenticationFacade.isUserSuperAuthenticated).thenReturn(false)
+    Mockito.`when`(authenticationFacade.deviceId).thenReturn("device")
 
     val token = jwtService.emitTokenRefreshForCurrentUser(isSuper = null)
     val auth = jwtService.validateToken(token)

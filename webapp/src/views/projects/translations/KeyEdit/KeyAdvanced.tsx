@@ -7,6 +7,7 @@ import { LanguagePermissionsMenu } from 'tg.component/security/LanguagePermissio
 import { useProject } from 'tg.hooks/useProject';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { KeyFormType } from './types';
+import { KeyUsageContext } from 'tg.views/projects/translations/KeyEdit/KeyUsageContext';
 
 export const KeyAdvanced = () => {
   const project = useProject();
@@ -40,7 +41,7 @@ export const KeyAdvanced = () => {
         </Typography>
       </Box>
 
-      <Box mb={2}>
+      <Box mb={3}>
         <LanguagePermissionsMenu
           selected={values.disabledLangs}
           onSelect={(value) => setFieldValue('disabledLangs', value)}
@@ -49,6 +50,8 @@ export const KeyAdvanced = () => {
           emptyLabel={t('disabled_languages_none')}
         />
       </Box>
+
+      <KeyUsageContext />
     </>
   );
 };

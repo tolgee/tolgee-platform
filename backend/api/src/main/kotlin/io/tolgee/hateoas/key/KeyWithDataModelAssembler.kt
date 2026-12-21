@@ -39,5 +39,6 @@ class KeyWithDataModelAssembler(
       custom = entity.keyMeta?.custom ?: mapOf(),
       maxCharLimit = entity.maxCharLimit,
       branch = entity.branch?.name,
+      usageContext = entity.keyMeta?.usageContext,
     )
 }

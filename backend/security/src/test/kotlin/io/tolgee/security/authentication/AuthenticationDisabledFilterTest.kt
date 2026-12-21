@@ -20,6 +20,7 @@ import io.tolgee.configuration.tolgee.AuthenticationProperties
 import io.tolgee.configuration.tolgee.InternalProperties
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.UserAccount
+import io.tolgee.security.ClientIpResolver
 import io.tolgee.service.security.UserAccountService
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -50,6 +51,8 @@ class AuthenticationDisabledFilterTest {
 
   private val userAccount = mock(UserAccount::class.java)
 
+  private val adminAccessProperties = TolgeeProperties()
+
   private val authenticationDisabledFilter =
     AuthenticationFilter(
       tolgeeProperties = tolgeeProperties,
@@ -63,6 +66,7 @@ class AuthenticationDisabledFilterTest {
       disabledAuthenticationResolver =
         DisabledAuthenticationResolver(userAccountService, tolgeeProperties),
       ssoDelegate = mock(),
+      adminIpGuard = AdminIpGuard(adminAccessProperties, ClientIpResolver(adminAccessProperties)),
     )
 
   @BeforeEach
@@ -103,6 +107,18 @@ class AuthenticationDisabledFilterTest {
     val auth = ctx.authentication as TolgeeAuthentication
     assertThat(auth.principal.id).isEqualTo(TEST_USER_ID)
     assertThat(auth.principal.username).isEqualTo(TEST_INITIAL_USER_NAME)
+  }
+
+  @Test
+  fun `the initial admin has no server role outside of the allowed addresses`() {
+    Mockito.`when`(userAccount.role).thenReturn(UserAccount.Role.ADMIN)
+    adminAccessProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.7")
+
+    authenticationDisabledFilter.doFilter(MockHttpServletRequest(), MockHttpServletResponse(), MockFilterChain())
+
+    val auth = SecurityContextHolder.getContext().authentication as TolgeeAuthentication
+    assertThat(auth.principal.role).isEqualTo(UserAccount.Role.USER)
+    assertThat(auth.isServerRoleSuspended).isTrue()
   }
 
   @Test

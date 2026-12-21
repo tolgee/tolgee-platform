@@ -25,9 +25,10 @@ class BranchesFacadeImpl(
   override fun getBranches(
     pageable: Pageable,
     search: String?,
+    literalSearch: Boolean,
   ): Page<Branch> {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
-    return branchService.getBranches(projectHolder.project.id, pageable, search)
+    return branchService.getBranches(projectHolder.project.id, pageable, search, literalSearch)
   }
 
   override fun createBranch(

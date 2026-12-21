@@ -35,7 +35,7 @@ export const GlossaryBatchToolbar: React.VFC<Props> = ({
       title: <T keyName="glossary_term_batch_delete_confirmation_title" />,
       message: (
         <T
-          keyName="glossary_term_batch_delete_confirmation_message"
+          keyName="glossary_term_batch_delete_confirmation_message_plural"
           params={{ count: selectionService.selected.length }}
         />
       ),
@@ -74,13 +74,8 @@ export const GlossaryBatchToolbar: React.VFC<Props> = ({
       selectionService={selectionService}
       dataCy="glossary-batch-toolbar"
       actionDataCy="glossary-batch-delete-button"
-      actionLabel={
-        <T
-          keyName="glossary_term_batch_delete_action"
-          defaultValue="Delete terms"
-        />
-      }
-      actionAriaLabel={t('glossary_term_batch_delete_action', 'Delete terms')}
+      actionLabel={<T keyName="glossary_term_batch_delete_action" />}
+      actionAriaLabel={t('glossary_term_batch_delete_action')}
       actionDisabled={!canDelete}
       actionLoading={deleteSelectedMutation.isLoading}
       onAction={onDeleteSelected}

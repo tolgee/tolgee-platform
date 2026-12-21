@@ -31,23 +31,11 @@ export const useCommunityModeTotalLabel = () => {
   return (mode: CommunityChartMode, count: number) => {
     switch (mode) {
       case 'accepted':
-        return t(
-          'community_chart_accepted_total',
-          '{count, plural, one {# translation accepted} other {# translations accepted}}',
-          { count }
-        );
+        return t('community_chart_accepted_total', { count });
       case 'contributions':
-        return t(
-          'community_chart_contributions_total',
-          '{count, plural, one {# contribution} other {# contributions}}',
-          { count }
-        );
+        return t('community_chart_contributions_total', { count });
       default:
-        return t(
-          'community_chart_suggested_total',
-          '{count, plural, one {# suggestion} other {# suggestions}}',
-          { count }
-        );
+        return t('community_chart_suggested_total', { count });
     }
   };
 };
@@ -100,9 +88,9 @@ export const CommunityActivityChart = ({
     contributions: theme.palette.tokens.secondary.main,
   };
   const labels: Record<CommunityChartMode, string> = {
-    suggested: t('community_chart_suggested', 'Suggestions'),
-    accepted: t('community_chart_accepted', 'Accepted'),
-    contributions: t('community_chart_contributions', 'Contributions'),
+    suggested: t('community_chart_suggested'),
+    accepted: t('community_chart_accepted'),
+    contributions: t('community_chart_contributions'),
   };
   const formatTick = (start: string) => {
     const date =
@@ -118,7 +106,7 @@ export const CommunityActivityChart = ({
     if (granularity === 'day') {
       return formatDate(from);
     }
-    return t('community_chart_week', 'Week {from} – {to}', {
+    return t('community_chart_week', {
       from: formatDate(from),
       to: formatDate(addDays(from, 6)),
     });
@@ -153,10 +141,7 @@ export const CommunityActivityChart = ({
           <ToggleButton value="suggested" data-cy="community-chart-suggested">
             <MuiTooltip
               disableInteractive
-              title={t(
-                'community_chart_suggested_tooltip',
-                'All suggestions from the community'
-              )}
+              title={t('community_chart_suggested_tooltip')}
             >
               <span>{labels.suggested}</span>
             </MuiTooltip>
@@ -164,10 +149,7 @@ export const CommunityActivityChart = ({
           <ToggleButton value="accepted" data-cy="community-chart-accepted">
             <MuiTooltip
               disableInteractive
-              title={t(
-                'community_chart_accepted_tooltip',
-                'Accepted community suggestions'
-              )}
+              title={t('community_chart_accepted_tooltip')}
             >
               <span>{labels.accepted}</span>
             </MuiTooltip>
@@ -178,10 +160,7 @@ export const CommunityActivityChart = ({
           >
             <MuiTooltip
               disableInteractive
-              title={t(
-                'community_chart_contributions_tooltip',
-                'Translations, reviews, comments and suggestions'
-              )}
+              title={t('community_chart_contributions_tooltip')}
             >
               <span>{labels.contributions}</span>
             </MuiTooltip>

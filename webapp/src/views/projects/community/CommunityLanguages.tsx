@@ -5,7 +5,6 @@ import {
   styled,
   Tooltip,
   Typography,
-  useTheme,
 } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
@@ -22,6 +21,7 @@ import {
   progressOf,
   useCommunityLanguageList,
 } from 'tg.views/projects/community/useCommunityLanguageList';
+import { SleepyMouseImage } from 'tg.component/common/SleepyMouseImage';
 
 type LanguageStatsModel = components['schemas']['LanguageStatsModel'];
 
@@ -112,14 +112,8 @@ const CommunityLanguageRow = ({
   const { t } = useTranslate();
   const progress = progressOf(language);
   const done = progress.translated + progress.reviewed;
-  const mineLabel = t(
-    'community_languages_mine_tooltip',
-    "You've contributed here, so it stays on top"
-  );
-  const translationsLabel = t(
-    'community_languages_translations_button',
-    'Translations'
-  );
+  const mineLabel = t('community_languages_mine_tooltip');
+  const translationsLabel = t('community_languages_translations_button');
   return (
     <StyledRow data-cy="community-language-row">
       <StyledName>
@@ -141,12 +135,7 @@ const CommunityLanguageRow = ({
       </StyledName>
       <Box gridArea="bar">
         {done === 0 ? (
-          <Tooltip
-            title={t(
-              'community_languages_first_translation_cta',
-              'Add the first translation'
-            )}
-          >
+          <Tooltip title={t('community_languages_first_translation_cta')}>
             <Box
               data-cy="community-language-not-started"
               position="relative"
@@ -175,10 +164,7 @@ const CommunityLanguageRow = ({
                   className="notStartedStatus"
                   color="text.secondary"
                 >
-                  <T
-                    keyName="community_languages_nothing_translated"
-                    defaultValue="No translations yet"
-                  />
+                  <T keyName="community_languages_nothing_translated" />
                 </Box>
               </Box>
             </Box>
@@ -186,12 +172,7 @@ const CommunityLanguageRow = ({
         ) : (
           <Tooltip
             title={
-              done >= 100
-                ? ''
-                : t(
-                    'community_languages_new_translation_cta',
-                    'Add a new translation'
-                  )
+              done >= 100 ? '' : t('community_languages_new_translation_cta')
             }
           >
             <Box position="relative" zIndex={1}>
@@ -215,13 +196,11 @@ const CommunityLanguageRow = ({
         {progress.byWords ? (
           <T
             keyName="community_languages_words_left"
-            defaultValue="{count, plural, one {# word left} other {# words left}}"
             params={{ count: language.untranslatedWordCount }}
           />
         ) : (
           <T
             keyName="community_languages_keys_left"
-            defaultValue="{count, plural, one {# key left} other {# keys left}}"
             params={{ count: language.untranslatedKeyCount }}
           />
         )}
@@ -257,7 +236,6 @@ export const CommunityLanguages = ({
   myLanguageIds,
 }: Props) => {
   const { t } = useTranslate();
-  const theme = useTheme();
   const { search, setSearch, sort, setSort, base, hasTargets, targets } =
     useCommunityLanguageList(languages, baseLanguageTag, myLanguageIds);
 
@@ -285,15 +263,10 @@ export const CommunityLanguages = ({
               <Box component="span" fontWeight={700} whiteSpace="nowrap">
                 {base.languageName}
               </Box>
-              <Tooltip
-                title={t(
-                  'community_languages_base_tooltip',
-                  'All translations are made from this language'
-                )}
-              >
+              <Tooltip title={t('community_languages_base_tooltip')}>
                 <Chip
                   size="small"
-                  label={t('community_languages_base_label', 'Base')}
+                  label={t('community_languages_base_label')}
                 />
               </Tooltip>
             </StyledName>
@@ -310,12 +283,8 @@ export const CommunityLanguages = ({
         ))}
 
         {search && targets.length === 0 && (
-          <EmptyListMessage height="160px">
-            <T
-              keyName="community_languages_search_empty"
-              defaultValue="No language matches “{search}”"
-              params={{ search }}
-            />
+          <EmptyListMessage>
+            <T keyName="community_languages_search_empty" params={{ search }} />
           </EmptyListMessage>
         )}
         {!search && targets.length === 0 && (
@@ -331,29 +300,13 @@ export const CommunityLanguages = ({
           >
             <Box textAlign="center">
               <Typography sx={{ opacity: 0.8 }}>
-                <T
-                  keyName="community_languages_empty"
-                  defaultValue="No languages to translate yet"
-                />
+                <T keyName="community_languages_empty" />
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                <T
-                  keyName="community_languages_empty_hint"
-                  defaultValue="Once the owners add some, they'll appear here."
-                />
+                <T keyName="community_languages_empty_hint" />
               </Typography>
             </Box>
-            <img
-              src={
-                theme.palette.mode === 'dark'
-                  ? '/images/communityEmptyMouseDark.svg'
-                  : '/images/communityEmptyMouseLight.svg'
-              }
-              alt=""
-              draggable={false}
-              height={160}
-              style={{ opacity: 0.6 }}
-            />
+            <SleepyMouseImage />
           </Box>
         )}
       </StyledList>

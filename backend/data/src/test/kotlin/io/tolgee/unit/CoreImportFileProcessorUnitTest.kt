@@ -23,6 +23,7 @@ import io.tolgee.service.dataImport.processors.FileProcessorContext
 import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.language.LanguageService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -56,6 +57,7 @@ class CoreImportFileProcessorUnitTest {
   private lateinit var tolgeePropertiesMock: TolgeeProperties
   private lateinit var keyCustomValuesValidatorMock: KeyCustomValuesValidator
   private lateinit var keyServiceMock: KeyService
+  private lateinit var securityServiceMock: SecurityService
 
   @BeforeEach
   fun setup() {
@@ -71,6 +73,7 @@ class CoreImportFileProcessorUnitTest {
     tolgeePropertiesMock = mock()
     keyCustomValuesValidatorMock = mock()
     keyServiceMock = mock()
+    securityServiceMock = mock()
 
     importFile = ImportFile("lgn.json", importMock)
     importFileDto = ImportFileDto("lng.json", "".toByteArray())
@@ -101,6 +104,9 @@ class CoreImportFileProcessorUnitTest {
     whenever(applicationContextMock.getBean(KeyCustomValuesValidator::class.java))
       .thenReturn(keyCustomValuesValidatorMock)
     whenever(applicationContextMock.getBean(KeyService::class.java)).thenReturn(keyServiceMock)
+    whenever(applicationContextMock.getBean(SecurityService::class.java)).thenReturn(securityServiceMock)
+    whenever(securityServiceMock.filterViewPermissionByTag(any(), any()))
+      .thenAnswer { it.getArgument<Collection<String>>(1).toSet() }
     whenever(keyServiceMock.getAllByBranch(any(), anyOrNull())).thenReturn(emptySet())
     whenever(tolgeePropertiesMock.maxTranslationTextLength).then { 10000L }
 

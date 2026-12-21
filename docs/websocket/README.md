@@ -10,6 +10,11 @@ A credential is read from the STOMP **CONNECT** frame only — `Authorization: B
 for a PAT or a project API key, or the legacy `jwtToken` header. A credential presented on the HTTP handshake is
 deliberately ignored and yields an unauthenticated socket.
 
+The client address is the one thing taken from the handshake (`ClientIpHandshakeInterceptor`). When
+`tolgee.authentication.admin-access.allowed-ips` is set and the address is not allowed, the resolver suspends the
+server role of an admin or supporter at CONNECT and refuses an impersonation token. Like the credential, the address
+is checked once, so a later change of the configuration does not affect an open socket.
+
 ## What a connection may subscribe to
 
 Subscribing to a project topic requires `keys.view` on that project, and a scoped credential must also cover it.
@@ -37,7 +42,7 @@ principal is never consulted for authorization, and it cannot be relied on to be
 
 This covers the STOMP endpoint at `/websocket` only. The EE QA-preview endpoint `/ws/qa-preview`
 (`QaCheckPreviewWebSocketHandler`) authenticates separately, from a token in its own init message, and accepts a
-JWT alone — an OAuth token, a project API key and a PAT all fail there.
+JWT alone — an OAuth token, a project API key and a PAT all fail there. It applies the same admin access restriction.
 
 ## Refusals: silent deny vs closing the socket
 
@@ -68,8 +73,9 @@ connection. **That header string is a contract across three files** — it is th
 compared in `WebsocketClient.ts`, and asserted in `WebsocketTestHelper` — so rewording the exception message turns
 the webapp's deactivate path back into an endless redial, with nothing failing to compile.
 
-The frame says nothing about *why*: an expired token, a revoked grant and a malformed string are
-indistinguishable. That header is also the only thing separating it from an `ERROR` raised by a server-side
+The frame says nothing about *why*: an expired token, a revoked grant, a malformed string and an impersonation
+token from a disallowed address are indistinguishable.
+That header is also the only thing separating it from an `ERROR` raised by a server-side
 failure, which must stay reconnectable, so the two cannot share a reaction. The webapp deactivates the client on
 the `Unauthenticated` one and redials on anything else. A deactivated client stays dead until `jwtToken` or
 `allowPrivate` changes and `useWsClientService` builds a new one, so an expired credential costs that tab its live

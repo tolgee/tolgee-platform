@@ -5,6 +5,7 @@ import io.tolgee.development.testDataBuilder.data.McpOAuthTestData
 import io.tolgee.dtos.cacheable.ApiKeyDto
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.dtos.request.project.ProjectFilters
+import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.TolgeeAuthentication
 import io.tolgee.security.oauth2.OAuth2TokenCredentials
@@ -83,6 +84,24 @@ class ProjectServiceCredentialScopeTest : AbstractSpringTest() {
     assertThat(listedProjectIds(filters)).isEqualTo(setOf(testData.project.id))
   }
 
+  @Test
+  fun `an OAuth token bound to another organization lists none of this organization's projects`() {
+    val otherOrganizationId = testData.memberOrganization.id
+    authenticateWith(OAuth2TokenCredentials(setOf(Scope.KEYS_VIEW), setOf(testData.project.id), otherOrganizationId))
+
+    assertThat(listedProjectIds()).isEmpty()
+  }
+
+  @Test
+  fun `a token bound to an organization gains none of the reach an organization filter gives a server admin`() {
+    authenticateWith(
+      OAuth2TokenCredentials(setOf(Scope.KEYS_VIEW), null, testData.project.organizationOwner.id),
+      testData.admin,
+    )
+
+    assertThat(listedProjectIds()).isEmpty()
+  }
+
   private fun listedProjectIds(filters: ProjectFilters? = null): Set<Long> =
     projectService
       .findPermittedInOrganizationPaged(PageRequest.of(0, 100), null, filters = filters)
@@ -90,12 +109,15 @@ class ProjectServiceCredentialScopeTest : AbstractSpringTest() {
       .map { it.id }
       .toSet()
 
-  private fun authenticateWith(credentials: Any?) {
+  private fun authenticateWith(
+    credentials: Any?,
+    user: UserAccount = testData.user,
+  ) {
     SecurityContextHolder.getContext().authentication =
       TolgeeAuthentication(
         credentials = credentials,
         deviceId = null,
-        userAccount = UserAccountDto.fromEntity(testData.user),
+        userAccount = UserAccountDto.fromEntity(user),
         actingAsUserAccount = null,
         isReadOnly = false,
         isSuperToken = false,

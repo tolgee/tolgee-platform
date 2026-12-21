@@ -38,6 +38,10 @@ export const tokenService = {
     return localStorage.getItem(ADMIN_JWT_LOCAL_STORAGE_KEY);
   },
 
+  isDebuggingCustomerAccount() {
+    return Boolean(tokenService.getAdminToken());
+  },
+
   disposeAdminToken() {
     return localStorage.removeItem(ADMIN_JWT_LOCAL_STORAGE_KEY);
   },

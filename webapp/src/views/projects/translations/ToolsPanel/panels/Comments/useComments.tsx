@@ -111,17 +111,6 @@ export const useComments = ({ keyId, translation, language }: Props) => {
       });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      if (e.key === 'Enter') {
-        handleAddComment();
-        e.preventDefault();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-      }
-    }
-  };
-
   const handleAddComment = () => {
     if (addComment.isLoading) {
       return;
@@ -244,7 +233,6 @@ export const useComments = ({ keyId, translation, language }: Props) => {
     setInputValue,
     comments,
     fetchMore,
-    handleKeyDown,
     handleAddComment,
     handleDelete,
     changeState,

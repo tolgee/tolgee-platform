@@ -8,6 +8,7 @@ import io.tolgee.ee.service.TaskService
 import io.tolgee.hateoas.task.TaskWithProjectModel
 import io.tolgee.model.views.TaskWithScopeView
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authorization.UseDefaultPermissions
 import org.springdoc.core.annotations.ParameterObject
@@ -34,7 +35,7 @@ class UserTasksController(
   @GetMapping("")
   @Operation(summary = "Get user tasks")
   @UseDefaultPermissions
-  @AllowApiAccess
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getTasks(
     @ParameterObject
     filters: TaskFilters,

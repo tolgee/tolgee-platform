@@ -3,6 +3,7 @@ package io.tolgee.model.enums
 enum class BasicPromptOption {
   KEY_NAME,
   KEY_DESCRIPTION,
+  KEY_USAGE_CONTEXT,
   KEY_CONTEXT,
   PROJECT_DESCRIPTION,
   LANGUAGE_NOTES,

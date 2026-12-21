@@ -4,6 +4,20 @@ import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { isAtLeastMemberOrgRole } from 'tg.fixtures/organizationRole';
 
 type OrganizationModel = components['schemas']['OrganizationModel'];
+type ProjectModel = components['schemas']['ProjectModel'];
+
+export type LimitErrorOrganization = {
+  slug: string;
+  role?: ProjectModel['organizationRole'];
+};
+
+export const getLimitErrorOrganization = (
+  project: ProjectModel
+): LimitErrorOrganization | undefined =>
+  project.organizationOwner && {
+    slug: project.organizationOwner.slug,
+    role: project.organizationRole,
+  };
 
 type Props = {
   organization?: OrganizationModel;
@@ -19,7 +33,11 @@ export const useOrganizationUsageService = ({
   );
   const [planLimitErrors, setPlanLimitErrors] = useState(0);
   const [planLimitErrorCode, setPlanLimitErrorCode] = useState<string>();
-  const [spendingLimitErrors, setSpendingLimitErrors] = useState(0);
+  const [spendingLimitError, setSpendingLimitError] = useState<{
+    count: number;
+    code?: string;
+    organization?: LimitErrorOrganization;
+  }>({ count: 0 });
 
   const usageEnabled =
     organization?.id !== undefined && enabled && isOrganizationMember;
@@ -49,8 +67,15 @@ export const useOrganizationUsageService = ({
     setPlanLimitErrors((v) => v + 1);
   };
 
-  const incrementSpendingLimitErrors = () => {
-    setSpendingLimitErrors((v) => v + 1);
+  const incrementSpendingLimitErrors = (
+    code?: string,
+    organization?: LimitErrorOrganization
+  ) => {
+    setSpendingLimitError((error) => ({
+      count: error.count + 1,
+      code,
+      organization,
+    }));
   };
 
   /**
@@ -61,24 +86,25 @@ export const useOrganizationUsageService = ({
     // Not a word limit: PlanLimitPopoverCloud reads this code to decide whether to offer the
     // word auto-upgrade, and it is never reset on its own.
     setPlanLimitErrorCode(undefined);
-    setPlanLimitErrors((v) => {
-      if (v > 0) {
-        return v;
-      }
-      return v + 1;
-    });
+    setPlanLimitErrors((v) => Math.max(v, 1));
   };
 
   /**
    * For MT credit error, we want to show the error only once.
    * We don't want to disturb the translators that much with the error.
    */
-  const increaseCreditSpendingLimitErrors = () => {
-    setSpendingLimitErrors((v) => {
-      if (v > 0) {
-        return v;
+  const increaseCreditSpendingLimitErrors = (
+    organization?: LimitErrorOrganization
+  ) => {
+    setSpendingLimitError((error) => {
+      if (error.count > 0) {
+        return error;
       }
-      return v + 1;
+      return {
+        count: 1,
+        code: 'credit_spending_limit_exceeded',
+        organization,
+      };
     });
   };
 
@@ -89,17 +115,19 @@ export const useOrganizationUsageService = ({
   };
 
   useEffect(() => {
-    if (planLimitErrors || spendingLimitErrors) {
+    if (planLimitErrors || spendingLimitError.count) {
       refetchUsage();
     }
-  }, [planLimitErrors, spendingLimitErrors]);
+  }, [planLimitErrors, spendingLimitError.count]);
 
   return {
     state: {
       usage,
       planLimitErrors,
       planLimitErrorCode,
-      spendingLimitErrors,
+      spendingLimitErrors: spendingLimitError.count,
+      spendingLimitErrorCode: spendingLimitError.code,
+      spendingLimitErrorOrganization: spendingLimitError.organization,
     },
     actions: {
       refetchUsage,

@@ -61,6 +61,12 @@ export const TabBasic = ({ value, onChange }: Props) => {
       onEdit: undefined,
     },
     {
+      id: 'KEY_USAGE_CONTEXT',
+      label: t('ai_prompt_item_key_usage_context'),
+      hint: t('ai_prompt_item_key_usage_context_hint'),
+      onEdit: undefined,
+    },
+    {
       id: 'PROJECT_DESCRIPTION',
       label: t('ai_prompt_item_project_description'),
       hint: t('ai_prompt_item_project_description_hint'),

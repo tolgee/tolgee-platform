@@ -4,7 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 interface IStoredImportSettings {
   @get:Schema(
-    description = "If true, key descriptions will be overridden by the import",
+    description =
+      "If true, key descriptions will be overridden by the import. " +
+        "Metadata of existing keys is imported only when the user has the keys.edit permission",
   )
   var overrideKeyDescriptions: Boolean
 

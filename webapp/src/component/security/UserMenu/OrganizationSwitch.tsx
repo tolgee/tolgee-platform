@@ -49,10 +49,7 @@ export const OrganizationSwitch: React.FC<React.PropsWithChildren<Props>> = ({
         ref={anchorEl}
       >
         <ListItemText sx={{ flexGrow: 1 }}>
-          <T
-            keyName="user_menu_organization_switch"
-            defaultValue="Switch organization"
-          />
+          <T keyName="user_menu_organization_switch" />
         </ListItemText>
         <ArrowDropDown />
       </MenuItem>

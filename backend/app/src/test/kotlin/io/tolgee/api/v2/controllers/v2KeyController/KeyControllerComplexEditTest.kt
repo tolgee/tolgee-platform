@@ -1,5 +1,6 @@
 package io.tolgee.api.v2.controllers.v2KeyController
 
+import io.tolgee.ActivityTestUtil
 import io.tolgee.Metrics
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.constants.Message
@@ -13,6 +14,7 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
+import io.tolgee.fixtures.andIsForbiddenFor
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.generateImage
@@ -22,21 +24,32 @@ import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.AssignableTranslationState
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.model.key.KeyMeta
+import io.tolgee.model.key.KeyUsageContextItem
+import io.tolgee.model.translation.Translation
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.bigMeta.BigMetaService
+import io.tolgee.service.key.KeyMetaService
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
+import org.hibernate.exception.LockAcquisitionException
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.core.io.InputStreamSource
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.ResultActions
 import java.math.BigDecimal
+import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicBoolean
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +58,13 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Autowired
   lateinit var bigMetaService: BigMetaService
+
+  @Autowired
+  @MockitoSpyBean
+  lateinit var keyMetaServiceSpy: KeyMetaService
+
+  @Autowired
+  lateinit var activityUtil: ActivityTestUtil
 
   @Autowired
   lateinit var metrics: Metrics
@@ -69,16 +89,14 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `complex edit validates change state permissions`() {
-    val keyName = "super_key"
-
     performProjectAuthPut(
       "keys/${testData.keyWithReferences.id}/complex-update",
       ComplexEditKeyDto(
-        name = keyName,
+        name = testData.keyWithReferences.name,
         translations = mapOf("en" to "EN", "de" to "DE"),
         states = mapOf("en" to AssignableTranslationState.REVIEWED),
       ),
-    ).andIsForbidden
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_STATE_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -353,6 +371,7 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
             KeyScreenshotDto().apply {
               text = "text"
               uploadedImageId = it.id
+              description = "Checkout page"
               positions =
                 listOf(
                   KeyInScreenshotPositionDto().apply {
@@ -371,6 +390,7 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
         node("[1]") {
           node("id").isNumber.isGreaterThan(BigDecimal(0))
           node("filename").isString.endsWith(".png").hasSizeGreaterThan(20)
+          node("description").isEqualTo("Checkout page")
           node("keyReferences") {
             isArray
             node("[0]") {
@@ -430,6 +450,82 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a retried complex edit stores its changes and one activity revision`() {
+    var commitFailed: AtomicBoolean? = null
+    doAnswer { invocation ->
+      val result = invocation.callRealMethod()
+      if (commitFailed == null) {
+        commitFailed = activityUtil.failCommitOnceAfterActivityStored()
+      }
+      result
+    }.whenever(keyMetaServiceSpy).getOrCreateForKey(any())
+    val lastRevisionBefore = executeInNewTransaction { activityUtil.getLastRevision()?.id ?: 0L }
+
+    performProjectAuthPut(
+      "keys/${testData.keyWithReferences.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.keyWithReferences.name,
+        description = "Changed after retry",
+        translations = mapOf("en" to "Translated after retry"),
+      ),
+    ).andIsOk
+
+    assertThat(commitFailed?.get()).isTrue
+    executeInNewTransaction {
+      val revisions = activityUtil.findRevisionsAfter(lastRevisionBefore)
+      assertThat(revisions).hasSize(1)
+      assertThat(revisions.single().modifiedEntities.filter { it.entityClass == KeyMeta::class.simpleName }).hasSize(1)
+      assertThat(
+        revisions.single().modifiedEntities.filter { it.entityClass == Translation::class.simpleName },
+      ).hasSize(1)
+      assertThat(keyService.get(testData.keyWithReferences.id).keyMeta!!.description).isEqualTo("Changed after retry")
+      val enTexts =
+        entityManager
+          .createQuery(
+            "select t.text from Translation t where t.key.id = :keyId and t.language.tag = 'en'",
+            String::class.java,
+          ).setParameter("keyId", testData.keyWithReferences.id)
+          .resultList
+      assertThat(enTexts).containsExactly("Translated after retry")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a complex edit retried before it stores big meta stores it on the retry`() {
+    val thirdKey = testData.addThirdKey()
+    testDataService.saveTestData(testData.root)
+    var attempts = 0
+    doAnswer { invocation ->
+      attempts++
+      if (attempts == 1) {
+        throw LockAcquisitionException("simulated", SQLException("could not serialize access", "40001"))
+      }
+      invocation.callRealMethod()
+    }.whenever(keyMetaServiceSpy).getOrCreateForKey(any())
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        description = "Changed after retry",
+        relatedKeysInOrder =
+          mutableListOf(
+            RelatedKeyDto(null, testData.firstKey.name),
+            RelatedKeyDto(null, testData.secondKey.name),
+            RelatedKeyDto(null, thirdKey.name),
+          ),
+      ),
+    ).andIsOk
+
+    assertThat(attempts).isEqualTo(2)
+    waitForNotThrowing(pollTime = 50, timeout = 2000) {
+      bigMetaService.getCloseKeyIds(testData.firstKey.id).assert.hasSize(2)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `validates description length`() {
     performProjectAuthPut(
       "keys/${testData.keyWithReferences.id}/complex-update",
@@ -459,7 +555,26 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `checks for KEY_EDIT permissions when updating isPlural`() {
-    performIsPluralModification().andIsForbidden
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, isPlural = true),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [
+      Scope.TRANSLATIONS_EDIT,
+    ],
+  )
+  @Test
+  fun `empty description on key without description is not a key edit`() {
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        description = "",
+        translations = mapOf("en" to "EN"),
+      ),
+    ).andIsOk
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -469,13 +584,9 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
   )
   @Test
   fun `checks permissions on custom values change`() {
-    performProjectAuthPut(
-      "keys/${testData.firstKey.id}/complex-update",
-      ComplexEditKeyDto(
-        name = testData.firstKey.name,
-        custom = mapOf("custom" to "value"),
-      ),
-    ).andIsForbidden
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, custom = mapOf("custom" to "value")),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
   }
 
   @ProjectApiKeyAuthTestMethod(
@@ -565,4 +676,170 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
       assertThat(metrics.bigMetaStoringAsyncTimer.count()).isEqualTo(asynMetricBefore + 1)
     }
   }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex edit stores usage context and the key endpoint returns it`() {
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box")),
+      ),
+    ).andIsOk.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+    }
+
+    performProjectAuthGet("keys/${testData.firstKey.id}").andIsOk.andAssertThatJson {
+      node("usageContext[0].component").isEqualTo("CheckoutSummary")
+      node("usageContext[0].description").isEqualTo("Order total box")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex edit keeps usage context when it is not sent and clears it with an empty list`() {
+    val usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box"))
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, usageContext = usageContext),
+    ).andIsOk
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "Changed"),
+    ).andIsOk
+    executeInNewTransaction {
+      keyService
+        .get(testData.firstKey.id)
+        .keyMeta!!
+        .usageContext.assert
+        .isEqualTo(usageContext)
+    }
+
+    performProjectAuthPut(
+      "keys/${testData.firstKey.id}/complex-update",
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "Changed", usageContext = listOf()),
+    ).andIsOk
+    executeInNewTransaction {
+      keyService
+        .get(testData.firstKey.id)
+        .keyMeta!!
+        .usageContext.assert
+        .isNull()
+    }
+  }
+
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [
+      Scope.TRANSLATIONS_EDIT,
+    ],
+  )
+  @Test
+  fun `checks permissions on usage context change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        usageContext = listOf(KeyUsageContextItem("CheckoutSummary", "Order total box")),
+      ),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on key rename`() {
+    performFirstKeyEdit(ComplexEditKeyDto(name = "renamed")).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on namespace change`() {
+    projectService.save(projectService.get(project.id).apply { useNamespaces = true })
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, namespace = "ns"),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on description change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, description = "New description"),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on max char limit change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, maxCharLimit = 10),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_EDIT])
+  @Test
+  fun `checks permissions on tags change`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, tags = listOf("new-tag")),
+    ).andIsForbiddenFor(Scope.KEYS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_DELETE])
+  @Test
+  fun `checks permissions on adding a screenshot`() {
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    performFirstKeyEdit(
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        screenshotsToAdd = listOf(KeyScreenshotDto(uploadedImageId = image.id)),
+      ),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_DELETE])
+  @Test
+  fun `checks permissions on adding a screenshot by its deprecated uploaded image id`() {
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, screenshotUploadedImageIds = listOf(image.id)),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
+  @Test
+  fun `checks permissions on translations`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(name = testData.firstKey.name, translations = mapOf("en" to "changed")),
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_UPLOAD])
+  @Test
+  fun `checks permissions on removing a screenshot`() {
+    performProjectAuthPut(
+      "keys/${testData.keyWithReferences.id}/complex-update",
+      ComplexEditKeyDto(
+        name = testData.keyWithReferences.name,
+        screenshotIdsToDelete = listOf(testData.screenshot.id),
+      ),
+    ).andIsForbiddenFor(Scope.SCREENSHOTS_DELETE)
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
+  @Test
+  fun `checks permissions on related keys`() {
+    performFirstKeyEdit(
+      ComplexEditKeyDto(
+        name = testData.firstKey.name,
+        relatedKeysInOrder =
+          mutableListOf(
+            RelatedKeyDto(null, testData.firstKey.name),
+            RelatedKeyDto(null, testData.secondKey.name),
+          ),
+      ),
+    ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
+  }
+
+  private fun performFirstKeyEdit(dto: ComplexEditKeyDto): ResultActions =
+    performProjectAuthPut("keys/${testData.firstKey.id}/complex-update", dto)
 }

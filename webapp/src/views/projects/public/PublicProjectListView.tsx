@@ -63,7 +63,6 @@ export const PublicProjectListView = () => {
             <EmptyListMessage loading={loadable.isFetching}>
               <T
                 keyName="community_projects_empty"
-                defaultValue="No community projects yet"
               />
             </EmptyListMessage>
           }

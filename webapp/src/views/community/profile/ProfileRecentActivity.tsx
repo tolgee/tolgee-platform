@@ -41,13 +41,13 @@ export const ProfileRecentActivity = ({ userId }: Props) => {
   return (
     <Box display="grid" gap={1.5} data-cy="community-profile-recent">
       <Typography variant="h4" component="h2" mt={1}>
-        {t('community_profile_recent_activity', 'Recent activity')}
+        {t('community_profile_recent_activity')}
       </Typography>
       {activity.isLoading ? (
         <EmptyListMessage loading={true} />
       ) : activities.length === 0 ? (
         <Typography variant="body2" color="text.secondary" fontStyle="italic">
-          {t('community_profile_no_activity', 'No activity yet')}
+          {t('community_profile_no_activity')}
         </Typography>
       ) : (
         <Box
@@ -70,7 +70,7 @@ export const ProfileRecentActivity = ({ userId }: Props) => {
                 disabled={activity.isFetchingNextPage}
                 data-cy="community-profile-show-more"
               >
-                {t('community_profile_show_more', 'Show more')}
+                {t('community_profile_show_more')}
               </ProfileShowMore>
             </Box>
           )}

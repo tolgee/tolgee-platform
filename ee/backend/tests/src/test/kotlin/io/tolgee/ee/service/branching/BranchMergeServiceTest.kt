@@ -20,6 +20,7 @@ import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.enums.TaskState
 import io.tolgee.model.key.Key
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.key.Tag
 import io.tolgee.model.key.screenshotReference.KeyInScreenshotPosition
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
@@ -541,6 +542,38 @@ class BranchMergeServiceTest : AbstractSpringTest() {
         )
     }
     assertOnlyStableKeyUpdated()
+  }
+
+  @Test
+  fun `dry-run detects a changed usage context`() {
+    changeFeatureStableKey { it.keyMeta!!.usageContext = listOf(KeyUsageContextItem("Checkout", "Payment step")) }
+    assertOnlyStableKeyUpdated()
+  }
+
+  @Test
+  fun `merge carries usage context to the target branch and a new branch copies it`() {
+    val usageContext = listOf(KeyUsageContextItem("Checkout", "Payment step"))
+    changeFeatureStableKey { it.keyMeta!!.usageContext = usageContext }
+
+    dryRunAndMergeFeatureBranch()
+
+    executeInNewTransaction {
+      keyService
+        .get(testData.mainStableKey.id)
+        .keyMeta!!
+        .usageContext.assert
+        .isEqualTo(usageContext)
+    }
+
+    val copy =
+      branchService.createBranch(testData.project.id, "usage-context-copy", testData.mainBranch.id, testData.user)
+    executeInNewTransaction {
+      copy
+        .findKey(testData.mainStableKey.name)!!
+        .keyMeta!!
+        .usageContext.assert
+        .isEqualTo(usageContext)
+    }
   }
 
   @Test

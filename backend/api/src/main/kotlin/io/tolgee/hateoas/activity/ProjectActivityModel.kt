@@ -19,6 +19,7 @@ class ProjectActivityModel(
   override val meta: Map<String, Any?>?,
   override val counts: MutableMap<String, Long>?,
   override val params: Any?,
+  val impersonatedBy: ProjectActivityAuthorModel? = null,
 ) : RepresentationModel<ProjectActivityModel>(),
   Serializable,
   IProjectActivityModel

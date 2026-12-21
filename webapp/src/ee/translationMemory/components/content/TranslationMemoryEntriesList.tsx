@@ -203,7 +203,6 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
         {defaultPenalty > 0 ? (
           <T
             keyName="translation_memory_content_subtitle_with_penalty"
-            defaultValue="Base language: {language} · {projectCount, plural, one {# project} other {# projects}} · Default penalty: {penalty}%"
             params={{
               language: sourceLangName,
               projectCount: assignedProjectsCount,
@@ -213,7 +212,6 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
         ) : (
           <T
             keyName="translation_memory_content_subtitle"
-            defaultValue="Base language: {language}"
             params={{
               language: sourceLangName,
             }}
@@ -325,25 +323,16 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
                   hint={
                     onSearch && (
                       <Button onClick={() => onSearch('')} color="primary">
-                        <T
-                          keyName="translation_memory_entries_nothing_found_action"
-                          defaultValue="Clear filters"
-                        />
+                        <T keyName="translation_memory_entries_nothing_found_action" />
                       </Button>
                     )
                   }
                 >
-                  <T
-                    keyName="translation_memory_entries_nothing_found"
-                    defaultValue="No entries found"
-                  />
+                  <T keyName="translation_memory_entries_nothing_found" />
                 </EmptyListMessage>
               ) : (
                 <StyledEmpty>
-                  {t(
-                    'translation_memory_entries_empty',
-                    'No entries in this translation memory yet.'
-                  )}
+                  {t('translation_memory_entries_empty')}
                 </StyledEmpty>
               )
             ) : (

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { RefObject, useMemo, useState } from 'react';
 import ReactList from 'react-list';
+import { EditorView } from '@codemirror/view';
 import { TolgeeFormat } from '@tginternal/editor';
 
 import { useApiQuery } from 'tg.service/http/useQueryApi';
@@ -61,6 +62,8 @@ type Props = {
   pageSize?: number;
   prefilter?: PrefilterType;
   aiPlayground: boolean;
+  qaChecksEnabled: boolean;
+  aiReviewFeatureEnabled: boolean;
 };
 
 export const [
@@ -135,6 +138,7 @@ export const [
     baseLang: props.baseLang,
     prefilter: props.prefilter,
     allLanguageTags,
+    qaChecksEnabled: props.qaChecksEnabled,
   });
 
   const aiPlaygroundService = useAiPlaygroundService({
@@ -145,7 +149,11 @@ export const [
     enabled: props.aiPlayground,
   });
 
-  const { setEventBlockers } = useWebsocketService(translationService);
+  const { setEventBlockers } = useWebsocketService(
+    translationService,
+    props.qaChecksEnabled,
+    props.aiReviewFeatureEnabled
+  );
 
   const viewRefs = useRefsService();
 
@@ -178,6 +186,7 @@ export const [
     taskService,
     branchName: branchesService.selectedName,
     allLanguages: allLanguagesData,
+    qaChecksEnabled: props.qaChecksEnabled,
   });
 
   const tagsService = useTagsService({
@@ -250,9 +259,9 @@ export const [
       setSidePanelOpen(true);
       editService.setEditValueString(value);
     },
-    async appendEditValueString(value: string) {
+    async insertEditValueAtCursor(value: string) {
       setSidePanelOpen(true);
-      editService.appendEditValueString(value);
+      editService.insertEditValueAtCursor(value);
     },
     setEditForce(edit: EditorProps | undefined) {
       return positionService.setPositionAndFocus(edit);
@@ -333,6 +342,12 @@ export const [
     },
     unregisterElement(element: KeyElement) {
       return viewRefs.unregisterElement(element);
+    },
+    setActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.setActiveEditor(editorRef);
+    },
+    clearActiveEditor(editorRef: RefObject<EditorView>) {
+      return viewRefs.clearActiveEditor(editorRef);
     },
     focusElement(element: CellPosition) {
       return viewRefs.focusCell(element);

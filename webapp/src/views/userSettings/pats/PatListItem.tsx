@@ -81,7 +81,10 @@ export function PatListItem(props: {
   };
 
   return (
-    <StyledRoot data-cy="pat-list-item">
+    <StyledRoot
+      data-cy="pat-list-item"
+      data-cy-description={props.pat.description}
+    >
       <StyledDescription
         data-cy="pat-list-item-description"
         to={LINKS.USER_PATS_EDIT.build({

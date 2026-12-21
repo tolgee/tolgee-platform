@@ -20,6 +20,53 @@ class Metrics(
       .register(meterRegistry)
   }
 
+  fun registerNotificationBacklog(
+    oldestPendingAgeSeconds: () -> Double,
+    mostOverdueItemAgeSeconds: () -> Double,
+    pendingRevisions: () -> Double,
+  ) {
+    Gauge
+      .builder("tolgee.notifications.pending.revisions", pendingRevisions) { it() }
+      .description("Changes that work notifications did not process yet")
+      .strongReference(true)
+      .register(meterRegistry)
+    Gauge
+      .builder("tolgee.notifications.pending.oldest.age.seconds", oldestPendingAgeSeconds) { it() }
+      .description("Age of the oldest change that work notifications did not process yet")
+      .strongReference(true)
+      .register(meterRegistry)
+    Gauge
+      .builder("tolgee.notifications.items.overdue.max.age.seconds", mostOverdueItemAgeSeconds) { it() }
+      .description("How long the most overdue waiting work notification item is past its recheck time")
+      .strongReference(true)
+      .register(meterRegistry)
+  }
+
+  fun notificationEmailCounter(
+    kind: String,
+    outcome: EmailOutcome,
+  ): Counter =
+    Counter
+      .builder("tolgee.notifications.email")
+      .description("Notification emails by kind and outcome")
+      .tag("kind", kind)
+      .tag("outcome", outcome.name.lowercase())
+      .register(meterRegistry)
+
+  fun workNotificationEndedCounter(reason: WorkEndReason): Counter =
+    Counter
+      .builder("tolgee.notifications.work.ended")
+      .description("Work notifications ended by a click or by coming back after time away")
+      .tag("reason", reason.name.lowercase())
+      .register(meterRegistry)
+
+  fun workNotificationDroppedCounter(stage: DropStage): Counter =
+    Counter
+      .builder("tolgee.notifications.work.dropped")
+      .description("Pending revisions or items that failed and were dropped")
+      .tag("stage", stage.name.lowercase())
+      .register(meterRegistry)
+
   // ==========================================================================
   // Rate Limiting Metrics
   // ==========================================================================
@@ -326,3 +373,9 @@ class Metrics(
       .publishPercentileHistogram()
       .register(meterRegistry)
 }
+
+enum class EmailOutcome { SENT, SKIPPED, FAILED }
+
+enum class WorkEndReason { CLICK, AWAY }
+
+enum class DropStage { REVISION, CLASSIFY, COUNT }

@@ -23,6 +23,15 @@ class OAuth2ProtectedResourceMetadataTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `serves protected resource metadata for the MCP linguist endpoint`() {
+    performGet("/.well-known/oauth-protected-resource/mcp/linguist")
+      .andIsOk
+      .andAssertThatJson {
+        node("resource").isString.endsWith("/mcp/linguist")
+      }
+  }
+
+  @Test
   fun `the protected-resource document is not cacheable`() {
     // Same hazard as the RFC 8414 document: it names the issuer, so a shared cache must not hand it to another
     // deployment's clients.

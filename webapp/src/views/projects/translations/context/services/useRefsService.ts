@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { RefObject, useRef, useState } from 'react';
 import ReactList from 'react-list';
+import { EditorView } from '@codemirror/view';
 import { serializeElPosition } from '../shortcuts/tools';
 import { CellPosition, KeyElement, ScrollToElement } from '../types';
 
 export const useRefsService = () => {
   const elementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const [reactList, setReactList] = useState<ReactList>();
+  const activeEditorRef = useRef<RefObject<EditorView> | null>(null);
 
   const focusCell = (cell: CellPosition) => {
     const element = elementsRef.current?.get(serializeElPosition(cell));
@@ -34,8 +36,21 @@ export const useRefsService = () => {
     }
   };
 
+  const setActiveEditor = (editorRef: RefObject<EditorView>) => {
+    activeEditorRef.current = editorRef;
+  };
+
+  const clearActiveEditor = (editorRef: RefObject<EditorView>) => {
+    if (activeEditorRef.current === editorRef) {
+      activeEditorRef.current = null;
+    }
+  };
+
   return {
     elementsRef,
+    activeEditorRef,
+    setActiveEditor,
+    clearActiveEditor,
     reactList,
     focusCell,
     registerElement,

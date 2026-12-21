@@ -63,6 +63,14 @@ class AdvancedPermissionControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `rejects an organization-level scope on a project permission`() {
+    permissionTestUtil
+      .performSetPermissions("") { _ -> "scopes=organization-members.manage" }
+      .andIsBadRequest
+      .andHasErrorMessage(Message.ORGANIZATION_SCOPE_NOT_ASSIGNABLE_TO_PROJECT)
+  }
+
+  @Test
   fun `validates permissions (view languages and scopes)`() {
     permissionTestUtil
       .performSetPermissions(
@@ -168,6 +176,16 @@ class AdvancedPermissionControllerTest : AuthorizedControllerTest() {
           Scope.TRANSLATIONS_STATE_EDIT,
         )
       }
+    }
+  }
+
+  @Test
+  fun `rejects an organization-level scope on the organization base permission`() {
+    permissionTestUtil.withPermissionsTestData { project, user ->
+      performAuthPut(
+        "/v2/organizations/${project.organizationOwner.id}/set-base-permissions?scopes=organization-members.manage",
+        null,
+      ).andIsBadRequest.andHasErrorMessage(Message.ORGANIZATION_SCOPE_NOT_ASSIGNABLE_TO_PROJECT)
     }
   }
 

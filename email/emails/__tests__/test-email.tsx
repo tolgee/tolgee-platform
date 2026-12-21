@@ -51,6 +51,16 @@ export default function TestEmail() {
         />
       </Text>
       <Text>
+        <_LocalizedText
+          keyName="email-test-tagged"
+          defaultValue="[DEFAULT] Tagged <b>{testVar}</b>"
+          demoParams={{
+            b: (c) => <b>{c}</b>,
+            testVar: 'demo',
+          }}
+        />
+      </Text>
+      <Text>
         Value of `testVar`: <Var demoValue="demo" variable="testVar" />
       </Text>
       <Text>

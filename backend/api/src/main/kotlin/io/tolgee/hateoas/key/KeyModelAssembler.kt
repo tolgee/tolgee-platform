@@ -21,5 +21,6 @@ class KeyModelAssembler :
       custom = view.custom as? Map<String, Any?>?,
       maxCharLimit = view.maxCharLimit,
       branch = view.branch,
+      usageContext = view.usageContext,
     )
 }

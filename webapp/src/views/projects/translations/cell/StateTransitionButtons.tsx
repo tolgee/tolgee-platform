@@ -17,17 +17,15 @@ type Props = {
   onStateChange?: (s: StateInType) => void;
   className?: string;
   style?: CSSProperties;
-  onNextStateExist?: (exists: boolean) => void;
 };
 
 export const StateTransitionButtons: React.FC<
   React.PropsWithChildren<Props>
-> = ({ state, onStateChange, className, style, onNextStateExist }) => {
+> = ({ state, onStateChange, className, style }) => {
   const translateState = useStateTranslation();
   const { t } = useTranslate();
 
   const nextState = state && TRANSLATION_STATES[state]?.next;
-  onNextStateExist?.(Boolean(nextState));
 
   return (
     <>

@@ -83,10 +83,8 @@ class TranslationCommentController(
     @ParameterObject pageable: Pageable,
   ): PagedModel<TranslationCommentModel> {
     val translation = translationService.get(projectHolder.project.id, translationId)
-    return pagedResourcesAssembler.toModel(
-      translationCommentService.getPaged(translation, pageable),
-      translationCommentModelAssembler,
-    )
+    val page = translationCommentService.getPaged(translation, pageable)
+    return pagedResourcesAssembler.toModel(page, translationCommentModelAssembler.forPage(page.content))
   }
 
   @GetMapping(value = ["{translationId}/comments/{commentId}"])

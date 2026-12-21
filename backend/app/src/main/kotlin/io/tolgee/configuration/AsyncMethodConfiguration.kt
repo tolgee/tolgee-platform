@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.annotation.AsyncConfigurer
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.util.concurrent.Executor
+import java.util.concurrent.ThreadPoolExecutor
 
 @Configuration
 class AsyncMethodConfiguration(
@@ -62,6 +63,18 @@ class AsyncMethodConfiguration(
       maxThreads = 1,
       queueCapacity = AsyncExecutorFactory.UNBOUNDED_QUEUE,
       keepAliveSeconds = SERIAL_POOL_KEEP_ALIVE_SECONDS,
+    )
+
+  // Discards on overflow: a dropped last-used stamp is retried once the session's cache entry reloads.
+  @Bean(SessionBookkeepingExecutor.BEAN_NAME)
+  fun sessionBookkeepingExecutor(): ThreadPoolTaskExecutor =
+    asyncExecutorFactory.getObject().create(
+      threadNamePrefix = "session-bookkeeping-",
+      maxThreads = 2,
+      queueCapacity = 1000,
+      keepAliveSeconds = SERIAL_POOL_KEEP_ALIVE_SECONDS,
+      drainOnShutdown = false,
+      rejectedExecutionHandler = ThreadPoolExecutor.DiscardPolicy(),
     )
 
   companion object {

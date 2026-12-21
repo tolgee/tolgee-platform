@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.translations.v2TranslationsController
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.ScopedSearchTestData
+import io.tolgee.dtos.request.key.EditKeyDto
 import io.tolgee.fixtures.andAssertError
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
@@ -244,6 +245,29 @@ class TranslationsControllerPatternFilterTest : ProjectAuthControllerTest("/v2/p
   @Test
   fun `negated description pattern includes keys without description`() {
     performProjectAuthGet("/translations?filterNoDescriptionPattern=legacy")
+      .andIsOk
+      .andAssertThatJson {
+        node("page.totalElements").isEqualTo(9)
+      }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `description pattern treats empty description as no description`() {
+    performProjectAuthPut(
+      "/keys/${testData.cartTitleKey.id}",
+      EditKeyDto(name = "cart.title", description = ""),
+    ).andIsOk
+
+    performProjectAuthGet("/translations?filterDescriptionPattern=*")
+      .andIsOk
+      .andAssertThatJson {
+        node("_embedded.keys") {
+          isArray.hasSize(1)
+          node("[0].keyName").isEqualTo("checkout.title")
+        }
+      }
+    performProjectAuthGet("/translations?filterNoDescriptionPattern=*")
       .andIsOk
       .andAssertThatJson {
         node("page.totalElements").isEqualTo(9)

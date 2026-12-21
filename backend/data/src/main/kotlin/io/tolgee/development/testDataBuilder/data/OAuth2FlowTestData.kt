@@ -17,6 +17,8 @@ class OAuth2FlowTestData : BaseTestData() {
 
   val otherUser = otherUserBuilder.self
 
+  val hiddenOrganization = root.addOrganization { name = "oauth_hidden_organization" }.self
+
   lateinit var otherProject: Project
 
   lateinit var publicProject: Project

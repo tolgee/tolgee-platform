@@ -1,4 +1,8 @@
 import { Box, styled, useTheme } from '@mui/material';
+import {
+  mouseYogaDarkUrl,
+  mouseYogaLightUrl,
+} from '@tginternal/library/illustrations';
 
 const StyledIllustration = styled(Box)`
   display: grid;
@@ -17,9 +21,7 @@ export function MouseIllustration() {
     <StyledIllustration>
       <StyledMouse
         src={
-          theme.palette.mode === 'dark'
-            ? '/images/mouseYogaDark.svg'
-            : '/images/mouseYogaLight.svg'
+          theme.palette.mode === 'dark' ? mouseYogaDarkUrl : mouseYogaLightUrl
         }
       />
     </StyledIllustration>

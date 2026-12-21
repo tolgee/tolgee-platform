@@ -491,6 +491,7 @@ class ProjectService(
     search: String?,
     organizationId: Long? = null,
     filters: ProjectFilters? = null,
+    literalSearch: Boolean = false,
   ): Page<ProjectWithLanguagesView> {
     val credentialFilters = narrowToCredentialProjects(filters) ?: return Page.empty(pageable)
     return findPermittedInOrganizationPaged(
@@ -499,6 +500,8 @@ class ProjectService(
       organizationId = organizationId,
       userAccountId = authenticationFacade.authenticatedUser.id,
       filters = credentialFilters,
+      literalSearch = literalSearch,
+      credentialOrganizationId = authenticationFacade.scopedCredential?.organizationId,
     )
   }
 
@@ -521,6 +524,8 @@ class ProjectService(
     organizationId: Long? = null,
     userAccountId: Long,
     filters: ProjectFilters? = ProjectFilters(),
+    literalSearch: Boolean = false,
+    credentialOrganizationId: Long? = null,
   ): Page<ProjectWithLanguagesView> {
     val withoutPermittedLanguages =
       projectRepository.findAllPermitted(
@@ -529,6 +534,9 @@ class ProjectService(
         search,
         organizationId,
         filters ?: ProjectFilters(),
+        literalSearch,
+        credentialOrganizationId,
+        serverRoleSuspended = authenticationFacade.isServerRoleSuspendedFor(userAccountId),
       )
     return addPermittedLanguagesToProjects(withoutPermittedLanguages, userAccountId)
   }

@@ -41,18 +41,8 @@ export const WebhookToggle = ({ data }: Props) => {
     }
 
     confirmation({
-      title: (
-        <T
-          keyName="webhook_disable_confirmation_title"
-          defaultValue="Disable webhook?"
-        />
-      ),
-      message: (
-        <T
-          keyName="webhook_disable_confirmation_message"
-          defaultValue="This webhook will no longer receive events until re-enabled."
-        />
-      ),
+      title: <T keyName="webhook_disable_confirmation_title" />,
+      message: <T keyName="webhook_disable_confirmation_message" />,
       onConfirm() {
         performToggle(false);
       },
@@ -63,8 +53,8 @@ export const WebhookToggle = ({ data }: Props) => {
     <Tooltip
       title={
         data.enabled
-          ? t('webhook_toggle_enabled', 'Enabled')
-          : t('webhook_toggle_disabled', 'Disabled')
+          ? t('webhook_toggle_enabled')
+          : t('webhook_toggle_disabled')
       }
     >
       <Switch

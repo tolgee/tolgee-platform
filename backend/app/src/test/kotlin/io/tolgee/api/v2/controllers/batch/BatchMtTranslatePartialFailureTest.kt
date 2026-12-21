@@ -4,7 +4,6 @@ import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.component.machineTranslation.MtValueProvider
 import io.tolgee.component.machineTranslation.providers.GoogleTranslationProvider
 import io.tolgee.component.machineTranslation.providers.ProviderTranslateParams
-import io.tolgee.config.BatchJobBaseConfiguration
 import io.tolgee.constants.Message
 import io.tolgee.exceptions.LlmProviderNotReturnedJsonException
 import io.tolgee.fixtures.andIsOk
@@ -26,10 +25,8 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 
-@Import(BatchJobBaseConfiguration::class)
 class BatchMtTranslatePartialFailureTest : ProjectAuthControllerTest("/v2/projects/") {
   companion object {
     private const val FAILING_KEY_NAME = "key2"
@@ -48,7 +45,7 @@ class BatchMtTranslatePartialFailureTest : ProjectAuthControllerTest("/v2/projec
   @BeforeEach
   fun setup() {
     batchJobTestBase.setup()
-    whenever(internalProperties.fakeMtProviders).thenReturn(false)
+    internalProperties.fakeMtProviders = false
     doAnswer { invocation ->
       val params = invocation.arguments[0] as ProviderTranslateParams
       if (params.keyName == FAILING_KEY_NAME) {

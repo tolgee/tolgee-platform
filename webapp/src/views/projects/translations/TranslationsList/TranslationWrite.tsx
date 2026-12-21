@@ -14,6 +14,7 @@ import { ControlsEditorSmall } from '../cell/ControlsEditorSmall';
 import { useTranslationsSelector } from '../context/TranslationsContext';
 import { EditorView } from 'codemirror';
 import { useTranslationCell } from '../useTranslationCell';
+import { useRevealOnMount } from '../cell/useRevealOnMount';
 import { TranslationLanguage } from './TranslationLanguage';
 import { TranslationEditor } from '../TranslationEditor';
 import { MissingPlaceholders } from '../cell/MissingPlaceholders';
@@ -25,6 +26,7 @@ import { ControlsEditorReadOnly } from '../cell/ControlsEditorReadOnly';
 import { useBaseTranslation } from '../useBaseTranslation';
 import { TranslationLabels } from 'tg.views/projects/translations/TranslationsList/TranslationLabels';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
+import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -121,6 +123,8 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   const [mode, setMode] = useState<'placeholders' | 'syntax'>('placeholders');
   const editorRef = useRef<EditorView>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  useRevealOnMount(bottomRef);
   const baseLanguage = useTranslationsSelector((c) => c.baseLanguage);
   const nested = Boolean(editVal.value.parameter);
 
@@ -154,22 +158,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
 
   const handlePlaceholderClick = (placeholder: Placeholder) => {
     if (editorRef.current) {
-      const state = editorRef.current.state;
-      const selection = state.selection;
-      const placeholderText = placeholder.normalizedValue || '';
-      const transactions = selection.ranges.map((value) =>
-        state.update({
-          changes: {
-            from: value.from,
-            to: value.to,
-            insert: placeholderText,
-          },
-          selection: {
-            anchor: value.from + placeholderText.length,
-          },
-        })
-      );
-      editorRef.current.update(transactions);
+      insertAtSelection(editorRef.current, placeholder.normalizedValue || '');
     }
   };
 
@@ -228,7 +217,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
         )}
       </Box>
 
-      <StyledBottom onMouseDown={(e) => e.preventDefault()}>
+      <StyledBottom ref={bottomRef} onMouseDown={(e) => e.preventDefault()}>
         {editEnabled ? (
           <>
             <TaskInfoMessage tasks={tasks} currentTask={prefilteredTask} />

@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { formatMoney, moneyFractionDigits } from './useLocale';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  dateLocale,
+  formatMoney,
+  moneyFractionDigits,
+  useDateFormatter,
+} from './useLocale';
+
+vi.mock('@tginternal/library/hooks/useCurrentLanguage', () => ({
+  useCurrentLanguage: () => 'en',
+}));
 
 describe('money currency', () => {
   it('formats in the currency it is given', () => {
@@ -43,5 +52,46 @@ describe('money fraction digits', () => {
         maximumFractionDigits: 2,
       })
     ).toEqual({ maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  });
+});
+
+describe('dateLocale', () => {
+  const withBrowser = (languages: string[]) => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(languages[0] ?? '');
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['en', ['en-GB'], 'en-GB'],
+    ['en', ['de-DE', 'en-GB'], 'en-GB'],
+    ['en', ['de-DE'], 'en'],
+    ['en', ['en-US'], 'en-US'],
+    ['en', ['en'], 'en'],
+    ['en', [], 'en'],
+    ['zh', ['zh-TW'], 'zh'],
+    ['zh', ['zh-TW', 'zh-CN'], 'zh-CN'],
+    ['zh', ['zh-SG'], 'zh-SG'],
+    ['pt', ['pt-PT'], 'pt-PT'],
+    ['en', ['not_a_tag', 'en-GB'], 'en-GB'],
+    [undefined, ['en-GB'], undefined],
+  ])('UI %s, browser %j gives %s', (ui, browser, expected) => {
+    withBrowser(browser);
+    expect(dateLocale(ui)).toEqual(expected);
+  });
+
+  it('formats day first and 24-hour time for an English UI in a en-GB browser', () => {
+    withBrowser(['en-GB']);
+    const formatDate = useDateFormatter();
+    expect(formatDate(new Date(2026, 0, 31))).toEqual('31/01/2026');
+    expect(
+      formatDate(new Date(2026, 0, 31, 15, 5), {
+        hour: 'numeric',
+        minute: 'numeric',
+      })
+    ).toEqual('15:05');
   });
 });

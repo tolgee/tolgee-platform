@@ -38,7 +38,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
       client,
       "create_language",
       mapOf("projectId" to data.projectId, "name" to "English 2", "tag" to "en"),
-      expectedError = "ValidationException",
+      expectedError = "language_tag_exists",
     )
   }
 
@@ -71,6 +71,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
 
   @Test
   fun `list_namespaces returns namespaces`() {
+    enableNamespaces(data.projectId)
     // Create a key with a namespace
     callTool(
       client,
@@ -82,8 +83,7 @@ class McpLanguageToolsTest : AbstractMcpTest() {
     )
 
     val json = callToolAndGetJson(client, "list_namespaces", mapOf("projectId" to data.projectId))
-    assertThat(json.isArray).isTrue()
-    val nsNames = (0 until json.size()).mapNotNull { json[it]["name"]?.asString() }
+    val nsNames = json["items"].values().map { it["name"].asString() }
     assertThat(nsNames).contains("my-namespace")
   }
 }

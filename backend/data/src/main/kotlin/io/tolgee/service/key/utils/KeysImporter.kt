@@ -1,5 +1,6 @@
 package io.tolgee.service.key.utils
 
+import io.tolgee.component.KeyCustomValuesValidator
 import io.tolgee.dtos.request.translation.ImportKeysItemDto
 import io.tolgee.formats.convertToPluralIfAnyIsPlural
 import io.tolgee.model.Project
@@ -15,6 +16,7 @@ import io.tolgee.service.language.LanguageService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import io.tolgee.util.getSafeNamespace
+import io.tolgee.util.nullIfEmpty
 import org.springframework.context.ApplicationContext
 
 class KeysImporter(
@@ -31,8 +33,10 @@ class KeysImporter(
   private val securityService: SecurityService = applicationContext.getBean(SecurityService::class.java)
   private val keyMetaService: KeyMetaService = applicationContext.getBean(KeyMetaService::class.java)
   private val branchService: BranchService = applicationContext.getBean(BranchService::class.java)
+  private val keyCustomValuesValidator: KeyCustomValuesValidator =
+    applicationContext.getBean(KeyCustomValuesValidator::class.java)
 
-  fun import() {
+  fun import(): List<Key> {
     val languageTags = keys.flatMap { it.translations.keys }.toSet()
     securityService.checkLanguageTranslatePermissionByTag(project.id, languageTags)
     val branchEntity = branchService.getActiveOrDefault(project.id, branch)
@@ -46,6 +50,7 @@ class KeysImporter(
     namespaceService.getAllInProject(project.id).associateByTo(namespaces) { it.name }
     val languages = languageService.findEntitiesByTags(languageTags, project.id).associateBy { it.tag }
 
+    val created = mutableListOf<Key>()
     val toTag = mutableMapOf<Key, List<String>>()
     val keyMetasToSave = mutableListOf<KeyMeta>()
     val updatedTranslationIds = mutableListOf<Long>()
@@ -75,6 +80,7 @@ class KeysImporter(
           key.pluralArgName = convertedToPlurals.argName
         }
         keyService.save(key)
+        created.add(key)
 
         val translations = convertedToPlurals?.convertedStrings ?: keyDto.translations
         translations.entries.forEach { (languageTag, value) ->
@@ -88,16 +94,33 @@ class KeysImporter(
         if (!keyDto.tags.isNullOrEmpty()) {
           toTag[key] = keyDto.tags
         }
-        if (keyDto.description != key.keyMeta?.description) {
-          val keyMeta = key.keyMeta ?: KeyMeta(key = key)
-          key.keyMeta = keyMeta
-          keyMeta.description = keyDto.description
-          keyMetasToSave.add(keyMeta)
-        }
+        updatedKeyMeta(key, keyDto)?.let { keyMetasToSave.add(it) }
       }
     }
 
     tagService.tagKeys(toTag)
     keyMetaService.saveAll(keyMetasToSave)
+    return created
+  }
+
+  private fun updatedKeyMeta(
+    key: Key,
+    keyDto: ImportKeysItemDto,
+  ): KeyMeta? {
+    val hasMeta =
+      keyDto.description != null ||
+        keyDto.custom != null ||
+        !keyDto.usageContext.isNullOrEmpty()
+    if (!hasMeta) return null
+
+    val keyMeta = key.keyMeta ?: KeyMeta(key = key)
+    key.keyMeta = keyMeta
+    keyMeta.description = keyDto.description
+    keyMeta.usageContext = keyDto.usageContext?.nullIfEmpty()
+    keyDto.custom?.let {
+      keyCustomValuesValidator.validate(it)
+      keyMeta.custom = it.toMutableMap()
+    }
+    return keyMeta
   }
 }

@@ -20,6 +20,9 @@ class NotificationModelAssembler(
             id = notification.id,
             type = notification.type,
             createdAt = notification.createdAt,
+            updatedAt = notification.updatedAt,
+            number = notification.number,
+            reasonCounts = notification.reasonCounts,
           )
         }
       enhancers.forEach { enhancer ->

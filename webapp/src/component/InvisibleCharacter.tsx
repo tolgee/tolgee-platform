@@ -23,31 +23,19 @@ export function useInvisibleCharacterLabel() {
   return (char: InvisibleChar): string => {
     switch (char.value) {
       case '\u00A0':
-        return t(
-          'invisible_character_no_break_space',
-          'No-break space (U+00A0)'
-        );
+        return t('invisible_character_no_break_space');
       case '\u202F':
-        return t(
-          'invisible_character_narrow_no_break_space',
-          'Narrow no-break space (U+202F)'
-        );
+        return t('invisible_character_narrow_no_break_space');
       case '\u2007':
-        return t('invisible_character_figure_space', 'Figure space (U+2007)');
+        return t('invisible_character_figure_space');
       case '\u200B':
-        return t(
-          'invisible_character_zero_width_space',
-          'Zero-width space (U+200B)'
-        );
+        return t('invisible_character_zero_width_space');
       case '\uFEFF':
-        return t(
-          'invisible_character_byte_order_mark',
-          'Zero-width no-break space, BOM (U+FEFF)'
-        );
+        return t('invisible_character_byte_order_mark');
       case '\u00AD':
-        return t('invisible_character_soft_hyphen', 'Soft hyphen (U+00AD)');
+        return t('invisible_character_soft_hyphen');
       default:
-        return t('invisible_character_unknown', 'Invisible character');
+        return t('invisible_character_unknown');
     }
   };
 }

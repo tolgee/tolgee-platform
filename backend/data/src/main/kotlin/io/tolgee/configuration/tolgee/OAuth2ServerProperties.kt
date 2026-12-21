@@ -2,10 +2,9 @@ package io.tolgee.configuration.tolgee
 
 import io.tolgee.configuration.annotations.DocProperty
 import io.tolgee.security.oauth2.OAuth2Constants
-import org.springframework.boot.context.properties.ConfigurationProperties
 
-@ConfigurationProperties(prefix = "tolgee.oauth2")
 @DocProperty(
+  prefix = "tolgee.oauth2",
   description =
     "Settings for Tolgee acting as an OAuth 2.1 authorization server (CLI and browser-extension login, MCP).",
   displayName = "OAuth2 authorization server",
@@ -78,6 +77,18 @@ class OAuth2ServerProperties {
     defaultValue = "",
   )
   var cimdAllowedHosts: List<String> = listOf()
+
+  @DocProperty(
+    description =
+      "Exact `client_id` URLs of Client ID Metadata Document clients this instance vouches for. The consent " +
+        "screen shows such a client like a pre-registered one, without the warning that Tolgee has not verified " +
+        "the app. The whole URL has to match, character for character: a host alone is not enough, because the " +
+        "same host may serve documents of other apps. The document is still fetched from that URL and validated " +
+        "like any other. Common AI agents are always verified: Claude Code, Claude, Visual Studio Code (stable and " +
+        "Insiders), Codex, Zed and Kilo. List further clients here; they are added to the built-in ones.",
+    defaultValue = "",
+  )
+  var verifiedClientIds: List<String> = listOf()
 
   @DocProperty(
     description =

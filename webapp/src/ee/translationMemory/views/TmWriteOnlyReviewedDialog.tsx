@@ -37,10 +37,7 @@ export const TmWriteOnlyReviewedDialog: React.VFC<Props> = ({
       data-cy="tm-write-only-reviewed-dialog"
     >
       <DialogTitle>
-        <T
-          keyName="translation_memory_settings_title"
-          defaultValue="TM settings"
-        />
+        <T keyName="translation_memory_settings_title" />
       </DialogTitle>
       <DialogContent>
         <Box>

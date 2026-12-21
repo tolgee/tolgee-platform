@@ -17,6 +17,7 @@ import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.postHogEventsCapturedSoFar
 import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.assertj.core.api.Assertions.assertThat
@@ -231,7 +232,7 @@ class ProjectsControllerPublishingTest : ProjectAuthControllerTest("/v2/projects
   @ProjectJWTAuthTestMethod
   fun `publishing and the community page both need a super token`() {
     val headers = HttpHeaders()
-    headers.setBearerAuth(jwtService.emitToken(testData.owner.id, isSuper = false))
+    headers.setBearerAuth(jwtService.emitToken(testData.owner.id, type = UserSessionType.TEST, isSuper = false))
     val url = "/v2/projects/${testData.project.id}"
     performPut("$url/publishing", SetProjectPublicRequest(public = true), headers)
       .andIsForbidden

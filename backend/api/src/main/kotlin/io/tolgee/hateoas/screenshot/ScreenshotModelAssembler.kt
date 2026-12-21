@@ -60,11 +60,14 @@ class ScreenshotModelAssembler(
           }
         },
       location = entity.location,
+      description = entity.description,
       width = entity.width,
       height = entity.height,
     ).add(Link.of(fileUrl, "file"))
       .add(Link.of(thumbnailUrl, "thumbnail"))
   }
+
+  fun fetchableFileUrl(filename: String): String = getFileUrl(getFilenameWithSignature(filename))
 
   private fun getFileUrl(filename: String): String {
     var fileUrl = "${tolgeeProperties.fileStorageUrl}/${FileStoragePath.SCREENSHOTS}/$filename"

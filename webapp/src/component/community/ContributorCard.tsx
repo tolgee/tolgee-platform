@@ -110,10 +110,7 @@ export const ContributorCard = ({
     return () => clearTimeout(timer);
   }, []);
 
-  const profileLabel = t(
-    'community_contributor_card_profile_link',
-    'View profile'
-  );
+  const profileLabel = t('community_contributor_card_profile_link');
   const profileUrl = LINKS.USER_COMMUNITY_PROFILE.build({
     [PARAMS.USER_ID]: props.id,
   });
@@ -131,13 +128,13 @@ export const ContributorCard = ({
     {
       key: 'accepted',
       color: acceptedColor,
-      label: t('community_contributor_outcome_accepted', 'Accepted'),
+      label: t('community_contributor_outcome_accepted'),
       count: accepted,
     },
     {
       key: 'declined',
       color: theme.palette.tokens.state.untranslated,
-      label: t('community_contributor_outcome_declined', 'Declined'),
+      label: t('community_contributor_outcome_declined'),
       count: declined,
     },
   ].filter((o) => o.count > 0);
@@ -161,11 +158,7 @@ export const ContributorCard = ({
             {o.key === 'accepted' && <PercentFormat number={acceptedPercent} />}
           </Box>
           <Box ml={1}>
-            {t(
-              'community_contributor_outcome_count',
-              '{count, plural, one {# suggestion} other {# suggestions}}',
-              { count: o.count }
-            )}
+            {t('community_contributor_outcome_count', { count: o.count })}
           </Box>
         </Fragment>
       ))}
@@ -184,7 +177,7 @@ export const ContributorCard = ({
     >
       {props.lastContributionAt && (
         <>
-          <Box>{t('community_contributor_activity_last', 'Last active')}</Box>
+          <Box>{t('community_contributor_activity_last')}</Box>
           <Box data-cy="community-contributor-card-last-active-date">
             {formatDate(new Date(props.lastContributionAt), {
               dateStyle: 'medium',
@@ -194,9 +187,7 @@ export const ContributorCard = ({
       )}
       {props.firstContributionAt && (
         <>
-          <Box>
-            {t('community_contributor_activity_since', 'Contributing since')}
-          </Box>
+          <Box>{t('community_contributor_activity_since')}</Box>
           <Box data-cy="community-contributor-card-since-date">
             {formatDate(new Date(props.firstContributionAt), {
               dateStyle: 'medium',
@@ -231,7 +222,7 @@ export const ContributorCard = ({
           <UserName name={props.name} />
         </Typography>
         {props.isMe && variant === 'card' && (
-          <Chip size="small" label={t('community_contributor_you', 'You')} />
+          <Chip size="small" label={t('community_contributor_you')} />
         )}
       </Box>
       {variant === 'popover' && hasStats && profilePublic && (
@@ -298,12 +289,8 @@ export const ContributorCard = ({
             data-cy="community-contributor-card-suggestions"
           >
             {hasSuggestions
-              ? t(
-                  'community_contributor_suggestions',
-                  '{count, plural, one {{count, number, ::compact-short} suggestion} other {{count, number, ::compact-short} suggestions}}',
-                  { count: suggested }
-                )
-              : t('community_contributor_no_suggestions', 'No suggestions yet')}
+              ? t('community_contributor_suggestions', { count: suggested })
+              : t('community_contributor_no_suggestions')}
           </Typography>
           {hasSuggestions && (
             <Box
@@ -321,11 +308,7 @@ export const ContributorCard = ({
                 borderRadius="50%"
                 bgcolor={acceptedColor}
               />
-              {t(
-                'community_contributor_accepted',
-                '{count, plural, one {{count, number, ::compact-short} accepted} other {{count, number, ::compact-short} accepted}}',
-                { count: accepted }
-              )}
+              {t('community_contributor_accepted', { count: accepted })}
             </Box>
           )}
         </Box>
@@ -360,10 +343,7 @@ export const ContributorCard = ({
     >
       {props.contributions !== undefined ? (
         <Tooltip
-          title={t(
-            'community_contributor_contributions_hint',
-            'translation, review, comment or suggestion'
-          )}
+          title={t('community_contributor_contributions_hint')}
           {...delayedTooltip}
         >
           <Box
@@ -372,11 +352,9 @@ export const ContributorCard = ({
             gap={0.5}
             data-cy="community-contributor-card-contributions"
           >
-            {t(
-              'community_contributor_contributions',
-              '{count, plural, one {{count, number, ::compact-short} contribution} other {{count, number, ::compact-short} contributions}}',
-              { count: props.contributions }
-            )}
+            {t('community_contributor_contributions', {
+              count: props.contributions,
+            })}
             <InfoCircle width={14} height={14} />
           </Box>
         </Tooltip>
@@ -391,7 +369,7 @@ export const ContributorCard = ({
             gap={0.5}
             data-cy="community-contributor-card-last-active"
           >
-            {t('community_contributor_last_active', 'Active {time}', {
+            {t('community_contributor_last_active', {
               time: timeDistance(props.lastContributionAt),
             })}
             <Calendar width={14} height={14} />

@@ -7,6 +7,8 @@ import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -22,6 +24,11 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
     testData = LanguagePermissionsTestData()
     this.projectSupplier = { testData.project }
     testDataService.saveTestData(testData.root)
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @ProjectJWTAuthTestMethod
@@ -43,6 +50,63 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
   fun `allows access for user with all language permissions - update`() {
     userAccount = testData.translateAllUser
     performUpdate("en").andIsOk
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies access for user without the language permission - create key`() {
+    userAccount = testData.keysCreateTranslateEnOnlyUser
+    performCreate("new key", mapOf("en" to "en", "de" to "de")).andIsForbidden
+    keyService.find(testData.project.id, "new key", null).assert.isNull()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `allows creating key with empty values for non-permitted languages, stored as untranslated`() {
+    userAccount = testData.keysCreateTranslateEnOnlyUser
+    performCreate("new key", mapOf("en" to "en", "de" to ""))
+      .andIsOk
+      .andAssertThatJson {
+        node("translations.en.state").isEqualTo("TRANSLATED")
+        node("translations.de.state").isEqualTo("UNTRANSLATED")
+      }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies creating plural key with empty value for non-permitted language`() {
+    userAccount = testData.keysCreateTranslateEnOnlyUser
+    performCreate(
+      "new key",
+      mapOf("en" to "{count, plural, one {# item} other {# items}}", "de" to ""),
+    ).andIsForbidden
+    keyService.find(testData.project.id, "new key", null).assert.isNull()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies creating key for user without keys create permission`() {
+    userAccount = testData.keysEditTranslateUser
+    performCreate("new key", mapOf("en" to "en")).andIsForbidden
+    keyService.find(testData.project.id, "new key", null).assert.isNull()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies access for user without the language permission - set outdated`() {
+    userAccount = testData.stateChangeScopeUser
+    performSetOutdated(testData.germanTranslation.id).andIsForbidden
+    translationService
+      .get(testData.germanTranslation.id)
+      .outdated.assert
+      .isFalse()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `allows access for user with language permission - set outdated`() {
+    userAccount = testData.stateChangeScopeUser
+    performSetOutdated(testData.englishTranslation.id).andIsOk
   }
 
   @ProjectJWTAuthTestMethod
@@ -110,6 +174,19 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
         null,
         mutableMapOf(lang to lang),
       ),
+    )
+
+  private fun performCreate(
+    keyName: String,
+    translations: Map<String, String>,
+  ) = performProjectAuthPost(
+    "/translations",
+    SetTranslationsWithKeyDto(keyName, null, translations),
+  )
+
+  private fun performSetOutdated(translationId: Long) =
+    performProjectAuthPut(
+      "/translations/$translationId/set-outdated-flag/true",
     )
 
   private fun performSetState(translationId: Long) =

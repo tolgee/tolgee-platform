@@ -30,6 +30,12 @@ When images are secured. Encrypted timestamp is appended to the filename.
   val createdAt: Date?,
   val keyReferences: List<KeyInScreenshotModel>,
   val location: String?,
+  @Schema(
+    description =
+      "What the screenshot shows. Set when the screenshot is attached. " +
+        "Not shown in the Tolgee UI: it is mainly for agents managing screenshots.",
+  )
+  val description: String?,
   val width: Int?,
   val height: Int?,
 ) : RepresentationModel<ScreenshotModel>()

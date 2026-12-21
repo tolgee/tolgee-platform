@@ -42,23 +42,12 @@ export const GlossaryEmptyListMessage: React.VFC<Props> = ({
         <EmptyWizardCard
           dataCy="glossary-empty-add-term-button"
           icon={<PlusCircle />}
-          title={
-            <T
-              keyName="glossary_empty_placeholder_add_term_title"
-              defaultValue="Add a term"
-            />
-          }
+          title={<T keyName="glossary_empty_placeholder_add_term_title" />}
           description={
-            <T
-              keyName="glossary_empty_placeholder_add_term_description"
-              defaultValue="Define a term and its translations so the editor can suggest them consistently."
-            />
+            <T keyName="glossary_empty_placeholder_add_term_description" />
           }
           buttonLabel={
-            <T
-              keyName="glossary_empty_placeholder_add_term_button"
-              defaultValue="Add term"
-            />
+            <T keyName="glossary_empty_placeholder_add_term_button" />
           }
           buttonDisabled={!onCreateTerm}
           onClick={() => onCreateTerm?.()}
@@ -68,10 +57,7 @@ export const GlossaryEmptyListMessage: React.VFC<Props> = ({
               sx={{ visibility: 'hidden' }}
             >
               <Typography variant="body2">
-                <T
-                  keyName="glossary_empty_placeholder_add_term_best_practices"
-                  defaultValue="Best practices for glossary terms"
-                />
+                <T keyName="glossary_empty_placeholder_add_term_best_practices" />
               </Typography>
             </Link>
           }
@@ -79,33 +65,19 @@ export const GlossaryEmptyListMessage: React.VFC<Props> = ({
         <EmptyWizardCard
           dataCy="glossary-empty-import-terms-button"
           icon={<UploadCloud02 />}
-          title={
-            <T
-              keyName="glossary_empty_placeholder_import_terms_title"
-              defaultValue="Import terms"
-            />
-          }
+          title={<T keyName="glossary_empty_placeholder_import_terms_title" />}
           description={
-            <T
-              keyName="glossary_empty_placeholder_import_terms_description"
-              defaultValue="Bulk-load terms from a CSV file you already maintain elsewhere."
-            />
+            <T keyName="glossary_empty_placeholder_import_terms_description" />
           }
           buttonLabel={
-            <T
-              keyName="glossary_empty_placeholder_import_terms_button"
-              defaultValue="Import CSV"
-            />
+            <T keyName="glossary_empty_placeholder_import_terms_button" />
           }
           buttonDisabled={!onImport}
           onClick={() => onImport?.()}
           footer={
             <Link href="https://docs.tolgee.io/platform/glossaries/importing_and_exporting_glossaries">
               <Typography variant="body2">
-                <T
-                  keyName="glossary_empty_placeholder_import_terms_csv_format"
-                  defaultValue="CSV format reference"
-                />
+                <T keyName="glossary_empty_placeholder_import_terms_csv_format" />
               </Typography>
             </Link>
           }

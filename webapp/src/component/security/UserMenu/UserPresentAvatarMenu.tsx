@@ -4,6 +4,7 @@ import { T, useTranslate } from '@tolgee/react';
 import { Link, useHistory, useLocation } from 'react-router-dom';
 
 import {
+  useIsAdminAccessBlocked,
   useIsAdminOrSupporter,
   useIsSsoMigrationRequired,
   usePreferredOrganization,
@@ -55,6 +56,9 @@ export const UserPresentAvatarMenu: React.FC<
   const [anchorEl, setAnchorEl] = useState(null);
   const user = useUser()!;
   const isAdminOrSupporter = useIsAdminOrSupporter();
+  const isAdminAccessBlocked = useIsAdminAccessBlocked();
+  const canOpenAdministrationOrItsExplanation =
+    isAdminOrSupporter || isAdminAccessBlocked;
 
   const isSsoMigrationRequired = useIsSsoMigrationRequired();
 
@@ -170,7 +174,7 @@ export const UserPresentAvatarMenu: React.FC<
         <ThemeItem />
         <StyledDivider />
 
-        {isAdminOrSupporter && (
+        {canOpenAdministrationOrItsExplanation && (
           <MenuItem
             component={Link}
             to={LINKS.ADMINISTRATION_ORGANIZATIONS.build()}

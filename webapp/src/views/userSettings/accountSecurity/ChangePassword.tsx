@@ -54,7 +54,7 @@ export const ChangePassword: FunctionComponent<
   if (!user) return null;
 
   return (
-    <Box>
+    <Box data-cy="account-security-change-password">
       <Typography variant="h6">
         <T keyName="Password" />
       </Typography>
@@ -74,8 +74,16 @@ export const ChangePassword: FunctionComponent<
             name="currentPassword"
             type="password"
             label={<T keyName="current-password" />}
+            inputProps={{
+              'data-cy': 'account-security-current-password-input',
+            }}
           />
-          <PasswordFieldWithValidation label={<NewPasswordLabel />} />
+          <PasswordFieldWithValidation
+            label={<NewPasswordLabel />}
+            inputProps={{
+              'data-cy': 'account-security-new-password-input',
+            }}
+          />
         </StyledInputFields>
       </StandardForm>
     </Box>

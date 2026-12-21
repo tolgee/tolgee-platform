@@ -3,9 +3,11 @@ package io.tolgee.api.v2.controllers
 import io.tolgee.api.mcp.McpFacade
 import io.tolgee.api.mcp.checkValid
 import io.tolgee.component.LanguageValidator
+import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.language.LanguageFilters
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Language
 import io.tolgee.security.ProjectHolder
 import io.tolgee.service.language.LanguageService
@@ -27,6 +29,15 @@ class LanguagesFacade(
   ): Page<LanguageDto> = languageService.getPaged(projectHolder.project.id, pageable, filters)
 
   fun findByTag(tag: String): LanguageDto? = languageService.findByTag(tag, projectHolder.project.id)
+
+  fun getByTag(tag: String): LanguageDto = findByTag(tag) ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND, tag)
+
+  fun getByTags(tags: List<String>): List<LanguageDto> {
+    val languages = tags.associateWith { findByTag(it) }
+    val notFound = languages.filterValues { it == null }.keys
+    if (notFound.isNotEmpty()) throw NotFoundException(Message.LANGUAGE_NOT_FOUND, notFound.toList())
+    return languages.values.filterNotNull()
+  }
 
   fun createLanguage(dto: LanguageRequest): Language {
     validator.checkValid(dto)

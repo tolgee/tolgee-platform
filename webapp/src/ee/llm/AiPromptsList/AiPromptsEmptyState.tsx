@@ -8,7 +8,7 @@ import {
 import { T, useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
 
-import PromptImage from 'tg.svgs/prompts/promptImage.svg?react';
+import { PromptImage } from '@tginternal/library/illustrations';
 import { EmptyState } from 'tg.component/common/EmptyState';
 import { getAiPlaygroundUrl } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';

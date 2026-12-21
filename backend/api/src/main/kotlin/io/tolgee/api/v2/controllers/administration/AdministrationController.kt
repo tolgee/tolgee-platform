@@ -12,12 +12,14 @@ import io.tolgee.hateoas.organization.OrganizationModelAssembler
 import io.tolgee.hateoas.userAccount.UserAccountModel
 import io.tolgee.hateoas.userAccount.UserAccountModelAssembler
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AuthAuditEventType
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.openApiDocs.OpenApiSelfHostedExtension
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.security.AuthAuditService
 import io.tolgee.service.security.UserAccountService
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -56,6 +58,7 @@ class AdministrationController(
   private val pagedResourcesAssembler: PagedResourcesAssembler<UserAccount>,
   private val userAccountModelAssembler: UserAccountModelAssembler,
   private val jwtService: JwtService,
+  private val authAuditService: AuthAuditService,
 ) : IController {
   @GetMapping(value = ["/organizations"])
   @Operation(summary = "Get all server organizations")
@@ -101,6 +104,7 @@ class AdministrationController(
       throw BadRequestException(Message.CANNOT_DELETE_INITIAL_USER)
     }
     userAccountService.delete(userId)
+    recordAdminAction(AuthAuditEventType.USER_DELETED, userId)
   }
 
   @PutMapping(value = ["/users/{userId}/disable"])
@@ -119,6 +123,7 @@ class AdministrationController(
       throw BadRequestException(Message.CANNOT_DISABLE_YOUR_OWN_ACCOUNT)
     }
     userAccountService.disable(userId, UserDisabledBy.ADMIN)
+    recordAdminAction(AuthAuditEventType.USER_DISABLED, userId)
   }
 
   @PutMapping(value = ["/users/{userId}/enable"])
@@ -128,6 +133,7 @@ class AdministrationController(
     @PathVariable userId: Long,
   ) {
     userAccountService.enable(userId, UserDisabledBy.ADMIN)
+    recordAdminAction(AuthAuditEventType.USER_ENABLED, userId)
   }
 
   @PutMapping(value = ["/users/{userId:[0-9]+}/set-role/{role}"])
@@ -138,8 +144,14 @@ class AdministrationController(
     @PathVariable role: UserAccount.Role,
   ) {
     val user = userAccountService.get(userId)
+    val previousRole = user.role
     user.role = role
     userAccountService.save(user)
+    recordAdminAction(
+      AuthAuditEventType.USER_ROLE_CHANGED,
+      userId,
+      mutableMapOf("from" to previousRole?.name, "to" to role.name),
+    )
   }
 
   @GetMapping(value = ["/users/{userId:[0-9]+}/generate-token"])
@@ -166,5 +178,18 @@ class AdministrationController(
       throw BadRequestException(Message.IMPERSONATION_OF_ADMIN_BY_SUPPORTER_NOT_ALLOWED)
     }
     return jwtService.emitImpersonationToken(user.id)
+  }
+
+  private fun recordAdminAction(
+    type: AuthAuditEventType,
+    targetUserId: Long,
+    data: MutableMap<String, Any?>? = null,
+  ) {
+    authAuditService.record(
+      type = type,
+      userAccountId = authenticationFacade.authenticatedUser.id,
+      targetId = targetUserId,
+      data = data,
+    )
   }
 }

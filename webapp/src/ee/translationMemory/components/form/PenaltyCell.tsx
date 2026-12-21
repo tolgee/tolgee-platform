@@ -97,7 +97,7 @@ export const PenaltyCell: React.VFC<Props> = ({
   if (readOnly) {
     const label = isOverride
       ? `${override}%`
-      : t('translation_memory_penalty_default_chip', '{value}%', {
+      : t('translation_memory_penalty_default_chip', {
           value: defaultPenalty,
         });
     return <ReadOnlyChip data-cy={dataCy}>{label}</ReadOnlyChip>;
@@ -105,12 +105,7 @@ export const PenaltyCell: React.VFC<Props> = ({
 
   if (!isOverride && !editingInherit) {
     return (
-      <Tooltip
-        title={t(
-          'translation_memory_penalty_default_chip_tooltip',
-          'Inherits TM default. Click to override.'
-        )}
-      >
+      <Tooltip title={t('translation_memory_penalty_default_chip_tooltip')}>
         <DefaultChip
           type="button"
           onClick={() => {
@@ -119,7 +114,7 @@ export const PenaltyCell: React.VFC<Props> = ({
           }}
           data-cy={dataCy}
         >
-          {t('translation_memory_penalty_default_chip', '{value}%', {
+          {t('translation_memory_penalty_default_chip', {
             value: defaultPenalty,
           })}
         </DefaultChip>
@@ -164,12 +159,7 @@ export const PenaltyCell: React.VFC<Props> = ({
           ),
         }}
       />
-      <Tooltip
-        title={t(
-          'translation_memory_penalty_reset_tooltip',
-          'Reset to TM default'
-        )}
-      >
+      <Tooltip title={t('translation_memory_penalty_reset_tooltip')}>
         <IconButton
           size="small"
           onClick={() => {

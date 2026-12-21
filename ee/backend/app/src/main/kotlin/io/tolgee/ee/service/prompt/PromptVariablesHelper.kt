@@ -12,6 +12,7 @@ import io.tolgee.formats.DEFAULT_PLURAL_ARGUMENT_NAME
 import io.tolgee.formats.getPluralForms
 import io.tolgee.formats.toIcuPluralString
 import io.tolgee.model.key.Key
+import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.translation.Translation
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.key.ScreenshotService
@@ -278,6 +279,14 @@ class PromptVariablesHelper(
     return result
   }
 
+  private fun formatUsageContext(items: List<KeyUsageContextItem>?): String {
+    if (items.isNullOrEmpty()) return ""
+    return items.joinToString("\n") { item ->
+      if (item.description.isBlank()) return@joinToString "- ${item.component}"
+      "- ${item.component}: ${item.description}"
+    }
+  }
+
   private fun getRelatedKeysVar(
     projectId: Long,
     tLanguage: LanguageDto?,
@@ -372,6 +381,7 @@ class PromptVariablesHelper(
     val keyVar = Variable("key")
     keyVar.props.add(Variable("name", key?.name))
     keyVar.props.add(Variable("description", key?.keyMeta?.description ?: ""))
+    keyVar.props.add(Variable("usageContext", formatUsageContext(key?.keyMeta?.usageContext)))
     keyVar.props.add(Variable("maxCharLimit", key?.maxCharLimit))
     variables.add(keyVar)
 

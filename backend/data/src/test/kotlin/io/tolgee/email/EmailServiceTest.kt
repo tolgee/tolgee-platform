@@ -150,6 +150,9 @@ class EmailServiceTest {
       .contains("&lt;a href=&quot;https://pwned.example.com&quot;")
       .doesNotContain("pwn49")
       .contains("pwn[[\${7*7}]]")
+      .contains(
+        "Tagged <b>&lt;a href=&quot;https://pwned.example.com&quot;&gt;totally legit text&lt;/a&gt;pwn&#91;&#91;\${7*7}]]</b>",
+      )
   }
 
   @Test

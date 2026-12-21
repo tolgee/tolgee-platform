@@ -3,10 +3,9 @@ import { useEnabledFeatures } from 'tg.globalContext/helpers';
 
 type Props = {
   projectId: number;
-  enabled?: boolean;
 };
 
-export const useProjectGlossaries = ({ projectId, enabled = true }: Props) => {
+export const useProjectGlossaries = ({ projectId }: Props) => {
   const { isEnabled } = useEnabledFeatures();
   const glossaryFeatureEnabled = isEnabled('GLOSSARY');
   const query = useApiQuery({
@@ -14,8 +13,9 @@ export const useProjectGlossaries = ({ projectId, enabled = true }: Props) => {
     method: 'get',
     path: { projectId },
     options: {
-      enabled: enabled && glossaryFeatureEnabled,
+      enabled: glossaryFeatureEnabled,
       keepPreviousData: true,
+      staleTime: 60_000,
       noGlobalLoading: true,
     },
   });

@@ -62,6 +62,7 @@ class EeStartBatchJobController(
       Feature.TRANSLATION_LABELS,
     )
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     securityService.checkLabelIdsExistAndIsFromProject(data.labelIds, projectHolder.project.id)
     return batchJobService
       .startJob(
@@ -87,6 +88,7 @@ class EeStartBatchJobController(
       Feature.TRANSLATION_LABELS,
     )
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     securityService.checkLabelIdsExistAndIsFromProject(data.labelIds, projectHolder.project.id)
     return batchJobService
       .startJob(

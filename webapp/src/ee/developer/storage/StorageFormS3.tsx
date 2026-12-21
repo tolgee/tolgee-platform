@@ -91,12 +91,7 @@ export const StorageFormS3 = ({
                 size="small"
                 name="s3ContentStorageConfig.path"
                 label={
-                  <LabelHint
-                    title={t(
-                      'storage_form_s3_path_hint',
-                      'Optional subdirectory inside the bucket, e.g. "i18n". Leave empty to use the bucket root.'
-                    )}
-                  >
+                  <LabelHint title={t('storage_form_s3_path_hint')}>
                     Path prefix
                   </LabelHint>
                 }
@@ -106,12 +101,7 @@ export const StorageFormS3 = ({
                 size="small"
                 name="s3ContentStorageConfig.accessKey"
                 label={
-                  <LabelHint
-                    title={t(
-                      'storage_form_s3_access_key_hint',
-                      'Requires "s3:PutObject", "s3:GetObject", "s3:DeleteObject" (and "s3:ListBucket" if "Prune before publish" is enabled) on the bucket. For Cloudflare R2: use an API token with "Object Read & Write" permission.'
-                    )}
-                  >
+                  <LabelHint title={t('storage_form_s3_access_key_hint')}>
                     Access key
                   </LabelHint>
                 }
@@ -132,15 +122,11 @@ export const StorageFormS3 = ({
                 name="s3ContentStorageConfig.endpoint"
                 label={
                   <LabelHint
-                    title={t(
-                      'storage_form_s3_endpoint_hint',
-                      'e.g. "{awsExample}", "{r2Example}"',
-                      {
-                        awsExample: 'https://s3.eu-central-1.amazonaws.com',
-                        r2Example:
-                          'https://<account-id>.r2.cloudflarestorage.com',
-                      }
-                    )}
+                    title={t('storage_form_s3_endpoint_hint', {
+                      awsExample: 'https://s3.eu-central-1.amazonaws.com',
+                      r2Example:
+                        'https://<account-id>.r2.cloudflarestorage.com',
+                    })}
                   >
                     Endpoint
                   </LabelHint>
@@ -151,12 +137,7 @@ export const StorageFormS3 = ({
                 size="small"
                 name="s3ContentStorageConfig.signingRegion"
                 label={
-                  <LabelHint
-                    title={t(
-                      'storage_form_s3_signing_region_hint',
-                      'e.g. "eu-central-1", "auto" for Cloudflare'
-                    )}
-                  >
+                  <LabelHint title={t('storage_form_s3_signing_region_hint')}>
                     Signing region
                   </LabelHint>
                 }
@@ -167,16 +148,12 @@ export const StorageFormS3 = ({
                 name="publicUrlPrefix"
                 label={
                   <LabelHint
-                    title={t(
-                      'storage_form_s3_public_url_prefix_hint',
-                      'e.g. "{awsExample}", "{r2Example}"',
-                      {
-                        awsExample:
-                          'https://<bucket-name>.s3.eu-central-1.amazonaws.com',
-                        r2Example:
-                          'https://<account-id>.r2.cloudflarestorage.com/<bucket-name>',
-                      }
-                    )}
+                    title={t('storage_form_s3_public_url_prefix_hint', {
+                      awsExample:
+                        'https://<bucket-name>.s3.eu-central-1.amazonaws.com',
+                      r2Example:
+                        'https://<account-id>.r2.cloudflarestorage.com/<bucket-name>',
+                    })}
                   >
                     {t('storage_form_public_url_prefix')}
                   </LabelHint>
@@ -191,13 +168,8 @@ export const StorageFormS3 = ({
                   />
                 }
                 label={
-                  <LabelHint
-                    title={t(
-                      'storage_form_s3_public_read_hint',
-                      'Uploads files as public-read. Needed for storages that make new files private, like DigitalOcean Spaces. On AWS, the access key also needs "s3:PutObjectAcl". Leave it off for AWS buckets with ACLs disabled.'
-                    )}
-                  >
-                    {t('storage_form_s3_public_read', 'Upload files as public')}
+                  <LabelHint title={t('storage_form_s3_public_read_hint')}>
+                    {t('storage_form_s3_public_read')}
                   </LabelHint>
                 }
               />

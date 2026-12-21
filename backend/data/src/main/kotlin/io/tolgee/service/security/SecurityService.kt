@@ -96,9 +96,14 @@ class SecurityService(
     credential: ScopedCredential,
     projectId: Long,
   ) {
-    if (credential.coversProject(projectId)) return
+    if (credentialCoversProject(credential, projectId)) return
     throw PermissionException(credential.projectMismatchMessage)
   }
+
+  private fun credentialCoversProject(
+    credential: ScopedCredential,
+    projectId: Long,
+  ): Boolean = projectService.findDto(projectId)?.let { credential.coversProject(it) } ?: false
 
   fun currentPermittedScopesContain(scope: Scope): Boolean {
     return currentPermittedScopesContain(listOf(scope))
@@ -133,7 +138,7 @@ class SecurityService(
         ).toSet()
 
     val credential = authenticationFacade.scopedCredential ?: return scopes
-    if (!credential.coversProject(projectId)) return emptySet()
+    if (!credentialCoversProject(credential, projectId)) return emptySet()
     return scopes.intersect(Scope.expand(credential.scopes).toSet())
   }
 
@@ -621,16 +626,31 @@ class SecurityService(
 
   fun checkBranchModify(entity: BranchMergeableEntity<*, *>) {
     val key = entity.resolveKey() ?: return
-    val branch = key.branch
-    if (branch != null && !branch.isDefault) {
-      // Entity is on a non-default branch; branching feature must be enabled
-      projectFeatureGuard.checkEnabled(Feature.BRANCHING, key.project)
-      checkBranchModify(branch, key.project.id)
-    } else if (projectFeatureGuard.isFeatureEnabled(Feature.BRANCHING, key.project)) {
-      // Entity is on default branch; only check protection when feature is enabled
-      val effectiveBranch = branch ?: branchService.getDefaultBranch(key.project.id)
-      checkBranchModify(effectiveBranch, key.project.id)
+    checkKeyBranchModify(key.branch, key.project)
+  }
+
+  fun checkBranchModifyByKeyIds(
+    project: Project,
+    keyIds: List<Long>,
+  ) {
+    keyIds
+      .chunked(KEY_ID_LOOKUP_CHUNK_SIZE)
+      .flatMap { keyRepository.getBranchesForKeyIds(it, project.id) }
+      .distinctBy { it?.id }
+      .forEach { checkKeyBranchModify(it, project) }
+  }
+
+  private fun checkKeyBranchModify(
+    keyBranch: Branch?,
+    project: Project,
+  ) {
+    if (keyBranch != null && !keyBranch.isDefault) {
+      projectFeatureGuard.checkEnabled(Feature.BRANCHING, project)
+      checkBranchModify(keyBranch, project.id)
+      return
     }
+    if (!projectFeatureGuard.isFeatureEnabled(Feature.BRANCHING, project)) return
+    checkBranchModify(keyBranch ?: branchService.getDefaultBranch(project.id), project.id)
   }
 
   private fun checkBranchModify(

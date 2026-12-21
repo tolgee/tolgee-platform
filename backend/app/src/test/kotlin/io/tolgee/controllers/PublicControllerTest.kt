@@ -13,6 +13,10 @@ import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.notifications.NotificationChannel
+import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.testing.AbstractControllerTest
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -49,10 +53,14 @@ class PublicControllerTest : AbstractControllerTest() {
     tolgeeProperties.authentication.blockEmailAliases = blockEmailAliases
     tolgeeProperties.authentication.blockedEmailDomains.clear()
     tolgeeProperties.authentication.allowedEmailDomains.clear()
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.clear()
   }
 
   @Autowired
   lateinit var postHog: PostHog
+
+  @Autowired
+  lateinit var notificationSettingsService: NotificationSettingsService
 
   @Test
   fun `creates organization`() {
@@ -87,6 +95,26 @@ class PublicControllerTest : AbstractControllerTest() {
     val dto = SignUpDto(name = " Al ", password = "aaaaaaaaa", email = "aaaa@aaaa.com")
     performPost("/api/public/sign_up", dto).andIsOk
     assertThat(organizationRepository.findAllByName("Al Organization")).hasSize(1)
+  }
+
+  @Test
+  fun `a new account gets a weekly summary of new keys, strings to check and suggestions`() {
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "weekly.summary@example.com")
+    performPost("/api/public/sign_up", dto).andIsOk
+
+    val user = userAccountService.findActive("weekly.summary@example.com")!!
+    user.summaryFrequency.assert.isEqualTo(SummaryFrequency.WEEKLY)
+    notificationSettingsService.isCustomized(user).assert.isFalse()
+    notificationSettingsService
+      .getSettings(user)
+      .filter { it.channel == NotificationChannel.EMAIL && it.enabled }
+      .map { it.group }
+      .assert
+      .contains(
+        NotificationTypeGroup.NEW_KEYS,
+        NotificationTypeGroup.TRANSLATIONS_TO_CHECK,
+        NotificationTypeGroup.SUGGESTIONS,
+      ).doesNotContain(NotificationTypeGroup.COMMENTS)
   }
 
   @Test
@@ -327,5 +355,21 @@ class PublicControllerTest : AbstractControllerTest() {
     dbPopulator.createUserIfNotExists("foo@gmail.com")
     val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "foo+spam@gmail.com")
     performPost("/api/public/sign_up", dto).andIsOk
+  }
+
+  @Test
+  fun `allows a plus-alias for a domain in emailAliasesAllowedDomains`() {
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.add("Dialect.cz")
+    dbPopulator.createUserIfNotExists("foo@dialect.cz")
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "foo+tester@dialect.cz")
+    performPost("/api/public/sign_up", dto).andIsOk
+  }
+
+  @Test
+  fun `still rejects an exact duplicate for a domain in emailAliasesAllowedDomains`() {
+    tolgeeProperties.authentication.emailAliasesAllowedDomains.add("dialect.cz")
+    dbPopulator.createUserIfNotExists("foo+tester@dialect.cz")
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "FOO+tester@dialect.cz")
+    performPost("/api/public/sign_up", dto).andIsBadRequest
   }
 }

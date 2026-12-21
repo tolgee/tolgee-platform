@@ -6,6 +6,7 @@ import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
+import io.tolgee.model.views.WorkRecipientRowView
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -13,6 +14,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import java.util.Date
 import java.util.Optional
 
@@ -39,9 +41,9 @@ private const val PROJECT_PERMISSIONS_CTE = """
             pe.scopes,
             pe.project_id,
             pe.type,
-            array_remove(array_agg(pe_view.view_languages_id), null)          as view_languages,
-            array_remove(array_agg(pe_edit.languages_id), null)               as edit_languages,
-            array_remove(array_agg(pe_state.state_change_languages_id), null) as state_languages
+            array_remove(array_agg(distinct pe_view.view_languages_id), null) as view_languages,
+            array_remove(array_agg(distinct pe_edit.languages_id), null) as edit_languages,
+            array_remove(array_agg(distinct pe_state.state_change_languages_id), null) as state_languages
         from permission pe
                  left join permission_view_languages pe_view on pe.id = pe_view.permission_id
                  left join permission_languages pe_edit on pe.id = pe_edit.permission_id
@@ -99,6 +101,34 @@ private const val PROJECT_PERMISSIONS_MAIN = """
     )
 """
 
+private const val PROJECT_MEMBER_IDS = """
+    select pm.user_id from permission pm where pm.project_id = :projectId and pm.user_id is not null
+    union
+    select om.user_id from organization_role om
+        join project op on op.organization_owner_id = om.organization_id
+    where op.id = :projectId
+"""
+
+private const val MENTIONABLE_USERS = """
+    , mentionable as (
+        select ua.id $PROJECT_PERMISSIONS_MAIN and ua.id in ($PROJECT_MEMBER_IDS)
+        union
+        select members.user_id from ($PROJECT_MEMBER_IDS) members
+        where exists (select 1 from project pub where pub.id = :projectId and pub.is_public)
+        union
+        select pc.user_id from project_contributor pc where :withContributors and pc.project_id = :projectId
+    )
+"""
+private const val MENTIONABLE_USERS_MAIN = """
+    from user_account ua
+        join mentionable m on m.id = ua.id
+    where ua.deleted_at is null and ua.disabled_at is null and (
+        cast(:search as text) is null
+        or lower(ua.name) like lower(concat('%', cast(:search as text), '%'))
+        or (:searchUsername and lower(ua.username) like lower(concat('%', cast(:search as text), '%')))
+    )
+"""
+
 @Repository
 @Lazy
 interface UserAccountRepository : JpaRepository<UserAccount, Long> {
@@ -150,6 +180,7 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
      ua.password = null, 
      ua.totpKey = null, 
      ua.mfaRecoveryCodes = null,
+     ua.webauthnUserHandle = null,
      ua.thirdPartyAuthId = null,
      ua.thirdPartyAuthType = null,
      ua.avatarHash = null,
@@ -188,6 +219,30 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     newTimeStep: Long,
   ): Int
 
+  @Modifying
+  @Transactional
+  @Query(nativeQuery = true, value = "update user_account set next_summary_at = :at where id = :id")
+  fun setNextSummaryAt(
+    id: Long,
+    at: Date?,
+  )
+
+  @Modifying
+  @Transactional
+  @Query("update UserAccount ua set ua.passkeysReviewRequired = :required where ua.id = :id")
+  fun setPasskeysReviewRequired(
+    id: Long,
+    required: Boolean,
+  )
+
+  @Modifying
+  @Transactional
+  @Query("update UserAccount ua set ua.webauthnUserHandle = :handle where ua.id = :id")
+  fun setWebauthnUserHandle(
+    id: Long,
+    handle: ByteArray?,
+  )
+
   @Query(
     """
   select new io.tolgee.dtos.queryResults.UserAccountView(
@@ -201,7 +256,11 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     ua.role,
     ua.isInitialUser,
     ua.totpKey,
-    ua.profileVisibility
+    case when exists (select p.id from UserPasskey p where p.userAccount.id = ua.id) then true else false end,
+    ua.passkeysReviewRequired,
+    ua.profileVisibility,
+    ua.createdAt,
+    case when ua.password is not null and ua.password <> '' then true else false end
   ) from UserAccount ua
   left join ua.emailVerification ev
   where ua.id = :userAccountId and ua.deletedAt is null and ua.disabledAt is null
@@ -384,6 +443,70 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
   """,
   )
   fun findDemoByUsernames(usernames: List<String>): List<UserAccount>
+
+  @Query(
+    nativeQuery = true,
+    value =
+      PROJECT_PERMISSIONS_CTE + """
+    select ua.id as "userId", o_r.type as "organizationRole", pe.id as "permissionId", pe.type as "permissionType",
+        array_to_string(pe.scopes, ',') as "scopes",
+        array_to_string(pe.edit_languages, ',') as "editLanguages",
+        array_to_string(pe.state_languages, ',') as "stateLanguages",
+        array_to_string(pe.view_languages, ',') as "viewLanguages",
+        ua.summary_frequency as "summaryFrequency"
+    from user_account ua
+        left join projectPermissions pe on pe.user_id = ua.id
+        left join project p on p.id = :projectId
+        left join organization_role o_r on o_r.user_id = ua.id and o_r.organization_id = p.organization_owner_id
+    where ua.id in ($PROJECT_MEMBER_IDS)
+        and (pe.project_id = :projectId or o_r.user_id is not null)
+        and ua.deleted_at is null and ua.disabled_at is null
+        and (cast(:userId as bigint) is null or ua.id = :userId)
+    """,
+  )
+  fun findWorkRecipientRows(
+    projectId: Long,
+    userId: Long?,
+  ): List<WorkRecipientRowView>
+
+  @Query(
+    nativeQuery = true,
+    value = PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select ua.id" + MENTIONABLE_USERS_MAIN + "and ua.id in :ids",
+  )
+  fun findMentionableUserIdsAmong(
+    projectId: Long,
+    filterId: Collection<Long>,
+    scopes: String?,
+    projectRoles: Collection<String>,
+    viewLanguageId: Long?,
+    editLanguageId: Long?,
+    stateLanguageId: Long?,
+    withContributors: Boolean,
+    search: String?,
+    searchUsername: Boolean,
+    ids: Collection<Long>,
+  ): List<Long>
+
+  @Query(
+    nativeQuery = true,
+    value =
+      PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select ua.id" + MENTIONABLE_USERS_MAIN +
+        "order by lower(ua.name), ua.id",
+    countQuery = PROJECT_PERMISSIONS_CTE + MENTIONABLE_USERS + "select count(ua.id)" + MENTIONABLE_USERS_MAIN,
+  )
+  fun findMentionableUserIds(
+    projectId: Long,
+    filterId: Collection<Long>,
+    scopes: String?,
+    projectRoles: Collection<String>,
+    viewLanguageId: Long?,
+    editLanguageId: Long?,
+    stateLanguageId: Long?,
+    withContributors: Boolean,
+    search: String?,
+    searchUsername: Boolean,
+    pageable: Pageable,
+  ): Page<Long>
 
   @Query(
     nativeQuery = true,

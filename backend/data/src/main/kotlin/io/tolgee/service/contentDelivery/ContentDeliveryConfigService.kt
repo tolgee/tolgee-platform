@@ -18,12 +18,12 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.util.SlugGenerator
 import jakarta.persistence.EntityManager
+import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import kotlin.random.Random
 
 @Suppress("SpringJavaInjectionPointsAutowiringInspection")
 @Service
@@ -116,7 +116,7 @@ class ContentDeliveryConfigService(
   }
 
   fun random32byteHexString(): String {
-    return (1..32).joinToString("") { Random.nextInt(0, 16).toString(16) }
+    return RandomStringUtils.secure().next(32, "0123456789abcdef")
   }
 
   private fun getStorage(

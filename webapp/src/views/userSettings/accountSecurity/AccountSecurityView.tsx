@@ -21,6 +21,9 @@ import { EnableMfaDialog } from './EnableMfaDialog';
 import { MfaRecoveryCodesDialog } from './MfaRecoveryCodesDialog';
 import { DisableMfaDialog } from './DisableMfaDialog';
 import { ChangeAuthProvider } from './ChangeAuthProvider';
+import { PasskeysSettings } from 'tg.views/userSettings/accountSecurity/passkeys/PasskeysSettings';
+import { usePasskeysAvailableForUser } from 'tg.views/userSettings/accountSecurity/passkeys/usePasskeysAvailableForUser';
+import { AccountConnectedApps, AccountSessions } from 'tg.ee';
 
 export const AccountSecurityView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -29,6 +32,7 @@ export const AccountSecurityView: FunctionComponent<
   const user = useUser();
   const config = useConfig();
   const isEmailVerified = useIsEmailVerified();
+  const showPasskeys = usePasskeysAvailableForUser();
   const resetResetLoadable = useApiMutation({
     url: '/api/public/reset_password_request',
     method: 'post',
@@ -98,6 +102,8 @@ export const AccountSecurityView: FunctionComponent<
             <T keyName="account-security-set-password" />
           </LoadingButton>
         </Box>
+        <AccountSessions />
+        <AccountConnectedApps />
       </BaseUserSettingsView>
     );
   }
@@ -126,9 +132,13 @@ export const AccountSecurityView: FunctionComponent<
         <>
           <ChangePassword />
           <MfaSettings />
+          {showPasskeys && <PasskeysSettings />}
           <ChangeAuthProvider />
         </>
       )}
+
+      <AccountSessions />
+      <AccountConnectedApps />
 
       {isEmailVerified && (
         <>

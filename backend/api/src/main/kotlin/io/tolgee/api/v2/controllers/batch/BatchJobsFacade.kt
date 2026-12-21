@@ -34,6 +34,7 @@ class BatchJobsFacade(
     validator.checkValid(data)
     securityService.checkLanguageTranslatePermission(projectHolder.project.id, data.targetLanguageIds)
     securityService.checkKeyIdsExistAndIsFromProject(data.keyIds, projectHolder.project.id)
+    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, data.keyIds)
     return batchJobService.startJob(
       data,
       projectHolder.projectEntity,

@@ -178,10 +178,19 @@ function renderTranslatedText(
       demoParams
     );
 
-    const stringArgs = Array.from(stringArguments);
-    const stringArgsMap = stringArgs.map(
-      (a) => `${a}: #strings.escapeXml(${a.replace(/__/g, '.')})`
+    const numberArgs = new Set(
+      ast
+        .filter((n) => n.type === TYPE.plural || n.type === TYPE.number)
+        .map((n) => (n as { value: string }).value)
     );
+    const stringArgs = Array.from(stringArguments);
+    // ICU plural and number arguments must stay numbers; escaping makes them strings.
+    const stringArgsMap = stringArgs.map((a) => {
+      const variable = a.replace(/__/g, '.');
+      return numberArgs.has(a)
+        ? `${a}: ${variable}`
+        : `${a}: #strings.escapeXml(${variable})`;
+    });
 
     const messageExpression = stringArgsMap.length
       ? `#{${key}(\${ { ${stringArgsMap.join(', ')} } })}`

@@ -14,7 +14,7 @@ import io.tolgee.service.key.KeyService
 import io.tolgee.util.Logging
 import io.tolgee.util.hasDeletionStateChangeOf
 import io.tolgee.util.logger
-import io.tolgee.util.runSentryCatching
+import io.tolgee.util.runSentryRethrowing
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionPhase
@@ -48,7 +48,7 @@ class EeKeyCountReportingListener(
       return
     }
 
-    runSentryCatching {
+    runSentryRethrowing {
       val isKeysChanged = event.modifiedEntities.keys.any { it == Key::class }
 
       if (isKeysChanged || event.hasDeletionStateChangeOf(Project::class)) {
@@ -71,7 +71,7 @@ class EeKeyCountReportingListener(
     if (billingConfProvider().enabled) {
       return
     }
-    runSentryCatching { onKeyCountChanged() }
+    runSentryRethrowing { onKeyCountChanged() }
   }
 
   /**

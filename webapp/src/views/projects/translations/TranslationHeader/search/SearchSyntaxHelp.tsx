@@ -36,11 +36,11 @@ const StyledSyntax = styled('td')`
 `;
 
 const hintNode = (
-  hint: { keyName: TranslationKey; defaultValue: string },
+  hint: { keyName: TranslationKey },
   params?: Record<string, string>
 ) => (
   // @tolgee-ignore
-  <T keyName={hint.keyName} defaultValue={hint.defaultValue} params={params} />
+  <T keyName={hint.keyName} params={params} />
 );
 
 const buildExamples = (languageExampleTag: string) => [
@@ -50,30 +50,15 @@ const buildExamples = (languageExampleTag: string) => [
   },
   {
     syntax: 'key:cart*',
-    hint: (
-      <T
-        keyName="translations_search_help_starts_with"
-        defaultValue="Key names starting with “cart”"
-      />
-    ),
+    hint: <T keyName="translations_search_help_starts_with" />,
   },
   {
     syntax: 'key:*_title',
-    hint: (
-      <T
-        keyName="translations_search_help_ends_with"
-        defaultValue="Key names ending with “_title”"
-      />
-    ),
+    hint: <T keyName="translations_search_help_ends_with" />,
   },
   {
     syntax: 'key:=checkout',
-    hint: (
-      <T
-        keyName="translations_search_help_exact"
-        defaultValue="Exactly the key “checkout”"
-      />
-    ),
+    hint: <T keyName="translations_search_help_exact" />,
   },
   {
     syntax: 'namespace:web',
@@ -93,21 +78,11 @@ const buildExamples = (languageExampleTag: string) => [
   },
   {
     syntax: '-description:legacy',
-    hint: (
-      <T
-        keyName="translations_search_help_negation"
-        defaultValue="Exclude matching keys"
-      />
-    ),
+    hint: <T keyName="translations_search_help_negation" />,
   },
   {
     syntax: 'key:"two words"',
-    hint: (
-      <T
-        keyName="translations_search_help_phrase"
-        defaultValue="Use quotes for phrases with spaces"
-      />
-    ),
+    hint: <T keyName="translations_search_help_phrase" />,
   },
 ];
 
@@ -139,16 +114,10 @@ export const SearchSyntaxHelp = ({ languageTags }: Props) => {
       >
         <StyledContent>
           <Typography variant="subtitle2">
-            <T
-              keyName="translations_search_help_title"
-              defaultValue="Advanced search"
-            />
+            <T keyName="translations_search_help_title" />
           </Typography>
           <Typography variant="body2">
-            <T
-              keyName="translations_search_help_intro"
-              defaultValue="Scope your search to specific fields with qualifiers."
-            />
+            <T keyName="translations_search_help_intro" />
           </Typography>
           <StyledExamples>
             <tbody>
@@ -167,10 +136,7 @@ export const SearchSyntaxHelp = ({ languageTags }: Props) => {
               rel="noreferrer"
               data-cy="translations-search-help-docs-link"
             >
-              <T
-                keyName="translations_search_help_docs_link"
-                defaultValue="Read more in the documentation"
-              />
+              <T keyName="translations_search_help_docs_link" />
             </Link>
           </Typography>
         </StyledContent>

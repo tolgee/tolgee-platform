@@ -41,6 +41,8 @@ class McpProjectToolsTest : AbstractMcpTest() {
     assertThat(json["items"].isArray).isTrue()
     assertThat(json["items"].size()).isGreaterThanOrEqualTo(1)
     assertThat(json["items"][0]["name"].asString()).isEqualTo("test_project")
+    assertThat(json["items"][0]["useNamespaces"].asBoolean()).isFalse()
+    assertThat(json["items"][0]["useBranching"].asBoolean()).isFalse()
   }
 
   @Test
@@ -99,19 +101,29 @@ class McpProjectToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `list_projects takes percent and underscore in the search literally`() {
+    assertThat(callToolAndGetJson(client, "list_projects", mapOf("search" to "test_project"))["totalItems"].asInt())
+      .isEqualTo(1)
+    assertThat(callToolAndGetJson(client, "list_projects", mapOf("search" to "test%project"))["totalItems"].asInt())
+      .isEqualTo(0)
+    assertThat(callToolAndGetJson(client, "list_projects", mapOf("search" to "tes__project"))["totalItems"].asInt())
+      .isEqualTo(0)
+  }
+
+  @Test
   fun `get_project_language_statistics returns per-language stats`() {
     val json =
       callToolAndGetJson(
         client,
         "get_project_language_statistics",
         mapOf("projectId" to data.projectId),
-      )
+      )["items"]
     assertThat(json.isArray).isTrue()
     assertThat(json.size()).isGreaterThan(0)
     assertThat(json[0].has("languageTag")).isTrue()
-    assertThat(json[0].has("translatedPercentage")).isTrue()
-    assertThat(json[0].has("reviewedPercentage")).isTrue()
-    assertThat(json[0].has("untranslatedPercentage")).isTrue()
+    assertThat(json[0].has("translatedKeysPercentage")).isTrue()
+    assertThat(json[0].has("reviewedWordsPercentage")).isTrue()
+    assertThat(json[0].has("untranslatedWords")).isTrue()
   }
 
   @Test
@@ -119,7 +131,7 @@ class McpProjectToolsTest : AbstractMcpTest() {
     val pakData = createTestDataWithPak()
     val pakClient = createMcpClientWithPak(pakData.apiKey.encodedKey!!)
 
-    val json = callToolAndGetJson(pakClient, "get_project_language_statistics")
+    val json = callToolAndGetJson(pakClient, "get_project_language_statistics")["items"]
     assertThat(json.isArray).isTrue()
     assertThat(json.size()).isGreaterThan(0)
     assertThat(json[0].has("languageTag")).isTrue()
@@ -141,7 +153,7 @@ class McpProjectToolsTest : AbstractMcpTest() {
         createMcpClientWithPat(pat!!.token!!),
         "get_project_language_statistics",
         mapOf("projectId" to projectId),
-      )
+      )["items"]
 
     val tags = (0 until json.size()).map { json[it]["languageTag"].asString() }
     assertThat(tags).containsExactlyInAnyOrder("en", "de")

@@ -115,18 +115,13 @@ export const ExportAdvancedSettings = ({
         className={lockedOpen ? undefined : 'toggleable'}
         onClick={lockedOpen ? undefined : toggle}
       >
-        <StyledTitle>
-          {t('export_advanced_settings_title', 'Advanced settings')}
-        </StyledTitle>
+        <StyledTitle>{t('export_advanced_settings_title')}</StyledTitle>
         {!lockedOpen && (
           <IconButton
             size="small"
             sx={{ my: -1 }}
             aria-expanded={isOpen}
-            aria-label={t(
-              'export_advanced_settings_toggle',
-              'Advanced settings'
-            )}
+            aria-label={t('export_advanced_settings_toggle')}
             data-cy="export-advanced-settings-toggle"
           >
             {isOpen ? (

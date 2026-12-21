@@ -3,6 +3,7 @@ import {
   createComment,
   deleteComment,
   resolveComment,
+  translationCellEditor,
   unresolveComment,
 } from '../../common/comments';
 import { enterProject, visitList } from '../../common/projects';
@@ -75,7 +76,7 @@ describe('Translation comments', () => {
   it('jindra can get to edit mode (translate)', () => {
     logInAs('jindra');
     commentsButton('A key', 'en').click();
-    cy.gcy('global-editor').should('be.visible');
+    translationCellEditor().should('be.visible');
   });
 
   it('jindra can delete only his comments (translate)', () => {
@@ -105,7 +106,7 @@ describe('Translation comments', () => {
   it('jindra is not able to get to edit mode (translate cs)', () => {
     logInAs('jindra');
     commentsButton('A key', 'cs').click();
-    cy.gcy('global-editor').should('not.exist');
+    translationCellEditor().should('not.exist');
   });
 
   it('vojta is not able to add comment (view)', () => {
@@ -117,7 +118,7 @@ describe('Translation comments', () => {
   it('vojta is not able to get to edit mode (view)', () => {
     logInAs('vojta');
     commentsButton('A key', 'en').click();
-    cy.gcy('global-editor').should('not.exist');
+    translationCellEditor().should('not.exist');
   });
 
   it('vojta cant delete any comments (view)', () => {

@@ -7,6 +7,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.events.OnNotificationsChangedForUser
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.PagedModelWithNextCursor
 import io.tolgee.hateoas.notification.NotificationEnhancer
 import io.tolgee.hateoas.notification.NotificationModel
@@ -14,6 +15,7 @@ import io.tolgee.hateoas.notification.NotificationModelAssembler
 import io.tolgee.hateoas.notification.NotificationWebsocketModel
 import io.tolgee.model.notifications.Notification
 import io.tolgee.security.authentication.AllowApiAccess
+import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.notification.NotificationService
 import io.tolgee.service.queryBuilders.CursorUtil
@@ -30,6 +32,7 @@ import org.springframework.data.web.SortDefault.SortDefaults
 import org.springframework.transaction.event.TransactionalEventListener
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -50,15 +53,15 @@ class NotificationController(
   private val websocketEventPublisher: WebsocketEventPublisher,
   private val currentDateProvider: CurrentDateProvider,
 ) {
-  private val defaultSort: Sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+  private val defaultSort: Sort = Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))
 
   @GetMapping
-  @Operation(summary = "Gets notifications of the currently logged in user, newest is first.")
-  @AllowApiAccess
+  @Operation(summary = "Gets notifications of the currently logged in user, the last changed is first.")
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
   fun getNotifications(
     @ParameterObject
     @SortDefaults(
-      SortDefault(sort = ["createdAt"], direction = Sort.Direction.DESC),
+      SortDefault(sort = ["updatedAt"], direction = Sort.Direction.DESC),
       SortDefault(sort = ["id"], direction = Sort.Direction.DESC),
     )
     pageable: Pageable,
@@ -77,7 +80,7 @@ class NotificationController(
       cursor
         ?.let { CursorUtil.parseCursor(it) }
         ?.apply {
-          if (get("createdAt")?.direction != Sort.Direction.DESC ||
+          if (get("updatedAt")?.direction != Sort.Direction.DESC ||
             get("id")?.direction != Sort.Direction.DESC
           ) {
             throw BadRequestException("Supplied cursor is not valid, custom sorting is not supported.")
@@ -103,6 +106,17 @@ class NotificationController(
     return PagedModelWithNextCursor(model, nextCursor)
   }
 
+  @GetMapping("/{id}")
+  @Operation(summary = "Gets one notification of the currently logged in user")
+  @AllowApiAccess(AuthTokenType.ONLY_PAT)
+  fun getNotification(
+    @PathVariable id: Long,
+  ): NotificationModel {
+    val notification =
+      notificationService.findOfUser(authenticationFacade.authenticatedUser.id, id) ?: throw NotFoundException()
+    return NotificationModelAssembler(enhancers, PageImpl(listOf(notification))).toModel(notification)
+  }
+
   @TransactionalEventListener
   fun onNotificationsChanged(event: OnNotificationsChangedForUser) {
     val websocketModel =
@@ -111,6 +125,7 @@ class NotificationController(
         event.newNotification?.let {
           NotificationModelAssembler(enhancers, PageImpl(listOf(it))).toModel(it)
         },
+        event.workNotificationsChanged,
       )
 
     val websocketEvent =

@@ -29,19 +29,9 @@ export const EmptyTmWizardManualOption: React.VFC<Props> = ({
       <EmptyWizardCard
         dataCy="tm-empty-wizard-manual"
         icon={<PlusCircle />}
-        title={
-          <T
-            keyName="tm_empty_wizard_manual_title"
-            defaultValue="Add manually"
-          />
-        }
-        description={t(
-          'tm_empty_wizard_manual_description',
-          'Type a source segment and its translation. Good for one-off terminology.'
-        )}
-        buttonLabel={
-          <T keyName="tm_empty_wizard_manual_button" defaultValue="Add entry" />
-        }
+        title={<T keyName="tm_empty_wizard_manual_title" />}
+        description={t('tm_empty_wizard_manual_description')}
+        buttonLabel={<T keyName="tm_empty_wizard_manual_button" />}
         onClick={() => setOpen(true)}
       />
       {open && (

@@ -105,10 +105,7 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
             <SecondaryBarSearchField
               onSearch={onSearch}
               initial={search}
-              placeholder={t(
-                'translation_memory_entries_search_placeholder',
-                'Search entries...'
-              )}
+              placeholder={t('translation_memory_entries_search_placeholder')}
             />
             {totalCount !== undefined && (
               <Typography
@@ -118,7 +115,6 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
               >
                 <T
                   keyName="translation_memory_entries_total_count"
-                  defaultValue="{count, plural, one {# entry} other {# entries}}"
                   params={{ count: totalCount }}
                 />
               </Typography>
@@ -130,12 +126,7 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
         {!hideFilters && (
           <>
             <ButtonGroup>
-              <Tooltip
-                title={t(
-                  'translation_memory_layout_flat_tooltip',
-                  'One row per entry'
-                )}
-              >
+              <Tooltip title={t('translation_memory_layout_flat_tooltip')}>
                 <Button
                   color={
                     layout === 'flat' ? 'primary' : ('default' as 'primary')
@@ -147,12 +138,7 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
                   <LayoutGrid02 width={24} height={24} />
                 </Button>
               </Tooltip>
-              <Tooltip
-                title={t(
-                  'translation_memory_layout_stacked_tooltip',
-                  'Stack languages vertically'
-                )}
-              >
+              <Tooltip title={t('translation_memory_layout_stacked_tooltip')}>
                 <Button
                   color={
                     layout === 'stacked' ? 'primary' : ('default' as 'primary')
@@ -177,17 +163,14 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
                 onFetchMore={onFetchMoreLanguages}
                 renderItem={renderLangItem}
                 labelItem={(item) => item}
-                searchPlaceholder={t(
-                  'language_search_placeholder',
-                  'Search languages'
-                )}
+                searchPlaceholder={t('language_search_placeholder')}
                 minHeight={false}
               />
             </Box>
           </>
         )}
         {canManage && (
-          <Tooltip title={t('translation_memory_import_tmx', 'Import TMX')}>
+          <Tooltip title={t('translation_memory_import_tmx')}>
             <IconButton
               size="small"
               color="primary"
@@ -198,7 +181,7 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title={t('translation_memory_export_tmx', 'Export TMX')}>
+        <Tooltip title={t('translation_memory_export_tmx')}>
           <IconButton
             size="small"
             color="primary"
@@ -212,7 +195,7 @@ export const TmEntriesToolbar: React.VFC<Props> = ({
         {canManage && (
           <BaseViewAddButton
             onClick={onCreate}
-            label={t('translation_memory_new_entry', 'Entry')}
+            label={t('translation_memory_new_entry')}
           />
         )}
       </Box>

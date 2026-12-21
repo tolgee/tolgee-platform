@@ -31,16 +31,10 @@ export const TmBatchToolbar: React.VFC<Props> = ({
 
   const onDeleteSelected = () => {
     confirmation({
-      title: (
-        <T
-          keyName="translation_memory_entries_batch_delete_title"
-          defaultValue="Delete entries"
-        />
-      ),
+      title: <T keyName="translation_memory_entries_batch_delete_title" />,
       message: (
         <T
           keyName="translation_memory_entries_batch_delete_message"
-          defaultValue="Delete {count, plural, one {# selected entry} other {# selected entries}}? This will remove all languages for each selected row."
           params={{ count: selectionService.selected.length }}
         />
       ),
@@ -75,15 +69,9 @@ export const TmBatchToolbar: React.VFC<Props> = ({
       dataCy="tm-batch-toolbar"
       actionDataCy="tm-batch-delete-button"
       actionLabel={
-        <T
-          keyName="translation_memory_entries_batch_delete_action"
-          defaultValue="Delete entries"
-        />
+        <T keyName="translation_memory_entries_batch_delete_action" />
       }
-      actionAriaLabel={t(
-        'translation_memory_entries_batch_delete_action',
-        'Delete entries'
-      )}
+      actionAriaLabel={t('translation_memory_entries_batch_delete_action')}
       actionDisabled={!canDelete}
       actionLoading={deleteSelectedMutation.isLoading}
       onAction={onDeleteSelected}

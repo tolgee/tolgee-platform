@@ -121,10 +121,7 @@ export const TranslationMemorySettingsDialog: React.VFC<Props> = ({
       onFinished();
     } catch {
       messageService.error(
-        <T
-          keyName="translation_memory_save_settings_error"
-          defaultValue="Failed to save settings"
-        />
+        <T keyName="translation_memory_save_settings_error" />
       );
     }
   };
@@ -143,22 +140,16 @@ export const TranslationMemorySettingsDialog: React.VFC<Props> = ({
     >
       <DialogTitle>
         {projectsOnly ? (
-          <T
-            keyName="translation_memory_manage_projects_title"
-            defaultValue="Manage projects"
-          />
+          <T keyName="translation_memory_manage_projects_title" />
         ) : (
-          <T
-            keyName="translation_memory_settings_title"
-            defaultValue="TM settings"
-          />
+          <T keyName="translation_memory_settings_title" />
         )}
       </DialogTitle>
 
       {isLoading || !initialValues ? (
         <DialogContent>
           <Box py={4} textAlign="center" color="text.secondary">
-            <T keyName="global_loading" defaultValue="Loading..." />
+            <T keyName="global_loading" />
           </Box>
         </DialogContent>
       ) : (

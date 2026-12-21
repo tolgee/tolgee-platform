@@ -75,7 +75,7 @@ class MfaService(
     return codes
   }
 
-  private fun requireCredentials(
+  fun requireCredentials(
     user: UserAccount,
     password: String,
   ) {

@@ -64,6 +64,7 @@ const TextStep = (props: {
 const LAST_STEP = COMMUNITY_SETUP_STEPS.length - 1;
 
 type CommunityPageRequest = components['schemas']['CommunityPageRequest'];
+type DraftChange = Partial<CommunityPageRequest>;
 
 type Props = {
   projectId: number;
@@ -85,18 +86,21 @@ export const CommunitySetupStepper = ({
   const [active, setActive] = useState(0);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [draft, setDraft] = useState(values);
-  const patch = (change: Partial<CommunityPageRequest>) =>
-    setDraft({ ...draft, ...change });
+  const patch = (change: DraftChange) => setDraft({ ...draft, ...change });
   const canLeave = isInContextValueValid(draft) && !saving;
 
-  const saveDraftThen = (onSaved: () => void) => {
-    if (canLeave) onSave(inContextValueToSave(draft), onSaved);
+  const saveDraftThen = (onSaved: () => void, change: DraftChange = {}) => {
+    if (!canLeave) return;
+    onSave(inContextValueToSave({ ...draft, ...change }), () => {
+      setDraft((current) => ({ ...current, ...change }));
+      onSaved();
+    });
   };
 
   const saveAndClose = () => saveDraftThen(onClose);
   const saveAndOpen = (index: number) => saveDraftThen(() => setActive(index));
 
-  const saveAndGoOn = (nextSkipped: number[]) =>
+  const saveAndGoOn = (nextSkipped: number[], change: DraftChange = {}) =>
     saveDraftThen(() => {
       setSkipped(nextSkipped);
       if (active === LAST_STEP) {
@@ -104,9 +108,18 @@ export const CommunitySetupStepper = ({
         return;
       }
       setActive(active + 1);
-    });
+    }, change);
 
-  const next = () => saveAndGoOn(skipped.filter((s) => s !== active));
+  const next = () => {
+    const markStepDone: DraftChange =
+      COMMUNITY_SETUP_STEPS[active] === 'share'
+        ? { communityShared: true }
+        : {};
+    saveAndGoOn(
+      skipped.filter((s) => s !== active),
+      markStepDone
+    );
+  };
   const skip = () => saveAndGoOn([...skipped, active]);
 
   const stepContent: Record<CommunitySetupStep, ReactNode> = {
@@ -128,13 +141,7 @@ export const CommunitySetupStepper = ({
         data-cy="community-setup-guidelines"
       />
     ),
-    share: (
-      <CommunityShareContent
-        projectId={projectId}
-        shared={draft.communityShared}
-        onSharedChange={(communityShared) => patch({ communityShared })}
-      />
-    ),
+    share: <CommunityShareContent projectId={projectId} />,
     inContext: <CommunityInContextContent value={draft} onChange={patch} />,
   };
 
@@ -152,9 +159,7 @@ export const CommunitySetupStepper = ({
       maxWidth="sm"
       data-cy="community-setup-dialog"
     >
-      <DialogTitle>
-        {t('community_setup_title', 'Set up your community page')}
-      </DialogTitle>
+      <DialogTitle>{t('community_setup_title')}</DialogTitle>
       <DialogContent>
         <Stepper nonLinear orientation="vertical" activeStep={active}>
           {steps.map((step, index) => (
@@ -170,7 +175,7 @@ export const CommunitySetupStepper = ({
                   optional={
                     skipped.includes(index) ? (
                       <Typography variant="caption" color="text.secondary">
-                        {t('community_setup_skipped', 'Skipped')}
+                        {t('community_setup_skipped')}
                       </Typography>
                     ) : undefined
                   }
@@ -196,7 +201,7 @@ export const CommunitySetupStepper = ({
           disabled={!canLeave}
           data-cy="community-setup-later"
         >
-          {t('community_setup_finish_later', 'Finish later')}
+          {t('community_setup_finish_later')}
         </Button>
         <Box flexGrow={1} />
         <Button
@@ -205,7 +210,7 @@ export const CommunitySetupStepper = ({
           disabled={!canLeave}
           data-cy="community-setup-skip"
         >
-          {t('community_setup_skip', 'Skip')}
+          {t('community_setup_skip')}
         </Button>
         <Button
           color="primary"
@@ -215,8 +220,8 @@ export const CommunitySetupStepper = ({
           data-cy="community-setup-next"
         >
           {active === LAST_STEP
-            ? t('community_setup_done', 'Done')
-            : t('community_setup_next', 'Next')}
+            ? t('community_setup_done')
+            : t('community_setup_next')}
         </Button>
       </DialogActions>
     </Dialog>

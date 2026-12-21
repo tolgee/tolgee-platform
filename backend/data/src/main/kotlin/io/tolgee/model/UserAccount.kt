@@ -6,6 +6,7 @@ import io.tolgee.component.ThirdPartyAuthTypeConverter
 import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.model.slackIntegration.SlackConfig
 import io.tolgee.model.slackIntegration.SlackUserConnection
 import io.tolgee.model.task.Task
@@ -23,7 +24,9 @@ import jakarta.persistence.ManyToMany
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.OrderBy
+import jakarta.persistence.Table
 import jakarta.persistence.Transient
+import jakarta.persistence.UniqueConstraint
 import jakarta.validation.constraints.NotBlank
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.JdbcTypeCode
@@ -31,6 +34,11 @@ import org.hibernate.type.SqlTypes
 import java.util.Date
 
 @Entity
+@Table(
+  uniqueConstraints = [
+    UniqueConstraint(columnNames = ["webauthn_user_handle"], name = "user_account_webauthn_user_handle_unique"),
+  ],
+)
 @ActivityLoggedEntity
 data class UserAccount(
   @Id
@@ -60,6 +68,15 @@ data class UserAccount(
   EntityWithId {
   @Column(name = "totp_key", columnDefinition = "bytea")
   override var totpKey: ByteArray? = null
+
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setWebauthnUserHandle]. */
+  @Column(name = "webauthn_user_handle", columnDefinition = "bytea", updatable = false)
+  var webauthnUserHandle: ByteArray? = null
+
+  /** save() ignores it after the insert: write it with [io.tolgee.repository.UserAccountRepository.setPasskeysReviewRequired]. */
+  @Column(name = "passkeys_review_required", nullable = false, updatable = false)
+  @ColumnDefault("false")
+  var passkeysReviewRequired: Boolean = false
 
   @Column(name = "totp_last_used_time_step")
   var totpLastUsedTimeStep: Long? = null
@@ -148,6 +165,11 @@ data class UserAccount(
   @Column(name = "profile_visibility", nullable = false)
   @ColumnDefault("'DEFAULT'")
   var profileVisibility: ProfileVisibility = ProfileVisibility.DEFAULT
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "summary_frequency", nullable = false, length = 32)
+  @ColumnDefault("'OFF'")
+  var summaryFrequency: SummaryFrequency = SummaryFrequency.DEFAULT
 
   @OneToMany(mappedBy = "userAccount", fetch = FetchType.LAZY, orphanRemoval = true)
   var slackUserConnection: MutableList<SlackUserConnection> = mutableListOf()

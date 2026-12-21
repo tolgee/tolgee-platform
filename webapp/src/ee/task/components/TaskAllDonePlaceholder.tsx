@@ -37,7 +37,7 @@ export const TaskAllDonePlaceholder = ({ taskNumber, projectId }: Props) => {
 
   return (
     <EmptyListMessage
-      height="0px"
+      hideImage
       hint={
         isAssigned &&
         !['FINISHED', 'CANCELED'].includes(

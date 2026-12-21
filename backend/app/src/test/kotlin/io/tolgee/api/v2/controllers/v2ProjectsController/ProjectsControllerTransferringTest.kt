@@ -7,7 +7,9 @@ import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.node
+import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -15,10 +17,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @SpringBootTest
 @AutoConfigureMockMvc
 class ProjectsControllerTransferringTest : ProjectAuthControllerTest("/v2/projects/") {
+  lateinit var testData: ProjectTransferringTestData
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+  }
+
   @Test
   @ProjectJWTAuthTestMethod
   fun `doesn't transfer to organization when not permitted`() {
-    val testData = ProjectTransferringTestData()
+    testData = ProjectTransferringTestData()
     testDataService.saveTestData(testData.root)
     userAccount = testData.user2
     projectSupplier = { testData.project }
@@ -27,8 +36,21 @@ class ProjectsControllerTransferringTest : ProjectAuthControllerTest("/v2/projec
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `a maintainer of the target organization can neither transfer into it nor see it as an option`() {
+    testData = ProjectTransferringTestData(roleInAnotherOrganization = OrganizationRoleType.MAINTAINER)
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.user
+    projectSupplier = { testData.project }
+    performProjectAuthPut("/transfer-to-organization/${testData.anotherOrganization.id}", null).andIsForbidden
+    performProjectAuthGet("/transfer-options").andIsOk.andAssertThatJson {
+      inPath("$._embedded.transferOptions[*].name").isArray.doesNotContain(testData.anotherOrganization.name)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `provides transfer options`() {
-    val testData = ProjectTransferringTestData()
+    testData = ProjectTransferringTestData()
     testDataService.saveTestData(testData.root)
     userAccount = testData.user
     projectSupplier = { testData.project }

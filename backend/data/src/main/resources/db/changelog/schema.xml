@@ -6572,4 +6572,566 @@
             <column name="target_product" type="JSONB"/>
         </addColumn>
     </changeSet>
+    <changeSet author="dkrizan" id="1795088372000-1">
+        <addColumn tableName="llm_provider">
+            <column name="thinking" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1795088372000-2">
+        <update tableName="llm_provider">
+            <column name="thinking" value="disabled"/>
+            <where>type = 'ANTHROPIC'</where>
+        </update>
+        <rollback>
+            <update tableName="llm_provider">
+                <column name="thinking" valueComputed="NULL"/>
+                <where>type = 'ANTHROPIC'</where>
+            </update>
+        </rollback>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-1">
+        <createTable tableName="user_passkey">
+            <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="user_passkeyPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aaguid" type="VARCHAR(255)"/>
+            <column name="attested_credential_data" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="backup_eligible" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="backup_state" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credential_id" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_used_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sign_count" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transports" type="TEXT[]"/>
+            <column name="uv_initialized" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-2">
+        <createTable tableName="webauthn_challenge">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="webauthn_challengePK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="challenge" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="TIMESTAMP(6) WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-3">
+        <addColumn tableName="user_account">
+            <column name="webauthn_user_handle" type="BYTEA"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-4">
+        <addUniqueConstraint columnNames="credential_id" constraintName="user_passkey_credential_id_unique" tableName="user_passkey"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-5">
+        <createIndex indexName="IDXedbfdgewxaj969gsxmjsi08f8" tableName="webauthn_challenge">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-6">
+        <createIndex indexName="IDXgh75j24n53y1q8hj5ihr2m0ir" tableName="user_passkey">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-7">
+        <createIndex indexName="IDXobooibqh88d2e9ftpobuwegut" tableName="webauthn_challenge">
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-8">
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="webauthn_challenge" constraintName="FK5lnyguve1ldkdqljl9s63uotl" deferrable="false" initiallyDeferred="false" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-9">
+        <addForeignKeyConstraint baseColumnNames="user_account_id" baseTableName="user_passkey" constraintName="FKdb2h8t5m9bg7p41g6ti55t3vy" deferrable="false" initiallyDeferred="false" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="user_account" validate="true"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-10">
+        <addUniqueConstraint columnNames="webauthn_user_handle" constraintName="user_account_webauthn_user_handle_unique" tableName="user_account"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-11">
+        <addColumn tableName="user_account">
+            <column defaultValueBoolean="false" name="passkeys_review_required" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-12">
+        <addColumn tableName="user_preferences">
+            <column name="passkey_prompt_sign_in_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+            <column name="passkey_prompt_step_up_skipped_at" type="TIMESTAMP(6) WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="passkeys-13">
+        <addColumn tableName="user_preferences">
+            <column defaultValueNumeric="0" name="passkey_prompt_sign_in_skip_count" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueNumeric="0" name="passkey_prompt_step_up_skip_count" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="user_preferences">
+            <column name="passkey_prompt_sign_in_skip_count" valueNumeric="1"/>
+            <where>passkey_prompt_sign_in_skipped_at IS NOT NULL</where>
+        </update>
+        <update tableName="user_preferences">
+            <column name="passkey_prompt_step_up_skip_count" valueNumeric="1"/>
+            <where>passkey_prompt_step_up_skipped_at IS NOT NULL</where>
+        </update>
+        <rollback>
+            <dropColumn tableName="user_preferences" columnName="passkey_prompt_sign_in_skip_count"/>
+            <dropColumn tableName="user_preferences" columnName="passkey_prompt_step_up_skip_count"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="jancizmar" id="key-meta-usage-context">
+        <addColumn tableName="key_meta">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+        <addColumn tableName="branch_key_meta_snapshot">
+            <column name="usage_context" type="JSONB"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="screenshot-description">
+        <addColumn tableName="screenshot">
+            <column name="description" type="VARCHAR(500)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="oauth2-grant-organization-id">
+        <addColumn tableName="oauth2_grant">
+            <column name="organization_id" type="BIGINT"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-1">
+        <createTable tableName="user_session">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="user_sessionPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="device_id" type="VARCHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ip" type="VARCHAR(64)"/>
+            <column name="user_agent" type="VARCHAR(255)"/>
+            <column name="expires_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_refreshed_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="last_used_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="revoked_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="revoked_by_id" type="BIGINT"/>
+            <column name="acting_user_account_id" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-2">
+        <addUniqueConstraint columnNames="device_id" constraintName="user_session_device_id"
+                             tableName="user_session"/>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-3">
+        <createIndex indexName="user_session_user_account_id" tableName="user_session">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-4">
+        <createIndex indexName="user_session_expires_at" tableName="user_session">
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-6">
+        <createTable tableName="auth_audit_event">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="auth_audit_eventPK"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="BIGINT"/>
+            <column name="attempted_username" type="VARCHAR(255)"/>
+            <column name="acting_user_account_id" type="BIGINT"/>
+            <column name="device_id" type="VARCHAR(36)"/>
+            <column name="target_id" type="BIGINT"/>
+            <column name="ip" type="VARCHAR(64)"/>
+            <column name="user_agent" type="VARCHAR(255)"/>
+            <column name="data" type="jsonb"/>
+        </createTable>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-7">
+        <createIndex indexName="auth_audit_event_created_at" tableName="auth_audit_event">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-8">
+        <createIndex indexName="auth_audit_event_user_account_id" tableName="auth_audit_event">
+            <column name="user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-9">
+        <addColumn tableName="activity_revision">
+            <column name="acting_author_id" type="BIGINT"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-11">
+        <addColumn tableName="user_session">
+            <column name="country_code" type="VARCHAR(2)"/>
+            <column name="country" type="VARCHAR(255)"/>
+            <column name="city" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-12">
+        <addColumn tableName="user_session">
+            <column name="super_expires_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="jancizmar" id="1785400000000-13">
+        <createIndex indexName="user_session_acting_user_account_id" tableName="user_session">
+            <column name="acting_user_account_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision">
+        <createTable tableName="notification_pending_revision">
+            <column name="revision_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fk_notification_pending_revision_revision"
+                             referencedTableName="activity_revision" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_revision_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="cursor_entity_class" type="VARCHAR(255)"/>
+            <column name="cursor_entity_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="notification_pending_revision" indexName="notification_pending_revision_project_created">
+            <column name="project_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-revision-autovacuum">
+        <comment>
+            Rows here live only seconds to minutes, so the table gets many dead rows.
+            Postgres defaults (scale_factor 0.2, threshold 50) vacuum only after 20% of the
+            table is dead. With 5% and 1000 dead rows, scans walk over fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_revision
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_revision
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item">
+        <createTable tableName="notification_pending_item">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_pending_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="key_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cleared" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="author_id" type="BIGINT"/>
+            <column name="system_actor" type="VARCHAR(64)"/>
+            <column name="waiting_for_job_id" type="BIGINT"/>
+            <column name="recheck_after" type="TIMESTAMP"/>
+            <column name="flag_wait_since" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql dbms="postgresql">
+            CREATE INDEX notification_pending_item_recheck
+                ON notification_pending_item (project_id, recheck_after) WHERE recheck_after IS NOT NULL;
+            CREATE INDEX notification_pending_item_waiting_job
+                ON notification_pending_item (project_id, waiting_for_job_id) WHERE waiting_for_job_id IS NOT NULL;
+        </sql>
+        <rollback>
+            <dropTable tableName="notification_pending_item"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-pending-item-autovacuum">
+        <comment>
+            Rows here live only minutes, or hours while they wait for automatic work, so the
+            table gets many dead rows. Postgres defaults (scale_factor 0.2, threshold 50) vacuum
+            only after 20% of the table is dead. With 5% and 1000 dead rows, scans walk over
+            fewer dead index entries.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_pending_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_pending_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-work-columns">
+        <addColumn tableName="notification">
+            <column name="number" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="started_at" type="TIMESTAMP"/>
+            <column name="ended_at" type="TIMESTAMP"/>
+        </addColumn>
+        <sql>
+            CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS');
+        </sql>
+        <rollback>
+            <sql>DROP INDEX notification_open_work_uq;</sql>
+            <dropColumn tableName="notification" columnName="number"/>
+            <dropColumn tableName="notification" columnName="reason_counts"/>
+            <dropColumn tableName="notification" columnName="started_at"/>
+            <dropColumn tableName="notification" columnName="ended_at"/>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item">
+        <createTable tableName="notification_item">
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_notification_item_project"
+                             referencedTableName="project" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="audience" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_added_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skipped_user_id" type="BIGINT"/>
+            <column name="skipped_summary_user_id" type="BIGINT"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_item" columnNames="project_id, type, item_id, language_id, audience"
+                       constraintName="notification_item_pk"/>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-autovacuum">
+        <comment>
+            Every count updates its rows, so the table gets many dead rows. Same settings as
+            notification_pending_item.
+        </comment>
+        <sql dbms="postgresql">
+            ALTER TABLE notification_item
+                SET (autovacuum_vacuum_scale_factor = 0.05, autovacuum_vacuum_threshold = 1000);
+        </sql>
+        <rollback>
+            <sql dbms="postgresql">
+                ALTER TABLE notification_item
+                    RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold);
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-last-web-activity">
+        <addColumn tableName="user_account">
+            <column name="last_web_activity_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-project-setting">
+        <createTable tableName="notification_project_setting">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_project_setting_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="muted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language_ids" type="JSONB"/>
+            <column name="overrides" type="JSONB"/>
+        </createTable>
+        <addPrimaryKey tableName="notification_project_setting" columnNames="project_id, user_id"
+                       constraintName="notification_project_settingPK"/>
+        <createIndex tableName="notification_project_setting" indexName="notification_project_setting_user_idx">
+            <column name="user_id"/>
+        </createIndex>
+        <addUniqueConstraint columnNames="user_id, group, channel" constraintName="IDXd5vx0y6cpxwj3c3lsl6gx4elv"
+                             tableName="notification_setting"/>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-preferences-time-zone">
+        <addColumn tableName="user_preferences">
+            <column name="time_zone" type="VARCHAR(64)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-summary-frequency">
+        <addColumn tableName="user_account">
+            <column name="summary_frequency" type="VARCHAR(32)" defaultValue="OFF">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-summary-counter">
+        <createTable tableName="notification_summary_counter">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_user_fk"
+                             references="user_account(id)" deleteCascade="true"/>
+            </column>
+            <column name="project_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="notification_summary_counter_project_fk"
+                             references="project(id)" deleteCascade="true"/>
+            </column>
+            <column name="type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason_counts" type="JSONB"/>
+            <column name="since" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="notification_summary_counter" columnNames="user_id, project_id, type"
+                       constraintName="notification_summary_counter_pk"/>
+        <createIndex tableName="notification_summary_counter" indexName="notification_summary_counter_project_idx">
+            <column name="project_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="user-account-next-summary-at">
+        <addColumn tableName="user_account">
+            <column name="next_summary_at" type="TIMESTAMP"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-linked-comment">
+        <addColumn tableName="notification">
+            <column name="linked_comment_id" type="BIGINT"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="notification" baseColumnNames="linked_comment_id"
+                                 constraintName="notification_linked_comment_fk"
+                                 referencedTableName="translation_comment" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="notification" indexName="notification_linked_comment_id">
+            <column name="linked_comment_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="organization-role-organization-id-index">
+        <createIndex tableName="organization_role" indexName="organization_role_organization_id">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-last-added-at-index">
+        <createIndex tableName="notification_item" indexName="notification_item_last_added_at_idx">
+            <column name="last_added_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-summary-default-weekly">
+        <sqlFile path="classpath:db/changelog/summaryDefaultWeekly.sql" splitStatements="false"/>
+        <rollback/>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-open-work-uq-comments">
+        <sql>
+            DELETE FROM notification WHERE type = 'COMMENT_ADDED';
+            DROP INDEX notification_open_work_uq;
+            CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS', 'COMMENT_ADDED');
+        </sql>
+        <rollback>
+            <sql>
+                DROP INDEX notification_open_work_uq;
+                CREATE UNIQUE INDEX notification_open_work_uq ON notification (project_id, user_id, type)
+                    WHERE ended_at IS NULL AND type IN ('NEW_KEYS', 'TRANSLATIONS_TO_CHECK', 'SUGGESTIONS');
+            </sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-work-job-index">
+        <comment>Partial on purpose: the project_id index covers every job of a project, but the notification
+            guards only look for open or recently failed NOTIFICATION_WORK jobs.</comment>
+        <sql>
+            CREATE INDEX tolgee_batch_job_notification_work_idx ON tolgee_batch_job (project_id)
+                WHERE type = 'NOTIFICATION_WORK' AND status IN ('PENDING', 'RUNNING', 'FAILED');
+        </sql>
+        <rollback>
+            <sql>DROP INDEX tolgee_batch_job_notification_work_idx;</sql>
+        </rollback>
+    </changeSet>
+    <changeSet author="bdshadow" id="notification-item-project-type-last-added-at-index">
+        <createIndex tableName="notification_item" indexName="notification_item_project_type_last_added_at_idx">
+            <column name="project_id"/>
+            <column name="type"/>
+            <column name="last_added_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

@@ -6,6 +6,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.sso.SsoTenantConfig
 import io.tolgee.dtos.sso.SsoTenantDto
 import io.tolgee.ee.repository.TenantRepository
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.Organization
@@ -77,9 +78,22 @@ class TenantServiceImpl(
     if (!allowChangeDomain && tenant.domain != request.domain) {
       throw PermissionException(Message.SSO_DOMAIN_NOT_ALLOWED)
     }
+    val clientSecret = resolveClientSecret(tenant, request)
+    if (request.enabled && clientSecret.isBlank()) {
+      throw BadRequestException(Message.CANNOT_SET_SSO_PROVIDER_MISSING_FIELDS, listOf("clientSecret"))
+    }
     validateProviderUrls(request)
-    setTenantsFields(tenant, request, organization)
+    setTenantsFields(tenant, request.copy(clientSecret = clientSecret), organization)
     return self.save(tenant)
+  }
+
+  private fun resolveClientSecret(
+    tenant: SsoTenant,
+    request: SsoTenantDto,
+  ): String {
+    if (request.clientSecret.isNotBlank()) return request.clientSecret
+    if (request.tokenUri.trimEnd('/') != tenant.tokenUri.trimEnd('/')) return ""
+    return tenant.clientSecret
   }
 
   private fun validateProviderUrls(request: SsoTenantDto) {

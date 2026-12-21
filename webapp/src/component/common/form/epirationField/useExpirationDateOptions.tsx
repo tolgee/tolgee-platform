@@ -20,22 +20,19 @@ export const useExpirationDateOptions = () => {
         label: (
           <T
             params={{ days: days }}
-            keyName="expiration-date-days-option"
-            defaultValue="{days} days"
+            keyName="expiration_date_days_option_plural"
           />
         ),
       };
     });
     options.push({
       value: 'never',
-      label: (
-        <T keyName="expiration-never-option" defaultValue="Never expires" />
-      ),
+      label: <T keyName="expiration-never-option" />,
       time: null,
     });
     options.push({
       value: 'custom',
-      label: <T keyName="expiration-custom-option" defaultValue="Custom" />,
+      label: <T keyName="expiration-custom-option" />,
       time: null,
     });
     return options;

@@ -48,7 +48,7 @@ export const IncludedStrings = ({
       }
       numberLabel={
         <T
-          keyName="billing_subscription_included_strings"
+          keyName="billing_subscription_included_strings_plural"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
             quantity: count,
@@ -89,7 +89,7 @@ export const IncludedKeys = ({
       }
       numberLabel={
         <T
-          keyName="billing_subscription_included_keys"
+          keyName="billing_subscription_included_keys_plural"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
             quantity: count,
@@ -113,7 +113,6 @@ export const IncludedWords = ({
       negotiableLabel={
         <T
           keyName="billing_subscription_included_words_negotiable"
-          defaultValue="<highlight>Negotiable</highlight> hosted words"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
           }}
@@ -122,7 +121,6 @@ export const IncludedWords = ({
       unlimitedLabel={
         <T
           keyName="billing_subscription_included_words_unlimited"
-          defaultValue="<highlight>Unlimited</highlight> hosted words"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
           }}
@@ -130,8 +128,7 @@ export const IncludedWords = ({
       }
       numberLabel={
         <T
-          keyName="billing_subscription_included_words"
-          defaultValue="<highlight>{quantity, number}</highlight> hosted words"
+          keyName="billing_subscription_included_words_plural"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
             quantity: count,
@@ -171,7 +168,7 @@ export const IncludedCredits = ({
       }
       numberLabel={
         <T
-          keyName="billing_subscription_included_credits"
+          keyName="billing_subscription_included_credits_plural"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
             quantity: count,
@@ -212,7 +209,7 @@ export const IncludedSeats = ({
       }
       numberLabel={
         <T
-          keyName="billing_subscription_included_seats"
+          keyName="billing_subscription_included_seats_plural"
           params={{
             highlight: <StyledQuantity color={highlightColor} />,
             quantity: count,

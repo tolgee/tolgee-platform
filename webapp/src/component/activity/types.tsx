@@ -70,6 +70,7 @@ export type FieldTypeEnum =
   | 'default_namespace'
   | 'comment_state'
   | 'key_tags'
+  | 'key_usage_context'
   | 'language_flag'
   | 'project_language'
   | 'namespace'

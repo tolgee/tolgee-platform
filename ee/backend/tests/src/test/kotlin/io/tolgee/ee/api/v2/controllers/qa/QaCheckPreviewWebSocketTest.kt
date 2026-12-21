@@ -4,6 +4,8 @@ import io.tolgee.constants.Feature
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.development.QaTestData
 import io.tolgee.ee.utils.QaTestUtil
+import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.UserSessionType
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.WebsocketTest
 import org.assertj.core.api.Assertions.assertThat
@@ -28,6 +30,7 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
 
   lateinit var testData: QaTestData
   lateinit var jwtToken: String
+  private lateinit var serverAdmin: UserAccount
 
   private val wsHelpers = mutableListOf<QaPreviewWebSocketTestHelper>()
 
@@ -41,14 +44,16 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
   fun setup() {
     enabledFeaturesProvider.forceEnabled = setOf(Feature.QA_CHECKS)
     testData = QaTestData()
+    serverAdmin = testData.addServerAdmin()
     testDataService.saveTestData(testData.root)
     qa.testData = testData
     userAccount = testData.user
-    jwtToken = jwtService.emitToken(testData.user.id)
+    jwtToken = jwtService.emitToken(testData.user.id, type = UserSessionType.TEST)
   }
 
   @AfterEach
   fun cleanup() {
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf()
     wsHelpers.forEach { it.close() }
     wsHelpers.clear()
     testDataService.cleanTestData(testData.root)
@@ -94,6 +99,29 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
     val error = ws.getError()
     assertThat(error).isNotNull
     assertThat(error!!["type"]).isEqualTo("error")
+  }
+
+  @Test
+  fun `refuses an impersonation token from an address which is not allowed`() {
+    val token =
+      jwtService.emitToken(
+        testData.user.id,
+        type = UserSessionType.TEST,
+        actingAsUserAccountId = serverAdmin.id,
+      )
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("127.0.0.1", "::1")
+    val allowedWs = createWs()
+    allowedWs.connect()
+    allowedWs.sendInit(token, testData.project.id, null, "en")
+    allowedWs.sendText("")
+    allowedWs.waitForDone()
+
+    tolgeeProperties.authentication.adminAccess.allowedIps = listOf("203.0.113.7")
+    val blockedWs = createWs()
+    blockedWs.connect()
+    blockedWs.sendInit(token, testData.project.id, null, "en")
+    blockedWs.waitForClose()
+    assertThat(blockedWs.getError()!!["type"]).isEqualTo("error")
   }
 
   @Test

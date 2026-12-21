@@ -21,9 +21,10 @@ access token**. The token is an opaque string the existing API already understan
 **Two halves:**
 - **Authorization server** (new) — mints tokens: the `/oauth2/authorize` and `/oauth2/token`
   endpoints.
-- **Resource servers** — there are now two, the REST API and the MCP endpoint (`/mcp/developer`),
-  and each token is bound to exactly one of them (RFC 8707 audience binding): a token minted for MCP
-  is rejected by the REST API and vice versa.
+- **Resource servers** — the REST API and the two MCP endpoints (`/mcp/developer` for key and project
+  work, `/mcp/linguist` for translating and reviewing), and each token is bound to exactly one of them
+  (RFC 8707 audience binding): a token minted for one MCP endpoint is rejected by the other and by the
+  REST API, and vice versa.
 
 ## 2. How To (the flow)
 
@@ -115,9 +116,9 @@ we deliberately did not take it:
   the same way. OAuth tokens are not a special case.
 
 What is given up is offline validation by a *third-party* resource server, which none of Tolgee's own
-resource servers (the REST API and the MCP endpoint) needs. Each token is bound to exactly one of them
+resource servers (the REST API and the two MCP endpoints) needs. Each token is bound to exactly one of them
 by an `audience` on the grant (RFC 8707): `OAuth2AccessTokenResolver` checks it against the resource the
-request arrived at, so a token minted for one surface is `invalid_token` on the other. Grants predating this were
+request arrived at, so a token minted for one surface is `invalid_token` on the others. Grants predating this were
 backfilled to `api` when the column was added, so every one of them keeps working against the REST API; the
 column has no default after that, so an insert path that forgets the audience fails at the database instead of
 silently minting a REST token. A grant that was being
@@ -213,6 +214,68 @@ sends no `project_id`, because there is no single answer. Inside the API the sam
 `OAuth2TokenCredentials.singleProjectId`, which feeds `AuthenticationFacade.implicitProjectId` so that a
 single-project token resolves the project-implicit endpoints exactly as a project API key does.
 
+### Organization scopes
+
+Besides the project scopes, a client may request three organization scopes (`OAuth2Scopes.ORGANIZATION`):
+`organization-glossaries.manage`, `organization-glossary-terms.manage` and `organization-projects.create`. Any other
+organization scope is unknown to OAuth and dropped like a misspelled one.
+
+- **Chosen with the organization.** When a client requests any of them, the consent screen first asks for an
+  organization: all organizations (the default) or a single one (the default when the client hints a project: that
+  project's organization; shown as plain text, and always chosen, when the user has only one). The requested
+  organization scopes are pre-selected and shown as chips with a Modify tree, like the project scopes; they are never
+  among a client's required scopes. Only the ones the user's role in the chosen organization holds are offered
+  (`ConsentInfoModel.organizationScopesByRole`); in an organization where the role holds none, the organization
+  stays selectable for project access and no organization scope is sent. Organization scopes need all projects of
+  one organization or of all organizations ("All organizations" allows only all projects): a grant for a single
+  project gets no organization scope, and a consent left with no scope after that is refused with `invalid_scope`. A client requesting no organization scope gets the screen and the request it got
+  before. A grant issued before they existed holds none.
+- **The grant stores the chosen organization** (`OAuth2Grant.organizationId`, from `organizationId` on
+  `POST /v2/oauth2/consent`; a refresh keeps it). Consent is refused when the user cannot see that organization
+  (`user_cannot_view_this_organization`) or the chosen project is not in it (`oauth_project_not_in_organization`).
+  None stored means all organizations, which is also how every grant from before this choice existed behaves.
+- **Which projects and organizations a token covers.** A credential covers a project when the project is in its
+  project set and, if it names an organization, the project belongs to that organization
+  (`ScopedCredential.coversProject`, which takes the project, not only its id). That holds on every path that
+  checks or lists projects, including "all projects", over REST and MCP alike. Organization tools need a grant for
+  all projects: such a grant covers only its stored organization, or every organization when none is stored
+  (`ScopedCredential.coversOrganization`). A grant bound to projects covers no organization, even one stored on it,
+  and consent gives such a grant no organization scope either.
+  User-level listings such as `/v2/user-tasks` and `/v2/notification` are filtered by neither the project set nor
+  the organization binding: a bound token still lists its user's tasks and notifications from every project and
+  organization (see "Account-level endpoints" below).
+- **A token never exceeds its user.** The organization scopes in effect are the token's scopes intersected with the
+  scopes the user's role in that organization gives. A server admin gets no bypass.
+- **MCP only.** `McpRequestContext.checkOrgScopes` applies the rules above. REST organization routes
+  (`OrganizationAuthorizationInterceptor`) keep refusing every OAuth token.
+
+Which MCP tool needs which organization scope:
+
+| Tools | Organization scope the token must hold |
+| --- | --- |
+| `create_glossary`, `update_glossary`, `delete_glossary`, `list_glossary_activity`, `list_glossary_activity_modified_entities` | `organization-glossaries.manage` |
+| `create_glossary_term`, `update_glossary_term`, `delete_glossary_terms`, `set_glossary_term_translation` | `organization-glossary-terms.manage` |
+| `list_glossaries`, `get_glossary`, `list_glossary_terms` | `organization-glossaries.manage` or `organization-glossary-terms.manage` |
+| `create_project` | `organization-projects.create`, on a grant for all projects of the target organization or of all organizations |
+
+- **The project glossary tools need no organization scope.** `list_project_glossaries` and
+  `get_glossary_highlights` are project tools: like their REST twins they need `translations.view` on the project,
+  so a grant for a single project can use them.
+- **Reading glossaries needs a glossary scope on the token.** The REST twins of the read tools require no scope,
+  only that the user can see the organization. For an OAuth token that would let a grant for `keys.view` on one
+  project read every glossary of the organization. So on an organization route that requires no scope,
+  `McpRequestContext.checkOrgScopes` refuses an OAuth token unless it holds one of the scopes the tool's spec
+  declares (`ToolEndpointSpec.oauthAnyOfOrgScopes`, for the read tools the two glossary scopes), on top of
+  covering the organization. A token holding only `organization-projects.create` is refused. This is asked of the
+  token alone: the user's role need not hold the scope, since a plain member reads glossaries over REST, so here
+  the "token scopes intersected with the user's scopes" rule does not apply. A tool that declares none is refused
+  to every OAuth token and not offered to OAuth clients.
+- **`create_project` needs a grant for all projects.** A project created through a grant bound to selected projects
+  would be outside that grant, so `ProjectsFacade.createProject` refuses such a token with
+  `oauth_access_not_allowed`, and so it does when the grant stores an organization other than the target one. The
+  created project is then inside the grant, usable with its project scopes. The user's own role must also hold `organization-projects.create` in the target
+  organization (owner or maintainer): the server admin bypass that REST and a PAT get does not apply to a token.
+
 ### Registered clients: how an app becomes "known"
 Before Tolgee will issue tokens to an app, it must know that app's `client_id` and its allowed
 `redirect_uris` (so a stolen code can't be sent to an attacker's URL). Round 1 does this by
@@ -239,6 +302,24 @@ document describing it. `OAuth2ClientRegistry.find` falls through to this path f
 (a pre-registered id always wins first), fetches the document, validates it, and caches the resolved client
 per pod. Such a client is **unverified**: the consent screen shows its self-asserted name, the `client_id`
 origin, and a warning, so the user can tell it from a client Tolgee vouches for.
+
+The one exception is a client whose exact `client_id` URL is one of the built-in common AI agents
+(`OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS`: Claude Code, Claude, VS Code, Codex, Zed and Kilo) or is listed in
+`tolgee.oauth2.verified-client-ids`, which adds to the built-in agents and cannot remove them. `CimdMetadataFetcher`
+marks it verified, so the consent screen treats it like a pre-registered client: no warning. The match is on
+the whole URL, never the host, because a host can serve documents of other apps. Everything else stays the
+same: the document is fetched from that URL and validated like any other, and a client this server has not
+read yet (`findForExistingGrant`'s bare form) is never verified.
+
+Verified says which app this is, not who started the request: a local program can present a verified loopback
+client's id, and anyone can send a link to a real app's sign-in. So every consent screen, verified or not, asks
+the user to continue only if they started the sign-in themselves, and names where the code goes: "an
+application running on this computer" for a loopback redirect, the redirect host for a metadata-document client
+going to a site. That host is read from the request's own redirect URI, so it is still shown when the document
+can no longer be read. It all sits in a single block: the warning itself for an unverified client, an info
+notice otherwise. A verified client is named in the title ("Claude Code wants access"); an unverified client's
+self-chosen name never is, and stays below the warning. The clients Tolgee ships get no redirect host, since
+the operator configured their redirects: the extension's is an opaque browser-assigned host.
 
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted
 client chose — so it is https-only, follows no redirects, is size- and deadline-capped, and is **DNS-pinned**:
@@ -510,15 +591,18 @@ tiny single objects, so the cost to an honest caller is one retry with a credent
 
 ### Which tools an MCP client sees
 
-`McpConfig` builds two MCP servers on the same endpoint and picks one per request:
+`McpEndpoint` decides which tools each endpoint offers: `/mcp/developer` gets every tool, `/mcp/linguist` only
+the read, translate, review and comment tools, none that change keys. For each endpoint
+`McpConfig` builds two MCP servers and picks one per request:
 
 - An OAuth token, or no credential at all, gets the server with only the tools an OAuth token can run.
 - A personal access token or a project API key gets the full server.
 
 `McpToolRegistrar` decides this from each tool's `ToolEndpointSpec.isAvailableToOAuth`, the same rule
-`McpRequestContext` uses to refuse OAuth tokens. Today it leaves out only `create_project`: it is an organization
-action, and the consent screen can only grant project scopes. Hiding such a tool means a client is never offered a
-tool that cannot work for it. A client
+`McpRequestContext` uses to refuse OAuth tokens: the tool must allow OAuth tokens, and any organization scope it
+requires must be one of the three OAuth offers (see "Organization scopes"). Today it leaves out no tool: the
+organization tools (glossaries, glossary activity, `create_project`) are PAT-only in REST and opt in for MCP.
+Hiding a tool means a client is never offered a tool that cannot work for it. A client
 with no credential gets the short list because it will most likely log in through OAuth. Clients that use a
 personal access token or an API key send it on every call, so they still get the full list. A call to a hidden
 tool fails with "Tool not found", and `McpRequestContext` would still refuse it if it ran.
@@ -646,7 +730,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   lets it ask: `getAll` is `ONLY_PAT` and `getAllWithStatistics` carries no `@AllowApiAccess` at all. MCP is the
   exception: the `list_projects` tool opts in through `ToolEndpointSpec.allowsOAuthToken`. The narrowing itself lives
   in `ProjectService.findPermittedInOrganizationPaged`, which limits the user's permitted projects to
-  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key). So a REST route
+  `ScopedCredential.projectIds` for every scoped credential (an OAuth token or a project API key), and, when the
+  credential names an organization, to that organization's projects. So a REST route
   that later admits these credentials is narrowed without extra code. Note what does *not* do
   that work: `@IsGlobalRoute` short-circuits `AbstractAuthorizationInterceptor.preHandle` before either
   authorization interceptor runs, and `AuthenticationInterceptor.isOAuthAllowed` inspects only
@@ -729,7 +814,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   to a within-grace replay) — hash-only storage has no plaintext pair to re-return.
 
 - **A scoped credential's lack of elevation is enforced per consumer, not at the principal.** An OAuth token's
-  principal still carries the user's real ADMIN/SUPPORTER role, so every `isAdmin()` / `isSupporterOrAdmin()`
+  principal still carries the user's real ADMIN/SUPPORTER role (unless `AdminIpGuard` suspended it), so every
+  `isAdmin()` / `isSupporterOrAdmin()`
   reachable from an OAuth request grants full reach unless the consumer asks `isScopedCredential` /
   `isScopedCredentialFor` first — which `SecurityService`, `ProjectContextService`, `PermissionService` and
   `ApiKeyController` all now do. Nothing makes that structural: the next elevation check added on a project route
@@ -743,25 +829,21 @@ These are known gaps, deferred to the client rounds that first exercise them:
   is authenticated, and so its own PR rather than part of this one.
 
 - **Account-level endpoints apply no scope narrowing to any API credential.** An OAuth token is gated by
-  `@AllowApiAccess.tokenType` exactly as a project API key is, so it reaches `/v2/user`, `/v2/notification`,
-  `/v2/notification-settings`, `/v2/notifications-mark-seen`, `/v2/user-tasks` and `/v2/image-upload`. None of
-  these resolves a project, so `SecurityService.getCurrentPermittedScopes` never runs and neither the token's
-  scopes nor its project set is consulted — a project API key reads them today for the same reason. `/v2/user`
-  is the one worth weighing: it returns the account's email and server role to any API credential. Making these
-  `ONLY_PAT` is the likely answer, but it is a question about every API credential rather than about OAuth, so it
-  belongs in its own PR.
-
-  A security review of this branch narrowed these for OAuth alone, with a per-endpoint `allowOAuth` flag, and that
-  was backed out again: it would have special-cased an OAuth grant against the project API key this design
-  deliberately keeps it level with, and it narrowed one of the two credentials that reach these endpoints. The
-  next reader gets the same gap and the same two options above, for both credentials at once.
+  `@AllowApiAccess.tokenType` exactly as a project API key is, so both reach `/v2/user`, `/v2/user/sso` and
+  `/v2/image-upload`. None of these resolves a project, so `SecurityService.getCurrentPermittedScopes` never runs
+  and neither the token's scopes nor its project set is consulted. `/v2/user` returns the account's email and
+  server role to any API credential; the API key dialogs show this as an always-included row. The notification,
+  notification settings and user task endpoints are `ONLY_PAT`.
 
 - **The "may an OAuth token reach this endpoint" rule still has two implementations.**
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
-  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
-  shared condition would still have to be added in both places. The same is true of the org-role refusal, which `OrganizationAuthorizationInterceptor`
-  and `McpRequestContext.checkOrgRole` each state.
+  lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`, `create_project`
+  and the glossary tools), and a second
+  shared condition would still have to be added in both places. The org-scope rule differs between the two on
+  purpose: `OrganizationAuthorizationInterceptor` refuses every OAuth token, while
+  `McpRequestContext.checkOrgScopes` accepts one that holds the scope and covers the organization (see
+  "Organization scopes").
 
 - **Project API keys lose the author self-access bypass** (released behaviour, changed by
   `fix: stop a project API key inheriting the account's elevations`). Several endpoints let you act on something because you
@@ -831,6 +913,40 @@ These are known gaps, deferred to the client rounds that first exercise them:
   the same here is the obvious follow-up if it ever shows up in profiling, and it must come with the same
   evict-on-revoke discipline or it reintroduces exactly the revocation lag the opaque token removed.
 
+## Connecting an MCP client to a local dev checkout
+
+In dev the webapp (vite) and the backend run on different ports. The backend names one origin as the OAuth issuer
+and as the MCP resource: `tolgee.back-end-url`, or `tolgee.front-end-url` when `back-end-url` is unset (see
+[issuer](#issuer)). In dev this origin must be the **webapp** origin, so an MCP client has to connect through the
+webapp port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2` endpoints
+to the backend (`VITE_DEV_PROXY_TARGET`, or `VITE_APP_API_URL` when that is unset).
+
+Set the webapp origin in `application-dev.yaml`, and turn authentication on:
+
+```yaml
+tolgee:
+  front-end-url: http://localhost:3000
+  authentication:
+    enabled: true
+```
+
+`application.yaml` turns authentication off by default. Then every request runs as the initial user, an MCP call
+gets no `401` challenge, and the client never starts the login.
+
+Leave `tolgee.back-end-url` unset, or set it to the same webapp origin. If it names the backend port, the issuer
+moves there and the client fails as described below.
+
+```bash
+# 3000 is the default webapp port; if vite runs on another one (VITE_PORT in webapp/.env.development.local), use it
+claude mcp add --transport http tolgee-local http://localhost:3000/mcp/developer
+```
+
+Then authenticate from the client (`/mcp` in Claude Code); the browser opens the local login and the consent screen.
+
+- Connecting to the backend port directly fails with *"Protected resource ... does not match expected ..."*, because
+  the resource the backend advertises is on the webapp origin.
+- A personal access token skips OAuth: add `--header "X-API-Key: tgpat_..."` and either port works.
+
 ## Testing the browser extension locally (development)
 
 The browser OAuth flow assumes the Tolgee instance serves its SPA **and** its API/authorization-server
@@ -838,15 +954,17 @@ on **one origin** (`/oauth2/authorize` redirects to the SPA-served `/oauth2/cons
 SPA then calls `/v2/oauth2/*` on its own origin). Production is
 single-origin (the backend serves the built frontend), so nothing below is needed there — this is only
 to reproduce the flow against a local dev checkout, where the webapp (vite, `:3000` by default) and the backend
-(`:8080` by default) are split. Substitute your own ports below if you run on others — a feature worktree created by
-`scripts/create-worktree.sh` offsets both.
+(`:8080` by default) are split. Substitute your own ports below if you run on others.
 
 ### 1. Single-origin dev server (vite proxy)
 
 `webapp/vite.config.ts` proxies the backend-owned paths (`/v2`, `/api`, `/oauth2/authorize`,
-`/oauth2/token`, `/oauth2/revoke`, `/.well-known`) to the backend, leaving `/oauth2/consent` as an SPA route.
+`/oauth2/token`, `/oauth2/revoke`, `/.well-known`, `/mcp`) to the backend, leaving `/oauth2/consent` as an SPA route.
 
-Point the app at the same origin and set the proxy target in `webapp/.env.development.local`:
+The proxy is on whenever `VITE_DEV_PROXY_TARGET` or `VITE_APP_API_URL` is non-empty, and it targets
+`VITE_DEV_PROXY_TARGET` first. With `VITE_APP_API_URL` emptied below, the proxy works only if
+`VITE_DEV_PROXY_TARGET` is set. The extension also needs the app itself to call the API on the webapp origin, so point the app at the same origin and set the proxy
+target in `webapp/.env.development.local`:
 
 ```bash
 VITE_APP_API_URL=                         # empty → app calls the API on its own origin (the vite port)

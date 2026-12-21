@@ -17,6 +17,8 @@ import org.springframework.core.io.InputStreamSource
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile
 import java.time.temporal.ChronoUnit
 import java.util.Date
@@ -35,6 +37,7 @@ class ImageUploadService(
 
   companion object {
     const val UPLOADED_IMAGES_STORAGE_FOLDER_NAME = "uploadedImages"
+    private val IMAGE_CONTENT_TYPES = setOf("image/png", "image/jpeg", "image/gif")
   }
 
   @Transactional
@@ -47,36 +50,45 @@ class ImageUploadService(
       throw BadRequestException(Message.TOO_MANY_UPLOADED_IMAGES)
     }
 
-    val imageConverter = ImageConverter(image.inputStream)
-    val dimension = imageConverter.originalDimension
+    return ImageConverter(image.inputStream).use { imageConverter ->
+      val dimension = imageConverter.originalDimension
 
-    val uploadedImageEntity =
-      UploadedImage(generateFilename(), userAccount)
-        .apply {
-          extension = "png"
-          originalWidth = dimension.width
-          originalHeight = dimension.height
-          width = imageConverter.targetDimension.width
-          height = imageConverter.targetDimension.height
-          location = info?.location
-        }
+      val uploadedImageEntity =
+        UploadedImage(generateFilename(), userAccount)
+          .apply {
+            extension = "png"
+            originalWidth = dimension.width
+            originalHeight = dimension.height
+            width = imageConverter.targetDimension.width
+            height = imageConverter.targetDimension.height
+            location = info?.location
+          }
 
-    save(uploadedImageEntity)
-    val processedImage = imageConverter.getImage()
-    val processedMiddleSized = imageConverter.getThumbnail(600)
-    val processedThumbnail = imageConverter.getThumbnail(200)
+      save(uploadedImageEntity)
+      val processedImage = imageConverter.getImage()
+      val processedMiddleSized = imageConverter.getThumbnail(600)
+      val processedThumbnail = imageConverter.getThumbnail(200)
 
-    fileStorage.storeFile(uploadedImageEntity.filePath, processedImage.toByteArray())
-    fileStorage.storeFile(uploadedImageEntity.middleSizedFilePath, processedMiddleSized.toByteArray())
-    fileStorage.storeFile(uploadedImageEntity.thumbnailFilePath, processedThumbnail.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.filePath, processedImage.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.middleSizedFilePath, processedMiddleSized.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.thumbnailFilePath, processedThumbnail.toByteArray())
 
-    return uploadedImageEntity
+      uploadedImageEntity
+    }
   }
 
   @Transactional
   fun delete(uploadedImage: UploadedImage) {
-    fileStorage.deleteFile(uploadedImage.filePath)
     uploadedImageRepository.delete(uploadedImage)
+    val filePath = uploadedImage.filePath
+    TransactionSynchronizationManager.registerSynchronization(
+      object : TransactionSynchronization {
+        override fun afterCommit() {
+          runCatching { fileStorage.deleteFile(filePath) }
+            .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
+        }
+      },
+    )
   }
 
   fun find(ids: Collection<Long>): List<UploadedImage> {
@@ -108,8 +120,7 @@ class ImageUploadService(
   }
 
   fun validateIsImage(image: MultipartFile) {
-    val contentTypes = listOf("image/png", "image/jpeg", "image/gif")
-    if (!contentTypes.contains(image.contentType!!)) {
+    if (image.contentType !in IMAGE_CONTENT_TYPES) {
       throw ValidationException(Message.FILE_NOT_IMAGE)
     }
   }

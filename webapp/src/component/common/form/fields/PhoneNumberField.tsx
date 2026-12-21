@@ -60,14 +60,7 @@ export const PhoneNumberField = forwardRef<PhoneNumberFieldHandle, Props>(
             setInvalid(false);
           }}
           error={invalid}
-          helperText={
-            invalid
-              ? t(
-                  'phone_number_field_invalid',
-                  "That doesn't look like a valid phone number."
-                )
-              : helperText
-          }
+          helperText={invalid ? t('phone_number_field_invalid') : helperText}
           defaultCountry={defaultCountry}
           forceCallingCode
           focusOnSelectCountry

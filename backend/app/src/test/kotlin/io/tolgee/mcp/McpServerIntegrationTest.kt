@@ -6,7 +6,6 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema
 import io.tolgee.AbstractMcpTest
 import io.tolgee.activity.data.ActivityType
-import io.tolgee.configuration.tolgee.RateLimitProperties
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.fixtures.assertPostHogEventReported
 import io.tolgee.fixtures.waitForNotThrowing
@@ -52,8 +51,7 @@ class McpServerIntegrationTest : AbstractMcpTest() {
   @Autowired
   lateinit var mcpRequestContext: McpRequestContext
 
-  @Autowired
-  lateinit var rateLimitProperties: RateLimitProperties
+  val rateLimitProperties get() = tolgeeProperties.rateLimits
 
   @Autowired
   lateinit var rateLimitService: io.tolgee.security.ratelimit.RateLimitService
@@ -264,20 +262,12 @@ class McpServerIntegrationTest : AbstractMcpTest() {
 
     val client = createMcpClientWithPat(data.pat.token!!)
 
-    // MCP SDK throws McpError for server-side exceptions rather than returning isError
-    assertThat(
-      runCatching {
-        callTool(
-          client,
-          "create_keys",
-          mapOf(
-            "projectId" to data.projectId,
-            "keys" to listOf(mapOf("name" to "readonly.test")),
-          ),
-        )
-      }.exceptionOrNull(),
-    ).isNotNull()
-      .hasMessageContaining("read_only_mode")
+    assertToolFails(
+      client,
+      "create_keys",
+      mapOf("projectId" to data.projectId, "keys" to listOf(mapOf("name" to "readonly.test"))),
+      expectedError = "read_only_mode",
+    )
   }
 
   @Test

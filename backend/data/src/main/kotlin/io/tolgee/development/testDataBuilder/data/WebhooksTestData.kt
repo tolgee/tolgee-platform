@@ -4,6 +4,7 @@ import io.tolgee.model.automations.AutomationAction
 import io.tolgee.model.automations.AutomationActionType
 import io.tolgee.model.automations.AutomationTrigger
 import io.tolgee.model.automations.AutomationTriggerType
+import io.tolgee.model.enums.OrganizationRoleType
 
 class WebhooksTestData : BaseTestData() {
   val webhookConfig =
@@ -21,6 +22,14 @@ class WebhooksTestData : BaseTestData() {
     webhookConfig.self.firstFailed = date
     webhookConfig.self.enabled = true
     webhookConfig.self.autoDisableNotified = true
+  }
+
+  fun addSecondOrganizationOwner() {
+    val secondOwner = root.addUserAccount { username = "second_owner" }.self
+    userAccountBuilder.defaultOrganizationBuilder.addRole {
+      user = secondOwner
+      type = OrganizationRoleType.OWNER
+    }
   }
 
   val automation =

@@ -7,6 +7,7 @@ import io.tolgee.model.EntityWithId
 import io.tolgee.model.Language
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.translationMemory.TranslationMemory
+import io.tolgee.service.translation.CommentActivityParamsProvider
 import kotlin.reflect.KClass
 
 enum class ActivityType(
@@ -25,10 +26,10 @@ enum class ActivityType(
   SET_TRANSLATIONS,
   DISMISS_AUTO_TRANSLATED_STATE,
   SET_OUTDATED_FLAG,
-  TRANSLATION_COMMENT_ADD,
-  TRANSLATION_COMMENT_DELETE,
-  TRANSLATION_COMMENT_EDIT,
-  TRANSLATION_COMMENT_SET_STATE,
+  TRANSLATION_COMMENT_ADD(paramsProvider = CommentActivityParamsProvider::class),
+  TRANSLATION_COMMENT_DELETE(paramsProvider = CommentActivityParamsProvider::class),
+  TRANSLATION_COMMENT_EDIT(paramsProvider = CommentActivityParamsProvider::class),
+  TRANSLATION_COMMENT_SET_STATE(paramsProvider = CommentActivityParamsProvider::class),
   SCREENSHOT_DELETE,
   SCREENSHOT_ADD,
   KEY_TAGS_EDIT,

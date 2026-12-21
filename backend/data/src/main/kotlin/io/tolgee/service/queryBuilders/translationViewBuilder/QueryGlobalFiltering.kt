@@ -25,6 +25,8 @@ import io.tolgee.model.key.Tag_
 import io.tolgee.model.task.TaskKey
 import io.tolgee.model.task.TaskKey_
 import io.tolgee.model.task.Task_
+import io.tolgee.model.temp.NotificationKey
+import io.tolgee.model.temp.NotificationKey_
 import io.tolgee.model.temp.UnsuccessfulJobKey
 import io.tolgee.model.temp.UnsuccessfulJobKey_
 import io.tolgee.model.translation.Translation
@@ -70,6 +72,7 @@ class QueryGlobalFiltering(
     filterSearch()
     filterRevisionId()
     filterFailedTargets()
+    filterNotification()
     filterTask()
     filterBranch()
     filterDeletedByUserId()
@@ -102,6 +105,17 @@ class QueryGlobalFiltering(
       val subquery: Subquery<Long> = queryBase.query.subquery(Long::class.java)
       val unsuccessfulJobKey = subquery.from(UnsuccessfulJobKey::class.java)
       subquery.select(unsuccessfulJobKey.get(UnsuccessfulJobKey_.keyId))
+      queryBase.whereConditions.add(
+        queryBase.keyIdExpression.`in`(subquery),
+      )
+    }
+  }
+
+  private fun filterNotification() {
+    if (params.filterNotification != null || (params.filterSummaryFrom != null && params.filterSummaryTo != null)) {
+      val subquery: Subquery<Long> = queryBase.query.subquery(Long::class.java)
+      val notificationKey = subquery.from(NotificationKey::class.java)
+      subquery.select(notificationKey.get(NotificationKey_.keyId))
       queryBase.whereConditions.add(
         queryBase.keyIdExpression.`in`(subquery),
       )
@@ -161,9 +175,9 @@ class QueryGlobalFiltering(
   ): Predicate {
     val like = patternLike(field, pattern)
     if (!nullable) return negateIfNeeded(like, negated)
-    if (!negated) return like
+    if (!negated) return cb.and(cb.isNotNullOrEmpty(field), like)
     // `NOT (NULL LIKE x)` is NULL and drops the row — keys without the joined value must match
-    return cb.or(cb.isNull(field), cb.not(like))
+    return cb.or(cb.isNullOrEmpty(field), cb.not(like))
   }
 
   private fun applyTranslationPatterns(
@@ -276,13 +290,13 @@ class QueryGlobalFiltering(
 
   private fun filterHasDescription() {
     if (params.filterHasDescription == true) {
-      queryBase.whereConditions.add(cb.isNotNullOrBlank(queryBase.descriptionExpression))
+      queryBase.whereConditions.add(cb.isNotNullOrEmpty(queryBase.descriptionExpression))
     }
   }
 
   private fun filterHasNoDescription() {
     if (params.filterHasNoDescription == true) {
-      queryBase.whereConditions.add(cb.isNullOrBlank(queryBase.descriptionExpression))
+      queryBase.whereConditions.add(cb.isNullOrEmpty(queryBase.descriptionExpression))
     }
   }
 

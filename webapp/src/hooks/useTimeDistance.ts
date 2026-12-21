@@ -15,7 +15,7 @@ export function useTimeDistance() {
 
     if (differenceInSeconds < 60) {
       return isFuture
-        ? t('time_difference_in_seconds', {
+        ? t('time_difference_in_seconds_plural', {
             value: Math.trunc(differenceInSeconds),
           })
         : t('time_difference_right_now');

@@ -68,14 +68,14 @@ export const AiReviewPopover = ({
 
   const ruleDeleted = details?.ruleId == null;
   const ruleName = ruleDeleted
-    ? t('ai_review_popover_rule_name_deleted', 'Deleted rule')
+    ? t('ai_review_popover_rule_name_deleted')
     : details?.ruleName ?? '';
 
   const title = failed
-    ? t('ai_review_popover_title_failed', 'AI review failed')
+    ? t('ai_review_popover_title_failed')
     : pending
-    ? t('ai_review_popover_title_pending', 'AI review in progress')
-    : t('ai_review_popover_title_score', 'AI review score');
+    ? t('ai_review_popover_title_pending')
+    : t('ai_review_popover_title_score');
 
   const formatFull = (time: number) =>
     formatDate(time, { dateStyle: 'medium', timeStyle: 'short' });
@@ -89,23 +89,13 @@ export const AiReviewPopover = ({
     (details.resolvedBy.name || details.resolvedBy.username);
   const overriddenText = reviewed
     ? resolvedName
-      ? t('ai_review_popover_overridden_reviewed', 'Reviewed by {name}', {
+      ? t('ai_review_popover_overridden_reviewed', {
           name: resolvedName,
         })
-      : t(
-          'ai_review_popover_overridden_reviewed_unknown',
-          'Reviewed by a team member'
-        )
+      : t('ai_review_popover_overridden_reviewed_unknown')
     : resolvedName
-    ? t(
-        'ai_review_popover_overridden_translated',
-        'Set back to translated by {name}',
-        { name: resolvedName }
-      )
-    : t(
-        'ai_review_popover_overridden_translated_unknown',
-        'Set back to translated by a team member'
-      );
+    ? t('ai_review_popover_overridden_translated', { name: resolvedName })
+    : t('ai_review_popover_overridden_translated_unknown');
 
   const issueCount = details?.issues.length ?? 0;
 
@@ -153,16 +143,11 @@ export const AiReviewPopover = ({
             score={failed ? undefined : details.score}
             scoreTooltip={
               (stays || protectedReviewed) && details.threshold != null
-                ? t(
-                    'ai_review_popover_score_tooltip_needs',
-                    'AI review score {score} of 100 · needs {threshold}+ to be marked as reviewed',
-                    { score: details.score, threshold: details.threshold }
-                  )
-                : t(
-                    'ai_review_popover_score_tooltip',
-                    'AI review score {score} of 100',
-                    { score: details.score }
-                  )
+                ? t('ai_review_popover_score_tooltip_needs', {
+                    score: details.score,
+                    threshold: details.threshold,
+                  })
+                : t('ai_review_popover_score_tooltip', { score: details.score })
             }
             titleProps={{ 'data-cy': 'ai-review-popover-status' }}
             scoreProps={{ 'data-cy': 'ai-review-popover-score-value' }}
@@ -173,7 +158,7 @@ export const AiReviewPopover = ({
             <Alert severity="error" data-cy="ai-review-popover-failure-reason">
               {details.failureReason
                 ? failureReasonLabel(details.failureReason)
-                : t('ai_review_popover_status_failed', 'Review failed')}
+                : t('ai_review_popover_status_failed')}
             </Alert>
           )}
           {(marked || protectedReviewed || (overridden && reviewed)) && (
@@ -202,14 +187,8 @@ export const AiReviewPopover = ({
               {overridden
                 ? overriddenText
                 : protectedReviewed
-                ? t(
-                    'ai_review_popover_outcome_stays_reviewed',
-                    'Stays reviewed'
-                  )
-                : t(
-                    'ai_review_popover_outcome_marked',
-                    'Auto-marked as reviewed'
-                  )}
+                ? t('ai_review_popover_outcome_stays_reviewed')
+                : t('ai_review_popover_outcome_marked')}
             </Box>
           )}
           {protectedReviewed && (
@@ -219,15 +198,10 @@ export const AiReviewPopover = ({
               data-cy="ai-review-popover-protected-note"
             >
               {details.threshold != null
-                ? t(
-                    'ai_review_popover_protected_reason',
-                    'Below threshold {threshold}. Kept by Translation protection.',
-                    { threshold: details.threshold }
-                  )
-                : t(
-                    'ai_review_popover_protected_reason_plain',
-                    'Kept by Translation protection.'
-                  )}
+                ? t('ai_review_popover_protected_reason', {
+                    threshold: details.threshold,
+                  })
+                : t('ai_review_popover_protected_reason_plain')}
             </Typography>
           )}
           {overridden && !reviewed && (
@@ -247,15 +221,10 @@ export const AiReviewPopover = ({
               data-cy-with-threshold="true"
             >
               {details.threshold != null
-                ? t(
-                    'ai_review_popover_outcome_stays',
-                    'Stays translated (needs {threshold}+)',
-                    { threshold: details.threshold }
-                  )
-                : t(
-                    'ai_review_popover_outcome_stays_plain',
-                    'Stays translated'
-                  )}
+                ? t('ai_review_popover_outcome_stays', {
+                    threshold: details.threshold,
+                  })
+                : t('ai_review_popover_outcome_stays_plain')}
             </Typography>
           )}
           {scoreOnly && (
@@ -264,7 +233,7 @@ export const AiReviewPopover = ({
               sx={{ ...OUTCOME, mt: -0.5 }}
               data-cy="ai-review-popover-score-only"
             >
-              {t('ai_review_popover_outcome_score_only', 'Score only')}
+              {t('ai_review_popover_outcome_score_only')}
             </Typography>
           )}
 
@@ -283,20 +252,20 @@ export const AiReviewPopover = ({
                 title={
                   <Box display="grid" gap={0.25}>
                     <span data-cy="ai-review-popover-rule-name">
-                      {t('ai_review_popover_rule_label', 'Rule: {name}', {
+                      {t('ai_review_popover_rule_label', {
                         name: ruleName,
                       })}
                     </span>
                     {details.promptName && (
                       <span data-cy="ai-review-popover-prompt">
-                        {t('ai_review_popover_prompt', 'Prompt: {name}', {
+                        {t('ai_review_popover_prompt', {
                           name: details.promptName,
                         })}
                       </span>
                     )}
                     {details.model && (
                       <span data-cy="ai-review-popover-model">
-                        {t('ai_review_popover_model', 'Model: {name}', {
+                        {t('ai_review_popover_model', {
                           name: details.model,
                         })}
                       </span>
@@ -346,10 +315,10 @@ export const AiReviewPopover = ({
                 <Tooltip
                   title={
                     changedAt != null
-                      ? t('ai_review_popover_changed_at', 'Changed {date}', {
+                      ? t('ai_review_popover_changed_at', {
                           date: formatFull(changedAt),
                         })
-                      : t('ai_review_popover_reviewed_at', 'Reviewed {date}', {
+                      : t('ai_review_popover_reviewed_at', {
                           date: formatFull(shownAt),
                         })
                   }
@@ -384,10 +353,7 @@ export const AiReviewPopover = ({
                   };
                 }}
               >
-                {t(
-                  'ai_review_popover_queued_running',
-                  'New AI review running…'
-                )}
+                {t('ai_review_popover_queued_running')}
               </ShimmerText>
             </Box>
           )}
@@ -398,10 +364,7 @@ export const AiReviewPopover = ({
               sx={{ mt: 1 }}
               data-cy="ai-review-popover-re-review-failed"
             >
-              {t(
-                'ai_review_popover_re_review_failed_short',
-                'Re-review failed. This is the previous result.'
-              )}
+              {t('ai_review_popover_re_review_failed_short')}
             </Alert>
           )}
 

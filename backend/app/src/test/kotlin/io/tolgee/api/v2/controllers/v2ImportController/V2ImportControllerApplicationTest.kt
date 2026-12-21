@@ -165,6 +165,29 @@ class V2ImportControllerApplicationTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `it skips metadata of existing keys without keys edit permission`() {
+    val testData = ImportTestData()
+    testData.addImportedDescriptionToExistingKey()
+    val user = testData.useTranslateAndCreateKeysUser()
+
+    testDataService.saveTestData(testData.root)
+    val projectId = testData.project.id
+    loginAsUser(user.username)
+
+    val path = "/v2/projects/$projectId/import/apply?forceMode=OVERRIDE"
+    performAuthPut(path, null).andIsOk
+
+    executeInNewTransaction {
+      keyService
+        .get(projectId, "what a beautiful key", null)
+        .keyMeta
+        ?.description
+        .assert
+        .isNull()
+    }
+  }
+
+  @Test
   fun `it sets outdated on update`() {
     val testData = ImportTestData()
     testDataService.saveTestData(testData.root)

@@ -65,7 +65,6 @@ export const MissingPlaceholders = ({
         <StyledInvalid>
           <T
             keyName="translations_invalid_icu_placeholders"
-            defaultValue="Invalid ICU: {value}"
             params={{
               value: invalidPlaceholders.map((p) => p.value).join(', '),
             }}

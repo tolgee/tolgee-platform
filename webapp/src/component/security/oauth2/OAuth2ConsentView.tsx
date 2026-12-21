@@ -7,21 +7,26 @@ import { CompactView } from 'tg.component/layout/CompactView';
 import { FullPageLoading } from 'tg.component/common/FullPageLoading';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+import { usePreferredOrganization } from 'tg.globalContext/helpers';
 import { isRequestedProjectInaccessible } from 'tg.component/security/oauth2/consentProjectAccess';
 import {
   authorizeRequestFromSearch,
   consentRequest,
 } from 'tg.component/security/oauth2/oauth2ConsentSubmit';
 import {
-  NO_CHOICE,
-  ProjectChoice,
-  initialProjectChoice,
+  chosenOrganizationOf,
   isChoiceComplete,
 } from 'tg.component/security/oauth2/consentProjectChoice';
+import { useConsentChoices } from 'tg.component/security/oauth2/useConsentChoices';
+import {
+  consentOrganizationNotes,
+  consentProjectPickerLabels,
+} from 'tg.component/security/oauth2/consentChoiceTexts';
 import { ConsentProjectPicker } from 'tg.component/security/oauth2/ConsentProjectPicker';
+import { ConsentOrganizationPicker } from 'tg.component/security/oauth2/ConsentOrganizationPicker';
 import { ConsentPermissions } from 'tg.component/security/oauth2/ConsentPermissions';
-import { ConsentLocalAppNotice } from 'tg.component/security/oauth2/ConsentLocalAppNotice';
-import { ConsentUnverifiedClient } from 'tg.component/security/oauth2/ConsentUnverifiedClient';
+import { ConsentOrganizationPermissions } from 'tg.component/security/oauth2/ConsentOrganizationPermissions';
+import { ConsentAppNotice } from 'tg.component/security/oauth2/ConsentAppNotice';
 
 const StyledButtons = styled(Box)`
   display: flex;
@@ -33,8 +38,7 @@ const StyledButtons = styled(Box)`
 const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   const { t } = useTranslate();
   const [state, setState] = useState<string>();
-  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
-  const [projectChoice, setProjectChoice] = useState<ProjectChoice>(NO_CHOICE);
+  const { preferredOrganization } = usePreferredOrganization();
   const openedRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -83,24 +87,52 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     options: { enabled: Boolean(state) },
   });
   const info = consentLoadable.data;
+  const requestsOrganizationScopes = Boolean(info?.organizationScopes.length);
 
-  useEffect(() => {
-    if (!info) {
-      return;
-    }
-    setSelectedScopes(info.scopes);
-    setProjectChoice(initialProjectChoice(info));
-  }, [info]);
+  const organizationsLoadable = useApiQuery({
+    url: '/v2/organizations',
+    method: 'get',
+    query: { size: 1 },
+    options: { enabled: requestsOrganizationScopes },
+  });
 
-  const submitDecision = (approvedScopes: string[]) => {
+  const firstOrganization =
+    organizationsLoadable.data?._embedded?.organizations?.[0];
+  const defaultOrganization = preferredOrganization ?? firstOrganization;
+  const hasOneOrganization =
+    organizationsLoadable.data?.page?.totalElements === 1;
+  const organizationsReady =
+    !requestsOrganizationScopes || Boolean(organizationsLoadable.data);
+
+  const {
+    projectScopes,
+    selectedScopes,
+    setSelectedScopes,
+    selectedOrganizationScopes,
+    setSelectedOrganizationScopes,
+    projectChoice,
+    setProjectChoice,
+    organizationChoice,
+    changeOrganization,
+    grantableOrganizationScopes,
+    roleHoldsNoRequestedOrganizationScope,
+    approvedScopes,
+  } = useConsentChoices(
+    info,
+    organizationsReady,
+    hasOneOrganization ? firstOrganization : undefined
+  );
+
+  const submitDecision = (scopes: string[]) => {
     setSubmitting(true);
     consent.mutate(
       {
         content: {
           'application/json': consentRequest({
             state: state!,
-            approvedScopes,
+            approvedScopes: scopes,
             projectChoice,
+            organizationChoice,
           }),
         },
       },
@@ -115,20 +147,17 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
   };
 
   const deny = () => submitDecision([]);
-  const allow = () => submitDecision(selectedScopes);
+  const allow = () => submitDecision(approvedScopes);
 
-  if (failed || consentLoadable.isError) {
+  if (failed || consentLoadable.isError || organizationsLoadable.isError) {
     return (
       <DashboardPage hideQuickStart>
         <CompactView
-          windowTitle={t('oauth2_consent_title', 'Authorize application')}
-          title={t('oauth2_consent_title', 'Authorize application')}
+          windowTitle={t('oauth2_consent_title')}
+          title={t('oauth2_consent_title')}
           alerts={
             <Alert severity="error" data-cy="oauth2-consent-error">
-              <T
-                keyName="oauth2_consent_error"
-                defaultValue="Could not load the authorization request."
-              />
+              <T keyName="oauth2_consent_error" />
             </Alert>
           }
           primaryContent={null}
@@ -137,59 +166,96 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
     );
   }
 
-  if (!info) {
+  if (
+    !info ||
+    (requestsOrganizationScopes &&
+      (!organizationChoice || !organizationsLoadable.data))
+  ) {
     return <FullPageLoading />;
   }
+
+  const chosenOrganization = chosenOrganizationOf(organizationChoice);
+  const organizationNotes = consentOrganizationNotes({
+    organizationChoice,
+    projectChoice,
+    roleHoldsNoRequestedOrganizationScope,
+  });
 
   const unverified = info.verified === false;
 
   return (
     <DashboardPage hideQuickStart>
       <CompactView
-        windowTitle={t('oauth2_consent_title', 'Authorize application')}
-        title={t('oauth2_consent_heading', 'Allow access')}
-        // An unverified client's name is attacker-chosen, and CompactView renders the subtitle above primaryContent:
-        // putting it here would place it before the warning ConsentUnverifiedClient exists to show first.
+        windowTitle={t('oauth2_consent_title')}
+        // An unverified client's name is attacker-chosen, and CompactView renders the title and subtitle above
+        // primaryContent: naming it here would place it before the warning.
+        title={
+          <span
+            data-cy="oauth2-consent-title"
+            data-cy-app-name={unverified ? undefined : info.appName}
+          >
+            {unverified ? (
+              <T keyName="oauth2_consent_heading" />
+            ) : (
+              <T
+                keyName="oauth2_consent_heading_app"
+                params={{ appName: info.appName }}
+              />
+            )}
+          </span>
+        }
         subtitle={
           unverified ? undefined : (
             <span data-cy="oauth2-consent-subtitle">
-              <T
-                keyName="oauth2_consent_subtitle"
-                defaultValue="{appName} wants to access a project. Review what it will be able to do."
-                params={{ appName: info.appName }}
-              />
+              <T keyName="oauth2_consent_review_subtitle" />
             </span>
           )
         }
         primaryContent={
           <Box data-cy="oauth2-consent">
-            {unverified && (
-              <ConsentUnverifiedClient
-                appName={info.appName}
-                clientOrigin={info.clientOrigin}
-              />
-            )}
-            {!unverified && info.redirectsToLocalApp && (
-              <ConsentLocalAppNotice />
-            )}
+            <ConsentAppNotice info={info} unverified={unverified} />
             {isRequestedProjectInaccessible(info) && (
               <Alert
                 severity="warning"
                 data-cy="oauth2-consent-project-inaccessible"
                 sx={{ mb: 2 }}
               >
-                <T
-                  keyName="oauth2_consent_project_inaccessible"
-                  defaultValue="The site requested a project you can't edit on this account, so in-context editing won't work here. Sign in with an account that has access, or ask the project's team to add you."
-                />
+                <T keyName="oauth2_consent_project_inaccessible" />
               </Alert>
             )}
+            {organizationChoice && (
+              <ConsentOrganizationPicker
+                value={organizationChoice}
+                onChange={changeOrganization}
+                defaultOrganization={defaultOrganization}
+                hasOneOrganization={hasOneOrganization}
+              />
+            )}
+            {organizationChoice && (
+              <ConsentOrganizationPermissions
+                offeredScopes={grantableOrganizationScopes}
+                selectedScopes={selectedOrganizationScopes}
+                onSelectedScopesChange={setSelectedOrganizationScopes}
+                notes={organizationNotes}
+              />
+            )}
             <ConsentProjectPicker
+              key={chosenOrganization?.id ?? 'all'}
               value={projectChoice}
               onChange={setProjectChoice}
+              organizationId={chosenOrganization?.id}
+              {...consentProjectPickerLabels(
+                organizationChoice,
+                hasOneOrganization
+              )}
             />
             <ConsentPermissions
-              requestedScopes={info.scopes}
+              title={
+                organizationChoice && (
+                  <T keyName="oauth2_consent_project_permissions_title" />
+                )
+              }
+              requestedScopes={projectScopes}
               requiredScopes={info.requiredScopes}
               selectedScopes={selectedScopes}
               onSelectedScopesChange={setSelectedScopes}
@@ -202,7 +268,7 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 loading={submitting}
                 onClick={deny}
               >
-                <T keyName="oauth2_consent_deny" defaultValue="Deny" />
+                <T keyName="oauth2_consent_deny" />
               </LoadingButton>
               <LoadingButton
                 variant="contained"
@@ -210,12 +276,12 @@ const OAuth2ConsentView: React.FC<React.PropsWithChildren<unknown>> = () => {
                 data-cy="oauth2-consent-allow"
                 loading={submitting}
                 disabled={
-                  selectedScopes.length === 0 ||
+                  approvedScopes.length === 0 ||
                   !isChoiceComplete(projectChoice)
                 }
                 onClick={allow}
               >
-                <T keyName="oauth2_consent_allow" defaultValue="Allow" />
+                <T keyName="oauth2_consent_allow" />
               </LoadingButton>
             </StyledButtons>
           </Box>
