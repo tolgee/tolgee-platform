@@ -15,7 +15,7 @@ jobs:
     name: Build backend 🏗️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -113,7 +113,7 @@ jobs:
             shard_index: ""
             shard_total: ""
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -129,7 +129,7 @@ jobs:
           rm -rf ./ee
 
       - name: Run backend tests
-        uses: nick-fields/retry@v2
+        uses: nick-fields/retry@14672906e672a08bd6eeb15720e9ed3ce869cdd4 # v2
         with:
           timeout_minutes: 30
           max_attempts: ${{ github.event_name == 'push' && 5 || 1 }}
@@ -150,7 +150,7 @@ jobs:
           suffix=${{ matrix.shard_total != '' && format('_shard{0}', matrix.shard_index) || '' }}
           echo "reportName=${reportName//\:/_}${suffix}" >> $GITHUB_OUTPUT
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: backend_test_reports_${{ steps.reportName.outputs.reportName }}
@@ -158,7 +158,7 @@ jobs:
             ./**/build/reports/**/*
 
       - name: Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
         if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         with:
           name: Test report for ${{ matrix.command }}${{ matrix.shard_total != '' && format(' shard {0}/{1}', matrix.shard_index, matrix.shard_total) || '' }}
@@ -168,7 +168,7 @@ jobs:
 
       - name: Setup Node
         if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
 
@@ -179,7 +179,7 @@ jobs:
 
       - name: Flaky tests report (CTRF)
         if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: ctrf-io/github-test-reporter@v1
+        uses: ctrf-io/github-test-reporter@fdea40942e2afa76f3e6c21a5c411f934c2a0404 # v1
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -201,7 +201,7 @@ jobs:
         total_jobs: [20]
         job_index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -210,13 +210,13 @@ jobs:
         uses: ./.github/actions/download-backend-build
 
       - name: Download frontend build result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: webapp
           path: ./webapp/dist
 
       - name: Download dependencies
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: e2e_deps
           path: ~/
@@ -235,7 +235,7 @@ jobs:
         working-directory: /home/runner/.cache/
 
       - name: Run e2e test
-        uses: nick-fields/retry@v2
+        uses: nick-fields/retry@14672906e672a08bd6eeb15720e9ed3ce869cdd4 # v2
         with:
           timeout_minutes: 30
           max_attempts: ${{ github.event_name == 'push' && 5 || 1 }}
@@ -252,7 +252,7 @@ jobs:
           E2E_JOB_INDEX: ${{matrix.job_index}}
           CI_RELEASE: ${{ github.event_name == 'push' && true || false }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: e2e_${{ matrix.job_index }}
@@ -261,7 +261,7 @@ jobs:
             ./e2e/cypress/screenshots/**/*
             ./e2e/server
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: e2e_server_log_${{ matrix.job_index }}
@@ -272,7 +272,7 @@ jobs:
     name: Build frontend 🏗️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -284,7 +284,7 @@ jobs:
           TOLGEE_API_URL: ${{secrets.TOLGEE_API_URL}}
 
       - name: Upload built webapp
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: webapp
           path: webapp/dist
@@ -293,7 +293,7 @@ jobs:
     name: Frontend static check 🪲
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -359,7 +359,7 @@ jobs:
     name: Frontend unit tests 🧪
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -384,7 +384,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -416,7 +416,7 @@ jobs:
     needs: [backend-build]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -463,7 +463,7 @@ jobs:
     needs: [backend-build]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -496,7 +496,7 @@ jobs:
     name: DataCy Check 🏷️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -526,7 +526,7 @@ jobs:
     name: E2E Static Check 🪲
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -549,7 +549,7 @@ jobs:
     name: Install E2E dependencies ⬇️
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -569,7 +569,7 @@ jobs:
           tar --zstd -cf ~/cypress_cache.tar.zst ./Cypress
         working-directory: /home/runner/.cache/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e_deps
           path: |
@@ -580,7 +580,7 @@ jobs:
     name: Ktlint 🪲
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -594,7 +594,7 @@ jobs:
     name: Email templates static check 🪲
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
@@ -633,7 +633,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
