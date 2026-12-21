@@ -35,8 +35,9 @@ abstract class ImageProcessor(
       val readers = ImageIO.getImageReaders(stream)
       if (!readers.hasNext()) throw ValidationException(Message.FILE_NOT_IMAGE)
       readers.next().also {
-        it.setInput(stream, false, true)
         imageReader = it
+        if (it.formatName.lowercase() !in SUPPORTED_FORMATS) throw ValidationException(Message.FILE_NOT_IMAGE)
+        it.setInput(stream, false, true)
       }
     }
   }
@@ -167,5 +168,6 @@ abstract class ImageProcessor(
     const val MAX_DECODED_PIXELS = 12_000_000
     const val MAX_SOURCE_SIDE = 50_000
     const val MAX_SOURCE_PIXELS = 100_000_000L
+    val SUPPORTED_FORMATS = setOf("png", "jpeg", "gif")
   }
 }

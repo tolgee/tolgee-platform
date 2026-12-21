@@ -11,6 +11,7 @@ import io.tolgee.model.UploadedImage
 import io.tolgee.model.UserAccount
 import io.tolgee.repository.UploadedImageRepository
 import io.tolgee.util.ImageConverter
+import io.tolgee.util.ImageProcessor
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Lazy
 import org.springframework.core.io.InputStreamSource
@@ -37,7 +38,7 @@ class ImageUploadService(
 
   companion object {
     const val UPLOADED_IMAGES_STORAGE_FOLDER_NAME = "uploadedImages"
-    private val IMAGE_CONTENT_TYPES = setOf("image/png", "image/jpeg", "image/gif")
+    private val IMAGE_CONTENT_TYPES = ImageProcessor.SUPPORTED_FORMATS.map { "image/$it" }.toSet()
   }
 
   @Transactional
