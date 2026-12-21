@@ -148,6 +148,13 @@ class ProjectBuilder(
     return addOperation(data.branchMergeChanges, builder, ft)
   }
 
+  fun inviteTranslationAgency(ft: FT<TranslationAgency>): InvitationBuilder {
+    val agencyBuilder = TranslationAgencyBuilder()
+    testDataBuilder.data.translationAgencies.add(agencyBuilder)
+    ft(agencyBuilder.self)
+    return inviteUser { self.agency = agencyBuilder.self }
+  }
+
   fun inviteUser(buildPermission: PermissionBuilder.() -> Unit = {}): InvitationBuilder {
     val invitationBuilder = InvitationBuilder()
     testDataBuilder.data.invitations.add(invitationBuilder)
@@ -159,13 +166,6 @@ class ProjectBuilder(
       this.user = null
     }.build(buildPermission)
     return invitationBuilder
-  }
-
-  fun inviteTranslationAgency(ft: FT<TranslationAgency>): InvitationBuilder {
-    val agencyBuilder = TranslationAgencyBuilder()
-    testDataBuilder.data.translationAgencies.add(agencyBuilder)
-    ft(agencyBuilder.self)
-    return inviteUser { self.agency = agencyBuilder.self }
   }
 
   fun addKey(

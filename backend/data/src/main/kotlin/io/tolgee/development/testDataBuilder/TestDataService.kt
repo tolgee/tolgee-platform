@@ -214,7 +214,9 @@ class TestDataService(
 
   private fun deleteTranslationAgency(id: Long) {
     val agency = entityManager.find(TranslationAgency::class.java, id) ?: return
-    permissionService.getAgencyPermissions(id).mapNotNull { it.invitation }.forEach { invitationService.delete(it) }
+    val permissions = permissionService.getAgencyPermissions(id)
+    permissions.mapNotNull { it.invitation }.forEach { invitationService.delete(it) }
+    permissions.filter { it.invitation == null }.forEach { permissionService.delete(it) }
     entityManager.remove(agency)
   }
 
