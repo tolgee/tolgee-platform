@@ -17,12 +17,15 @@ import org.springframework.context.annotation.Primary
 import org.springframework.http.CacheControl
 import org.springframework.scheduling.annotation.EnableAsync
 import org.springframework.scheduling.annotation.EnableScheduling
+import org.springframework.util.AntPathMatcher
 import org.springframework.util.unit.DataSize
 import org.springframework.web.servlet.config.annotation.CorsRegistry
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
+import org.springframework.web.servlet.config.annotation.PathMatchConfigurer
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import org.springframework.web.util.UrlPathHelper
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.cfg.DateTimeFeature
 import tools.jackson.databind.json.JsonMapper
@@ -40,12 +43,24 @@ class WebConfiguration(
   private val tolgeeProperties: TolgeeProperties,
   private val activityInterceptor: ActivityHandlerInterceptor,
 ) : WebMvcConfigurer {
+  /**
+   * shortcut: AntPathMatcher is deprecated for removal and Spring Boot 4.2 dropped its property. RequestContextService
+   * and RateLimitInterceptor read path variables by position, which PathPattern does not keep. Fix them before moving.
+   */
+  @Suppress("DEPRECATION")
+  override fun configurePathMatch(configurer: PathMatchConfigurer) {
+    configurer.setPathMatcher(AntPathMatcher())
+    configurer.setUrlPathHelper(UrlPathHelper().apply { setAlwaysUseFullPath(true) })
+  }
+
   override fun addViewControllers(registry: ViewControllerRegistry) {
     registry.run {
       val forwardTo = "forward:/"
       addViewController("/{spring:[\\w-_=]+}")
         .setViewName(forwardTo)
       addViewController("/**/{spring:[\\w-_=]+}")
+        .setViewName(forwardTo)
+      addViewController("/{spring:\\w+}/**{spring:?!(\\.js|\\.css||\\.woff2)$}")
         .setViewName(forwardTo)
     }
   }
