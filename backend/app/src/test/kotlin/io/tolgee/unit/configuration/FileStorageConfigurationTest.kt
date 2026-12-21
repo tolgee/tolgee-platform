@@ -100,7 +100,7 @@ class FileStorageConfigurationTest {
     FileStorageConfiguration(
       properties,
       S3FileStorageFactory(mock()),
-      AzureFileStorageFactory(),
+      AzureFileStorageFactory(mock(), mock()),
     ).fileStorage()
 
   private fun enableAzure() {

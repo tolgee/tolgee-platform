@@ -173,6 +173,9 @@ class ContentDeliveryConfigControllerTest : ProjectAuthControllerTest("/v2/proje
     doAnswer {
       mockedFileStorage
     }.whenever(azureFileStorageFactory).create(any())
+    doAnswer {
+      mockedFileStorage
+    }.whenever(azureFileStorageFactory).createSsrfSafe(any(), any())
     return mockedFileStorage
   }
 }

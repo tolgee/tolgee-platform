@@ -349,7 +349,7 @@ class ContentDeliveryConfigControllerEeTest : ProjectAuthControllerTest("/v2/pro
     val mockedFileStorage = mock<AzureBlobFileStorage>()
     doAnswer {
       mockedFileStorage
-    }.whenever(azureFileStorageFactory).create(any())
+    }.whenever(azureFileStorageFactory).createSsrfSafe(any(), any())
     return mockedFileStorage
   }
 }
