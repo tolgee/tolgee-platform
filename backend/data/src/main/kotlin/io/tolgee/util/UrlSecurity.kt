@@ -129,6 +129,7 @@ class UrlSecurity(
     val first = bytes[0].toInt() and 0xFF
     val second = bytes[1].toInt() and 0xFF
     val third = bytes[2].toInt() and 0xFF
+    if (first == 0) return true // RFC 1122 "this network"
     if (first == 100 && second in 64..127) return true // RFC 6598 shared address space
     if (first == 192 && second == 0 && third == 0) return true // RFC 6890 IETF protocol
     if (first == 198 && second in 18..19) return true // RFC 2544 benchmarking
