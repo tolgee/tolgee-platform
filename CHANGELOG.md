@@ -1,3 +1,10 @@
+## [3.267.1](https://github.com/tolgee/tolgee-platform/compare/v3.267.0...v3.267.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* never return stored LLM provider API keys and SSO client secrets ([#4220](https://github.com/tolgee/tolgee-platform/issues/4220)) ([b4c62ee](https://github.com/tolgee/tolgee-platform/commit/b4c62ee0ce9f01a38081d7712711717567cd34ae))
+
 # [3.267.0](https://github.com/tolgee/tolgee-platform/compare/v3.266.1...v3.267.0) (2026-12-19)
 
 
