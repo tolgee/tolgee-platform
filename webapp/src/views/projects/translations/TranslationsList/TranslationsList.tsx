@@ -44,6 +44,9 @@ export const TranslationsList = ({ width }: Props) => {
   );
   const isFetchingMore = useTranslationsSelector((v) => v.isFetchingMore);
   const hasMoreToFetch = useTranslationsSelector((v) => v.hasMoreToFetch);
+  const documentMode = useTranslationsSelector(
+    (v) => v.documentId !== undefined
+  );
 
   const {
     columnSizes,
@@ -87,18 +90,19 @@ export const TranslationsList = ({ width }: Props) => {
 
   return (
     <StyledContainer ref={tableRef} data-cy="translations-view-list">
-      {columnSizes.slice(0, -1).map((w, i) => {
-        const left = columnSizes.slice(0, i + 1).reduce((a, b) => a + b, 0);
-        return (
-          <ColumnResizer
-            passResizeCallback={(callback) => addResizer(i, callback)}
-            key={i}
-            size={w}
-            left={left}
-            onResize={(size) => resizeColumn(i, size)}
-          />
-        );
-      })}
+      {!documentMode &&
+        columnSizes.slice(0, -1).map((w, i) => {
+          const left = columnSizes.slice(0, i + 1).reduce((a, b) => a + b, 0);
+          return (
+            <ColumnResizer
+              passResizeCallback={(callback) => addResizer(i, callback)}
+              key={i}
+              size={w}
+              left={left}
+              onResize={(size) => resizeColumn(i, size)}
+            />
+          );
+        })}
       <ReactList
         ref={reactListRef}
         useTranslate3d

@@ -94,6 +94,7 @@ function hideChangeNamespaceOperationIfNamespacesAreDisabled(
     (operation) => operation.id === 'change_namespace'
   );
   if (changeNamespaceOperation != undefined) {
-    changeNamespaceOperation.hidden = !useNamespaces;
+    changeNamespaceOperation.hidden =
+      changeNamespaceOperation.hidden || !useNamespaces;
   }
 }

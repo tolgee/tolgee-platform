@@ -28,30 +28,29 @@ const BlockType = ({ type }: { type?: string }) => {
 export const DocumentBlockLabel = ({
   type,
   position,
+  className,
 }: {
   type?: string;
   position?: number;
+  className?: string;
 }) => (
-  <Box display="flex" flexWrap="wrap" columnGap={1} alignItems="baseline">
-    <Box
-      component="span"
-      minWidth={0}
-      maxWidth="100%"
-      overflow="hidden"
-      textOverflow="ellipsis"
-      whiteSpace="nowrap"
-    >
+  <Box
+    className={className}
+    display="flex"
+    columnGap={0.5}
+    minWidth={0}
+    color="text.secondary"
+    fontSize={13}
+    whiteSpace="nowrap"
+  >
+    {position !== undefined && (
+      <>
+        <span data-cy="document-block-position">#{position}</span>
+        <span>·</span>
+      </>
+    )}
+    <Box component="span" overflow="hidden" textOverflow="ellipsis">
       <BlockType type={type} />
     </Box>
-    {position !== undefined && (
-      <Box
-        component="span"
-        color="text.secondary"
-        fontSize={13}
-        data-cy="document-block-position"
-      >
-        #{position}
-      </Box>
-    )}
   </Box>
 );

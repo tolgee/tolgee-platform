@@ -16,6 +16,7 @@ import { FC } from 'react';
 import { BatchActions, OperationProps } from './types';
 import { createMultiAdder } from 'tg.fixtures/pluginAdder';
 import { useAddBatchOperations as useAddEeBatchOperations } from 'tg.ee';
+import { useTranslationsSelector } from '../context/TranslationsContext';
 
 export type BatchOperation = {
   id: BatchActions;
@@ -37,6 +38,9 @@ export const useBatchOperations = () => {
   const satisfiesPermissionWithBranching =
     useSatisfiesPermissionWithBranching();
   const { t } = useTranslate();
+  const documentMode = useTranslationsSelector(
+    (c) => c.documentId !== undefined
+  );
 
   const canEditKey = satisfiesPermissionWithBranching('keys.edit');
   const canDeleteKey = satisfiesPermissionWithBranching('keys.delete');
@@ -94,6 +98,7 @@ export const useBatchOperations = () => {
       id: 'export_translations',
       label: t('batch_operations_export_translations'),
       enabled: canViewTranslations,
+      hidden: documentMode,
       component: OperationExportTranslations,
     },
     {
@@ -101,18 +106,21 @@ export const useBatchOperations = () => {
       label: t('batch_operations_add_tags'),
       divider: true,
       enabled: canEditKey,
+      hidden: documentMode,
       component: OperationAddTags,
     },
     {
       id: 'remove_tags',
       label: t('batch_operations_remove_tags'),
       enabled: canEditKey,
+      hidden: documentMode,
       component: OperationRemoveTags,
     },
     {
       id: 'change_namespace',
       label: t('batch_operations_change_namespace'),
       enabled: canEditKey,
+      hidden: documentMode,
       component: OperationChangeNamespace,
     },
     {
@@ -120,6 +128,7 @@ export const useBatchOperations = () => {
       divider: true,
       label: t('batch_operations_delete'),
       enabled: canDeleteKey,
+      hidden: documentMode,
       component: OperationDelete,
     },
   ];

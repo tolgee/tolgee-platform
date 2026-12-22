@@ -19,6 +19,7 @@ export const OperationMachineTranslate = ({ disabled, onStart }: Props) => {
     (c) => c.translationsLanguages
   );
   const selection = useTranslationsSelector((c) => c.selection);
+  const documentId = useTranslationsSelector((c) => c.documentId);
 
   const languages = allLanguages.filter((l) => !l.base);
 
@@ -31,7 +32,28 @@ export const OperationMachineTranslate = ({ disabled, onStart }: Props) => {
     method: 'post',
   });
 
+  const documentLoadable = useApiMutation({
+    url: '/v2/projects/{projectId}/documents/{documentId}/ai-translate',
+    method: 'post',
+  });
+
   function handleSubmit() {
+    if (documentId !== undefined) {
+      documentLoadable.mutate(
+        {
+          path: { projectId: project.id, documentId },
+          content: {
+            'application/json': {
+              languageTags: selectedLangs,
+              keyIds: selection,
+              overwriteExisting: true,
+            },
+          },
+        },
+        { onSuccess: onStart }
+      );
+      return;
+    }
     batchLoadable.mutate(
       {
         path: { projectId: project.id },
@@ -61,7 +83,7 @@ export const OperationMachineTranslate = ({ disabled, onStart }: Props) => {
         languagePermission="translations.edit"
       />
       <BatchOperationsSubmit
-        loading={batchLoadable.isLoading}
+        loading={batchLoadable.isLoading || documentLoadable.isLoading}
         disabled={disabled || selectedLangs.length === 0}
         onClick={handleSubmit}
       />

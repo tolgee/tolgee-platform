@@ -9,6 +9,7 @@ import { CellTranslation } from './CellTranslation';
 import clsx from 'clsx';
 import { DeletableKeyWithTranslationsModelType } from '../context/services/useTranslationsService';
 import { CELL_SPACE_BOTTOM, CELL_SPACE_TOP } from '../cell/styles';
+import { useTranslationsSelector } from '../context/TranslationsContext';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 
@@ -49,6 +50,9 @@ export const RowList: React.FC<React.PropsWithChildren<Props>> = React.memo(
   }) {
     const satisfiesPermissionWithBranching =
       useSatisfiesPermissionWithBranching();
+    const documentMode = useTranslationsSelector(
+      (c) => c.documentId !== undefined
+    );
     const [hover, setHover] = useState(false);
     const [focus, setFocus] = useState(false);
     const active = hover || focus;
@@ -79,17 +83,21 @@ export const RowList: React.FC<React.PropsWithChildren<Props>> = React.memo(
         data-cy="translations-row"
         className={clsx(data.deleted && 'deleted')}
       >
-        <CellKey
-          editInDialog
-          editEnabled={satisfiesPermissionWithBranching('keys.edit')}
-          data={data}
-          widthPercent={columnSizesPercent[0]}
-          width={columnSizes[0]}
-          active={relaxedActive}
-          className={keyClassName}
-          oneScreenshotBig
-        />
-        <StyledLanguages style={{ width: columnSizesPercent[1] }}>
+        {!documentMode && (
+          <CellKey
+            editInDialog
+            editEnabled={satisfiesPermissionWithBranching('keys.edit')}
+            data={data}
+            widthPercent={columnSizesPercent[0]}
+            width={columnSizes[0]}
+            active={relaxedActive}
+            className={keyClassName}
+            oneScreenshotBig
+          />
+        )}
+        <StyledLanguages
+          style={{ width: documentMode ? '100%' : columnSizesPercent[1] }}
+        >
           {languages.map((language, index) => {
             return (
               <CellTranslation
@@ -98,7 +106,7 @@ export const RowList: React.FC<React.PropsWithChildren<Props>> = React.memo(
                 language={language}
                 colIndex={0}
                 onResize={onResize}
-                width={columnSizesPercent[1]}
+                width={documentMode ? '100%' : columnSizesPercent[1]}
                 active={relaxedActive}
                 className={clsx({
                   [firstTranslationClassName]: index === 0,

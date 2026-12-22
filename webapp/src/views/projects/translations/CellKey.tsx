@@ -1,26 +1,21 @@
 import clsx from 'clsx';
 import React, { useRef, useState } from 'react';
 import { useTranslate } from '@tolgee/react';
-import { Checkbox, styled, Tooltip, Box } from '@mui/material';
+import { styled, Tooltip, Box } from '@mui/material';
 import { Zap } from '@untitled-ui/icons-react';
 
 import { components } from 'tg.service/apiSchema.generated';
-import { stopBubble } from 'tg.fixtures/eventHandler';
-import { wrapIf } from 'tg.fixtures/wrapIf';
 
 import { Tags } from './Tags/Tags';
-import { KeyCellContent, StyledKey } from './KeyCellContent';
-import { DocumentBlockLabel } from './DocumentBlockLabel';
+import { KeyCellContent } from './KeyCellContent';
+import { RowSelectCheckbox } from './cell/RowSelectCheckbox';
 import {
   CELL_CLICKABLE,
   CELL_PLAIN,
   CELL_SELECTED,
   StyledCell,
 } from './cell/styles';
-import {
-  useTranslationsActions,
-  useTranslationsSelector,
-} from './context/TranslationsContext';
+import { useTranslationsActions } from './context/TranslationsContext';
 import { ControlsKey } from './cell/ControlsKey';
 import { TagAdd } from './Tags/TagAdd';
 import { TagInput } from './Tags/TagInput';
@@ -66,7 +61,7 @@ const StyledContainer = styled(StyledCell)`
   }
 `;
 
-const StyledCheckbox = styled(Checkbox)`
+const StyledCheckbox = styled(RowSelectCheckbox)`
   grid-area: checkbox;
   width: 38px;
   height: 38px;
@@ -140,7 +135,7 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
 }) => {
   const cellRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const { toggleSelect, groupToggleSelect, addTag } = useTranslationsActions();
+  const { addTag } = useTranslationsActions();
   const { t } = useTranslate();
   const { onFileSelected, validateAndUpload, openFiles } = useScreenshotUpload({
     fileRef,
@@ -150,25 +145,6 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
   const canAddScreenshots = satisfiesPermission('screenshots.upload');
 
   const userIsDragging = useGlobalContext((c) => c.userIsDragging);
-
-  const isSelected = useTranslationsSelector((c) =>
-    c.selection.includes(data.keyId)
-  );
-  const somethingSelected = useTranslationsSelector((c) =>
-    Boolean(c.selection.length)
-  );
-  const documentMode = useTranslationsSelector(
-    (c) => c.documentId !== undefined
-  );
-
-  const handleToggleSelect = (e: React.PointerEvent) => {
-    const shiftPressed = e.nativeEvent.shiftKey;
-    if (shiftPressed) {
-      groupToggleSelect(data.keyId);
-    } else {
-      toggleSelect(data.keyId);
-    }
-  };
 
   const handleAddTag = (name: string) => {
     addTag({ keyId: data.keyId, name, onSuccess: () => setTagEdit(false) });
@@ -200,43 +176,12 @@ export const CellKey: React.FC<React.PropsWithChildren<Props>> = ({
         ref={cellRef}
       >
         <>
-          {!simple &&
-            wrapIf(
-              somethingSelected && !isSelected,
-              <StyledCheckbox
-                size="small"
-                checked={isSelected}
-                onChange={handleToggleSelect as any}
-                onClick={stopBubble()}
-                data-cy="translations-row-checkbox"
-              />,
-              <Tooltip
-                title={t('translations_checkbox_select_multiple_hint')}
-                enterDelay={1000}
-                enterNextDelay={1000}
-                disableInteractive
-              >
-                <div />
-              </Tooltip>
-            )}
-          {documentMode ? (
-            <StyledKey data-cy="translations-key-name">
-              <DocumentBlockLabel
-                type={data.keyDescription}
-                position={
-                  data.documentPosition === undefined
-                    ? undefined
-                    : data.documentPosition + 1
-                }
-              />
-            </StyledKey>
-          ) : (
-            <KeyCellContent
-              keyName={data.keyName}
-              description={data.keyDescription}
-              width={widthPercent}
-            />
-          )}
+          {!simple && <StyledCheckbox keyId={data.keyId} />}
+          <KeyCellContent
+            keyName={data.keyName}
+            description={data.keyDescription}
+            width={widthPercent}
+          />
           {data.screenshots && (
             <StyledScreenshots>
               <Screenshots

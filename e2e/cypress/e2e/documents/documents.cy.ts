@@ -38,6 +38,26 @@ describe('Document translation', () => {
     gcy('document-title').should('be.visible');
     waitForGlobalLoading();
 
+    gcy('translations-key-name').should('not.exist');
+    gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'en' })
+      .first()
+      .within(() => {
+        gcy('document-block-position').should('contain', '#1');
+        gcy('translations-row-checkbox').click();
+      });
+    gcy('batch-operations-select').find('input').click();
+    gcyAdvanced({ value: 'batch-select-item', id: 'machine_translate' }).should(
+      'be.visible'
+    );
+    gcyAdvanced({ value: 'batch-select-item', id: 'delete' }).should(
+      'not.exist'
+    );
+    gcyAdvanced({
+      value: 'batch-select-item',
+      id: 'export_translations',
+    }).should('not.exist');
+    cy.focused().type('{esc}');
+
     gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'cs' })
       .first()
       .click();

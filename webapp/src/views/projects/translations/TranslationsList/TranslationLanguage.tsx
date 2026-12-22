@@ -2,6 +2,7 @@ import { styled, useTheme } from '@mui/material';
 import { FlagImage } from '@tginternal/library/components/languages/FlagImage';
 import { components } from 'tg.service/apiSchema.generated';
 import { TranslationFlags } from '../cell/TranslationFlags';
+import { RowSelectCheckbox } from '../cell/RowSelectCheckbox';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 type KeyWithTranslationsModel =
@@ -15,11 +16,16 @@ const StyledLanguage = styled('div')`
   font-size: 14px;
 `;
 
+const StyledCheckbox = styled(RowSelectCheckbox)`
+  margin: -9px -4px -9px -9px;
+`;
+
 type Props = {
   language: LanguageModel;
   keyData: KeyWithTranslationsModel;
   inactive?: boolean;
   className: string;
+  selectable?: boolean;
 };
 
 export const TranslationLanguage = ({
@@ -27,10 +33,12 @@ export const TranslationLanguage = ({
   keyData,
   inactive,
   className,
+  selectable,
 }: Props) => {
   const theme = useTheme();
   return (
     <StyledLanguage className={className}>
+      {selectable && <StyledCheckbox keyId={keyData.keyId} />}
       <FlagImage flagEmoji={language.flagEmoji!} height={16} />
       <div
         data-cy="translations-table-cell-language"

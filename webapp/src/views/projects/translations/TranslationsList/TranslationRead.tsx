@@ -16,6 +16,8 @@ import {
   useQaDisabledLanguageIds,
 } from 'tg.ee';
 import { getFirstPluralVariantWithQaIssues } from 'tg.fixtures/qaUtils';
+import { useTranslationsSelector } from '../context/TranslationsContext';
+import { DocumentBlockLabel } from '../DocumentBlockLabel';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -26,6 +28,19 @@ const StyledContainer = styled('div')`
     'translation translation translation'
     'controls-b controls-b controls-b';
   gap: 0 6px;
+
+  &.documentSource {
+    grid-template-columns: auto 1fr auto auto;
+    grid-template-areas:
+      'language labels block controls-t'
+      'translation translation translation translation'
+      'controls-b controls-b controls-b controls-b';
+  }
+
+  .block {
+    grid-area: block;
+    padding-top: 14px;
+  }
 
   .language {
     align-self: start;
@@ -99,6 +114,11 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
     removeLabel,
   } = tools;
 
+  const documentSource = useTranslationsSelector(
+    (c) =>
+      c.documentId !== undefined &&
+      c.translationsLanguages?.[0] === language.tag
+  );
   const qaChecksEnabled = useQaChecksEnabled();
   const qaDisabledLanguageIds = useQaDisabledLanguageIds();
   const languageQaEnabled =
@@ -115,7 +135,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
 
   return (
     <StyledContainer
-      className={clsx(className)}
+      className={clsx(className, documentSource && 'documentSource')}
       data-cy="translations-table-cell"
       data-cy-language={language.tag}
       data-cy-key={keyData.keyName}
@@ -126,7 +146,19 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
         keyData={keyData}
         className="language"
         inactive
+        selectable={documentSource}
       />
+      {documentSource && (
+        <DocumentBlockLabel
+          className="block"
+          type={keyData.keyDescription}
+          position={
+            keyData.documentPosition === undefined
+              ? undefined
+              : keyData.documentPosition + 1
+          }
+        />
+      )}
 
       <TranslationLabels
         labels={translation?.labels}
