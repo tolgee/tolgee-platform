@@ -183,7 +183,6 @@ class DocumentAiTranslationServiceEeImpl(
 
   private fun documentGone() = FailedDontRequeueException(Message.DOCUMENT_NOT_FOUND, listOf(), IllegalStateException())
 
-  /** Returns the keys left untranslated because the model gave no valid output for them. */
   private fun translateTarget(
     chunk: Chunk,
     target: LanguageDto,
