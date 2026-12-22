@@ -1,3 +1,10 @@
+## [3.268.2](https://github.com/tolgee/tolgee-platform/compare/v3.268.1...v3.268.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* accept the ellipsis character in the punctuation QA check ([#4206](https://github.com/tolgee/tolgee-platform/issues/4206)) ([43e37c9](https://github.com/tolgee/tolgee-platform/commit/43e37c938ea779f805fd53fbe71d23c4dcbdfe69)), closes [#4125](https://github.com/tolgee/tolgee-platform/issues/4125)
+
 ## [3.268.1](https://github.com/tolgee/tolgee-platform/compare/v3.268.0...v3.268.1) (2026-12-22)
 
 
