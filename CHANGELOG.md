@@ -1,3 +1,10 @@
+## [3.268.1](https://github.com/tolgee/tolgee-platform/compare/v3.268.0...v3.268.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* pin DNS for content storage Azure client ([#4230](https://github.com/tolgee/tolgee-platform/issues/4230)) ([27f55ba](https://github.com/tolgee/tolgee-platform/commit/27f55ba90bd79cb4aba8c4a5d0877d2bf2516660)), closes [#4049](https://github.com/tolgee/tolgee-platform/issues/4049)
+
 # [3.268.0](https://github.com/tolgee/tolgee-platform/compare/v3.267.5...v3.268.0) (2026-12-22)
 
 
