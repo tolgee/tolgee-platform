@@ -1,4 +1,11 @@
-import { Box, MenuItem, Select, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  ListItemText,
+  MenuItem,
+  Select,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { InfoCircle } from '@untitled-ui/icons-react';
 
@@ -7,6 +14,8 @@ import { getProviderHosting } from 'tg.ee.module/llm/getProviderHosting';
 
 type ProvidersModel =
   components['schemas']['CollectionModelLlmProviderSimpleModel'];
+
+type ProviderModel = components['schemas']['LlmProviderSimpleModel'];
 
 type Props = {
   provider: string;
@@ -20,6 +29,15 @@ export const PromptModelSelect = ({
   providers,
 }: Props) => {
   const { t } = useTranslate();
+
+  const getName = (model: ProviderModel) =>
+    model.resolvesToName
+      ? t('ai_prompt_provider_server_default', { name: model.resolvesToName })
+      : model.name;
+
+  const items = providers?._embedded?.providers;
+  const selected = items?.find((i) => i.name === provider);
+  const selectedHosting = selected && getProviderHosting(selected);
 
   return (
     <Box display="grid" gap={0.5}>
@@ -38,33 +56,38 @@ export const PromptModelSelect = ({
         value={provider}
         onChange={(e) => onProviderChange(e.target.value)}
         sx={{ width: '50%' }}
+        renderValue={() => selected && getName(selected)}
         data-cy="ai-prompt-provider-select"
       >
-        {providers?._embedded?.providers?.map((i) => (
+        {items?.map((i) => (
           <MenuItem
             key={i.name}
             value={i.name}
             data-cy="ai-prompt-provider-item"
           >
-            {i.resolvesToName
-              ? t('ai_prompt_provider_server_default', {
-                  name: i.resolvesToName,
-                })
-              : i.name}
-            {getProviderHosting(i) && (
-              <Typography
-                component="span"
-                variant="body2"
-                color="textSecondary"
-                ml={1}
-                data-cy="ai-prompt-provider-hosting"
-              >
-                {getProviderHosting(i)}
-              </Typography>
-            )}
+            <ListItemText
+              primary={getName(i)}
+              secondary={
+                getProviderHosting(i) && (
+                  <span data-cy="ai-prompt-provider-hosting">
+                    {getProviderHosting(i)}
+                  </span>
+                )
+              }
+              sx={{ my: 0 }}
+            />
           </MenuItem>
         ))}
       </Select>
+      {selectedHosting && (
+        <Typography
+          variant="caption"
+          color="textSecondary"
+          data-cy="ai-prompt-provider-selected-hosting"
+        >
+          {selectedHosting}
+        </Typography>
+      )}
     </Box>
   );
 };

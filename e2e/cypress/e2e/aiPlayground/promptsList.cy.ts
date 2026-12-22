@@ -68,6 +68,10 @@ describe('ai prompts list', () => {
 
   it('shows who runs a server model and where', () => {
     gcy('ai-prompts-add-prompt').click();
+    gcy('ai-prompt-provider-selected-hosting').should(
+      'have.text',
+      'Mock AI · EU'
+    );
     gcy('ai-prompt-provider-select').click();
     gcy('ai-prompt-provider-item')
       .filter(':contains("server-provider")')

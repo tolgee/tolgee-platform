@@ -83,6 +83,7 @@ declare namespace DataCy {
         "ai-prompt-provider-item": true;
         "ai-prompt-provider-rename-button": true;
         "ai-prompt-provider-select": true;
+        "ai-prompt-provider-selected-hosting": true;
         "ai-prompt-rename-cancel": true;
         "ai-prompt-rename-name-field": true;
         "ai-prompt-rename-save": true;

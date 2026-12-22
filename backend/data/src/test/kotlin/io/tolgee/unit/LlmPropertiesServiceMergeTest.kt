@@ -98,12 +98,13 @@ class LlmPropertiesServiceMergeTest {
   fun `merge - operator and location come from the map unless the list sets them`() {
     val props = LlmProperties()
     props.providerDefaults = mutableMapOf("m" to LlmProviderDefaults(operatedBy = "Mistral", hostedIn = "EU"))
-    props.providers = mutableListOf(LlmProvider(name = "m"), LlmProvider(name = "m", operatedBy = "Scaleway"))
+    props.providers =
+      mutableListOf(LlmProvider(name = "m"), LlmProvider(name = "m", operatedBy = "Scaleway", hostedIn = "France"))
 
     val result = createService(props).getMergedProviders()
 
     assertThat(result.map { it.operatedBy }).containsExactly("Mistral", "Scaleway")
-    assertThat(result.map { it.hostedIn }).containsExactly("EU", "EU")
+    assertThat(result.map { it.hostedIn }).containsExactly("EU", "France")
   }
 
   @Test

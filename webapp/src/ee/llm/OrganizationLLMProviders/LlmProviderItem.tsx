@@ -1,4 +1,11 @@
-import { Box, IconButton, Menu, MenuItem, styled } from '@mui/material';
+import {
+  Box,
+  IconButton,
+  Menu,
+  MenuItem,
+  styled,
+  Typography,
+} from '@mui/material';
 import { useRef, useState } from 'react';
 import { ProviderItem } from './llmProvidersViewItems';
 import { DotsVertical } from '@untitled-ui/icons-react';
@@ -101,17 +108,21 @@ export const LlmProviderItem = ({ provider, onEdit }: Props) => {
         {provider.name}
       </StyledName>
       <StyledModel {...actionProps}>
-        <span data-cy="llm-provider-item-type" data-cy-name={provider.name}>
-          {translateProviderType(provider.type)}
-        </span>
-        {hosting && (
-          <span
-            data-cy="llm-provider-item-hosting"
-            data-cy-name={provider.name}
-          >
-            {hosting}
-          </span>
-        )}
+        <div>
+          <div data-cy="llm-provider-item-type" data-cy-name={provider.name}>
+            {translateProviderType(provider.type)}
+          </div>
+          {hosting && (
+            <Typography
+              variant="caption"
+              component="div"
+              data-cy="llm-provider-item-hosting"
+              data-cy-name={provider.name}
+            >
+              {hosting}
+            </Typography>
+          )}
+        </div>
       </StyledModel>
       {isEditable && (
         <StyledAction
