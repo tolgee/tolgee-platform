@@ -121,6 +121,40 @@ class XcstringsGitFileFormatTest {
   }
 
   @Test
+  fun `substitutions of a language stay when its text is pushed`() {
+    val withSubstitutions =
+      """{"sourceLanguage":"en","strings":{"Hello":{"localizations":{"en":{"stringUnit":""" +
+        """{"state":"translated","value":"%#@count@ apples"},"substitutions":{"count":{"argNum":1,""" +
+        """"formatSpecifier":"lld","variations":{"plural":{"one":{"stringUnit":{"state":"translated",""" +
+        """"value":"%arg apple"}}}}}}}}}},"version":"1.0"}"""
+    val export =
+      """{"sourceLanguage":"en","version":"1.0","strings":{"Hello":{"localizations":{"en":{"stringUnit":""" +
+        """{"state":"translated","value":"%#@count@ pears"}}}}}}"""
+
+    val merged = format.merge(withSubstitutions, export)
+
+    assertThat(merged.content).contains("\"substitutions\" : {")
+    assertThat(merged.content).contains("%#@count@ pears")
+    assertThat(merged.changedKeys).isEqualTo(1)
+  }
+
+  @Test
+  fun `a language with substitutions and the same text is left as it is`() {
+    val withSubstitutions =
+      """{"sourceLanguage":"en","strings":{"Hello":{"localizations":{"en":{"stringUnit":""" +
+        """{"state":"translated","value":"%#@count@ apples"},"substitutions":{"count":{"argNum":1}}}}}},""" +
+        """"version":"1.0"}"""
+    val export =
+      """{"sourceLanguage":"en","version":"1.0","strings":{"Hello":{"localizations":{"en":{"stringUnit":""" +
+        """{"state":"translated","value":"%#@count@ apples"}}}}}}"""
+
+    val merged = format.merge(withSubstitutions, export)
+
+    assertThat(merged.changedKeys).isEqualTo(0)
+    assertThat(merged.content).isEqualTo(withSubstitutions)
+  }
+
+  @Test
   fun `only the keys the reference has are kept`() {
     assertThat(format.keepExisting(exported, existing)).contains("\"Hello\"").doesNotContain("item10")
     assertThat(format.keepExisting(exported, """{"strings":{"other":{}}}""")).isNull()

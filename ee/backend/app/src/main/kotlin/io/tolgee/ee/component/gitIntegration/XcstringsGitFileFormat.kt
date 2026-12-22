@@ -16,6 +16,9 @@ object XcstringsGitFileFormat : GitFileFormatInterface {
   private const val STRINGS = "strings"
   private const val LOCALIZATIONS = "localizations"
   private const val COMMENT = "comment"
+  private const val STRING_UNIT = "stringUnit"
+  private const val VARIATIONS = "variations"
+  private const val PLURAL = "plural"
   private const val INDENT = "  "
   private val objectMapper = jacksonObjectMapper()
   private val DIGITS = Regex("\\d+")
@@ -64,8 +67,31 @@ object XcstringsGitFileFormat : GitFileFormatInterface {
     val languages = exported.get(LOCALIZATIONS) as? ObjectNode ?: return entry
     val localizations =
       entry.get(LOCALIZATIONS) as? ObjectNode ?: objectMapper.createObjectNode().also { entry.set(LOCALIZATIONS, it) }
-    languages.properties().forEach { (language, value) -> localizations.set(language, value) }
+    languages.properties().forEach { (language, value) ->
+      localizations.set(language, withExportedLanguage(localizations.get(language), value))
+    }
     return entry
+  }
+
+  /** The export writes only the text and its plural forms; substitutions and other variations stay. */
+  private fun withExportedLanguage(
+    before: JsonNode?,
+    exported: JsonNode,
+  ): JsonNode {
+    if (before !is ObjectNode || exported !is ObjectNode) return exported
+    val language = before.deepCopy()
+    language.remove(STRING_UNIT)
+    val variations = language.get(VARIATIONS) as? ObjectNode
+    variations?.remove(PLURAL)
+    exported.properties().forEach { (key, value) ->
+      if (key == VARIATIONS && variations != null && value is ObjectNode) {
+        variations.setAll(value)
+      } else {
+        language.set(key, value)
+      }
+    }
+    if (variations != null && variations.isEmpty) language.remove(VARIATIONS)
+    return language
   }
 
   private fun stringsOf(root: ObjectNode): Map<String, JsonNode> {
