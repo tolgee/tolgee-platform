@@ -1,3 +1,10 @@
+# [3.269.0](https://github.com/tolgee/tolgee-platform/compare/v3.268.2...v3.269.0) (2026-12-22)
+
+
+### Features
+
+* tell users without permission who to ask when a list is empty ([#4136](https://github.com/tolgee/tolgee-platform/issues/4136)) ([f2540f6](https://github.com/tolgee/tolgee-platform/commit/f2540f681d3fde59088649e10f168cbdee99d99f)), closes [#4066](https://github.com/tolgee/tolgee-platform/issues/4066)
+
 ## [3.268.2](https://github.com/tolgee/tolgee-platform/compare/v3.268.1...v3.268.2) (2026-12-22)
 
 
