@@ -48,6 +48,7 @@ const tolgee = Tolgee()
     apiUrl: import.meta.env.VITE_APP_TOLGEE_API_URL || 'https://app.tolgee.io',
     apiKey: import.meta.env.VITE_APP_TOLGEE_API_KEY,
     projectId: 1,
+    branch: import.meta.env.VITE_APP_TOLGEE_BRANCH,
     tagNewKeys: [`draft: ${getFeatureName(branchName)}`],
     staticData: {
       en: () => import('./i18n/en.json').then((m) => m.default),
