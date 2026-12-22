@@ -184,9 +184,6 @@ class AzureFileStorageFactoryTest {
     }
   }
 
-  private fun factory(urlSecurity: UrlSecurity) =
-    AzureFileStorageFactory(urlSecurity, SsrfSafeRequestFactoryProvider(urlSecurity, tolgeeProperties))
-
   private fun proxyRequestLineFor(url: String): String {
     val resolved = InetAddress.getByAddress(STORAGE_HOST, byteArrayOf(127, 0, 0, 1))
     val urlSecurity =
@@ -200,10 +197,13 @@ class AzureFileStorageFactoryTest {
         withProxyProperties(host = "127.0.0.1", port = proxy.localPort) {
           factory(urlSecurity).pinnedHttpClient.send(HttpRequest(HttpMethod.GET, url)).subscribe({}, {})
         }
-      val receivedByProxy = requestLine.get(10, TimeUnit.SECONDS)
-      sending.dispose()
-      verify(urlSecurity, atLeastOnce()).resolveAndValidateHost(STORAGE_HOST, false)
-      return receivedByProxy
+      try {
+        val receivedByProxy = requestLine.get(10, TimeUnit.SECONDS)
+        verify(urlSecurity, atLeastOnce()).resolveAndValidateHost(STORAGE_HOST, false)
+        return receivedByProxy
+      } finally {
+        sending.dispose()
+      }
     }
   }
 
@@ -230,6 +230,9 @@ class AzureFileStorageFactoryTest {
       sdkConfiguration.remove("http.proxyPort")
     }
   }
+
+  private fun factory(urlSecurity: UrlSecurity) =
+    AzureFileStorageFactory(urlSecurity, SsrfSafeRequestFactoryProvider(urlSecurity, tolgeeProperties))
 
   private fun config(host: String) =
     config(
