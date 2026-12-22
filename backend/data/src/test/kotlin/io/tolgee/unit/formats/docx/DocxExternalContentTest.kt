@@ -80,6 +80,10 @@ class DocxExternalContentTest {
         """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
       // quoted field name in a simple field
       """<w:fldSimple w:instr=" &quot;INCLUDETEXT&quot; &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
+      // instruction in a deleted run
+      """<w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:delInstrText>INCLUDEPICTURE "http://169.254.169.254/x"</w:delInstrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
       // a field name LibreOffice may know that is not a known local field
       """<w:fldSimple w:instr=" SOMEFUTUREFIELD &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
     ],
@@ -111,6 +115,31 @@ class DocxExternalContentTest {
     val cleaned = DocxExternalContent.remove(docxWithBody(body))
 
     documentXml(cleaned).assert.contains("PAGE")
+  }
+
+  @Test
+  fun `blanks a remote field nested in a local field and keeps the outer one`() {
+    val body =
+      """<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> IF 1 = 1 "</w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:instrText> INCLUDETEXT "http://169.254.169.254/x" </w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""" +
+        """<w:r><w:instrText>" "no" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"""
+
+    val xml = documentXml(DocxExternalContent.remove(docxWithBody(body)))
+
+    xml.assert.doesNotContain("169.254.169.254")
+    xml.assert.contains("IF 1 = 1")
+  }
+
+  @Test
+  fun `keeps citation manager fields`() {
+    val body =
+      """<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:instrText> ADDIN ZOTERO_ITEM CSL_CITATION {"citationID":"x1"} </w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"""
+
+    documentXml(DocxExternalContent.remove(docxWithBody(body))).assert.contains("ZOTERO_ITEM")
   }
 
   private fun docxWithBody(

@@ -22,23 +22,29 @@ object DocxExternalContent {
       "http://purl.oclc.org/ooxml/wordprocessingml/main",
     )
 
-  // Allowlist: LibreOffice knows remote fields under more spellings than a blocklist can follow. A blanked
-  // instruction only stops the field from updating, its last result text stays.
+  private val FIELD_NAME = Regex("^\"([^\"]*)\"|^\\S+")
+
+  // A blanked instruction only stops the field from updating, its last result text stays.
   private val LOCAL_FIELDS =
     setOf(
+      "ADDIN",
       "ADVANCE",
       "AUTHOR",
       "AUTONUM",
       "AUTONUMLGL",
       "AUTONUMOUT",
+      "BARCODE",
       "BIBLIOGRAPHY",
       "CITATION",
       "COMMENTS",
+      "COMPARE",
       "CREATEDATE",
       "DATE",
+      "DISPLAYBARCODE",
       "DOCPROPERTY",
       "DOCVARIABLE",
       "EDITTIME",
+      "EMBED",
       "EQ",
       "FILENAME",
       "FILLIN",
@@ -49,6 +55,7 @@ object DocxExternalContent {
       "HYPERLINK",
       "IF",
       "INDEX",
+      "INFO",
       "KEYWORDS",
       "LASTSAVEDBY",
       "LISTNUM",
@@ -73,6 +80,7 @@ object DocxExternalContent {
       "SUBJECT",
       "SYMBOL",
       "TA",
+      "TEMPLATE",
       "TC",
       "TIME",
       "TITLE",
@@ -91,19 +99,19 @@ object DocxExternalContent {
             it.targetMode == TargetMode.EXTERNAL &&
               it.relationshipType != PackageRelationshipTypes.HYPERLINK_PART
           }.forEach { part.removeRelationship(it.id) }
-        if (part.partName.name.startsWith("/word/") && part.contentType.endsWith("+xml")) blankRemoteFields(part)
+        if (part.partName.name.startsWith("/word/") && part.contentType.endsWith("+xml")) blankUnknownFields(part)
       }
       ByteArrayOutputStream().also { pkg.save(it) }.toByteArray()
     }
 
-  private fun blankRemoteFields(part: PackagePart) {
+  private fun blankUnknownFields(part: PackagePart) {
     val document = part.inputStream.use { XMLHelper.newDocumentBuilder().parse(it) }
-    if (!blankRemoteFields(document)) return
+    if (!blankUnknownFields(document)) return
     part.outputStream.use { XMLHelper.newTransformer().transform(DOMSource(document), StreamResult(it)) }
   }
 
   /** LibreOffice joins every instrText of a complex field before parsing it, so a field name can be split over runs. */
-  private fun blankRemoteFields(document: Document): Boolean {
+  private fun blankUnknownFields(document: Document): Boolean {
     var changed = false
     val open = ArrayDeque<ComplexField>()
     val elements = document.getElementsByTagNameNS("*", "*")
@@ -113,36 +121,36 @@ object DocxExternalContent {
       when (element.localName) {
         "fldSimple" -> {
           val instr = element.getAttributeNodeNS(element.namespaceURI, "instr") ?: continue
-          if (instr.value.isBlank() || !isRemote(instr.value)) continue
+          if (instr.value.isBlank() || !isOutsideAllowlist(instr.value)) continue
           instr.value = ""
           changed = true
         }
         "fldChar" ->
           when (element.getAttributeNS(element.namespaceURI, "fldCharType")) {
             "begin" -> open.addLast(ComplexField())
-            "separate" -> changed = open.lastOrNull()?.blankIfRemote() == true || changed
-            "end" -> changed = open.removeLastOrNull()?.blankIfRemote() == true || changed
+            "separate" -> changed = open.lastOrNull()?.blankIfUnknown() == true || changed
+            "end" -> changed = open.removeLastOrNull()?.blankIfUnknown() == true || changed
           }
-        "instrText" -> {
+        "instrText", "delInstrText" -> {
           val field = open.lastOrNull()?.takeIf { !it.closed }
           if (field != null) {
             field.instrTexts.add(element)
             continue
           }
-          if (element.textContent.isBlank() || !isRemote(element.textContent)) continue
+          if (element.textContent.isBlank() || !isOutsideAllowlist(element.textContent)) continue
           element.textContent = ""
           changed = true
         }
       }
     }
-    return open.fold(changed) { acc, field -> field.blankIfRemote() || acc }
+    return open.fold(changed) { acc, field -> field.blankIfUnknown() || acc }
   }
 
-  private fun isRemote(instruction: String): Boolean {
+  private fun isOutsideAllowlist(instruction: String): Boolean {
     val trimmed = instruction.trim()
     if (trimmed.startsWith("=")) return false
     val name =
-      Regex("^\"([^\"]*)\"|^\\S+")
+      FIELD_NAME
         .find(trimmed)
         ?.let { it.groupValues[1].ifEmpty { it.value } }
         ?.trim()
@@ -155,10 +163,10 @@ object DocxExternalContent {
     val instrTexts = mutableListOf<Element>()
     var closed = false
 
-    fun blankIfRemote(): Boolean {
+    fun blankIfUnknown(): Boolean {
       if (closed) return false
       closed = true
-      if (!isRemote(instrTexts.joinToString("") { it.textContent })) return false
+      if (!isOutsideAllowlist(instrTexts.joinToString("") { it.textContent })) return false
       instrTexts.forEach { it.textContent = "" }
       return instrTexts.isNotEmpty()
     }
