@@ -27,6 +27,7 @@ class Document(
   @ActivityLoggedProp
   @ActivityDescribingProp
   var name: String,
+  /** Format of the original upload: stays PDF when the converted DOCX of a PDF is replaced by a corrected DOCX. */
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
   @ActivityLoggedProp

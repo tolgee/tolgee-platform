@@ -50,7 +50,7 @@ internal object PdfLayoutAnalyzer {
         blocksOf(it, bodySize, compounds, renderer)
       }
     pageBlocks.forEach { removePageNumbers(it) }
-    val (header, footer) = removeRepeatedHeadersAndFooters(pageBlocks)
+    val (header, footer) = takeRepeatedHeaderAndFooterLines(pageBlocks)
     val pageItems =
       pageBlocks.map { blocks ->
         PdfContentReader.checkInterrupted()
@@ -200,11 +200,11 @@ internal object PdfLayoutAnalyzer {
   }
 
   /**
-   * Lines in the top or bottom tenth of the page repeating on at least half of the pages and on at least 3 (numbers ignored).
-   * The first repeated one without numbers becomes the Word header or footer, the others (page numbers) are dropped.
+   * Removes lines in the top or bottom tenth of the page repeating on at least half of the pages and on at least 3
+   * (numbers ignored). The first repeated one without numbers is returned as the Word header or footer.
    */
-  private fun removeRepeatedHeadersAndFooters(pages: List<PageBlocks>): Pair<String?, String?> {
-    if (pages.size < 3) return null to null
+  private fun takeRepeatedHeaderAndFooterLines(pages: List<PageBlocks>): HeaderAndFooter {
+    if (pages.size < 3) return HeaderAndFooter(null, null)
 
     fun key(line: TextLine) = line.text.trim().replace(DIGITS, "#")
 
@@ -240,8 +240,13 @@ internal object PdfLayoutAnalyzer {
     val footer = textOf { inBottom(it.second, it.first) }
     val removed = repeated.map { it.second }.toSet()
     pages.forEach { blocks -> blocks.lines = blocks.lines.filterNot { it in removed } }
-    return header to footer
+    return HeaderAndFooter(header, footer)
   }
+
+  private data class HeaderAndFooter(
+    val header: String?,
+    val footer: String?,
+  )
 
   private fun paragraphsOf(
     ordered: List<Block>,
