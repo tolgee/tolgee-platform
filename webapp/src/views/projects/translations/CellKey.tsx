@@ -15,7 +15,7 @@ import {
   CELL_SELECTED,
   StyledCell,
 } from './cell/styles';
-import { useTranslationsActions } from './context/TranslationsContext';
+import { useTranslationsActions } from 'tg.views/projects/translations/context/TranslationsContext';
 import { ControlsKey } from './cell/ControlsKey';
 import { TagAdd } from './Tags/TagAdd';
 import { TagInput } from './Tags/TagInput';
