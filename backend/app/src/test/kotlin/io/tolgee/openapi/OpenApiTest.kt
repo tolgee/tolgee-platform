@@ -56,6 +56,22 @@ class OpenApiTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `operation ids are numbered as before the move to PathPattern`() {
+    performGet("/v3/api-docs/Public API (All)").andIsOk.andAssertThatJson {
+      node("paths./v2/projects/{projectId}/translations.get.operationId").isEqualTo("getTranslations")
+      node("paths./v2/projects/{projectId}/import.delete.operationId").isEqualTo("cancelImport")
+      node("paths./v2/projects/{projectId}.get.operationId").isEqualTo("get_2")
+      node("paths./v2/projects/{projectId}/keys.post.operationId").isEqualTo("create_6")
+    }
+    performGet("/v3/api-docs/Accessible with Project API key (All)").andIsOk.andAssertThatJson {
+      node("paths./v2/projects/translations.get.operationId").isEqualTo("getTranslations_1")
+    }
+    performGet("/v3/api-docs/All Internal - for Tolgee Web application").andIsOk.andAssertThatJson {
+      node("paths./v2/projects/with-stats.get.operationId").isEqualTo("getAllWithStatistics")
+    }
+  }
+
+  @Test
   fun `export response is described as binary`() {
     performGet("/v3/api-docs/Public API (All)").andIsOk.andAssertThatJson {
       listOf("get", "post").forEach { method ->
