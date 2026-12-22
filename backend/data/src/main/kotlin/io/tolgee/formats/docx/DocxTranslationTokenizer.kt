@@ -25,6 +25,19 @@ object DocxTranslationTokenizer {
     ) : Token
   }
 
+  private sealed interface Markup {
+    data object NotMarkup : Markup
+
+    data class Dropped(
+      val end: Int,
+    ) : Markup
+
+    data class Found(
+      val token: Token,
+      val end: Int,
+    ) : Markup
+  }
+
   private val MARKUP = Regex("""<(/?)([a-z]+\d+)>|\{\s*([a-z]+\d+)\s*}""")
 
   fun tokenize(
@@ -62,17 +75,18 @@ object DocxTranslationTokenizer {
         i++
         continue
       }
-      val markup = markupAt(input, i, tags, codes, sourceText)
-      if (markup == null) {
-        text.append(char)
-        i++
-        continue
+      when (val markup = markupAt(input, i, tags, codes, sourceText)) {
+        Markup.NotMarkup -> {
+          text.append(char)
+          i++
+        }
+        is Markup.Dropped -> i = markup.end
+        is Markup.Found -> {
+          flush()
+          tokens += markup.token
+          i = markup.end
+        }
       }
-      markup.first?.let {
-        flush()
-        tokens += it
-      }
-      i = markup.second
     }
     flush()
     return tokens
@@ -84,18 +98,18 @@ object DocxTranslationTokenizer {
     tags: Set<String>,
     codes: Set<String>,
     sourceText: String,
-  ): Pair<Token?, Int>? {
-    if (input[index] != '<' && input[index] != '{') return null
-    val match = MARKUP.matchAt(input, index) ?: return null
+  ): Markup {
+    if (input[index] != '<' && input[index] != '{') return Markup.NotMarkup
+    val match = MARKUP.matchAt(input, index) ?: return Markup.NotMarkup
     val end = match.range.last + 1
     val codeName = match.groupValues[3]
     val tagName = match.groupValues[2]
     if (codeName !in codes && tagName !in tags) {
-      if (match.value in sourceText) return null
-      return null to end
+      if (match.value in sourceText) return Markup.NotMarkup
+      return Markup.Dropped(end)
     }
-    if (codeName.isNotEmpty()) return Token.Code(codeName) to end
-    if (match.groupValues[1] == "/") return Token.Close(tagName) to end
-    return Token.Open(tagName) to end
+    if (codeName.isNotEmpty()) return Markup.Found(Token.Code(codeName), end)
+    if (match.groupValues[1] == "/") return Markup.Found(Token.Close(tagName), end)
+    return Markup.Found(Token.Open(tagName), end)
   }
 }

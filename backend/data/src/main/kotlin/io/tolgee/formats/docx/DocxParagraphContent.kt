@@ -44,8 +44,9 @@ class DocxParagraphContent private constructor(
         baseCandidates
           .groupBy { it.rPrKey }
           .minWithOrNull(
-            compareBy<Map.Entry<String, List<TextItem>>> { (_, items) -> rPrChildren(items.first().rPr).size }
-              .thenByDescending { (_, items) -> items.sumOf { it.text.length } },
+            compareBy<Map.Entry<String, List<TextItem>>> { (_, items) ->
+              localNamesByCanonicalForm(items.first().rPr).size
+            }.thenByDescending { (_, items) -> items.sumOf { it.text.length } },
           )?.key
       val baseRPr = baseCandidates.firstOrNull { it.rPrKey == baseKey }?.rPr
 
@@ -53,8 +54,16 @@ class DocxParagraphContent private constructor(
       val inlineCodes = linkedMapOf<String, String>()
       val tagTemplates = mutableMapOf<String, RunTemplate>()
       val codeNodes = mutableMapOf<String, List<Node>>()
+      val plainText = textItems.joinToString("") { it.text }
       var tagCounter = 0
       var codeCounter = 0
+
+      fun nextTagName(kind: String): String {
+        while (true) {
+          val name = "$kind${++tagCounter}"
+          if ("<$name>" !in plainText && "</$name>" !in plainText) return name
+        }
+      }
       collector.items.forEach { item ->
         when (item) {
           is CodeItem -> {
@@ -70,7 +79,7 @@ class DocxParagraphContent private constructor(
               return@forEach
             }
             val kind = tagKind(item, baseRPr)
-            val name = "${kind.first}${++tagCounter}"
+            val name = nextTagName(kind.first)
             tagTemplates[name] = RunTemplate(item.rPr, item.hyperlink?.cloneNode(false))
             inlineCodes[name] = kind.second
             text.append("<$name>").append(item.text.toString().escapeIcu(false)).append("</$name>")
@@ -95,8 +104,8 @@ class DocxParagraphContent private constructor(
       baseRPr: Node?,
     ): Pair<String, String> {
       if (item.hyperlink != null) return "a" to "link"
-      val itemProps = rPrChildren(item.rPr)
-      val baseProps = rPrChildren(baseRPr)
+      val itemProps = localNamesByCanonicalForm(item.rPr)
+      val baseProps = localNamesByCanonicalForm(baseRPr)
       if (!itemProps.keys.containsAll(baseProps.keys)) return "t" to "formatting"
       val added = (itemProps - baseProps.keys).values.toSet() - COMPLEX_SCRIPT_TWINS
       return when (added) {
@@ -107,8 +116,7 @@ class DocxParagraphContent private constructor(
       }
     }
 
-    /** canonical form -> local name */
-    private fun rPrChildren(rPr: Node?): Map<String, String> =
+    private fun localNamesByCanonicalForm(rPr: Node?): Map<String, String> =
       rPr
         ?.elementChildren()
         ?.filter { it.localName !in IGNORED_RPR_CHILDREN }
@@ -116,7 +124,7 @@ class DocxParagraphContent private constructor(
         ?: emptyMap()
 
     private fun rPrKey(rPr: Node?): String =
-      rPrChildren(rPr)
+      localNamesByCanonicalForm(rPr)
         .keys
         .sorted()
         .joinToString("")
@@ -193,7 +201,7 @@ class DocxParagraphContent private constructor(
         if (child.localName == "rPr") return@forEach
         val currentField = field
         if (currentField != null) {
-          currentField.nodes += miniRun(rPr, child, null)
+          currentField.nodes += miniRun(rPr, child, hyperlink)
           trackFieldDepth(child)
           return@forEach
         }
@@ -204,7 +212,7 @@ class DocxParagraphContent private constructor(
             if (child.getAttributeNS(W_NS, "fldCharType") == "begin") {
               field = CodeItem("field").also { items += it }
               fieldDepth = 0
-              field!!.nodes += miniRun(rPr, child, null)
+              field!!.nodes += miniRun(rPr, child, hyperlink)
               trackFieldDepth(child)
               return@forEach
             }

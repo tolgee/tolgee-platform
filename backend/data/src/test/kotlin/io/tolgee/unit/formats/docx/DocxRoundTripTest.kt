@@ -300,6 +300,71 @@ class DocxRoundTripTest {
     }
   }
 
+  @Test
+  fun `tag names skip markup that is literal text of the paragraph`() {
+    val file =
+      docx {
+        createParagraph().apply {
+          createRun().setText("Write <b1> then ")
+          createRun().apply {
+            isBold = true
+            setText("here")
+          }
+        }
+      }
+    DocxSegmenter
+      .segment(file.inputStream())
+      .single()
+      .text.assert
+      .isEqualTo("Write <b1> then <b2>here</b2>")
+
+    val rebuilt = DocxRebuilder.rebuild(file.inputStream(), mapOf(0 to "Napiš <b1> pak <b2>sem</b2>"))
+
+    XWPFDocument(rebuilt.inputStream()).use { doc ->
+      val paragraph = doc.paragraphs.single()
+      paragraph.text.assert.isEqualTo("Napiš <b1> pak sem")
+      paragraph.runs
+        .filter { it.isBold }
+        .joinToString("") { it.text() }
+        .assert
+        .isEqualTo("sem")
+    }
+  }
+
+  @Test
+  fun `field inside a hyperlink stays inside it on rebuild`() {
+    val file =
+      docx {
+        createParagraph().ctp.addNewHyperlink().apply {
+          anchor = "_Toc1"
+          addNewR().addNewT().stringValue = "Introduction"
+          addNewR().addNewFldChar().fldCharType = STFldCharType.BEGIN
+          addNewR().addNewInstrText().stringValue = " PAGEREF _Toc1 \\h "
+          addNewR().addNewFldChar().fldCharType = STFldCharType.SEPARATE
+          addNewR().addNewT().stringValue = "3"
+          addNewR().addNewFldChar().fldCharType = STFldCharType.END
+        }
+      }
+    DocxSegmenter
+      .segment(file.inputStream())
+      .single()
+      .text.assert
+      .isEqualTo("<a1>Introduction</a1>{c1}")
+
+    val rebuilt = DocxRebuilder.rebuild(file.inputStream(), mapOf(0 to "<a1>Úvod</a1>{c1}"))
+
+    XWPFDocument(rebuilt.inputStream()).use { doc ->
+      val links =
+        doc.paragraphs
+          .single()
+          .ctp.hyperlinkList
+      links
+        .joinToString("") { link -> link.rList.joinToString("") { it.xmlText() } }
+        .assert
+        .contains("Úvod", "PAGEREF", ">3<", "fldCharType=\"end\"")
+    }
+  }
+
   private fun docx(build: XWPFDocument.() -> Unit): ByteArray =
     XWPFDocument().use { doc ->
       doc.build()
