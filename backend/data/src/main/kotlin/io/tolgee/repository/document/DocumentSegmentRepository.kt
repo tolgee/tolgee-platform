@@ -1,6 +1,7 @@
 package io.tolgee.repository.document
 
 import io.tolgee.model.document.DocumentSegment
+import io.tolgee.model.enums.TranslationState
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
@@ -22,10 +23,33 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
     to: Int,
   ): List<DocumentSegment>
 
-  /** Rows of documentId, segment count, sum of word counts of the base translations. */
+  interface SizeView {
+    val documentId: Long
+    val segmentCount: Long
+    val wordCount: Number
+  }
+
+  interface StateCountView {
+    val documentId: Long
+    val languageTag: String
+    val state: TranslationState
+    val translationCount: Long
+  }
+
+  interface TranslationRevisionView {
+    val translationCount: Long
+    val lastUpdate: java.util.Date?
+  }
+
+  @Query("select s.position from DocumentSegment s where s.document.id = :documentId and s.key.id in :keyIds")
+  fun getPositionsOfKeys(
+    documentId: Long,
+    keyIds: Collection<Long>,
+  ): List<Int>
+
   @Query(
     """
-    select s.document.id, count(s.id), coalesce(sum(t.wordCount), 0)
+    select s.document.id as documentId, count(s.id) as segmentCount, coalesce(sum(t.wordCount), 0) as wordCount
     from DocumentSegment s
     left join Translation t on t.key = s.key and t.language.id = :baseLanguageId
     where s.document.id in :documentIds
@@ -35,12 +59,11 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
   fun getSizes(
     documentIds: Collection<Long>,
     baseLanguageId: Long,
-  ): List<Array<Any>>
+  ): List<SizeView>
 
-  /** Rows of documentId, language tag, translation state, count; untranslated translations are left out. */
   @Query(
     """
-    select s.document.id, t.language.tag, t.state, count(t.id)
+    select s.document.id as documentId, t.language.tag as languageTag, t.state as state, count(t.id) as translationCount
     from DocumentSegment s
     join Translation t on t.key = s.key
     where s.document.id in :documentIds
@@ -49,12 +72,11 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
     group by s.document.id, t.language.tag, t.state
     """,
   )
-  fun getStateCounts(documentIds: Collection<Long>): List<Array<Any>>
+  fun getStateCounts(documentIds: Collection<Long>): List<StateCountView>
 
-  /** One row of the count and the latest update time of the non-empty translations of the document's keys. */
   @Query(
     """
-    select count(t.id), max(t.updatedAt)
+    select count(t.id) as translationCount, max(t.updatedAt) as lastUpdate
     from DocumentSegment s
     join Translation t on t.key = s.key
     where s.document.id = :documentId
@@ -65,5 +87,5 @@ interface DocumentSegmentRepository : JpaRepository<DocumentSegment, Long> {
   fun getTranslationRevision(
     documentId: Long,
     languageId: Long,
-  ): List<Array<Any?>>
+  ): TranslationRevisionView
 }

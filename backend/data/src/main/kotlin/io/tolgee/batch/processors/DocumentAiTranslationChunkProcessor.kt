@@ -36,7 +36,7 @@ class DocumentAiTranslationChunkProcessor(
     coroutineContext.ensureActive()
     val invalid =
       try {
-        documentAiTranslationService.translateChunk(job, chunk, coroutineContext)
+        documentAiTranslationService.translateChunk(job, chunk, coroutineContext).failedKeyIds
       } catch (e: LlmRateLimitedException) {
         throw ChunkItemFailedException(
           Message.LLM_RATE_LIMITED,
@@ -64,7 +64,7 @@ class DocumentAiTranslationChunkProcessor(
     )
   }
 
-  override fun getTarget(data: DocumentAiTranslationRequest): List<Long> = data.keyIds
+  override fun getTarget(data: DocumentAiTranslationRequest): List<Long> = data.orderedKeyIds
 
   override fun getParams(data: DocumentAiTranslationRequest): DocumentAiTranslationJobParams =
     DocumentAiTranslationJobParams().apply {

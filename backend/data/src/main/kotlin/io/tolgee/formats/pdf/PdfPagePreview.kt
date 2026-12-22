@@ -59,14 +59,15 @@ object PdfPagePreview {
   ): List<Box?> =
     Loader.loadPDF(pdf).use { document ->
       val flow = TextFlow().also { it.collect(document) }
+      val text = flow.text
       var cursor = 0
-      texts.map { text ->
-        val normalized = normalize(text)
+      texts.map { segmentText ->
+        val normalized = normalize(segmentText)
         if (normalized.isBlank()) return@map null
-        val index = flow.text.indexOf(normalized.take(MATCH_PREFIX_LENGTH), cursor)
+        val index = text.indexOf(normalized.take(MATCH_PREFIX_LENGTH), cursor)
         if (index < 0) return@map null
         cursor = index + 1
-        flow.box(index, minOf(index + normalized.length, flow.text.length))
+        flow.box(index, minOf(index + normalized.length, text.length))
       }
     }
 

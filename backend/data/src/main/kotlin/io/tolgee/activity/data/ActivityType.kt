@@ -5,6 +5,7 @@ import io.tolgee.batch.BatchActivityParamsProvider
 import io.tolgee.batch.BranchMergeActivityParamsProvider
 import io.tolgee.model.EntityWithId
 import io.tolgee.model.Language
+import io.tolgee.model.document.Document
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.translationMemory.TranslationMemory
 import kotlin.reflect.KClass
@@ -115,6 +116,9 @@ enum class ActivityType(
   REVERSE_SUGGESTION,
   DELETE_SUGGESTION,
   SUGGESTION_SET_ACTIVE,
+  DOCUMENT_UPLOAD(restrictEntitiesInList = arrayOf(Document::class)),
+  DOCUMENT_REPLACE(restrictEntitiesInList = arrayOf(Document::class)),
+  DOCUMENT_DELETE(restrictEntitiesInList = arrayOf(Document::class)),
   AI_PROMPT_CREATE,
   AI_PROMPT_UPDATE,
   AI_PROMPT_DELETE,

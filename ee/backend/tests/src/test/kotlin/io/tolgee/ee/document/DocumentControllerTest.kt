@@ -160,10 +160,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     newKeyIds[0].assert.isEqualTo(oldKeyIds[0])
     newKeyIds[2].assert.isEqualTo(oldKeyIds[2])
     newKeyIds[1].assert.isNotEqualTo(oldKeyIds[1])
-    keyService
-      .findOptional(oldKeyIds[1])
-      .isPresent.assert
-      .isFalse()
+    trashedKeyIds(oldKeyIds).assert.containsExactly(oldKeyIds[1])
     performProjectAuthGet("translations?filterDocumentId=$documentId&languages=en&languages=cs")
       .andIsOk
       .andAssertThatJson {
@@ -218,13 +215,23 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     whenever(gotenbergClient.convertDocxToPdf(any())).thenReturn(pdf("Data Processing Agreement", "The parties agree."))
     clearInvocations(gotenbergClient)
 
+    fun imageUrl(): String {
+      var url = ""
+      performProjectAuthGet("documents/$documentId/preview?languageTag=cs").andIsOk.andAssertThatJson {
+        node("pages[0].imageUrl").isString.contains("/preview/pages/0.png?languageTag=cs&revision=").satisfies {
+          url = it.toString()
+        }
+      }
+      return url
+    }
     performProjectAuthGet("documents/$documentId/preview?languageTag=cs").andIsOk.andAssertThatJson {
       node("pages").isArray.hasSize(1)
-      node("pages[0].imageUrl").isString.contains("/preview/pages/0.png?languageTag=cs")
       node("segments").isArray.hasSize(2)
       node("segments[1].keyId").isEqualTo(keyIds[1])
       node("segments[1].page").isEqualTo(0)
     }
+    val firstUrl = imageUrl()
+    imageUrl().assert.isEqualTo(firstUrl)
     performProjectAuthGet("documents/$documentId/preview/pages/0.png?languageTag=cs").andIsOk
     performProjectAuthGet("documents/$documentId/preview/pages/1.png?languageTag=cs").andIsNotFound
     verify(gotenbergClient, times(1)).convertDocxToPdf(any())
@@ -232,6 +239,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     translate(keyIds[0], "Smlouva o zpracování osobních údajů")
     performProjectAuthGet("documents/$documentId/preview/pages/0.png?languageTag=cs").andIsOk
     verify(gotenbergClient, times(2)).convertDocxToPdf(any())
+    imageUrl().assert.isNotEqualTo(firstUrl)
   }
 
   @Test
@@ -244,10 +252,80 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     performProjectAuthDelete("documents/$documentId").andIsOk
 
     performProjectAuthGet("documents/$documentId").andIsNotFound
-    keyService
-      .findOptional(keyIds[0])
-      .isPresent.assert
-      .isFalse()
+    trashedKeyIds(keyIds).assert.containsExactlyInAnyOrderElementsOf(keyIds)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `upload, replace and delete are in the project history under the document name`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+    upload("dpa.docx", "Changed.")
+    performProjectAuthDelete("documents/$documentId").andIsOk
+
+    performProjectAuthGet("activity").andIsOk.andAssertThatJson {
+      node("_embedded.activities").isArray.hasSize(3)
+      node("_embedded.activities[0].type").isEqualTo("DOCUMENT_UPLOAD")
+      node("_embedded.activities[0].modifiedEntities.Document[0].modifications.name.new").isEqualTo("dpa.docx")
+      node("_embedded.activities[0].modifiedEntities.Key").isAbsent()
+      node("_embedded.activities[1].type").isEqualTo("DOCUMENT_REPLACE")
+      node("_embedded.activities[1].modifiedEntities.Document[0].description.name").isEqualTo("dpa.docx")
+      node("_embedded.activities[1].modifiedEntities.Document[0].modifications.version.new").isEqualTo(2)
+      node("_embedded.activities[2].type").isEqualTo("DOCUMENT_DELETE")
+      node("_embedded.activities[2].modifiedEntities.Document[0].modifications.name.old").isEqualTo("dpa.docx")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `upload, replace and delete need the permission to modify a protected branch`() {
+    testData.addProtectedDefaultBranch()
+    save()
+    userAccount = testData.documentEditor
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.DOCUMENT_TRANSLATION, Feature.BRANCHING)
+
+    uploadRaw("new.docx", docx("First.")).andIsForbidden
+    uploadRaw("agreement.docx", docx("Changed.")).andIsForbidden
+    performProjectAuthDelete("documents/${testData.document.id}").andIsForbidden
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `re-upload keeps each of two identical paragraphs on its own key`() {
+    save()
+    val documentId = upload("form.docx", "Signature:", "Name", "Signature:")
+    val keyIds = segmentKeyIds(documentId)
+    translate(keyIds[0], "Podpis zaměstnance:")
+    translate(keyIds[2], "Podpis zaměstnavatele:")
+
+    upload("form.docx", "Signature:", "Name", "Signature:")
+
+    segmentKeyIds(documentId).assert.isEqualTo(keyIds)
+    performProjectAuthGet("translations?filterDocumentId=$documentId&languages=cs").andIsOk.andAssertThatJson {
+      node("_embedded.keys[0].translations.cs.text").isEqualTo("Podpis zaměstnance:")
+      node("_embedded.keys[2].translations.cs.text").isEqualTo("Podpis zaměstnavatele:")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `re-upload with shifted paragraphs copies outdated translations only by position`() {
+    save()
+    val documentId = upload("dpa.docx", "A.", "B.", "C.", "D.")
+    val oldKeyIds = segmentKeyIds(documentId)
+    oldKeyIds.zip(listOf("CS A.", "CS B.", "CS C.", "CS D.")).forEach { (keyId, text) -> translate(keyId, text) }
+
+    upload("dpa.docx", "New.", "A.", "C changed.", "D.")
+
+    val newKeyIds = segmentKeyIds(documentId)
+    newKeyIds[1].assert.isEqualTo(oldKeyIds[0])
+    newKeyIds[3].assert.isEqualTo(oldKeyIds[3])
+    trashedKeyIds(oldKeyIds).assert.containsExactlyInAnyOrder(oldKeyIds[1], oldKeyIds[2])
+    performProjectAuthGet("translations?filterDocumentId=$documentId&languages=cs").andIsOk.andAssertThatJson {
+      node("_embedded.keys[0].translations.cs.text").isNull()
+      node("_embedded.keys[2].translations.cs.text").isEqualTo("CS C.")
+      node("_embedded.keys[2].translations.cs.outdated").isEqualTo(true)
+    }
   }
 
   @Test
@@ -288,7 +366,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `rejects upload to strings project`() {
-    testData.project.type = ProjectType.STRINGS
+    testData.asStringsProject()
     save()
     uploadRaw("dpa.docx", docx("First."))
       .andIsBadRequest
@@ -435,6 +513,9 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     executeInNewTransaction(platformTransactionManager) {
       documentSegmentRepository.findAllByDocumentIdOrderByPosition(documentId).map { it.key.id }
     }
+
+  private fun trashedKeyIds(keyIds: List<Long>): List<Long> =
+    keyService.findSoftDeletedByIdsAndProjectId(keyIds, testData.project.id).map { it.id }
 
   private fun translate(
     keyId: Long,

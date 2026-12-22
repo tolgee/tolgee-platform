@@ -680,6 +680,25 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
       },
     },
   },
+  Document: {
+    label() {
+      return <T keyName="activity_entity_document" />;
+    },
+    fields: {
+      name: {
+        type: 'text',
+        label() {
+          return <T keyName="activity_entity_document.name" />;
+        },
+      },
+      format: {
+        type: 'text',
+        label() {
+          return <T keyName="activity_entity_document.format" />;
+        },
+      },
+    },
+  },
 };
 
 const getKeyWithLanguages = (relations: any): KeyReferenceData | undefined => {

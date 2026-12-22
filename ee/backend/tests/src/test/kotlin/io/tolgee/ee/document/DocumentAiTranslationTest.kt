@@ -142,7 +142,12 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
   @ProjectJWTAuthTestMethod
   fun `retries an item with broken tags alone and saves the valid retry`() {
     save()
-    answer = { _, text, call -> if (call == 1 && text.contains("<b1>")) "CS bez tagů." else "CS $text" }
+    answer = { _, text, call ->
+      when {
+        call == 1 && text.contains("<b1>") -> "CS bez tagů."
+        else -> "CS $text"
+      }
+    }
     runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.SUCCESS)
 
     prompts.assert.hasSize(2)
@@ -154,7 +159,12 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
   @ProjectJWTAuthTestMethod
   fun `leaves an item that stays invalid untranslated and fails the job with the reason`() {
     save()
-    answer = { _, text, _ -> if (text.contains("<b1>")) "CS bez tagů." else "CS $text" }
+    answer = { _, text, _ ->
+      when {
+        text.contains("<b1>") -> "CS bez tagů."
+        else -> "CS $text"
+      }
+    }
     runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.FAILED)
 
     cs(1).text.assert.isNull()

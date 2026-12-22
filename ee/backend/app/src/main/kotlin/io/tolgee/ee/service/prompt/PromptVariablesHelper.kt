@@ -11,6 +11,7 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.formats.DEFAULT_PLURAL_ARGUMENT_NAME
 import io.tolgee.formats.getPluralForms
 import io.tolgee.formats.toIcuPluralString
+import io.tolgee.model.document.DocumentSegment
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyUsageContextItem
 import io.tolgee.model.translation.Translation
@@ -329,6 +330,14 @@ class PromptVariablesHelper(
     return relatedKeys
   }
 
+  private fun relativePosition(
+    neighbour: DocumentSegment,
+    segment: DocumentSegment,
+  ): String {
+    if (neighbour.position < segment.position) return "previous"
+    return "next"
+  }
+
   /** For a document paragraph, the paragraphs around it as JSON lines; null for other keys. */
   private fun getDocumentNeighbours(
     key: Key,
@@ -351,7 +360,7 @@ class PromptVariablesHelper(
     return neighbours
       .mapNotNull { neighbour ->
         val source = translations[neighbour.key.id to sLanguage.tag]?.text ?: return@mapNotNull null
-        val paragraph = if (neighbour.position < segment.position) "previous" else "next"
+        val paragraph = relativePosition(neighbour, segment)
         val target = tLanguage?.let { translations[neighbour.key.id to it.tag]?.text }
         val item = mapOf("paragraph" to paragraph, "source" to source, "target" to target).filterValues { it != null }
         nonNullMapper.writeValueAsString(item)

@@ -3,9 +3,9 @@ package io.tolgee.ee.api.v2.controllers.document
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.activity.RequestActivity
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.batch.BatchJobService
-import io.tolgee.batch.data.BatchJobType
-import io.tolgee.batch.request.DocumentAiTranslationRequest
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.ee.api.v2.hateoas.assemblers.document.DocumentModelAssembler
@@ -14,26 +14,22 @@ import io.tolgee.ee.api.v2.hateoas.model.document.DocumentPreviewModel
 import io.tolgee.ee.api.v2.hateoas.model.document.PreviewPageModel
 import io.tolgee.ee.api.v2.hateoas.model.document.SegmentBoxModel
 import io.tolgee.ee.data.document.DocumentAiTranslateRequest
-import io.tolgee.ee.service.LlmProviderResolver
+import io.tolgee.ee.service.document.DocumentAiTranslationServiceEeImpl
 import io.tolgee.ee.service.document.DocumentPreviewService
 import io.tolgee.ee.service.document.DocumentService
+import io.tolgee.ee.service.document.DocumentUploadPreparer
 import io.tolgee.exceptions.BadRequestException
-import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.batch.BatchJobModel
 import io.tolgee.hateoas.batch.BatchJobModelAssembler
 import io.tolgee.model.document.Document
 import io.tolgee.model.document.DocumentFormat
 import io.tolgee.model.enums.Scope
 import io.tolgee.openApiDocs.OpenApiUnstableOperationExtension
-import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
-import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresProjectPermissions
-import io.tolgee.service.LlmPropertiesService
-import io.tolgee.service.language.LanguageService
 import io.tolgee.service.security.SecurityService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -54,6 +50,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
+import java.net.URLEncoder
 
 @RestController
 @CrossOrigin(origins = ["*"])
@@ -63,16 +60,14 @@ import org.springframework.web.multipart.MultipartFile
 class DocumentController(
   private val projectHolder: ProjectHolder,
   private val documentService: DocumentService,
+  private val documentUploadPreparer: DocumentUploadPreparer,
+  private val documentAiTranslationService: DocumentAiTranslationServiceEeImpl,
   private val documentPreviewService: DocumentPreviewService,
   private val documentModelAssembler: DocumentModelAssembler,
   private val pagedAssembler: PagedResourcesAssembler<Pair<Document, DocumentService.Stats?>>,
   private val securityService: SecurityService,
-  private val documentSegmentRepository: DocumentSegmentRepository,
-  private val languageService: LanguageService,
-  private val llmProviderResolver: LlmProviderResolver,
   private val batchJobService: BatchJobService,
   private val batchJobModelAssembler: BatchJobModelAssembler,
-  private val authenticationFacade: AuthenticationFacade,
 ) {
   companion object {
     private const val DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -88,6 +83,7 @@ class DocumentController(
   @RequiresProjectPermissions([Scope.KEYS_CREATE])
   @AllowApiAccess
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  @RequestActivity(ActivityType.DOCUMENT_UPLOAD)
   fun uploadDocument(
     @RequestParam("file") file: MultipartFile,
     @Parameter(description = "Document to replace with a new version; its name is kept")
@@ -97,8 +93,8 @@ class DocumentController(
     val name =
       file.originalFilename?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
-    if (file.size > DocumentService.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
-    val prepared = documentService.prepareUpload(projectHolder.project, name, file.bytes)
+    if (file.size > DocumentUploadPreparer.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
+    val prepared = documentUploadPreparer.prepare(projectHolder.project, name, file.bytes)
     return toModel(documentService.upload(projectHolder.project.id, prepared, documentId))
   }
 
@@ -128,10 +124,11 @@ class DocumentController(
   ): DocumentModel = toModel(documentService.get(projectHolder.project.id, documentId))
 
   @DeleteMapping("/{documentId:[0-9]+}")
-  @Operation(summary = "Delete a document with its keys")
+  @Operation(summary = "Delete a document", description = "Its keys move to the trash.")
   @RequiresProjectPermissions([Scope.KEYS_DELETE])
   @AllowApiAccess
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  @RequestActivity(ActivityType.DOCUMENT_DELETE)
   fun deleteDocument(
     @PathVariable documentId: Long,
   ) {
@@ -215,7 +212,8 @@ class DocumentController(
             width = it.width,
             height = it.height,
             imageUrl =
-              "/v2/projects/$projectId/documents/$documentId/preview/pages/${it.index}.png?languageTag=$languageTag",
+              "/v2/projects/$projectId/documents/$documentId/preview/pages/${it.index}.png" +
+                "?languageTag=$languageTag&revision=${URLEncoder.encode(preview.revision, Charsets.UTF_8)}",
           )
         },
       segments =
@@ -257,28 +255,7 @@ class DocumentController(
     @RequestBody @Valid
     request: DocumentAiTranslateRequest,
   ): BatchJobModel {
-    val project = projectHolder.project
-    val languages = languageService.findByTags(request.languageTags, project.id).filter { !it.base }
-    if (languages.size != request.languageTags.toSet().size) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
-    val languageIds = languages.map { it.id }
-    securityService.checkLanguageTranslatePermission(project.id, languageIds)
-    llmProviderResolver.resolveProviderName(project.organizationOwnerId, LlmPropertiesService.DEFAULT_PROVIDER_ALIAS)
-    documentService.get(project.id, documentId)
-    val documentKeyIds = documentSegmentRepository.findAllByDocumentIdOrderByPosition(documentId).map { it.key.id }
-    val requested = request.keyIds?.toSet()
-    if (requested != null && !documentKeyIds.containsAll(requested)) {
-      throw BadRequestException(Message.KEY_NOT_FROM_PROJECT)
-    }
-    val keyIds = requested?.let { documentKeyIds.filter { it in requested } } ?: documentKeyIds
-    if (keyIds.isEmpty()) throw BadRequestException(Message.DOCUMENT_HAS_NO_TEXT)
-    securityService.checkBranchModifyByKeyIds(projectHolder.projectEntity, keyIds)
-    val job =
-      batchJobService.startJob(
-        DocumentAiTranslationRequest(documentId, keyIds, languageIds, request.overwriteExisting),
-        projectHolder.projectEntity,
-        authenticationFacade.authenticatedUserEntity,
-        BatchJobType.DOCUMENT_AI_TRANSLATE,
-      )
+    val job = documentAiTranslationService.start(projectHolder.projectEntity, documentId, request)
     return batchJobModelAssembler.toModel(batchJobService.getView(job))
   }
 

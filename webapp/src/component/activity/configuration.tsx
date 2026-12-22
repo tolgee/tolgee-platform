@@ -312,6 +312,24 @@ export const actionsConfiguration: Partial<
     },
     entities: { Params: true },
   },
+  DOCUMENT_UPLOAD: {
+    label(params) {
+      return <T keyName="activity_document_upload" params={params} />;
+    },
+    entities: { Document: true },
+  },
+  DOCUMENT_REPLACE: {
+    label(params) {
+      return <T keyName="activity_document_replace" params={params} />;
+    },
+    entities: { Document: true },
+  },
+  DOCUMENT_DELETE: {
+    label(params) {
+      return <T keyName="activity_document_delete" params={params} />;
+    },
+    entities: { Document: true },
+  },
   AI_PROMPT_CREATE: {
     label(params) {
       return <T keyName="activity_ai_prompt_create" params={params} />;

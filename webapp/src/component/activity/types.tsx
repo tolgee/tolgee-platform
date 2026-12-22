@@ -61,7 +61,8 @@ export type EntityEnum =
   | 'TranslationQaIssue'
   | 'Branch'
   | 'AiReviewRule'
-  | 'Prompt';
+  | 'Prompt'
+  | 'Document';
 
 export type FieldTypeEnum =
   | 'text'

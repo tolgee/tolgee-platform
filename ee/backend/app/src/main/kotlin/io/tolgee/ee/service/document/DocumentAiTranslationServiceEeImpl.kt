@@ -1,35 +1,45 @@
 package io.tolgee.ee.service.document
 
+import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.FailedDontRequeueException
 import io.tolgee.batch.data.BatchJobDto
+import io.tolgee.batch.data.BatchJobType
+import io.tolgee.batch.request.DocumentAiTranslationRequest
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.constants.MtServiceType
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
+import io.tolgee.ee.data.document.DocumentAiTranslateRequest
 import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.LlmProviderService
 import io.tolgee.ee.service.document.DocumentAiTranslationPrompt.ContextParagraph
 import io.tolgee.ee.service.document.DocumentAiTranslationPrompt.Item
 import io.tolgee.ee.service.glossary.GlossaryTermService
 import io.tolgee.ee.service.prompt.PromptServiceEeImpl
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.LlmProviderMaxTokensExceededException
+import io.tolgee.exceptions.NotFoundException
+import io.tolgee.model.Project
+import io.tolgee.model.batch.BatchJob
 import io.tolgee.model.batch.params.DocumentAiTranslationJobParams
 import io.tolgee.model.enums.LlmProviderPriority
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.translation.Translation
 import io.tolgee.repository.document.DocumentRepository
-import io.tolgee.repository.document.DocumentSegmentRepository
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.LlmPropertiesService
 import io.tolgee.service.document.DocumentAiTranslationService
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import kotlinx.coroutines.ensureActive
 import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
 import kotlin.coroutines.CoroutineContext
 
@@ -37,7 +47,7 @@ import kotlin.coroutines.CoroutineContext
 @Service
 class DocumentAiTranslationServiceEeImpl(
   private val documentRepository: DocumentRepository,
-  private val documentSegmentRepository: DocumentSegmentRepository,
+  private val documentService: DocumentService,
   private val projectService: ProjectService,
   private val languageService: LanguageService,
   private val translationService: TranslationService,
@@ -47,6 +57,9 @@ class DocumentAiTranslationServiceEeImpl(
   private val objectMapper: ObjectMapper,
   private val llmProviderService: LlmProviderService,
   private val llmProviderResolver: LlmProviderResolver,
+  private val securityService: SecurityService,
+  private val batchJobService: BatchJobService,
+  private val authenticationFacade: AuthenticationFacade,
 ) : DocumentAiTranslationService {
   private class Request(
     val project: ProjectDto,
@@ -59,29 +72,17 @@ class DocumentAiTranslationServiceEeImpl(
     val coroutineContext: CoroutineContext,
   )
 
-  override fun translateChunk(
-    job: BatchJobDto,
-    keyIds: List<Long>,
-    coroutineContext: CoroutineContext,
-  ): Set<Long> {
-    val params = objectMapper.convertValue(job.params, DocumentAiTranslationJobParams::class.java)
-    val project = projectService.getDto(job.projectId ?: return emptySet())
-    if (!projectFeatureGuard.isFeatureEnabled(Feature.DOCUMENT_TRANSLATION, project)) {
-      throw FailedDontRequeueException(Message.FEATURE_NOT_ENABLED, listOf(), IllegalStateException())
-    }
-    val document = documentRepository.findByProjectIdAndId(project.id, params.documentId) ?: return emptySet()
-    val orderedKeyIds = documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id).map { it.key.id }
-    val chunkKeyIds = orderedKeyIds.filter { it in keyIds.toSet() }
-    val (beforeIds, afterIds) = DocumentAiTranslationPrompt.contextAround(orderedKeyIds, chunkKeyIds)
-
-    val languages = languageService.getProjectLanguages(project.id)
-    val source = languages.first { it.base }
-    val targets = languages.filter { it.id in params.targetLanguageIds && !it.base }
-    val translations =
-      translationService
-        .getForKeys(chunkKeyIds + beforeIds + afterIds, (targets + source).map { it.tag })
-        .associateBy { it.key.id to it.language.id }
-
+  private class Chunk(
+    val project: ProjectDto,
+    val documentName: String,
+    val params: DocumentAiTranslationJobParams,
+    val keyIds: List<Long>,
+    val beforeIds: List<Long>,
+    val afterIds: List<Long>,
+    val source: LanguageDto,
+    val translations: Map<Pair<Long, Long>, Translation>,
+    val coroutineContext: CoroutineContext,
+  ) {
     fun text(
       keyId: Long,
       language: LanguageDto,
@@ -92,40 +93,123 @@ class DocumentAiTranslationServiceEeImpl(
       target: LanguageDto,
     ) = ids.mapNotNull { id -> text(id, source)?.let { ContextParagraph(it, text(id, target)) } }
 
-    val invalid = mutableSetOf<Long>()
-    targets.forEach { target ->
-      val toTranslate =
-        chunkKeyIds.filter { keyId ->
-          val existing = translations[keyId to target.id]
-          text(keyId, source) != null &&
-            existing?.state != TranslationState.REVIEWED &&
-            (params.overwriteExisting || existing?.text.isNullOrBlank())
-        }
-      if (toTranslate.isEmpty()) return@forEach
-      val items = toTranslate.mapIndexed { index, keyId -> Item("${index + 1}", text(keyId, source)!!) }
-      val request =
-        Request(
-          project,
-          document.name,
-          maxSourceChars(project),
-          source,
-          target,
-          context(beforeIds, target),
-          context(afterIds, target),
-          coroutineContext,
-        )
-      val results = translate(request, items)
-      items.forEachIndexed { index, item ->
-        val keyId = toTranslate[index]
-        val result = results[item.id]
-        if (result == null) {
-          invalid += keyId
-          return@forEachIndexed
-        }
-        save(translations[keyId to target.id] ?: translationService.getOrCreate(project.id, keyId, target.id), result)
-      }
+    fun needsTranslation(
+      keyId: Long,
+      target: LanguageDto,
+    ): Boolean {
+      if (text(keyId, source) == null) return false
+      val existing = translations[keyId to target.id]
+      if (existing?.state == TranslationState.REVIEWED) return false
+      return params.overwriteExisting || existing?.text.isNullOrBlank()
     }
-    return invalid
+  }
+
+  @Transactional
+  fun start(
+    project: Project,
+    documentId: Long,
+    request: DocumentAiTranslateRequest,
+  ): BatchJob {
+    val languages = languageService.findByTags(request.languageTags, project.id).filter { !it.base }
+    if (languages.size != request.languageTags.toSet().size) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+    val languageIds = languages.map { it.id }
+    securityService.checkLanguageTranslatePermission(project.id, languageIds)
+    requireDefaultLlmProvider(project.organizationOwner.id)
+    val keyIds = documentService.keyIdsInDocumentOrder(project.id, documentId, request.keyIds)
+    if (keyIds.isEmpty()) throw BadRequestException(Message.DOCUMENT_HAS_NO_TEXT)
+    securityService.checkBranchModifyByKeyIds(project, keyIds)
+    return batchJobService.startJob(
+      DocumentAiTranslationRequest(documentId, keyIds, languageIds, request.overwriteExisting),
+      project,
+      authenticationFacade.authenticatedUserEntity,
+      BatchJobType.DOCUMENT_AI_TRANSLATE,
+    )
+  }
+
+  private fun requireDefaultLlmProvider(organizationId: Long) {
+    llmProviderResolver.resolveProviderName(organizationId, LlmPropertiesService.DEFAULT_PROVIDER_ALIAS)
+  }
+
+  override fun translateChunk(
+    job: BatchJobDto,
+    keyIds: List<Long>,
+    coroutineContext: CoroutineContext,
+  ): DocumentAiTranslationService.ChunkResult {
+    val chunk = loadChunk(job, keyIds, coroutineContext)
+    val targets =
+      languageService.getProjectLanguages(chunk.project.id).filter {
+        it.id in chunk.params.targetLanguageIds && !it.base
+      }
+    val maxSourceChars = maxSourceChars(chunk.project)
+    val failed = targets.flatMap { translateTarget(chunk, it, maxSourceChars) }
+    return DocumentAiTranslationService.ChunkResult(failedKeyIds = failed.toSet())
+  }
+
+  private fun loadChunk(
+    job: BatchJobDto,
+    keyIds: List<Long>,
+    coroutineContext: CoroutineContext,
+  ): Chunk {
+    val params = objectMapper.convertValue(job.params, DocumentAiTranslationJobParams::class.java)
+    val project = projectService.getDto(job.projectId ?: throw documentGone())
+    if (!projectFeatureGuard.isFeatureEnabled(Feature.DOCUMENT_TRANSLATION, project)) {
+      throw FailedDontRequeueException(Message.FEATURE_NOT_ENABLED, listOf(), IllegalStateException())
+    }
+    val document = documentRepository.findByProjectIdAndId(project.id, params.documentId) ?: throw documentGone()
+    val window = documentService.segmentsAround(document.id, keyIds, DocumentAiTranslationPrompt.CONTEXT_SIZE)
+    val windowKeyIds = window.map { it.key.id }
+    val requestedKeyIds = keyIds.toSet()
+    val chunkKeyIds = windowKeyIds.filter { it in requestedKeyIds }
+    val (beforeIds, afterIds) = DocumentAiTranslationPrompt.contextAround(windowKeyIds, chunkKeyIds)
+    val languages = languageService.getProjectLanguages(project.id)
+    val source = languages.first { it.base }
+    val tags = languages.filter { it.base || it.id in params.targetLanguageIds }.map { it.tag }
+    val translations =
+      translationService
+        .getForKeys(chunkKeyIds + beforeIds + afterIds, tags)
+        .associateBy { it.key.id to it.language.id }
+    return Chunk(
+      project,
+      document.name,
+      params,
+      chunkKeyIds,
+      beforeIds,
+      afterIds,
+      source,
+      translations,
+      coroutineContext,
+    )
+  }
+
+  private fun documentGone() = FailedDontRequeueException(Message.DOCUMENT_NOT_FOUND, listOf(), IllegalStateException())
+
+  /** Returns the keys left untranslated because the model gave no valid output for them. */
+  private fun translateTarget(
+    chunk: Chunk,
+    target: LanguageDto,
+    maxSourceChars: Int,
+  ): List<Long> {
+    val toTranslate = chunk.keyIds.filter { chunk.needsTranslation(it, target) }
+    if (toTranslate.isEmpty()) return emptyList()
+    val items = toTranslate.mapIndexed { index, keyId -> Item("${index + 1}", chunk.text(keyId, chunk.source)!!) }
+    val request =
+      Request(
+        chunk.project,
+        chunk.documentName,
+        maxSourceChars,
+        chunk.source,
+        target,
+        chunk.context(chunk.beforeIds, target),
+        chunk.context(chunk.afterIds, target),
+        chunk.coroutineContext,
+      )
+    val results = translate(request, items)
+    return toTranslate.filterIndexed { index, keyId ->
+      val result = results[items[index].id] ?: return@filterIndexed true
+      val existing = chunk.translations[keyId to target.id]
+      save(existing ?: translationService.getOrCreate(chunk.project.id, keyId, target.id), result)
+      false
+    }
   }
 
   private fun maxSourceChars(project: ProjectDto): Int {
@@ -147,21 +231,20 @@ class DocumentAiTranslationServiceEeImpl(
     translationService.save(translation)
   }
 
-  /** Valid translations by item id; an item with a missing or invalid translation is retried once alone with the other failed ones. */
   private fun translate(
     request: Request,
     items: List<Item>,
   ): Map<String, String> =
     DocumentAiTranslationPrompt
-      .split(items)
+      .split(items, maxChars = request.maxSourceChars)
       .flatMap { batch ->
-        val first = call(request, batch)
+        val first = requestValidTranslations(request, batch)
         val retry = batch.filter { it.id !in first }
         if (retry.isEmpty()) return@flatMap first.entries
-        first.entries + call(request, retry).entries
+        first.entries + requestValidTranslations(request, retry).entries
       }.associate { it.key to it.value }
 
-  private fun call(
+  private fun requestValidTranslations(
     request: Request,
     items: List<Item>,
   ): Map<String, String> {
@@ -202,7 +285,7 @@ class DocumentAiTranslationServiceEeImpl(
         return items
           .chunked(
             (items.size + 1) / 2,
-          ).flatMap { call(request, it).entries }
+          ).flatMap { requestValidTranslations(request, it).entries }
           .associate { it.key to it.value }
       }
     val sources = items.associate { it.id to it.text }

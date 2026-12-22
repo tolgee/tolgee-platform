@@ -12,7 +12,10 @@ class DocumentModel(
   val id: Long,
   val name: String,
   val format: DocumentFormat,
-  @Schema(description = "Increments with every upload of a file with the same name")
+  @Schema(
+    description =
+      "Increments with every new version: an upload with this document's ID, or of a file with the same name",
+  )
   val version: Int,
   val segmentCount: Int,
   @Schema(description = "Words in the base language")

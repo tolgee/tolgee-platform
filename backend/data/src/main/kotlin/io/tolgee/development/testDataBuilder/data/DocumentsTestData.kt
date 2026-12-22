@@ -9,6 +9,7 @@ class DocumentsTestData : BaseTestData() {
   lateinit var otherDocument: Document
   val keysCreator = root.addUserAccount { username = "keysCreator" }.self
   val keysViewer = root.addUserAccount { username = "keysViewer" }.self
+  val documentEditor = root.addUserAccount { username = "documentEditor" }.self
 
   init {
     root.apply {
@@ -17,6 +18,10 @@ class DocumentsTestData : BaseTestData() {
         addPermission {
           user = keysCreator
           scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT)
+        }
+        addPermission {
+          user = documentEditor
+          scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE, Scope.KEYS_DELETE, Scope.TRANSLATIONS_EDIT)
         }
         addPermission {
           user = keysViewer
@@ -39,6 +44,20 @@ class DocumentsTestData : BaseTestData() {
             .build { addSegment(keys[3], 0) }
             .self
       }
+    }
+  }
+
+  fun asStringsProject() {
+    projectBuilder.self.type = ProjectType.STRINGS
+  }
+
+  fun addProtectedDefaultBranch() {
+    projectBuilder.self.useBranching = true
+    projectBuilder.addBranch {
+      name = "main"
+      project = projectBuilder.self
+      isDefault = true
+      isProtected = true
     }
   }
 }

@@ -1,5 +1,8 @@
 package io.tolgee.model.document
 
+import io.tolgee.activity.annotation.ActivityDescribingProp
+import io.tolgee.activity.annotation.ActivityLoggedEntity
+import io.tolgee.activity.annotation.ActivityLoggedProp
 import io.tolgee.model.Project
 import io.tolgee.model.StandardAuditModel
 import jakarta.persistence.Column
@@ -12,6 +15,7 @@ import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 
 @Entity
+@ActivityLoggedEntity
 @Table(
   name = "document",
   uniqueConstraints = [UniqueConstraint(columnNames = ["project_id", "name"])],
@@ -20,11 +24,15 @@ class Document(
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   var project: Project,
   @Column(nullable = false)
+  @ActivityLoggedProp
+  @ActivityDescribingProp
   var name: String,
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
+  @ActivityLoggedProp
   var format: DocumentFormat,
   @Column(nullable = false)
+  @ActivityLoggedProp
   var version: Int = 1,
   /** The working DOCX: the upload itself, or the DOCX converted from an uploaded PDF. */
   @Column(nullable = false)

@@ -18,6 +18,7 @@ class DocumentPreviewService(
   }
 
   class Preview(
+    val revision: String,
     val pages: List<PdfPagePreview.Page>,
     val boxes: List<Pair<Long, PdfPagePreview.Box>>,
   )
@@ -30,6 +31,12 @@ class DocumentPreviewService(
       .weigher<String, ByteArray> { _, pdf -> pdf.size }
       .build<String, ByteArray>()
 
+  private val previewCache =
+    Caffeine
+      .newBuilder()
+      .maximumSize(1000)
+      .build<String, Preview>()
+
   fun exportPdf(
     projectId: Long,
     documentId: Long,
@@ -40,15 +47,17 @@ class DocumentPreviewService(
     projectId: Long,
     documentId: Long,
     languageTag: String,
-  ): Preview {
-    val rebuilt = documentService.rebuild(projectId, documentId, languageTag)
-    val pdf = renderPdf(rebuilt)
-    val boxes = PdfPagePreview.findBoxes(pdf, rebuilt.segmentTexts.map { plainText(it.second) })
-    return Preview(
-      pages = PdfPagePreview.pages(pdf),
-      boxes = rebuilt.segmentTexts.zip(boxes).mapNotNull { (segment, box) -> box?.let { segment.first to it } },
-    )
-  }
+  ): Preview =
+    previewCache.get(documentService.revision(projectId, documentId, languageTag)) {
+      val rebuilt = documentService.rebuild(projectId, documentId, languageTag)
+      val pdf = renderPdf(rebuilt)
+      val boxes = PdfPagePreview.findBoxes(pdf, rebuilt.segmentTexts.map { plainText(it.second) })
+      Preview(
+        revision = rebuilt.revision,
+        pages = PdfPagePreview.pages(pdf),
+        boxes = rebuilt.segmentTexts.zip(boxes).mapNotNull { (segment, box) -> box?.let { segment.first to it } },
+      )
+    }
 
   fun pagePng(
     projectId: Long,

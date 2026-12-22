@@ -99,7 +99,6 @@ object DocumentAiTranslationPrompt {
     return before to after
   }
 
-  /** Same tags and placeholders as the source, tags properly nested, valid ICU, not blank. */
   fun isValid(
     source: String,
     translation: String,

@@ -646,6 +646,7 @@ export interface paths {
   };
   "/v2/projects/{projectId}/documents/{documentId}": {
     get: operations["getDocument"];
+    /** Its keys move to the trash. */
     delete: operations["deleteDocument"];
   };
   "/v2/projects/{projectId}/documents/{documentId}/ai-translate": {
@@ -2537,6 +2538,9 @@ export interface components {
         | "REVERSE_SUGGESTION"
         | "DELETE_SUGGESTION"
         | "SUGGESTION_SET_ACTIVE"
+        | "DOCUMENT_UPLOAD"
+        | "DOCUMENT_REPLACE"
+        | "DOCUMENT_DELETE"
         | "AI_PROMPT_CREATE"
         | "AI_PROMPT_UPDATE"
         | "AI_PROMPT_DELETE"
@@ -3420,7 +3424,7 @@ export interface components {
       updatedAt?: number;
       /**
        * Format: int32
-       * @description Increments with every upload of a file with the same name
+       * @description Increments with every new version: an upload with this document's ID, or of a file with the same name
        */
       version: number;
       /**
@@ -6468,6 +6472,9 @@ export interface components {
         | "REVERSE_SUGGESTION"
         | "DELETE_SUGGESTION"
         | "SUGGESTION_SET_ACTIVE"
+        | "DOCUMENT_UPLOAD"
+        | "DOCUMENT_REPLACE"
+        | "DOCUMENT_DELETE"
         | "AI_PROMPT_CREATE"
         | "AI_PROMPT_UPDATE"
         | "AI_PROMPT_DELETE"
@@ -13740,6 +13747,9 @@ export interface operations {
           | "REVERSE_SUGGESTION"
           | "DELETE_SUGGESTION"
           | "SUGGESTION_SET_ACTIVE"
+          | "DOCUMENT_UPLOAD"
+          | "DOCUMENT_REPLACE"
+          | "DOCUMENT_DELETE"
           | "AI_PROMPT_CREATE"
           | "AI_PROMPT_UPDATE"
           | "AI_PROMPT_DELETE"
@@ -20204,6 +20214,7 @@ export interface operations {
       };
     };
   };
+  /** Its keys move to the trash. */
   deleteDocument: {
     parameters: {
       path: {

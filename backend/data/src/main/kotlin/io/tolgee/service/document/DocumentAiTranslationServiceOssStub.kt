@@ -10,5 +10,5 @@ class DocumentAiTranslationServiceOssStub : DocumentAiTranslationService {
     job: BatchJobDto,
     keyIds: List<Long>,
     coroutineContext: CoroutineContext,
-  ): Set<Long> = emptySet()
+  ): DocumentAiTranslationService.ChunkResult = DocumentAiTranslationService.ChunkResult(emptySet())
 }
