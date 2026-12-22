@@ -1,30 +1,34 @@
 import { Box } from '@mui/material';
-import { T } from '@tolgee/react';
+import { TFnType, useTranslate } from '@tolgee/react';
+import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
 
-const BlockType = ({ type }: { type?: string }) => {
+const blockTypeLabel = (t: TFnType, type?: string) => {
   const heading = type?.match(/^heading(\d)$/);
   if (heading) {
-    return (
-      <T keyName="document_block_heading" params={{ level: heading[1] }} />
-    );
+    return t('document_block_heading', { level: heading[1] });
   }
   switch (type) {
     case 'list_item':
-      return <T keyName="document_block_list_item" />;
+      return t('document_block_list_item');
     case 'table_cell':
-      return <T keyName="document_block_table_cell" />;
+      return t('document_block_table_cell');
     case 'header':
-      return <T keyName="document_block_header" />;
+      return t('document_block_header');
     case 'footer':
-      return <T keyName="document_block_footer" />;
+      return t('document_block_footer');
     case 'footnote':
-      return <T keyName="document_block_footnote" />;
+      return t('document_block_footnote');
     default:
-      return <T keyName="document_block_paragraph" />;
+      return t('document_block_paragraph');
   }
 };
 
-/** Keys of a document carry the type of their paragraph in the key description. */
+export const useIsDocumentSource = (languageTag: string) =>
+  useTranslationsSelector(
+    (c) =>
+      c.documentId !== undefined && c.translationsLanguages?.[0] === languageTag
+  );
+
 export const DocumentBlockLabel = ({
   type,
   position,
@@ -33,24 +37,26 @@ export const DocumentBlockLabel = ({
   type?: string;
   position?: number;
   className?: string;
-}) => (
-  <Box
-    className={className}
-    display="flex"
-    columnGap={0.5}
-    minWidth={0}
-    color="text.secondary"
-    fontSize={13}
-    whiteSpace="nowrap"
-  >
-    {position !== undefined && (
-      <>
-        <span data-cy="document-block-position">#{position}</span>
-        <span>·</span>
-      </>
-    )}
-    <Box component="span" overflow="hidden" textOverflow="ellipsis">
-      <BlockType type={type} />
+}) => {
+  const { t } = useTranslate();
+  const typeLabel = blockTypeLabel(t, type);
+  return (
+    <Box
+      className={className}
+      data-cy="document-block-label"
+      minWidth={0}
+      color="text.secondary"
+      fontSize={13}
+      whiteSpace="nowrap"
+      overflow="hidden"
+      textOverflow="ellipsis"
+    >
+      {position === undefined
+        ? typeLabel
+        : t('document_block_label', {
+            position: position + 1,
+            type: typeLabel,
+          })}
     </Box>
-  </Box>
-);
+  );
+};

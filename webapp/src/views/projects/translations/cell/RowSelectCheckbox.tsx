@@ -7,7 +7,7 @@ import { wrapIf } from 'tg.fixtures/wrapIf';
 import {
   useTranslationsActions,
   useTranslationsSelector,
-} from '../context/TranslationsContext';
+} from 'tg.views/projects/translations/context/TranslationsContext';
 
 type Props = {
   keyId: number;

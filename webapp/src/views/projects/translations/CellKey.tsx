@@ -8,7 +8,7 @@ import { components } from 'tg.service/apiSchema.generated';
 
 import { Tags } from './Tags/Tags';
 import { KeyCellContent } from './KeyCellContent';
-import { RowSelectCheckbox } from './cell/RowSelectCheckbox';
+import { RowSelectCheckbox } from 'tg.views/projects/translations/cell/RowSelectCheckbox';
 import {
   CELL_CLICKABLE,
   CELL_PLAIN,

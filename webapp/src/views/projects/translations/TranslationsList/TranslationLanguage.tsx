@@ -2,7 +2,7 @@ import { styled, useTheme } from '@mui/material';
 import { FlagImage } from '@tginternal/library/components/languages/FlagImage';
 import { components } from 'tg.service/apiSchema.generated';
 import { TranslationFlags } from '../cell/TranslationFlags';
-import { RowSelectCheckbox } from '../cell/RowSelectCheckbox';
+import { RowSelectCheckbox } from 'tg.views/projects/translations/cell/RowSelectCheckbox';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 type KeyWithTranslationsModel =

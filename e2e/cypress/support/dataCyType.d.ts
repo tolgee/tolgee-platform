@@ -427,7 +427,7 @@ declare namespace DataCy {
         "document-ai-translate-only-empty": true;
         "document-ai-translate-overwrite": true;
         "document-ai-translate-submit": true;
-        "document-block-position": true;
+        "document-block-label": true;
         "document-delete-button": true;
         "document-download-button": true;
         "document-download-item": true;

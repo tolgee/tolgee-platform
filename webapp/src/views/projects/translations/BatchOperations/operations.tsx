@@ -16,7 +16,7 @@ import { FC } from 'react';
 import { BatchActions, OperationProps } from './types';
 import { createMultiAdder } from 'tg.fixtures/pluginAdder';
 import { useAddBatchOperations as useAddEeBatchOperations } from 'tg.ee';
-import { useTranslationsSelector } from '../context/TranslationsContext';
+import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
 
 export type BatchOperation = {
   id: BatchActions;

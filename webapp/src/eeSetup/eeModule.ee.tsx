@@ -42,7 +42,7 @@ import { WebhookList } from '../ee/developer/webhook/WebhookList';
 import {
   addProjectMenuItems,
   ProjectMenuItem,
-} from '../views/projects/projectMenu/ProjectMenu';
+} from 'tg.views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
 import { OperationOrderTranslation } from '../views/projects/translations/BatchOperations/OperationOrderTranslation';
@@ -88,9 +88,9 @@ import { OperationQaRecheck } from '../ee/qa/components/OperationQaRecheck';
 import { OperationAiReview } from 'tg.ee.module/aiReview/batch/OperationAiReview';
 import { BranchesView } from '../ee/branching/BranchesView';
 import { BranchMergePage } from '../ee/branching/BranchMergePage';
-import { DocumentsView } from '../ee/documents/DocumentsView';
-import { ProjectLanguagesProvider } from '../hooks/ProjectLanguagesProvider';
-import { DocumentView } from '../ee/documents/DocumentView';
+import { DocumentsView } from 'tg.ee.module/documents/DocumentsView';
+import { ProjectLanguagesProvider } from 'tg.hooks/ProjectLanguagesProvider';
+import { DocumentView } from 'tg.ee.module/documents/DocumentView';
 import { Branch } from '../component/CustomIcons';
 import { QaCheck } from '../component/CustomIcons';
 

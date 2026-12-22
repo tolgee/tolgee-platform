@@ -27,7 +27,10 @@ import { useBaseTranslation } from '../useBaseTranslation';
 import { TranslationLabels } from 'tg.views/projects/translations/TranslationsList/TranslationLabels';
 import { SuggestionsList } from '../Suggestions/SuggestionsList';
 import { insertAtSelection } from 'tg.component/editor/utils/insertAtSelection';
-import { DocumentBlockLabel } from '../DocumentBlockLabel';
+import {
+  DocumentBlockLabel,
+  useIsDocumentSource,
+} from 'tg.views/projects/translations/DocumentBlockLabel';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -141,11 +144,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
   const bottomRef = useRef<HTMLDivElement>(null);
   useRevealOnMount(bottomRef);
   const baseLanguage = useTranslationsSelector((c) => c.baseLanguage);
-  const documentSource = useTranslationsSelector(
-    (c) =>
-      c.documentId !== undefined &&
-      c.translationsLanguages?.[0] === language.tag
-  );
+  const documentSource = useIsDocumentSource(language.tag);
   const nested = Boolean(editVal.value.parameter);
 
   const baseTranslation = useBaseTranslation(
@@ -194,11 +193,7 @@ export const TranslationWrite: React.FC<React.PropsWithChildren<Props>> = ({
         <DocumentBlockLabel
           className="block"
           type={keyData.keyDescription}
-          position={
-            keyData.documentPosition === undefined
-              ? undefined
-              : keyData.documentPosition + 1
-          }
+          position={keyData.documentPosition}
         />
       )}
       <TranslationLabels

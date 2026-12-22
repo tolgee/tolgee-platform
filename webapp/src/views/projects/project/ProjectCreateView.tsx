@@ -56,10 +56,7 @@ export const ProjectCreateView: FunctionComponent<
           updatePreferredOrganization(values.organizationId);
           messageService.success(<T keyName="project_created_message" />);
           history.push(
-            (data.type === 'DOCUMENTS'
-              ? LINKS.PROJECT_DOCUMENTS
-              : LINKS.PROJECT_DASHBOARD
-            ).build({ [PARAMS.PROJECT_ID]: data.id })
+            LINKS.PROJECT_DASHBOARD.build({ [PARAMS.PROJECT_ID]: data.id })
           );
           quickStartCompleteStep('new_project');
         },

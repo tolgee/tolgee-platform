@@ -32,9 +32,10 @@ const TITLE_HEIGHT = 44;
 type Props = {
   /** Rendered in the sticky header above the controls. */
   title?: React.ReactNode;
+  countLabel?: (count: number) => React.ReactNode;
 };
 
-export const TranslationsHeader = ({ title }: Props) => {
+export const TranslationsHeader = ({ title, countLabel }: Props) => {
   const prefilter = useTranslationsSelector((c) => c.prefilter);
   const [newCreateDialog, setNewCreateDialog] = useUrlSearchState('create', {
     defaultVal: 'false',
@@ -58,9 +59,6 @@ export const TranslationsHeader = ({ title }: Props) => {
   const translationsTotal = useTranslationsSelector((c) => c.translationsTotal);
 
   const dataReady = useTranslationsSelector((c) => c.dataReady);
-  const documentMode = useTranslationsSelector(
-    (c) => c.documentId !== undefined
-  );
 
   function closeGracefully() {
     if (dirty) {
@@ -112,11 +110,8 @@ export const TranslationsHeader = ({ title }: Props) => {
             variant="body2"
             data-cy="translations-key-count"
           >
-            {documentMode ? (
-              <T
-                keyName="document_segment_count"
-                params={{ count: translationsTotal }}
-              />
+            {countLabel ? (
+              countLabel(translationsTotal)
             ) : (
               <T
                 keyName="translations_results_count"

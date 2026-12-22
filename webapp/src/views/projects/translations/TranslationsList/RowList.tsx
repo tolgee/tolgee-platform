@@ -9,7 +9,7 @@ import { CellTranslation } from './CellTranslation';
 import clsx from 'clsx';
 import { DeletableKeyWithTranslationsModelType } from '../context/services/useTranslationsService';
 import { CELL_SPACE_BOTTOM, CELL_SPACE_TOP } from '../cell/styles';
-import { useTranslationsSelector } from '../context/TranslationsContext';
+import { useTranslationsSelector } from 'tg.views/projects/translations/context/TranslationsContext';
 
 type LanguageModel = components['schemas']['LanguageModel'];
 

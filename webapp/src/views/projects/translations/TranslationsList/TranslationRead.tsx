@@ -16,8 +16,10 @@ import {
   useQaDisabledLanguageIds,
 } from 'tg.ee';
 import { getFirstPluralVariantWithQaIssues } from 'tg.fixtures/qaUtils';
-import { useTranslationsSelector } from '../context/TranslationsContext';
-import { DocumentBlockLabel } from '../DocumentBlockLabel';
+import {
+  DocumentBlockLabel,
+  useIsDocumentSource,
+} from 'tg.views/projects/translations/DocumentBlockLabel';
 
 const StyledContainer = styled('div')`
   display: grid;
@@ -114,11 +116,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
     removeLabel,
   } = tools;
 
-  const documentSource = useTranslationsSelector(
-    (c) =>
-      c.documentId !== undefined &&
-      c.translationsLanguages?.[0] === language.tag
-  );
+  const documentSource = useIsDocumentSource(language.tag);
   const qaChecksEnabled = useQaChecksEnabled();
   const qaDisabledLanguageIds = useQaDisabledLanguageIds();
   const languageQaEnabled =
@@ -152,11 +150,7 @@ export const TranslationRead: React.FC<React.PropsWithChildren<Props>> = ({
         <DocumentBlockLabel
           className="block"
           type={keyData.keyDescription}
-          position={
-            keyData.documentPosition === undefined
-              ? undefined
-              : keyData.documentPosition + 1
-          }
+          position={keyData.documentPosition}
         />
       )}
 

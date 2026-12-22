@@ -5,6 +5,7 @@ import { HOST } from '../../common/constants';
 import { setFeature } from '../../common/features';
 import { waitForGlobalLoading } from '../../common/loading';
 import { gcy, gcyAdvanced } from '../../common/shared';
+import { openBatchOperationMenu } from '../../common/batchOperations';
 import { getTranslationEditor } from '../../common/translations';
 
 describe('Document translation', () => {
@@ -42,10 +43,10 @@ describe('Document translation', () => {
     gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'en' })
       .first()
       .within(() => {
-        gcy('document-block-position').should('contain', '#1');
+        gcy('document-block-label').should('contain', '#1');
         gcy('translations-row-checkbox').click();
       });
-    gcy('batch-operations-select').find('input').click();
+    openBatchOperationMenu();
     gcyAdvanced({ value: 'batch-select-item', id: 'machine_translate' }).should(
       'be.visible'
     );
