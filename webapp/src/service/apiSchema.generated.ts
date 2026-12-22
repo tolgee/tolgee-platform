@@ -3418,6 +3418,14 @@ export interface components {
     };
     DocumentModel: {
       aiTranslationJob?: components["schemas"]["BatchJobModel"];
+      /**
+       * @description Why the upload started no AI translation although it was on; only in the upload response
+       * @enum {string}
+       */
+      autoTranslationSkippedReason?:
+        | "NO_LANGUAGES"
+        | "NO_PERMISSION"
+        | "NO_LLM_PROVIDER";
       /** Format: int64 */
       createdAt?: number;
       /** @enum {string} */
@@ -3449,7 +3457,7 @@ export interface components {
       segments: components["schemas"]["SegmentBoxModel"][];
     };
     DocumentSettings: {
-      /** @description Start AI translation of the empty paragraphs after every upload */
+      /** @description Start AI translation of the empty paragraphs after every upload. It is skipped when the uploader may not batch machine translate or no LLM provider is available; the upload response then gives the reason in autoTranslationSkippedReason */
       autoTranslate: boolean;
       /** @description Languages to translate uploaded documents to; all languages except the base when null */
       autoTranslateLanguageIds?: number[];
@@ -3942,7 +3950,8 @@ export interface components {
         | "document_rendering_not_configured"
         | "document_rendering_failed"
         | "document_not_found"
-        | "document_ai_translation_invalid_output";
+        | "document_ai_translation_invalid_output"
+        | "document_export_too_large";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8325,7 +8334,8 @@ export interface components {
         | "document_rendering_not_configured"
         | "document_rendering_failed"
         | "document_not_found"
-        | "document_ai_translation_invalid_output";
+        | "document_ai_translation_invalid_output"
+        | "document_export_too_large";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -20201,7 +20211,7 @@ export interface operations {
       /** OK */
       200: {
         content: {
-          "application/json": string;
+          "application/json": components["schemas"]["StreamingResponseBody"];
         };
       };
       /** Bad Request */

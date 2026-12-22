@@ -27,10 +27,16 @@ class GotenbergClient(
         },
       ).build()
 
+  fun requireConfigured() {
+    url()
+  }
+
+  private fun url() =
+    properties.gotenbergUrl?.takeIf { it.isNotBlank() }
+      ?: throw BadRequestException(Message.DOCUMENT_RENDERING_NOT_CONFIGURED)
+
   fun convertDocxToPdf(docx: ByteArray): ByteArray {
-    val url =
-      properties.gotenbergUrl?.takeIf { it.isNotBlank() }
-        ?: throw BadRequestException(Message.DOCUMENT_RENDERING_NOT_CONFIGURED)
+    val url = url()
     val body =
       LinkedMultiValueMap<String, Any>().apply {
         add(

@@ -625,6 +625,8 @@ export function useErrorTranslation() {
         return t('document_not_found');
       case 'document_ai_translation_invalid_output':
         return t('document_ai_translation_invalid_output');
+      case 'document_export_too_large':
+        return t('document_export_too_large', { limit: params?.[0] || '' });
       default:
         return code;
     }

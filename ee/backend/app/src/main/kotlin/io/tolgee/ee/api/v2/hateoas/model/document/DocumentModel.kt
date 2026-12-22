@@ -28,4 +28,13 @@ class DocumentModel(
 ) : RepresentationModel<DocumentModel>() {
   @Schema(description = "AI translation started by the upload; only in the upload response")
   var aiTranslationJob: BatchJobModel? = null
+
+  @Schema(description = "Why the upload started no AI translation although it was on; only in the upload response")
+  var autoTranslationSkippedReason: AutoTranslationSkippedReason? = null
+
+  enum class AutoTranslationSkippedReason {
+    NO_LANGUAGES,
+    NO_PERMISSION,
+    NO_LLM_PROVIDER,
+  }
 }

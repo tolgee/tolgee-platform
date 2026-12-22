@@ -10,12 +10,14 @@ import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.ee.api.v2.hateoas.assemblers.document.DocumentModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.document.DocumentModel
+import io.tolgee.ee.api.v2.hateoas.model.document.DocumentModel.AutoTranslationSkippedReason
 import io.tolgee.ee.api.v2.hateoas.model.document.DocumentPreviewModel
 import io.tolgee.ee.api.v2.hateoas.model.document.PreviewPageModel
 import io.tolgee.ee.api.v2.hateoas.model.document.SegmentBoxModel
 import io.tolgee.ee.data.document.DocumentAiTranslateRequest
 import io.tolgee.ee.data.document.DocumentSettings
 import io.tolgee.ee.service.document.DocumentAiTranslationServiceEeImpl
+import io.tolgee.ee.service.document.DocumentExportService
 import io.tolgee.ee.service.document.DocumentPreviewService
 import io.tolgee.ee.service.document.DocumentService
 import io.tolgee.ee.service.document.DocumentUploadPreparer
@@ -34,6 +36,8 @@ import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresProjectPermissions
 import io.tolgee.service.security.SecurityService
+import io.tolgee.util.StreamType
+import io.tolgee.util.StreamingResponseBodyProvider
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.data.domain.Pageable
@@ -54,10 +58,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
-import java.io.ByteArrayOutputStream
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
 import java.net.URLEncoder
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 @RestController
 @CrossOrigin(origins = ["*"])
@@ -70,6 +72,8 @@ class DocumentController(
   private val documentUploadPreparer: DocumentUploadPreparer,
   private val documentAiTranslationService: DocumentAiTranslationServiceEeImpl,
   private val documentPreviewService: DocumentPreviewService,
+  private val documentExportService: DocumentExportService,
+  private val streamingResponseBodyProvider: StreamingResponseBodyProvider,
   private val documentModelAssembler: DocumentModelAssembler,
   private val pagedAssembler: PagedResourcesAssembler<Pair<Document, DocumentService.Stats?>>,
   private val securityService: SecurityService,
@@ -112,7 +116,7 @@ class DocumentController(
       file.originalFilename?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
     if (file.size > DocumentUploadPreparer.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
-    val languageTags =
+    val autoTranslateTags =
       documentAiTranslationService.autoTranslateLanguageTags(
         projectHolder.projectEntity,
         autoTranslate,
@@ -120,15 +124,20 @@ class DocumentController(
       )
     val prepared = documentUploadPreparer.prepare(projectHolder.project, name, file.bytes)
     val document = documentService.upload(projectHolder.project.id, prepared, documentId)
-    return toModel(document).apply { aiTranslationJob = startAutoTranslation(document.id, languageTags) }
+    val model = toModel(document)
+    if (autoTranslateTags != null) model.startAutoTranslation(document.id, autoTranslateTags)
+    return model
   }
 
-  private fun startAutoTranslation(
+  private fun DocumentModel.startAutoTranslation(
     documentId: Long,
     languageTags: List<String>,
-  ): BatchJobModel? {
-    if (languageTags.isEmpty()) return null
-    return try {
+  ) {
+    if (languageTags.isEmpty()) {
+      autoTranslationSkippedReason = AutoTranslationSkippedReason.NO_LANGUAGES
+      return
+    }
+    try {
       securityService.checkProjectPermission(projectHolder.project.id, Scope.BATCH_MACHINE_TRANSLATE)
       val job =
         documentAiTranslationService.start(
@@ -136,11 +145,11 @@ class DocumentController(
           documentId,
           DocumentAiTranslateRequest(languageTags),
         )
-      batchJobModelAssembler.toModel(batchJobService.getView(job))
+      aiTranslationJob = batchJobModelAssembler.toModel(batchJobService.getView(job))
     } catch (_: PermissionException) {
-      null
+      autoTranslationSkippedReason = AutoTranslationSkippedReason.NO_PERMISSION
     } catch (_: LlmProviderNotFoundException) {
-      null
+      autoTranslationSkippedReason = AutoTranslationSkippedReason.NO_LLM_PROVIDER
     }
   }
 
@@ -150,7 +159,7 @@ class DocumentController(
   @RequiresProjectPermissions([Scope.KEYS_VIEW])
   @AllowApiAccess
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
-  fun getDocumentSettings(): DocumentSettings = documentAiTranslationService.getSettings(projectHolder.projectEntity)
+  fun getDocumentSettings(): DocumentSettings = documentService.getSettings(projectHolder.projectEntity)
 
   @PutMapping("/settings")
   @Operation(summary = "Set the document settings of the project")
@@ -159,7 +168,7 @@ class DocumentController(
   @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
   fun setDocumentSettings(
     @RequestBody settings: DocumentSettings,
-  ): DocumentSettings = documentAiTranslationService.updateSettings(projectHolder.project.id, settings)
+  ): DocumentSettings = documentService.updateSettings(projectHolder.project.id, settings)
 
   @GetMapping("")
   @Operation(summary = "List documents")
@@ -221,11 +230,10 @@ class DocumentController(
         DocumentFormat.DOCX -> DOCX_MEDIA_TYPE
         DocumentFormat.PDF -> "application/pdf"
       }
-    return attachment(
-      export(projectId, documentId, languageTag, format),
-      mediaType,
-      "${baseName}_$languageTag.${format.name.lowercase()}",
-    )
+    return ResponseEntity
+      .ok()
+      .headers(attachmentHeaders(mediaType, "${baseName}_$languageTag.${format.name.lowercase()}"))
+      .body(documentExportService.export(projectId, documentId, languageTag, format))
   }
 
   @GetMapping("/export-zip")
@@ -243,62 +251,33 @@ class DocumentController(
     @RequestParam(required = false) documentIds: List<Long>?,
     @RequestParam languageTags: List<String>,
     @RequestParam(defaultValue = "DOCX") formats: List<DocumentFormat>,
-  ): ResponseEntity<ByteArray> {
+  ): ResponseEntity<StreamingResponseBody> {
     val projectId = projectHolder.project.id
-    securityService.checkLanguageViewPermissionByTag(projectId, languageTags)
+    val tags = languageTags.toSet()
+    val distinctFormats = formats.toSet()
+    securityService.checkLanguageViewPermissionByTag(projectId, tags)
     val documents =
-      documentIds?.map { documentService.get(projectId, it) }
+      documentIds?.distinct()?.map { documentService.get(projectId, it) }
         ?: documentService.list(projectId, Pageable.unpaged()).content
-    val usedNames = mutableSetOf<String>()
-    // shortcut: built in memory and each PDF is rendered by Gotenberg one after another, so large PDF ZIPs are slow;
-    // upgrade to a download prepared in the background when that hurts
-    val zip =
-      ByteArrayOutputStream().also { out ->
-        ZipOutputStream(out).use { zipOut ->
-          languageTags.distinct().forEach { languageTag ->
-            documents.forEach { document ->
-              formats.distinct().forEach { format ->
-                val baseName = document.name.substringBeforeLast('.')
-                val extension = format.name.lowercase()
-                val name =
-                  generateSequence(1) { it + 1 }
-                    .map { n -> "$languageTag/$baseName${if (n > 1) " ($n)" else ""}.$extension" }
-                    .first { usedNames.add(it) }
-                zipOut.putNextEntry(ZipEntry(name))
-                zipOut.write(export(projectId, document.id, languageTag, format))
-                zipOut.closeEntry()
-              }
-            }
-          }
-        }
-      }
+    documentExportService.checkZipExport(documents.size, tags, distinctFormats)
     val zipName = documents.singleOrNull()?.name?.substringBeforeLast('.') ?: "documents"
-    return attachment(zip.toByteArray(), "application/zip", "$zipName.zip")
+    return ResponseEntity
+      .ok()
+      .headers(attachmentHeaders("application/zip", "$zipName.zip"))
+      .body(
+        streamingResponseBodyProvider.createStreamingResponseBody(StreamType.EXPORT_ZIP) { out ->
+          documentExportService.writeZip(out, projectId, documents, tags, distinctFormats)
+        },
+      )
   }
 
-  private fun export(
-    projectId: Long,
-    documentId: Long,
-    languageTag: String,
-    format: DocumentFormat,
-  ): ByteArray =
-    when (format) {
-      DocumentFormat.DOCX -> documentService.rebuild(projectId, documentId, languageTag).docx
-      DocumentFormat.PDF -> documentPreviewService.exportPdf(projectId, documentId, languageTag)
-    }
-
-  private fun attachment(
-    bytes: ByteArray,
+  private fun attachmentHeaders(
     mediaType: String,
     fileName: String,
-  ): ResponseEntity<ByteArray> {
-    val headers =
-      HttpHeaders().apply {
-        contentType = MediaType.parseMediaType(mediaType)
-        accessControlExposeHeaders = listOf("Content-Disposition")
-        contentDisposition = ContentDisposition.attachment().filename(fileName, Charsets.UTF_8).build()
-      }
-    return ResponseEntity.ok().headers(headers).body(bytes)
+  ) = HttpHeaders().apply {
+    contentType = MediaType.parseMediaType(mediaType)
+    accessControlExposeHeaders = listOf("Content-Disposition")
+    contentDisposition = ContentDisposition.attachment().filename(fileName, Charsets.UTF_8).build()
   }
 
   @GetMapping("/{documentId:[0-9]+}/converted-docx")
@@ -314,7 +293,10 @@ class DocumentController(
     @PathVariable documentId: Long,
   ): ResponseEntity<ByteArray> {
     val (document, docx) = documentService.getWorkingDocx(projectHolder.project.id, documentId)
-    return attachment(docx, DOCX_MEDIA_TYPE, "${document.name.substringBeforeLast('.')}.docx")
+    return ResponseEntity
+      .ok()
+      .headers(attachmentHeaders(DOCX_MEDIA_TYPE, "${document.name.substringBeforeLast('.')}.docx"))
+      .body(docx)
   }
 
   @GetMapping("/{documentId:[0-9]+}/preview")

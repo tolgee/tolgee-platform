@@ -32,13 +32,32 @@ import { messageService } from 'tg.service/MessageService';
 import { components } from 'tg.service/apiSchema.generated';
 import { BatchOperationDialog } from 'tg.views/projects/translations/BatchOperations/OperationsSummary/BatchOperationDialog';
 import { BatchJobModel } from 'tg.views/projects/translations/BatchOperations/types';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import {
   AutoTranslateValue,
   DocumentAutoTranslateFields,
-} from './DocumentAutoTranslateFields';
-import { useDocumentSettings } from './useDocumentSettings';
+} from 'tg.ee.module/documents/DocumentAutoTranslateFields';
+import { useDocumentSettings } from 'tg.ee.module/documents/useDocumentSettings';
 
 type DocumentModel = components['schemas']['DocumentModel'];
+type SkippedReason = NonNullable<DocumentModel['autoTranslationSkippedReason']>;
+
+const SkippedReasonMessage = ({ reason }: { reason: SkippedReason }) => {
+  switch (reason) {
+    case 'NO_LANGUAGES':
+      return (
+        <T keyName="document_upload_auto_translate_skipped_no_languages" />
+      );
+    case 'NO_PERMISSION':
+      return (
+        <T keyName="document_upload_auto_translate_skipped_no_permission" />
+      );
+    case 'NO_LLM_PROVIDER':
+      return (
+        <T keyName="document_upload_auto_translate_skipped_no_llm_provider" />
+      );
+  }
+};
 
 type Props = {
   projectId: number;
@@ -59,7 +78,11 @@ export const DocumentUploadDialog = ({
   const [autoTranslateChange, setAutoTranslate] =
     useState<AutoTranslateValue>();
   const settings = useDocumentSettings(projectId);
-  const autoTranslate = autoTranslateChange ?? settings.value;
+  const { satisfiesPermission } = useProjectPermissions();
+  const canAutoTranslate = satisfiesPermission('translations.batch-machine');
+  const autoTranslate = canAutoTranslate
+    ? autoTranslateChange ?? settings.value
+    : undefined;
   const languages = useProjectLanguages();
   const { refetchBatchJobs } = useProjectActions();
   const queryClient = useQueryClient();
@@ -73,19 +96,23 @@ export const DocumentUploadDialog = ({
 
   const handleUpload = () => {
     if (!file) return;
+    const autoTranslateEnabled = !!autoTranslate?.enabled;
     const autoTranslateTags = languages
       .filter((l) => autoTranslate?.languageIds.includes(l.id))
       .map((l) => l.tag);
+    const autoTranslateQueryValue = () => {
+      if (!canAutoTranslate) return false;
+      // settings not loaded yet: the backend applies the project's settings
+      if (!autoTranslate) return undefined;
+      return autoTranslateEnabled && autoTranslateTags.length > 0;
+    };
     uploadMutation.mutate(
       {
         path: { projectId },
         query: {
           documentId: replaceDocumentId,
-          autoTranslate:
-            autoTranslate &&
-            autoTranslate.enabled &&
-            autoTranslateTags.length > 0,
-          autoTranslateLanguageTags: autoTranslate?.enabled
+          autoTranslate: autoTranslateQueryValue(),
+          autoTranslateLanguageTags: autoTranslateEnabled
             ? autoTranslateTags
             : undefined,
         },
@@ -95,6 +122,14 @@ export const DocumentUploadDialog = ({
         onSuccess(data) {
           messageService.success(<T keyName="document_upload_success" />);
           onUploaded?.(data);
+          if (data.autoTranslationSkippedReason) {
+            messageService.yell(
+              <SkippedReasonMessage
+                reason={data.autoTranslationSkippedReason}
+              />,
+              'warning'
+            );
+          }
           if (data.aiTranslationJob) {
             setJob(data.aiTranslationJob);
             refetchBatchJobs();

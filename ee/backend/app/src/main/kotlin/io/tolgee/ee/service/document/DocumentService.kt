@@ -6,6 +6,7 @@ import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.constants.FileStoragePath
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.LanguageDto
+import io.tolgee.ee.data.document.DocumentSettings
 import io.tolgee.ee.service.document.DocumentUploadPreparer.PreparedUpload
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
@@ -82,6 +83,26 @@ class DocumentService(
   ): Document =
     documentRepository.findByProjectIdAndId(projectId, documentId)
       ?: throw NotFoundException(Message.DOCUMENT_NOT_FOUND)
+
+  fun getSettings(project: Project): DocumentSettings {
+    val existingLanguageIds = languageService.getProjectLanguages(project.id).map { it.id }.toSet()
+    return DocumentSettings(
+      project.documentAutoTranslate,
+      project.documentAutoTranslateLanguageIds?.filter { it in existingLanguageIds },
+    )
+  }
+
+  @Transactional
+  fun updateSettings(
+    projectId: Long,
+    settings: DocumentSettings,
+  ): DocumentSettings {
+    val project = projectService.get(projectId)
+    project.documentAutoTranslate = settings.autoTranslate
+    project.documentAutoTranslateLanguageIds = settings.autoTranslateLanguageIds
+    projectService.save(project)
+    return getSettings(project)
+  }
 
   @Transactional(readOnly = true)
   fun getWorkingDocx(

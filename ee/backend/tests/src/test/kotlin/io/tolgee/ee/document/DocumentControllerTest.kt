@@ -7,6 +7,7 @@ import io.tolgee.development.testDataBuilder.data.DocumentsTestData
 import io.tolgee.dtos.request.LanguageRequest
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.ee.service.document.DocumentExportService
 import io.tolgee.ee.service.document.GotenbergClient
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -16,6 +17,7 @@ import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.satisfies
+import io.tolgee.model.document.DocumentFormat
 import io.tolgee.model.document.ProjectType
 import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
@@ -41,6 +43,7 @@ import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.ResultActions
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -53,6 +56,9 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Autowired
   private lateinit var documentSegmentRepository: DocumentSegmentRepository
+
+  @Autowired
+  private lateinit var documentExportService: DocumentExportService
 
   @MockitoBean
   @Autowired
@@ -205,9 +211,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     translate(segmentKeyIds(dpaId)[1], "Druhý.")
 
     val result =
-      performProjectAuthGet(
-        "documents/export-zip?documentIds=$dpaId&documentIds=$ndaId&languageTags=en&languageTags=cs&formats=DOCX",
-      ).andIsOk.andReturn()
+      exportZip("documentIds=$dpaId&documentIds=$ndaId&documentIds=$dpaId&languageTags=en&languageTags=cs&formats=DOCX")
 
     result.response
       .getHeader("Content-Disposition")!!
@@ -228,9 +232,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   fun `ZIP of one document is named after it`() {
     save()
     val documentId = upload("dpa.docx", "First.")
-    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=cs&formats=DOCX")
-      .andIsOk
-      .andReturn()
+    exportZip("documentIds=$documentId&languageTags=cs&formats=DOCX")
       .response
       .getHeader("Content-Disposition")!!
       .assert
@@ -239,11 +241,55 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `ZIP renames entries whose names collide, also by case`() {
+    save()
+    val ids =
+      listOf(
+        upload("dpa.docx", "First."),
+        idOf(uploadRaw("dpa.pdf", pdf("Data Processing Agreement"))),
+        upload("DPA.docx", "Third."),
+      )
+
+    val query = ids.joinToString("&") { "documentIds=$it" } + "&languageTags=cs&formats=DOCX"
+    val names = unzip(exportZip(query).response.contentAsByteArray).keys
+    names.assert.hasSize(3)
+    names.assert.contains("cs/dpa.docx")
+    names.map { it.lowercase() }.assert.contains("cs/dpa (2).docx", "cs/dpa (3).docx")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP entry names cannot leave their language folder`() {
+    save()
+    val id = idOf(uploadRaw("..\\..\\evil\u0001.docx", docx("Text.")))
+
+    unzip(exportZip("documentIds=$id&languageTags=cs&formats=DOCX").response.contentAsByteArray)
+      .keys
+      .assert
+      .containsExactly("cs/____evil_.docx")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP export rejects more entries than the limit`() {
+    org.junit.jupiter.api
+      .assertThrows<io.tolgee.exceptions.BadRequestException> {
+        documentExportService.checkZipExport(
+          DocumentExportService.MAX_ZIP_ENTRIES + 1,
+          setOf("cs"),
+          setOf(DocumentFormat.DOCX),
+        )
+      }.message.assert
+      .startsWith(Message.DOCUMENT_EXPORT_TOO_LARGE.code)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `ZIP export needs the permission to view each language`() {
     save()
     val documentId = upload("dpa.docx", "First.")
     userAccount = testData.englishViewer
-    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=en&formats=DOCX").andIsOk
+    exportZip("documentIds=$documentId&languageTags=en&formats=DOCX")
     performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=en&languageTags=cs&formats=DOCX")
       .andIsForbidden
   }
@@ -545,9 +591,11 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   private fun upload(
     name: String,
     vararg paragraphs: String,
-  ): Long {
+  ): Long = idOf(uploadRaw(name, docx(*paragraphs)))
+
+  private fun idOf(upload: ResultActions): Long {
     var id = 0L
-    uploadRaw(name, docx(*paragraphs)).andIsOk.andAssertThatJson {
+    upload.andIsOk.andAssertThatJson {
       node("id").asNumber().satisfies { id = it.toLong() }
     }
     return id
@@ -580,6 +628,12 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       translationService.setForKey(keyService.get(keyId), mapOf("cs" to text))
     }
   }
+
+  private fun exportZip(query: String): MvcResult =
+    performProjectAuthGet("documents/export-zip?$query")
+      .andIsOk
+      .andDo { it.asyncResult }
+      .andReturn()
 
   private fun unzip(bytes: ByteArray): Map<String, ByteArray> =
     ZipInputStream(bytes.inputStream()).use { zip ->
