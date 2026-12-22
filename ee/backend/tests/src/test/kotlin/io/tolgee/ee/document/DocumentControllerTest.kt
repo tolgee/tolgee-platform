@@ -296,6 +296,21 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `download all without documentIds enforces the PDF entry limit`() {
+    save()
+    val languageTags = listOf("en", "cs")
+    val existingDocuments = 2
+    val documentsOverLimit = DocumentExportService.MAX_ZIP_PDF_ENTRIES / languageTags.size + 1
+    (existingDocuments + 1..documentsOverLimit).forEach { upload("doc$it.docx", "Text $it.") }
+
+    val tags = languageTags.joinToString("&") { "languageTags=$it" }
+    performProjectAuthGet("documents/export-zip?$tags&formats=PDF")
+      .andIsBadRequest
+      .andHasErrorMessage(Message.DOCUMENT_EXPORT_TOO_LARGE)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `the PDF entry limit does not apply to DOCX-only ZIPs`() {
     save()
     val ids =
