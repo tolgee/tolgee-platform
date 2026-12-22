@@ -14,6 +14,7 @@ class SpaForwardingTest : AbstractControllerTest() {
       "/projects/1/translations",
       "/organizations/my-org/profile",
       "/accept_invitation/abc-123_x=",
+      "/reset_password/YWJj+ZGVm==",
     ).forEach { path ->
       mvc.perform(get(path)).andExpect(forwardedUrl("/"))
     }
