@@ -177,13 +177,38 @@ export interface paths {
     get: operations["getNotifications"];
   };
   "/v2/notification-settings": {
-    /** Returns notification settings of the currently logged in user */
+    /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. Summary emails are the exception: a project can turn them on, and the summary frequency OFF turns them off everywhere. */
     get: operations["getNotificationsSettings"];
     /** Saves new value for given parameters */
     put: operations["putNotificationSetting"];
+    /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
+    delete: operations["resetNotificationSettings"];
+  };
+  "/v2/notification-settings/projects": {
+    /** Returns the notification settings of each project the currently logged in user can access */
+    get: operations["getProjectSettings"];
+  };
+  "/v2/notification-settings/projects/{projectId}": {
+    /** Mute, languages and overrides of a project */
+    put: operations["putProjectSettings"];
+    /** The project follows the global settings */
+    delete: operations["deleteProjectSettings"];
+  };
+  "/v2/notification-settings/summary": {
+    /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
+    put: operations["putSummaryFrequency"];
+  };
+  "/v2/notification/{id}": {
+    get: operations["getNotification"];
   };
   "/v2/notifications-mark-seen": {
     put: operations["markNotificationsAsSeen"];
+  };
+  "/v2/notifications/activity-ping": {
+    post: operations["activityPing"];
+  };
+  "/v2/notifications/{id}/close": {
+    put: operations["closeNotification"];
   };
   "/v2/oauth2/authorize": {
     post: operations["authorize"];
@@ -923,6 +948,10 @@ export interface paths {
   "/v2/projects/{projectId}/machine-translation-service-settings/set-default-prompt/{promptId}": {
     put: operations["setMachineTranslationSettings_1"];
   };
+  "/v2/projects/{projectId}/mentionable-users": {
+    /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+    get: operations["getMentionableUsers"];
+  };
   "/v2/projects/{projectId}/my-batch-jobs": {
     /** List all batch operations started by current user */
     get: operations["myList"];
@@ -1365,6 +1394,10 @@ export interface paths {
   };
   "/v2/user-preferences/set-preferred-organization/{organizationId}": {
     put: operations["setPreferredOrganization"];
+  };
+  "/v2/user-preferences/set-time-zone": {
+    /** Used for the times of summary emails */
+    put: operations["setTimeZone"];
   };
   "/v2/user-preferences/storage/{fieldName}": {
     get: operations["getStorageField"];
@@ -1996,6 +2029,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
       /**
        * Format: int64
@@ -3568,6 +3603,7 @@ export interface components {
         | "dont_have_direct_permissions"
         | "tag_too_log"
         | "too_many_uploaded_images"
+        | "image_too_large"
         | "one_or_more_images_not_found"
         | "screenshot_not_of_key"
         | "service_not_found"
@@ -3837,7 +3873,9 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -4455,6 +4493,8 @@ export interface components {
         | "ASSIGN_TRANSLATION_LABEL"
         | "UNASSIGN_TRANSLATION_LABEL"
         | "QA_CHECK"
+        | "NOTIFICATION_WORK"
+        | "NOTIFICATION_EMAIL"
         | "NO_OP";
     };
     JsonNode: {
@@ -5059,8 +5099,19 @@ export interface components {
       /** Format: int64 */
       untranslatedWordCount: number;
     };
+    LinkedCommentModel: {
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      keyId: number;
+      keyName: string;
+      keyNamespace?: string;
+      languageTag: string;
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
+      text: string;
+    };
     LlmProviderModel: {
-      apiKey?: string;
+      apiKeySet: boolean;
       apiUrl?: string;
       deployment?: string;
       format?: string;
@@ -5200,14 +5251,27 @@ export interface components {
       /** @example homepage */
       name: string;
     };
+    NotificationLanguageModel: {
+      flagEmoji?: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      tag: string;
+    };
     NotificationModel: {
       /** Format: int64 */
       createdAt?: number;
       /** Format: int64 */
       id: number;
+      languages?: components["schemas"]["NotificationLanguageModel"][];
+      link?: string;
+      linkedComment?: components["schemas"]["LinkedCommentModel"];
       linkedTask?: components["schemas"]["TaskModel"];
+      /** Format: int32 */
+      number: number;
       originatingUser?: components["schemas"]["SimpleUserAccountModel"];
       project?: components["schemas"]["SimpleProjectModel"];
+      reasonCounts?: { [key: string]: number };
       /** @enum {string} */
       type:
         | "TASK_ASSIGNED"
@@ -5216,7 +5280,42 @@ export interface components {
         | "MFA_ENABLED"
         | "MFA_DISABLED"
         | "PASSKEY_ADDED"
-        | "PASSWORD_CHANGED";
+        | "PASSWORD_CHANGED"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "COMMENT_MENTION"
+        | "COMMENT_REPLY"
+        | "COMMENT_ADDED";
+      /** Format: int64 */
+      updatedAt?: number;
+    };
+    NotificationProjectSettingsModel: {
+      /** @description Groups the person's permission allows in this project */
+      availableGroups: (
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "MENTIONS"
+        | "COMMENTS"
+      )[];
+      availableLanguages: components["schemas"]["NotificationLanguageModel"][];
+      /** @description Chosen languages; null means all available languages */
+      languageIds?: number[];
+      muted: boolean;
+      /** @description Switches set for this project; a switch that is not here follows the global settings */
+      overrides?: { [key: string]: { [key: string]: boolean } };
+      /** Format: int64 */
+      projectId: number;
+      projectName: string;
+    };
+    NotificationProjectSettingsRequest: {
+      /** @description Chosen languages; null means all available languages */
+      languageIds?: number[];
+      muted: boolean;
+      overrides?: { [key: string]: { [key: string]: boolean } };
     };
     NotificationSettingGroupModel: {
       email: boolean;
@@ -5224,7 +5323,21 @@ export interface components {
     };
     NotificationSettingModel: {
       accountSecurity: components["schemas"]["NotificationSettingGroupModel"];
+      comments: components["schemas"]["NotificationSettingGroupModel"];
+      /** @description True when any switch, project setting or the summary frequency differs from the defaults */
+      customized: boolean;
+      mentions: components["schemas"]["NotificationSettingGroupModel"];
+      newKeys: components["schemas"]["NotificationSettingGroupModel"];
+      suggestions: components["schemas"]["NotificationSettingGroupModel"];
+      /** @enum {string} */
+      summaryFrequency:
+        | "HOURLY"
+        | "THREE_TIMES_A_DAY"
+        | "DAILY"
+        | "WEEKLY"
+        | "OFF";
       tasks: components["schemas"]["NotificationSettingGroupModel"];
+      translationsToCheck: components["schemas"]["NotificationSettingGroupModel"];
     };
     NotificationSettingsRequest: {
       /**
@@ -5241,7 +5354,22 @@ export interface components {
        * @example TASKS
        * @enum {string}
        */
-      group: "ACCOUNT_SECURITY" | "TASKS";
+      group:
+        | "ACCOUNT_SECURITY"
+        | "TASKS"
+        | "NEW_KEYS"
+        | "TRANSLATIONS_TO_CHECK"
+        | "SUGGESTIONS"
+        | "MENTIONS"
+        | "COMMENTS";
+    };
+    NotificationSummaryRequest: {
+      /**
+       * @description How often the summary email is sent. OFF turns it off.
+       * @example DAILY
+       * @enum {string}
+       */
+      frequency: "HOURLY" | "THREE_TIMES_A_DAY" | "DAILY" | "WEEKLY" | "OFF";
     };
     NotificationsMarkSeenRequest: {
       /**
@@ -5323,7 +5451,7 @@ export interface components {
       slug?: string;
     };
     OrganizationInvitationModel: {
-      code: string;
+      code?: string;
       /** Format: int64 */
       createdAt: number;
       createdBy?: components["schemas"]["SimpleUserAccountModel"];
@@ -6263,7 +6391,7 @@ export interface components {
       /** Format: int64 */
       revisionId: number;
       /** @enum {string} */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /** Format: int64 */
       timestamp: number;
       /** @enum {string} */
@@ -7414,6 +7542,15 @@ export interface components {
       /** @description Whether the project should be public (discoverable and open to community suggestions) */
       public: boolean;
     };
+    SetTimeZoneRequest: {
+      /** @description When true, the time zone is stored only if the user has none yet */
+      onlyIfEmpty: boolean;
+      /**
+       * @description IANA time zone name
+       * @example Europe/Prague
+       */
+      timeZone: string;
+    };
     SetTranslationsResponseModel: {
       /**
        * Format: int64
@@ -7614,7 +7751,7 @@ export interface components {
       /** @enum {string} */
       type: "PROJECT" | "SHARED";
     };
-    /** @description User who created the comment */
+    /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
     SimpleUserAccountModel: {
       avatar?: components["schemas"]["Avatar"];
       deleted: boolean;
@@ -7790,11 +7927,10 @@ export interface components {
     SsoTenantModel: {
       authorizationUri: string;
       clientId: string;
-      clientSecret: string;
+      clientSecretSet: boolean;
       domain: string;
       enabled: boolean;
       force: boolean;
-      global: boolean;
       tokenUri: string;
     };
     SsoUrlResponse: {
@@ -7891,6 +8027,7 @@ export interface components {
         | "dont_have_direct_permissions"
         | "tag_too_log"
         | "too_many_uploaded_images"
+        | "image_too_large"
         | "one_or_more_images_not_found"
         | "screenshot_not_of_key"
         | "service_not_found"
@@ -8160,7 +8297,9 @@ export interface components {
         | "too_many_passkeys"
         | "otp_code_already_used"
         | "glossary_not_empty"
-        | "admin_access_not_allowed_from_ip";
+        | "admin_access_not_allowed_from_ip"
+        | "invalid_time_zone"
+        | "summary_email_is_off";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -8453,6 +8592,8 @@ export interface components {
        * @description Id of translation comment record
        */
       id: number;
+      /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
+      mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
       /**
        * @description State of translation
        * @enum {string}
@@ -8487,7 +8628,7 @@ export interface components {
        * @description System actor of the change, when the platform itself made it
        * @enum {string}
        */
-      systemActor?: "AI_REVIEWER";
+      systemActor?: "AI_REVIEWER" | "AI_TRANSLATOR";
       /**
        * Format: int64
        * @description Unix timestamp of the revision
@@ -9030,6 +9171,7 @@ export interface components {
       language?: string;
       /** Format: int64 */
       preferredOrganizationId?: number;
+      timeZone?: string;
     };
     UserSessionModel: {
       city?: string;
@@ -11565,7 +11707,7 @@ export interface operations {
       };
     };
   };
-  /** Returns notification settings of the currently logged in user */
+  /** Returns the global notification settings of the currently logged in user. A global value of false turns the channel off in every project. Summary emails are the exception: a project can turn them on, and the summary frequency OFF turns them off everywhere. */
   getNotificationsSettings: {
     responses: {
       /** OK */
@@ -11652,6 +11794,272 @@ export interface operations {
       };
     };
   };
+  /** Sets every switch and the summary frequency back to the defaults and removes all project settings */
+  resetNotificationSettings: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Returns the notification settings of each project the currently logged in user can access */
+  getProjectSettings: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationProjectSettingsModel"][];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Mute, languages and overrides of a project */
+  putProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationProjectSettingsRequest"];
+      };
+    };
+  };
+  /** The project follows the global settings */
+  deleteProjectSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** OFF turns the summary off, deletes what was counted for it and switches off the email of every group that is emailed only in the summary */
+  putSummaryFrequency: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NotificationSummaryRequest"];
+      };
+    };
+  };
+  getNotification: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NotificationModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
   markNotificationsAsSeen: {
     responses: {
       /** OK */
@@ -11692,6 +12100,87 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["NotificationsMarkSeenRequest"];
+      };
+    };
+  };
+  activityPing: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  closeNotification: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };
@@ -21964,6 +22453,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22271,6 +22781,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -22622,6 +23153,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -24642,6 +25194,63 @@ export interface operations {
     responses: {
       /** OK */
       200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** People with access to the project, and the contributors of a public project. Searches by name, and by username for callers who can see project members. */
+  getMentionableUsers: {
+    parameters: {
+      query: {
+        /** Zero-based page index (0..N) */
+        page?: number;
+        /** The size of the page to be returned */
+        size?: number;
+        /** Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported. */
+        sort?: string[];
+        search?: string;
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PagedModelSimpleUserAccountModel"];
+        };
+      };
       /** Bad Request */
       400: {
         content: {
@@ -28844,6 +29453,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -29363,6 +29993,27 @@ export interface operations {
         filterRevisionId?: number[];
         /** Select only keys which were not successfully translated by batch job with provided id */
         filterFailedKeysOfJob?: number;
+        /** Select only keys counted by the work notification with provided id. A notification of another user selects no keys. */
+        filterNotification?: number;
+        /** Select only keys counted for the current user's summary email from this time (epoch milliseconds). Used together with filterSummaryTo. */
+        filterSummaryFrom?: number;
+        /** End of the summary email's time window (epoch milliseconds). Used together with filterSummaryFrom. */
+        filterSummaryTo?: number;
+        /** Type of the summary email line whose keys are selected. Used together with filterSummaryFrom. */
+        filterSummaryType?:
+          | "TASK_ASSIGNED"
+          | "TASK_FINISHED"
+          | "TASK_CANCELED"
+          | "MFA_ENABLED"
+          | "MFA_DISABLED"
+          | "PASSKEY_ADDED"
+          | "PASSWORD_CHANGED"
+          | "NEW_KEYS"
+          | "TRANSLATIONS_TO_CHECK"
+          | "SUGGESTIONS"
+          | "COMMENT_MENTION"
+          | "COMMENT_REPLY"
+          | "COMMENT_ADDED";
         /** Select only keys which are in specified task */
         filterTaskNumber?: number[];
         /** Filter task keys which are `not done` */
@@ -32583,6 +33234,50 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Used for the times of summary emails */
+  setTimeZone: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetTimeZoneRequest"];
       };
     };
   };

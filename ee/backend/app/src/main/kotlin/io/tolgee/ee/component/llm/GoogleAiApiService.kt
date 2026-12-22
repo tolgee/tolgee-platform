@@ -1,7 +1,6 @@
 package io.tolgee.ee.component.llm
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.PromptResult
@@ -27,8 +26,7 @@ class GoogleAiApiService :
     config: LlmProviderInterface,
     restTemplate: RestTemplate,
   ): PromptResult {
-    val viaProxy = restTemplate.interceptors.any { it is SecretsProxyHeaderInterceptor }
-    val headers = getHeaders(config, viaProxy)
+    val headers = getHeaders(config)
     val contents = getContents(params)
 
     val requestBody =
@@ -44,7 +42,7 @@ class GoogleAiApiService :
 
     val response: ResponseEntity<ResponseBody> =
       restTemplate.exchange<ResponseBody>(
-        "${config.apiUrl}/v1beta/models/${config.model}:generateContent" + keyQuery(config, viaProxy),
+        "${config.apiUrl}/v1beta/models/${config.model}:generateContent",
         HttpMethod.POST,
         request,
       )
@@ -104,27 +102,11 @@ class GoogleAiApiService :
     return contents
   }
 
-  private fun keyQuery(
-    config: LlmProviderInterface,
-    viaProxy: Boolean,
-  ): String {
-    if (viaProxy) return ""
-    return "?key=${config.apiKey}"
-  }
-
-  private fun getHeaders(
-    config: LlmProviderInterface,
-    viaProxy: Boolean,
-  ): HttpHeaders {
+  fun getHeaders(config: LlmProviderInterface): HttpHeaders {
     val headers = HttpHeaders()
     headers.set("content-type", "application/json")
-    headers.set(keyHeader(viaProxy), config.apiKey)
+    headers.set("x-goog-api-key", config.apiKey)
     return headers
-  }
-
-  private fun keyHeader(viaProxy: Boolean): String {
-    if (viaProxy) return "x-goog-api-key"
-    return "api-key"
   }
 
   /**

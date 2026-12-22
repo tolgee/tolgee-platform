@@ -1,4 +1,4 @@
-import { default as React, useEffect } from 'react';
+import { default as React, useEffect, useRef } from 'react';
 import {
   IconButton,
   List,
@@ -67,6 +67,8 @@ export const NotificationsPopup: React.FC<
   const user = useUser();
   const client = useGlobalContext((c) => c.wsClient.client);
   const { t } = useTranslate();
+  const openRef = useRef(false);
+  openRef.current = Boolean(anchorEl);
 
   const query = { size: 10 };
   const notificationsLoadable = useApiInfiniteQuery({
@@ -119,7 +121,11 @@ export const NotificationsPopup: React.FC<
       return client.subscribe(
         `/users/${user.id}/notifications-changed`,
         (event) => {
-          if (event.data.newNotification) {
+          const changed =
+            event.data.newNotification || event.data.workNotificationsChanged;
+          if (changed && openRef.current) {
+            notificationsLoadable.refetch({ cancelRefetch: true });
+          } else if (changed) {
             notificationsLoadable.remove();
           }
           onNotificationsChanged(event);
@@ -184,11 +190,8 @@ export const NotificationsPopup: React.FC<
         </StyledHeaderItem>
         {notifications?.map((notification, i) => {
           const Component = notificationComponents[notification.type];
-
           return (
-            Boolean(Component) && (
-              <Component notification={notification} key={notification.id} />
-            )
+            <Component notification={notification} key={notification.id} />
           );
         })}
         {notifications?.length === 0 && (
@@ -196,7 +199,7 @@ export const NotificationsPopup: React.FC<
             <T keyName="notifications-empty" />
           </ListItem>
         )}
-        {(notificationsLoadable.isFetching ||
+        {(notificationsLoadable.isLoading ||
           notificationsLoadable.hasNextPage) &&
           [1, 2, 3, 4, 5].map((i) => <NotificationItemSkeleton key={-i} />)}
       </List>

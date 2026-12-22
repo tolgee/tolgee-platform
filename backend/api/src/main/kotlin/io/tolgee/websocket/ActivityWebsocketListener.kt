@@ -161,7 +161,7 @@ class ActivityWebsocketListener(
     event: OnBatchJobCompleted,
     errorMessage: Message? = null,
   ) {
-    if (event.job.hidden && event.job.status != BatchJobStatus.FAILED) return
+    if (event.job.hidden && (event.job.status != BatchJobStatus.FAILED || event.job.type.hideFailures)) return
     val projectId = event.job.projectId ?: return
 
     websocketEventPublisher(

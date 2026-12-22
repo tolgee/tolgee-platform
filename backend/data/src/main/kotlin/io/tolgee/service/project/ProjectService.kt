@@ -136,7 +136,7 @@ class ProjectService(
   lateinit var translationMemoryManagementService: TranslationMemoryManagementService
 
   @Transactional(readOnly = true)
-  @Cacheable(cacheNames = [Caches.PROJECTS], key = "#id")
+  @Cacheable(cacheNames = [Caches.PROJECTS], key = "#id", unless = "#result == null")
   fun findDto(id: Long): ProjectDto? {
     return projectRepository.find(id)?.let {
       ProjectDto.fromEntity(it)

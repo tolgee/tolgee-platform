@@ -85,7 +85,6 @@ class SsoProviderController(
 
     listOf(
       req::clientId,
-      req::clientSecret,
       req::authorizationUri,
       req::domain,
       req::tokenUri,

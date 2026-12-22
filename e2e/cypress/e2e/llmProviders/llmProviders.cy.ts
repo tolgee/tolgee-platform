@@ -62,9 +62,10 @@ describe('basic prompt', () => {
     gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' }).type(
       'custom-provider'
     );
-    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiUrl' }).type(
-      'https://test.com'
-    );
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiUrl' })
+      .find('input')
+      .clear()
+      .type('https://test.com');
     gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' }).type(
       'secret key'
     );
@@ -78,6 +79,59 @@ describe('basic prompt', () => {
       value: 'llm-provider-item-type',
       name: 'custom-provider',
     }).should('contain', 'Azure OpenAI');
+  });
+
+  it('does not reveal the stored api key when editing', () => {
+    cy.intercept('PUT', '**/llm-providers/*').as('update');
+    gcy('llm-provider-item-name')
+      .should('contain', 'organization-provider')
+      .click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' })
+      .find('input')
+      .should('have.value', '');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' })
+      .find('input')
+      .type('-renamed');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'model' })
+      .find('input')
+      .type('some-model');
+    gcy('llm-provider-create-dialog-update').click();
+    cy.wait('@update').then(({ request, response }) => {
+      expect(request.body.apiKey).to.eq('');
+      expect(response.body).not.to.have.property('apiKey');
+      expect(response.body.apiKeySet).to.eq(true);
+    });
+    gcy('llm-provider-item-name').should(
+      'contain',
+      'organization-provider-renamed'
+    );
+  });
+
+  it('requires the api key again when the type changes', () => {
+    cy.intercept('PUT', '**/llm-providers/*').as('update');
+    gcy('llm-provider-item-name')
+      .should('contain', 'organization-provider')
+      .click();
+    gcy('llm-provider-form-type-select').click();
+    gcyAdvanced({
+      value: 'llm-provider-form-type-select-item',
+      type: 'ANTHROPIC',
+    }).click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' })
+      .find('input')
+      .type('organization-provider');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'model' })
+      .find('input')
+      .type('some-model');
+    gcy('llm-provider-create-dialog-update').click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' })
+      .find('input')
+      .should('have.attr', 'aria-invalid', 'true');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' })
+      .find('input')
+      .type('new key');
+    gcy('llm-provider-create-dialog-update').click();
+    cy.wait('@update').its('request.body.apiKey').should('eq', 'new key');
   });
 
   it('can delete llm provider', () => {

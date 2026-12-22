@@ -7,6 +7,7 @@ import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.development.testDataBuilder.builders.slack.SlackConfigBuilder
 import io.tolgee.model.Language
 import io.tolgee.model.Organization
+import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.automations.Automation
 import io.tolgee.model.automations.AutomationAction
@@ -48,6 +49,8 @@ class SlackTestData {
   lateinit var slackUserConnection: SlackUserConnection
   lateinit var languageOnlySlackConfig: SlackConfig
   lateinit var otherOrganization: Organization
+  lateinit var otherOrganizationProject: Project
+  lateinit var otherOrganizationProjectSlackConfig: SlackConfig
   lateinit var noWorkspaceSlackConfig: SlackConfig
   lateinit var languageOnlySlackConfigAutomation: Automation
 
@@ -307,6 +310,35 @@ class SlackTestData {
         }.self
     slackConfig.organizationSlackWorkspace = slackWorkspace
     languageOnlySlackConfig.organizationSlackWorkspace = otherOrganizationSlackWorkspace
+  }
+
+  fun addOtherOrganizationProjectSubscribedInSlackWorkspace() {
+    val otherOrganizationBuilder =
+      root.addOrganization {
+        name = "Other organization"
+      }
+    otherOrganization = otherOrganizationBuilder.self
+    val otherOrganizationProjectBuilder =
+      root.addProject {
+        name = "other_organization_project"
+        organizationOwner = otherOrganizationBuilder.self
+      }
+    otherOrganizationProject = otherOrganizationProjectBuilder.self
+    otherOrganizationProjectBuilder.addPermission {
+      project = otherOrganizationProjectBuilder.self
+      user = this@SlackTestData.user
+      type = ProjectPermissionType.MANAGE
+    }
+    otherOrganizationProjectSlackConfig =
+      otherOrganizationProjectBuilder
+        .addSlackConfig {
+          channelId = "otherOrganizationProjectChannel"
+          project = otherOrganizationProjectBuilder.self
+          userAccount = userAccountBuilder.self
+          isGlobalSubscription = true
+          events = mutableSetOf(SlackEventType.ALL)
+          organizationSlackWorkspace = slackWorkspace
+        }.self
   }
 
   fun addSlackConfigWithoutWorkspace() {

@@ -4,6 +4,7 @@ import io.tolgee.dtos.slackintegration.SlackConfigDto
 import io.tolgee.ee.component.slackIntegration.slashcommand.SlackErrorProvider
 import io.tolgee.ee.repository.slackIntegration.SlackConfigRepository
 import io.tolgee.exceptions.SlackErrorException
+import io.tolgee.model.slackIntegration.OrganizationSlackWorkspace
 import io.tolgee.model.slackIntegration.SlackConfig
 import io.tolgee.model.slackIntegration.SlackEventType
 import io.tolgee.service.SlackConfigCleanupService
@@ -72,7 +73,7 @@ class SlackConfigManageService(
       throw SlackErrorException(slackErrorProvider.getInvalidGlobalSubscriptionError())
     }
 
-    val workspace = slackConfigReadService.findWorkspace(dto.slackTeamId)
+    val workspace = findWorkspaceCheckingProjectOrganization(dto)
     val slackConfig =
       SlackConfig(
         project = dto.project,
@@ -99,7 +100,7 @@ class SlackConfigManageService(
     slackConfig: SlackConfig,
     dto: SlackConfigDto,
   ): SlackConfig {
-    val workspace = slackConfigReadService.findWorkspace(dto.slackTeamId)
+    val workspace = findWorkspaceCheckingProjectOrganization(dto)
     val wasGlobalSubscription = slackConfig.isGlobalSubscription
 
     if (dto.events.isNotEmpty()) {
@@ -141,6 +142,14 @@ class SlackConfigManageService(
     automationService.updateForSlackConfig(slackConfig)
     slackConfigRepository.save(slackConfig)
     return slackConfig
+  }
+
+  private fun findWorkspaceCheckingProjectOrganization(dto: SlackConfigDto): OrganizationSlackWorkspace? {
+    val workspace = slackConfigReadService.findWorkspace(dto.slackTeamId) ?: return null
+    if (workspace.organization.id != dto.project.organizationOwner.id) {
+      throw SlackErrorException(slackErrorProvider.getProjectNotFoundError(dto.project.id))
+    }
+    return workspace
   }
 
   private fun updatePreferenceInConfig(

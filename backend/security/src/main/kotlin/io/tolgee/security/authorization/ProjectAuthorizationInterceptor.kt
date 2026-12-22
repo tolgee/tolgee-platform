@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.method.HandlerMethod
 
 /**
- * This interceptor performs an authorization step to perform operations on a project or organization.
+ * This interceptor performs an authorization step to perform operations on a project.
  */
 @Component
 class ProjectAuthorizationInterceptor(
@@ -44,10 +44,7 @@ class ProjectAuthorizationInterceptor(
     handler: HandlerMethod,
   ): Boolean {
     if (isGlobal(handler)) return continueUnlessGuest()
-    val project =
-      requestContextService.getTargetProject(request)
-        // A missing project is the controller's to answer; the interceptor only keeps guests out.
-        ?: return continueUnlessGuest()
+    val project = requestContextService.getTargetProject(request)
 
     val requiredScopes = getRequiredScopes(request, handler)
     val isWriteOperation = !handler.isReadOnly(request.method)

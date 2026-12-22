@@ -35,7 +35,6 @@ import org.springframework.cache.CacheManager
 import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-import java.util.Optional
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 abstract class AbstractCacheTest : AbstractSpringTest() {
@@ -131,11 +130,19 @@ abstract class AbstractCacheTest : AbstractSpringTest() {
   fun `caches project`() {
     val project = Project(id = 1)
     project.organizationOwner = Organization()
-    whenever(projectRepository.findById(project.id)).then { Optional.of(project) }
+    whenever(projectRepository.find(project.id)).then { project }
     projectService.findDto(project.id)
     Mockito.verify(projectRepository, times(1)).find(project.id)
     projectService.findDto(project.id)
     Mockito.verify(projectRepository, times(1)).find(project.id)
+  }
+
+  @Test
+  fun `does not cache a missing project`() {
+    whenever(projectRepository.find(2)).then { null }
+    projectService.findDto(2)
+    projectService.findDto(2)
+    Mockito.verify(projectRepository, times(2)).find(2)
   }
 
   @Test

@@ -101,7 +101,7 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `google-ai direct request keeps the key in the query and api-key header`() {
+  fun `google-ai direct request keeps the key and gets no secret`() {
     other.respond("/v1beta/models/gemini-2.0-flash:generateContent", 200, GOOGLE_RESPONSE)
     llmProperties.providers =
       mutableListOf(
@@ -117,9 +117,8 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
     assertThat(call("p-google-direct")).isEqualTo("Ahoj svet")
 
     val request = other.requests.single()
-    assertThat(request.query).isEqualTo("key=AIzaDirectKey")
-    assertThat(request.headers["api-key"]).isEqualTo("AIzaDirectKey")
-    assertThat(request.headers).doesNotContainKeys("x-goog-api-key", SECRET_HEADER.lowercase())
+    assertThat(request.headers["x-goog-api-key"]).isEqualTo("AIzaDirectKey")
+    assertThat(request.headers).doesNotContainKey(SECRET_HEADER.lowercase())
     assertThat(fake.requests).isEmpty()
   }
 

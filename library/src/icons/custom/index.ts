@@ -31,6 +31,7 @@ export { default as Slack } from './svg/slack.svg?react';
 export { default as Sort } from './svg/sort.svg?react';
 export { default as Stars } from './svg/stars.svg?react';
 export { default as Suggestion } from './svg/suggestion.svg?react';
+export { default as SuggestionsToDecide } from './svg/suggestions-to-decide.svg?react';
 export { default as Tada } from './svg/tada.svg?react';
 export { default as TaskDetail } from './svg/taskDetail.svg?react';
 export { default as Taskinfo } from './svg/taskinfo.svg?react';

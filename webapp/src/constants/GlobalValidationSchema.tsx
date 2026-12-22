@@ -592,12 +592,20 @@ export class Validation {
     return urlPattern.test(value);
   };
 
-  static readonly SSO_PROVIDER_ENABLED = (t: TranslateFunction) =>
+  static readonly SSO_PROVIDER_ENABLED = (
+    t: TranslateFunction,
+    keepsStoredSecret: (tokenUri: string | undefined) => boolean
+  ) =>
     Yup.object().shape({
       force: Yup.boolean().required(),
       clientId: Yup.string().required().max(255),
       domain: Yup.string().required().max(255),
-      clientSecret: Yup.string().required().max(255),
+      clientSecret: Yup.string()
+        .max(255)
+        .when('tokenUri', {
+          is: (tokenUri: string | undefined) => !keepsStoredSecret(tokenUri),
+          then: Yup.string().required(),
+        }),
       authorizationUri: Yup.string()
         .required()
         .max(255)

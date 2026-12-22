@@ -82,6 +82,8 @@ class PromptTestData : BaseTestData() {
           llmProvider =
             addLlmProvider {
               name = "organization-provider"
+              apiKey = "stored-secret-key"
+              apiUrl = "https://api.openai.com"
             }
         }
 

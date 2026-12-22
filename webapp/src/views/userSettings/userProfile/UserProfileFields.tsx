@@ -3,6 +3,7 @@ import { Box, Grid, Typography } from '@mui/material';
 import { UserProfileAvatar } from 'tg.views/userSettings/userProfile/UserProfileAvatar';
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { ProfileVisibilityField } from 'tg.views/userSettings/userProfile/ProfileVisibilityField';
+import { TimeZoneField } from 'tg.views/userSettings/userProfile/TimeZoneField';
 import { T, useTranslate } from '@tolgee/react';
 import { useConfig, useUser } from 'tg.globalContext/helpers';
 import { FunctionComponent } from 'react';
@@ -37,6 +38,7 @@ export const UserProfileFields: FunctionComponent<
             helperText={isManaged ? t('managed-account-field-hint') : undefined}
             label={<T keyName="User settings - E-mail" />}
           />
+          <TimeZoneField />
           <ProfileVisibilityField />
           {user?.emailAwaitingVerification && (
             <Box>

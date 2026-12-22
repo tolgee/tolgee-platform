@@ -10,6 +10,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.net.URI
 
 class GoogleAiApiServiceTest {
   private lateinit var service: GoogleAiApiService
@@ -36,6 +37,25 @@ class GoogleAiApiServiceTest {
     assertThat(result.response).isEqualTo("Ahoj svet")
     assertThat(result.usage?.inputTokens).isEqualTo(10)
     assertThat(result.usage?.outputTokens).isEqualTo(0)
+  }
+
+  @Test
+  fun `keeps the api key out of the url so errors carrying the request uri do not leak it`() {
+    var requestUri: URI? = null
+    var requestKeyHeader: String? = null
+    val restTemplate =
+      stubLlmRestTemplate(
+        """{"candidates": [{"content": {"parts": [{"text": "Ahoj"}]}}], "usageMetadata": {"promptTokenCount": 1}}""",
+        onRequest = { uri, headers ->
+          requestUri = uri
+          requestKeyHeader = headers.getFirst("x-goog-api-key")
+        },
+      )
+
+    service.translate(createParams(), createConfig(), restTemplate)
+
+    assertThat(requestUri.toString()).doesNotContain("test-key")
+    assertThat(requestKeyHeader).isEqualTo("test-key")
   }
 
   @Test

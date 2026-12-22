@@ -17,6 +17,11 @@ class NotificationSettingsModelAssembler :
     NotificationSettingModel(
       accountSecurity = view.groupModel(NotificationTypeGroup.ACCOUNT_SECURITY),
       tasks = view.groupModel(NotificationTypeGroup.TASKS),
+      newKeys = view.groupModel(NotificationTypeGroup.NEW_KEYS),
+      translationsToCheck = view.groupModel(NotificationTypeGroup.TRANSLATIONS_TO_CHECK),
+      suggestions = view.groupModel(NotificationTypeGroup.SUGGESTIONS),
+      mentions = view.groupModel(NotificationTypeGroup.MENTIONS),
+      comments = view.groupModel(NotificationTypeGroup.COMMENTS),
     )
 
   private fun List<NotificationSetting>.groupModel(group: NotificationTypeGroup) =

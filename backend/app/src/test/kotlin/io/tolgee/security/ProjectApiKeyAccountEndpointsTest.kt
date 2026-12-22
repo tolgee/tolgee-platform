@@ -44,6 +44,32 @@ class ProjectApiKeyAccountEndpointsTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `project API key is refused by the work notification endpoints`() {
+    val key = projectApiKey()
+    val projectId = testData.project.id
+
+    performGet("/v2/notification/1?ak=$key").andIsForbidden.andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performPut("/v2/notifications/1/close?ak=$key", null)
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performDelete("/v2/notification-settings?ak=$key", null)
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performPut("/v2/notification-settings/summary?ak=$key", mapOf<String, Any>())
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performGet("/v2/notification-settings/projects?ak=$key")
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performPut("/v2/notification-settings/projects/$projectId?ak=$key", mapOf<String, Any>())
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+    performDelete("/v2/notification-settings/projects/$projectId?ak=$key", null)
+      .andIsForbidden
+      .andHasErrorMessage(Message.PAK_ACCESS_NOT_ALLOWED)
+  }
+
+  @Test
   fun `project API key is refused by the user tasks endpoint`() {
     performGet("/v2/user-tasks?ak=${projectApiKey()}")
       .andIsForbidden

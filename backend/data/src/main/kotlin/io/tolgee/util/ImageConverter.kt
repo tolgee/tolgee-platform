@@ -5,16 +5,10 @@ import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import kotlin.math.floor
-import kotlin.math.sqrt
 
 class ImageConverter(
   imageStream: InputStream,
 ) : ImageProcessor(imageStream) {
-  val originalDimension: Dimension by lazy {
-    Dimension(sourceBufferedImage.width, sourceBufferedImage.height)
-  }
-
   fun getImage(
     compressionQuality: Float = 0.8f,
     targetDimension: Dimension? = null,
@@ -80,17 +74,5 @@ class ImageConverter(
       return BufferedImage.TYPE_INT_ARGB
     }
     return BufferedImage.TYPE_INT_RGB
-  }
-
-  val targetDimension: Dimension by lazy {
-    val imagePxs = sourceBufferedImage.height * sourceBufferedImage.width
-    val maxPxs = 3000000
-    val newHeight = floor(sqrt(maxPxs.toDouble() * sourceBufferedImage.height / sourceBufferedImage.width)).toInt()
-    val newWidth = floor(sqrt(maxPxs.toDouble() * sourceBufferedImage.width / sourceBufferedImage.height)).toInt()
-
-    if (imagePxs > maxPxs) {
-      return@lazy Dimension(newWidth, newHeight)
-    }
-    return@lazy Dimension(sourceBufferedImage.width, sourceBufferedImage.height)
   }
 }

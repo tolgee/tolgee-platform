@@ -21,6 +21,7 @@ class TestDataBuilder(
     val mtCreditBuckets = mutableListOf<MtCreditBucketBuilder>()
     val invitations = mutableListOf<InvitationBuilder>()
     val authAuditEvents = mutableListOf<AuthAuditEventBuilder>()
+    val translationAgencies = mutableListOf<TranslationAgencyBuilder>()
 
     /**
      * These data are populated by external modules and saved via one of the

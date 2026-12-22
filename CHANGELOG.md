@@ -1,3 +1,57 @@
+## [3.267.5](https://github.com/tolgee/tolgee-platform/compare/v3.267.4...v3.267.5) (2026-12-21)
+
+
+### Bug Fixes
+
+* accept only PNG, JPEG and GIF content in image uploads ([#4227](https://github.com/tolgee/tolgee-platform/issues/4227)) ([e50a281](https://github.com/tolgee/tolgee-platform/commit/e50a281203a1cd30552138e97e322e79c6504340))
+* answer not-found consistently for projects and organizations that cannot be resolved ([#4231](https://github.com/tolgee/tolgee-platform/issues/4231)) ([ec66915](https://github.com/tolgee/tolgee-platform/commit/ec66915e7369a3b1e52a972795c036398bdf3e89))
+* subscribe a project to Slack only through a workspace of its own organization ([#4223](https://github.com/tolgee/tolgee-platform/issues/4223)) ([45aed0f](https://github.com/tolgee/tolgee-platform/commit/45aed0fb00dc268f84b179a535dabe2fc8302012))
+
+## [3.267.4](https://github.com/tolgee/tolgee-platform/compare/v3.267.3...v3.267.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* count AI playground batch preview against MT credits ([#4228](https://github.com/tolgee/tolgee-platform/issues/4228)) ([aacfa2f](https://github.com/tolgee/tolgee-platform/commit/aacfa2fba193dbccf58650a9f6384d808e948588))
+* only the owner of a project API key can regenerate it ([#4232](https://github.com/tolgee/tolgee-platform/issues/4232)) ([323e131](https://github.com/tolgee/tolgee-platform/commit/323e1314673723c1973990527e0fb5dc03a2441e))
+* return invitation code and accept link only to users who can manage members ([#4229](https://github.com/tolgee/tolgee-platform/issues/4229)) ([7e808f0](https://github.com/tolgee/tolgee-platform/commit/7e808f0ec45101f11cf06f9e499e7b694cb1f05a))
+* treat 0.0.0.0/8 as a reserved range in URL validation ([#4224](https://github.com/tolgee/tolgee-platform/issues/4224)) ([de47236](https://github.com/tolgee/tolgee-platform/commit/de47236785054c6194554349a9dd220d20ebbfa1))
+
+## [3.267.3](https://github.com/tolgee/tolgee-platform/compare/v3.267.2...v3.267.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* evict cached organization data when an organization is saved or its avatar changes ([#4055](https://github.com/tolgee/tolgee-platform/issues/4055)) ([e64aa15](https://github.com/tolgee/tolgee-platform/commit/e64aa15aa0bf034778338870a3436c80a86bfac7))
+
+## [3.267.2](https://github.com/tolgee/tolgee-platform/compare/v3.267.1...v3.267.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* decode uploaded images at reduced size so huge screenshots don't exhaust memory ([#4044](https://github.com/tolgee/tolgee-platform/issues/4044)) ([3a5439a](https://github.com/tolgee/tolgee-platform/commit/3a5439a9ae43f4b424f2a3925f6bb17b31c4fcd5)), closes [tolgee/figma-plugin#108](https://github.com/tolgee/figma-plugin/issues/108)
+
+## [3.267.1](https://github.com/tolgee/tolgee-platform/compare/v3.267.0...v3.267.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* never return stored LLM provider API keys and SSO client secrets ([#4220](https://github.com/tolgee/tolgee-platform/issues/4220)) ([b4c62ee](https://github.com/tolgee/tolgee-platform/commit/b4c62ee0ce9f01a38081d7712711717567cd34ae))
+
+# [3.267.0](https://github.com/tolgee/tolgee-platform/compare/v3.266.1...v3.267.0) (2026-12-19)
+
+
+### Features
+
+* notifications about work waiting for you ([#4149](https://github.com/tolgee/tolgee-platform/issues/4149)) ([b63098a](https://github.com/tolgee/tolgee-platform/commit/b63098a28531e88f07746c8d573d6800429c7f94)), closes [#3292](https://github.com/tolgee/tolgee-platform/issues/3292)
+
+## [3.266.1](https://github.com/tolgee/tolgee-platform/compare/v3.266.0...v3.266.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* reject negative CIDR prefixes in IP range properties ([#4218](https://github.com/tolgee/tolgee-platform/issues/4218)) ([8a0d57e](https://github.com/tolgee/tolgee-platform/commit/8a0d57e5db3c451d346f16fa15cd01c2c1549dc4)), closes [#4216](https://github.com/tolgee/tolgee-platform/issues/4216)
+
 # [3.266.0](https://github.com/tolgee/tolgee-platform/compare/v3.265.0...v3.266.0) (2026-12-18)
 
 
