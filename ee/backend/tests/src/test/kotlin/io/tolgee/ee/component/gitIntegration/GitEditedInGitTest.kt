@@ -34,6 +34,16 @@ class GitEditedInGitTest {
   }
 
   @Test
+  fun `a changed spacing inside an Apple strings value is an edit, around it is not`() {
+    val format = AppleStringsGitFileFormat
+    val synced = "\"hello\" = \"a b\";\n"
+    val exported = "\"hello\" = \"a b\";\n"
+
+    assertThat(format.wasEditedInGit(synced, "\"hello\" = \"a  b\";\n", exported)).isTrue()
+    assertThat(format.wasEditedInGit(synced, "\"hello\"=\"a b\";\n", exported)).isFalse()
+  }
+
+  @Test
   fun `a deleted file is an edit`() {
     kinds.forEach { kind ->
       assertThat(kind.format.wasEditedInGit(kind.write(left), null, kind.write(exported)))
