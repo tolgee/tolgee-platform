@@ -5,7 +5,7 @@ name: tolgee-gotenberg-dev
 
 services:
   gotenberg:
-    image: gotenberg/gotenberg:8
+    image: gotenberg/gotenberg:8.40.0
     ports:
       - "3007:3000"
     restart: unless-stopped
