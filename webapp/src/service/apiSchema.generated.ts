@@ -5124,7 +5124,13 @@ export interface components {
       reasoningEffort?: string;
       thinking?: string;
       /** @enum {string} */
-      type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
+      type:
+        | "OPENAI"
+        | "OPENAI_AZURE"
+        | "TOLGEE"
+        | "ANTHROPIC"
+        | "GOOGLE_AI"
+        | "OPPER";
     };
     LlmProviderRequest: {
       apiKey?: string;
@@ -5139,7 +5145,13 @@ export interface components {
       reasoningEffort?: string;
       thinking?: string;
       /** @enum {string} */
-      type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
+      type:
+        | "OPENAI"
+        | "OPENAI_AZURE"
+        | "TOLGEE"
+        | "ANTHROPIC"
+        | "GOOGLE_AI"
+        | "OPPER";
     };
     LlmProviderSimpleModel: {
       name: string;
@@ -5151,7 +5163,13 @@ export interface components {
       /** Format: double */
       tokenPriceInCreditsOutput?: number;
       /** @enum {string} */
-      type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
+      type:
+        | "OPENAI"
+        | "OPENAI_AZURE"
+        | "TOLGEE"
+        | "ANTHROPIC"
+        | "GOOGLE_AI"
+        | "OPPER";
     };
     LoginRequest: {
       otp?: string;

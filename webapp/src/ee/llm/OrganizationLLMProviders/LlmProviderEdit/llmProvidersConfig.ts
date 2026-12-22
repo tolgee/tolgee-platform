@@ -115,6 +115,26 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
         hint: t('llm_provider_form_google_ai_model_hint'),
       },
     },
+    OPPER: {
+      name: {},
+      apiUrl: {
+        defaultValue: 'https://api.opper.ai/v3/compat',
+      },
+      apiKey: {},
+      model: {
+        hint: t(
+          'llm_provider_form_opper_model_hint',
+          'Model id with its provider (e.g. "mistral/mistral-large-2512"). The model has to support structured output.'
+        ),
+      },
+      format: {
+        hint: t('llm_provider_form_openai_format_hint'),
+        optional: true,
+        enum: [undefined, 'json_schema'],
+        defaultValue: 'json_schema',
+      },
+      reasoningEffort: openaiReasoningEffort,
+    },
   };
 };
 
