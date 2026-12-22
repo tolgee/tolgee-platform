@@ -1,7 +1,7 @@
 import { LINKS, PARAMS } from 'tg.constants/links';
 import React, { useState } from 'react';
 import { BaseOrganizationSettingsView } from 'tg.views/organizations/components/BaseOrganizationSettingsView';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { Box, ToggleButton, ToggleButtonGroup, styled } from '@mui/material';
@@ -10,6 +10,7 @@ import {
   useEnabledFeatures,
   useIsOrganizationOwnerOrMaintainer,
 } from 'tg.globalContext/helpers';
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { TranslationMemoryListItem } from 'tg.ee.module/translationMemory/components/list/TranslationMemoryListItem';
 import { TranslationMemoriesEmptyListMessage } from 'tg.ee.module/translationMemory/components/list/TranslationMemoriesEmptyListMessage';
@@ -79,11 +80,10 @@ export const TranslationMemoriesListView = () => {
   const canCreate = useIsOrganizationOwnerOrMaintainer();
 
   const isLoading = featureEnabled && tms.isLoading;
-  const isEmpty =
-    !isLoading && (items?.length ?? 0) === 0 && !search && typeFilter === 'ALL';
+  const hasActiveFilter = search !== '' || typeFilter !== 'ALL';
+  const isEmpty = !isLoading && !items?.length && !hasActiveFilter;
 
   const totalElements = tms.data?.page?.totalElements ?? 0;
-  const hasActiveFilter = search !== '' || typeFilter !== 'ALL';
   // Keep the toolbar while filtering so the user can always clear the filter —
   // otherwise a filter that empties the list would hide its own off switch.
   const showToolbar = totalElements > 5 || hasActiveFilter;
@@ -128,10 +128,17 @@ export const TranslationMemoriesListView = () => {
         {featureEnabled ? (
           <>
             {isEmpty ? (
-              <TranslationMemoriesEmptyListMessage
-                loading={tms.isFetching}
-                onCreateClick={canCreate ? onCreate : undefined}
-              />
+              <>
+                {!canCreate && tms.isSuccess && !tms.isFetching && (
+                  <EmptyListPermissionBanner organizationId={organization!.id}>
+                    <T keyName="empty_list_no_permission_translation_memories" />
+                  </EmptyListPermissionBanner>
+                )}
+                <TranslationMemoriesEmptyListMessage
+                  loading={tms.isFetching}
+                  onCreateClick={canCreate ? onCreate : undefined}
+                />
+              </>
             ) : (
               <>
                 {showToolbar && (

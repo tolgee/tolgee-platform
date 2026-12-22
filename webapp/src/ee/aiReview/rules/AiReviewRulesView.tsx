@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Box, Button, Link, Switch, Typography, useTheme } from '@mui/material';
 import { DOCS_LINKS } from 'tg.constants/docLinks';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { Plus } from '@untitled-ui/icons-react';
 
+import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 import { EmptyState } from 'tg.component/common/EmptyState';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 import { ProjectLanguagesProvider } from 'tg.hooks/ProjectLanguagesProvider';
@@ -166,6 +167,13 @@ export const AiReviewRulesView = () => {
               )}
             </Box>
           </Box>
+          {!canEdit && rulesLoadable.isSuccess && rules.length === 0 && (
+            <EmptyListPermissionBanner
+              organizationId={project.organizationOwner?.id}
+            >
+              <T keyName="empty_list_no_permission_ai_review_rules" />
+            </EmptyListPermissionBanner>
+          )}
           {rules.length === 0 ? (
             <EmptyState>
               <Box
@@ -178,20 +186,22 @@ export const AiReviewRulesView = () => {
                 <Typography variant="h4">
                   {t('ai_review_rules_empty_message')}
                 </Typography>
-                <Typography color={theme.palette.text.secondary}>
-                  {t('ai_review_rules_empty_description')}
-                </Typography>
                 {canEdit && (
-                  <Button
-                    color="primary"
-                    variant="contained"
-                    startIcon={<Plus width={19} height={19} />}
-                    onClick={() => setCreateOpen(true)}
-                    disabled={!project.useAiReview}
-                    data-cy="ai-review-add-rule-button"
-                  >
-                    {t('ai_review_add_rule')}
-                  </Button>
+                  <>
+                    <Typography color={theme.palette.text.secondary}>
+                      {t('ai_review_rules_empty_description')}
+                    </Typography>
+                    <Button
+                      color="primary"
+                      variant="contained"
+                      startIcon={<Plus width={19} height={19} />}
+                      onClick={() => setCreateOpen(true)}
+                      disabled={!project.useAiReview}
+                      data-cy="ai-review-add-rule-button"
+                    >
+                      {t('ai_review_add_rule')}
+                    </Button>
+                  </>
                 )}
               </Box>
             </EmptyState>
