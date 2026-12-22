@@ -42,6 +42,17 @@ export function isChecked(branch: BranchModel) {
   );
 }
 
+/** The confirmation a push of the branch needs. A failed push does not lift it. */
+export function confirmationOf(
+  status: StatusKind,
+  branch: BranchModel
+): PushConfirmation | undefined {
+  if (status === 'approved') return 'APPROVED';
+  if (status === 'paused' || branch.changedInGit) return 'REPLACE_COMMITS';
+  if (branch.mergeBlocker === 'OTHER_CHANGES') return 'REPLACE_COMMITS';
+  return undefined;
+}
+
 export function wasHeld(result: BranchModel, confirmed: PushConfirmation) {
   const state = result.pullRequestState;
   if (result.changedInGit) return true;
