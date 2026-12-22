@@ -1,5 +1,9 @@
 package io.tolgee.ee.unit
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
@@ -37,6 +41,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.slf4j.LoggerFactory
 import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
@@ -50,7 +55,11 @@ import java.util.Date
 private const val SERVER_CONFIGURED_ID = -1L
 private const val ORG_LEVEL_ID = 7L
 private const val OPPER = "opper"
-private const val ERROR_BODY = "org-secret"
+private const val ACCOUNT_ID = "org-secret"
+private const val ERROR_BODY = """{"error":"no balance","org_uuid":"$ACCOUNT_ID","limit_usd":50}"""
+private const val INPUT_TOKENS = 10L
+private const val OUTPUT_TOKENS = 5L
+private const val PRICE_BY_TOKENS = (INPUT_TOKENS * 2 + OUTPUT_TOKENS * 3).toInt() * 100
 
 class LlmProviderServiceTest {
   private lateinit var service: LlmProviderService
@@ -245,19 +254,39 @@ class LlmProviderServiceTest {
   @Test
   fun `charges a server Opper call by token prices when it reports no cost`() {
     setupOpper(creditsPerUsd = 1000.0, tokenPrices = 2.0 to 3.0)
-    assertThat(priceOfOpperCall(costInUsd = null)).isEqualTo(3500)
+    assertThat(priceOfOpperCall(costInUsd = null)).isEqualTo(PRICE_BY_TOKENS)
   }
 
   @Test
   fun `charges a server Opper call by token prices when credits per USD is not set`() {
     setupOpper(creditsPerUsd = null, tokenPrices = 2.0 to 3.0)
-    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(3500)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(PRICE_BY_TOKENS)
   }
 
   @Test
   fun `does not charge a server Opper call when no price is configured`() {
     setupOpper(creditsPerUsd = null)
     assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(0)
+  }
+
+  @Test
+  fun `charges the reported cost even when token prices of 0 declare the model free`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 0.0 to 0.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(210)
+  }
+
+  @Test
+  fun `warns when a paid server Opper call reports no cost`() {
+    listOf(2.0 to 3.0, null).forEach { tokenPrices ->
+      setupOpper(creditsPerUsd = 1000.0, tokenPrices = tokenPrices)
+      assertThat(warningsOf { priceOfOpperCall(costInUsd = null) }).anyMatch { "reported no cost" in it }
+    }
+  }
+
+  @Test
+  fun `does not warn when a free server Opper call reports no cost`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 0.0 to 0.0)
+    assertThat(warningsOf { priceOfOpperCall(costInUsd = null) }).isEmpty()
   }
 
   @Test
@@ -279,6 +308,14 @@ class LlmProviderServiceTest {
   }
 
   @Test
+  fun `a server Opper slot with only one token price of 0 consumes credits`() {
+    listOf(0.0 to 3.0, 2.0 to 0.0).forEach { tokenPrices ->
+      setupOpper(creditsPerUsd = 1000.0, tokenPrices = tokenPrices)
+      assertThat(service.consumesCredits(orgId, OPPER)).isTrue()
+    }
+  }
+
+  @Test
   fun `a free server Opper slot does not consume credits`() {
     setupOpper(creditsPerUsd = 1000.0, tokenPrices = 0.0 to 0.0)
     assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
@@ -287,12 +324,6 @@ class LlmProviderServiceTest {
   @Test
   fun `a server Opper slot does not consume credits when no price is configured`() {
     setupOpper(creditsPerUsd = null)
-    assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
-  }
-
-  @Test
-  fun `an organization's own Opper does not consume credits`() {
-    setupOrganizationOpper(creditsPerUsd = 1000.0)
     assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
   }
 
@@ -307,7 +338,7 @@ class LlmProviderServiceTest {
         assertThat(it.statusCode).isEqualTo(status)
         assertThat(it.responseBodyAsString).isEmpty()
       }
-      assertThat(exception).hasMessageNotContaining(ERROR_BODY).hasNoCause()
+      assertThat(exception).hasMessageNotContaining(ACCOUNT_ID).hasNoCause()
     }
   }
 
@@ -318,23 +349,38 @@ class LlmProviderServiceTest {
     val exception = callFailingWith(OPPER, HttpStatus.TOO_MANY_REQUESTS)
 
     assertThat(exception).isInstanceOfSatisfying(LlmRateLimitedException::class.java) {
-      assertThat(it.params.toString()).contains("429").doesNotContain(ERROR_BODY)
+      assertThat(it.params.toString()).contains("429").doesNotContain(ACCOUNT_ID)
     }
+  }
+
+  @Test
+  fun `suspends a rate limited server Opper slot`() {
+    setupOpper(creditsPerUsd = 1000.0)
+
+    callFailingWith(OPPER, HttpStatus.TOO_MANY_REQUESTS)
+
     verify(cache, atLeastOnce()).put(eq(OPPER), any())
+  }
+
+  @Test
+  fun `logs the error body it hides`() {
+    setupOpper(creditsPerUsd = 1000.0)
+
+    assertThat(warningsOf { callFailingWith(OPPER, HttpStatus.PAYMENT_REQUIRED) }).anyMatch { ACCOUNT_ID in it }
   }
 
   @Test
   fun `keeps the error body of an organization's Opper provider`() {
     setupOrganizationOpper(creditsPerUsd = 1000.0)
 
-    assertThat(callFailingWith(OPPER, HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ERROR_BODY)
+    assertThat(callFailingWith(OPPER, HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ACCOUNT_ID)
   }
 
   @Test
   fun `keeps the error body of other server providers`() {
     setupServerProviders("openai")
 
-    assertThat(callFailingWith("openai", HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ERROR_BODY)
+    assertThat(callFailingWith("openai", HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ACCOUNT_ID)
   }
 
   @Test
@@ -345,6 +391,18 @@ class LlmProviderServiceTest {
 
     assertThatThrownBy { service.callProvider(orgId, OPPER, createParams()) }
       .isInstanceOf(LlmContentFilterException::class.java)
+  }
+
+  private fun warningsOf(action: () -> Unit): List<String> {
+    val logger = LoggerFactory.getLogger(LlmProviderService::class.java) as Logger
+    val appender = ListAppender<ILoggingEvent>().apply { start() }
+    logger.addAppender(appender)
+    try {
+      action()
+    } finally {
+      logger.detachAppender(appender)
+    }
+    return appender.list.filter { it.level == Level.WARN }.map { it.formattedMessage }
   }
 
   private fun callFailingWith(
@@ -387,7 +445,7 @@ class LlmProviderServiceTest {
     whenever(openaiApiService.translate(any(), any(), any())).thenReturn(
       PromptResult(
         response = "{}",
-        usage = PromptResult.Usage(inputTokens = 10, outputTokens = 5),
+        usage = PromptResult.Usage(inputTokens = INPUT_TOKENS, outputTokens = OUTPUT_TOKENS),
       ).apply { this.costInUsd = costInUsd },
     )
     return service.callProvider(orgId, OPPER, createParams()).price
@@ -395,7 +453,7 @@ class LlmProviderServiceTest {
 
   private fun setupServerProviders(vararg names: String) {
     whenever(llmPropertiesService.getProviders()).thenReturn(
-      names.mapIndexed { index, name ->
+      names.map { name ->
         LlmProperties.LlmProvider(
           name = name,
           type = LlmProviderType.OPENAI,

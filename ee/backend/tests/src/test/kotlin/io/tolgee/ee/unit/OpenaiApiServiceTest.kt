@@ -117,7 +117,7 @@ class OpenaiApiServiceTest {
 
   @Test
   fun `calls Azure on the deployment path`() {
-    assertThat(calledUrl(createConfig(type = LlmProviderType.OPENAI_AZURE)))
+    assertThat(calledUrl(createConfig(type = LlmProviderType.OPENAI_AZURE, deployment = "gpt")))
       .isEqualTo(
         "https://openrouter.ai/api/openai/deployments/gpt/chat/completions?api-version=2025-01-01-preview",
       )
@@ -140,26 +140,27 @@ class OpenaiApiServiceTest {
 
   @Test
   fun `reads the cost of an Opper call`() {
-    assertThat(translateWithCost(createOpperConfig(), """"cost": 0.0021,""").costInUsd).isEqualTo(0.0021)
+    assertThat(translateWithCost(createOpperConfig(), cost = "0.0021").costInUsd).isEqualTo(0.0021)
+    assertThat(translateWithCost(createOpperConfig(), cost = "0").costInUsd).isEqualTo(0.0)
   }
 
   @Test
   fun `keeps the cost empty when Opper reports none`() {
-    assertThat(translateWithCost(createOpperConfig(), """"cost": null,""").costInUsd).isNull()
-    assertThat(translateWithCost(createOpperConfig(), "").costInUsd).isNull()
+    assertThat(translateWithCost(createOpperConfig(), cost = "null").costInUsd).isNull()
+    assertThat(translateWithCost(createOpperConfig(), cost = null).costInUsd).isNull()
   }
 
   @Test
   fun `ignores a cost reported to an OpenAI provider`() {
-    assertThat(translateWithCost(createConfig(), """"cost": 0.0021,""").costInUsd).isNull()
+    assertThat(translateWithCost(createConfig(), cost = "0.0021").costInUsd).isNull()
   }
 
   @Test
   fun `translates when the reported cost is not a number`() {
-    val costField = """"cost": {"total": 0.0021},"""
+    val cost = """{"total": 0.0021}"""
 
-    assertThat(translateWithCost(createConfig(), costField).response).isEqualTo("{}")
-    assertThat(translateWithCost(createOpperConfig(), costField).costInUsd).isNull()
+    assertThat(translateWithCost(createConfig(), cost).response).isEqualTo("{}")
+    assertThat(translateWithCost(createOpperConfig(), cost).costInUsd).isNull()
   }
 
   @Test
@@ -203,8 +204,9 @@ class OpenaiApiServiceTest {
 
   private fun translateWithCost(
     config: LlmProviderInterface,
-    costField: String,
+    cost: String?,
   ): PromptResult {
+    val costField = cost?.let { """"cost": $it,""" }.orEmpty()
     val restTemplate = stubLlmRestTemplate(OK_RESPONSE.replaceFirst("{", "{$costField"))
     return service.translate(createParams(), config, restTemplate)
   }
@@ -219,6 +221,7 @@ class OpenaiApiServiceTest {
   private fun createConfig(
     type: LlmProviderType = LlmProviderType.OPENAI,
     apiUrl: String? = "https://openrouter.ai/api",
+    deployment: String? = null,
   ): LlmProviderInterface {
     return object : LlmProviderInterface {
       override var name = "test-openai"
@@ -228,7 +231,7 @@ class OpenaiApiServiceTest {
       override var apiUrl = apiUrl
       override var model: String? = "openai/gpt-4o"
       override var format: String? = "json_schema"
-      override var deployment: String? = "gpt"
+      override var deployment = deployment
       override var reasoningEffort: String? = null
       override var thinking: String? = null
       override var maxTokens: Long = 1000

@@ -36,6 +36,12 @@ export const llmProvidersDefaults = (
 });
 
 export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
+  const openaiFormat: Partial<ProviderOptions> = {
+    hint: t('llm_provider_form_openai_format_hint'),
+    optional: true,
+    enum: [undefined, 'json_schema'],
+    defaultValue: 'json_schema',
+  };
   const openaiReasoningEffort: Partial<ProviderOptions> = {
     label: t('llm_provider_form_openai_reasoning_effort'),
     hint: t('llm_provider_form_openai_reasoning_effort_hint'),
@@ -70,12 +76,7 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
       model: {
         hint: t('llm_provider_form_openai_model_hint'),
       },
-      format: {
-        hint: t('llm_provider_form_openai_format_hint'),
-        optional: true,
-        enum: [undefined, 'json_schema'],
-        defaultValue: 'json_schema',
-      },
+      format: openaiFormat,
       reasoningEffort: openaiReasoningEffort,
     },
     OPENAI_AZURE: {
@@ -85,12 +86,7 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
       deployment: {
         hint: t('llm_provider_form_azure_openai_deployment_hint'),
       },
-      format: {
-        hint: t('llm_provider_form_openai_format_hint'),
-        optional: true,
-        enum: [undefined, 'json_schema'],
-        defaultValue: 'json_schema',
-      },
+      format: openaiFormat,
       reasoningEffort: openaiReasoningEffort,
     },
     ANTHROPIC: {
@@ -127,12 +123,7 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
           'Model id with its provider (e.g. "mistral/mistral-large-2512")'
         ),
       },
-      format: {
-        hint: t('llm_provider_form_openai_format_hint'),
-        optional: true,
-        enum: [undefined, 'json_schema'],
-        defaultValue: 'json_schema',
-      },
+      format: openaiFormat,
       reasoningEffort: openaiReasoningEffort,
     },
   };

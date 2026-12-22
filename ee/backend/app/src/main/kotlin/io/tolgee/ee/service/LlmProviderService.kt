@@ -85,22 +85,20 @@ class LlmProviderService(
     params: LlmParams,
     attempts: List<Int>? = null,
   ): PromptResult {
-    val result =
-      repeatWhileProvidersRateLimited(organizationId, provider, params.priority) { providerConfig ->
-        val providerService = getProviderService(providerConfig.type)
-        val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
-        repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
-          val result =
-            hidingServerOpperErrorBody(providerConfig) {
-              getProviderResponse(providerService, params, providerConfig, restTemplate)
-            }
-          result.price = getPrice(providerConfig, result)
-          result.providerName = providerConfig.name
-          result.model = providerConfig.model
-          result
-        }
+    return repeatWhileProvidersRateLimited(organizationId, provider, params.priority) { providerConfig ->
+      val providerService = getProviderService(providerConfig.type)
+      val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
+      repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
+        val result =
+          hidingServerOpperErrorBody(providerConfig) {
+            getProviderResponse(providerService, params, providerConfig, restTemplate)
+          }
+        result.price = getPrice(providerConfig, result)
+        result.providerName = providerConfig.name
+        result.model = providerConfig.model
+        result
       }
-    return result
+    }
   }
 
   fun createProvider(
@@ -347,7 +345,6 @@ class LlmProviderService(
     }
   }
 
-  /** The body can carry the server operator's Opper organization id and spend limit, and error messages reach users. */
   private fun <T> hidingServerOpperErrorBody(
     providerConfig: LlmProviderDto,
     callback: () -> T,
@@ -367,18 +364,21 @@ class LlmProviderService(
     result: PromptResult,
   ): Int {
     if (result.price != 0) return result.price
-    val creditsPerUsd = providerConfig.creditsPerUsd ?: return calculatePrice(providerConfig, result.usage)
+    val creditsPerUsd =
+      providerConfig.serverOpperCreditsPerUsd ?: return calculatePriceByTokens(providerConfig, result.usage)
     val costInUsd = result.costInUsd
     if (costInUsd == null) {
-      if (providerConfig.hasTokenPrice) {
-        logger.warn("LLM provider ${providerConfig.name} reported no cost, charging by token prices")
+      if (!providerConfig.isDeclaredFree) {
+        logger.warn(
+          "LLM provider ${providerConfig.name} reported no cost, charging by token prices, or nothing if it has none",
+        )
       }
-      return calculatePrice(providerConfig, result.usage)
+      return calculatePriceByTokens(providerConfig, result.usage)
     }
     return (costInUsd * creditsPerUsd * 100).roundToInt()
   }
 
-  fun calculatePrice(
+  private fun calculatePriceByTokens(
     providerConfig: LlmProviderDto,
     usage: PromptResult.Usage?,
   ): Int {
@@ -395,18 +395,23 @@ class LlmProviderService(
   }
 
   private fun LlmProviderDto.consumesCredits(): Boolean {
-    // a TOLGEE provider returns its own price in the response, see callProviderInternal
+    // a TOLGEE provider returns its own price in the response, see getPrice
     if (type == LlmProviderType.TOLGEE) return true
-    if (creditsPerUsd != null && tokenPriceInCreditsInput == null && tokenPriceInCreditsOutput == null) return true
-    return hasTokenPrice
+    if (serverOpperCreditsPerUsd != null) return !isDeclaredFree
+    return inputTokenPrice > 0 || outputTokenPrice > 0
   }
 
-  private val LlmProviderDto.creditsPerUsd: Double?
+  private val LlmProviderDto.serverOpperCreditsPerUsd: Double?
     get() = tolgeeProperties.llm.creditsPerUsd.takeIf { isServerOpper }
 
   private val LlmProviderDto.isServerOpper: Boolean get() = type == LlmProviderType.OPPER && serverConfigured
 
-  private val LlmProviderDto.hasTokenPrice: Boolean get() = inputTokenPrice > 0 || outputTokenPrice > 0
+  /**
+   * Token prices of 0 are the operator's statement that a model is free, so it also runs when no credits are left.
+   * If it reports a cost anyway, the cost is charged. Missing prices mean a paid model that isn't priced yet.
+   */
+  private val LlmProviderDto.isDeclaredFree: Boolean
+    get() = tokenPriceInCreditsInput == 0.0 && tokenPriceInCreditsOutput == 0.0
 
   private val LlmProviderDto.inputTokenPrice: Double get() = tokenPriceInCreditsInput ?: 0.0
 
