@@ -4,9 +4,11 @@ import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.constants.Caches
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.LlmProviderDto
+import io.tolgee.dtos.PromptResult
 import io.tolgee.ee.component.llm.AnthropicApiService
 import io.tolgee.ee.component.llm.GoogleAiApiService
 import io.tolgee.ee.component.llm.OpenaiApiService
@@ -14,6 +16,7 @@ import io.tolgee.ee.component.llm.TolgeeApiService
 import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.LlmProviderService
 import io.tolgee.exceptions.LlmProviderNotFoundException
+import io.tolgee.model.LlmProvider
 import io.tolgee.model.enums.LlmProviderPriority
 import io.tolgee.model.enums.LlmProviderType
 import io.tolgee.repository.LlmProviderRepository
@@ -40,8 +43,9 @@ import java.util.Date
 // The ids keep the old convention for realism; what decides the branch under test is LlmProviderDto.serverConfigured.
 private const val SERVER_CONFIGURED_ID = -1L
 private const val ORG_LEVEL_ID = 7L
+private const val OPPER = "opper"
 
-class LlmProviderFallbackTest {
+class LlmProviderServiceTest {
   private lateinit var service: LlmProviderService
   private lateinit var llmPropertiesService: LlmPropertiesService
   private lateinit var llmProviderRepository: LlmProviderRepository
@@ -213,10 +217,117 @@ class LlmProviderFallbackTest {
     }.isInstanceOf(LlmProviderNotFoundException::class.java)
   }
 
+  @Test
+  fun `charges a server Opper call by its cost`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 2.0 to 3.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(210)
+  }
+
+  @Test
+  fun `charges a server Opper call by its cost when the slot has no token prices`() {
+    setupOpper(creditsPerUsd = 1000.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(210)
+  }
+
+  @Test
+  fun `does not charge a server Opper call that cost nothing`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 2.0 to 3.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0)).isEqualTo(0)
+  }
+
+  @Test
+  fun `charges a server Opper call by token prices when it reports no cost`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 2.0 to 3.0)
+    assertThat(priceOfOpperCall(costInUsd = null)).isEqualTo(3500)
+  }
+
+  @Test
+  fun `charges a server Opper call by token prices when credits per USD is not set`() {
+    setupOpper(creditsPerUsd = null, tokenPrices = 2.0 to 3.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(3500)
+  }
+
+  @Test
+  fun `does not charge a server Opper call when no price is configured`() {
+    setupOpper(creditsPerUsd = null)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(0)
+  }
+
+  @Test
+  fun `never charges an organization's own Opper call`() {
+    setupOrganizationOpper(creditsPerUsd = 1000.0)
+    assertThat(priceOfOpperCall(costInUsd = 0.0021)).isEqualTo(0)
+  }
+
+  @Test
+  fun `a server Opper slot without token prices consumes credits`() {
+    setupOpper(creditsPerUsd = 1000.0)
+    assertThat(service.consumesCredits(orgId, OPPER)).isTrue()
+  }
+
+  @Test
+  fun `a priced server Opper slot consumes credits`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 2.0 to 3.0)
+    assertThat(service.consumesCredits(orgId, OPPER)).isTrue()
+  }
+
+  @Test
+  fun `a free server Opper slot does not consume credits`() {
+    setupOpper(creditsPerUsd = 1000.0, tokenPrices = 0.0 to 0.0)
+    assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
+  }
+
+  @Test
+  fun `a server Opper slot does not consume credits when no price is configured`() {
+    setupOpper(creditsPerUsd = null)
+    assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
+  }
+
+  @Test
+  fun `an organization's own Opper does not consume credits`() {
+    setupOrganizationOpper(creditsPerUsd = 1000.0)
+    assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
+  }
+
+  private fun setupOpper(
+    creditsPerUsd: Double?,
+    tokenPrices: Pair<Double, Double>? = null,
+  ) {
+    tolgeeProperties.llm.creditsPerUsd = creditsPerUsd
+    whenever(llmPropertiesService.getProviders()).thenReturn(
+      listOf(
+        LlmProperties.LlmProvider(
+          name = OPPER,
+          type = LlmProviderType.OPPER,
+          tokenPriceInCreditsInput = tokenPrices?.first,
+          tokenPriceInCreditsOutput = tokenPrices?.second,
+        ),
+      ),
+    )
+  }
+
+  private fun setupOrganizationOpper(creditsPerUsd: Double?) {
+    tolgeeProperties.llm.creditsPerUsd = creditsPerUsd
+    whenever(llmProviderRepository.getAll(orgId)).thenReturn(
+      listOf(LlmProvider(id = ORG_LEVEL_ID, name = OPPER, type = LlmProviderType.OPPER, organization = mock())),
+    )
+  }
+
+  private fun priceOfOpperCall(costInUsd: Double?): Int {
+    tolgeeProperties.internal.fakeLlmProviders = false
+    whenever(openaiApiService.translate(any(), any(), any())).thenReturn(
+      PromptResult(
+        response = "{}",
+        usage = PromptResult.Usage(inputTokens = 10, outputTokens = 5),
+      ).apply { this.costInUsd = costInUsd },
+    )
+    return service.callProvider(orgId, OPPER, createParams()).price
+  }
+
   private fun setupServerProviders(vararg names: String) {
     whenever(llmPropertiesService.getProviders()).thenReturn(
       names.mapIndexed { index, name ->
-        io.tolgee.configuration.tolgee.machineTranslation.LlmProperties.LlmProvider(
+        LlmProperties.LlmProvider(
           name = name,
           type = LlmProviderType.OPENAI,
         )

@@ -5,6 +5,7 @@ import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.constants.Message
 import io.tolgee.constants.MtServiceType
 import io.tolgee.development.testDataBuilder.data.OrganizationLlmProviderCreditsTestData
+import io.tolgee.development.testDataBuilder.data.OrganizationLlmProviderCreditsTestData.Companion.OPPER_ORGANIZATION_PROVIDER
 import io.tolgee.development.testDataBuilder.data.OrganizationLlmProviderCreditsTestData.Companion.ORGANIZATION_PROVIDER
 import io.tolgee.development.testDataBuilder.data.OrganizationLlmProviderCreditsTestData.Companion.TOLGEE_TYPE_ORGANIZATION_PROVIDER
 import io.tolgee.dtos.request.SuggestRequestDto
@@ -28,6 +29,7 @@ class OrganizationLlmProviderCreditsTest : ProjectAuthControllerTest("/v2/projec
   private var llmEnabledBefore: Boolean? = null
   private lateinit var llmProvidersBefore: MutableList<LlmProperties.LlmProvider>
   private var fakeLlmProvidersBefore = false
+  private var creditsPerUsdBefore: Double? = null
 
   @BeforeEach
   fun setup() {
@@ -36,6 +38,7 @@ class OrganizationLlmProviderCreditsTest : ProjectAuthControllerTest("/v2/projec
     llmEnabledBefore = llmProperties.enabled
     llmProvidersBefore = llmProperties.providers
     fakeLlmProvidersBefore = internalProperties.fakeLlmProviders
+    creditsPerUsdBefore = llmProperties.creditsPerUsd
     llmProperties.enabled = true
     llmProperties.providers =
       mutableListOf(
@@ -63,6 +66,7 @@ class OrganizationLlmProviderCreditsTest : ProjectAuthControllerTest("/v2/projec
     llmProperties.enabled = llmEnabledBefore
     llmProperties.providers = llmProvidersBefore
     internalProperties.fakeLlmProviders = fakeLlmProvidersBefore
+    llmProperties.creditsPerUsd = creditsPerUsdBefore
   }
 
   @Test
@@ -88,6 +92,14 @@ class OrganizationLlmProviderCreditsTest : ProjectAuthControllerTest("/v2/projec
   @Test
   fun `does not run prompt on organization provider reporting its own price when out of credits`() {
     runPrompt(TOLGEE_TYPE_ORGANIZATION_PROVIDER).andIsBadRequest.andHasErrorMessage(Message.OUT_OF_CREDITS)
+  }
+
+  @Test
+  fun `runs prompt on organization Opper provider when out of credits`() {
+    llmProperties.creditsPerUsd = 1000.0
+    runPrompt(OPPER_ORGANIZATION_PROVIDER).andIsOk.andAssertThatJson {
+      node("price").isEqualTo(0)
+    }
   }
 
   @Test

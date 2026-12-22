@@ -27,8 +27,10 @@ import io.tolgee.model.enums.LlmProviderType
 import io.tolgee.repository.LlmProviderRepository
 import io.tolgee.service.LlmPropertiesService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.util.Logging
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import io.tolgee.util.UrlSecurity
+import io.tolgee.util.logger
 import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
@@ -60,7 +62,7 @@ class LlmProviderService(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
   private val adminMtServiceFilter: AdminMtServiceFilter,
   private val resilientCacheAccessor: ResilientCacheAccessor,
-) {
+) : Logging {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
   private var lastUsedMap: MutableMap<String, Long> = mutableMapOf()
@@ -87,7 +89,7 @@ class LlmProviderService(
         val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
         repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
           val result = getProviderResponse(providerService, params, providerConfig, restTemplate)
-          result.price = if (result.price != 0) result.price else calculatePrice(providerConfig, result.usage)
+          result.price = getPrice(providerConfig, result)
           result.providerName = providerConfig.name
           result.model = providerConfig.model
           result
@@ -340,6 +342,22 @@ class LlmProviderService(
     }
   }
 
+  private fun getPrice(
+    providerConfig: LlmProviderDto,
+    result: PromptResult,
+  ): Int {
+    if (result.price != 0) return result.price
+    val creditsPerUsd = providerConfig.creditsPerUsd ?: return calculatePrice(providerConfig, result.usage)
+    val costInUsd = result.costInUsd
+    if (costInUsd == null) {
+      if (providerConfig.hasTokenPrice) {
+        logger.warn("LLM provider ${providerConfig.name} reported no cost, charging by token prices")
+      }
+      return calculatePrice(providerConfig, result.usage)
+    }
+    return (costInUsd * creditsPerUsd * 100).roundToInt()
+  }
+
   fun calculatePrice(
     providerConfig: LlmProviderDto,
     usage: PromptResult.Usage?,
@@ -359,8 +377,14 @@ class LlmProviderService(
   private fun LlmProviderDto.consumesCredits(): Boolean {
     // a TOLGEE provider returns its own price in the response, see callProviderInternal
     if (type == LlmProviderType.TOLGEE) return true
-    return inputTokenPrice > 0 || outputTokenPrice > 0
+    if (creditsPerUsd != null && tokenPriceInCreditsInput == null && tokenPriceInCreditsOutput == null) return true
+    return hasTokenPrice
   }
+
+  private val LlmProviderDto.creditsPerUsd: Double?
+    get() = tolgeeProperties.llm.creditsPerUsd.takeIf { type == LlmProviderType.OPPER && serverConfigured }
+
+  private val LlmProviderDto.hasTokenPrice: Boolean get() = inputTokenPrice > 0 || outputTokenPrice > 0
 
   private val LlmProviderDto.inputTokenPrice: Double get() = tokenPriceInCreditsInput ?: 0.0
 
