@@ -23,7 +23,10 @@ class ContentDeliveryFileStorageProvider(
   fun getStorage(config: StorageConfig): FileStorage {
     return bypassForTesting() ?: when (config) {
       is AzureBlobConfig -> {
-        azureFileStorageFactory.create(config)
+        azureFileStorageFactory.createSsrfSafe(
+          config,
+          allowLocalAddresses = tolgeeProperties.contentDelivery.storage.allowLocalAddresses,
+        )
       }
 
       is S3Config -> {
