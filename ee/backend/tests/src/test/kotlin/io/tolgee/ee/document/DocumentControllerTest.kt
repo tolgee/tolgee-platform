@@ -85,6 +85,8 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     performProjectAuthGet("translations?filterDocumentId=$documentId&languages=en").andIsOk.andAssertThatJson {
       node("_embedded.keys").isArray.hasSize(3)
       node("_embedded.keys[0].translations.en.text").isEqualTo("Data Processing Agreement")
+      node("_embedded.keys[0].keyName").isString.matches("dpa\\.docx/p1-[0-9a-f]{6}")
+      node("_embedded.keys[2].keyName").isString.matches("dpa\\.docx/p3-[0-9a-f]{6}")
       node("_embedded.keys[1].keyDescription").isEqualTo("paragraph")
       node("_embedded.keys[2].translations.en.text").isEqualTo("Final clause.")
     }

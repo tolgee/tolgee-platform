@@ -352,7 +352,8 @@ class DocumentService(
     document: Document,
     segment: DocxSegment,
   ): String =
-    "doc_" + DigestUtils.sha256Hex("${document.id}:${document.version}:${segment.position}:${segment.text}").take(12)
+    "${document.name.take(100)}/p${segment.position + 1}-" +
+      DigestUtils.sha256Hex("${document.id}:${document.version}:${segment.position}:${segment.text}").take(6)
 
   private fun newTranslation(
     key: Key,
