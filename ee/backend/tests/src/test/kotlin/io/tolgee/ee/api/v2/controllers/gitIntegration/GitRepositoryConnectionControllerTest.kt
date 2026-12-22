@@ -743,6 +743,16 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   }
 
   @Test
+  fun `the preview needs the right to see the translations of every pushed language`() {
+    loginAsUser(testData.pushOnly)
+    performAuthPost(projectUrl(pushUrl), null).andIsOk
+    performAuthGet(projectUrl(previewUrl)).andIsForbidden
+
+    loginAsUser(testData.englishPusher)
+    performAuthGet(projectUrl(previewUrl)).andIsForbidden
+  }
+
+  @Test
   @ProjectJWTAuthTestMethod
   fun `connecting and pushing need the feature, listing and disconnecting do not`() {
     enabledFeaturesProvider.forceEnabled = setOf()
