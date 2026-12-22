@@ -77,6 +77,9 @@ async fn ok_rejected_rate_limited_model_missing() {
     let openai = json!({ "route": "openai", "keyName": "openai-high-1", "model": "gpt-4.1" });
     let google = json!({ "route": "google-ai", "keyName": "google-ai-1", "model": "gemini" });
     let deepl = json!({ "route": "deepl" });
+    let translate = json!({ "route": "google-translate" });
+    let fine_tuned =
+        json!({ "route": "openai", "keyName": "openai-high-1", "model": "ft:gpt-4o:org::abc" });
     let cases = [
         (200, "", &openai, "ok"),
         (401, "", &openai, "rejected"),
@@ -87,6 +90,13 @@ async fn ok_rejected_rate_limited_model_missing() {
         (400, r#"{"reason":"API_KEY_INVALID"}"#, &google, "rejected"),
         (400, r#"{"reason":"OTHER"}"#, &google, "error"),
         (404, "", &deepl, "error"),
+        (
+            400,
+            r#"{"reason":"API_KEY_INVALID"}"#,
+            &translate,
+            "rejected",
+        ),
+        (200, "", &fine_tuned, "ok"),
     ];
     for (code, body, request, expected) in cases {
         let (base, _) = spawn_with_fake(Behaviour::Status(code, body.into(), vec![])).await;

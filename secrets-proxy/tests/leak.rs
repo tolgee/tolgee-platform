@@ -155,3 +155,30 @@ async fn no_key_in_response_log_or_metric() {
     );
     assert_clean("metrics", &metrics);
 }
+
+#[tokio::test]
+async fn streamed_success_logs_its_size() {
+    let (logs, _guard) = capture_logs();
+    let (base, _rec) = spawn_with_fake(Behaviour::Ok(serde_json::json!({ "a": 1 }))).await;
+    let body = reqwest::Client::new()
+        .post(format!("{base}/openai/v1/chat/completions"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
+        .header("authorization", "Bearer openai-low-1")
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
+    let expected = format!("\"response_bytes\":{}", body.len());
+    for _ in 0..50 {
+        if String::from_utf8_lossy(&logs.0.lock().unwrap()).contains(&expected) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!(
+        "{expected} not logged: {}",
+        String::from_utf8_lossy(&logs.0.lock().unwrap())
+    );
+}

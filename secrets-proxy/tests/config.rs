@@ -50,6 +50,7 @@ fn rejects_bad_key_name() {
             "caller_secrets = [\"{SECRET}\"]\n[openai.keys]\n\"{name}\" = \"sk-x\"\n"
         ));
         assert!(msg.contains("key name"), "{name}: {msg}");
+        assert!(!msg.contains(name), "{name}: {msg}");
     }
 }
 

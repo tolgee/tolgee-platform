@@ -7,8 +7,6 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class SecretsProxyTest {
-  private fun proxyAt(url: String?) = SecretsProxy(TolgeeProperties().apply { secretsProxy.url = url })
-
   @Test
   fun `matches urls under the proxy`() {
     val secretsProxy = proxyAt("http://secrets-proxy:8080")
@@ -102,4 +100,6 @@ class SecretsProxyTest {
     assertThat(proxyAt("http://p").matches("http://p/a b")).isFalse()
     assertThat(proxyAt("http://p").matches("not a url")).isFalse()
   }
+
+  private fun proxyAt(url: String?) = SecretsProxy(TolgeeProperties().apply { secretsProxy.url = url })
 }

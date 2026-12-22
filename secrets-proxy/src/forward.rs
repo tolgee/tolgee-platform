@@ -218,9 +218,9 @@ async fn respond(config: &Config, mut upstream: reqwest::Response, mut log: Call
         .increment(1);
     }
     if status.is_success() {
-        // rustc does not see that CallLog's Drop reads response_bytes
-        #[allow(unused_assignments)]
         let stream = upstream.bytes_stream().map(move |chunk| {
+            // binding the whole log keeps it alive until the stream drops; a field capture would not
+            let log = &mut log;
             if let Ok(bytes) = &chunk {
                 log.response_bytes += bytes.len() as u64;
             }

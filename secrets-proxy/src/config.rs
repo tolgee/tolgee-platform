@@ -193,14 +193,35 @@ impl Config {
         {
             bail!("every key, caller secret and region must be a valid HTTP header value");
         }
-        let names = [&self.openai, &self.anthropic, &self.google_ai]
-            .into_iter()
-            .flatten()
-            .flat_map(|section| section.keys.keys())
-            .chain(self.azure_openai.iter().flat_map(|s| s.keys.keys()));
-        for name in names {
-            if !valid_key_name(name) {
-                bail!("invalid key name {name:?}: must match ^[a-z0-9-]{{1,64}}$ and contain '-'");
+        let sections = [
+            (
+                "openai",
+                self.openai
+                    .as_ref()
+                    .map(|s| s.keys.keys().collect::<Vec<_>>()),
+            ),
+            (
+                "anthropic",
+                self.anthropic.as_ref().map(|s| s.keys.keys().collect()),
+            ),
+            (
+                "google_ai",
+                self.google_ai.as_ref().map(|s| s.keys.keys().collect()),
+            ),
+            (
+                "azure_openai",
+                self.azure_openai.as_ref().map(|s| s.keys.keys().collect()),
+            ),
+        ];
+        for (section, names) in sections {
+            if names
+                .into_iter()
+                .flatten()
+                .any(|name| !valid_key_name(name))
+            {
+                bail!(
+                    "[{section}.keys] has an invalid key name: each must match ^[a-z0-9-]{{1,64}}$ and contain '-'"
+                );
             }
         }
         for (name, entry) in self.azure_openai.iter().flat_map(|s| &s.keys) {

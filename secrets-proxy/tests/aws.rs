@@ -52,7 +52,9 @@ async fn signature_covers_host_taken_from_the_url() {
 #[tokio::test]
 async fn rejects_other_targets() {
     let (base, rec) = spawn_with_fake(Behaviour::Ok(serde_json::json!({}))).await;
-    let res = request(&base, &ROUTES[7])
+    let res = reqwest::Client::new()
+        .post(format!("{base}/aws-translate"))
+        .header("x-tolgee-proxy-secret", SECRET_A)
         .header(
             "x-amz-target",
             "AWSShineFrontendService_20170701.DeleteTerminology",

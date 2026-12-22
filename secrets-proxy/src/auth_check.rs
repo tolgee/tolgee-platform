@@ -123,7 +123,7 @@ fn plan(state: &AppState, check: &Check) -> Plan {
 }
 
 fn valid_model(config: &Config, model: &str) -> bool {
-    routes::is_name(model)
+    routes::is_name(&model.replace(':', "_"))
         && !model.contains("..")
         && !config.secret_values().iter().any(|s| model.contains(s))
 }
@@ -199,10 +199,14 @@ async fn probe(state: &AppState, (route, name, model): &CacheKey) -> CheckResult
         401 | 403 => CheckResult::Rejected,
         404 if route.is_llm() && *route != RouteId::AzureOpenAi => CheckResult::ModelMissing,
         429 => CheckResult::RateLimited,
-        400 if *route == RouteId::GoogleAi => match read_capped(&mut response).await {
-            Ok(Some(body)) if find(&body, b"API_KEY_INVALID").is_some() => CheckResult::Rejected,
-            _ => CheckResult::Error,
-        },
+        400 if matches!(route, RouteId::GoogleAi | RouteId::GoogleTranslate) => {
+            match read_capped(&mut response).await {
+                Ok(Some(body)) if find(&body, b"API_KEY_INVALID").is_some() => {
+                    CheckResult::Rejected
+                }
+                _ => CheckResult::Error,
+            }
+        }
         _ => CheckResult::Error,
     }
 }

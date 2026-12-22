@@ -109,14 +109,6 @@ class SecretsProxyShadowCheck(
     }
   }
 
-  private fun llmModel(
-    route: String,
-    provider: LlmProperties.LlmProvider,
-  ): String? {
-    if (route == SecretsProxy.ROUTE_AZURE_OPENAI) return provider.deployment
-    return provider.model
-  }
-
   private fun collectChecks(): List<Check> {
     val mt = tolgeeProperties.machineTranslation
     val llm =
@@ -136,6 +128,14 @@ class SecretsProxyShadowCheck(
       ).filter { it.second }.map { Check(it.first, null, null) }
     val precheck = tolgeeProperties.secretsProxy.precheck.map { Check(it.route, it.keyName, it.model) }
     return (llm + machineTranslation + precheck).distinct()
+  }
+
+  private fun llmModel(
+    route: String,
+    provider: LlmProperties.LlmProvider,
+  ): String? {
+    if (route == SecretsProxy.ROUTE_AZURE_OPENAI) return provider.deployment
+    return provider.model
   }
 
   companion object {

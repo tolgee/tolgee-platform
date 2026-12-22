@@ -17,18 +17,6 @@ class SecretsProxyConfigValidatorTest {
   private val secret = "s".repeat(32)
   private var properties = TolgeeProperties()
 
-  private fun validate() =
-    SecretsProxyConfigValidator(
-      properties,
-      SecretsProxy(properties),
-      LlmPropertiesService(properties, null),
-    ).afterPropertiesSet()
-
-  private fun withProxy() {
-    properties.secretsProxy.url = "http://secrets-proxy:8080"
-    properties.secretsProxy.secret = secret
-  }
-
   @Test
   fun `empty settings pass`() {
     assertThatCode { validate() }.doesNotThrowAnyException()
@@ -61,7 +49,16 @@ class SecretsProxyConfigValidatorTest {
 
   @Test
   fun `malformed url fails without echoing it`() {
-    listOf("not a url", "secrets-proxy:8080/x", "http:///x").forEach {
+    listOf(
+      "not a url",
+      "secrets-proxy:8080/x",
+      "http:///x",
+      "ftp://secrets-proxy:8080",
+      "http://secrets-proxy:8080?tenant=1",
+      "http://secrets-proxy:8080#x",
+      "http://user:pw@secrets-proxy:8080",
+      "http://secrets-proxy:8080/a/../b",
+    ).forEach {
       properties = TolgeeProperties()
       withProxy()
       properties.secretsProxy.url = it
@@ -217,15 +214,19 @@ class SecretsProxyConfigValidatorTest {
   }
 
   @Test
-  fun `llm provider with a key name off the proxy fails`() {
-    listOf("http://secrets-proxy.other:8080/openai", "https://api.openai.com", null).forEach { apiUrl ->
-      properties = TolgeeProperties()
-      withProxy()
-      properties.llm.providers.add(LlmProperties.LlmProvider(name = "gpt", apiUrl = apiUrl, apiKey = "openai-low"))
-      assertThatThrownBy { validate() }
-        .hasMessageContaining("tolgee.llm provider 'gpt' api-key is a secrets proxy key name")
-        .hasMessageNotContaining("openai-low")
-    }
+  fun `direct llm provider with a key name shaped key is not checked`() {
+    withProxy()
+    properties.llm.providers.add(LlmProperties.LlmProvider(apiUrl = "http://localhost:1234", apiKey = "lm-studio"))
+    assertThatCode { validate() }.doesNotThrowAnyException()
+  }
+
+  @Test
+  fun `disabled llm provider is not checked`() {
+    withProxy()
+    properties.llm.providers.add(
+      LlmProperties.LlmProvider(apiUrl = "http://secrets-proxy:8080/openai", apiKey = null, enabled = false),
+    )
+    assertThatCode { validate() }.doesNotThrowAnyException()
   }
 
   @Test
@@ -241,5 +242,17 @@ class SecretsProxyConfigValidatorTest {
     assertThat(SecretsProxyConfigValidator.isKeyName("Openai-1")).isFalse()
     assertThat(SecretsProxyConfigValidator.isKeyName("a-" + "b".repeat(63))).isFalse()
     assertThat(SecretsProxyConfigValidator.isKeyName("sk-proj_abc")).isFalse()
+  }
+
+  private fun validate() =
+    SecretsProxyConfigValidator(
+      properties,
+      SecretsProxy(properties),
+      LlmPropertiesService(properties, null),
+    ).afterPropertiesSet()
+
+  private fun withProxy() {
+    properties.secretsProxy.url = "http://secrets-proxy:8080"
+    properties.secretsProxy.secret = secret
   }
 }

@@ -27,7 +27,9 @@ class SecretsProxyConfigValidator(
       check(secret.isNullOrEmpty()) { "tolgee.secrets-proxy.secret is set but tolgee.secrets-proxy.url is empty" }
       return
     }
-    check(secretsProxy.isValidUrl(proxy.url!!)) { "tolgee.secrets-proxy.url is not a valid absolute URL" }
+    check(secretsProxy.isValidUrl(proxy.url!!)) {
+      "tolgee.secrets-proxy.url must be an absolute http(s) URL without user info, query, fragment or dot segments"
+    }
     check(secret != null && secret.length >= MIN_SECRET_LENGTH) {
       "tolgee.secrets-proxy.secret must be at least $MIN_SECRET_LENGTH characters when tolgee.secrets-proxy.url is set"
     }
@@ -58,20 +60,13 @@ class SecretsProxyConfigValidator(
 
   private fun validateLlmProviders() {
     if (!secretsProxy.enabled) return
-    llmPropertiesService.getMergedProviders().forEach { validateLlmProvider(it) }
+    llmPropertiesService.getMergedProviders().filter { it.enabled }.forEach { validateLlmProvider(it) }
   }
 
   private fun validateLlmProvider(provider: LlmProviderInterface) {
     val apiUrl = provider.apiUrl
-    val keyName = provider.apiKey?.let { isKeyName(it) } == true
-    if (apiUrl == null || !secretsProxy.matches(apiUrl)) {
-      check(!keyName) {
-        "tolgee.llm provider '${provider.name}' api-key is a secrets proxy key name " +
-          "but api-url does not point to tolgee.secrets-proxy.url"
-      }
-      return
-    }
-    check(keyName) {
+    if (apiUrl == null || !secretsProxy.matches(apiUrl)) return
+    check(provider.apiKey?.let { isKeyName(it) } == true) {
       "tolgee.llm provider '${provider.name}' api-key must be a secrets proxy key name " +
         "(lowercase letters, digits and at least one '-') when api-url points to tolgee.secrets-proxy.url"
     }

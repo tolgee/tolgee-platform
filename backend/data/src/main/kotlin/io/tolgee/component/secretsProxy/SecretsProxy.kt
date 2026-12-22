@@ -21,6 +21,14 @@ class SecretsProxy(
       return checkNotNull(url) { "tolgee.secrets-proxy.url must be set when the secrets proxy is used" }.trimEnd('/')
     }
 
+  fun routeUrl(route: String): String = "$base/$route"
+
+  fun routeOf(url: String): String? {
+    if (!matches(url)) return null
+    val rest = path(parse(url)!!).removePrefix(path(parse(base)!!)).trimStart('/')
+    return rest.substringBefore('/').ifEmpty { null }
+  }
+
   fun matches(url: String): Boolean {
     if (!enabled) return false
     val proxyUri = parse(base) ?: return false
@@ -32,15 +40,11 @@ class SecretsProxy(
       (path(uri) == path(proxyUri) || path(uri).startsWith(path(proxyUri) + "/"))
   }
 
-  fun routeUrl(route: String): String = "$base/$route"
-
-  fun routeOf(url: String): String? {
-    if (!matches(url)) return null
-    val rest = path(parse(url)!!).removePrefix(path(parse(base)!!)).trimStart('/')
-    return rest.substringBefore('/').ifEmpty { null }
+  fun isValidUrl(url: String): Boolean {
+    val uri = parse(url) ?: return false
+    if (uri.scheme.lowercase() !in setOf("http", "https")) return false
+    return uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null && !hasDotSegment(uri)
   }
-
-  fun isValidUrl(url: String) = parse(url) != null
 
   private fun parse(url: String): URI? =
     try {
