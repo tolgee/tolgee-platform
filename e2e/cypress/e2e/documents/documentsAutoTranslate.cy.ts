@@ -47,6 +47,38 @@ describe('Document auto-translation', () => {
     gcy('document-row').should('have.length', 1);
   });
 
+  it('warns when the backend skipped auto-translation', () => {
+    cy.visit(`${HOST}/projects/${projectId}/documents`);
+    cy.intercept('POST', '**/documents?*', (req) =>
+      req.continue((res) => {
+        res.body.autoTranslationSkippedReason = 'NO_LLM_PROVIDER';
+      })
+    ).as('upload');
+    uploadDialog.open();
+    uploadDialog.attachFile('documents/agreement.docx');
+    uploadDialog.openAutoTranslateSection();
+    uploadDialog.autoTranslate.switchInput().click();
+    uploadDialog.submit();
+
+    cy.wait('@upload');
+    uploadDialog.skippedAutoTranslationWarning().should('be.visible');
+  });
+
+  it('hides auto-translation from a user who cannot machine translate', () => {
+    login('documents_e2e_editor');
+    cy.visit(`${HOST}/projects/${projectId}/documents`);
+    cy.intercept('POST', '**/documents?*').as('upload');
+    uploadDialog.open();
+    uploadDialog.attachFile('documents/agreement.docx');
+    uploadDialog.autoTranslateSection().should('not.exist');
+    uploadDialog.submit();
+
+    cy.wait('@upload').then(({ request }) => {
+      expect(request.url).to.include('autoTranslate=false');
+    });
+    gcy('document-row').should('have.length', 1);
+  });
+
   it('keeps the documents settings after reload', () => {
     const fields = new E2DocumentAutoTranslateFields();
     visitProjectSettingsAdvanced(projectId);

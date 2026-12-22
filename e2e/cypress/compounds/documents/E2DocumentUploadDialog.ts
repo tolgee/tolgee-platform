@@ -19,6 +19,14 @@ export class E2DocumentUploadDialog {
     gcy('document-upload-auto-translate-summary').click();
   }
 
+  autoTranslateSection() {
+    return gcy('document-upload-auto-translate');
+  }
+
+  skippedAutoTranslationWarning() {
+    return gcy('document-upload-auto-translate-skipped');
+  }
+
   submit() {
     gcy('document-upload-submit').click();
   }

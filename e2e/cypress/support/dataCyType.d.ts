@@ -460,6 +460,7 @@ declare namespace DataCy {
         "document-row-name": true;
         "document-title": true;
         "document-upload-auto-translate": true;
+        "document-upload-auto-translate-skipped": true;
         "document-upload-auto-translate-summary": true;
         "document-upload-dialog": true;
         "document-upload-error": true;
