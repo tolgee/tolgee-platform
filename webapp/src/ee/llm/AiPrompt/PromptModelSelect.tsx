@@ -3,6 +3,7 @@ import { useTranslate } from '@tolgee/react';
 import { InfoCircle } from '@untitled-ui/icons-react';
 
 import { components } from 'tg.service/apiSchema.generated';
+import { getProviderHosting } from 'tg.ee.module/llm/getProviderHosting';
 
 type ProvidersModel =
   components['schemas']['CollectionModelLlmProviderSimpleModel'];
@@ -50,6 +51,17 @@ export const PromptModelSelect = ({
                   name: i.resolvesToName,
                 })
               : i.name}
+            {getProviderHosting(i) && (
+              <Typography
+                component="span"
+                variant="body2"
+                color="textSecondary"
+                ml={1}
+                data-cy="ai-prompt-provider-hosting"
+              >
+                {getProviderHosting(i)}
+              </Typography>
+            )}
           </MenuItem>
         ))}
       </Select>

@@ -20,6 +20,8 @@ class LlmProviderSimpleModelAssembler :
       entity.type,
       entity.tokenPriceInCreditsInput,
       entity.tokenPriceInCreditsOutput,
+      entity.operatedBy,
+      entity.hostedIn,
     )
   }
 }

@@ -10,6 +10,8 @@ tolgee:
         api-url: "https://mock.test"
         token-price-in-credits-input: 2.0
         token-price-in-credits-output: 1.5
+        operated-by: "Mock AI"
+        hosted-in: "EU"
   billing:
     enabled: false
   frontend-url: http://localhost:${TOLGEE_E2E_FRONTEND_PORT:8202}

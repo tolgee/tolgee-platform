@@ -12,6 +12,10 @@ open class LlmProviderSimpleModel(
   var type: LlmProviderType,
   var tokenPriceInCreditsInput: Double?,
   var tokenPriceInCreditsOutput: Double?,
+  @field:Schema(description = "Company that runs the model. Null when the server configuration doesn't say.")
+  var operatedBy: String? = null,
+  @field:Schema(description = "Where the model runs, e.g. `EU`. Null when the server configuration doesn't say.")
+  var hostedIn: String? = null,
   @field:Schema(
     description =
       "Name of the concrete provider the server default (\"default\" provider) currently resolves to. " +

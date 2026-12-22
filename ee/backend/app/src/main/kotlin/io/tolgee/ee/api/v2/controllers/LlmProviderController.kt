@@ -77,6 +77,8 @@ class LlmProviderController(
       type = provider.type,
       tokenPriceInCreditsInput = provider.tokenPriceInCreditsInput,
       tokenPriceInCreditsOutput = provider.tokenPriceInCreditsOutput,
+      operatedBy = provider.operatedBy,
+      hostedIn = provider.hostedIn,
       resolvesToName = defaultName,
     )
   }

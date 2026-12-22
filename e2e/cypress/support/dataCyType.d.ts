@@ -79,6 +79,7 @@ declare namespace DataCy {
         "ai-prompt-preview-more-button": true;
         "ai-prompt-preview-on-all": true;
         "ai-prompt-preview-on-dataset": true;
+        "ai-prompt-provider-hosting": true;
         "ai-prompt-provider-item": true;
         "ai-prompt-provider-rename-button": true;
         "ai-prompt-provider-select": true;
@@ -660,6 +661,7 @@ declare namespace DataCy {
         "llm-provider-form-text-field": true;
         "llm-provider-form-type-select": true;
         "llm-provider-form-type-select-item": true;
+        "llm-provider-item-hosting": true;
         "llm-provider-item-menu": true;
         "llm-provider-item-name": true;
         "llm-provider-item-type": true;

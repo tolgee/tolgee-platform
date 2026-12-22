@@ -89,6 +89,34 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `all-available says who runs a server model and where, also for the default entry`() {
+    llmProperties.providers =
+      mutableListOf(
+        LlmProperties.LlmProvider(
+          name = "mistral",
+          type = LlmProviderType.OPENAI,
+          apiUrl = "http://test.com",
+          operatedBy = "Mistral",
+          hostedIn = "EU",
+        ),
+      )
+    performAuthGet(
+      "/v2/organizations/${testData.organization.self.id}/llm-providers/all-available",
+    ).andIsOk.andAssertThatJson {
+      node("_embedded.providers").isArray.hasSize(3)
+      node("_embedded.providers[0].name").isEqualTo("default")
+      node("_embedded.providers[0].operatedBy").isEqualTo("Mistral")
+      node("_embedded.providers[0].hostedIn").isEqualTo("EU")
+      node("_embedded.providers[1].name").isEqualTo("organization-provider")
+      node("_embedded.providers[1].operatedBy").isEqualTo(null)
+      node("_embedded.providers[1].hostedIn").isEqualTo(null)
+      node("_embedded.providers[2].name").isEqualTo("mistral")
+      node("_embedded.providers[2].operatedBy").isEqualTo("Mistral")
+      node("_embedded.providers[2].hostedIn").isEqualTo("EU")
+    }
+  }
+
+  @Test
   fun `synthetic default entry resolves to first provider when not configured`() {
     llmProperties.providers =
       mutableListOf(
