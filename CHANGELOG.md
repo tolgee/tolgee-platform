@@ -1,3 +1,10 @@
+# [3.268.0](https://github.com/tolgee/tolgee-platform/compare/v3.267.5...v3.268.0) (2026-12-22)
+
+
+### Features
+
+* expire password reset and e-mail verification links, allow cancelling a pending e-mail change ([#4225](https://github.com/tolgee/tolgee-platform/issues/4225)) ([f9b4641](https://github.com/tolgee/tolgee-platform/commit/f9b46414edc810842fbf4b1772e0b32d62bc5271))
+
 ## [3.267.5](https://github.com/tolgee/tolgee-platform/compare/v3.267.4...v3.267.5) (2026-12-21)
 
 
