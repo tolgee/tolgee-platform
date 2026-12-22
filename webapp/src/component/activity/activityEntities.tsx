@@ -697,6 +697,11 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
           return <T keyName="activity_entity_document.format" />;
         },
       },
+      version: {
+        label() {
+          return <T keyName="activity_entity_document.version" />;
+        },
+      },
     },
   },
 };
