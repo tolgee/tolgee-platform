@@ -103,6 +103,9 @@ export const DocumentsView = () => {
               languages={targetLanguages}
               selected={selection.includes(document.id)}
               onToggleSelect={() => toggleSelect(document.id)}
+              onDeleted={() =>
+                setSelection((s) => s.filter((id) => id !== document.id))
+              }
             />
           )}
           emptyPlaceholder={

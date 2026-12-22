@@ -17,12 +17,12 @@ const StyledBar = styled('div')`
   position: sticky;
   bottom: ${({ theme }) => theme.spacing(2)};
   display: flex;
-  gap: 12px;
+  gap: ${({ theme }) => theme.spacing(1.5)};
   align-items: center;
   width: fit-content;
   margin-top: ${({ theme }) => theme.spacing(2)};
-  padding: 6px 12px 6px 20px;
-  border-radius: 6px;
+  padding: ${({ theme }) => theme.spacing(1, 1.5, 1, 2.5)};
+  border-radius: ${({ theme }) => theme.spacing(1)};
   background-color: ${({ theme }) =>
     theme.palette.mode === 'dark'
       ? theme.palette.emphasis[200]

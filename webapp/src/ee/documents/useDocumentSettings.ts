@@ -1,6 +1,6 @@
 import { useProjectLanguages } from 'tg.hooks/useProjectLanguages';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
-import { AutoTranslateValue } from './DocumentAutoTranslateFields';
+import { AutoTranslateValue } from 'tg.ee.module/documents/DocumentAutoTranslateFields';
 
 export const useDocumentSettings = (projectId: number) => {
   const languages = useProjectLanguages().filter((l) => !l.base);

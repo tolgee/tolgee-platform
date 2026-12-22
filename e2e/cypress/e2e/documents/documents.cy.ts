@@ -1,4 +1,3 @@
-import 'cypress-file-upload';
 import { login, uploadDocument } from '../../common/apiCalls/common';
 import { documentsTestData } from '../../common/apiCalls/testData/testData';
 import { HOST } from '../../common/constants';
@@ -7,9 +6,11 @@ import { waitForGlobalLoading } from '../../common/loading';
 import { gcy, gcyAdvanced } from '../../common/shared';
 import { openBatchOperationMenu } from '../../common/batchOperations';
 import { getTranslationEditor } from '../../common/translations';
+import { E2DocumentUploadDialog } from '../../compounds/documents/E2DocumentUploadDialog';
 
 describe('Document translation', () => {
   let projectId: number;
+  const uploadDialog = new E2DocumentUploadDialog();
 
   beforeEach(() => {
     setFeature('DOCUMENT_TRANSLATION', true);
@@ -27,13 +28,11 @@ describe('Document translation', () => {
 
   it('uploads, translates and downloads a document', () => {
     cy.visit(`${HOST}/projects/${projectId}/documents`);
-    gcy('global-plus-button').click();
-    gcy('document-upload-dialog')
-      .find('input[type="file"]')
-      .attachFile('documents/agreement.docx', { subjectType: 'input' });
-    gcy('document-upload-auto-translate-summary').click();
-    gcy('document-auto-translate-switch').click();
-    gcy('document-upload-submit').click();
+    uploadDialog.open();
+    uploadDialog.attachFile('documents/agreement.docx');
+    uploadDialog.openAutoTranslateSection();
+    uploadDialog.autoTranslate.switchInput().click();
+    uploadDialog.submit();
     gcy('document-upload-dialog').should('not.exist');
     gcy('document-row').should('have.length', 1);
 
@@ -94,13 +93,11 @@ describe('Document translation', () => {
     gcy('document-row').should('have.length', 1);
 
     cy.intercept('POST', '**/documents?*').as('upload');
-    gcy('global-plus-button').click();
-    gcy('document-upload-dialog')
-      .find('input[type="file"]')
-      .attachFile('documents/agreement.docx', { subjectType: 'input' });
-    gcy('document-upload-auto-translate-summary').click();
-    gcy('document-auto-translate-switch').click();
-    gcy('document-upload-submit').click();
+    uploadDialog.open();
+    uploadDialog.attachFile('documents/agreement.docx');
+    uploadDialog.openAutoTranslateSection();
+    uploadDialog.autoTranslate.switchInput().click();
+    uploadDialog.submit();
     cy.wait('@upload').its('response.body.version').should('eq', 2);
     gcy('document-upload-dialog').should('not.exist');
     gcy('document-row').should('have.length', 1);

@@ -35,6 +35,15 @@ describe('Document download', () => {
     setFeature('DOCUMENT_TRANSLATION', false);
   });
 
+  const expectListedBefore = (first: DataCy.Value, second: DataCy.Value) =>
+    gcy(first).then(([firstElement]) =>
+      gcy(second).then(([secondElement]) =>
+        expect(firstElement.compareDocumentPosition(secondElement)).to.eq(
+          Node.DOCUMENT_POSITION_FOLLOWING
+        )
+      )
+    );
+
   const waitForZip = () =>
     cy.wait('@exportZip').then(({ request, response }) => {
       expect(response.statusCode).to.eq(200);
@@ -51,13 +60,9 @@ describe('Document download', () => {
     gcy('document-download-format-docx').should('be.visible');
     gcy('document-download-format-pdf').should('be.visible');
     gcy('document-download-format-both').should('be.visible');
-    gcy('document-download-selected-languages').then(([selected]) =>
-      gcy('document-download-all-languages').then(([all]) =>
-        expect(
-          selected.compareDocumentPosition(all) &
-            Node.DOCUMENT_POSITION_FOLLOWING
-        ).to.be.greaterThan(0)
-      )
+    expectListedBefore(
+      'document-download-selected-languages',
+      'document-download-all-languages'
     );
     ['en', 'cs', 'de'].forEach((language) =>
       gcyAdvanced({ value: 'document-download-item', language }).should(
@@ -71,6 +76,23 @@ describe('Document download', () => {
       languageTags: ['cs', 'de', 'en'],
       formats: 'DOCX',
     });
+  });
+
+  it('downloads both formats of the selected languages as a ZIP', () => {
+    cy.visit(`${HOST}/projects/${projectId}/documents/${documentIds[0]}`);
+    waitForGlobalLoading();
+    gcy('document-download-button').click();
+    gcy('document-download-format-both').click();
+    gcy('document-download-selected-languages').click();
+
+    // e2e has no Gotenberg, so only the request is asserted
+    cy.wait('@exportZip')
+      .its('request.query')
+      .should('deep.equal', {
+        documentIds: documentIds[0],
+        languageTags: ['en', 'cs'],
+        formats: ['DOCX', 'PDF'],
+      });
   });
 
   it('downloads selected documents and all documents from the list', () => {

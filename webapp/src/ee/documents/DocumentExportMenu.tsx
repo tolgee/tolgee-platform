@@ -12,6 +12,7 @@ import { Download01 } from '@untitled-ui/icons-react';
 import { T } from '@tolgee/react';
 
 import { useProjectLanguages } from 'tg.hooks/useProjectLanguages';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { components } from 'tg.service/apiSchema.generated';
 import {
@@ -42,8 +43,9 @@ export const DocumentExportMenu = ({
 }: Props) => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [format, setFormat] = useState<DownloadFormat>('DOCX');
+  const { satisfiesLanguageAccess } = useProjectPermissions();
   const languages = useProjectLanguages()
-    .slice()
+    .filter((l) => satisfiesLanguageAccess('translations.view', l.id))
     .sort((a, b) => Number(b.base) - Number(a.base));
   const { download, isLoading } = useDocumentDownload(projectId);
 

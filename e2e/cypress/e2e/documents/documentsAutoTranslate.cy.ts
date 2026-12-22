@@ -1,17 +1,15 @@
-import 'cypress-file-upload';
 import { login } from '../../common/apiCalls/common';
 import { documentsTestData } from '../../common/apiCalls/testData/testData';
 import { HOST } from '../../common/constants';
 import { setFeature } from '../../common/features';
 import { waitForGlobalLoading } from '../../common/loading';
-import {
-  gcy,
-  gcyAdvanced,
-  visitProjectSettingsAdvanced,
-} from '../../common/shared';
+import { gcy, visitProjectSettingsAdvanced } from '../../common/shared';
+import { E2DocumentUploadDialog } from '../../compounds/documents/E2DocumentUploadDialog';
+import { E2DocumentAutoTranslateFields } from '../../compounds/documents/E2DocumentAutoTranslateFields';
 
 describe('Document auto-translation', () => {
   let projectId: number;
+  const uploadDialog = new E2DocumentUploadDialog();
 
   beforeEach(() => {
     setFeature('DOCUMENT_TRANSLATION', true);
@@ -30,15 +28,11 @@ describe('Document auto-translation', () => {
   it('auto-translates an uploaded document into the selected language', () => {
     cy.visit(`${HOST}/projects/${projectId}/documents`);
     cy.intercept('POST', '**/documents?*').as('upload');
-    gcy('global-plus-button').click();
-    gcy('document-upload-dialog')
-      .find('input[type="file"]')
-      .attachFile('documents/agreement.docx', { subjectType: 'input' });
-    gcy('document-upload-auto-translate-summary').click();
-    gcyAdvanced({ value: 'document-auto-translate-language', language: 'de' })
-      .find('input')
-      .click();
-    gcy('document-upload-submit').click();
+    uploadDialog.open();
+    uploadDialog.attachFile('documents/agreement.docx');
+    uploadDialog.openAutoTranslateSection();
+    uploadDialog.autoTranslate.languageInput('de').click();
+    uploadDialog.submit();
 
     cy.wait('@upload').then(({ request, response }) => {
       expect(request.url).to.include('autoTranslate=true');
@@ -54,27 +48,20 @@ describe('Document auto-translation', () => {
   });
 
   it('keeps the documents settings after reload', () => {
+    const fields = new E2DocumentAutoTranslateFields();
     visitProjectSettingsAdvanced(projectId);
-    gcy('document-auto-translate-switch').find('input').should('be.checked');
-    gcyAdvanced({ value: 'document-auto-translate-language', language: 'de' })
-      .find('input')
-      .click();
+    fields.switchInput().should('be.checked');
+    fields.languageInput('de').click();
     waitForGlobalLoading();
-    gcy('document-auto-translate-switch').find('input').click();
+    fields.switchInput().click();
     waitForGlobalLoading();
 
     cy.reload();
-    gcy('document-auto-translate-switch')
-      .find('input')
-      .should('not.be.checked');
-    gcy('document-auto-translate-switch').find('input').click();
+    fields.switchInput().should('not.be.checked');
+    fields.switchInput().click();
     waitForGlobalLoading();
     cy.reload();
-    gcyAdvanced({ value: 'document-auto-translate-language', language: 'cs' })
-      .find('input')
-      .should('be.checked');
-    gcyAdvanced({ value: 'document-auto-translate-language', language: 'de' })
-      .find('input')
-      .should('not.be.checked');
+    fields.languageInput('cs').should('be.checked');
+    fields.languageInput('de').should('not.be.checked');
   });
 });

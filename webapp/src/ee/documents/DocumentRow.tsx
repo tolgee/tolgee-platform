@@ -82,12 +82,14 @@ export const DocumentRow = ({
   languages,
   selected,
   onToggleSelect,
+  onDeleted,
 }: {
   document: DocumentModel;
   projectId: number;
   languages: LanguageModel[];
   selected: boolean;
   onToggleSelect: () => void;
+  onDeleted: () => void;
 }) => {
   const { satisfiesPermission } = useProjectPermissions();
   const { t } = useTranslate();
@@ -111,9 +113,10 @@ export const DocumentRow = ({
         />
       ),
       onConfirm: () =>
-        deleteMutation.mutate({
-          path: { projectId, documentId: document.id },
-        }),
+        deleteMutation.mutate(
+          { path: { projectId, documentId: document.id } },
+          { onSuccess: onDeleted }
+        ),
     });
 
   return (
