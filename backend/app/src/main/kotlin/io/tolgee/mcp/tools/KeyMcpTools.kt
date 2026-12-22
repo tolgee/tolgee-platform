@@ -202,6 +202,8 @@ class KeyMcpTools(
             )
           }
 
+        languagesFacade.getByTags(keys.flatMap { it.translations.keys }.distinct())
+
         val relatedKeysInOrder =
           request.arguments
             .getListOfLists("relatedKeysInOrder")
@@ -209,8 +211,12 @@ class KeyMcpTools(
 
         val created =
           keyFacade
-            .importKeys(ImportKeysDto(keys, relatedKeysInOrder), branch, checkNamespaceFeature = true)
-            .map { KeyRef(it.name, it.namespace?.name) }
+            .importKeys(
+              ImportKeysDto(keys, relatedKeysInOrder),
+              branch,
+              checkNamespaceFeature = true,
+              autoTranslate = true,
+            ).map { KeyRef(it.name, it.namespace?.name) }
         CreatedKeys(
           created = created.isNotEmpty(),
           keyCount = created.size,

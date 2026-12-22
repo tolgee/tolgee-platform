@@ -115,6 +115,12 @@ class ActivityRevision : java.io.Serializable {
   @Transient
   var isInitializedByInterceptor: Boolean = false
 
+  /**
+   * Auto-translation runs for this import even when the project does not auto-translate imported items.
+   */
+  @Transient
+  var autoTranslateImport: Boolean = false
+
   @Transient
   var cancelledBatchJobExecutionCount: Int? = null
 
@@ -127,6 +133,7 @@ class ActivityRevision : java.io.Serializable {
       it.authorId = authorId
       it.actingAuthorId = actingAuthorId
       it.batchJobChunkExecution = batchJobChunkExecution
+      it.autoTranslateImport = autoTranslateImport
     }
 
   companion object {

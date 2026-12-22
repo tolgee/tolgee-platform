@@ -55,7 +55,11 @@ class AutoTranslationEventHandler(
       autoTranslationService.getConfigs(
         entityManager.getReference(Project::class.java, projectId),
       )
-    return autoTranslationService.startsForActivity(event.activityRevision.type, configs)
+    return autoTranslationService.startsForActivity(
+      event.activityRevision.type,
+      configs,
+      event.activityRevision.autoTranslateImport,
+    )
   }
 
   private fun OnProjectActivityStoredEvent.isLowVolumeActivity() =

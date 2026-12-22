@@ -386,10 +386,11 @@ class AutoTranslationService(
   fun startsForActivity(
     activityType: ActivityType?,
     configs: Collection<AutoTranslationConfig>,
+    autoTranslateImport: Boolean = false,
   ): Boolean {
     if (configs.none { translatesLanguage(it) }) return false
     if (activityType in LOW_VOLUME_ACTIVITIES) return true
-    return activityType in IMPORT_ACTIVITIES && configs.any { it.enableForImport }
+    return activityType in IMPORT_ACTIVITIES && (autoTranslateImport || configs.any { it.enableForImport })
   }
 
   fun translatesLanguage(config: AutoTranslationConfig): Boolean = config.usingTm || config.usingPrimaryMtService

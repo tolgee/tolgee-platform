@@ -2,6 +2,7 @@ package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
+import io.tolgee.development.testDataBuilder.data.AutoTranslateTestData
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.enums.Scope
@@ -61,6 +62,35 @@ class McpKeyToolsTest : AbstractMcpTest() {
     assertThat(json["totalPages"].asInt()).isEqualTo(1)
     val keyNames = (0 until json["items"].size()).map { json["items"][it]["keyName"].asString() }
     assertThat(keyNames).containsExactlyInAnyOrder("first.key", "second.key", "third.key")
+  }
+
+  @Test
+  fun `create_keys auto-translates new keys when auto-translation of imports is off`() {
+    val testData = AutoTranslateTestData()
+    val saved = createTestDataWithPak(pakKey = "auto_translate_pak_key", base = testData)
+    val projectId = saved.projectId
+    val autoTranslateClient = createMcpClientWithPak(saved.apiKey.encodedKey!!)
+
+    assertToolSucceeds(
+      autoTranslateClient,
+      "create_keys",
+      mapOf(
+        "projectId" to projectId,
+        "keys" to listOf(mapOf("name" to "new.key", "translations" to mapOf("en" to "This is beautiful"))),
+      ),
+    )
+
+    waitForNotThrowing(timeout = 10_000) {
+      executeInNewTransaction(transactionManager) {
+        val german =
+          keyService
+            .get(projectId, "new.key", null)
+            .translations
+            .find { it.language.id == testData.germanLanguage.id }
+        german?.text.assert.isEqualTo("Es ist schön.")
+        german?.auto.assert.isEqualTo(true)
+      }
+    }
   }
 
   @Test
