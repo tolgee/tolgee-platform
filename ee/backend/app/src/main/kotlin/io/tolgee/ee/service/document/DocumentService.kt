@@ -77,6 +77,8 @@ class DocumentService(
     pageable: Pageable,
   ): Page<Document> = documentRepository.findAllByProjectId(projectId, pageable)
 
+  fun count(projectId: Long): Int = documentRepository.countByProjectId(projectId).toInt()
+
   fun get(
     projectId: Long,
     documentId: Long,
@@ -323,6 +325,11 @@ class DocumentService(
     val lastChange = translations.lastUpdate?.time
     return "${document.id}:${document.version}:${language.tag}:${translations.translationCount}:$lastChange"
   }
+
+  fun getLanguages(
+    projectId: Long,
+    languageTags: Collection<String>,
+  ): List<LanguageDto> = languageTags.map { findLanguage(projectId, it) }
 
   private fun findLanguage(
     projectId: Long,

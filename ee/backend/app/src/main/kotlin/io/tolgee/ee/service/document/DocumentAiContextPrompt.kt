@@ -116,6 +116,19 @@ object DocumentAiContextPrompt {
     return DocumentAiContext(summary = summary, termsByLanguage = termsByLanguage)
   }
 
+  fun termsFor(
+    context: DocumentAiContext,
+    targetTag: String,
+    glossarySources: Set<String>,
+  ): List<Map<String, Any>> =
+    context.termsByLanguage[targetTag]
+      .orEmpty()
+      .filter { it.term.lowercase() !in glossarySources }
+      .map { term ->
+        if (term.doNotTranslate) return@map mapOf("term" to term.term, "doNotTranslate" to true)
+        mapOf("term" to term.term, "translation" to term.translation.orEmpty())
+      }
+
   private fun parseTerm(
     node: JsonNode,
     languageTags: List<String>,
@@ -141,17 +154,4 @@ object DocumentAiContextPrompt {
   )
 
   private fun JsonNode.stringField(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
-
-  fun termsFor(
-    context: DocumentAiContext,
-    targetTag: String,
-    glossarySources: Set<String>,
-  ): List<Map<String, Any>> =
-    context.termsByLanguage[targetTag]
-      .orEmpty()
-      .filter { it.term.lowercase() !in glossarySources }
-      .map { term ->
-        if (term.doNotTranslate) return@map mapOf("term" to term.term, "doNotTranslate" to true)
-        mapOf("term" to term.term, "translation" to term.translation.orEmpty())
-      }
 }

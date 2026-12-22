@@ -292,7 +292,31 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     performProjectAuthGet("documents/export-zip?$ids&languageTags=cs&formats=PDF")
       .andIsBadRequest
       .andHasErrorMessage(Message.DOCUMENT_EXPORT_TOO_LARGE)
-    performProjectAuthGet("documents/export-zip?$ids&languageTags=cs&formats=DOCX").andIsNotFound
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the PDF entry limit does not apply to DOCX-only ZIPs`() {
+    save()
+    val ids =
+      (1..DocumentExportService.MAX_ZIP_PDF_ENTRIES + 1).joinToString("&") {
+        "documentIds=${upload("doc$it.docx", "Text $it.")}"
+      }
+
+    unzip(exportZip("$ids&languageTags=cs&formats=DOCX").response.contentAsByteArray)
+      .assert
+      .hasSize(DocumentExportService.MAX_ZIP_PDF_ENTRIES + 1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP export returns 404 for an unknown language before streaming`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+
+    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=cs&languageTags=xx-unknown")
+      .andIsNotFound
+      .andHasErrorMessage(Message.LANGUAGE_NOT_FOUND)
   }
 
   @Test

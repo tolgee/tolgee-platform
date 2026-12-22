@@ -78,7 +78,7 @@ class DocumentAiTranslationServiceEeImpl(
     val target: LanguageDto,
     val before: List<ContextParagraph>,
     val after: List<ContextParagraph>,
-    val context: DocumentAiContext?,
+    val context: DocumentAiContext,
     val coroutineContext: CoroutineContext,
   )
 
@@ -217,7 +217,7 @@ class DocumentAiTranslationServiceEeImpl(
     chunk: Chunk,
     target: LanguageDto,
     maxSourceChars: Int,
-    context: DocumentAiContext?,
+    context: DocumentAiContext,
   ): List<Long> {
     val toTranslate = chunk.keyIds.filter { chunk.needsTranslation(it, target) }
     if (toTranslate.isEmpty()) return emptyList()
@@ -294,12 +294,13 @@ class DocumentAiTranslationServiceEeImpl(
           before = request.before,
           after = request.after,
           items = items,
-          documentSummary = request.context?.summary,
+          documentSummary = request.context.summary,
           terms =
-            request.context?.let { context ->
-              val glossarySources = glossary.mapNotNull { (it["source"] as? String)?.lowercase() }.toSet()
-              DocumentAiContextPrompt.termsFor(context, request.target.tag, glossarySources)
-            } ?: listOf(),
+            DocumentAiContextPrompt.termsFor(
+              request.context,
+              request.target.tag,
+              glossary.mapNotNull { (it["source"] as? String)?.lowercase() }.toSet(),
+            ),
         ),
         objectMapper,
       )

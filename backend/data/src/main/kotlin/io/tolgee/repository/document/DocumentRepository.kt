@@ -15,6 +15,8 @@ interface DocumentRepository : JpaRepository<Document, Long> {
     pageable: Pageable,
   ): Page<Document>
 
+  fun countByProjectId(projectId: Long): Long
+
   fun findByProjectIdAndId(
     projectId: Long,
     id: Long,

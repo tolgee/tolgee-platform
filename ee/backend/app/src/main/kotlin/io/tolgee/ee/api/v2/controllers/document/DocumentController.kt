@@ -253,15 +253,15 @@ class DocumentController(
     @RequestParam(defaultValue = "DOCX") formats: List<DocumentFormat>,
   ): ResponseEntity<StreamingResponseBody> {
     val projectId = projectHolder.project.id
-    val tags = languageTags.toSet()
     val distinctFormats = formats.toSet()
-    securityService.checkLanguageViewPermissionByTag(projectId, tags)
+    securityService.checkLanguageViewPermissionByTag(projectId, languageTags)
+    val tags = documentService.getLanguages(projectId, languageTags.distinct()).mapTo(mutableSetOf()) { it.tag }
     val distinctIds = documentIds?.distinct()
-    distinctIds?.let { documentExportService.checkZipExport(it.size, tags, distinctFormats) }
+    val documentCount = distinctIds?.size ?: documentService.count(projectId)
+    documentExportService.checkZipExport(documentCount, tags, distinctFormats)
     val documents =
       distinctIds?.let { documentService.getAll(projectId, it) }
         ?: documentService.list(projectId, Pageable.unpaged()).content
-    documentExportService.checkZipExport(documents.size, tags, distinctFormats)
     val zipName = documents.singleOrNull()?.name?.substringBeforeLast('.') ?: "documents"
     return ResponseEntity
       .ok()
