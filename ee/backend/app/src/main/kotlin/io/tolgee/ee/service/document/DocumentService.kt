@@ -21,10 +21,12 @@ import io.tolgee.model.document.ProjectType
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
+import io.tolgee.model.key.KeyMeta
+import io.tolgee.model.translation.Translation
 import io.tolgee.repository.TranslationRepository
 import io.tolgee.repository.document.DocumentRepository
 import io.tolgee.repository.document.DocumentSegmentRepository
-import io.tolgee.service.key.KeyMetaService
+import io.tolgee.service.branching.BranchService
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.language.LanguageService
 import io.tolgee.service.project.ProjectService
@@ -55,7 +57,7 @@ class DocumentService(
   private val translationRepository: TranslationRepository,
   private val projectService: ProjectService,
   private val keyService: KeyService,
-  private val keyMetaService: KeyMetaService,
+  private val branchService: BranchService,
   private val translationService: TranslationService,
   private val languageService: LanguageService,
   private val fileStorage: FileStorage,
@@ -175,10 +177,8 @@ class DocumentService(
       documentRepository.save(
         Document(project, upload.name, upload.format, 1, storedFileName, sourceFileName),
       )
-    segments.forEach { segment ->
-      val key = createKey(project, document, segment, baseLanguage)
-      documentSegmentRepository.save(segment.toEntity(document, key))
-    }
+    val keys = createKeys(project, document, segments, baseLanguage)
+    documentSegmentRepository.saveAll(segments.zip(keys) { segment, key -> segment.toEntity(document, key) })
     return document
   }
 
@@ -215,15 +215,18 @@ class DocumentService(
     }
     documentRepository.save(document)
 
-    segments.forEachIndexed { index, segment ->
-      val key =
-        reusedKeys[index] ?: createKey(project, document, segment, baseLanguage).also { newKey ->
-          oldKeysByPosition[segment.position]
-            ?.takeIf { it.id !in reusedKeyIds }
-            ?.let { copyAsOutdated(it, newKey, project, baseLanguage) }
-        }
-      documentSegmentRepository.save(segment.toEntity(document, key))
-    }
+    val changedSegments = segments.filterIndexed { index, _ -> reusedKeys[index] == null }
+    val newKeys = createKeys(project, document, changedSegments, baseLanguage).iterator()
+    val keys = reusedKeys.map { it ?: newKeys.next() }
+    val newKeysByOldKeyId =
+      segments.indices
+        .filter { reusedKeys[it] == null }
+        .mapNotNull { index ->
+          val oldKey = oldKeysByPosition[segments[index].position]?.takeIf { it.id !in reusedKeyIds }
+          oldKey?.let { it.id to keys[index] }
+        }.toMap()
+    copyAsOutdated(newKeysByOldKeyId, project, baseLanguage)
+    documentSegmentRepository.saveAll(segments.zip(keys) { segment, key -> segment.toEntity(document, key) })
 
     val unusedKeyIds = oldSegments.map { it.key.id }.filter { it !in reusedKeyIds }
     if (unusedKeyIds.isNotEmpty()) keyService.hardDeleteMultiple(unusedKeyIds)
@@ -332,36 +335,55 @@ class DocumentService(
     }
   }
 
-  private fun createKey(
+  // No query may run between these saves: each one auto-flushes the whole session, quadratic in the paragraph count
+  private fun createKeys(
     project: Project,
     document: Document,
-    segment: DocxSegment,
+    segments: List<DocxSegment>,
     baseLanguage: Language,
-  ): Key {
-    // shortcut: one insert per key, fine for documents of hundreds of paragraphs; batch it for 10k+ segment uploads
-    val key = keyService.createWithoutExistenceCheck(project, keyName(document, segment), null, null, false)
-    keyMetaService.getOrCreateForKey(key).description = segment.blockType
-    translationService.setForKey(key, mapOf(baseLanguage.tag to segment.text))
-    return key
+  ): List<Key> {
+    val branch = branchService.getActiveOrDefault(project.id, null)
+    val keys =
+      segments.map { segment ->
+        Key(name = keyName(document, segment), project = project).also { key ->
+          key.branch = branch
+          key.keyMeta = KeyMeta(key).apply { description = segment.blockType }
+          key.translations.add(newTranslation(key, baseLanguage, segment.text))
+        }
+      }
+    keyService.saveAll(keys)
+    translationService.saveAll(keys.flatMap { it.translations })
+    return keys
   }
 
   private fun copyAsOutdated(
-    from: Key,
-    to: Key,
+    newKeysByOldKeyId: Map<Long, Key>,
     project: Project,
     baseLanguage: Language,
   ) {
-    val otherLanguageIds = project.languages.map { it.id }.filter { it != baseLanguage.id }
-    val texts =
+    if (newKeysByOldKeyId.isEmpty()) return
+    val otherLanguages = project.languages.filter { it.id != baseLanguage.id }
+    val copies =
       translationRepository
-        .findAllWithKeyAndLanguageByKeyIdInAndLanguageIdIn(listOf(from.id), otherLanguageIds)
+        .findAllWithKeyAndLanguageByKeyIdInAndLanguageIdIn(newKeysByOldKeyId.keys, otherLanguages.map { it.id })
         .filter { !it.text.isNullOrEmpty() }
-        .associate { it.language.tag to it.text }
-    if (texts.isEmpty()) return
-    translationService.setForKey(to, texts).values.forEach {
-      it.outdated = true
-      translationService.save(it)
-    }
+        .map { old ->
+          val key = newKeysByOldKeyId.getValue(old.key.id)
+          newTranslation(key, old.language, old.text).also {
+            it.outdated = true
+            key.translations.add(it)
+          }
+        }
+    translationService.saveAll(copies)
+  }
+
+  private fun newTranslation(
+    key: Key,
+    language: Language,
+    text: String?,
+  ) = Translation(text).also {
+    it.key = key
+    it.language = language
   }
 
   private fun keyName(
