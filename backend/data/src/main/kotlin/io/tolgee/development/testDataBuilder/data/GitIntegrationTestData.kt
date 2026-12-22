@@ -68,7 +68,7 @@ class GitIntegrationTestData : BaseTestData() {
         }
       }.self
 
-  /** May push, but not connect or disconnect. */
+  /** May push and see the translations, but not connect or disconnect. */
   val pusher =
     root
       .addUserAccount { username = "git_pusher" }
@@ -76,7 +76,32 @@ class GitIntegrationTestData : BaseTestData() {
         projectBuilder.addPermission {
           user = pusherBuilder.self
           type = null
+          scopes = arrayOf(Scope.GIT_PUSH, Scope.TRANSLATIONS_VIEW)
+        }
+      }.self
+
+  /** May push, but sees no translations. */
+  val pushOnly =
+    root
+      .addUserAccount { username = "git_push_only" }
+      .also { builder ->
+        projectBuilder.addPermission {
+          user = builder.self
+          type = null
           scopes = arrayOf(Scope.GIT_PUSH)
+        }
+      }.self
+
+  /** May push and sees only the English translations. */
+  val englishPusher =
+    root
+      .addUserAccount { username = "git_english_pusher" }
+      .also { builder ->
+        projectBuilder.addPermission {
+          user = builder.self
+          type = null
+          scopes = arrayOf(Scope.GIT_PUSH, Scope.TRANSLATIONS_VIEW)
+          viewLanguages = mutableSetOf(englishLanguage)
         }
       }.self
 

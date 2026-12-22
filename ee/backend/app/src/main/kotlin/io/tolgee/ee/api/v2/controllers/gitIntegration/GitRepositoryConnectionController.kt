@@ -209,7 +209,7 @@ class GitRepositoryConnectionController(
       "Returns the files a push would change right now, compared with the open pull request when there is one. " +
         "Nothing is pushed or stored.",
   )
-  @RequiresProjectPermissions([Scope.GIT_PUSH])
+  @RequiresProjectPermissions([Scope.GIT_PUSH, Scope.TRANSLATIONS_VIEW])
   @AllowApiAccess
   @RequiresFeatures(Feature.GIT_INTEGRATION)
   fun previewGitPush(

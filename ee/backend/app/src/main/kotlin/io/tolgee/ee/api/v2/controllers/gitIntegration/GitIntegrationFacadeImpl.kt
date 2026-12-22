@@ -21,6 +21,8 @@ import io.tolgee.hateoas.ee.gitIntegration.GitPushPreviewModel
 import io.tolgee.hateoas.ee.gitIntegration.GitRepositoryConnectionModel
 import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.security.ProjectHolder
+import io.tolgee.service.language.LanguageService
+import io.tolgee.service.security.SecurityService
 import io.tolgee.util.executeInNewTransaction
 import jakarta.validation.Validator
 import org.springframework.stereotype.Service
@@ -42,6 +44,8 @@ class GitIntegrationFacadeImpl(
   private val projectHolder: ProjectHolder,
   private val validator: Validator,
   private val transactionManager: PlatformTransactionManager,
+  private val languageService: LanguageService,
+  private val securityService: SecurityService,
 ) : GitIntegrationFacade {
   private val projectId get() = projectHolder.project.id
 
@@ -148,7 +152,18 @@ class GitIntegrationFacadeImpl(
     connectionId: Long,
     branchMappingId: Long,
   ): GitPushPreviewModel {
-    val mappingId = read { connectionService.getBranchMapping(projectId, connectionId, branchMappingId).id }
+    val (mappingId, tags) =
+      read {
+        val mapping = connectionService.getBranchMapping(projectId, connectionId, branchMappingId)
+        mapping.id to mapping.connection.languages
+      }
+    val languageIds =
+      languageService
+        .getProjectLanguages(
+          projectId,
+        ).filter { tags == null || it.tag in tags }
+        .map { it.id }
+    securityService.checkLanguageViewPermission(projectId, languageIds)
     return previewModelAssembler.toModel(pushService.preview(mappingId))
   }
 

@@ -6,6 +6,7 @@ import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { PullRequestTextLink } from 'tg.component/PullRequestTextLink';
 import { confirmation } from 'tg.hooks/confirmation';
 import { useProject } from 'tg.hooks/useProject';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
 import { GitBranchArrow } from 'tg.ee.module/developer/git/GitBranchArrow';
 import { GitBranchChip } from 'tg.ee.module/developer/git/GitBranchChip';
@@ -69,6 +70,8 @@ export const GitBranchRow = ({
   withMenu,
 }: Props) => {
   const project = useProject();
+  const { satisfiesPermission } = useProjectPermissions();
+  const canPreview = canPush && satisfiesPermission('translations.view');
   const messaging = useMessage();
   const { t } = useTranslate();
   const translateGitError = useGitErrorTranslation();
@@ -202,7 +205,7 @@ export const GitBranchRow = ({
           <Button
             size="small"
             onClick={() => setPreviewOpen(true)}
-            disabled={!canPush}
+            disabled={!canPreview}
             data-cy="git-preview-button"
           >
             {t('git_preview_button')}
