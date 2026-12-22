@@ -1,5 +1,5 @@
 import { Box, Button, ListProps, PaperProps } from '@mui/material';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { Link } from 'react-router-dom';
 
 import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
@@ -55,8 +55,9 @@ export const AiPromptsList = () => {
             {!canEdit && (
               <EmptyListPermissionBanner
                 organizationId={project.organizationOwner?.id}
-                managedBy="project"
-              />
+              >
+                <T keyName="empty_list_no_permission_prompts" />
+              </EmptyListPermissionBanner>
             )}
             <AiPromptsEmptyState />
           </>

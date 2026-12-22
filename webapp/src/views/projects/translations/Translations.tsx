@@ -133,8 +133,9 @@ export const Translations = () => {
         {showPermissionBanner && (
           <EmptyListPermissionBanner
             organizationId={project.organizationOwner?.id}
-            managedBy="project"
-          />
+          >
+            <T keyName="empty_list_no_permission_keys" />
+          </EmptyListPermissionBanner>
         )}
         <EmptyListMessage
           loading={loading}

@@ -340,10 +340,9 @@ export const TranslationMemoryEntriesList: React.VFC<Props> = ({
               ) : (
                 <>
                   {showPermissionBanner && (
-                    <EmptyListPermissionBanner
-                      organizationId={organizationId}
-                      managedBy="organization"
-                    />
+                    <EmptyListPermissionBanner organizationId={organizationId}>
+                      <T keyName="empty_list_no_permission_translation_memory_entries" />
+                    </EmptyListPermissionBanner>
                   )}
                   <StyledEmpty>
                     {t('translation_memory_entries_empty')}

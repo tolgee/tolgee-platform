@@ -102,8 +102,9 @@ export const ProjectListView = () => {
               {!addAllowed && !search && !listPermitted.isFetching && (
                 <EmptyListPermissionBanner
                   organizationId={preferredOrganization?.id}
-                  managedBy="organization"
-                />
+                >
+                  <T keyName="empty_list_no_permission_projects" />
+                </EmptyListPermissionBanner>
               )}
               <EmptyListMessage
                 loading={listPermitted.isFetching}

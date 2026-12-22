@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, Button, Link, Switch, Typography, useTheme } from '@mui/material';
 import { DOCS_LINKS } from 'tg.constants/docLinks';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { Plus } from '@untitled-ui/icons-react';
 
 import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
@@ -170,8 +170,9 @@ export const AiReviewRulesView = () => {
           {!canEdit && rulesLoadable.isSuccess && rules.length === 0 && (
             <EmptyListPermissionBanner
               organizationId={project.organizationOwner?.id}
-              managedBy="project"
-            />
+            >
+              <T keyName="empty_list_no_permission_ai_review_rules" />
+            </EmptyListPermissionBanner>
           )}
           {rules.length === 0 ? (
             <EmptyState>

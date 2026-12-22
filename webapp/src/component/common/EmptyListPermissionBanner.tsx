@@ -1,5 +1,5 @@
+import { ReactNode } from 'react';
 import { Alert } from '@mui/material';
-import { T } from '@tolgee/react';
 
 import {
   useIsAdminOrSupporter,
@@ -8,12 +8,12 @@ import {
 
 type Props = {
   organizationId: number | undefined;
-  managedBy: 'organization' | 'project';
+  children: ReactNode;
 };
 
 export const EmptyListPermissionBanner = ({
   organizationId,
-  managedBy,
+  children,
 }: Props) => {
   const isAdminOrSupporter = useIsAdminOrSupporter();
   const { preferredOrganization } = usePreferredOrganization();
@@ -36,17 +36,7 @@ export const EmptyListPermissionBanner = ({
       data-cy="empty-list-permission-banner"
       sx={{ mt: 1, mb: 2 }}
     >
-      {managedBy === 'organization' ? (
-        <T
-          keyName="empty_list_no_permission_organization"
-          defaultValue="You don't have permission to add anything here. Ask an organization owner or maintainer to add it or change your role."
-        />
-      ) : (
-        <T
-          keyName="empty_list_no_permission_project"
-          defaultValue="You don't have permission to add anything here. Ask someone who manages this project to add it or change your permissions."
-        />
-      )}
+      {children}
     </Alert>
   );
 };

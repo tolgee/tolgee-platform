@@ -145,8 +145,9 @@ export const GlossaryTermsList = ({
         {!onCreateTerm && loadedEmpty && (
           <EmptyListPermissionBanner
             organizationId={glossary.organizationOwner.id}
-            managedBy="organization"
-          />
+          >
+            <T keyName="empty_list_no_permission_glossary_terms" />
+          </EmptyListPermissionBanner>
         )}
         <GlossaryEmptyListMessage
           loading={loading}

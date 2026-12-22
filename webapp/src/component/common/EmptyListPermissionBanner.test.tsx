@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { EmptyListPermissionBanner } from 'tg.component/common/EmptyListPermissionBanner';
 
 const ORGANIZATION_ID = 1;
+const MESSAGE = 'Ask someone';
 
 let globalServerRole: 'USER' | 'ADMIN' | 'SUPPORTER';
 let preferredOrganization: { id: number; limitedView: boolean } | undefined;
@@ -16,18 +17,13 @@ vi.mock('tg.globalContext/GlobalContext', () => ({
   useGlobalActions: () => ({}),
 }));
 
-vi.mock('@tolgee/react', () => ({
-  T: ({ keyName }: { keyName: string }) => keyName,
-}));
-
 const renderedText = () => {
   const container = document.createElement('div');
   act(() => {
     createRoot(container).render(
-      <EmptyListPermissionBanner
-        organizationId={ORGANIZATION_ID}
-        managedBy="organization"
-      />
+      <EmptyListPermissionBanner organizationId={ORGANIZATION_ID}>
+        {MESSAGE}
+      </EmptyListPermissionBanner>
     );
   });
   return container.textContent;
@@ -44,7 +40,7 @@ describe('EmptyListPermissionBanner', () => {
   });
 
   it('is shown to a regular user of the organization', () => {
-    expect(renderedText()).toBe('empty_list_no_permission_organization');
+    expect(renderedText()).toBe(MESSAGE);
   });
 
   it.each(['ADMIN', 'SUPPORTER'] as const)(

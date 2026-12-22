@@ -166,8 +166,9 @@ export const ProjectSettingsLabels = () => {
                 {!canManageLabels && (
                   <EmptyListPermissionBanner
                     organizationId={project.organizationOwner?.id}
-                    managedBy="project"
-                  />
+                  >
+                    <T keyName="empty_list_no_permission_labels" />
+                  </EmptyListPermissionBanner>
                 )}
                 <Box m={2} display="flex" justifyContent="center">
                   <Typography color="textSecondary">

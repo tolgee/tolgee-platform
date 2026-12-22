@@ -1,7 +1,7 @@
 import { LINKS, PARAMS } from 'tg.constants/links';
 import React, { useState } from 'react';
 import { BaseOrganizationSettingsView } from 'tg.views/organizations/components/BaseOrganizationSettingsView';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { GlossaryCreateDialog } from 'tg.ee.module/glossary/views/GlossaryCreateDialog';
@@ -102,10 +102,9 @@ export const GlossariesListView = () => {
             emptyPlaceholder={
               <>
                 {!canCreate && !search && !glossaries.isFetching && (
-                  <EmptyListPermissionBanner
-                    organizationId={organization!.id}
-                    managedBy="organization"
-                  />
+                  <EmptyListPermissionBanner organizationId={organization!.id}>
+                    <T keyName="empty_list_no_permission_glossaries" />
+                  </EmptyListPermissionBanner>
                 )}
                 <GlossariesEmptyListMessage
                   loading={glossaries.isFetching}

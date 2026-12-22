@@ -1,7 +1,7 @@
 import { LINKS, PARAMS } from 'tg.constants/links';
 import React, { useState } from 'react';
 import { BaseOrganizationSettingsView } from 'tg.views/organizations/components/BaseOrganizationSettingsView';
-import { useTranslate } from '@tolgee/react';
+import { T, useTranslate } from '@tolgee/react';
 import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { Box, ToggleButton, ToggleButtonGroup, styled } from '@mui/material';
@@ -130,10 +130,9 @@ export const TranslationMemoriesListView = () => {
             {isEmpty ? (
               <>
                 {!canCreate && tms.isSuccess && !tms.isFetching && (
-                  <EmptyListPermissionBanner
-                    organizationId={organization!.id}
-                    managedBy="organization"
-                  />
+                  <EmptyListPermissionBanner organizationId={organization!.id}>
+                    <T keyName="empty_list_no_permission_translation_memories" />
+                  </EmptyListPermissionBanner>
                 )}
                 <TranslationMemoriesEmptyListMessage
                   loading={tms.isFetching}
