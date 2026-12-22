@@ -20,6 +20,11 @@ interface DocumentRepository : JpaRepository<Document, Long> {
     id: Long,
   ): Document?
 
+  fun findAllByProjectIdAndIdIn(
+    projectId: Long,
+    ids: Collection<Long>,
+  ): List<Document>
+
   fun findByProjectIdAndName(
     projectId: Long,
     name: String,

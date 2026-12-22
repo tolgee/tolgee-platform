@@ -66,7 +66,9 @@ export const DocumentsView = () => {
       }
       addLabel={t('document_upload_button')}
       customButtons={
-        featureEnabled && documents.data?.page?.totalElements
+        featureEnabled &&
+        documents.data?.page?.totalElements &&
+        viewableLanguages.length > 0
           ? [
               <Button
                 key="download-all"

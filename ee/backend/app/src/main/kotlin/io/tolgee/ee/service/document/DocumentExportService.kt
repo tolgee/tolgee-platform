@@ -17,6 +17,7 @@ class DocumentExportService(
 ) {
   companion object {
     const val MAX_ZIP_ENTRIES = 500
+    const val MAX_ZIP_PDF_ENTRIES = 20
     private val UNSAFE_NAME_CHARS = Regex("""[/\\\p{Cntrl}]|\.\.""")
   }
 
@@ -39,11 +40,16 @@ class DocumentExportService(
     if (documentCount * languageTags.size * formats.size > MAX_ZIP_ENTRIES) {
       throw BadRequestException(Message.DOCUMENT_EXPORT_TOO_LARGE, listOf(MAX_ZIP_ENTRIES))
     }
-    if (DocumentFormat.PDF in formats) gotenbergClient.requireConfigured()
+    if (DocumentFormat.PDF !in formats) return
+    if (documentCount * languageTags.size > MAX_ZIP_PDF_ENTRIES) {
+      throw BadRequestException(Message.DOCUMENT_EXPORT_TOO_LARGE, listOf(MAX_ZIP_PDF_ENTRIES))
+    }
+    gotenbergClient.requireConfigured()
   }
 
-  // shortcut: each PDF is rendered by Gotenberg one after another, so large PDF ZIPs are slow;
-  // upgrade to a download prepared in the background when that hurts
+  // shortcut: PDFs are rendered by Gotenberg one after another on the shared streaming pool, so a ZIP
+  // fails past roughly the 180 s async request timeout (hence MAX_ZIP_PDF_ENTRIES);
+  // upgrade to a download prepared in the background when users need more
   fun writeZip(
     out: OutputStream,
     projectId: Long,

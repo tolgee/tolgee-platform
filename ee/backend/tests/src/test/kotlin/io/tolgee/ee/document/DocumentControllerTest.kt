@@ -285,6 +285,28 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `ZIP export rejects more PDF entries than the PDF limit`() {
+    save()
+    val ids = (1..DocumentExportService.MAX_ZIP_PDF_ENTRIES + 1).joinToString("&") { "documentIds=$it" }
+
+    performProjectAuthGet("documents/export-zip?$ids&languageTags=cs&formats=PDF")
+      .andIsBadRequest
+      .andHasErrorMessage(Message.DOCUMENT_EXPORT_TOO_LARGE)
+    performProjectAuthGet("documents/export-zip?$ids&languageTags=cs&formats=DOCX").andIsNotFound
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP export returns 404 when a document is missing`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+
+    performProjectAuthGet("documents/export-zip?documentIds=$documentId&documentIds=999999&languageTags=cs")
+      .andIsNotFound
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `ZIP export needs the permission to view each language`() {
     save()
     val documentId = upload("dpa.docx", "First.")

@@ -168,7 +168,8 @@ class DocumentAiTranslationServiceEeImpl(
       }
     val maxSourceChars = maxSourceChars(chunk.project)
     val pending = targets.filter { target -> chunk.keyIds.any { chunk.needsTranslation(it, target) } }
-    val context = if (pending.isEmpty()) null else getOrExtractContext(job, chunk, targets)
+    if (pending.isEmpty()) return DocumentAiTranslationService.ChunkResult(failedKeyIds = emptySet())
+    val context = getOrExtractContext(job, chunk, targets)
     val failed = targets.flatMap { translateTarget(chunk, it, maxSourceChars, context) }
     return DocumentAiTranslationService.ChunkResult(failedKeyIds = failed.toSet())
   }

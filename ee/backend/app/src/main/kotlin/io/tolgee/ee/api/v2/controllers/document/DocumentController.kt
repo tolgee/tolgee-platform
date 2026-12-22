@@ -256,8 +256,10 @@ class DocumentController(
     val tags = languageTags.toSet()
     val distinctFormats = formats.toSet()
     securityService.checkLanguageViewPermissionByTag(projectId, tags)
+    val distinctIds = documentIds?.distinct()
+    distinctIds?.let { documentExportService.checkZipExport(it.size, tags, distinctFormats) }
     val documents =
-      documentIds?.distinct()?.map { documentService.get(projectId, it) }
+      distinctIds?.let { documentService.getAll(projectId, it) }
         ?: documentService.list(projectId, Pageable.unpaged()).content
     documentExportService.checkZipExport(documents.size, tags, distinctFormats)
     val zipName = documents.singleOrNull()?.name?.substringBeforeLast('.') ?: "documents"

@@ -84,6 +84,14 @@ class DocumentService(
     documentRepository.findByProjectIdAndId(projectId, documentId)
       ?: throw NotFoundException(Message.DOCUMENT_NOT_FOUND)
 
+  fun getAll(
+    projectId: Long,
+    documentIds: List<Long>,
+  ): List<Document> {
+    val byId = documentRepository.findAllByProjectIdAndIdIn(projectId, documentIds).associateBy { it.id }
+    return documentIds.map { byId[it] ?: throw NotFoundException(Message.DOCUMENT_NOT_FOUND) }
+  }
+
   fun getSettings(project: Project): DocumentSettings {
     val existingLanguageIds = languageService.getProjectLanguages(project.id).map { it.id }.toSet()
     return DocumentSettings(

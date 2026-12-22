@@ -124,9 +124,11 @@ export const DocumentUploadDialog = ({
           onUploaded?.(data);
           if (data.autoTranslationSkippedReason) {
             messageService.yell(
-              <SkippedReasonMessage
-                reason={data.autoTranslationSkippedReason}
-              />,
+              <span data-cy="document-upload-auto-translate-skipped">
+                <SkippedReasonMessage
+                  reason={data.autoTranslationSkippedReason}
+                />
+              </span>,
               'warning'
             );
           }
