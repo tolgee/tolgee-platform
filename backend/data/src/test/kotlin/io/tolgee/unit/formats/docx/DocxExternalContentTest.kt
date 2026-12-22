@@ -6,6 +6,8 @@ import org.apache.poi.openxml4j.opc.OPCPackage
 import org.apache.poi.openxml4j.opc.TargetMode
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.ByteArrayOutputStream
 
 class DocxExternalContentTest {
@@ -53,4 +55,77 @@ class DocxExternalContentTest {
         .isEqualTo("Visible text")
     }
   }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
+      // field name split over two runs
+      """<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>INCLUDE</w:instrText></w:r>""" +
+        """<w:r><w:instrText>TEXT "http://169.254.169.254/x"</w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>result</w:t></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
+      // lowercase name
+      """<w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:instrText> includepicture "http://169.254.169.254/x" </w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
+      // name written with a character reference
+      """<w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:instrText>&#73;NCLUDETEXT "http://169.254.169.254/x"</w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
+      // simple field, lowercase
+      """<w:fldSimple w:instr=" link Excel.Sheet.8 &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
+    ],
+  )
+  fun `removes remote field instructions however they are written`(paragraphXml: String) {
+    val cleaned = DocxExternalContent.remove(docxWithBody("<w:p>$paragraphXml</w:p>"))
+
+    documentXml(cleaned).assert.doesNotContain("169.254.169.254")
+  }
+
+  @Test
+  fun `removes remote field instructions under another namespace prefix`() {
+    val body =
+      """<x:p><x:r><x:fldChar x:fldCharType="begin"/></x:r>""" +
+        """<x:r><x:instrText>INCLUDETEXT "http://169.254.169.254/x"</x:instrText></x:r>""" +
+        """<x:r><x:fldChar x:fldCharType="end"/></x:r></x:p>"""
+
+    val cleaned = DocxExternalContent.remove(docxWithBody(body, prefix = "x"))
+
+    documentXml(cleaned).assert.doesNotContain("169.254.169.254")
+  }
+
+  @Test
+  fun `keeps local fields`() {
+    val body =
+      """<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"""
+
+    val cleaned = DocxExternalContent.remove(docxWithBody(body))
+
+    documentXml(cleaned).assert.contains("PAGE")
+  }
+
+  private fun docxWithBody(
+    body: String,
+    prefix: String = "w",
+  ): ByteArray {
+    val docx = XWPFDocument().use { ByteArrayOutputStream().also { out -> it.write(out) }.toByteArray() }
+    val ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    val xml =
+      """<?xml version="1.0" encoding="UTF-8"?><$prefix:document xmlns:$prefix="$ns">""" +
+        """<$prefix:body>$body</$prefix:body></$prefix:document>"""
+    return OPCPackage.open(docx.inputStream()).use { pkg ->
+      pkg.getPartsByName(Regex("/word/document.xml").toPattern()).single().outputStream.use {
+        it.write(xml.toByteArray())
+      }
+      ByteArrayOutputStream().also { pkg.save(it) }.toByteArray()
+    }
+  }
+
+  private fun documentXml(docx: ByteArray): String =
+    OPCPackage.open(docx.inputStream()).use { pkg ->
+      pkg.getPartsByName(Regex("/word/document.xml").toPattern()).single().inputStream.use {
+        it.readBytes().toString(Charsets.UTF_8)
+      }
+    }
 }
