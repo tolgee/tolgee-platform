@@ -6,6 +6,7 @@ import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.LlmResponseSchema
 import io.tolgee.dtos.PromptResult
 import io.tolgee.ee.component.llm.OpenaiApiService
+import io.tolgee.exceptions.LlmContentFilterException
 import io.tolgee.exceptions.LlmEmptyResponseException
 import io.tolgee.model.enums.LlmProviderPriority
 import io.tolgee.model.enums.LlmProviderType
@@ -13,6 +14,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 
@@ -159,6 +161,15 @@ class OpenaiApiServiceTest {
     val json = jacksonObjectMapper().writeValueAsString(result)
 
     assertThat(json).contains("price").doesNotContainIgnoringCase("cost")
+  }
+
+  @Test
+  fun `recognises a content filter refusal from Opper`() {
+    val restTemplate =
+      stubLlmRestTemplate("""{"error": {"code": "content_filter"}}""", status = HttpStatus.BAD_REQUEST)
+
+    assertThatThrownBy { service.translate(createParams(), createOpperConfig(), restTemplate) }
+      .isInstanceOf(LlmContentFilterException::class.java)
   }
 
   private fun createOpperConfig() = createConfig(type = LlmProviderType.OPPER, apiUrl = OPPER_API_URL)

@@ -39,7 +39,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.RestTemplate
 import java.time.Duration
 import kotlin.math.roundToInt
@@ -88,7 +90,10 @@ class LlmProviderService(
         val providerService = getProviderService(providerConfig.type)
         val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
         repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
-          val result = getProviderResponse(providerService, params, providerConfig, restTemplate)
+          val result =
+            hidingServerOpperErrorBody(providerConfig) {
+              getProviderResponse(providerService, params, providerConfig, restTemplate)
+            }
           result.price = getPrice(providerConfig, result)
           result.providerName = providerConfig.name
           result.model = providerConfig.model
@@ -342,6 +347,21 @@ class LlmProviderService(
     }
   }
 
+  /** The body can carry the server operator's Opper organization id and spend limit, and error messages reach users. */
+  private fun <T> hidingServerOpperErrorBody(
+    providerConfig: LlmProviderDto,
+    callback: () -> T,
+  ): T {
+    try {
+      return callback()
+    } catch (e: RestClientResponseException) {
+      if (!providerConfig.isServerOpper) throw e
+      logger.warn("LLM provider ${providerConfig.name} answered ${e.statusCode}: ${e.responseBodyAsString}")
+      if (e.statusCode.is4xxClientError) throw HttpClientErrorException(e.statusCode)
+      throw HttpServerErrorException(e.statusCode)
+    }
+  }
+
   private fun getPrice(
     providerConfig: LlmProviderDto,
     result: PromptResult,
@@ -382,7 +402,9 @@ class LlmProviderService(
   }
 
   private val LlmProviderDto.creditsPerUsd: Double?
-    get() = tolgeeProperties.llm.creditsPerUsd.takeIf { type == LlmProviderType.OPPER && serverConfigured }
+    get() = tolgeeProperties.llm.creditsPerUsd.takeIf { isServerOpper }
+
+  private val LlmProviderDto.isServerOpper: Boolean get() = type == LlmProviderType.OPPER && serverConfigured
 
   private val LlmProviderDto.hasTokenPrice: Boolean get() = inputTokenPrice > 0 || outputTokenPrice > 0
 

@@ -15,7 +15,9 @@ import io.tolgee.ee.component.llm.OpenaiApiService
 import io.tolgee.ee.component.llm.TolgeeApiService
 import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.LlmProviderService
+import io.tolgee.exceptions.LlmContentFilterException
 import io.tolgee.exceptions.LlmProviderNotFoundException
+import io.tolgee.exceptions.LlmRateLimitedException
 import io.tolgee.model.LlmProvider
 import io.tolgee.model.enums.LlmProviderPriority
 import io.tolgee.model.enums.LlmProviderType
@@ -25,10 +27,12 @@ import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import io.tolgee.util.UrlSecurity
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -36,7 +40,9 @@ import org.mockito.kotlin.whenever
 import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
+import org.springframework.http.HttpStatus
 import org.springframework.http.client.ClientHttpRequestFactory
+import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.RestTemplate
 import java.util.Date
 
@@ -44,6 +50,7 @@ import java.util.Date
 private const val SERVER_CONFIGURED_ID = -1L
 private const val ORG_LEVEL_ID = 7L
 private const val OPPER = "opper"
+private const val ERROR_BODY = "org-secret"
 
 class LlmProviderServiceTest {
   private lateinit var service: LlmProviderService
@@ -287,6 +294,68 @@ class LlmProviderServiceTest {
   fun `an organization's own Opper does not consume credits`() {
     setupOrganizationOpper(creditsPerUsd = 1000.0)
     assertThat(service.consumesCredits(orgId, OPPER)).isFalse()
+  }
+
+  @Test
+  fun `hides the error body of a server Opper provider`() {
+    setupOpper(creditsPerUsd = 1000.0)
+
+    listOf(HttpStatus.PAYMENT_REQUIRED, HttpStatus.SERVICE_UNAVAILABLE).forEach { status ->
+      val exception = callFailingWith(OPPER, status)
+
+      assertThat(exception).isInstanceOfSatisfying(RestClientResponseException::class.java) {
+        assertThat(it.statusCode).isEqualTo(status)
+        assertThat(it.responseBodyAsString).isEmpty()
+      }
+      assertThat(exception).hasMessageNotContaining(ERROR_BODY).hasNoCause()
+    }
+  }
+
+  @Test
+  fun `hides the body of a rate limit from a server Opper provider`() {
+    setupOpper(creditsPerUsd = 1000.0)
+
+    val exception = callFailingWith(OPPER, HttpStatus.TOO_MANY_REQUESTS)
+
+    assertThat(exception).isInstanceOfSatisfying(LlmRateLimitedException::class.java) {
+      assertThat(it.params.toString()).contains("429").doesNotContain(ERROR_BODY)
+    }
+    verify(cache, atLeastOnce()).put(eq(OPPER), any())
+  }
+
+  @Test
+  fun `keeps the error body of an organization's Opper provider`() {
+    setupOrganizationOpper(creditsPerUsd = 1000.0)
+
+    assertThat(callFailingWith(OPPER, HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ERROR_BODY)
+  }
+
+  @Test
+  fun `keeps the error body of other server providers`() {
+    setupServerProviders("openai")
+
+    assertThat(callFailingWith("openai", HttpStatus.PAYMENT_REQUIRED)).hasMessageContaining(ERROR_BODY)
+  }
+
+  @Test
+  fun `passes on a content filter refusal from Opper`() {
+    setupOpper(creditsPerUsd = 1000.0)
+    tolgeeProperties.internal.fakeLlmProviders = false
+    whenever(openaiApiService.translate(any(), any(), any())).thenThrow(LlmContentFilterException())
+
+    assertThatThrownBy { service.callProvider(orgId, OPPER, createParams()) }
+      .isInstanceOf(LlmContentFilterException::class.java)
+  }
+
+  private fun callFailingWith(
+    provider: String,
+    status: HttpStatus,
+  ): Throwable {
+    tolgeeProperties.internal.fakeLlmProviders = false
+    val restTemplate = stubLlmRestTemplate(ERROR_BODY, status)
+    val error = catchThrowable { restTemplate.getForObject("http://test.com", String::class.java) }
+    whenever(openaiApiService.translate(any(), any(), any())).thenThrow(error)
+    return catchThrowable { service.callProvider(orgId, provider, createParams()) }
   }
 
   private fun setupOpper(
