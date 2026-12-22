@@ -89,15 +89,10 @@ class RequestContextServiceTest {
     Mockito.`when`(authenticationFacade.implicitProjectId).thenReturn(TEST_PROJECT_ID)
   }
 
-  private fun makeRequest(
-    path: String,
+  private fun makeRequestWithIdVariable(
+    pattern: String,
     id: String = "",
-  ): MockHttpServletRequest {
-    val req = MockHttpServletRequest("GET", path.replace("{id}", id))
-    req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, path)
-    req.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, mapOf("id" to id))
-    return req
-  }
+  ) = makeRequest(pattern, mapOf("id" to id)).apply { requestURI = pattern.replace("{id}", id) }
 
   private fun makeRequest(
     pattern: String,
@@ -111,9 +106,9 @@ class RequestContextServiceTest {
 
   @Test
   fun `it correctly detects the current project`() {
-    val reqCommon = makeRequest("/v2/projects/{id}/keys", TEST_PROJECT_ID.toString())
-    val reqOldApi = makeRequest("/api/project/{id}/keys", TEST_PROJECT_ID.toString())
-    val reqOldRepo = makeRequest("/api/repository/{id}/keys", TEST_PROJECT_ID.toString())
+    val reqCommon = makeRequestWithIdVariable("/v2/projects/{id}/keys", TEST_PROJECT_ID.toString())
+    val reqOldApi = makeRequestWithIdVariable("/api/project/{id}/keys", TEST_PROJECT_ID.toString())
+    val reqOldRepo = makeRequestWithIdVariable("/api/repository/{id}/keys", TEST_PROJECT_ID.toString())
 
     val project1 = requestContextService.getTargetProject(reqCommon)
     val project2 = requestContextService.getTargetProject(reqOldApi)
@@ -132,7 +127,7 @@ class RequestContextServiceTest {
         mapOf("permissionType" to "EDIT", "userId" to "5", "projectId" to TEST_PROJECT_ID.toString()),
       )
 
-    assertThat(requestContextService.getTargetProject(req)?.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(requestContextService.getTargetProject(req).id).isEqualTo(TEST_PROJECT_ID)
   }
 
   @Test
@@ -143,7 +138,7 @@ class RequestContextServiceTest {
         mapOf("revisionId" to "5", "projectId" to TEST_PROJECT_ID.toString()),
       )
 
-    assertThat(requestContextService.getTargetProject(req)?.id).isEqualTo(TEST_PROJECT_ID)
+    assertThat(requestContextService.getTargetProject(req).id).isEqualTo(TEST_PROJECT_ID)
   }
 
   @Test
@@ -154,16 +149,16 @@ class RequestContextServiceTest {
         mapOf("userId" to "5", "organizationId" to TEST_ORGANIZATION_ID.toString()),
       )
 
-    assertThat(requestContextService.getTargetOrganization(req)?.id).isEqualTo(TEST_ORGANIZATION_ID)
+    assertThat(requestContextService.getTargetOrganization(req).id).isEqualTo(TEST_ORGANIZATION_ID)
   }
 
   @Test
   fun `it correctly detects the current project in implicit scenarios`() {
     setupApiKey()
 
-    val reqCommon = makeRequest("/v2/projects/keys")
-    val reqOldApi = makeRequest("/api/project/keys")
-    val reqOldRepo = makeRequest("/api/repository/keys")
+    val reqCommon = makeRequestWithIdVariable("/v2/projects/keys")
+    val reqOldApi = makeRequestWithIdVariable("/api/project/keys")
+    val reqOldRepo = makeRequestWithIdVariable("/api/repository/keys")
 
     val project1 = requestContextService.getTargetProject(reqCommon)
     val project2 = requestContextService.getTargetProject(reqOldApi)
@@ -176,7 +171,7 @@ class RequestContextServiceTest {
 
   @Test
   fun `it throws not found when the explicit project does not exist`() {
-    val req = makeRequest("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
+    val req = makeRequestWithIdVariable("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
 
     assertThrows<NotFoundException> { requestContextService.getTargetProject(req) }
   }
@@ -184,7 +179,7 @@ class RequestContextServiceTest {
   @Test
   fun `it asks a guest to sign in when the explicit project does not exist`() {
     Mockito.`when`(authenticationFacade.requireNotGuest()).thenThrow(AuthenticationException(Message.UNAUTHENTICATED))
-    val req = makeRequest("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
+    val req = makeRequestWithIdVariable("/v2/projects/{id}/keys", (TEST_PROJECT_ID + 1).toString())
 
     assertThrows<AuthenticationException> { requestContextService.getTargetProject(req) }
   }
@@ -194,13 +189,15 @@ class RequestContextServiceTest {
     setupApiKey()
     Mockito.`when`(authenticationFacade.implicitProjectId).thenReturn(TEST_PROJECT_ID + 1)
 
-    assertThrows<NotFoundException> { requestContextService.getTargetProject(makeRequest("/v2/projects/keys")) }
+    assertThrows<NotFoundException> {
+      requestContextService.getTargetProject(makeRequestWithIdVariable("/v2/projects/keys"))
+    }
   }
 
   @Test
   fun `it throws not found when the organization does not exist`() {
-    val reqId = makeRequest("/v2/organizations/{id}/projects", (TEST_ORGANIZATION_ID + 1).toString())
-    val reqSlug = makeRequest("/v2/organizations/{id}/projects", "no-such-org")
+    val reqId = makeRequestWithIdVariable("/v2/organizations/{id}/projects", (TEST_ORGANIZATION_ID + 1).toString())
+    val reqSlug = makeRequestWithIdVariable("/v2/organizations/{id}/projects", "no-such-org")
 
     assertThrows<NotFoundException> { requestContextService.getTargetOrganization(reqId) }
     assertThrows<NotFoundException> { requestContextService.getTargetOrganization(reqSlug) }
@@ -216,9 +213,9 @@ class RequestContextServiceTest {
 
   @Test
   fun `it throws in implicit scenarios without an API key`() {
-    val reqCommon = makeRequest("/v2/projects/keys")
-    val reqOldApi = makeRequest("/api/project/keys")
-    val reqOldRepo = makeRequest("/api/repository/keys")
+    val reqCommon = makeRequestWithIdVariable("/v2/projects/keys")
+    val reqOldApi = makeRequestWithIdVariable("/api/project/keys")
+    val reqOldRepo = makeRequestWithIdVariable("/api/repository/keys")
 
     assertThrows<ProjectNotSelectedException> { requestContextService.getTargetProject(reqCommon) }
     assertThrows<ProjectNotSelectedException> { requestContextService.getTargetProject(reqOldApi) }
@@ -227,7 +224,7 @@ class RequestContextServiceTest {
 
   @Test
   fun `it correctly detects the current organization`() {
-    val req = makeRequest("/v2/organizations/{id}/projects", TEST_ORGANIZATION_ID.toString())
+    val req = makeRequestWithIdVariable("/v2/organizations/{id}/projects", TEST_ORGANIZATION_ID.toString())
     val org = requestContextService.getTargetOrganization(req)
 
     assertThat(org.id).isEqualTo(TEST_ORGANIZATION_ID)
@@ -236,7 +233,7 @@ class RequestContextServiceTest {
 
   @Test
   fun `it correctly detects the current organization when using slugs`() {
-    val req = makeRequest("/v2/organizations/{id}/projects", TEST_ORGANIZATION_SLUG)
+    val req = makeRequestWithIdVariable("/v2/organizations/{id}/projects", TEST_ORGANIZATION_SLUG)
     val org = requestContextService.getTargetOrganization(req)
 
     assertThat(org.id).isEqualTo(TEST_ORGANIZATION_ID)
@@ -245,13 +242,13 @@ class RequestContextServiceTest {
 
   @Test
   fun `it throws invalid path when the path variable of project is not in proper format`() {
-    val req = makeRequest("/v2/projects/{id}")
+    val req = makeRequestWithIdVariable("/v2/projects/{id}")
     assertThrows<InvalidPathException> { requestContextService.getTargetProject(req) }
   }
 
   @Test
   fun `it throws invalid path when the path variable of organization is not in proper format`() {
-    val req = makeRequest("/v2/organizations/{id}")
+    val req = makeRequestWithIdVariable("/v2/organizations/{id}")
     assertThrows<InvalidPathException> { requestContextService.getTargetOrganization(req) }
   }
 }

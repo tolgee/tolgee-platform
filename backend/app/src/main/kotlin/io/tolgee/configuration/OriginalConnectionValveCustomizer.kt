@@ -6,6 +6,7 @@ import org.apache.catalina.connector.Request
 import org.apache.catalina.connector.Response
 import org.apache.catalina.valves.RemoteIpValve
 import org.apache.catalina.valves.ValveBase
+import org.springframework.beans.BeanUtils
 import org.springframework.boot.tomcat.TomcatServerCustomizer
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory
 import org.springframework.boot.web.server.WebServerFactoryCustomizer
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component
 
 /**
  * [OriginalConnectionValve] must run before Tomcat's `RemoteIpValve`, which rewrites the remote address and
- * `X-Forwarded-For`. Spring Boot adds that valve on Kubernetes ahead of the engine valves, so it is moved behind them.
+ * `X-Forwarded-For`. Spring Boot adds that valve on Kubernetes ahead of the engine valves.
  */
 @Component
 class OriginalConnectionValveCustomizer : WebServerFactoryCustomizer<TomcatServletWebServerFactory> {
@@ -35,20 +36,8 @@ class OriginalConnectionValveCustomizer : WebServerFactoryCustomizer<TomcatServl
   }
 
   private fun copyOf(valve: RemoteIpValve) =
-    RemoteIpValve().apply {
-      hostHeader = valve.hostHeader
-      isChangeLocalName = valve.isChangeLocalName
-      httpServerPort = valve.httpServerPort
-      httpsServerPort = valve.httpsServerPort
-      portHeader = valve.portHeader
-      isChangeLocalPort = valve.isChangeLocalPort
-      internalProxies = valve.internalProxies
-      protocolHeader = valve.protocolHeader
-      protocolHeaderHttpsValue = valve.protocolHeaderHttpsValue
-      proxiesHeader = valve.proxiesHeader
-      remoteIpHeader = valve.remoteIpHeader
-      requestAttributesEnabled = valve.requestAttributesEnabled
-      trustedProxies = valve.trustedProxies
+    RemoteIpValve().also {
+      BeanUtils.copyProperties(valve, it, "container", "next")
     }
 
   private class OriginalConnectionValve : ValveBase(true) {

@@ -171,12 +171,15 @@ class ProjectsControllerTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   fun `an encoded spelling of a project path is still authorized`() {
-    val base = dbPopulator.createBase()
-    val outsider = dbPopulator.createUserIfNotExists("peter")
-    val path = "/v2/%70rojects/${base.project.id}"
-
-    getAs(base.userAccount, path).andIsOk
-    getAs(outsider, path).andIsNotFound
+    val testData = ProjectsTestData()
+    testDataService.saveTestData(testData.root)
+    try {
+      val path = "/v2/%70rojects/${testData.project.id}"
+      getAs(testData.user, path).andIsOk
+      getAs(testData.userWithTranslatePermission, path).andIsNotFound
+    } finally {
+      testDataService.cleanTestData(testData.root)
+    }
   }
 
   private fun getAs(
