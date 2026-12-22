@@ -155,6 +155,25 @@ class DocumentAiTranslationPromptTest {
   }
 
   @Test
+  fun `with missing tags allowed, still rejects a dropped hyperlink`() {
+    val source = "See <a1>the terms</a1> and <b2>this</b2>."
+    DocumentAiTranslationPrompt
+      .isValid(
+        source,
+        "Viz <a1>podmínky</a1> a toto.",
+        allowMissingTags = true,
+      ).assert
+      .isTrue()
+    DocumentAiTranslationPrompt
+      .isValid(
+        source,
+        "Viz podmínky a <b2>toto</b2>.",
+        allowMissingTags = true,
+      ).assert
+      .isFalse()
+  }
+
+  @Test
   fun `unparseable response gives no translations`() {
     DocumentAiTranslationPrompt.parse("sorry", setOf("1"), objectMapper).assert.isEmpty()
   }

@@ -25,10 +25,13 @@ class DocumentAiContextPromptTest {
   fun `parses the summary and the terms with translations of the requested languages`() {
     val context = DocumentAiContextPrompt.parse(response, listOf("cs"), objectMapper)!!
     context.summary.assert.isEqualTo("A mutual NDA between ACME and a supplier. Legal, formal tone.")
-    context.terms.assert.isEqualTo(
-      listOf(
-        DocumentAiContext.Term("Confidential Information", false, mapOf("cs" to "Důvěrné informace")),
-        DocumentAiContext.Term("ACME Cloud", true, mapOf()),
+    context.termsByLanguage.assert.isEqualTo(
+      mapOf(
+        "cs" to
+          listOf(
+            DocumentAiContext.Term("Confidential Information", translation = "Důvěrné informace"),
+            DocumentAiContext.Term("ACME Cloud", doNotTranslate = true),
+          ),
       ),
     )
   }
@@ -39,7 +42,8 @@ class DocumentAiContextPromptTest {
       "Here you go:\n```json\n" + response.substringBefore("{\"term\": \"ACME Cloud\"") + "{\"term\": \"ACM"
     val context = DocumentAiContextPrompt.parse(truncated, listOf("cs"), objectMapper)!!
     context.summary.assert.isNotNull()
-    context.terms
+    context.termsByLanguage
+      .getValue("cs")
       .map { it.term }
       .assert
       .isEqualTo(listOf("Confidential Information"))
@@ -54,12 +58,12 @@ class DocumentAiContextPromptTest {
   @Test
   fun `input is plain text sampled across the whole document`() {
     val paragraphs = (1..1000).map { "Paragraph <b1>$it</b1>{c1} text." }
-    val text = DocumentAiContextPrompt.plainText(paragraphs, maxChars = 2_000)
+    val text = DocumentAiContextPrompt.sampledPlainText(paragraphs, maxChars = 2_000)
     text.length.assert.isLessThanOrEqualTo(2_000)
     text.assert.doesNotContain("<b1>", "{c1}")
     text.assert.contains("Paragraph 1 text.")
     text.assert.contains("Paragraph 991 text.")
-    DocumentAiContextPrompt.plainText(listOf("A <b1>b</b1>.", "C.")).assert.isEqualTo("A b.\nC.")
+    DocumentAiContextPrompt.sampledPlainText(listOf("A <b1>b</b1>.", "C.")).assert.isEqualTo("A b.\nC.")
   }
 
   @Test
@@ -76,11 +80,21 @@ class DocumentAiContextPromptTest {
       .map { it["term"] }
       .assert
       .isEqualTo(listOf("ACME Cloud"))
-    DocumentAiContextPrompt
-      .termsFor(context, "fr", setOf())
-      .map { it["term"] }
-      .assert
-      .isEqualTo(listOf("ACME Cloud"))
+    DocumentAiContextPrompt.termsFor(context, "fr", setOf()).assert.isEmpty()
+  }
+
+  @Test
+  fun `adding languages never changes the summary or the terms of the languages already there`() {
+    val stored = DocumentAiContextPrompt.parse(response, listOf("cs"), objectMapper)!!
+    val extracted =
+      DocumentAiContext(
+        summary = "Another summary.",
+        termsByLanguage = mapOf("cs" to listOf(), "de" to listOf(DocumentAiContext.Term("X", translation = "Y"))),
+      )
+    val merged = stored.withMissingLanguagesFrom(extracted)
+    merged.summary.assert.isEqualTo(stored.summary)
+    merged.termsByLanguage["cs"].assert.isEqualTo(stored.termsByLanguage["cs"])
+    merged.termsByLanguage["de"].assert.isEqualTo(extracted.termsByLanguage["de"])
   }
 
   @Test

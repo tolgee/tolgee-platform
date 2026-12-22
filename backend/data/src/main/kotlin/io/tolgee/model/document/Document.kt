@@ -41,7 +41,7 @@ class Document(
   /** The uploaded PDF the working DOCX was converted from. */
   var sourceFileName: String? = null,
 ) : StandardAuditModel() {
-  /** Written only by DocumentRepository.updateAiContext, so saving a stale loaded document never overwrites it. */
+  /** Written only by DocumentRepository.updateAiContext. */
   @Column(columnDefinition = "text", insertable = false, updatable = false)
   var aiContext: String? = null
 }

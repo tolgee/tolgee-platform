@@ -13,7 +13,6 @@ import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.ee.data.document.DocumentAiTranslateRequest
-import io.tolgee.ee.data.document.DocumentSettings
 import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.LlmProviderService
 import io.tolgee.ee.service.document.DocumentAiTranslationPrompt.ContextParagraph
@@ -138,13 +137,12 @@ class DocumentAiTranslationServiceEeImpl(
     )
   }
 
-  /** Languages to AI translate an upload to, none when auto-translation is off. */
   fun autoTranslateLanguageTags(
     project: Project,
     autoTranslate: Boolean?,
     languageTags: List<String>?,
-  ): List<String> {
-    if (!(autoTranslate ?: project.documentAutoTranslate)) return emptyList()
+  ): List<String>? {
+    if (!(autoTranslate ?: project.documentAutoTranslate)) return null
     val languages = languageService.getProjectLanguages(project.id).filter { !it.base }
     if (languageTags != null) {
       if (!languages.map { it.tag }.containsAll(languageTags)) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
@@ -152,21 +150,6 @@ class DocumentAiTranslationServiceEeImpl(
     }
     val ids = project.documentAutoTranslateLanguageIds
     return languages.filter { ids == null || it.id in ids }.map { it.tag }
-  }
-
-  fun getSettings(project: Project) =
-    DocumentSettings(project.documentAutoTranslate, project.documentAutoTranslateLanguageIds)
-
-  @Transactional
-  fun updateSettings(
-    projectId: Long,
-    settings: DocumentSettings,
-  ): DocumentSettings {
-    val project = projectService.get(projectId)
-    project.documentAutoTranslate = settings.autoTranslate
-    project.documentAutoTranslateLanguageIds = settings.autoTranslateLanguageIds
-    projectService.save(project)
-    return getSettings(project)
   }
 
   private fun requireDefaultLlmProvider(organizationId: Long) {
@@ -185,7 +168,7 @@ class DocumentAiTranslationServiceEeImpl(
       }
     val maxSourceChars = maxSourceChars(chunk.project)
     val pending = targets.filter { target -> chunk.keyIds.any { chunk.needsTranslation(it, target) } }
-    val context = documentContext(job, chunk, pending)
+    val context = if (pending.isEmpty()) null else getOrExtractContext(job, chunk, targets)
     val failed = targets.flatMap { translateTarget(chunk, it, maxSourceChars, context) }
     return DocumentAiTranslationService.ChunkResult(failedKeyIds = failed.toSet())
   }
@@ -328,13 +311,7 @@ class DocumentAiTranslationServiceEeImpl(
       )
     val response =
       try {
-        // shortcut: always the default LLM provider, documents have no prompt customization yet;
-        // read the provider from the project's MT settings when they get one
-        promptService.callProviderAndChargeCredits(
-          request.project.organizationOwnerId,
-          params,
-          LlmPropertiesService.DEFAULT_PROVIDER_ALIAS,
-        )
+        callDefaultProvider(request.project, params)
       } catch (e: LlmProviderMaxTokensExceededException) {
         if (items.size == 1) throw e
         return items
@@ -349,52 +326,47 @@ class DocumentAiTranslationServiceEeImpl(
       .filter { (id, text) -> DocumentAiTranslationPrompt.isValid(sources.getValue(id), text, allowMissingTags) }
   }
 
-  /** Extracted once per document version and language set; parallel chunks wait for the one extracting it. */
-  private fun documentContext(
+  private fun getOrExtractContext(
     job: BatchJobDto,
     chunk: Chunk,
     targets: List<LanguageDto>,
-  ): DocumentAiContext? {
-    if (targets.isEmpty()) return null
+  ): DocumentAiContext {
     val documentId = chunk.params.documentId
-    val tags = targets.map { it.tag }
-    val context =
-      lockingProvider.withLocking("document-ai-context-$documentId") {
-        val stored =
-          documentRepository.findAiContext(documentId)?.let {
-            runCatching { objectMapper.readValue(it, DocumentAiContext::class.java) }.getOrNull()
-          }
-        val current = stored?.takeIf { it.version == chunk.documentVersion }
-        val reusable = current?.takeIf { it.summary != null || it.jobId == job.id }
-        if (reusable != null && reusable.languages.containsAll(tags)) return@withLocking reusable
-        val languages = (tags + current?.languages.orEmpty()).distinct()
-        val extracted =
-          (extractContext(chunk, languages) ?: DocumentAiContext())
-            .copy(version = chunk.documentVersion, languages = languages, jobId = job.id)
-        executeInNewTransaction(transactionManager) {
-          documentRepository.updateAiContext(documentId, objectMapper.writeValueAsString(extracted))
-        }
-        extracted
+    return lockingProvider.withLocking("document-ai-context-$documentId") {
+      val stored =
+        storedContext(documentId)?.takeIf { it.version == chunk.documentVersion }
+          ?: DocumentAiContext(version = chunk.documentVersion)
+      val missing = targets.filter { it.tag !in stored.termsByLanguage }
+      val alreadyFailedInThisJob = stored.failedJobId == job.id
+      if (missing.isEmpty() || alreadyFailedInThisJob) return@withLocking stored
+      val extracted = extractContext(chunk, missing)
+      val updated = extracted?.let { stored.withMissingLanguagesFrom(it) } ?: stored.copy(failedJobId = job.id)
+      executeInNewTransaction(transactionManager) {
+        documentRepository.updateAiContext(documentId, objectMapper.writeValueAsString(updated))
       }
-    if (context.summary == null && context.terms.isEmpty()) return null
-    return context
+      updated
+    }
   }
+
+  private fun storedContext(documentId: Long): DocumentAiContext? =
+    documentRepository.findAiContext(documentId)?.let {
+      runCatching { objectMapper.readValue(it, DocumentAiContext::class.java) }.getOrNull()
+    }
 
   private fun extractContext(
     chunk: Chunk,
-    languageTags: List<String>,
+    targets: List<LanguageDto>,
   ): DocumentAiContext? {
     try {
       chunk.coroutineContext.ensureActive()
       val keyIds = documentService.keyIdsInDocumentOrder(chunk.project.id, chunk.params.documentId, null)
       val texts = translationService.getForKeys(keyIds, listOf(chunk.source.tag)).associate { it.key.id to it.text }
-      val targets = languageService.getProjectLanguages(chunk.project.id).filter { it.tag in languageTags }
       val prompt =
         DocumentAiContextPrompt.render(
           chunk.documentName,
           "${chunk.source.name} (${chunk.source.tag})",
           targets.map { "${it.name} (${it.tag})" },
-          DocumentAiContextPrompt.plainText(keyIds.mapNotNull { texts[it] }),
+          DocumentAiContextPrompt.sampledPlainText(keyIds.mapNotNull { texts[it] }),
         )
       val params =
         LlmParams(
@@ -403,9 +375,8 @@ class DocumentAiTranslationServiceEeImpl(
           priority = LlmProviderPriority.LOW,
           responseSchema = DocumentAiContextPrompt.SCHEMA,
         )
-      val organizationId = chunk.project.organizationOwnerId
-      val response = promptService.callProviderAndChargeCredits(organizationId, params, contextProvider(organizationId))
-      val context = DocumentAiContextPrompt.parse(response.response, languageTags, objectMapper)
+      val response = callDefaultProvider(chunk.project, params)
+      val context = DocumentAiContextPrompt.parse(response.response, targets.map { it.tag }, objectMapper)
       if (context == null) logger.warn("Document ${chunk.params.documentId}: unusable AI context response")
       return context
     } catch (e: Exception) {
@@ -415,10 +386,16 @@ class DocumentAiTranslationServiceEeImpl(
     }
   }
 
-  private fun contextProvider(organizationId: Long): String =
-    (llmProviderService.getAll(organizationId) + llmProviderService.getAllServerProviders())
-      .firstOrNull { it.model?.startsWith("claude-haiku") == true }
-      ?.name ?: LlmPropertiesService.DEFAULT_PROVIDER_ALIAS
+  // shortcut: always the default LLM provider, documents have no prompt customization yet;
+  // read the provider from the project's MT settings when they get one
+  private fun callDefaultProvider(
+    project: ProjectDto,
+    params: LlmParams,
+  ) = promptService.callProviderAndChargeCredits(
+    project.organizationOwnerId,
+    params,
+    LlmPropertiesService.DEFAULT_PROVIDER_ALIAS,
+  )
 
   private fun glossary(
     request: Request,

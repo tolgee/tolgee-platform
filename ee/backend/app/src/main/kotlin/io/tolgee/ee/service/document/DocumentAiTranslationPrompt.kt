@@ -1,10 +1,8 @@
 package io.tolgee.ee.service.document
 
 import io.tolgee.dtos.LlmResponseSchema
+import io.tolgee.ee.service.prompt.LlmJsonExtractor
 import io.tolgee.formats.MessagePatternUtil
-import tools.jackson.core.JacksonException
-import tools.jackson.core.JsonToken
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /** Built-in prompt for translating many paragraphs of a document in one LLM request. */
@@ -66,6 +64,8 @@ object DocumentAiTranslationPrompt {
         ),
     )
 
+  private val FORMATTING_TAG = Regex("""</?[biut]\d+>""")
+
   val MARKUP = Regex("""<(/?)([a-z]+\d+)>|\{\s*([a-z]+\d+)\s*}""")
 
   fun split(
@@ -103,7 +103,6 @@ object DocumentAiTranslationPrompt {
     return before to after
   }
 
-  /** With [allowMissingTags], formatting tags may be dropped; placeholders still have to match. */
   fun isValid(
     source: String,
     translation: String,
@@ -138,8 +137,8 @@ object DocumentAiTranslationPrompt {
   ): Boolean {
     if (!allowMissingTags) return source.sorted() == translation.sorted()
 
-    fun placeholders(markup: List<String>) = markup.filter { it.startsWith("{") }.sorted()
-    if (placeholders(source) != placeholders(translation)) return false
+    fun required(markup: List<String>) = markup.filterNot { FORMATTING_TAG.matches(it) }.sorted()
+    if (required(source) != required(translation)) return false
     val unused = source.toMutableList()
     return translation.all { unused.remove(it) }
   }
@@ -156,40 +155,16 @@ object DocumentAiTranslationPrompt {
     return open.isEmpty()
   }
 
-  /** Reads the translations array item by item, so a truncated or wrapped response keeps its complete items. */
   fun parse(
     response: String,
     ids: Set<String>,
     objectMapper: ObjectMapper,
   ): Map<String, String> {
     val result = mutableMapOf<String, String>()
-    arrayItems(response, "translations", objectMapper).forEach { node ->
+    LlmJsonExtractor.arrayItems(response, "translations", objectMapper).forEach { node ->
       val id = node.get("id")?.takeIf { it.isValueNode }?.asString() ?: return@forEach
       val text = node.get("text")?.takeIf { it.isString }?.asString() ?: return@forEach
-      if (id in ids) result[id] = text.replace("\u0000", "")
-    }
-    return result
-  }
-
-  /** The complete items of the array in [field], also from a truncated response or one wrapped in prose. */
-  fun arrayItems(
-    response: String,
-    field: String,
-    objectMapper: ObjectMapper,
-  ): List<JsonNode> {
-    val start = response.indexOf('[', response.indexOf("\"$field\"").coerceAtLeast(0))
-    if (start < 0) return emptyList()
-    val result = mutableListOf<JsonNode>()
-    try {
-      objectMapper.createParser(response.substring(start)).use { parser ->
-        parser.nextToken()
-        while (true) {
-          val token = parser.nextToken()
-          if (token == null || token == JsonToken.END_ARRAY) break
-          result.add(parser.readValueAsTree<JsonNode>())
-        }
-      }
-    } catch (_: JacksonException) {
+      if (id in ids) result[id] = text
     }
     return result
   }

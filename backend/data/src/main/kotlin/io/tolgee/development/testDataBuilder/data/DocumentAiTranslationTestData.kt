@@ -20,6 +20,7 @@ class DocumentAiTranslationTestData : BaseTestData() {
           scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT)
         }
         addCzech()
+        addGerman()
         val paragraphs =
           listOf(
             "Non-disclosure agreement",
