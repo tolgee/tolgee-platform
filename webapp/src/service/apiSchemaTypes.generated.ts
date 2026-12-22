@@ -125,6 +125,7 @@ export type DocItem = components['schemas']['DocItem'];
 export type DocumentAiTranslateRequest = components['schemas']['DocumentAiTranslateRequest'];
 export type DocumentModel = components['schemas']['DocumentModel'];
 export type DocumentPreviewModel = components['schemas']['DocumentPreviewModel'];
+export type DocumentSettings = components['schemas']['DocumentSettings'];
 export type DomainRequest = components['schemas']['DomainRequest'];
 export type DryRunMergeBranchRequest = components['schemas']['DryRunMergeBranchRequest'];
 export type EditKeyDto = components['schemas']['EditKeyDto'];

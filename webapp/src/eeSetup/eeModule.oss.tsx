@@ -131,6 +131,7 @@ export const GlossaryTermPreview: React.VFC<GlossaryTermPreviewProps> =
   NotIncludedInOss('Glossaries');
 export const ProjectSettingsTranslationMemory = Empty;
 export const ProjectSettingsSourceChange = Empty;
+export const ProjectSettingsDocuments = Empty;
 
 export const useAddProjectSettingsTabs =
   (projectId: number) => (existingItems) =>

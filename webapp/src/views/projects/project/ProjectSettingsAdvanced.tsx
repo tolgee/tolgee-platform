@@ -21,6 +21,7 @@ import { LinkReadMore } from 'tg.component/LinkReadMore';
 import { useReportEvent } from 'tg.hooks/useReportEvent';
 import { useEnabledFeatures, useIsAdmin } from 'tg.globalContext/helpers';
 import {
+  ProjectSettingsDocuments,
   ProjectSettingsSourceChange,
   ProjectSettingsTranslationMemory,
 } from 'tg.ee';
@@ -161,6 +162,8 @@ export const ProjectSettingsAdvanced = () => {
           onSetupClose={() => setSetupOpen(false)}
         />
       )}
+
+      <ProjectSettingsDocuments />
 
       <Typography variant="h5" mt={5} mb="20px">
         {t('project_settings_advanced_translations')}

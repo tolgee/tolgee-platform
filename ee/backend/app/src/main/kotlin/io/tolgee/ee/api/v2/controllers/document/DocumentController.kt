@@ -14,11 +14,14 @@ import io.tolgee.ee.api.v2.hateoas.model.document.DocumentPreviewModel
 import io.tolgee.ee.api.v2.hateoas.model.document.PreviewPageModel
 import io.tolgee.ee.api.v2.hateoas.model.document.SegmentBoxModel
 import io.tolgee.ee.data.document.DocumentAiTranslateRequest
+import io.tolgee.ee.data.document.DocumentSettings
 import io.tolgee.ee.service.document.DocumentAiTranslationServiceEeImpl
 import io.tolgee.ee.service.document.DocumentPreviewService
 import io.tolgee.ee.service.document.DocumentService
 import io.tolgee.ee.service.document.DocumentUploadPreparer
 import io.tolgee.exceptions.BadRequestException
+import io.tolgee.exceptions.LlmProviderNotFoundException
+import io.tolgee.exceptions.PermissionException
 import io.tolgee.hateoas.batch.BatchJobModel
 import io.tolgee.hateoas.batch.BatchJobModelAssembler
 import io.tolgee.model.document.Document
@@ -45,6 +48,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -89,14 +93,70 @@ class DocumentController(
     @Parameter(description = "Document to replace with a new version; its name is kept")
     @RequestParam("documentId", required = false)
     documentId: Long?,
+    @Parameter(
+      description =
+        "Start AI translation of the empty paragraphs after the upload; the project's document settings when omitted",
+    )
+    @RequestParam("autoTranslate", required = false)
+    autoTranslate: Boolean?,
+    @Parameter(
+      description = "Languages for the AI translation after the upload; the project's document settings when omitted",
+    )
+    @RequestParam("autoTranslateLanguageTags", required = false)
+    autoTranslateLanguageTags: List<String>?,
   ): DocumentModel {
     val name =
       file.originalFilename?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         ?: throw BadRequestException(Message.UNSUPPORTED_DOCUMENT_FORMAT)
     if (file.size > DocumentUploadPreparer.MAX_FILE_SIZE) throw BadRequestException(Message.DOCUMENT_TOO_LARGE)
+    val languageTags =
+      documentAiTranslationService.autoTranslateLanguageTags(
+        projectHolder.projectEntity,
+        autoTranslate,
+        autoTranslateLanguageTags,
+      )
     val prepared = documentUploadPreparer.prepare(projectHolder.project, name, file.bytes)
-    return toModel(documentService.upload(projectHolder.project.id, prepared, documentId))
+    val document = documentService.upload(projectHolder.project.id, prepared, documentId)
+    return toModel(document).apply { aiTranslationJob = startAutoTranslation(document.id, languageTags) }
   }
+
+  private fun startAutoTranslation(
+    documentId: Long,
+    languageTags: List<String>,
+  ): BatchJobModel? {
+    if (languageTags.isEmpty()) return null
+    return try {
+      securityService.checkProjectPermission(projectHolder.project.id, Scope.BATCH_MACHINE_TRANSLATE)
+      val job =
+        documentAiTranslationService.start(
+          projectHolder.projectEntity,
+          documentId,
+          DocumentAiTranslateRequest(languageTags),
+        )
+      batchJobModelAssembler.toModel(batchJobService.getView(job))
+    } catch (_: PermissionException) {
+      null
+    } catch (_: LlmProviderNotFoundException) {
+      null
+    }
+  }
+
+  @GetMapping("/settings")
+  @Operation(summary = "Get the document settings of the project")
+  @ReadOnlyOperation
+  @RequiresProjectPermissions([Scope.KEYS_VIEW])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  fun getDocumentSettings(): DocumentSettings = documentAiTranslationService.getSettings(projectHolder.projectEntity)
+
+  @PutMapping("/settings")
+  @Operation(summary = "Set the document settings of the project")
+  @RequiresProjectPermissions([Scope.PROJECT_EDIT])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  fun setDocumentSettings(
+    @RequestBody settings: DocumentSettings,
+  ): DocumentSettings = documentAiTranslationService.updateSettings(projectHolder.project.id, settings)
 
   @GetMapping("")
   @Operation(summary = "List documents")

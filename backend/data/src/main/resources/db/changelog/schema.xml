@@ -6920,4 +6920,12 @@
     <changeSet author="jancizmar" id="1786500000000-5">
         <dropColumn tableName="document_segment" columnName="inline_codes"/>
     </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-6">
+        <addColumn tableName="project">
+            <column name="document_auto_translate" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="document_auto_translate_language_ids" type="BIGINT[]"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

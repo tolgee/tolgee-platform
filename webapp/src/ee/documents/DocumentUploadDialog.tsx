@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -11,9 +14,15 @@ import {
   Typography,
 } from '@mui/material';
 import { T } from '@tolgee/react';
-import { File02, File06 } from '@untitled-ui/icons-react';
+import { ChevronDown, File02, File06 } from '@untitled-ui/icons-react';
+import { useQueryClient } from 'react-query';
 
-import { useApiMutation } from 'tg.service/http/useQueryApi';
+import {
+  invalidateUrlPrefix,
+  useApiMutation,
+} from 'tg.service/http/useQueryApi';
+import { useProjectLanguages } from 'tg.hooks/useProjectLanguages';
+import { useProjectActions } from 'tg.hooks/ProjectContext';
 import { SingleFileDropzone } from 'tg.component/common/SingleFileDropzone';
 import LoadingButton from 'tg.component/common/form/LoadingButton';
 import { FilesType } from 'tg.fixtures/FileUploadFixtures';
@@ -21,6 +30,13 @@ import { TranslatedError } from 'tg.translationTools/TranslatedError';
 import { ApiError } from 'tg.service/http/ApiError';
 import { messageService } from 'tg.service/MessageService';
 import { components } from 'tg.service/apiSchema.generated';
+import { BatchOperationDialog } from 'tg.views/projects/translations/BatchOperations/OperationsSummary/BatchOperationDialog';
+import { BatchJobModel } from 'tg.views/projects/translations/BatchOperations/types';
+import {
+  AutoTranslateValue,
+  DocumentAutoTranslateFields,
+} from './DocumentAutoTranslateFields';
+import { useDocumentSettings } from './useDocumentSettings';
 
 type DocumentModel = components['schemas']['DocumentModel'];
 
@@ -39,6 +55,14 @@ export const DocumentUploadDialog = ({
   replaceDocumentId,
 }: Props) => {
   const [file, setFile] = useState<FilesType[number] | null>(null);
+  const [job, setJob] = useState<BatchJobModel>();
+  const [autoTranslateChange, setAutoTranslate] =
+    useState<AutoTranslateValue>();
+  const settings = useDocumentSettings(projectId);
+  const autoTranslate = autoTranslateChange ?? settings.value;
+  const languages = useProjectLanguages();
+  const { refetchBatchJobs } = useProjectActions();
+  const queryClient = useQueryClient();
 
   const uploadMutation = useApiMutation({
     url: '/v2/projects/{projectId}/documents',
@@ -49,21 +73,50 @@ export const DocumentUploadDialog = ({
 
   const handleUpload = () => {
     if (!file) return;
+    const autoTranslateTags = languages
+      .filter((l) => autoTranslate?.languageIds.includes(l.id))
+      .map((l) => l.tag);
     uploadMutation.mutate(
       {
         path: { projectId },
-        query: { documentId: replaceDocumentId },
+        query: {
+          documentId: replaceDocumentId,
+          autoTranslate:
+            autoTranslate &&
+            autoTranslate.enabled &&
+            autoTranslateTags.length > 0,
+          autoTranslateLanguageTags: autoTranslate?.enabled
+            ? autoTranslateTags
+            : undefined,
+        },
         content: { 'multipart/form-data': { file: file.file as any } },
       },
       {
         onSuccess(data) {
           messageService.success(<T keyName="document_upload_success" />);
           onUploaded?.(data);
+          if (data.aiTranslationJob) {
+            setJob(data.aiTranslationJob);
+            refetchBatchJobs();
+            return;
+          }
           onClose();
         },
       }
     );
   };
+
+  if (job) {
+    return (
+      <BatchOperationDialog
+        operation={job}
+        onClose={onClose}
+        onFinished={() =>
+          invalidateUrlPrefix(queryClient, '/v2/projects/{projectId}')
+        }
+      />
+    );
+  }
 
   const errorCode = (uploadMutation.error as ApiError | null)?.code;
   const uploading = uploadMutation.isLoading;
@@ -106,6 +159,38 @@ export const DocumentUploadDialog = ({
             )
           }
         />
+        {autoTranslate && (
+          <Accordion
+            disableGutters
+            elevation={0}
+            sx={{ mt: 2, '&:before': { display: 'none' } }}
+            data-cy="document-upload-auto-translate"
+          >
+            <AccordionSummary
+              expandIcon={<ChevronDown />}
+              sx={{ px: 0 }}
+              data-cy="document-upload-auto-translate-summary"
+            >
+              <Typography variant="body2">
+                <T
+                  keyName="document_upload_auto_translate_summary"
+                  params={{
+                    count: autoTranslate.enabled
+                      ? autoTranslate.languageIds.length
+                      : 0,
+                  }}
+                />
+              </Typography>
+            </AccordionSummary>
+            <AccordionDetails sx={{ px: 0 }}>
+              <DocumentAutoTranslateFields
+                value={autoTranslate}
+                onChange={setAutoTranslate}
+                disabled={uploading}
+              />
+            </AccordionDetails>
+          </Accordion>
+        )}
         {uploading && (
           <Box data-cy="document-upload-progress">
             <LinearProgress />

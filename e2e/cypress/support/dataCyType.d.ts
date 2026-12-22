@@ -427,6 +427,8 @@ declare namespace DataCy {
         "document-ai-translate-only-empty": true;
         "document-ai-translate-overwrite": true;
         "document-ai-translate-submit": true;
+        "document-auto-translate-language": true;
+        "document-auto-translate-switch": true;
         "document-block-label": true;
         "document-delete-button": true;
         "document-download-button": true;
@@ -450,6 +452,8 @@ declare namespace DataCy {
         "document-row-ai-translate": true;
         "document-row-name": true;
         "document-title": true;
+        "document-upload-auto-translate": true;
+        "document-upload-auto-translate-summary": true;
         "document-upload-dialog": true;
         "document-upload-error": true;
         "document-upload-progress": true;

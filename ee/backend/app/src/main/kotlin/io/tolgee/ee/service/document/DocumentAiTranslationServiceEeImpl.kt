@@ -12,6 +12,7 @@ import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.cacheable.ProjectDto
 import io.tolgee.ee.data.document.DocumentAiTranslateRequest
+import io.tolgee.ee.data.document.DocumentSettings
 import io.tolgee.ee.service.LlmProviderResolver
 import io.tolgee.ee.service.LlmProviderService
 import io.tolgee.ee.service.document.DocumentAiTranslationPrompt.ContextParagraph
@@ -124,6 +125,37 @@ class DocumentAiTranslationServiceEeImpl(
       authenticationFacade.authenticatedUserEntity,
       BatchJobType.DOCUMENT_AI_TRANSLATE,
     )
+  }
+
+  /** Languages to AI translate an upload to, none when auto-translation is off. */
+  fun autoTranslateLanguageTags(
+    project: Project,
+    autoTranslate: Boolean?,
+    languageTags: List<String>?,
+  ): List<String> {
+    if (!(autoTranslate ?: project.documentAutoTranslate)) return emptyList()
+    val languages = languageService.getProjectLanguages(project.id).filter { !it.base }
+    if (languageTags != null) {
+      if (!languages.map { it.tag }.containsAll(languageTags)) throw NotFoundException(Message.LANGUAGE_NOT_FOUND)
+      return languageTags.distinct()
+    }
+    val ids = project.documentAutoTranslateLanguageIds
+    return languages.filter { ids == null || it.id in ids }.map { it.tag }
+  }
+
+  fun getSettings(project: Project) =
+    DocumentSettings(project.documentAutoTranslate, project.documentAutoTranslateLanguageIds)
+
+  @Transactional
+  fun updateSettings(
+    projectId: Long,
+    settings: DocumentSettings,
+  ): DocumentSettings {
+    val project = projectService.get(projectId)
+    project.documentAutoTranslate = settings.autoTranslate
+    project.documentAutoTranslateLanguageIds = settings.autoTranslateLanguageIds
+    projectService.save(project)
+    return getSettings(project)
   }
 
   private fun requireDefaultLlmProvider(organizationId: Long) {

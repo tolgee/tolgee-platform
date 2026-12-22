@@ -45,7 +45,9 @@ import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Filter
+import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.annotations.SQLRestriction
+import org.hibernate.type.SqlTypes
 import org.springframework.beans.factory.ObjectFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Configurable
@@ -231,6 +233,14 @@ class Project(
   @Column(nullable = false)
   @ColumnDefault("'STRINGS'")
   var type: ProjectType = ProjectType.STRINGS
+
+  @ColumnDefault("true")
+  var documentAutoTranslate: Boolean = true
+
+  /** All languages except the base when null */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(columnDefinition = "bigint[]")
+  var documentAutoTranslateLanguageIds: List<Long>? = null
 
   @ColumnDefault("0")
   var lastTaskNumber: Long = 0

@@ -2,17 +2,23 @@ package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.model.document.Document
 import io.tolgee.model.document.ProjectType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
 
 class DocumentAiTranslationTestData : BaseTestData() {
   lateinit var document: Document
   val keys = mutableListOf<Key>()
+  val keysCreator = root.addUserAccount { username = "keysCreator" }.self
 
   init {
     root.apply {
       projectBuilder.apply {
         self.type = ProjectType.DOCUMENTS
+        addPermission {
+          user = keysCreator
+          scopes = arrayOf(Scope.KEYS_VIEW, Scope.KEYS_CREATE, Scope.TRANSLATIONS_EDIT)
+        }
         addCzech()
         val paragraphs =
           listOf(

@@ -1,6 +1,7 @@
 package io.tolgee.ee.api.v2.hateoas.model.document
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.hateoas.batch.BatchJobModel
 import io.tolgee.model.document.DocumentFormat
 import io.tolgee.model.enums.TranslationState
 import org.springframework.hateoas.RepresentationModel
@@ -24,4 +25,7 @@ class DocumentModel(
   val stateCounts: Map<String, Map<TranslationState, Int>>,
   val createdAt: Date?,
   val updatedAt: Date?,
-) : RepresentationModel<DocumentModel>()
+) : RepresentationModel<DocumentModel>() {
+  @Schema(description = "AI translation started by the upload; only in the upload response")
+  var aiTranslationJob: BatchJobModel? = null
+}

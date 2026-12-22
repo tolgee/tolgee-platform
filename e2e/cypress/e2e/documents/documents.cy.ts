@@ -31,6 +31,8 @@ describe('Document translation', () => {
     gcy('document-upload-dialog')
       .find('input[type="file"]')
       .attachFile('documents/agreement.docx', { subjectType: 'input' });
+    gcy('document-upload-auto-translate-summary').click();
+    gcy('document-auto-translate-switch').click();
     gcy('document-upload-submit').click();
     gcy('document-upload-dialog').should('not.exist');
     gcy('document-row').should('have.length', 1);

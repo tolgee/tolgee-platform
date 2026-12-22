@@ -96,6 +96,7 @@ import { QaCheck } from '../component/CustomIcons';
 
 export { ProjectSettingsTranslationMemory } from '../ee/translationMemory/components/projectSettings/ProjectSettingsTranslationMemory';
 export { SourceChangeSettings as ProjectSettingsSourceChange } from 'tg.ee.module/aiReview/settings/SourceChangeSettings';
+export { DocumentSettings as ProjectSettingsDocuments } from 'tg.ee.module/documents/DocumentSettings';
 export { TaskReference } from '../ee/task/components/TaskReference';
 export { BranchReference } from '../ee/branching/components/BranchReference';
 export { TranslationTaskIndicator } from '../ee/task/components/TranslationTaskIndicator';

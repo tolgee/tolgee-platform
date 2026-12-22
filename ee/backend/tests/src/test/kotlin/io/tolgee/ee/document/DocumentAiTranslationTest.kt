@@ -22,9 +22,12 @@ import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.enums.LlmProviderType
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.translation.Translation
+import io.tolgee.repository.document.DocumentRepository
+import io.tolgee.repository.document.DocumentSegmentRepository
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
+import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -35,7 +38,10 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.ResultActions
+import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
 class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
@@ -55,6 +61,12 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
   private lateinit var defaultPromptHelper: DefaultPromptHelper
 
   @Autowired
+  private lateinit var documentRepository: DocumentRepository
+
+  @Autowired
+  private lateinit var documentSegmentRepository: DocumentSegmentRepository
+
+  @Autowired
   @MockitoBean
   private lateinit var openaiApiService: OpenaiApiService
 
@@ -62,6 +74,9 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
 
   /** Returns the translation of an item, or null to answer with the source text unchanged. */
   private var answer: (id: String, text: String, call: Int) -> String? = { _, text, _ -> "CS $text" }
+
+  /** Turns the JSON the mock answers with into the raw LLM response. */
+  private var wrap: (json: String, call: Int) -> String = { json, _ -> json }
 
   private val prompts = mutableListOf<String>()
 
@@ -85,6 +100,7 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
     prompts.clear()
     startedJobId = null
     answer = { _, text, _ -> "CS $text" }
+    wrap = { json, _ -> json }
     whenever(openaiApiService.defaultAttempts()).thenReturn(listOf(30))
     whenever(openaiApiService.translate(any(), any(), any())).thenAnswer { invocation ->
       val prompt = (invocation.arguments[0] as LlmParams).messages.joinToString("\n") { it.text ?: "" }
@@ -93,7 +109,10 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
         items(prompt).map { (id, text) ->
           mapOf("id" to id, "text" to (answer(id, text, prompts.size) ?: text))
         }
-      PromptResult(objectMapper.writeValueAsString(mapOf("translations" to translations)), usage = null)
+      PromptResult(
+        wrap(objectMapper.writeValueAsString(mapOf("translations" to translations)), prompts.size),
+        usage = null,
+      )
     }
     testData = DocumentAiTranslationTestData()
     projectSupplier = { testData.project }
@@ -187,6 +206,99 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `keeps a retry that only drops formatting tags`() {
+    save()
+    answer = { _, text, _ ->
+      when {
+        text.contains("<b1>") -> "CS bez tagů{c1}."
+        else -> "CS $text"
+      }
+    }
+    runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    prompts.assert.hasSize(2)
+    cs(1).text.assert.isEqualTo("CS bez tagů{c1}.")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `salvages a truncated response wrapped in prose and retries only the lost items`() {
+    save()
+    wrap = { json, call ->
+      when (call) {
+        1 -> "Sure, here it is:\n```json\n${json.dropLast(3)}"
+        else -> json
+      }
+    }
+    runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    prompts.assert.hasSize(2)
+    items(prompts[1]).map { it.second }.assert.isEqualTo(listOf("Last paragraph."))
+    cs(1).text.assert.isEqualTo("CS The <b1>parties</b1> agree{c1}.")
+    cs(5).text.assert.isEqualTo("CS Last paragraph.")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `upload starts AI translation of the empty paragraphs and the job is in the history`() {
+    save()
+    val jobId = uploadJobId(uploadRaw("guide.docx", "Hello.", "World."))!!
+    waitForJob(jobId).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    executeInNewTransaction(platformTransactionManager) {
+      translationService
+        .getForKeys(segmentKeyIds("guide.docx"), listOf("cs"))
+        .map { it.text }
+        .assert
+        .containsExactlyInAnyOrder("CS Hello.", "CS World.")
+    }
+    performProjectAuthGet("activity").andIsOk.andAssertThatJson {
+      inPath("_embedded.activities[*].type").isArray.containsExactlyInAnyOrder(
+        "DOCUMENT_UPLOAD",
+        "BATCH_MACHINE_TRANSLATE",
+      )
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `upload starts no AI translation when switched off for the upload or in the project`() {
+    save()
+    uploadJobId(uploadRaw("a.docx", "Hello.", params = mapOf("autoTranslate" to "false"))).assert.isNull()
+
+    performProjectAuthGet("documents/settings").andIsOk.andAssertThatJson {
+      node("autoTranslate").isEqualTo(true)
+      node("autoTranslateLanguageIds").isNull()
+    }
+    performProjectAuthPut("documents/settings", mapOf("autoTranslate" to false)).andIsOk
+    uploadJobId(uploadRaw("b.docx", "Hello.")).assert.isNull()
+
+    performProjectAuthPut(
+      "documents/settings",
+      mapOf("autoTranslate" to true, "autoTranslateLanguageIds" to listOf<Long>()),
+    ).andIsOk
+    uploadJobId(uploadRaw("c.docx", "Hello.")).assert.isNull()
+
+    val jobId = uploadJobId(uploadRaw("d.docx", "Hello.", params = mapOf("autoTranslateLanguageTags" to "cs")))
+    waitForJob(jobId!!).assert.isEqualTo(BatchJobStatus.SUCCESS)
+    uploadRaw("e.docx", "Hello.", params = mapOf("autoTranslateLanguageTags" to "xx")).andIsNotFound
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `upload succeeds without AI translation when the uploader may not batch translate or no LLM is configured`() {
+    save()
+    userAccount = testData.keysCreator
+    uploadJobId(uploadRaw("a.docx", "Hello.")).assert.isNull()
+
+    userAccount = testData.user
+    llmProperties.enabled = false
+    llmProperties.providers = mutableListOf()
+    uploadJobId(uploadRaw("b.docx", "Hello.")).assert.isNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `translates only the selected paragraphs with their neighbours as context`() {
     save()
     runJob(overwriteExisting = false, keyIds = listOf(testData.keys[2].id)).assert.isEqualTo(BatchJobStatus.SUCCESS)
@@ -253,6 +365,10 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
       performProjectAuthPost("documents/${testData.document.id}/ai-translate", body).andIsOk.andReturn()
     val jobId = objectMapper.readTree(response.response.contentAsString).get("id").asLong()
     startedJobId = jobId
+    return waitForJob(jobId)
+  }
+
+  private fun waitForJob(jobId: Long): BatchJobStatus {
     var status: BatchJobStatus? = null
     waitForNotThrowing(pollTime = 100, timeout = 30_000) {
       status = batchJobService.getJobDtoNoCache(jobId).status
@@ -273,6 +389,39 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
         testData.keys[index].id,
         czechId,
       )
+    }
+
+  private fun uploadRaw(
+    name: String,
+    vararg paragraphs: String,
+    params: Map<String, String> = mapOf(),
+  ): ResultActions {
+    val docx =
+      XWPFDocument().use { doc ->
+        paragraphs.forEach { doc.createParagraph().createRun().setText(it) }
+        ByteArrayOutputStream().also { doc.write(it) }.toByteArray()
+      }
+    return performProjectAuthMultipart(
+      "documents",
+      listOf(MockMultipartFile("file", name, null, docx)),
+      params.mapValues { arrayOf(it.value) },
+    )
+  }
+
+  private fun uploadJobId(result: ResultActions): Long? =
+    objectMapper
+      .readTree(
+        result.andIsOk
+          .andReturn()
+          .response.contentAsString,
+      ).get("aiTranslationJob")
+      ?.get("id")
+      ?.asLong()
+
+  private fun segmentKeyIds(documentName: String): List<Long> =
+    executeInNewTransaction(platformTransactionManager) {
+      val document = documentRepository.findAll().single { it.name == documentName }
+      documentSegmentRepository.findAllByDocumentIdOrderByPosition(document.id).map { it.key.id }
     }
 
   private fun items(prompt: String): List<Pair<String, String>> =

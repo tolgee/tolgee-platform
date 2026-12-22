@@ -644,6 +644,10 @@ export interface paths {
     /** Creates a document with a key per paragraph. A file with the name of an existing document replaces it as a new version: unchanged paragraphs keep their translations. */
     post: operations["uploadDocument"];
   };
+  "/v2/projects/{projectId}/documents/settings": {
+    get: operations["getDocumentSettings"];
+    put: operations["setDocumentSettings"];
+  };
   "/v2/projects/{projectId}/documents/{documentId}": {
     get: operations["getDocument"];
     /** Its keys move to the trash. */
@@ -3409,6 +3413,7 @@ export interface components {
       overwriteExisting: boolean;
     };
     DocumentModel: {
+      aiTranslationJob?: components["schemas"]["BatchJobModel"];
       /** Format: int64 */
       createdAt?: number;
       /** @enum {string} */
@@ -3438,6 +3443,12 @@ export interface components {
       pages: components["schemas"]["PreviewPageModel"][];
       /** @description Where each segment's text was found in the rendered pages; segments not found are missing */
       segments: components["schemas"]["SegmentBoxModel"][];
+    };
+    DocumentSettings: {
+      /** @description Start AI translation of the empty paragraphs after every upload */
+      autoTranslate: boolean;
+      /** @description Languages to translate uploaded documents to; all languages except the base when null */
+      autoTranslateLanguageIds?: number[];
     };
     DomainRequest: {
       domain: string;
@@ -20112,6 +20123,10 @@ export interface operations {
       query: {
         /** Document to replace with a new version; its name is kept */
         documentId?: number;
+        /** Start AI translation of the empty paragraphs after the upload; the project's document settings when omitted */
+        autoTranslate?: boolean;
+        /** Languages for the AI translation after the upload; the project's document settings when omitted */
+        autoTranslateLanguageTags?: string[];
       };
       path: {
         projectId: number;
@@ -20163,6 +20178,105 @@ export interface operations {
           /** Format: binary */
           file: string;
         };
+      };
+    };
+  };
+  getDocumentSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["DocumentSettings"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  setDocumentSettings: {
+    parameters: {
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["DocumentSettings"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DocumentSettings"];
       };
     };
   };
