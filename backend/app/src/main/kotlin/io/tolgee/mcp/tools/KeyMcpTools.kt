@@ -202,7 +202,7 @@ class KeyMcpTools(
             )
           }
 
-        languagesFacade.getByTags(keys.flatMap { it.translations.keys }.distinct())
+        checkTranslationLanguagesExist(keys)
 
         val relatedKeysInOrder =
           request.arguments
@@ -215,7 +215,7 @@ class KeyMcpTools(
               ImportKeysDto(keys, relatedKeysInOrder),
               branch,
               checkNamespaceFeature = true,
-              autoTranslate = true,
+              ignoreImportAutoTranslateSetting = true,
             ).map { KeyRef(it.name, it.namespace?.name) }
         CreatedKeys(
           created = created.isNotEmpty(),
@@ -396,6 +396,10 @@ class KeyMcpTools(
         }
       }
     }
+  }
+
+  private fun checkTranslationLanguagesExist(keys: List<ImportKeysItemDto>) {
+    languagesFacade.getByTags(keys.flatMap { it.translations.keys }.distinct())
   }
 
   private fun newNamespace(

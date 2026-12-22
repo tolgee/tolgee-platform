@@ -67,6 +67,9 @@ class McpKeyToolsTest : AbstractMcpTest() {
   @Test
   fun `create_keys auto-translates new keys when auto-translation of imports is off`() {
     val testData = AutoTranslateTestData()
+    testData.projectBuilder.data.autoTranslationConfigBuilders
+      .forEach { it.self.enableForImport = false }
+    val germanFromTranslationMemory = "Es ist schön."
     val saved = createTestDataWithPak(pakKey = "auto_translate_pak_key", base = testData)
     val projectId = saved.projectId
     val autoTranslateClient = createMcpClientWithPak(saved.apiKey.encodedKey!!)
@@ -87,7 +90,7 @@ class McpKeyToolsTest : AbstractMcpTest() {
             .get(projectId, "new.key", null)
             .translations
             .find { it.language.id == testData.germanLanguage.id }
-        german?.text.assert.isEqualTo("Es ist schön.")
+        german?.text.assert.isEqualTo(germanFromTranslationMemory)
         german?.auto.assert.isEqualTo(true)
       }
     }

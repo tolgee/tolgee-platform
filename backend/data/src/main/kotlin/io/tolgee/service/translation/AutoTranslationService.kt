@@ -13,6 +13,7 @@ import io.tolgee.dtos.request.AutoTranslationSettingsDto
 import io.tolgee.model.AutoTranslationConfig
 import io.tolgee.model.Language
 import io.tolgee.model.Project
+import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.enums.TranslationProtection
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
@@ -384,13 +385,13 @@ class AutoTranslationService(
     addDefaultConfig(project, autoTranslationConfigRepository.findAllByProject(project))
 
   fun startsForActivity(
-    activityType: ActivityType?,
+    revision: ActivityRevision,
     configs: Collection<AutoTranslationConfig>,
-    autoTranslateImport: Boolean = false,
   ): Boolean {
     if (configs.none { translatesLanguage(it) }) return false
-    if (activityType in LOW_VOLUME_ACTIVITIES) return true
-    return activityType in IMPORT_ACTIVITIES && (autoTranslateImport || configs.any { it.enableForImport })
+    if (revision.type in LOW_VOLUME_ACTIVITIES) return true
+    return revision.type in IMPORT_ACTIVITIES &&
+      (revision.ignoreImportAutoTranslateSetting || configs.any { it.enableForImport })
   }
 
   fun translatesLanguage(config: AutoTranslationConfig): Boolean = config.usingTm || config.usingPrimaryMtService

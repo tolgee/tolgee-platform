@@ -11,7 +11,16 @@ import kotlin.reflect.full.memberProperties
 
 class ActivityRevisionCopyForRetryTest {
   private val carried =
-    setOf("authorId", "actingAuthorId", "type", "systemActor", "projectId", "organizationId", "batchJobChunkExecution")
+    setOf(
+      "authorId",
+      "actingAuthorId",
+      "type",
+      "systemActor",
+      "projectId",
+      "organizationId",
+      "batchJobChunkExecution",
+      "ignoreImportAutoTranslateSetting",
+    )
   private val startsFresh =
     setOf(
       "timestamp",
@@ -38,6 +47,7 @@ class ActivityRevisionCopyForRetryTest {
         organizationId = 3
         batchJobChunkExecution = BatchJobChunkExecution()
         cancelledBatchJobExecutionCount = 4
+        ignoreImportAutoTranslateSetting = true
       }
     val copy = revision.copyForRetry()
 

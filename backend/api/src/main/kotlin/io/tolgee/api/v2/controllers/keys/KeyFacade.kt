@@ -90,7 +90,7 @@ class KeyFacade(
     dto: ImportKeysDto,
     branch: String?,
     checkNamespaceFeature: Boolean = false,
-    autoTranslate: Boolean = false,
+    ignoreImportAutoTranslateSetting: Boolean = false,
   ): List<Key> {
     validator.checkValid(dto)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
@@ -110,7 +110,7 @@ class KeyFacade(
       securityService.checkBigMetaUploadPermission(project.id)
     }
 
-    activityHolder.activityRevision.autoTranslateImport = autoTranslate
+    activityHolder.activityRevision.ignoreImportAutoTranslateSetting = ignoreImportAutoTranslateSetting
     val created = keyService.importKeys(dto.keys, project, branch)
     keyScreenshotFacade.addUploadedImages(screenshots, branch)
     relatedKeyGroups.forEach { group ->
