@@ -231,6 +231,26 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a person's commit on the branch of a pull request that failed to open is not replaced`() {
+    saveTestData()
+    provider.failOpenPullRequest = GitProviderException(Message.GIT_PROVIDER_REQUEST_FAILED, "boom")
+    push()
+    val theirs = provider.commitByPerson(repository, headBranch, mapOf("notes.txt" to "by a person"))
+
+    val retried = push()
+
+    headTip().assert.isEqualTo(theirs.sha)
+    retried.changedInGit.assert.isTrue()
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+
+    provider
+      .tip(repository, headBranch)!!
+      .files.assert
+      .doesNotContainKey("notes.txt")
+  }
+
+  @Test
   fun `a moved target with the same files leaves the pull request alone`() {
     saveTestData()
     push()

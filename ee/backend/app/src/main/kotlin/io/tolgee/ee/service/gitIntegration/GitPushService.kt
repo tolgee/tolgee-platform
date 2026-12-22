@@ -434,7 +434,8 @@ class GitPushService(
     if (replacesGitEdits(job, plan)) return Outcome.ChangedInGit
 
     val changed = changes.sumOf { it.changedKeys + it.addedKeys }
-    val head = open?.let { headToKeep(job) }
+    val head = headToKeep(job)
+    if (open == null && head != null && isSomeoneElses(job, head)) return Outcome.ChangedInGit
     if (open != null && head != null) {
       if (head.sha != open.decision.pushedCommitSha) return lookAgain(job, progress, mayLookAgain)
       if (isAlreadyThere(job, plan, head, open.decision.targetChanged)) {
@@ -473,6 +474,15 @@ class GitPushService(
     if (job.confirmed == GitPushConfirmation.REPLACE_COMMITS) return null
     val headTip = gitProvider.findBranchTip(job.repo, job.headBranch) ?: return null
     return gitProvider.getCommit(job.repo, headTip)
+  }
+
+  /** Without a pull request, the branch can still hold Tolgee's commit, for example after opening it failed. */
+  private fun isSomeoneElses(
+    job: PushJob,
+    head: GitCommitInfo,
+  ): Boolean {
+    val pushed = job.pushedCommitSha ?: return false
+    return head.sha != pushed
   }
 
   /** Moving the branch now could replace a commit that a person has just added. */
