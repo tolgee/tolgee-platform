@@ -743,6 +743,19 @@ class GitRepositoryConnectionControllerTest : ProjectAuthControllerTest("/v2/pro
   }
 
   @Test
+  fun `the notification settings of a project offer Git alerts to the people who manage Git`() {
+    loginAsUser(testData.user)
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableGroups").isArray.contains("GIT_INTEGRATION")
+    }
+
+    loginAsUser(testData.translator)
+    performAuthGet("/v2/notification-settings/projects").andIsOk.andAssertThatJson {
+      node("[0].availableGroups").isArray.doesNotContain("GIT_INTEGRATION")
+    }
+  }
+
+  @Test
   fun `the preview needs the right to see the translations of every pushed language`() {
     loginAsUser(testData.pushOnly)
     performAuthPost(projectUrl(pushUrl), null).andIsOk
