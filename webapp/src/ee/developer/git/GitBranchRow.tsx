@@ -107,6 +107,19 @@ export const GitBranchRow = ({
     invalidatePrefix: LIST_URL,
   });
 
+  function handlePush() {
+    const held = heldPushOf(status, branch, provider, pushLabel);
+    if (!held) {
+      push();
+      return;
+    }
+    confirmation({
+      title: held.title,
+      message: held.message,
+      onConfirm: () => push(held.confirmed),
+    });
+  }
+
   function push(confirmed?: PushConfirmation) {
     pushMutation.mutate(
       {
@@ -131,19 +144,6 @@ export const GitBranchRow = ({
         },
       }
     );
-  }
-
-  function handlePush() {
-    const held = heldPushOf(status, branch, provider, pushLabel);
-    if (!held) {
-      push();
-      return;
-    }
-    confirmation({
-      title: held.title,
-      message: held.message,
-      onConfirm: () => push(held.confirmed),
-    });
   }
 
   return (

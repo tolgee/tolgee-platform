@@ -122,85 +122,6 @@ export const GitConnectForm = ({
     pushKeys: connection?.pushKeys ?? 'ALL',
   };
 
-  function settingsOf(values: GitConnectValues): SettingsRequest {
-    const format = GIT_FORMATS.find((f) => f.id === values.format)!;
-    // A format or a delimiter the list does not offer, set through the API, stays as it is stored.
-    const keepsStoredFormat =
-      connection !== undefined && values.format === initialValues.format;
-    const everyLanguage = allLanguages.every((tag) =>
-      values.languages.includes(tag)
-    );
-    return {
-      path: values.path,
-      commitMessage: values.commitMessage,
-      pushSchedule: values.pushSchedule,
-      format: keepsStoredFormat ? connection.format : format.format,
-      structureDelimiter: keepsStoredFormat
-        ? connection.structureDelimiter ?? ''
-        : format.defaultStructureDelimiter ?? '',
-      // Every language means "all", so a language added to the project later is pushed too.
-      languages: everyLanguage ? undefined : values.languages,
-      filterState: values.states,
-      filterTagIn: values.tagsIn,
-      filterTagNotIn: values.tagsNotIn,
-      pushKeys: values.pushKeys,
-    };
-  }
-
-  /** The push method belongs to the default branch of the repository, not to its settings. */
-  async function saveMethod(
-    connection: ConnectionModel,
-    values: GitConnectValues
-  ) {
-    if (!defaultRow || values.pushMethod === defaultRow.pushMethod) return;
-    await branchMutation.mutateAsync({
-      path: {
-        projectId: project.id,
-        connectionId: connection.id,
-        branchMappingId: defaultRow.id,
-      },
-      content: {
-        'application/json': {
-          gitBranch: defaultRow.gitBranch,
-          pushMethod: values.pushMethod,
-        },
-      },
-    });
-  }
-
-  async function saveEdited(
-    connection: ConnectionModel,
-    values: GitConnectValues
-  ) {
-    const saveSettings = () =>
-      updateMutation.mutateAsync({
-        path: { projectId: project.id, connectionId: connection.id },
-        content: { 'application/json': settingsOf(values) },
-      });
-    const plansFirstPush =
-      !defaultRow?.lastPushedAt &&
-      connection.pushSchedule === 'MANUAL' &&
-      values.pushSchedule !== 'MANUAL';
-    // The settings can be refused, and a new method can close the open pull request, so the
-    // settings go first. But they also start the first push, which must not use the old method.
-    if (plansFirstPush) {
-      await saveMethod(connection, values);
-      await saveSettings();
-      return;
-    }
-    await saveSettings();
-    await saveMethod(connection, values);
-  }
-
-  /**
-   * The list that is being loaded since the first of the two requests does not know the second one,
-   * and a refresh would only wait for it. With the old values the dialog would offer them again.
-   */
-  async function refreshList() {
-    await queryClient.cancelQueries(matchUrlPrefix(LIST_URL));
-    await queryClient.invalidateQueries(matchUrlPrefix(LIST_URL));
-  }
-
   function save(values: GitConnectValues, onSettled: () => void) {
     if (connection) {
       saveEdited(connection, values)
@@ -236,6 +157,85 @@ export const GitConnectForm = ({
         onSettled,
       }
     );
+  }
+
+  async function saveEdited(
+    connection: ConnectionModel,
+    values: GitConnectValues
+  ) {
+    const saveSettings = () =>
+      updateMutation.mutateAsync({
+        path: { projectId: project.id, connectionId: connection.id },
+        content: { 'application/json': settingsOf(values) },
+      });
+    const plansFirstPush =
+      !defaultRow?.lastPushedAt &&
+      connection.pushSchedule === 'MANUAL' &&
+      values.pushSchedule !== 'MANUAL';
+    // The settings can be refused, and a new method can close the open pull request, so the
+    // settings go first. But they also start the first push, which must not use the old method.
+    if (plansFirstPush) {
+      await saveMethod(connection, values);
+      await saveSettings();
+      return;
+    }
+    await saveSettings();
+    await saveMethod(connection, values);
+  }
+
+  /** The push method belongs to the default branch of the repository, not to its settings. */
+  async function saveMethod(
+    connection: ConnectionModel,
+    values: GitConnectValues
+  ) {
+    if (!defaultRow || values.pushMethod === defaultRow.pushMethod) return;
+    await branchMutation.mutateAsync({
+      path: {
+        projectId: project.id,
+        connectionId: connection.id,
+        branchMappingId: defaultRow.id,
+      },
+      content: {
+        'application/json': {
+          gitBranch: defaultRow.gitBranch,
+          pushMethod: values.pushMethod,
+        },
+      },
+    });
+  }
+
+  /**
+   * The list that is being loaded since the first of the two requests does not know the second one,
+   * and a refresh would only wait for it. With the old values the dialog would offer them again.
+   */
+  async function refreshList() {
+    await queryClient.cancelQueries(matchUrlPrefix(LIST_URL));
+    await queryClient.invalidateQueries(matchUrlPrefix(LIST_URL));
+  }
+
+  function settingsOf(values: GitConnectValues): SettingsRequest {
+    const format = GIT_FORMATS.find((f) => f.id === values.format)!;
+    // A format or a delimiter the list does not offer, set through the API, stays as it is stored.
+    const keepsStoredFormat =
+      connection !== undefined && values.format === initialValues.format;
+    const everyLanguage = allLanguages.every((tag) =>
+      values.languages.includes(tag)
+    );
+    return {
+      path: values.path,
+      commitMessage: values.commitMessage,
+      pushSchedule: values.pushSchedule,
+      format: keepsStoredFormat ? connection.format : format.format,
+      structureDelimiter: keepsStoredFormat
+        ? connection.structureDelimiter ?? ''
+        : format.defaultStructureDelimiter ?? '',
+      // Every language means "all", so a language added to the project later is pushed too.
+      languages: everyLanguage ? undefined : values.languages,
+      filterState: values.states,
+      filterTagIn: values.tagsIn,
+      filterTagNotIn: values.tagsNotIn,
+      pushKeys: values.pushKeys,
+    };
   }
 
   return (
