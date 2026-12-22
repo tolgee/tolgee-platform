@@ -85,4 +85,32 @@ describe('AI review source change settings', () => {
     settings.getSelect('aiApproved', 'RETRANSLATE').should('exist');
     settings.getSelect('humanReviewed', 'MARK_OUTDATED').should('exist');
   });
+
+  it('keeps the selects aligned inside the card with long Czech options', () => {
+    cy.on('window:before:load', (win) => {
+      win.localStorage.setItem('__tolgee_currentLanguage', 'cs');
+    });
+    visitProjectSettingsAdvanced(projectId);
+    settings.getSelect('aiApproved', 'RETRANSLATE').should('exist');
+    settings.getSelect('humanEdited', 'MARK_OUTDATED').should('exist');
+    gcy('source-change-select').should(($selects) => {
+      const card = $selects
+        .closest('[data-cy="ai-review-source-change-settings"]')[0]
+        .getBoundingClientRect();
+      const { left, width } = $selects[0].getBoundingClientRect();
+      $selects.each((_, select) => {
+        const rect = select.getBoundingClientRect();
+        expect(rect.right, 'inside the card').to.be.at.most(card.right);
+        expect(rect.left, 'same left edge').to.equal(left);
+        expect(rect.width, 'same width').to.equal(width);
+        expect(select.scrollWidth, 'full text').to.be.at.most(
+          select.clientWidth
+        );
+      });
+      expect(left, 'next to the row text').to.be.above(
+        card.left + card.width / 2
+      );
+      expect(width, 'wider than in English').to.be.above(230);
+    });
+  });
 });
