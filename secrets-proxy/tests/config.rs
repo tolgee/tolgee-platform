@@ -75,6 +75,17 @@ fn rejects_http_azure_endpoint_unless_allowed() {
 }
 
 #[test]
+fn azure_endpoint_errors_do_not_echo_the_name() {
+    for endpoint in ["http://127.0.0.1:1", "not a url"] {
+        let msg = err(&format!(
+            "caller_secrets = [\"{SECRET}\"]\n[azure_openai.keys.sk-very-secret]\nendpoint = \"{endpoint}\"\nkey = \"k\"\n"
+        ));
+        assert!(msg.contains("endpoint"), "{msg}");
+        assert!(!msg.contains("sk-very-secret"), "{msg}");
+    }
+}
+
+#[test]
 fn rejects_unknown_fields() {
     let msg = err(&format!(
         "caller_secrets = [\"{SECRET}\"]\n[deepl]\nkey = \"k\"\nkye = \"x\"\n"

@@ -224,12 +224,12 @@ impl Config {
                 );
             }
         }
-        for (name, entry) in self.azure_openai.iter().flat_map(|s| &s.keys) {
+        for entry in self.azure_openai.iter().flat_map(|s| s.keys.values()) {
             let url = reqwest::Url::parse(&entry.endpoint)
-                .with_context(|| format!("azure_openai key {name}: invalid endpoint"))?;
+                .context("[azure_openai.keys] has an invalid endpoint")?;
             let http_allowed = self.allow_http_upstreams && url.scheme() == "http";
             if url.scheme() != "https" && !http_allowed {
-                bail!("azure_openai key {name}: endpoint must be https");
+                bail!("[azure_openai.keys] endpoints must be https");
             }
         }
         Ok(())
