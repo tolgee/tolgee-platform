@@ -13,17 +13,12 @@ type SourceChangeSettingsModel =
 type SourceChangeAction = SourceChangeSettingsModel['humanEdited'];
 type Field = 'aiApproved' | 'humanEdited' | 'humanReviewed';
 
-// The select column includes the 16px side padding of the rows: 230px and 320px selects.
 const StyledRows = styled(Box)`
   display: grid;
-  grid-template-columns: 1fr 246px;
+  grid-template-columns: 1fr auto;
   column-gap: ${({ theme }) => theme.spacing(3)};
   border: 1px solid ${({ theme }) => theme.palette.divider1};
   border-radius: ${({ theme }) => theme.shape.borderRadius * 2}px;
-
-  ${({ theme }) => theme.breakpoints.up('md')} {
-    grid-template-columns: 1fr fit-content(336px);
-  }
 `;
 
 const StyledRow = styled(Box)`
@@ -136,7 +131,12 @@ export const SourceChangeSettings = () => {
                 {row.hint}
               </Typography>
             </Box>
-            <Box display="grid" gap={0.5} minWidth={230}>
+            <Box
+              display="grid"
+              gap={0.5}
+              minWidth={230}
+              maxWidth={{ xs: 230, md: 360 }}
+            >
               <Select
                 size="small"
                 fullWidth
