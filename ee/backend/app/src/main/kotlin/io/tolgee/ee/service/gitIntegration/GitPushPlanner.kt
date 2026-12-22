@@ -12,8 +12,10 @@ import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.wasEditedInGit
 import io.tolgee.formats.ExportFormat
+import io.tolgee.service.export.ExportFilePathPlaceholder
 import io.tolgee.service.export.ExportService
 import io.tolgee.service.key.KeyService
+import io.tolgee.service.key.NamespaceService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -68,6 +70,7 @@ class GitPushPlanner(
   private val gitProvider: GitProviderInterface,
   private val transactionManager: PlatformTransactionManager,
   private val keyService: KeyService,
+  private val namespaceService: NamespaceService,
 ) {
   fun plan(request: GitPushRequest): GitPushPlan {
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
@@ -184,6 +187,7 @@ class GitPushPlanner(
 
   private fun export(request: GitPushRequest): Map<String, String> {
     return executeInNewTransaction(transactionManager, readOnly = true) {
+      checkNamespacesStayInPlace(request)
       exportService
         .export(request.projectId, request.exportParams, keepArrayPositions = true)
         .entries
@@ -195,6 +199,26 @@ class GitPushPlanner(
           relative to stream.use { it.readBytes().toString(Charsets.UTF_8) }
         }.toSortedMap()
     }
+  }
+
+  /**
+   * The export path is normalized, so a namespace like "../package" would put its file outside the
+   * place the template gives it, for example over the repository's own package.json.
+   */
+  private fun checkNamespacesStayInPlace(request: GitPushRequest) {
+    val template = request.exportParams.fileStructureTemplate ?: return
+    if (!template.contains(ExportFilePathPlaceholder.NAMESPACE.placeholder)) return
+    val leaving =
+      namespaceService
+        .getAllWithActiveKeysInProject(request.projectId)
+        .map { it.name }
+        .firstOrNull { leavesItsPlace(it) } ?: return
+    throw GitProviderException(Message.GIT_FILE_PATH_INVALID, leaving)
+  }
+
+  private fun leavesItsPlace(namespace: String): Boolean {
+    if (namespace.startsWith("/") || namespace.startsWith("\\")) return true
+    return namespace.split('/', '\\').any { it == ".." || it == "." }
   }
 
   private fun baseFileContents(

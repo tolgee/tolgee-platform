@@ -1,6 +1,7 @@
 package io.tolgee.ee.service.gitIntegration
 
 import io.tolgee.AbstractSpringTest
+import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.data.GitIntegrationTestData
 import io.tolgee.dtos.request.GitRepositoryConnectionSettingsRequest
 import io.tolgee.ee.component.gitIntegration.GitChangeListener
@@ -192,6 +193,24 @@ class GitPushSettingsTest : AbstractSpringTest() {
     push()
 
     pushed.keys.assert.containsExactlyInAnyOrder("i18n/en.json", "i18n/cs.json")
+  }
+
+  @Test
+  fun `a namespace that leads out of the folder of the files stops the push`() {
+    testData.connection.self.fileStructureTemplate = "{languageTag}/{namespace}.json"
+    testData.projectBuilder.addKey("../package", "scripts.postinstall").addTranslation("en", "evil")
+    save("package.json" to """{"name":"app"}""")
+
+    val result = push()
+
+    result.lastError.assert.isEqualTo(Message.GIT_FILE_PATH_INVALID)
+    result.lastErrorDetail.assert.isEqualTo("../package")
+    provider
+      .tip(repository, "main")!!
+      .files["package.json"]
+      .assert
+      .isEqualTo("""{"name":"app"}""")
+    provider.tip(repository, "tolgee/${testData.project.id}/main").assert.isNull()
   }
 
   @Test
