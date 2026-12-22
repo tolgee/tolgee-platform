@@ -53,6 +53,7 @@ export const ActivityDetailContent = ({
 
   const isBatch = !data?.modifiedEntities;
   const isSoftDelete = data.type === 'KEY_SOFT_DELETE';
+  const linksToTranslations = project.type !== 'DOCUMENTS';
 
   return (
     <>
@@ -61,7 +62,7 @@ export const ActivityDetailContent = ({
           <ActivityTitle activity={filteredActivity} />
         </Box>
         <Box display="flex" marginLeft={2}>
-          {isSoftDelete && (
+          {linksToTranslations && isSoftDelete && (
             <Button
               color="primary"
               size="medium"
@@ -75,7 +76,7 @@ export const ActivityDetailContent = ({
               <T keyName="activity_detail_trash_view_link" />
             </Button>
           )}
-          {isBatch && !isSoftDelete && (
+          {linksToTranslations && isBatch && !isSoftDelete && (
             <Button
               color="primary"
               size="medium"

@@ -19,22 +19,23 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
 }) => {
   const project = useProject();
 
-  const href = data.exists
-    ? data.activityType === 'KEY_SOFT_DELETE'
-      ? LINKS.PROJECT_TRANSLATIONS_TRASH.build({
-          [PARAMS.PROJECT_ID]: project.id,
-        }) +
-        queryEncode({
-          search: data.keyName,
-        })
-      : LINKS.PROJECT_TRANSLATIONS_SINGLE.build({
-          [PARAMS.PROJECT_ID]: project.id,
-        }) +
-        queryEncode({
-          id: data.id,
-          languages: data.languages?.map((l) => l.tag),
-        })
-    : undefined;
+  const href =
+    data.exists && project.type !== 'DOCUMENTS'
+      ? data.activityType === 'KEY_SOFT_DELETE'
+        ? LINKS.PROJECT_TRANSLATIONS_TRASH.build({
+            [PARAMS.PROJECT_ID]: project.id,
+          }) +
+          queryEncode({
+            search: data.keyName,
+          })
+        : LINKS.PROJECT_TRANSLATIONS_SINGLE.build({
+            [PARAMS.PROJECT_ID]: project.id,
+          }) +
+          queryEncode({
+            id: data.id,
+            languages: data.languages?.map((l) => l.tag),
+          })
+      : undefined;
 
   const includedLanguages = new Set();
   const uniqueLanguages =
