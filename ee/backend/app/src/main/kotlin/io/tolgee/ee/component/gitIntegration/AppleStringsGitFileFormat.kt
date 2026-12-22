@@ -132,7 +132,6 @@ internal class StringsEntries private constructor(
 
   companion object {
     private const val SEPARATOR = "\n\n"
-    private val WHITESPACE = Regex("\\s+")
 
     /** Null for a text that is not a `.strings` file. */
     fun read(text: String): StringsEntries? {
@@ -152,7 +151,7 @@ internal class StringsEntries private constructor(
         val key = reader.token() ?: return null
         if (!reader.skip('=')) return null
         reader.skipWhitespace()
-        reader.token() ?: return null
+        val value = reader.token() ?: return null
         if (!reader.skip(';')) return null
         val end = reader.index
         entries.add(
@@ -161,7 +160,7 @@ internal class StringsEntries private constructor(
             start = commentStart ?: start,
             end = end,
             raw = text.substring(commentStart ?: start, end),
-            value = text.substring(start, end).replace(WHITESPACE, " "),
+            value = "$key = $value;",
           ),
         )
         commentStart = null
