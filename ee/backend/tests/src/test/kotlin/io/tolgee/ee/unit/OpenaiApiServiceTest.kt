@@ -1,8 +1,10 @@
 package io.tolgee.ee.unit
 
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.dtos.LlmParams
 import io.tolgee.dtos.LlmResponseSchema
+import io.tolgee.dtos.PromptResult
 import io.tolgee.ee.component.llm.OpenaiApiService
 import io.tolgee.exceptions.LlmEmptyResponseException
 import io.tolgee.model.enums.LlmProviderPriority
@@ -106,6 +108,76 @@ class OpenaiApiServiceTest {
     assertThat(jsonSchema["name"]).isEqualTo("simple_response")
   }
 
+  @Test
+  fun `calls OpenAI on its v1 path`() {
+    assertThat(calledUrl(createConfig())).isEqualTo("https://openrouter.ai/api/v1/chat/completions")
+  }
+
+  @Test
+  fun `calls Azure on the deployment path`() {
+    assertThat(calledUrl(createConfig(type = LlmProviderType.OPENAI_AZURE)))
+      .isEqualTo(
+        "https://openrouter.ai/api/openai/deployments/gpt/chat/completions?api-version=2025-01-01-preview",
+      )
+  }
+
+  @Test
+  fun `calls Opper without the v1 path`() {
+    assertThat(calledUrl(createOpperConfig())).isEqualTo("$OPPER_API_URL/chat/completions")
+  }
+
+  @Test
+  fun `calls Opper on a clean path when the API url ends with a slash`() {
+    val config =
+      LlmProperties
+        .LlmProvider(type = LlmProviderType.OPPER, apiUrl = "$OPPER_API_URL/")
+        .toDto(-1)
+
+    assertThat(calledUrl(config)).isEqualTo("$OPPER_API_URL/chat/completions")
+  }
+
+  @Test
+  fun `reads the cost of an Opper call`() {
+    assertThat(translateWithCost(createOpperConfig(), """"cost": 0.0021,""").costInUsd).isEqualTo(0.0021)
+  }
+
+  @Test
+  fun `keeps the cost empty when Opper reports none`() {
+    assertThat(translateWithCost(createOpperConfig(), """"cost": null,""").costInUsd).isNull()
+    assertThat(translateWithCost(createOpperConfig(), "").costInUsd).isNull()
+  }
+
+  @Test
+  fun `ignores a cost reported to an OpenAI provider`() {
+    assertThat(translateWithCost(createConfig(), """"cost": 0.0021,""").costInUsd).isNull()
+  }
+
+  @Test
+  fun `does not serialize the cost`() {
+    val result = PromptResult(response = "{}", usage = null).apply { costInUsd = 0.0021 }
+
+    val json = jacksonObjectMapper().writeValueAsString(result)
+
+    assertThat(json).contains("price").doesNotContainIgnoringCase("cost")
+  }
+
+  private fun createOpperConfig() = createConfig(type = LlmProviderType.OPPER, apiUrl = OPPER_API_URL)
+
+  private fun calledUrl(config: LlmProviderInterface): String? {
+    var url: String? = null
+    val restTemplate = stubLlmRestTemplate(OK_RESPONSE, onRequest = { uri, _ -> url = uri.toString() })
+    service.translate(createParams(), config, restTemplate)
+    return url
+  }
+
+  private fun translateWithCost(
+    config: LlmProviderInterface,
+    costField: String,
+  ): PromptResult {
+    val restTemplate = stubLlmRestTemplate(OK_RESPONSE.replaceFirst("{", "{$costField"))
+    return service.translate(createParams(), config, restTemplate)
+  }
+
   @Suppress("UNCHECKED_CAST")
   private fun responseFormatSchema(body: String): Map<String, Any> {
     val bodyMap = jacksonObjectMapper().readValue<Map<String, Any>>(body)
@@ -113,16 +185,19 @@ class OpenaiApiServiceTest {
     return responseFormat["json_schema"] as Map<String, Any>
   }
 
-  private fun createConfig(): LlmProviderInterface {
+  private fun createConfig(
+    type: LlmProviderType = LlmProviderType.OPENAI,
+    apiUrl: String? = "https://openrouter.ai/api",
+  ): LlmProviderInterface {
     return object : LlmProviderInterface {
       override var name = "test-openai"
-      override var type = LlmProviderType.OPENAI
+      override var type = type
       override var priority: LlmProviderPriority? = LlmProviderPriority.HIGH
       override var apiKey: String? = "test-key"
-      override var apiUrl: String? = "https://openrouter.ai/api"
+      override var apiUrl = apiUrl
       override var model: String? = "openai/gpt-4o"
       override var format: String? = "json_schema"
-      override var deployment: String? = null
+      override var deployment: String? = "gpt"
       override var reasoningEffort: String? = null
       override var thinking: String? = null
       override var maxTokens: Long = 1000
@@ -148,6 +223,8 @@ class OpenaiApiServiceTest {
   }
 
   companion object {
+    private const val OPPER_API_URL = "https://api.opper.ai/v3/compat"
+
     private const val OK_RESPONSE =
       """{"choices": [{"message": {"role": "assistant", "content": "{}"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}"""
 

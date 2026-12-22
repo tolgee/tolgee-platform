@@ -63,10 +63,11 @@ class OpenaiApiService :
     val request = HttpEntity(requestBody, headers)
 
     val url =
-      if (config.type === LlmProviderType.OPENAI) {
-        "${config.apiUrl}/v1/chat/completions"
-      } else {
-        "${config.apiUrl}/openai/deployments/${config.deployment}/chat/completions?api-version=2025-01-01-preview"
+      when (config.type) {
+        LlmProviderType.OPENAI -> "${config.apiUrl}/v1/chat/completions"
+        LlmProviderType.OPPER -> "${config.apiUrl}/chat/completions"
+        else ->
+          "${config.apiUrl}/openai/deployments/${config.deployment}/chat/completions?api-version=2025-01-01-preview"
       }
 
     val response: ResponseEntity<ResponseBody> =
@@ -105,7 +106,9 @@ class OpenaiApiService :
             cachedTokens = it.prompt_tokens_details?.cached_tokens,
           )
         },
-    )
+    ).apply {
+      costInUsd = response.body?.cost.takeIf { config.type == LlmProviderType.OPPER }
+    }
   }
 
   fun getContent(params: LlmParams): MutableList<RequestMessageContent> {
@@ -197,6 +200,7 @@ class OpenaiApiService :
     class ResponseBody(
       val choices: List<ResponseChoice>,
       val usage: ResponseUsage,
+      val cost: Double? = null,
     )
 
     class ResponseChoice(

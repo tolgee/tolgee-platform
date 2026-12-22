@@ -333,6 +333,7 @@ class LlmProviderService(
     return when (providerType) {
       LlmProviderType.OPENAI -> openaiApiService
       LlmProviderType.OPENAI_AZURE -> openaiApiService
+      LlmProviderType.OPPER -> openaiApiService
       LlmProviderType.TOLGEE -> tolgeeApiService
       LlmProviderType.ANTHROPIC -> anthropicApiService
       LlmProviderType.GOOGLE_AI -> googleAiApiService
