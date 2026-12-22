@@ -35,6 +35,7 @@ class ProjectCreationService(
     project.name = dto.name
     project.icuPlaceholders = dto.icuPlaceholders
     project.type = dto.type
+    project.useQaChecks = dto.type == ProjectType.DOCUMENTS
 
     project.organizationOwner = organizationService.get(dto.organizationId)
 

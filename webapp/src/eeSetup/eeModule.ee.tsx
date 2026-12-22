@@ -296,7 +296,7 @@ export const useAddBatchOperations = () => {
           id: 'order_translation',
           label: t('batch_operations_order_translation'),
           enabled: canEditTasks,
-          hidden: !orderTranslationsFeature,
+          hidden: !orderTranslationsFeature || project.type === 'DOCUMENTS',
           component: OperationOrderTranslation,
         },
       ],

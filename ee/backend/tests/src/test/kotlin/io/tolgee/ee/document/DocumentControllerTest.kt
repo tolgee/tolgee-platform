@@ -402,6 +402,7 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       )
     performAuthPost("/v2/projects", request).andIsOk.andAssertThatJson {
       node("type").isEqualTo("DOCUMENTS")
+      node("useQaChecks").isEqualTo(true)
     }
 
     enabledFeaturesProvider.forceEnabled = emptySet()
