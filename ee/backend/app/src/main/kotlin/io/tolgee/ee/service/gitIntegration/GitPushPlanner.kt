@@ -76,7 +76,7 @@ class GitPushPlanner(
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
     val format = GitFileFormats.of(request.exportParams.format)
     val all = export(request)
-    val baseFiles = baseFileContents(request, tip)
+    val baseFiles = baseFileContents(request, tip, format)
     val exported = existingKeysOnly(all, request, baseFiles, format)
     val missingBaseFiles =
       baseFiles
@@ -224,12 +224,10 @@ class GitPushPlanner(
   private fun baseFileContents(
     request: GitPushRequest,
     tip: String,
+    format: GitFileFormatInterface,
   ): Map<String, String?> {
-    val paths =
-      request.baseFiles
-        ?.values
-        .orEmpty()
-        .distinct()
+    val bases = request.baseFiles?.values.orEmpty()
+    val paths = (bases + bases.mapNotNull { format.companionOf(it) }).distinct()
     val contents = gitProvider.getFiles(request.repo, paths, tip)
     return paths.associateWith { contents[it]?.ifBlank { null } }
   }
@@ -244,8 +242,12 @@ class GitPushPlanner(
     val baseFiles = request.baseFiles ?: return exported
     return exported
       .mapNotNull { (path, content) ->
-        val base = baseFileContents[baseFiles[path]] ?: return@mapNotNull null
-        format.keepExisting(content, base)?.let { path to it }
+        val basePath =
+          baseFiles[path] ?: format.companionOf(path)?.let { baseFiles[it] }?.let { format.companionOf(it) }
+        val base = basePath?.let { baseFileContents[it] }
+        val companionBase = basePath?.let { format.companionOf(it) }?.let { baseFileContents[it] }
+        val reference = base ?: companionBase ?: return@mapNotNull null
+        format.keepExisting(content, reference, companionBase.takeIf { base != null })?.let { path to it }
       }.toMap()
   }
 

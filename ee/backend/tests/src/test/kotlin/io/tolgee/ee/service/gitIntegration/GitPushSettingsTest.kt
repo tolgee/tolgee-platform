@@ -119,6 +119,24 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `with existing keys only, an Apple key that became a plural moves to the stringsdict file`() {
+    testData.addI18nextPlural()
+    testData.setAppleStrings()
+    testData.setExistingKeysOnly()
+    testData.projectBuilder.addKey("not.in.repository").addTranslation("en", "New")
+    save("ios/en.lproj/Localizable.strings" to "\"hello\" = \"Hi\";\n\"item\" = \"%d items\";\n")
+
+    push()
+
+    pushed["ios/en.lproj/Localizable.stringsdict"].assert.contains("<key>item</key>")
+    pushed["ios/en.lproj/Localizable.strings"]
+      .assert
+      .contains("\"hello\" = \"Hello\";")
+      .doesNotContain("\"item\"")
+      .doesNotContain("not.in.repository")
+  }
+
+  @Test
   fun `a String Catalog keeps the keys, the languages and the fields it is not given`() {
     testData.setXcstrings()
     testData.setLanguages("en")

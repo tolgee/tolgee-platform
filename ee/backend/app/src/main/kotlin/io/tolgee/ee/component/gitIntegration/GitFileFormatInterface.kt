@@ -31,6 +31,13 @@ interface GitFileFormatInterface {
     reference: String,
   ): String?
 
+  /** Like [keepExisting], for a format whose keys are split over a file and its [companionOf]: a key of either counts. */
+  fun keepExisting(
+    exported: String,
+    reference: String,
+    companionReference: String?,
+  ): String? = keepExisting(exported, reference)
+
   /**
    * Another file that holds texts of the same language as the file at [path]. A key the export
    * writes to one of the two leaves the other.

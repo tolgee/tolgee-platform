@@ -72,8 +72,14 @@ abstract class WholeFileGitFormat : GitFileFormatInterface {
   override fun keepExisting(
     exported: String,
     reference: String,
+  ): String? = keepExisting(exported, reference, null)
+
+  override fun keepExisting(
+    exported: String,
+    reference: String,
+    companionReference: String?,
   ): String? {
-    val wanted = idsOf(reference) ?: return null
+    val wanted = (idsOf(reference) ?: return null) + companionReference?.let { idsOf(it) }.orEmpty()
     val written = read(exported) ?: return exported
     if (written.entries.none { it.id in wanted }) return null
     return written.without(written.entries.filter { it.id !in wanted })
