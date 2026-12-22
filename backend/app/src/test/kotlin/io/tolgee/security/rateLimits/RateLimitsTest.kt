@@ -3,6 +3,7 @@ package io.tolgee.security.rateLimits
 import io.tolgee.constants.Caches
 import io.tolgee.development.testDataBuilder.data.CommunityGuestTestData
 import io.tolgee.development.testDataBuilder.data.TranslationsTestData
+import io.tolgee.fixtures.EmailTestUtil
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsRateLimited
 import io.tolgee.fixtures.andIsUnauthorized
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito
 import org.mockito.kotlin.whenever
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -42,6 +44,13 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
   ],
 )
 class RateLimitsTest : AuthorizedControllerTest() {
+  companion object {
+    private const val CALLBACK_URL = "dummyCallbackUrl"
+  }
+
+  @Autowired
+  private lateinit var emailTestUtil: EmailTestUtil
+
   @BeforeEach
   fun clearCache() {
     cacheManager.getCache(Caches.RATE_LIMITS)?.clear()
@@ -58,6 +67,31 @@ class RateLimitsTest : AuthorizedControllerTest() {
     }
     assertThrows<RateLimitedException> {
       emailVerificationService.resendEmailVerification(createUser, mockedRequest, newEmail = "newEmail@gmail.com")
+    }
+  }
+
+  @Test
+  fun `cancelling an email change of an unverified account counts towards the email verification request limit`() {
+    val mockedRequest = Mockito.mock<HttpServletRequest>()
+    whenever(mockedRequest.remoteAddr).thenAnswer { "0.0.0.0" }
+    val userId = dbPopulator.createUserIfNotExists(initialUsername).id
+    emailTestUtil.initMocks()
+    tolgeeProperties.authentication.needsEmailVerification = true
+    try {
+      executeInNewTransaction { emailVerificationService.createForUser(userAccountService.get(userId), CALLBACK_URL) }
+      val changeAndCancelEmail = {
+        executeInNewTransaction {
+          val user = userAccountService.get(userId)
+          emailVerificationService.createForUser(user, CALLBACK_URL, "newEmail@gmail.com")
+          emailVerificationService.cancelEmailChange(user, mockedRequest, CALLBACK_URL)
+        }
+      }
+
+      (0..4).forEach { _ -> changeAndCancelEmail() }
+
+      assertThrows<RateLimitedException> { changeAndCancelEmail() }
+    } finally {
+      tolgeeProperties.authentication.needsEmailVerification = false
     }
   }
 

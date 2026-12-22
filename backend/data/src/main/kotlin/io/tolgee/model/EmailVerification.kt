@@ -9,6 +9,7 @@ import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
+import org.hibernate.annotations.ColumnDefault
 
 @Entity
 @Table(uniqueConstraints = [])
@@ -21,6 +22,9 @@ data class EmailVerification(
   @param:Email
   var newEmail: String? = null,
 ) : AuditModel() {
+  @ColumnDefault("false")
+  var verifiedBeforeEmailChange: Boolean = false
+
   @Suppress("JoinDeclarationAndAssignment")
   @OneToOne(optional = false, fetch = FetchType.LAZY)
   lateinit var userAccount: UserAccount

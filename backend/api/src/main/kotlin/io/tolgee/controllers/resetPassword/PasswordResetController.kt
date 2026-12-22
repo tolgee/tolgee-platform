@@ -77,7 +77,6 @@ class PasswordResetController(
       userAccountService.setAccountType(userAccount, UserAccount.AccountType.LOCAL)
     }
     userAccountService.setUserPassword(userAccount, request.password, AllTokensInvalidatedTrigger.PASSWORD_RESET)
-    userAccountService.removeResetCode(userAccount)
   }
 
   private fun validateEmailCode(
@@ -85,9 +84,11 @@ class PasswordResetController(
     email: String,
   ): UserAccount {
     val userAccount = userAccountService.findActive(email) ?: throw BadRequestException(Message.BAD_CREDENTIALS)
-    val resetCodeValid = userAccountService.isResetCodeValid(userAccount, code)
-    if (!resetCodeValid) {
+    if (!userAccountService.matchesResetCode(userAccount, code)) {
       throw BadRequestException(Message.BAD_CREDENTIALS)
+    }
+    if (userAccountService.isResetCodeExpired(userAccount)) {
+      throw BadRequestException(Message.RESET_PASSWORD_CODE_EXPIRED)
     }
     return userAccount
   }

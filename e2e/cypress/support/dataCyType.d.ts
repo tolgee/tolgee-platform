@@ -253,6 +253,7 @@ declare namespace DataCy {
         "branch-protected-icon": true;
         "branch-select-item": true;
         "branch-selector": true;
+        "cancel-email-change-button": true;
         "cell-key-screenshot-dropzone": true;
         "cell-key-screenshot-file-input": true;
         "character-counter": true;
@@ -870,6 +871,7 @@ declare namespace DataCy {
         "pat-list-item-last-used": true;
         "pat-list-item-new-token-input": true;
         "pat-list-item-regenerate-button": true;
+        "pending-email-change": true;
         "pending-invitation-banner": true;
         "pending-invitation-dismiss": true;
         "permissions-advanced-checkbox": true;

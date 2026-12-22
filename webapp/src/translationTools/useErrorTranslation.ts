@@ -17,6 +17,8 @@ export function useErrorTranslation() {
 
       case 'bad_credentials':
         return t('bad_credentials');
+      case 'reset_password_code_expired':
+        return t('reset_password_code_expired');
       case 'user_account_disabled':
         return t('user_account_disabled');
       case 'invalid_otp_code':

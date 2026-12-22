@@ -17,6 +17,9 @@ import {
   userDisableMfa,
   userEnableMfa,
   deleteUserSql,
+  forceDate,
+  releaseForcedDate,
+  requestPasswordReset,
 } from '../../common/apiCalls/common';
 import { assertMessage, getPopover } from '../../common/shared';
 import {
@@ -96,6 +99,43 @@ context('Login', () => {
     cy.contains('Set new password').click();
     assertMessage('Password successfully reset');
     login(username, newPassword);
+  });
+
+  context('expired reset link', () => {
+    const expireResetLink = () => forceDate(Date.now() + 61 * 60 * 1000);
+
+    beforeEach(() => {
+      deleteAllEmails();
+      const username = 'test@testuser.com';
+      createUser(username);
+      requestPasswordReset(username);
+    });
+
+    afterEach(() => {
+      releaseForcedDate();
+    });
+
+    it('leads to the reset request form', () => {
+      getParsedResetPasswordEmail().then((r) => {
+        expireResetLink();
+        cy.visit(r.resetLink);
+      });
+      cy.location('pathname').should('eq', '/reset_password_request');
+    });
+
+    it('leads to the reset request form when it expires while its form is open', () => {
+      getParsedResetPasswordEmail().then((r) => {
+        cy.visit(r.resetLink);
+      });
+      cy.gcy('reset-password-set-password-input')
+        .should('be.visible')
+        .then(expireResetLink);
+      cy.gcy('reset-password-set-password-input').type(
+        'new_very.strong.password'
+      );
+      cy.gcy('reset-password-set-submit-button').click();
+      cy.location('pathname').should('eq', '/reset_password_request');
+    });
   });
 
   context('MFA', () => {

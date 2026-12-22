@@ -1416,6 +1416,10 @@ export interface paths {
   "/v2/user/connected-apps/{id}": {
     delete: operations["revoke_1"];
   };
+  "/v2/user/email-change": {
+    /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address; its link uses callbackUrl when the server has no frontend URL configured. */
+    delete: operations["cancelEmailChange"];
+  };
   "/v2/user/generate-super-token": {
     /** Generates new JWT token permitted to sensitive operations */
     post: operations["getSuperToken"];
@@ -3875,7 +3879,8 @@ export interface components {
         | "glossary_not_empty"
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
-        | "summary_email_is_off";
+        | "summary_email_is_off"
+        | "reset_password_code_expired";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8299,7 +8304,8 @@ export interface components {
         | "glossary_not_empty"
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
-        | "summary_email_is_off";
+        | "summary_email_is_off"
+        | "reset_password_code_expired";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -33603,6 +33609,50 @@ export interface operations {
     parameters: {
       path: {
         id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Cancels the pending change of currently authenticated user's email address. A user who has not verified their email address yet gets a new verification email to the current address; its link uses callbackUrl when the server has no frontend URL configured. */
+  cancelEmailChange: {
+    parameters: {
+      query: {
+        callbackUrl?: string;
       };
     };
     responses: {

@@ -8,7 +8,7 @@ import {
   login,
 } from '../../common/apiCalls/common';
 import { communityStatsData } from '../../common/apiCalls/testData/testData';
-import { HOST } from '../../common/constants';
+import { API_URL, HOST } from '../../common/constants';
 import { waitForGlobalLoading } from '../../common/loading';
 import { assertMessage } from '../../common/shared';
 import { E2UserProfile } from '../../compounds/userSettings/E2UserProfile';
@@ -57,6 +57,41 @@ describe('User profile', () => {
       );
       cy.get('form').findInputByName('email').should('have.value', NEW_EMAIL);
     });
+  });
+
+  it('cancels a pending email change', () => {
+    cy.get('form').findInputByName('email').clear().type(NEW_EMAIL);
+    cy.xpath("//*[@name='currentPassword']").clear().type(INITIAL_PASSWORD);
+    cy.gcy('global-form-save-button').click();
+    cy.gcy('pending-email-change').should('be.visible');
+
+    cy.gcy('cancel-email-change-button').click();
+    cy.gcy('pending-email-change').should('not.exist');
+
+    getParsedEmailVerification().then((v) => {
+      cy.intercept('GET', '**/api/public/verify_email/**').as('verifyEmail');
+      cy.visit(v.verifyEmailLink);
+      cy.wait('@verifyEmail').its('response.statusCode').should('eq', 400);
+      visit();
+      cy.gcy('pending-email-change').should('not.exist');
+      cy.get('form')
+        .findInputByName('email')
+        .should('have.value', INITIAL_EMAIL);
+    });
+  });
+
+  it('shows no cancel button for a sign-up verification', () => {
+    cy.request('POST', API_URL + '/api/public/sign_up', {
+      name: 'Pavel',
+      email: NEW_EMAIL,
+      password: INITIAL_PASSWORD,
+      organizationName: 'Pavel org',
+    });
+    login(NEW_EMAIL, INITIAL_PASSWORD);
+    visit();
+
+    cy.gcy('pending-email-change').should('be.visible');
+    cy.gcy('cancel-email-change-button').should('not.exist');
   });
 
   it('email change verification is sent to the new email', () => {
