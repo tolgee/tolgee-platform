@@ -130,21 +130,24 @@ class GitPullRequestTracker(
    * The tip can be a merge commit that "Update branch" put on the commit Tolgee pushed. Its
    * parents say nothing about its content, and a person can make such a commit by hand. So it
    * may differ from the target it merged only in the files of Tolgee's commit, as they are there.
+   * A merge is checked at every look, also once it is stored as the pushed commit.
    */
   private fun holdsOnlyWhatWasPushed(
     check: Check,
     headSha: String,
   ): Boolean {
     val pushed = check.facts.pushedCommitSha ?: return false
-    if (headSha == pushed) return true
     val repo = check.repo
     val parents = gitProvider.getCommit(repo, headSha).parentShas
-    if (parents.size != 2 || parents[0] != pushed) return false
-    val builtOn = gitProvider.getCommit(repo, pushed).parentShas.singleOrNull() ?: return false
-    val pushedPaths = gitProvider.compare(repo, builtOn, pushed).changedPaths ?: return false
+    if (parents.size < 2) return headSha == pushed
+    if (parents.size != 2) return false
+    val own = parents[0]
+    if (own != pushed && headSha != pushed) return false
+    val builtOn = gitProvider.getCommit(repo, own).parentShas.singleOrNull() ?: return false
+    val ownPaths = gitProvider.compare(repo, builtOn, own).changedPaths ?: return false
     val broughtPaths = gitProvider.compare(repo, parents[1], headSha).changedPaths ?: return false
-    if (!pushedPaths.containsAll(broughtPaths)) return false
-    return gitProvider.getFiles(repo, broughtPaths, headSha) == gitProvider.getFiles(repo, broughtPaths, pushed)
+    if (!ownPaths.containsAll(broughtPaths)) return false
+    return gitProvider.getFiles(repo, broughtPaths, headSha) == gitProvider.getFiles(repo, broughtPaths, own)
   }
 
   /**
