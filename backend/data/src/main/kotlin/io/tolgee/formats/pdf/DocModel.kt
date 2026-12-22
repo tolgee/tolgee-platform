@@ -3,11 +3,18 @@ package io.tolgee.formats.pdf
 internal class DocModel(
   val pageWidth: Float,
   val pageHeight: Float,
-  /** Left, top, right, bottom in points. */
-  val margins: List<Float>,
+  val margins: Margins,
   val items: List<DocItem>,
   val header: String?,
   val footer: String?,
+)
+
+/** In points. */
+internal data class Margins(
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float,
 )
 
 internal sealed interface DocItem {

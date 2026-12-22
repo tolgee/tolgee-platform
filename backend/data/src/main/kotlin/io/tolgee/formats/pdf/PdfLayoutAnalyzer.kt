@@ -54,7 +54,7 @@ internal object PdfLayoutAnalyzer {
     val pageItems =
       pageBlocks.map { blocks ->
         PdfContentReader.checkInterrupted()
-        val ordered = readingOrder(blocks.lines + blocks.others, max(bodySize, 6f))
+        val ordered = ReadingOrder.of(blocks.lines + blocks.others, max(bodySize, 6f))
         paragraphsOf(ordered, compounds).also { items -> assignHeadings(items, bodySize) }
       }
     val items = joinPages(pageItems, compounds)
@@ -200,7 +200,7 @@ internal object PdfLayoutAnalyzer {
   }
 
   /**
-   * Lines in the top or bottom tenth of the page repeating on at least half of the pages (numbers ignored).
+   * Lines in the top or bottom tenth of the page repeating on at least half of the pages and on at least 3 (numbers ignored).
    * The first repeated one without numbers becomes the Word header or footer, the others (page numbers) are dropped.
    */
   private fun removeRepeatedHeadersAndFooters(pages: List<PageBlocks>): Pair<String?, String?> {
@@ -241,93 +241,6 @@ internal object PdfLayoutAnalyzer {
     val removed = repeated.map { it.second }.toSet()
     pages.forEach { blocks -> blocks.lines = blocks.lines.filterNot { it in removed } }
     return header to footer
-  }
-
-  /**
-   * Recursive XY cut: split at the widest vertical gutter if one runs through the whole region, otherwise
-   * cut into horizontal bands and regroup consecutive bands that share a gutter (the body of a two column
-   * page under a full width title), then recurse into each group.
-   */
-  private fun readingOrder(
-    blocks: List<Block>,
-    minGutter: Float,
-  ): List<Block> {
-    if (blocks.size <= 1) return blocks
-    val gutter = Coverage.of(blocks).widestGap(minGutter)
-    if (gutter != null) {
-      val (left, right) = blocks.partition { it.box.right <= gutter }
-      return readingOrder(left, minGutter) + readingOrder(right, minGutter)
-    }
-    val groups = groupBands(bands(blocks), minGutter)
-    if (groups.size <= 1) return blocks.sortedWith(compareBy({ it.box.top }, { it.box.left }))
-    return groups.flatMap { readingOrder(it, minGutter) }
-  }
-
-  private fun bands(blocks: List<Block>): List<List<Block>> {
-    val bands = mutableListOf<MutableList<Block>>()
-    var bandBottom = Float.NEGATIVE_INFINITY
-    for (block in blocks.sortedBy { it.box.top }) {
-      if (bands.isNotEmpty() && block.box.top < bandBottom - 0.5f) {
-        bands.last() += block
-        bandBottom = max(bandBottom, block.box.bottom)
-        continue
-      }
-      bands += mutableListOf(block)
-      bandBottom = block.box.bottom
-    }
-    return bands
-  }
-
-  private fun groupBands(
-    bands: List<List<Block>>,
-    minGutter: Float,
-  ): List<List<Block>> {
-    val groups = mutableListOf<Pair<MutableList<Block>, Coverage>>()
-    for (band in bands) {
-      val last = groups.lastOrNull()
-      val joined = last?.second?.copy()?.apply { band.forEach { add(it.box) } }
-      if (last != null && joined?.widestGap(minGutter) != null) {
-        last.first += band
-        groups[groups.lastIndex] = last.first to joined
-        continue
-      }
-      groups += band.toMutableList() to Coverage.of(band)
-    }
-    return groups.map { it.first }
-  }
-
-  /** Union of the horizontal extents of blocks, as sorted disjoint intervals. */
-  private class Coverage private constructor(
-    private val intervals: MutableList<Pair<Float, Float>>,
-  ) {
-    fun copy() = Coverage(intervals.toMutableList())
-
-    fun add(box: Box) {
-      var left = box.left
-      var right = box.right
-      intervals.removeAll { (start, end) ->
-        val overlaps = start <= right && end >= left
-        if (overlaps) {
-          left = min(left, start)
-          right = max(right, end)
-        }
-        overlaps
-      }
-      intervals += left to right
-      intervals.sortBy { it.first }
-    }
-
-    /** Middle of the widest gap between covered intervals, if at least [minWidth] wide. */
-    fun widestGap(minWidth: Float): Float? =
-      intervals
-        .zipWithNext { a, b -> (b.first - a.second) to (a.second + b.first) / 2 }
-        .filter { it.first >= minWidth }
-        .maxByOrNull { it.first }
-        ?.second
-
-    companion object {
-      fun of(blocks: List<Block>) = Coverage(mutableListOf()).apply { blocks.forEach { add(it.box) } }
-    }
   }
 
   private fun paragraphsOf(
@@ -620,14 +533,14 @@ internal object PdfLayoutAnalyzer {
     return next.text.firstOrNull()?.isLowerCase() == true
   }
 
-  private fun margins(pages: List<PageBlocks>): List<Float> {
+  private fun margins(pages: List<PageBlocks>): Margins {
     val boxes =
       pages.mapNotNull { blocks ->
         (blocks.lines + blocks.others).map { it.box }.reduceOrNull(Box::union)?.let { blocks.page to it }
       }
 
     fun clamp(value: Float?) = (value ?: 72f).coerceIn(18f, 108f)
-    return listOf(
+    return Margins(
       clamp(boxes.minOfOrNull { it.second.left }),
       clamp(boxes.minOfOrNull { it.second.top }),
       clamp(boxes.minOfOrNull { (page, box) -> page.width - box.right }),

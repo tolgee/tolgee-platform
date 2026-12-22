@@ -20,7 +20,7 @@ internal object DocxWriter {
   fun write(model: DocModel): ByteArray {
     XWPFDocument().use { document ->
       addHeadingStyles(document)
-      val textWidth = model.pageWidth - model.margins[0] - model.margins[2]
+      val textWidth = model.pageWidth - model.margins.left - model.margins.right
       val lists = ListNumbering(document)
       model.items.forEach { item ->
         when (item) {
@@ -119,10 +119,10 @@ internal object DocxWriter {
       if (model.pageWidth > model.pageHeight) orient = STPageOrientation.LANDSCAPE
     }
     section.addNewPgMar().apply {
-      left = twips(model.margins[0])
-      top = twips(model.margins[1])
-      right = twips(model.margins[2])
-      bottom = twips(model.margins[3])
+      left = twips(model.margins.left)
+      top = twips(model.margins.top)
+      right = twips(model.margins.right)
+      bottom = twips(model.margins.bottom)
       header = BigInteger.valueOf(360)
       footer = BigInteger.valueOf(360)
     }
