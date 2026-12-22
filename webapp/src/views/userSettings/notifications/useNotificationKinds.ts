@@ -88,15 +88,13 @@ export const useNotificationKinds = (): NotificationKind[] => {
     });
   }
 
-  if (isEnabled('GIT_INTEGRATION')) {
-    kinds.push({
-      group: 'GIT_INTEGRATION',
-      settingsKey: 'gitIntegration',
-      label: t('settings_notifications_git_description'),
-      description: t('settings_notifications_git_subdescription'),
-      emailedInSummary: false,
-    });
-  }
+  kinds.push({
+    group: 'GIT_INTEGRATION',
+    settingsKey: 'gitIntegration',
+    label: t('settings_notifications_git_description'),
+    description: t('settings_notifications_git_subdescription'),
+    emailedInSummary: false,
+  });
 
   return kinds;
 };

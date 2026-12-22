@@ -144,7 +144,13 @@ export const NotificationsView: React.FC<
           )}
         </EmailSentLabel>
         <ChannelColumnHeaders />
-        {kinds.filter((kind) => !kind.emailedInSummary).map(renderRow)}
+        {kinds
+          .filter((kind) => !kind.emailedInSummary)
+          .filter(
+            (kind) =>
+              kind.group !== 'GIT_INTEGRATION' || allowedGroups.has(kind.group)
+          )
+          .map(renderRow)}
         <ChannelRow
           label={t('settings_notifications_account_security_description')}
           description={t(
