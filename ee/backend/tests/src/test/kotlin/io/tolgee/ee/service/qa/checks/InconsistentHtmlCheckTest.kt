@@ -169,4 +169,26 @@ class InconsistentHtmlCheckTest {
   fun `all types are INCONSISTENT_HTML`() {
     check.check(params("<i>Hallo</i>", "<b>Hello</b>")).assertAllHaveType(QaCheckType.INCONSISTENT_HTML)
   }
+
+  @Test
+  fun `detects tag not in the document paragraph`() {
+    check
+      .check(
+        params(
+          "Porovnej <b1>Tučně</b1>{c1} <t9>x</t9>{c7} '{'x'}'.",
+          "Compare <b1>Bold</b1>{c1} in '{'x'}'.",
+        ),
+      ).assertIssues {
+        issue {
+          message(QaIssueMessage.QA_HTML_TAG_EXTRA)
+          param("tag", "<t9>")
+          replacement("")
+        }
+        issue {
+          message(QaIssueMessage.QA_HTML_TAG_EXTRA)
+          param("tag", "</t9>")
+          replacement("")
+        }
+      }
+  }
 }

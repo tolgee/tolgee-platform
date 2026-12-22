@@ -3,7 +3,8 @@ package io.tolgee.formats.docx
 /**
  * Splits a translated segment into text, the paragraph's known tags and locked placeholders, undoing ICU
  * apostrophe escaping in text the same way as [io.tolgee.formats.escaping.IcuUnescaper].
- * Unknown tags and placeholders stay literal text.
+ * Tags and placeholders the paragraph does not have are dropped (a paired tag keeps its inner text), unless the
+ * same markup is literal text in [sourceText].
  */
 object DocxTranslationTokenizer {
   sealed interface Token {
@@ -30,6 +31,7 @@ object DocxTranslationTokenizer {
     input: String,
     tags: Set<String>,
     codes: Set<String>,
+    sourceText: String,
   ): List<Token> {
     val tokens = mutableListOf<Token>()
     val text = StringBuilder()
@@ -60,14 +62,16 @@ object DocxTranslationTokenizer {
         i++
         continue
       }
-      val markup = markupAt(input, i, tags, codes)
+      val markup = markupAt(input, i, tags, codes, sourceText)
       if (markup == null) {
         text.append(char)
         i++
         continue
       }
-      flush()
-      tokens += markup.first
+      markup.first?.let {
+        flush()
+        tokens += it
+      }
       i = markup.second
     }
     flush()
@@ -79,13 +83,18 @@ object DocxTranslationTokenizer {
     index: Int,
     tags: Set<String>,
     codes: Set<String>,
-  ): Pair<Token, Int>? {
+    sourceText: String,
+  ): Pair<Token?, Int>? {
     if (input[index] != '<' && input[index] != '{') return null
     val match = MARKUP.matchAt(input, index) ?: return null
     val end = match.range.last + 1
     val codeName = match.groupValues[3]
-    if (codeName.isNotEmpty()) return codeName.takeIf { it in codes }?.let { Token.Code(it) to end }
-    val tagName = match.groupValues[2].takeIf { it in tags } ?: return null
+    val tagName = match.groupValues[2]
+    if (codeName !in codes && tagName !in tags) {
+      if (match.value in sourceText) return null
+      return null to end
+    }
+    if (codeName.isNotEmpty()) return Token.Code(codeName) to end
     if (match.groupValues[1] == "/") return Token.Close(tagName) to end
     return Token.Open(tagName) to end
   }

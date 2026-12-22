@@ -264,6 +264,42 @@ class DocxRoundTripTest {
       .isEqualTo("AB{c1}")
   }
 
+  @Test
+  fun `markup not in the source paragraph is dropped on rebuild`() {
+    val file =
+      docx {
+        createParagraph().apply {
+          createRun().setText("Compare a<b and {x} ")
+          createRun().apply {
+            isBold = true
+            setText("Bold")
+          }
+          createRun().setText(" in <x1>.")
+        }
+      }
+    DocxSegmenter
+      .segment(file.inputStream())
+      .single()
+      .text.assert
+      .isEqualTo("Compare a<b and '{'x'}' <b1>Bold</b1> in <x1>.")
+
+    val rebuilt =
+      DocxRebuilder.rebuild(
+        file.inputStream(),
+        mapOf(0 to "Porovnej a<b a '{'x'}' <b1>Tučně</b1> <t9>x</t9>{c7} v <x1>."),
+      )
+
+    XWPFDocument(rebuilt.inputStream()).use { doc ->
+      val paragraph = doc.paragraphs.single()
+      paragraph.text.assert.isEqualTo("Porovnej a<b a {x} Tučně x v <x1>.")
+      paragraph.runs
+        .filter { it.isBold }
+        .joinToString("") { it.text() }
+        .assert
+        .isEqualTo("Tučně")
+    }
+  }
+
   private fun docx(build: XWPFDocument.() -> Unit): ByteArray =
     XWPFDocument().use { doc ->
       doc.build()

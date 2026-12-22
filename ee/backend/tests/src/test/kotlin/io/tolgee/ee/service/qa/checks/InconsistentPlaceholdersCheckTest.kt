@@ -780,4 +780,19 @@ class InconsistentPlaceholdersCheckTest {
         pluralVariant("one")
       }
   }
+
+  @Test
+  fun `detects placeholder not in the document paragraph`() {
+    check
+      .check(
+        params(
+          "Porovnej <b1>Tučně</b1>{c1} <t9>x</t9>{c7} '{'x'}'.",
+          "Compare <b1>Bold</b1>{c1} in '{'x'}'.",
+        ),
+      ).assertSingleIssue {
+        message(QaIssueMessage.QA_PLACEHOLDERS_EXTRA)
+        param("placeholder", "c7")
+        replacement("")
+      }
+  }
 }

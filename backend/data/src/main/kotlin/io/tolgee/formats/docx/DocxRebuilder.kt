@@ -27,7 +27,13 @@ object DocxRebuilder {
     content: DocxParagraphContent,
     translation: String,
   ) {
-    val tokens = DocxTranslationTokenizer.tokenize(translation, content.tagTemplates.keys, content.codeNodes.keys)
+    val tokens =
+      DocxTranslationTokenizer.tokenize(
+        translation,
+        content.tagTemplates.keys,
+        content.codeNodes.keys,
+        content.text,
+      )
     val output = mutableListOf<Node>()
     val openTags = ArrayDeque<String>()
     val usedCodes = mutableSetOf<String>()
