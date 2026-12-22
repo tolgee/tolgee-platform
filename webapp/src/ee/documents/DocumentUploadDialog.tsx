@@ -112,7 +112,10 @@ export const DocumentUploadDialog = ({
         operation={job}
         onClose={onClose}
         onFinished={() =>
-          invalidateUrlPrefix(queryClient, '/v2/projects/{projectId}')
+          invalidateUrlPrefix(queryClient, [
+            '/v2/projects/{projectId}/documents',
+            '/v2/projects/{projectId}/translations',
+          ])
         }
       />
     );
