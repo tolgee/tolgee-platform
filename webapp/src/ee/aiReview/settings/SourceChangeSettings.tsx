@@ -126,7 +126,12 @@ export const SourceChangeSettings = () => {
                 {row.hint}
               </Typography>
             </Box>
-            <Box display="grid" gap={0.5} justifyItems="start" width={230}>
+            <Box
+              display="grid"
+              gap={0.5}
+              justifyItems="start"
+              width={{ xs: 230, md: 320 }}
+            >
               <Select
                 size="small"
                 fullWidth
