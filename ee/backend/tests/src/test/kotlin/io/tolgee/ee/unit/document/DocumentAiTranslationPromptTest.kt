@@ -105,6 +105,56 @@ class DocumentAiTranslationPromptTest {
   }
 
   @Test
+  fun `salvages translations from truncated, wrapped or loosely shaped responses`() {
+    listOf(
+      """{"translations": [{"id": "1", "text": "Jedna"}, {"id": "2", "text": "Dva"}, {"id": "3", "te""",
+      """Here you go: {"translations": [{"id": 1, "text": "Jedna"}, {"id": "2", "text": "Dva", "note": "x"}]} Done.""",
+      "```json\n[{\"id\": \"1\", \"text\": \"Jedna\"}, {\"id\": \"2\", \"text\": \"Dva\"}]\n```",
+      """{"translations": [{"id": "1", "text": "Jedna"}, {"id": "2", "text": "Dva\u0000"}]}""",
+    ).forEach { response ->
+      DocumentAiTranslationPrompt
+        .parse(response, setOf("1", "2", "3"), objectMapper)
+        .assert
+        .describedAs(response)
+        .isEqualTo(mapOf("1" to "Jedna", "2" to "Dva"))
+    }
+  }
+
+  @Test
+  fun `parses texts with brackets, braces and escapes`() {
+    val response = """{"translations": [{"id": "1", "text": "Viz [1] a '{'x'}' \"citace\" {c1}"}]}"""
+    DocumentAiTranslationPrompt
+      .parse(response, setOf("1"), objectMapper)
+      .assert
+      .isEqualTo(mapOf("1" to "Viz [1] a '{'x'}' \"citace\" {c1}"))
+  }
+
+  @Test
+  fun `with missing tags allowed, accepts dropped formatting tags but not lost placeholders or extra tags`() {
+    val source = "<t1>W</t1>HAT<t2>''</t2>S IN THE <t3>B</t3>OX{c1}"
+    DocumentAiTranslationPrompt.isValid(source, "WAS IST IN DER BOX{c1}").assert.isFalse()
+    listOf("WAS IST IN DER BOX{c1}", "<t1>W</t1>AS IST IN DER <t3>B</t3>OX{c1}").forEach {
+      DocumentAiTranslationPrompt
+        .isValid(source, it, allowMissingTags = true)
+        .assert
+        .describedAs(it)
+        .isTrue()
+    }
+    listOf(
+      "WAS IST IN DER BOX",
+      "<b9>WAS</b9> IST IN DER BOX{c1}",
+      "<t1>W</t1>AS <t1>I</t1>ST{c1}",
+      "<t1>WAS IST IN DER BOX{c1}",
+    ).forEach {
+      DocumentAiTranslationPrompt
+        .isValid(source, it, allowMissingTags = true)
+        .assert
+        .describedAs(it)
+        .isFalse()
+    }
+  }
+
+  @Test
   fun `unparseable response gives no translations`() {
     DocumentAiTranslationPrompt.parse("sorry", setOf("1"), objectMapper).assert.isEmpty()
   }

@@ -240,12 +240,13 @@ class DocumentAiTranslationServiceEeImpl(
         val first = requestValidTranslations(request, batch)
         val retry = batch.filter { it.id !in first }
         if (retry.isEmpty()) return@flatMap first.entries
-        first.entries + requestValidTranslations(request, retry).entries
+        first.entries + requestValidTranslations(request, retry, allowMissingTags = true).entries
       }.associate { it.key to it.value }
 
   private fun requestValidTranslations(
     request: Request,
     items: List<Item>,
+    allowMissingTags: Boolean = false,
   ): Map<String, String> {
     request.coroutineContext.ensureActive()
     val prompt =
@@ -284,13 +285,13 @@ class DocumentAiTranslationServiceEeImpl(
         return items
           .chunked(
             (items.size + 1) / 2,
-          ).flatMap { requestValidTranslations(request, it).entries }
+          ).flatMap { requestValidTranslations(request, it, allowMissingTags).entries }
           .associate { it.key to it.value }
       }
     val sources = items.associate { it.id to it.text }
     return DocumentAiTranslationPrompt
       .parse(response.response, sources.keys, objectMapper)
-      .filter { (id, text) -> DocumentAiTranslationPrompt.isValid(sources.getValue(id), text) }
+      .filter { (id, text) -> DocumentAiTranslationPrompt.isValid(sources.getValue(id), text, allowMissingTags) }
   }
 
   private fun glossary(

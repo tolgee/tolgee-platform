@@ -1,8 +1,10 @@
 package io.tolgee.ee.service.document
 
 import io.tolgee.dtos.LlmResponseSchema
-import io.tolgee.ee.service.prompt.LlmJsonExtractor
 import io.tolgee.formats.MessagePatternUtil
+import tools.jackson.core.JacksonException
+import tools.jackson.core.JsonToken
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 
 /** Built-in prompt for translating many paragraphs of a document in one LLM request. */
@@ -99,14 +101,16 @@ object DocumentAiTranslationPrompt {
     return before to after
   }
 
+  /** With [allowMissingTags], formatting tags may be dropped; placeholders still have to match. */
   fun isValid(
     source: String,
     translation: String,
+    allowMissingTags: Boolean = false,
   ): Boolean {
     if (translation.isBlank()) return false
     val sourceMarkup = markup(source)
     val translationMarkup = markup(translation)
-    if (sourceMarkup.sorted() != translationMarkup.sorted()) return false
+    if (!markupMatches(sourceMarkup, translationMarkup, allowMissingTags)) return false
     if (!isNested(translationMarkup)) return false
     val arguments = argumentCount(translation) ?: return false
     return arguments == argumentCount(source)
@@ -125,6 +129,19 @@ object DocumentAiTranslationPrompt {
         "{$code}"
       }.toList()
 
+  private fun markupMatches(
+    source: List<String>,
+    translation: List<String>,
+    allowMissingTags: Boolean,
+  ): Boolean {
+    if (!allowMissingTags) return source.sorted() == translation.sorted()
+
+    fun placeholders(markup: List<String>) = markup.filter { it.startsWith("{") }.sorted()
+    if (placeholders(source) != placeholders(translation)) return false
+    val unused = source.toMutableList()
+    return translation.all { unused.remove(it) }
+  }
+
   private fun isNested(markup: List<String>): Boolean {
     val open = ArrayDeque<String>()
     markup.forEach { token ->
@@ -137,19 +154,30 @@ object DocumentAiTranslationPrompt {
     return open.isEmpty()
   }
 
+  /** Reads the translations array item by item, so a truncated or wrapped response keeps its complete items. */
   fun parse(
     response: String,
     ids: Set<String>,
     objectMapper: ObjectMapper,
   ): Map<String, String> {
-    val translations = LlmJsonExtractor.extract(response, objectMapper)?.get("translations") ?: return emptyMap()
-    if (!translations.isArray) return emptyMap()
-    return translations
-      .mapNotNull { node ->
-        val id = node.get("id")?.takeIf { it.isValueNode }?.asString() ?: return@mapNotNull null
-        val text = node.get("text")?.takeIf { it.isString }?.asString() ?: return@mapNotNull null
-        (id to text).takeIf { id in ids }
-      }.toMap()
+    val start = response.indexOf('[', response.indexOf("\"translations\"").coerceAtLeast(0))
+    if (start < 0) return emptyMap()
+    val result = mutableMapOf<String, String>()
+    try {
+      objectMapper.createParser(response.substring(start)).use { parser ->
+        parser.nextToken()
+        while (true) {
+          val token = parser.nextToken()
+          if (token == null || token == JsonToken.END_ARRAY) break
+          val node = parser.readValueAsTree<JsonNode>()
+          val id = node.get("id")?.takeIf { it.isValueNode }?.asString() ?: continue
+          val text = node.get("text")?.takeIf { it.isString }?.asString() ?: continue
+          if (id in ids) result[id] = text.replace("\u0000", "")
+        }
+      }
+    } catch (_: JacksonException) {
+    }
+    return result
   }
 
   fun render(
