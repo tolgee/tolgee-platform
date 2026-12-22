@@ -28,8 +28,13 @@ impl Drop for CallLog {
     fn drop(&mut self) {
         let elapsed = self.start.elapsed();
         let status = self.status.to_string();
-        metrics::counter!("secrets_proxy_requests_total", "route" => self.route, "status" => status.clone())
-            .increment(1);
+        metrics::counter!(
+            "secrets_proxy_requests_total",
+            "route" => self.route,
+            "key_name" => self.key_name.clone(),
+            "status" => status.clone()
+        )
+        .increment(1);
         metrics::histogram!("secrets_proxy_request_duration_seconds", "route" => self.route, "status" => status)
             .record(elapsed.as_secs_f64());
         tracing::info!(

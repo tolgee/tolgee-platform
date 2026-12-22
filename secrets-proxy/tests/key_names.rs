@@ -39,6 +39,24 @@ async fn each_name_gets_its_own_key() {
 }
 
 #[tokio::test]
+async fn calls_are_counted_per_key_name() {
+    let handle = secrets_proxy::app::install_metrics();
+    let (base, _rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
+    call(&base, Some("Bearer openai-low-1"))
+        .await
+        .bytes()
+        .await
+        .unwrap();
+    let metrics = handle.render();
+    assert!(
+        metrics.contains(
+            r#"secrets_proxy_requests_total{route="openai",key_name="openai-low-1",status="200"}"#
+        ),
+        "{metrics}"
+    );
+}
+
+#[tokio::test]
 async fn unknown_name_is_401_and_not_forwarded() {
     let handle = secrets_proxy::app::install_metrics();
     let (base, rec) = spawn_with_fake(Behaviour::Ok(json!({}))).await;
