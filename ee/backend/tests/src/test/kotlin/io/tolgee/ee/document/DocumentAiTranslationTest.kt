@@ -13,6 +13,7 @@ import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.component.llm.OpenaiApiService
 import io.tolgee.ee.service.prompt.DefaultPromptHelper
 import io.tolgee.ee.service.prompt.PromptServiceEeImpl
+import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
@@ -126,6 +127,19 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
     cs(1).mtProvider.assert.isEqualTo(MtServiceType.PROMPT)
     cs(3).text.assert.isEqualTo("Stará verze.")
     cs(4).text.assert.isEqualTo("Zkontrolováno.")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `the job is in the project history as a batch machine translation`() {
+    save()
+    runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    performProjectAuthGet("activity").andIsOk.andAssertThatJson {
+      node("_embedded.activities").isArray.hasSize(1)
+      node("_embedded.activities[0].type").isEqualTo("BATCH_MACHINE_TRANSLATE")
+      node("_embedded.activities[0].counts.Translation").isEqualTo(4)
+    }
   }
 
   @Test
