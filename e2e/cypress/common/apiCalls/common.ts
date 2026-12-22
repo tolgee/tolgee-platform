@@ -379,6 +379,29 @@ export const addScreenshot = (
   });
 };
 
+export const uploadDocument = (
+  projectId: number,
+  fixturePath: string,
+  fileName: string
+) => {
+  return cy.fixture(fixturePath, 'base64').then((f) => {
+    const data = new FormData();
+    data.append('file', Cypress.Blob.base64StringToBlob(f), fileName);
+    return fetch(
+      `${API_URL}/v2/projects/${projectId}/documents?autoTranslate=false`,
+      {
+        headers: { Authorization: 'Bearer ' + token },
+        method: 'POST',
+        body: data,
+      }
+    ).then((r) => {
+      if (r.status >= 400) {
+        throw new Error('Error response from server');
+      }
+    });
+  });
+};
+
 export const getLastEmail = () =>
   getLatestEmail().then((r) => {
     return {

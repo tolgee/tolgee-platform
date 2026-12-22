@@ -6,5 +6,6 @@ class DocumentsE2eTestData : BaseTestData("documents_e2e_user", "Documents proje
   init {
     projectBuilder.self.type = ProjectType.DOCUMENTS
     projectBuilder.addCzech()
+    projectBuilder.addGerman()
   }
 }

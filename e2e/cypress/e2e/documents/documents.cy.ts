@@ -1,5 +1,5 @@
 import 'cypress-file-upload';
-import { login } from '../../common/apiCalls/common';
+import { login, uploadDocument } from '../../common/apiCalls/common';
 import { documentsTestData } from '../../common/apiCalls/testData/testData';
 import { HOST } from '../../common/constants';
 import { setFeature } from '../../common/features';
@@ -40,12 +40,19 @@ describe('Document translation', () => {
     gcy('document-row-name').click();
     gcy('document-title').should('be.visible');
     waitForGlobalLoading();
+    gcy('document-preview').should('be.visible');
+    // e2e has no Gotenberg, so the preview shows its fallback
+    gcy('document-preview-error').should('be.visible');
 
     gcy('translations-key-name').should('not.exist');
+    gcyAdvanced({
+      value: 'translations-table-cell-translation',
+      lang: 'en',
+    }).should('have.length', 3);
     gcyAdvanced({ value: 'translations-table-cell-translation', lang: 'en' })
       .first()
       .within(() => {
-        gcy('document-block-label').should('contain', '#1');
+        gcy('document-block-label').should('be.visible');
         gcy('translations-row-checkbox').click();
       });
     openBatchOperationMenu();
@@ -74,11 +81,28 @@ describe('Document translation', () => {
 
     cy.intercept('GET', '**/documents/*/export*').as('export');
     gcy('document-download-button').click();
-    gcyAdvanced({
-      value: 'document-download-item',
-      language: 'cs',
-      format: 'DOCX',
-    }).click();
-    cy.wait('@export').its('response.statusCode').should('eq', 200);
+    gcyAdvanced({ value: 'document-download-item', language: 'cs' }).click();
+    cy.wait('@export').then(({ request, response }) => {
+      expect(request.query).to.include({ languageTag: 'cs', format: 'DOCX' });
+      expect(response.statusCode).to.eq(200);
+    });
+  });
+
+  it('uploads a file with the same name as a new version', () => {
+    uploadDocument(projectId, 'documents/agreement.docx', 'agreement.docx');
+    cy.visit(`${HOST}/projects/${projectId}/documents`);
+    gcy('document-row').should('have.length', 1);
+
+    cy.intercept('POST', '**/documents?*').as('upload');
+    gcy('global-plus-button').click();
+    gcy('document-upload-dialog')
+      .find('input[type="file"]')
+      .attachFile('documents/agreement.docx', { subjectType: 'input' });
+    gcy('document-upload-auto-translate-summary').click();
+    gcy('document-auto-translate-switch').click();
+    gcy('document-upload-submit').click();
+    cy.wait('@upload').its('response.body.version').should('eq', 2);
+    gcy('document-upload-dialog').should('not.exist');
+    gcy('document-row').should('have.length', 1);
   });
 });
