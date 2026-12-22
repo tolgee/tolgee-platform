@@ -387,7 +387,7 @@ class DocumentService(
   private fun DocxSegment.toEntity(
     document: Document,
     key: Key,
-  ) = DocumentSegment(document, key, position, blockType, inlineCodes)
+  ) = DocumentSegment(document, key, position, blockType)
 
   private fun storeFile(
     projectId: Long,

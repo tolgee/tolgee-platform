@@ -70,7 +70,6 @@ class DocxRoundTripTest {
     val segment = DocxSegmenter.segment(file.inputStream()).single()
 
     segment.text.assert.isEqualTo("Data in the <b1>European Union</b1>.")
-    segment.inlineCodes.assert.isEqualTo(mapOf("b1" to "bold"))
   }
 
   @Test
@@ -94,7 +93,6 @@ class DocxRoundTripTest {
     val segments = DocxSegmenter.segment(file.inputStream())
     val paragraph = segments.first()
     paragraph.text.assert.isEqualTo("Before{c1}after{c2} page {c3}")
-    paragraph.inlineCodes.assert.isEqualTo(mapOf("c1" to "tab", "c2" to "footnote", "c3" to "field"))
     segments.map { it.blockType }.assert.containsExactly("paragraph", "footnote")
     val footnoteTranslation = segments[1].text.replace("Footnote text", "Poznámka")
 

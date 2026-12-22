@@ -1,6 +1,5 @@
 package io.tolgee.model.document
 
-import io.hypersistence.utils.hibernate.type.json.JsonBinaryType
 import io.tolgee.model.StandardAuditModel
 import io.tolgee.model.key.Key
 import jakarta.persistence.Column
@@ -9,7 +8,6 @@ import jakarta.persistence.FetchType
 import jakarta.persistence.Index
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
-import org.hibernate.annotations.Type
 
 @Entity
 @Table(
@@ -28,7 +26,4 @@ class DocumentSegment(
   var position: Int,
   @Column(nullable = false)
   var blockType: String,
-  @Type(JsonBinaryType::class)
-  @Column(columnDefinition = "jsonb", nullable = false)
-  var inlineCodes: Map<String, String> = emptyMap(),
 ) : StandardAuditModel()

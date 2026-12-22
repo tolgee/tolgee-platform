@@ -20,7 +20,6 @@ class RunTemplate(
 class DocxParagraphContent private constructor(
   val text: String,
   val hasText: Boolean,
-  val inlineCodes: Map<String, String>,
   val baseTemplate: RunTemplate,
   val tagTemplates: Map<String, RunTemplate>,
   val codeNodes: Map<String, List<Node>>,
@@ -51,7 +50,6 @@ class DocxParagraphContent private constructor(
       val baseRPr = baseCandidates.firstOrNull { it.rPrKey == baseKey }?.rPr
 
       val text = StringBuilder()
-      val inlineCodes = linkedMapOf<String, String>()
       val tagTemplates = mutableMapOf<String, RunTemplate>()
       val codeNodes = mutableMapOf<String, List<Node>>()
       val plainText = textItems.joinToString("") { it.text }
@@ -69,7 +67,6 @@ class DocxParagraphContent private constructor(
           is CodeItem -> {
             val name = "c${++codeCounter}"
             codeNodes[name] = item.nodes
-            inlineCodes[name] = item.description
             text.append("{").append(name).append("}")
           }
 
@@ -78,10 +75,8 @@ class DocxParagraphContent private constructor(
               text.append(item.text.toString().escapeIcu(false))
               return@forEach
             }
-            val kind = tagKind(item, baseRPr)
-            val name = nextTagName(kind.first)
+            val name = nextTagName(tagKind(item, baseRPr))
             tagTemplates[name] = RunTemplate(item.rPr, item.hyperlink?.cloneNode(false))
-            inlineCodes[name] = kind.second
             text.append("<$name>").append(item.text.toString().escapeIcu(false)).append("</$name>")
           }
         }
@@ -90,7 +85,6 @@ class DocxParagraphContent private constructor(
       return DocxParagraphContent(
         text = text.toString(),
         hasText = textItems.any { it.text.isNotBlank() },
-        inlineCodes = inlineCodes,
         baseTemplate = RunTemplate(baseRPr, null),
         tagTemplates = tagTemplates,
         codeNodes = codeNodes,
@@ -102,17 +96,17 @@ class DocxParagraphContent private constructor(
     private fun tagKind(
       item: TextItem,
       baseRPr: Node?,
-    ): Pair<String, String> {
-      if (item.hyperlink != null) return "a" to "link"
+    ): String {
+      if (item.hyperlink != null) return "a"
       val itemProps = localNamesByCanonicalForm(item.rPr)
       val baseProps = localNamesByCanonicalForm(baseRPr)
-      if (!itemProps.keys.containsAll(baseProps.keys)) return "t" to "formatting"
+      if (!itemProps.keys.containsAll(baseProps.keys)) return "t"
       val added = (itemProps - baseProps.keys).values.toSet() - COMPLEX_SCRIPT_TWINS
       return when (added) {
-        setOf("b") -> "b" to "bold"
-        setOf("i") -> "i" to "italic"
-        setOf("u") -> "u" to "underline"
-        else -> "t" to "formatting"
+        setOf("b") -> "b"
+        setOf("i") -> "i"
+        setOf("u") -> "u"
+        else -> "t"
       }
     }
 
@@ -153,7 +147,6 @@ class DocxParagraphContent private constructor(
   }
 
   private class CodeItem(
-    val description: String,
     val nodes: MutableList<Node> = mutableListOf(),
   ) : Item
 
@@ -188,7 +181,7 @@ class DocxParagraphContent private constructor(
         trailingMarkers += node
         return
       }
-      items += CodeItem(describe(node)).also { it.nodes += node.cloneNode(true) }
+      items += CodeItem().also { it.nodes += node.cloneNode(true) }
     }
 
     // shortcut: a complex field spanning several paragraphs (a TOC) locks the rest of its first paragraph
@@ -210,15 +203,15 @@ class DocxParagraphContent private constructor(
           "lastRenderedPageBreak", "delText" -> {}
           "fldChar" -> {
             if (child.getAttributeNS(W_NS, "fldCharType") == "begin") {
-              field = CodeItem("field").also { items += it }
+              field = CodeItem().also { items += it }
               fieldDepth = 0
               field!!.nodes += miniRun(rPr, child, hyperlink)
               trackFieldDepth(child)
               return@forEach
             }
-            items += CodeItem("field").also { it.nodes += miniRun(rPr, child, hyperlink) }
+            items += CodeItem().also { it.nodes += miniRun(rPr, child, hyperlink) }
           }
-          else -> items += CodeItem(describe(child)).also { it.nodes += miniRun(rPr, child, hyperlink) }
+          else -> items += CodeItem().also { it.nodes += miniRun(rPr, child, hyperlink) }
         }
       }
     }
@@ -257,16 +250,6 @@ class DocxParagraphContent private constructor(
       if (hyperlink == null) return run
       return hyperlink.cloneNode(false).also { it.appendChild(run) }
     }
-
-    private fun describe(node: Element): String =
-      when (node.localName) {
-        "tab", "ptab" -> "tab"
-        "br", "cr" -> "break"
-        "footnoteReference", "endnoteReference" -> "footnote"
-        "drawing", "pict", "object" -> "image"
-        "fldSimple", "fldChar" -> "field"
-        else -> node.localName
-      }
   }
 }
 

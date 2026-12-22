@@ -6917,4 +6917,7 @@
             <column name="source_file_name" type="VARCHAR(255)"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="1786500000000-5">
+        <dropColumn tableName="document_segment" columnName="inline_codes"/>
+    </changeSet>
 </databaseChangeLog>
