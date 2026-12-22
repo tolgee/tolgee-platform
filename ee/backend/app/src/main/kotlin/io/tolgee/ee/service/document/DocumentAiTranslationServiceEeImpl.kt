@@ -5,6 +5,7 @@ import io.tolgee.batch.FailedDontRequeueException
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.batch.request.DocumentAiTranslationRequest
+import io.tolgee.component.LockingProvider
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.constants.MtServiceType
@@ -37,9 +38,14 @@ import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
+import io.tolgee.util.Logging
+import io.tolgee.util.executeInNewTransaction
+import io.tolgee.util.logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.ObjectMapper
 import kotlin.coroutines.CoroutineContext
@@ -61,7 +67,10 @@ class DocumentAiTranslationServiceEeImpl(
   private val securityService: SecurityService,
   private val batchJobService: BatchJobService,
   private val authenticationFacade: AuthenticationFacade,
-) : DocumentAiTranslationService {
+  private val lockingProvider: LockingProvider,
+  private val transactionManager: PlatformTransactionManager,
+) : DocumentAiTranslationService,
+  Logging {
   private class Request(
     val project: ProjectDto,
     val documentName: String,
@@ -70,12 +79,14 @@ class DocumentAiTranslationServiceEeImpl(
     val target: LanguageDto,
     val before: List<ContextParagraph>,
     val after: List<ContextParagraph>,
+    val context: DocumentAiContext?,
     val coroutineContext: CoroutineContext,
   )
 
   private class Chunk(
     val project: ProjectDto,
     val documentName: String,
+    val documentVersion: Int,
     val params: DocumentAiTranslationJobParams,
     val keyIds: List<Long>,
     val beforeIds: List<Long>,
@@ -173,7 +184,9 @@ class DocumentAiTranslationServiceEeImpl(
         it.id in chunk.params.targetLanguageIds && !it.base
       }
     val maxSourceChars = maxSourceChars(chunk.project)
-    val failed = targets.flatMap { translateTarget(chunk, it, maxSourceChars) }
+    val pending = targets.filter { target -> chunk.keyIds.any { chunk.needsTranslation(it, target) } }
+    val context = documentContext(job, chunk, pending)
+    val failed = targets.flatMap { translateTarget(chunk, it, maxSourceChars, context) }
     return DocumentAiTranslationService.ChunkResult(failedKeyIds = failed.toSet())
   }
 
@@ -203,6 +216,7 @@ class DocumentAiTranslationServiceEeImpl(
     return Chunk(
       project,
       document.name,
+      document.version,
       params,
       chunkKeyIds,
       beforeIds,
@@ -219,6 +233,7 @@ class DocumentAiTranslationServiceEeImpl(
     chunk: Chunk,
     target: LanguageDto,
     maxSourceChars: Int,
+    context: DocumentAiContext?,
   ): List<Long> {
     val toTranslate = chunk.keyIds.filter { chunk.needsTranslation(it, target) }
     if (toTranslate.isEmpty()) return emptyList()
@@ -232,6 +247,7 @@ class DocumentAiTranslationServiceEeImpl(
         target,
         chunk.context(chunk.beforeIds, target),
         chunk.context(chunk.afterIds, target),
+        context,
         chunk.coroutineContext,
       )
     val results = translate(request, items)
@@ -281,6 +297,7 @@ class DocumentAiTranslationServiceEeImpl(
     allowMissingTags: Boolean = false,
   ): Map<String, String> {
     request.coroutineContext.ensureActive()
+    val glossary = glossary(request, items)
     val prompt =
       DocumentAiTranslationPrompt.render(
         DocumentAiTranslationPrompt.Input(
@@ -289,10 +306,16 @@ class DocumentAiTranslationServiceEeImpl(
           targetLanguage = "${request.target.name} (${request.target.tag})",
           projectDescription = request.project.aiTranslatorPromptDescription,
           languageNote = request.target.aiTranslatorPromptDescription,
-          glossary = glossary(request, items),
+          glossary = glossary,
           before = request.before,
           after = request.after,
           items = items,
+          documentSummary = request.context?.summary,
+          terms =
+            request.context?.let { context ->
+              val glossarySources = glossary.mapNotNull { (it["source"] as? String)?.lowercase() }.toSet()
+              DocumentAiContextPrompt.termsFor(context, request.target.tag, glossarySources)
+            } ?: listOf(),
         ),
         objectMapper,
       )
@@ -325,6 +348,77 @@ class DocumentAiTranslationServiceEeImpl(
       .parse(response.response, sources.keys, objectMapper)
       .filter { (id, text) -> DocumentAiTranslationPrompt.isValid(sources.getValue(id), text, allowMissingTags) }
   }
+
+  /** Extracted once per document version and language set; parallel chunks wait for the one extracting it. */
+  private fun documentContext(
+    job: BatchJobDto,
+    chunk: Chunk,
+    targets: List<LanguageDto>,
+  ): DocumentAiContext? {
+    if (targets.isEmpty()) return null
+    val documentId = chunk.params.documentId
+    val tags = targets.map { it.tag }
+    val context =
+      lockingProvider.withLocking("document-ai-context-$documentId") {
+        val stored =
+          documentRepository.findAiContext(documentId)?.let {
+            runCatching { objectMapper.readValue(it, DocumentAiContext::class.java) }.getOrNull()
+          }
+        val current = stored?.takeIf { it.version == chunk.documentVersion }
+        val reusable = current?.takeIf { it.summary != null || it.jobId == job.id }
+        if (reusable != null && reusable.languages.containsAll(tags)) return@withLocking reusable
+        val languages = (tags + current?.languages.orEmpty()).distinct()
+        val extracted =
+          (extractContext(chunk, languages) ?: DocumentAiContext())
+            .copy(version = chunk.documentVersion, languages = languages, jobId = job.id)
+        executeInNewTransaction(transactionManager) {
+          documentRepository.updateAiContext(documentId, objectMapper.writeValueAsString(extracted))
+        }
+        extracted
+      }
+    if (context.summary == null && context.terms.isEmpty()) return null
+    return context
+  }
+
+  private fun extractContext(
+    chunk: Chunk,
+    languageTags: List<String>,
+  ): DocumentAiContext? {
+    try {
+      chunk.coroutineContext.ensureActive()
+      val keyIds = documentService.keyIdsInDocumentOrder(chunk.project.id, chunk.params.documentId, null)
+      val texts = translationService.getForKeys(keyIds, listOf(chunk.source.tag)).associate { it.key.id to it.text }
+      val targets = languageService.getProjectLanguages(chunk.project.id).filter { it.tag in languageTags }
+      val prompt =
+        DocumentAiContextPrompt.render(
+          chunk.documentName,
+          "${chunk.source.name} (${chunk.source.tag})",
+          targets.map { "${it.name} (${it.tag})" },
+          DocumentAiContextPrompt.plainText(keyIds.mapNotNull { texts[it] }),
+        )
+      val params =
+        LlmParams(
+          messages = listOf(LlmParams.Companion.LlmMessage(LlmParams.Companion.LlmMessageType.TEXT, prompt)),
+          shouldOutputJson = true,
+          priority = LlmProviderPriority.LOW,
+          responseSchema = DocumentAiContextPrompt.SCHEMA,
+        )
+      val organizationId = chunk.project.organizationOwnerId
+      val response = promptService.callProviderAndChargeCredits(organizationId, params, contextProvider(organizationId))
+      val context = DocumentAiContextPrompt.parse(response.response, languageTags, objectMapper)
+      if (context == null) logger.warn("Document ${chunk.params.documentId}: unusable AI context response")
+      return context
+    } catch (e: Exception) {
+      if (e is CancellationException) throw e
+      logger.warn("Document ${chunk.params.documentId}: AI context extraction failed", e)
+      return null
+    }
+  }
+
+  private fun contextProvider(organizationId: Long): String =
+    (llmProviderService.getAll(organizationId) + llmProviderService.getAllServerProviders())
+      .firstOrNull { it.model?.startsWith("claude-haiku") == true }
+      ?.name ?: LlmPropertiesService.DEFAULT_PROVIDER_ALIAS
 
   private fun glossary(
     request: Request,

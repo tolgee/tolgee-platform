@@ -6928,4 +6928,9 @@
             <column name="document_auto_translate_language_ids" type="BIGINT[]"/>
         </addColumn>
     </changeSet>
+    <changeSet author="jancizmar" id="1786600000000-1">
+        <addColumn tableName="document">
+            <column name="ai_context" type="TEXT"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

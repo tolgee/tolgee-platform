@@ -4,6 +4,8 @@ import io.tolgee.model.document.Document
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 
 @Repository
@@ -22,4 +24,14 @@ interface DocumentRepository : JpaRepository<Document, Long> {
     projectId: Long,
     name: String,
   ): Document?
+
+  @Query("select d.aiContext from Document d where d.id = :id")
+  fun findAiContext(id: Long): String?
+
+  @Modifying
+  @Query("update document set ai_context = :context where id = :id", nativeQuery = true)
+  fun updateAiContext(
+    id: Long,
+    context: String,
+  )
 }

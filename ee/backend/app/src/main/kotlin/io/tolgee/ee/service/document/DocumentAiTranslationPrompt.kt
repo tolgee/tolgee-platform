@@ -37,6 +37,8 @@ object DocumentAiTranslationPrompt {
     val before: List<ContextParagraph>,
     val after: List<ContextParagraph>,
     val items: List<Item>,
+    val documentSummary: String? = null,
+    val terms: List<Map<String, Any>> = listOf(),
   )
 
   val SCHEMA =
@@ -64,7 +66,7 @@ object DocumentAiTranslationPrompt {
         ),
     )
 
-  private val MARKUP = Regex("""<(/?)([a-z]+\d+)>|\{\s*([a-z]+\d+)\s*}""")
+  val MARKUP = Regex("""<(/?)([a-z]+\d+)>|\{\s*([a-z]+\d+)\s*}""")
 
   fun split(
     items: List<Item>,
@@ -160,19 +162,31 @@ object DocumentAiTranslationPrompt {
     ids: Set<String>,
     objectMapper: ObjectMapper,
   ): Map<String, String> {
-    val start = response.indexOf('[', response.indexOf("\"translations\"").coerceAtLeast(0))
-    if (start < 0) return emptyMap()
     val result = mutableMapOf<String, String>()
+    arrayItems(response, "translations", objectMapper).forEach { node ->
+      val id = node.get("id")?.takeIf { it.isValueNode }?.asString() ?: return@forEach
+      val text = node.get("text")?.takeIf { it.isString }?.asString() ?: return@forEach
+      if (id in ids) result[id] = text.replace("\u0000", "")
+    }
+    return result
+  }
+
+  /** The complete items of the array in [field], also from a truncated response or one wrapped in prose. */
+  fun arrayItems(
+    response: String,
+    field: String,
+    objectMapper: ObjectMapper,
+  ): List<JsonNode> {
+    val start = response.indexOf('[', response.indexOf("\"$field\"").coerceAtLeast(0))
+    if (start < 0) return emptyList()
+    val result = mutableListOf<JsonNode>()
     try {
       objectMapper.createParser(response.substring(start)).use { parser ->
         parser.nextToken()
         while (true) {
           val token = parser.nextToken()
           if (token == null || token == JsonToken.END_ARRAY) break
-          val node = parser.readValueAsTree<JsonNode>()
-          val id = node.get("id")?.takeIf { it.isValueNode }?.asString() ?: continue
-          val text = node.get("text")?.takeIf { it.isString }?.asString() ?: continue
-          if (id in ids) result[id] = text.replace("\u0000", "")
+          result.add(parser.readValueAsTree<JsonNode>())
         }
       }
     } catch (_: JacksonException) {
@@ -200,6 +214,7 @@ object DocumentAiTranslationPrompt {
       )
       input.projectDescription?.takeIf { it.isNotBlank() }?.let { appendLine("\nAbout the project:\n$it") }
       input.languageNote?.takeIf { it.isNotBlank() }?.let { appendLine("\nNotes for ${input.targetLanguage}:\n$it") }
+      input.documentSummary?.let { appendLine("\nDocument context:\n$it") }
       appendLine(
         """
 
@@ -214,6 +229,12 @@ object DocumentAiTranslationPrompt {
       if (input.glossary.isNotEmpty()) {
         appendLine("\nGlossary. Use these terms, adapting their form to the context:")
         input.glossary.forEach { appendLine(json(it)) }
+      }
+      if (input.terms.isNotEmpty()) {
+        appendLine(
+          "\nTerminology of this document. Translate these terms this way everywhere, the glossary wins on conflict:",
+        )
+        input.terms.forEach { appendLine(json(it)) }
       }
       if (input.before.isNotEmpty()) {
         appendLine("\nParagraphs before the items, for context only. Do not translate them:")

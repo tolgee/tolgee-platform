@@ -80,6 +80,15 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
 
   private val prompts = mutableListOf<String>()
 
+  private val contextPrompts = mutableListOf<String>()
+
+  private val defaultContextResponse = {
+    """{"summary": "A mutual NDA.", "terms": [{"term": "Confidential Information", "doNotTranslate": false,
+      "translations": [{"language": "cs", "text": "Důvěrné informace"}]}]}"""
+  }
+
+  private var contextResponse: () -> String = defaultContextResponse
+
   @Volatile
   private var startedJobId: Long? = null
 
@@ -98,12 +107,19 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
       )
     clearInvocations(openaiApiService)
     prompts.clear()
+    contextPrompts.clear()
+    contextResponse = defaultContextResponse
     startedJobId = null
     answer = { _, text, _ -> "CS $text" }
     wrap = { json, _ -> json }
     whenever(openaiApiService.defaultAttempts()).thenReturn(listOf(30))
     whenever(openaiApiService.translate(any(), any(), any())).thenAnswer { invocation ->
-      val prompt = (invocation.arguments[0] as LlmParams).messages.joinToString("\n") { it.text ?: "" }
+      val params = invocation.arguments[0] as LlmParams
+      val prompt = params.messages.joinToString("\n") { it.text ?: "" }
+      if (params.responseSchema.name == "document_context") {
+        synchronized(contextPrompts) { contextPrompts += prompt }
+        return@thenAnswer PromptResult(contextResponse(), usage = null)
+      }
       prompts += prompt
       val translations =
         items(prompt).map { (id, text) ->
@@ -258,6 +274,43 @@ class DocumentAiTranslationTest : ProjectAuthControllerTest("/v2/projects/") {
         "BATCH_MACHINE_TRANSLATE",
       )
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `extracts the document context once and gives it to every chunk`() {
+    save()
+    val paragraphs = (1..130).map { "Clause $it on the Confidential Information." }.toTypedArray()
+    val jobId = uploadJobId(uploadRaw("long.docx", *paragraphs, params = mapOf("autoTranslateLanguageTags" to "cs")))
+    waitForJob(jobId!!).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    contextPrompts.assert.hasSize(1)
+    contextPrompts[0].assert.contains("Clause 1 on", "Clause 130 on", "Czech (cs)")
+    prompts.assert.hasSize(3)
+    prompts.forEach {
+      it.assert.contains("A mutual NDA.", """{"term":"Confidential Information","translation":"Důvěrné informace"}""")
+    }
+
+    val documentId = documentRepository.findAll().single { it.name == "long.docx" }.id
+    val body = mapOf("languageTags" to listOf("cs"), "overwriteExisting" to true)
+    val response = performProjectAuthPost("documents/$documentId/ai-translate", body).andIsOk.andReturn()
+    waitForJob(objectMapper.readTree(response.response.contentAsString).get("id").asLong())
+      .assert
+      .isEqualTo(BatchJobStatus.SUCCESS)
+    prompts.assert.hasSize(6)
+    contextPrompts.assert.hasSize(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translates without document context when its extraction fails`() {
+    save()
+    contextResponse = { throw RuntimeException("LLM down") }
+    runJob(overwriteExisting = false).assert.isEqualTo(BatchJobStatus.SUCCESS)
+
+    contextPrompts.assert.hasSize(1)
+    prompts.single().assert.doesNotContain("Document context:", "Terminology")
+    cs(1).text.assert.isEqualTo("CS The <b1>parties</b1> agree{c1}.")
   }
 
   @Test
