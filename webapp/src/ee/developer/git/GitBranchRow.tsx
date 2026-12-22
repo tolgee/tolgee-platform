@@ -13,6 +13,7 @@ import { GitBranchChip } from 'tg.ee.module/developer/git/GitBranchChip';
 import { GitBranchMenu } from 'tg.ee.module/developer/git/GitBranchMenu';
 import { GitBranchNote } from 'tg.ee.module/developer/git/GitBranchNote';
 import {
+  confirmationOf,
   isOpenState,
   PushConfirmation,
   statusOf,
@@ -259,6 +260,8 @@ function heldPushOf(
   provider: GitProviderType,
   pushLabel: string
 ) {
+  const confirmed = confirmationOf(status, branch);
+  if (!confirmed) return undefined;
   const params = {
     provider,
     number: String(branch.pullRequestNumber),
@@ -269,7 +272,7 @@ function heldPushOf(
   );
   if (status === 'approved') {
     return {
-      confirmed: 'APPROVED' as const,
+      confirmed,
       title: (
         <T keyName="git_update_approved_dialog_title" params={{ provider }} />
       ),
@@ -281,15 +284,15 @@ function heldPushOf(
   );
   if (status === 'paused') {
     return {
-      confirmed: 'REPLACE_COMMITS' as const,
+      confirmed,
       title: <T keyName="git_resume_updates_dialog_title" />,
       message: replacesCommits,
     };
   }
-  if (status === 'changed-in-git') {
+  if (branch.changedInGit) {
     const state = branch.pullRequestState;
     return {
-      confirmed: 'REPLACE_COMMITS' as const,
+      confirmed,
       title: <T keyName="git_resume_updates_dialog_title" />,
       message: (
         <Box display="grid" gap={1}>
@@ -302,14 +305,7 @@ function heldPushOf(
       ),
     };
   }
-  if (branch.mergeBlocker === 'OTHER_CHANGES') {
-    return {
-      confirmed: 'REPLACE_COMMITS' as const,
-      title: pushLabel,
-      message: replacesCommits,
-    };
-  }
-  return undefined;
+  return { confirmed, title: pushLabel, message: replacesCommits };
 }
 
 function pushLabelOf(
@@ -318,7 +314,7 @@ function pushLabelOf(
   provider: GitProviderType,
   t: ReturnType<typeof useTranslate>['t']
 ) {
-  if (status === 'paused' || status === 'changed-in-git') {
+  if (status === 'paused' || branch.changedInGit) {
     return t('git_resume_updates_button');
   }
   if (isOpenState(branch.pullRequestState)) {
