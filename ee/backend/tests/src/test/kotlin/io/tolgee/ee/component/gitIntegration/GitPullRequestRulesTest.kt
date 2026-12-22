@@ -82,7 +82,7 @@ class GitPullRequestRulesTest {
 
   @Test
   fun `the branch was updated from its target`() {
-    merge("merge", "ours", "older-target")
+    ownMerge("merge", "older-target")
     compared("older-target", ancestor = true)
 
     decide(head = "merge").assert.isEqualTo(Open(OPEN, "merge", "target", false))
@@ -90,14 +90,14 @@ class GitPullRequestRulesTest {
 
   @Test
   fun `updated from its target and approved`() {
-    merge("merge", "ours", "target")
+    ownMerge("merge", "target")
 
     decide(head = "merge", approved = true).assert.isEqualTo(Open(APPROVED, "merge", "target", false))
   }
 
   @Test
   fun `updated from its target after translation files changed there`() {
-    merge("merge", "ours", "target")
+    ownMerge("merge", "target")
 
     decide(checked = "old", head = "merge").assert.isEqualTo(Open(OPEN, "merge", "target", false))
   }
@@ -106,6 +106,13 @@ class GitPullRequestRulesTest {
   fun `a merge of something that is not on the target`() {
     merge("merge", "ours", "feature")
     compared("feature", ancestor = false)
+
+    decide(head = "merge").assert.isEqualTo(Open(PAUSED, "ours", "target", false))
+  }
+
+  @Test
+  fun `a merge that brings a file Tolgee's commit did not change`() {
+    ownMerge("merge", "target", brought = listOf("i18n/en.json", "src/app.ts"))
 
     decide(head = "merge").assert.isEqualTo(Open(PAUSED, "ours", "target", false))
   }
@@ -231,6 +238,18 @@ class GitPullRequestRulesTest {
     second: String,
   ) {
     parents[sha] = listOf(first, second)
+  }
+
+  /** A merge of [target] into Tolgee's commit "ours", which changed i18n/en.json on "base". */
+  private fun ownMerge(
+    sha: String,
+    target: String,
+    brought: List<String> = listOf("i18n/en.json"),
+  ) {
+    merge(sha, "ours", target)
+    commit("ours", on = "base")
+    comparisons["base" to "ours"] = GitComparison(true, listOf("i18n/en.json"))
+    comparisons[target to sha] = GitComparison(true, brought)
   }
 
   /** What the provider answers when [base] is compared with the tip of the target branch. */

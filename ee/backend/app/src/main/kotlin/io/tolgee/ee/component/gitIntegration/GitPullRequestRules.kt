@@ -96,7 +96,22 @@ object GitPullRequestRules {
     if (parents.size != 2 || parents[0] != stored) return null
     val mergedTarget = parents[1]
     if (!isOnTarget(mergedTarget, targetTip, compare)) return null
+    if (!bringsOnlyOwnFiles(stored, tip, mergedTarget, parentsOf, compare)) return null
     return OwnTip(builtOn = mergedTarget)
+  }
+
+  /** Any other file in the merge is a person's change, and the next push would rebuild it away. */
+  private fun bringsOnlyOwnFiles(
+    stored: String,
+    tip: String,
+    mergedTarget: String,
+    parentsOf: (sha: String) -> List<String>,
+    compare: (base: String, head: String) -> GitComparison,
+  ): Boolean {
+    val storedBase = parentsOf(stored).lastOrNull() ?: return false
+    val ownPaths = compare(storedBase, stored).changedPaths ?: return false
+    val broughtPaths = compare(mergedTarget, tip).changedPaths ?: return false
+    return ownPaths.containsAll(broughtPaths)
   }
 
   private fun oneCommitOnTarget(

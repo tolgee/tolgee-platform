@@ -1089,7 +1089,7 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a merge commit that brings a change of its own is never merged by Tolgee`() {
+  fun `a merge commit that brings a file of its own pauses the pull request`() {
     saveTestData { setAutoMerge() }
     val first = push()
     provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
@@ -1098,10 +1098,22 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
 
     check()
 
-    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.OPEN)
-    mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.OTHER_CHANGES)
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+    provider.pullRequests
+      .single()
+      .merged.assert
+      .isFalse()
+  }
 
+  @Test
+  fun `a merge commit that changes a translation file is not merged at a later check either`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
     provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("i18n/en.json" to "{\"hello\":\"Tampered\"}"))
+    letChecksStart()
+
+    check()
     check()
 
     mapping().mergeBlocker.assert.isEqualTo(GitMergeBlocker.OTHER_CHANGES)
@@ -1109,6 +1121,45 @@ class GitPullRequestBehaviourTest : AbstractSpringTest() {
       .single()
       .merged.assert
       .isFalse()
+  }
+
+  @Test
+  fun `a push that finds nothing to change does not make a changed merge commit mergeable`() {
+    saveTestData { setAutoMerge() }
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("i18n/en.json" to "{\"hello\":\"Tampered\"}"))
+    letChecksStart()
+    check()
+
+    push()
+    check()
+
+    provider.pullRequests
+      .single()
+      .merged.assert
+      .isFalse()
+  }
+
+  @Test
+  fun `a push does not replace a merge commit that brings a file of its own`() {
+    saveTestData()
+    val first = push()
+    provider.seedBranch(repository, "main", mapOf("README.md" to "changed"))
+    val merge = provider.updateBranch(repository, first.pullRequestNumber!!, mapOf("src/app.ts" to "by a person"))
+    changeEnglish("Hello again")
+
+    push()
+
+    headTip().assert.isEqualTo(merge.sha)
+    mapping().pullRequestState.assert.isEqualTo(GitPullRequestState.PAUSED)
+
+    push(GitPushConfirmation.REPLACE_COMMITS)
+
+    provider
+      .tip(repository, headBranch)!!
+      .files.assert
+      .doesNotContainKey("src/app.ts")
   }
 
   @Test
