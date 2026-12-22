@@ -124,7 +124,7 @@ export const llmProvidersConfig = (t: TranslateFunction): ProvidersConfig => {
       model: {
         hint: t(
           'llm_provider_form_opper_model_hint',
-          'Model id with its provider (e.g. "mistral/mistral-large-2512"). The model has to support structured output.'
+          'Model id with its provider (e.g. "mistral/mistral-large-2512")'
         ),
       },
       format: {

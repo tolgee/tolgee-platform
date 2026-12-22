@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestTemplate
+import tools.jackson.databind.JsonNode
 
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
@@ -80,8 +81,8 @@ class OpenaiApiService :
         )
       } catch (e: HttpClientErrorException) {
         if (e.statusCode == HttpStatus.BAD_REQUEST) {
-          val body = parseErrorBody(e)
-          if (body?.get("error")?.get("code")?.asString() == "content_filter") {
+          val code = parseErrorBody(e)?.get("error")?.get("code")?.asString()
+          if (code == "content_filter" || (config.type == LlmProviderType.OPPER && code == "content_blocked")) {
             throw LlmContentFilterException()
           }
         }
@@ -107,7 +108,11 @@ class OpenaiApiService :
           )
         },
     ).apply {
-      costInUsd = response.body?.cost.takeIf { config.type == LlmProviderType.OPPER }
+      costInUsd =
+        response.body
+          ?.cost
+          ?.takeIf { config.type == LlmProviderType.OPPER && it.isNumber }
+          ?.asDouble()
     }
   }
 
@@ -200,7 +205,7 @@ class OpenaiApiService :
     class ResponseBody(
       val choices: List<ResponseChoice>,
       val usage: ResponseUsage,
-      val cost: Double? = null,
+      val cost: JsonNode? = null,
     )
 
     class ResponseChoice(

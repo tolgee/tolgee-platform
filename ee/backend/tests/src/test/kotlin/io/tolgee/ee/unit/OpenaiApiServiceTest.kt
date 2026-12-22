@@ -155,6 +155,14 @@ class OpenaiApiServiceTest {
   }
 
   @Test
+  fun `translates when the reported cost is not a number`() {
+    val costField = """"cost": {"total": 0.0021},"""
+
+    assertThat(translateWithCost(createConfig(), costField).response).isEqualTo("{}")
+    assertThat(translateWithCost(createOpperConfig(), costField).costInUsd).isNull()
+  }
+
+  @Test
   fun `does not serialize the cost`() {
     val result = PromptResult(response = "{}", usage = null).apply { costInUsd = 0.0021 }
 
@@ -164,11 +172,23 @@ class OpenaiApiServiceTest {
   }
 
   @Test
-  fun `recognises a content filter refusal from Opper`() {
-    val restTemplate =
-      stubLlmRestTemplate("""{"error": {"code": "content_filter"}}""", status = HttpStatus.BAD_REQUEST)
+  fun `recognises a content filter refusal from OpenAI`() {
+    assertRefusalRecognised(createConfig(), code = "content_filter")
+  }
 
-    assertThatThrownBy { service.translate(createParams(), createOpperConfig(), restTemplate) }
+  @Test
+  fun `recognises a content filter refusal from Opper`() {
+    assertRefusalRecognised(createOpperConfig(), code = "content_blocked")
+  }
+
+  private fun assertRefusalRecognised(
+    config: LlmProviderInterface,
+    code: String,
+  ) {
+    val restTemplate =
+      stubLlmRestTemplate("""{"error": {"code": "$code"}}""", status = HttpStatus.BAD_REQUEST)
+
+    assertThatThrownBy { service.translate(createParams(), config, restTemplate) }
       .isInstanceOf(LlmContentFilterException::class.java)
   }
 
