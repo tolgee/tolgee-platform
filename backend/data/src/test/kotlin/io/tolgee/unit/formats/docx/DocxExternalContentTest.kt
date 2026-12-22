@@ -74,6 +74,14 @@ class DocxExternalContentTest {
         """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
       // simple field, lowercase
       """<w:fldSimple w:instr=" link Excel.Sheet.8 &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
+      // quoted field name
+      """<w:r><w:fldChar w:fldCharType="begin"/></w:r>""" +
+        """<w:r><w:instrText>"INCLUDEPICTURE" "http://169.254.169.254/x"</w:instrText></w:r>""" +
+        """<w:r><w:fldChar w:fldCharType="end"/></w:r>""",
+      // quoted field name in a simple field
+      """<w:fldSimple w:instr=" &quot;INCLUDETEXT&quot; &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
+      // a field name LibreOffice may know that is not a known local field
+      """<w:fldSimple w:instr=" SOMEFUTUREFIELD &quot;http://169.254.169.254/x&quot; "><w:r><w:t>r</w:t></w:r></w:fldSimple>""",
     ],
   )
   fun `removes remote field instructions however they are written`(paragraphXml: String) {

@@ -21,8 +21,67 @@ object DocxExternalContent {
       "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
       "http://purl.oclc.org/ooxml/wordprocessingml/main",
     )
-  private val REMOTE_FIELDS =
-    setOf("INCLUDEPICTURE", "INCLUDETEXT", "INCLUDE", "LINK", "IMPORT", "DDE", "DDEAUTO", "DATABASE")
+
+  // Allowlist: LibreOffice knows remote fields under more spellings than a blocklist can follow. A blanked
+  // instruction only stops the field from updating, its last result text stays.
+  private val LOCAL_FIELDS =
+    setOf(
+      "ADVANCE",
+      "AUTHOR",
+      "AUTONUM",
+      "AUTONUMLGL",
+      "AUTONUMOUT",
+      "BIBLIOGRAPHY",
+      "CITATION",
+      "COMMENTS",
+      "CREATEDATE",
+      "DATE",
+      "DOCPROPERTY",
+      "DOCVARIABLE",
+      "EDITTIME",
+      "EQ",
+      "FILENAME",
+      "FILLIN",
+      "FORMCHECKBOX",
+      "FORMDROPDOWN",
+      "FORMTEXT",
+      "GOTOBUTTON",
+      "HYPERLINK",
+      "IF",
+      "INDEX",
+      "KEYWORDS",
+      "LASTSAVEDBY",
+      "LISTNUM",
+      "MACROBUTTON",
+      "MERGEFIELD",
+      "NOTEREF",
+      "NUMCHARS",
+      "NUMPAGES",
+      "NUMWORDS",
+      "PAGE",
+      "PAGEREF",
+      "PRINTDATE",
+      "QUOTE",
+      "REF",
+      "REVNUM",
+      "SAVEDATE",
+      "SECTION",
+      "SECTIONPAGES",
+      "SEQ",
+      "SET",
+      "STYLEREF",
+      "SUBJECT",
+      "SYMBOL",
+      "TA",
+      "TC",
+      "TIME",
+      "TITLE",
+      "TOA",
+      "TOC",
+      "USERINITIALS",
+      "USERNAME",
+      "XE",
+    )
 
   fun remove(docx: ByteArray): ByteArray =
     OPCPackage.open(docx.inputStream()).use { pkg ->
@@ -80,13 +139,16 @@ object DocxExternalContent {
   }
 
   private fun isRemote(instruction: String): Boolean {
+    val trimmed = instruction.trim()
+    if (trimmed.startsWith("=")) return false
     val name =
-      instruction
-        .trim()
-        .split(Regex("\\s+"))
-        .first()
-        .uppercase()
-    return name.isEmpty() || name in REMOTE_FIELDS
+      Regex("^\"([^\"]*)\"|^\\S+")
+        .find(trimmed)
+        ?.let { it.groupValues[1].ifEmpty { it.value } }
+        ?.trim()
+        ?.uppercase()
+        .orEmpty()
+    return name !in LOCAL_FIELDS
   }
 
   private class ComplexField {
