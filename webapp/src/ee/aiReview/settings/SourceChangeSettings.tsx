@@ -139,7 +139,6 @@ export const SourceChangeSettings = () => {
             >
               <Select
                 size="small"
-                fullWidth
                 sx={{ minWidth: 0 }}
                 value={settings[row.field]}
                 disabled={!canEdit || row.locked || updateMutation.isLoading}
