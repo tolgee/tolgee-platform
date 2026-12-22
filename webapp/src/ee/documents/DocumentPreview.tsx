@@ -40,17 +40,17 @@ const StyledContainer = styled('div')`
 const StyledHeader = styled('div')`
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 12px;
+  gap: ${({ theme }) => theme.spacing(1)};
+  padding: ${({ theme }) => theme.spacing(0.75, 1, 0.75, 1.5)};
   border-bottom: 1px solid ${({ theme }) => theme.palette.divider1};
 `;
 
 const StyledPages = styled('div')`
   flex: 1;
   overflow: auto;
-  padding: 12px;
+  padding: ${({ theme }) => theme.spacing(1.5)};
   display: grid;
-  gap: 12px;
+  gap: ${({ theme }) => theme.spacing(1.5)};
   align-content: start;
 `;
 

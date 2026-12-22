@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { styled } from '@mui/material';
+import { alpha, styled } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { useQuery } from 'react-query';
 
@@ -40,7 +40,7 @@ const StyledBox = styled('button')`
 
   &.active {
     outline: 2px solid ${({ theme }) => theme.palette.primary.main};
-    background: ${({ theme }) => theme.palette.primary.main}22;
+    background: ${({ theme }) => alpha(theme.palette.primary.main, 0.13)};
   }
 `;
 

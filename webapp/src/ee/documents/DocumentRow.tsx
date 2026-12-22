@@ -41,7 +41,7 @@ const StyledRow = styled('div')`
 const StyledName = styled(Link)`
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: ${({ theme }) => theme.spacing(1)};
   overflow: hidden;
   color: ${({ theme }) => theme.palette.text.primary};
   font-weight: 500;
@@ -55,9 +55,9 @@ const StyledName = styled(Link)`
 const StyledLanguage = styled('div')`
   display: grid;
   grid-template-columns: 50px 1fr;
-  gap: 8px;
+  gap: ${({ theme }) => theme.spacing(1)};
   align-items: center;
-  font-size: 13px;
+  font-size: ${({ theme }) => theme.typography.body2.fontSize};
 `;
 
 const getStatesBarStats = (document: DocumentModel, languageTag: string) => {
