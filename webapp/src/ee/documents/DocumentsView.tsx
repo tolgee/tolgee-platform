@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Button } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
+import { Download01 } from '@untitled-ui/icons-react';
 import { BaseProjectView } from 'tg.views/projects/BaseProjectView';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
@@ -12,16 +14,32 @@ import { useEnabledFeatures } from 'tg.globalContext/helpers';
 import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
 import { DocumentUploadDialog } from 'tg.ee.module/documents/DocumentUploadDialog';
 import { DocumentRow } from 'tg.ee.module/documents/DocumentRow';
+import { DocumentsDownloadBar } from 'tg.ee.module/documents/DocumentsDownloadBar';
+import { useDocumentDownload } from 'tg.ee.module/documents/useDocumentDownload';
 
 export const DocumentsView = () => {
   const project = useProject();
   const { t } = useTranslate();
-  const { satisfiesPermission } = useProjectPermissions();
+  const { satisfiesPermission, satisfiesLanguageAccess } =
+    useProjectPermissions();
   const { isEnabled } = useEnabledFeatures();
   const featureEnabled = isEnabled('DOCUMENT_TRANSLATION');
-  const targetLanguages = useProjectLanguages().filter((l) => !l.base);
+  const projectLanguages = useProjectLanguages();
+  const targetLanguages = projectLanguages.filter((l) => !l.base);
+  const viewableLanguages = projectLanguages.filter((l) =>
+    satisfiesLanguageAccess('translations.view', l.id)
+  );
   const [page, setPage] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [selection, setSelection] = useState<number[]>([]);
+  const downloadAll = useDocumentDownload(project.id);
+
+  const toggleSelect = (documentId: number) =>
+    setSelection((s) =>
+      s.includes(documentId)
+        ? s.filter((id) => id !== documentId)
+        : [...s, documentId]
+    );
 
   const documents = useApiQuery({
     url: '/v2/projects/{projectId}/documents',
@@ -47,6 +65,29 @@ export const DocumentsView = () => {
         featureEnabled && canUpload ? () => setUploadOpen(true) : undefined
       }
       addLabel={t('document_upload_button')}
+      customButtons={
+        featureEnabled && documents.data?.page?.totalElements
+          ? [
+              <Button
+                key="download-all"
+                variant="outlined"
+                color="primary"
+                startIcon={<Download01 width={18} height={18} />}
+                disabled={downloadAll.isLoading}
+                onClick={() =>
+                  downloadAll.download({
+                    languageTags: viewableLanguages.map((l) => l.tag),
+                    format: 'DOCX',
+                    zip: true,
+                  })
+                }
+                data-cy="documents-download-all"
+              >
+                <T keyName="documents_download_all" />
+              </Button>,
+            ]
+          : undefined
+      }
       maxWidth="wide"
     >
       {!featureEnabled ? (
@@ -60,6 +101,8 @@ export const DocumentsView = () => {
               document={document}
               projectId={project.id}
               languages={targetLanguages}
+              selected={selection.includes(document.id)}
+              onToggleSelect={() => toggleSelect(document.id)}
             />
           )}
           emptyPlaceholder={
@@ -67,6 +110,13 @@ export const DocumentsView = () => {
               <T keyName="documents_empty" />
             </EmptyListMessage>
           }
+        />
+      )}
+      {featureEnabled && selection.length > 0 && (
+        <DocumentsDownloadBar
+          projectId={project.id}
+          documentIds={selection}
+          languages={viewableLanguages}
         />
       )}
       {uploadOpen && (

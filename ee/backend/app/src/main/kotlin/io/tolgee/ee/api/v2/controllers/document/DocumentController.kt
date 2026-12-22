@@ -54,7 +54,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
+import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RestController
 @CrossOrigin(origins = ["*"])
@@ -213,13 +216,76 @@ class DocumentController(
     securityService.checkLanguageViewPermissionByTag(projectId, listOf(languageTag))
     val document = documentService.get(projectId, documentId)
     val baseName = document.name.substringBeforeLast('.')
-    val (bytes, mediaType) =
+    val mediaType =
       when (format) {
-        DocumentFormat.DOCX -> documentService.rebuild(projectId, documentId, languageTag).docx to DOCX_MEDIA_TYPE
-        DocumentFormat.PDF -> documentPreviewService.exportPdf(projectId, documentId, languageTag) to "application/pdf"
+        DocumentFormat.DOCX -> DOCX_MEDIA_TYPE
+        DocumentFormat.PDF -> "application/pdf"
       }
-    return attachment(bytes, mediaType, "${baseName}_$languageTag.${format.name.lowercase()}")
+    return attachment(
+      export(projectId, documentId, languageTag, format),
+      mediaType,
+      "${baseName}_$languageTag.${format.name.lowercase()}",
+    )
   }
+
+  @GetMapping("/export-zip")
+  @Operation(
+    summary = "Download translated documents as a ZIP",
+    description =
+      "One folder per language with each document in each format. " +
+        "All documents of the project when no document is given.",
+  )
+  @ReadOnlyOperation
+  @RequiresProjectPermissions([Scope.TRANSLATIONS_VIEW])
+  @AllowApiAccess
+  @RequiresFeatures(Feature.DOCUMENT_TRANSLATION)
+  fun exportDocumentsZip(
+    @RequestParam(required = false) documentIds: List<Long>?,
+    @RequestParam languageTags: List<String>,
+    @RequestParam(defaultValue = "DOCX") formats: List<DocumentFormat>,
+  ): ResponseEntity<ByteArray> {
+    val projectId = projectHolder.project.id
+    securityService.checkLanguageViewPermissionByTag(projectId, languageTags)
+    val documents =
+      documentIds?.map { documentService.get(projectId, it) }
+        ?: documentService.list(projectId, Pageable.unpaged()).content
+    val usedNames = mutableSetOf<String>()
+    // shortcut: built in memory and each PDF is rendered by Gotenberg one after another, so large PDF ZIPs are slow;
+    // upgrade to a download prepared in the background when that hurts
+    val zip =
+      ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zipOut ->
+          languageTags.distinct().forEach { languageTag ->
+            documents.forEach { document ->
+              formats.distinct().forEach { format ->
+                val baseName = document.name.substringBeforeLast('.')
+                val extension = format.name.lowercase()
+                val name =
+                  generateSequence(1) { it + 1 }
+                    .map { n -> "$languageTag/$baseName${if (n > 1) " ($n)" else ""}.$extension" }
+                    .first { usedNames.add(it) }
+                zipOut.putNextEntry(ZipEntry(name))
+                zipOut.write(export(projectId, document.id, languageTag, format))
+                zipOut.closeEntry()
+              }
+            }
+          }
+        }
+      }
+    val zipName = documents.singleOrNull()?.name?.substringBeforeLast('.') ?: "documents"
+    return attachment(zip.toByteArray(), "application/zip", "$zipName.zip")
+  }
+
+  private fun export(
+    projectId: Long,
+    documentId: Long,
+    languageTag: String,
+    format: DocumentFormat,
+  ): ByteArray =
+    when (format) {
+      DocumentFormat.DOCX -> documentService.rebuild(projectId, documentId, languageTag).docx
+      DocumentFormat.PDF -> documentPreviewService.exportPdf(projectId, documentId, languageTag)
+    }
 
   private fun attachment(
     bytes: ByteArray,

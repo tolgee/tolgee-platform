@@ -48,6 +48,7 @@ export const DocumentContent = ({ document }: { document: DocumentModel }) => {
 
   const translations = useTranslationsSelector((c) => c.translations);
   const selection = useTranslationsSelector((c) => c.selection);
+  const selectedLanguages = useTranslationsSelector((c) => c.selectedLanguages);
   const isLoading = useTranslationsSelector((c) => c.isLoading || c.isFetching);
   const sidePanelWidth = useTranslationsSelector(
     (c) => c.layout.sidePanelWidth
@@ -137,6 +138,7 @@ export const DocumentContent = ({ document }: { document: DocumentModel }) => {
             <DocumentExportMenu
               projectId={project.id}
               document={document}
+              selectedLanguages={selectedLanguages}
               variant="contained"
             />
           </Box>

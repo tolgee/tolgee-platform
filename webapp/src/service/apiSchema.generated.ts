@@ -644,6 +644,10 @@ export interface paths {
     /** Creates a document with a key per paragraph. A file with the name of an existing document replaces it as a new version: unchanged paragraphs keep their translations. */
     post: operations["uploadDocument"];
   };
+  "/v2/projects/{projectId}/documents/export-zip": {
+    /** One folder per language with each document in each format. All documents of the project when no document is given. */
+    get: operations["exportDocumentsZip"];
+  };
   "/v2/projects/{projectId}/documents/settings": {
     get: operations["getDocumentSettings"];
     put: operations["setDocumentSettings"];
@@ -20177,6 +20181,59 @@ export interface operations {
         "multipart/form-data": {
           /** Format: binary */
           file: string;
+        };
+      };
+    };
+  };
+  /** One folder per language with each document in each format. All documents of the project when no document is given. */
+  exportDocumentsZip: {
+    parameters: {
+      query: {
+        documentIds?: number[];
+        languageTags: string[];
+        formats?: ("DOCX" | "PDF")[];
+      };
+      path: {
+        projectId: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": string;
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
         };
       };
     };

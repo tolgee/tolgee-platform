@@ -431,8 +431,14 @@ declare namespace DataCy {
         "document-auto-translate-switch": true;
         "document-block-label": true;
         "document-delete-button": true;
+        "document-download-all-languages": true;
         "document-download-button": true;
+        "document-download-format": true;
+        "document-download-format-both": true;
+        "document-download-format-docx": true;
+        "document-download-format-pdf": true;
         "document-download-item": true;
+        "document-download-selected-languages": true;
         "document-pdf-banner": true;
         "document-pdf-download-docx": true;
         "document-pdf-replace": true;
@@ -450,6 +456,7 @@ declare namespace DataCy {
         "document-preview-zoom-out": true;
         "document-row": true;
         "document-row-ai-translate": true;
+        "document-row-checkbox": true;
         "document-row-name": true;
         "document-title": true;
         "document-upload-auto-translate": true;
@@ -458,6 +465,10 @@ declare namespace DataCy {
         "document-upload-error": true;
         "document-upload-progress": true;
         "document-upload-submit": true;
+        "documents-download-all": true;
+        "documents-download-bar": true;
+        "documents-download-format": true;
+        "documents-download-zip": true;
         "dropzone": true;
         "dropzone-inner": true;
         "edit-pat-dialog-content": true;

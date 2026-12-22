@@ -10,6 +10,7 @@ class DocumentsTestData : BaseTestData() {
   val keysCreator = root.addUserAccount { username = "keysCreator" }.self
   val keysViewer = root.addUserAccount { username = "keysViewer" }.self
   val documentEditor = root.addUserAccount { username = "documentEditor" }.self
+  val englishViewer = root.addUserAccount { username = "englishViewer" }.self
 
   init {
     root.apply {
@@ -26,6 +27,11 @@ class DocumentsTestData : BaseTestData() {
         addPermission {
           user = keysViewer
           scopes = arrayOf(Scope.KEYS_VIEW)
+        }
+        addPermission {
+          user = englishViewer
+          scopes = arrayOf(Scope.KEYS_VIEW, Scope.TRANSLATIONS_VIEW)
+          viewLanguages = mutableSetOf(englishLanguage)
         }
         addCzech()
         val keys =

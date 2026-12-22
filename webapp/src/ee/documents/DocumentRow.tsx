@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Box,
+  Checkbox,
   Chip,
   IconButton,
   styled,
@@ -31,7 +32,7 @@ type LanguageModel = components['schemas']['LanguageModel'];
 
 const StyledRow = styled('div')`
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) 120px minmax(200px, 3fr) 110px auto;
+  grid-template-columns: auto minmax(200px, 2fr) 120px minmax(200px, 3fr) 110px auto;
   gap: ${({ theme }) => theme.spacing(2)};
   align-items: center;
   padding: ${({ theme }) => theme.spacing(1.5, 2)};
@@ -79,10 +80,14 @@ export const DocumentRow = ({
   document,
   projectId,
   languages,
+  selected,
+  onToggleSelect,
 }: {
   document: DocumentModel;
   projectId: number;
   languages: LanguageModel[];
+  selected: boolean;
+  onToggleSelect: () => void;
 }) => {
   const { satisfiesPermission } = useProjectPermissions();
   const { t } = useTranslate();
@@ -113,6 +118,13 @@ export const DocumentRow = ({
 
   return (
     <StyledRow data-cy="document-row">
+      <Checkbox
+        size="small"
+        checked={selected}
+        onChange={onToggleSelect}
+        inputProps={{ 'aria-label': document.name }}
+        data-cy="document-row-checkbox"
+      />
       <StyledName
         to={LINKS.PROJECT_DOCUMENT.build({
           [PARAMS.PROJECT_ID]: projectId,

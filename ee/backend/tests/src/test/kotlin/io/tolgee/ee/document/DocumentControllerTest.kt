@@ -44,6 +44,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.ResultActions
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
@@ -193,6 +194,58 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
         .assert
         .containsExactly("First.", "Druhý.")
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `exports documents and languages as a ZIP with a folder per language`() {
+    save()
+    val dpaId = upload("dpa.docx", "First.", "Second.")
+    val ndaId = upload("nda.docx", "Secret.")
+    translate(segmentKeyIds(dpaId)[1], "Druhý.")
+
+    val result =
+      performProjectAuthGet(
+        "documents/export-zip?documentIds=$dpaId&documentIds=$ndaId&languageTags=en&languageTags=cs&formats=DOCX",
+      ).andIsOk.andReturn()
+
+    result.response
+      .getHeader("Content-Disposition")!!
+      .assert
+      .contains("documents.zip")
+    val entries = unzip(result.response.contentAsByteArray)
+    entries.keys.assert.containsExactlyInAnyOrder("en/dpa.docx", "cs/dpa.docx", "en/nda.docx", "cs/nda.docx")
+    XWPFDocument(entries["cs/dpa.docx"]!!.inputStream()).use { doc ->
+      doc.paragraphs
+        .map { it.text }
+        .assert
+        .containsExactly("First.", "Druhý.")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP of one document is named after it`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=cs&formats=DOCX")
+      .andIsOk
+      .andReturn()
+      .response
+      .getHeader("Content-Disposition")!!
+      .assert
+      .contains("dpa.zip")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ZIP export needs the permission to view each language`() {
+    save()
+    val documentId = upload("dpa.docx", "First.")
+    userAccount = testData.englishViewer
+    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=en&formats=DOCX").andIsOk
+    performProjectAuthGet("documents/export-zip?documentIds=$documentId&languageTags=en&languageTags=cs&formats=DOCX")
+      .andIsForbidden
   }
 
   @Test
@@ -527,6 +580,11 @@ class DocumentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       translationService.setForKey(keyService.get(keyId), mapOf("cs" to text))
     }
   }
+
+  private fun unzip(bytes: ByteArray): Map<String, ByteArray> =
+    ZipInputStream(bytes.inputStream()).use { zip ->
+      generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes() }
+    }
 
   private fun docx(vararg paragraphs: String): ByteArray =
     XWPFDocument().use { doc ->
