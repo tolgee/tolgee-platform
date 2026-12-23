@@ -210,10 +210,8 @@ class ResolvingKeyImporter(
     val images = imageUploadService.find(uploadedImagesIds)
     securityService.checkImageUploadPermissions(projectEntity.id, images)
 
-    val createdScreenshots =
-      images.associate {
-        it.id to screenshotService.saveScreenshot(it)
-      }
+    val imagesById = images.associateBy { it.id }
+    val createdScreenshots = mutableMapOf<Long, CreateScreenshotResult>()
 
     val locations = images.map { it.location }
 
@@ -231,9 +229,11 @@ class ResolvingKeyImporter(
     keysToImport.forEach {
       val (key, _) = getOrCreateKey(it)
       it.screenshots?.forEach { screenshot ->
-        val screenshotResult =
-          createdScreenshots[screenshot.uploadedImageId]
+        val image =
+          imagesById[screenshot.uploadedImageId]
             ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
+        val screenshotResult =
+          createdScreenshots.getOrPut(image.id) { screenshotService.saveScreenshot(image, key) }
 
         screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
 

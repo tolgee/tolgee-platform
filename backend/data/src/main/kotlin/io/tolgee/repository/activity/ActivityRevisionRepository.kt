@@ -121,7 +121,12 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
       left join Branch b on me.branchId = b.id
       where ar.id in :revisionIds
       and ar.type in :allowedTypes
-      and ((b.id = :branchId and b.deletedAt is null) or (:branchId is null and (b is null or b.isDefault)))
+      and cast(empty_json(me.modifications) as boolean) = false
+      and (
+        :allBranches = true
+        or (b.id = :branchId and b.deletedAt is null)
+        or (:branchId is null and (b is null or b.isDefault))
+      )
       group by ar.id, me.entityClass
     """,
   )
@@ -129,6 +134,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     revisionIds: List<Long>,
     allowedTypes: Collection<ActivityType>,
     branchId: Long? = null,
+    allBranches: Boolean = false,
   ): List<Array<Any>>
 
   @Query(

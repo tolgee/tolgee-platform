@@ -74,6 +74,7 @@ class ScreenshotService(
         thumbnail.toByteArray(),
         info?.location,
         converter.targetDimension,
+        key,
       )
 
     return addReference(
@@ -170,7 +171,7 @@ class ScreenshotService(
 
         val info = ScreenshotInfoDto(screenshotInfo.text, screenshotInfo.positions)
 
-        val (screenshot, originalDimension, targetDimension) = saveScreenshot(image)
+        val (screenshot, originalDimension, targetDimension) = saveScreenshot(image, key)
         setDescription(screenshot, screenshotInfo.description)
 
         addReference(key, screenshot, info, originalDimension, targetDimension)
@@ -182,7 +183,10 @@ class ScreenshotService(
   /**
    * Creates and saves screenshot entity and the corresponding file
    */
-  fun saveScreenshot(image: UploadedImage): CreateScreenshotResult {
+  fun saveScreenshot(
+    image: UploadedImage,
+    key: Key? = null,
+  ): CreateScreenshotResult {
     val img =
       fileStorage
         .readFile(
@@ -198,7 +202,8 @@ class ScreenshotService(
         .readFile(
           UPLOADED_IMAGES_STORAGE_FOLDER_NAME + "/" + image.thumbnailFilenameWithExtension,
         )
-    val screenshot = saveScreenshot(img, middleSized, thumbnail, image.location, Dimension(image.width, image.height))
+    val screenshot =
+      saveScreenshot(img, middleSized, thumbnail, image.location, Dimension(image.width, image.height), key)
     imageUploadService.delete(image)
     return CreateScreenshotResult(
       screenshot = screenshot,
@@ -216,8 +221,10 @@ class ScreenshotService(
     thumbnail: ByteArray,
     location: String?,
     dimension: Dimension,
+    key: Key? = null,
   ): Screenshot {
     val screenshot = Screenshot()
+    screenshot.key = key
     screenshot.extension = "png"
     screenshot.location = location
     screenshot.width = dimension.width
@@ -267,7 +274,11 @@ class ScreenshotService(
 
     checkScreenshotsPerKeyLimit(keyScreenshots)
 
-    val createdScreenshots = images.mapValues { (_, image) -> saveScreenshot(image) }
+    val keyByImageId =
+      keyScreenshots
+        .flatMap { (key, screenshots) -> screenshots.map { it.uploadedImageId to key } }
+        .toMap()
+    val createdScreenshots = images.mapValues { (id, image) -> saveScreenshot(image, keyByImageId[id]) }
 
     keyScreenshots
       .flatMap { (key, screenshots) -> screenshots.map { key to it } }
@@ -345,6 +356,7 @@ class ScreenshotService(
   ) {
     screenshotIds ?: return
     val references = keyScreenshotReferenceRepository.findAll(key, screenshotIds)
+    references.forEach { it.screenshot.key = it.key }
     keyScreenshotReferenceRepository.deleteAll(references)
     val screenshotReferences =
       keyScreenshotReferenceRepository
@@ -359,6 +371,7 @@ class ScreenshotService(
 
   @Transactional
   fun removeScreenshotReferences(references: List<KeyScreenshotReference>) {
+    references.forEach { it.screenshot.key = it.key }
     val screenshotIds = references.map { it.screenshot.id }.toSet()
     keyScreenshotReferenceRepository.deleteAll(references)
     val screenshotReferences =

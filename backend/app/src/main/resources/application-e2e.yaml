@@ -1,4 +1,7 @@
 spring:
+  datasource:
+    # must stay well above tolgee.batch.concurrency: a machine translation chunk holds two connections at once
+    maximum-pool-size: 40
   jpa:
     show-sql: true
 tolgee:

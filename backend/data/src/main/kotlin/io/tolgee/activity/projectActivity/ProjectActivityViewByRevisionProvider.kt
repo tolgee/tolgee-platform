@@ -11,6 +11,7 @@ class ProjectActivityViewByRevisionProvider(
   private val branchId: Long? = null,
   private val onlyCountInListAbove: Int = 0,
   private val projectId: Long? = null,
+  private val allBranches: Boolean = false,
 ) {
   fun get(): ProjectActivityView? {
     val revisions = getProjectActivityRevisions()
@@ -20,6 +21,7 @@ class ProjectActivityViewByRevisionProvider(
         revisions,
         branchId,
         onlyCountInListAbove,
+        allBranches,
       ).get()
     return views.firstOrNull()
   }

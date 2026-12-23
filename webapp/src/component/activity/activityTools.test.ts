@@ -35,6 +35,55 @@ describe('EDIT_PROJECT activity title', () => {
   });
 });
 
+describe('IMPORT activity title', () => {
+  const importWith = (counts: Record<string, number>) =>
+    ({ revisionId: 1, timestamp: 0, type: 'IMPORT', counts } as ActivityModel);
+
+  it('counts keys when the import created some', () => {
+    expect(titleKey(importWith({ Key: 2, Translation: 4 }))).toBe(
+      'activity_import'
+    );
+  });
+
+  it('counts translations when no key was created', () => {
+    const title = buildActivity(importWith({ Translation: 4 })).translation?.();
+    expect(title?.props).toMatchObject({
+      keyName: 'activity_import_translations',
+      params: { TranslationCount: 4 },
+    });
+  });
+
+  it('counts nothing when only key details changed', () => {
+    expect(titleKey(importWith({ KeyMeta: 3 }))).toBe(
+      'activity_import_key_details'
+    );
+  });
+});
+
+describe('screenshot activity', () => {
+  it('names the key', () => {
+    const activity = buildActivity({
+      revisionId: 1,
+      timestamp: 0,
+      type: 'SCREENSHOT_ADD',
+      modifiedEntities: {
+        Screenshot: [
+          {
+            entityId: 1,
+            entityClass: 'Screenshot',
+            relations: {
+              key: { entityId: 5, entityClass: 'Key', data: { name: 'title' } },
+            },
+          },
+        ],
+      },
+    } as unknown as ActivityModel);
+    expect(activity.references).toEqual([
+      expect.objectContaining({ type: 'key', id: 5, keyName: 'title' }),
+    ]);
+  });
+});
+
 describe('comment activity mentions', () => {
   const commentActivity = {
     revisionId: 2,

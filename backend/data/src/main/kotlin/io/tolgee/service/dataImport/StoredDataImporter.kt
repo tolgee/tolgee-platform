@@ -1,5 +1,7 @@
 package io.tolgee.service.dataImport
 
+import io.tolgee.activity.ActivityHolder
+import io.tolgee.activity.data.RevisionType
 import io.tolgee.api.IImportSettings
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
@@ -62,6 +64,8 @@ class StoredDataImporter(
 
   private val keyService = applicationContext.getBean(KeyService::class.java)
   private val namespaceService = applicationContext.getBean(NamespaceService::class.java)
+
+  private val activityHolder = applicationContext.getBean(ActivityHolder::class.java)
 
   private val keyMetaService = applicationContext.getBean(KeyMetaService::class.java)
 
@@ -410,12 +414,19 @@ class StoredDataImporter(
       val keyMeta =
         importDataManager.existingMetas[ns to importKey.name]?.also {
           keyMetaService.import(it, importedKeyMeta, importSettings.overrideKeyDescriptions)
-        } ?: importedKeyMeta
+        } ?: importedKeyMeta.also(::logAsCreated)
       keyMeta.key = key
       keyMeta.importKey = null
       key.keyMeta = keyMeta
       keyMetasToSave.add(keyMeta)
     }
+  }
+
+  /** The stored import data already has the values, so without this the activity would see no change. */
+  private fun logAsCreated(importedKeyMeta: KeyMeta) {
+    importedKeyMeta.disableActivityLogging = false
+    if (importedKeyMeta.id == 0L) return
+    activityHolder.forceEntityRevisionType(importedKeyMeta, RevisionType.ADD)
   }
 
   private fun canEditKeys(): Boolean =

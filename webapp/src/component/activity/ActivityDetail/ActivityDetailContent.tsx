@@ -13,6 +13,8 @@ import { Share03 } from '@untitled-ui/icons-react';
 import { T, useTranslate } from '@tolgee/react';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
+import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
+import { applyBranchToUrl } from 'tg.component/branching/branchingPath';
 
 import { ActivityDetail } from './ActivityDetail';
 import { ActivityTitle } from '../ActivityTitle';
@@ -47,11 +49,17 @@ export const ActivityDetailContent = ({
 }: Props) => {
   const { t } = useTranslate();
   const project = useProject();
+  const branch = useBranchFromUrlPath();
 
   const activity = useMemo(() => buildActivity(data), [data]);
   const filteredActivity = useMemo(() => buildActivity(data, true), [data]);
 
   const isBatch = !data?.modifiedEntities;
+  const withBranch = (url: string) =>
+    branch ? applyBranchToUrl(url, branch) : url;
+  const translationsUrl = `${LINKS.PROJECT_TRANSLATIONS.build({
+    [PARAMS.PROJECT_ID]: project.id,
+  })}?activity=${data.revisionId}`;
   const isSoftDelete = data.type === 'KEY_SOFT_DELETE';
 
   return (
@@ -65,9 +73,11 @@ export const ActivityDetailContent = ({
             <Button
               color="primary"
               size="medium"
-              href={LINKS.PROJECT_TRANSLATIONS_TRASH.build({
-                [PARAMS.PROJECT_ID]: project.id,
-              })}
+              href={withBranch(
+                LINKS.PROJECT_TRANSLATIONS_TRASH.build({
+                  [PARAMS.PROJECT_ID]: project.id,
+                })
+              )}
               endIcon={<Share03 width={18} />}
               target="_blank"
               rel="noreferrer noopener"
@@ -79,9 +89,7 @@ export const ActivityDetailContent = ({
             <Button
               color="primary"
               size="medium"
-              href={`${LINKS.PROJECT_TRANSLATIONS.build({
-                [PARAMS.PROJECT_ID]: project.id,
-              })}?activity=${data.revisionId}`}
+              href={withBranch(translationsUrl)}
               endIcon={<Share03 width={18} />}
               target="_blank"
               rel="noreferrer noopener"

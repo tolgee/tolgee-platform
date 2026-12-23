@@ -2,6 +2,7 @@ package io.tolgee.ee.api.v2.controllers.activity
 
 import io.tolgee.ActivityTestUtil
 import io.tolgee.ProjectAuthControllerTest
+import io.tolgee.activity.ActivityService
 import io.tolgee.batch.BatchJobService
 import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.BranchRevisionData
@@ -10,6 +11,7 @@ import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.satisfies
 import io.tolgee.fixtures.waitFor
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.ResultActions
 
 @SpringBootTest
@@ -36,6 +39,9 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Autowired
   private lateinit var batchJobService: BatchJobService
+
+  @Autowired
+  private lateinit var activityService: ActivityService
 
   @Autowired
   lateinit var enabledFeaturesProvider: PublicEnabledFeaturesProvider
@@ -110,6 +116,84 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
     apiMain.assert.isNotEmpty
     expectedDev.assert.containsAll(apiDev)
     expectedMain.assert.containsAll(apiMain)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `import to a branch with a new namespace is listed only on the branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    performProjectAuthPost(
+      "keys/import?branch=${testData.devBranch.name}",
+      mapOf(
+        "keys" to
+          listOf(mapOf("name" to "imported", "namespace" to "new-ns", "translations" to mapOf("en" to "text"))),
+      ),
+    ).andIsOk
+
+    val revisionId = waitForNewRevisionId()
+    assertListedOnlyOnDevBranch(revisionId)
+    getModifiedEntitiesFromApi(revisionId, testData.devBranch.name)
+      .map { it.substringBefore(":") }
+      .assert
+      .contains("Key", "Namespace", "Translation")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `comment on a branch is listed only on the branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      mapOf("text" to "comment", "state" to "NEEDS_RESOLUTION"),
+    ).andIsCreated
+    val revisionId = waitForNewRevisionId()
+    assertListedOnlyOnDevBranch(revisionId)
+    val webhookView = activityService.findProjectActivity(revisionId)!!
+    webhookView.modifications!!
+      .single { it.entityClass == "TranslationComment" }
+      .modifications!!["text"]!!
+      .new.assert
+      .isEqualTo("comment")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `screenshot on a branch is listed only on the branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    performProjectAuthMultipart(
+      url = "keys/${testData.firstKey.id}/screenshots",
+      files =
+        listOf(
+          MockMultipartFile("screenshot", "shot.png", "image/png", generateImage().inputStream.readAllBytes()),
+        ),
+    ).andIsCreated
+    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `screenshot from a resolvable import to a branch is listed only on the branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    val imageId = imageUploadService.store(generateImage(), userAccount!!, null).id
+    performProjectAuthPost(
+      "keys/import-resolvable?branch=${testData.devBranch.name}",
+      mapOf(
+        "keys" to
+          listOf(
+            mapOf(
+              "name" to testData.firstKey.name,
+              "translations" to emptyMap<String, Any>(),
+              "screenshots" to listOf(mapOf("uploadedImageId" to imageId)),
+            ),
+          ),
+      ),
+    ).andIsOk
+    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+  }
+
+  private fun assertListedOnlyOnDevBranch(revisionId: Long) {
+    getRevisionIds("activity?branch=${testData.devBranch.name}").assert.contains(revisionId)
+    getRevisionIds("activity").assert.doesNotContain(revisionId)
   }
 
   @Suppress("UNCHECKED_CAST")

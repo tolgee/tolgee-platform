@@ -6,9 +6,11 @@ import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
 import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.activity.annotation.ActivityLoggedProp
 import io.tolgee.model.StandardAuditModel
+import io.tolgee.model.branching.BranchVersionedEntity
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueMessage
 import io.tolgee.model.enums.qa.QaIssueState
+import io.tolgee.model.key.Key
 import io.tolgee.model.translation.Translation
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -52,4 +54,7 @@ class TranslationQaIssue(
   @ManyToOne
   @JoinColumn(nullable = false)
   var translation: Translation,
-) : StandardAuditModel()
+) : StandardAuditModel(),
+  BranchVersionedEntity {
+  override fun resolveKey(): Key? = translation.key
+}

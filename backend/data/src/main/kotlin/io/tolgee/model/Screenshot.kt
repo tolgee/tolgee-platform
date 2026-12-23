@@ -6,12 +6,15 @@ package io.tolgee.model
 
 import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
 import io.tolgee.activity.annotation.ActivityLoggedEntity
+import io.tolgee.model.branching.BranchVersionedEntity
+import io.tolgee.model.key.Key
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Index
 import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import org.apache.commons.codec.digest.DigestUtils
 import org.hibernate.annotations.ColumnDefault
 
@@ -19,9 +22,15 @@ import org.hibernate.annotations.ColumnDefault
 @ActivityLoggedEntity
 @ActivityEntityDescribingPaths(paths = ["key"])
 @Table(indexes = [Index(name = "screenshot_location_idx", columnList = "location")])
-class Screenshot : StandardAuditModel() {
+class Screenshot :
+  StandardAuditModel(),
+  BranchVersionedEntity {
   @OneToMany(mappedBy = "screenshot", orphanRemoval = true)
   var keyScreenshotReferences: MutableList<KeyScreenshotReference> = mutableListOf()
+
+  /** The key the screenshot is being added to or removed from. Set only for the activity log. */
+  @Transient
+  var key: Key? = null
 
   /**
    * For legacy projects the path was ${key.project.id}/${key.id}
@@ -78,6 +87,8 @@ class Screenshot : StandardAuditModel() {
 
   @ColumnDefault("0")
   var height: Int = 0
+
+  override fun resolveKey(): Key? = key
 
   override fun equals(other: Any?): Boolean {
     if (this === other) return true

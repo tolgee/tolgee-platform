@@ -4,6 +4,7 @@ import io.tolgee.activity.annotation.ActivityDescribingProp
 import io.tolgee.activity.annotation.ActivityEntityDescribingPaths
 import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.activity.annotation.ActivityLoggedProp
+import io.tolgee.model.branching.BranchVersionedEntity
 import io.tolgee.model.enums.TranslationSuggestionState
 import io.tolgee.model.key.Key
 import jakarta.persistence.Column
@@ -45,8 +46,11 @@ class TranslationSuggestion(
   @Enumerated(EnumType.STRING)
   @ActivityLoggedProp
   var state: TranslationSuggestionState = TranslationSuggestionState.ACTIVE,
-) : StandardAuditModel() {
+) : StandardAuditModel(),
+  BranchVersionedEntity {
   @ManyToOne
   @JoinColumn(nullable = false)
   lateinit var key: Key
+
+  override fun resolveKey(): Key? = key
 }

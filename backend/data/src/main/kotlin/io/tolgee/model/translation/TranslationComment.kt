@@ -6,7 +6,9 @@ import io.tolgee.activity.annotation.ActivityLoggedEntity
 import io.tolgee.activity.annotation.ActivityLoggedProp
 import io.tolgee.model.StandardAuditModel
 import io.tolgee.model.UserAccount
+import io.tolgee.model.branching.BranchVersionedEntity
 import io.tolgee.model.enums.TranslationCommentState
+import io.tolgee.model.key.Key
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType.LAZY
@@ -37,7 +39,10 @@ class TranslationComment(
   var state: TranslationCommentState = TranslationCommentState.NEEDS_RESOLUTION,
   @ManyToOne
   var translation: Translation,
-) : StandardAuditModel() {
+) : StandardAuditModel(),
+  BranchVersionedEntity {
   @ManyToOne(optional = false, fetch = LAZY)
   lateinit var author: UserAccount
+
+  override fun resolveKey(): Key? = translation.key
 }

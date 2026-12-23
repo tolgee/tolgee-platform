@@ -30,6 +30,7 @@ class ActivityViewByRevisionsProvider(
    * this parameter specifies what's the maximum per-entity modification to be included in the list.
    */
   private val onlyCountInListAbove: Int = 0,
+  private val allBranches: Boolean = false,
 ) {
   val userAccountService: UserAccountService =
     applicationContext.getBean(UserAccountService::class.java)
@@ -126,6 +127,7 @@ class ActivityViewByRevisionsProvider(
         revisionIds = revisionIds,
         allowedTypes = allowedTypes,
         branchId = branchId,
+        allBranches = allBranches,
       ).forEach { (revisionId, entityClass, count) ->
         counts
           .computeIfAbsent(revisionId as Long) { mutableMapOf() }
@@ -190,6 +192,7 @@ class ActivityViewByRevisionsProvider(
     root: Root<ActivityModifiedEntity>,
     revision: Join<ActivityModifiedEntity, ActivityRevision>,
   ): Predicate {
+    if (allBranches) return cb.conjunction()
     val branchPath = root.get(ActivityModifiedEntity_.branchId)
     if (branchId != null) {
       return cb.equal(branchPath, branchId)

@@ -147,7 +147,8 @@ class InterceptedEventsManager(
         currentState ?: previousState,
       )
 
-    val changesMap = getChangesMap(entity, currentState, previousState, propertyNames)
+    val loggedPreviousState = previousState.takeIf { effectiveRevisionType != RevisionType.ADD }
+    val changesMap = getChangesMap(entity, currentState, loggedPreviousState, propertyNames)
 
     activityModifiedEntity.revisionType = effectiveRevisionType
     activityModifiedEntity.modifications.addAll(changesMap)
@@ -164,11 +165,21 @@ class InterceptedEventsManager(
     val ignoredFields = getEntityIgnoredMembers(entity)
 
     return propertyNames?.foldIndexed(true) { index, acc, current ->
-      if (currentState?.get(index) !== previousState?.get(index) && !ignoredFields.contains(current)) {
+      if (!ignoredFields.contains(current) && isChanged(currentState?.get(index), previousState?.get(index))) {
         return@foldIndexed false
       }
       return@foldIndexed acc
     } ?: true
+  }
+
+  // Collections are compared by identity only: equals() would load a lazy collection in the middle of a flush.
+  private fun isChanged(
+    current: Any?,
+    previous: Any?,
+  ): Boolean {
+    if (current === previous) return false
+    if (current is AbstractPersistentCollection<*> || previous is AbstractPersistentCollection<*>) return true
+    return current != previous
   }
 
   private fun ActivityModifiedEntity.setEntityDescription(entity: EntityWithId) {

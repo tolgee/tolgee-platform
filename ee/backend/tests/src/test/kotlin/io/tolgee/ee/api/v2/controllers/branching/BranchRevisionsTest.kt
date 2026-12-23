@@ -7,6 +7,8 @@ import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.dtos.request.key.EditKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.repository.branching.BranchRepository
+import io.tolgee.fixtures.andIsCreated
+import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.TranslationState
@@ -19,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.mock.web.MockMultipartFile
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -111,6 +114,27 @@ class BranchRevisionsTest : ProjectAuthControllerTest("/v2/projects/") {
   fun `removing key tag increases branch revision`() {
     tagService.removeTag(testData.project.id, testData.firstKey.id, testData.tag.id)
     assertBranchMetadataChanged()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `comment and screenshot don't increase branch revision`() {
+    val revision = testData.devBranch.refresh().revision
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      mapOf("text" to "comment", "state" to "NEEDS_RESOLUTION"),
+    ).andIsCreated
+    performProjectAuthMultipart(
+      url = "keys/${testData.firstKey.id}/screenshots",
+      files =
+        listOf(
+          MockMultipartFile("screenshot", "shot.png", "image/png", generateImage().inputStream.readAllBytes()),
+        ),
+    ).andIsCreated
+    testData.devBranch
+      .refresh()
+      .revision.assert
+      .isEqualTo(revision)
   }
 
   private fun assertBranchMetadataChanged() {
