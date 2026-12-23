@@ -1,3 +1,10 @@
+## [3.269.2](https://github.com/tolgee/tolgee-platform/compare/v3.269.1...v3.269.2) (2026-12-23)
+
+
+### Performance Improvements
+
+* make the complex tag operation scale to large projects ([#4239](https://github.com/tolgee/tolgee-platform/issues/4239)) ([4aeb2c9](https://github.com/tolgee/tolgee-platform/commit/4aeb2c9a551fa7aa7798d63cd461aa3bd30e3585))
+
 ## [3.269.1](https://github.com/tolgee/tolgee-platform/compare/v3.269.0...v3.269.1) (2026-12-23)
 
 
