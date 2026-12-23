@@ -7,6 +7,7 @@ import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import jakarta.persistence.EntityManagerFactory
 import org.hibernate.SessionFactory
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -23,6 +24,11 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
     testData = TagsTestData()
     testData.addNamespacedKey()
     projectSupplier = { testData.projectBuilder.self }
+  }
+
+  @AfterEach
+  fun clean() {
+    testDataService.cleanTestData(testData.root)
   }
 
   private fun saveAndPrepare() {
@@ -165,6 +171,77 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
         (null to "branch key") to listOf("existing tag 2"),
       ),
     )
+    tagService.find(project, "existing tag").assert.isNull()
+    tagService.find(project, "existing tag 2").assert.isNotNull
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `combines key and tag filters`() {
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf(
+        "filterKeys" to listOf("no tag key", "test key", "existing tag key 2").map { mapOf("name" to it) },
+        "filterKeysNot" to listOf(mapOf("name" to "existing tag key 2")),
+        "filterTag" to listOf("existing*"),
+        "tagFiltered" to listOf("new tag"),
+        "tagOther" to listOf("other tag"),
+      ),
+    ).andIsOk
+
+    assertKeyTags(
+      mapOf(
+        (null to "test key") to listOf("test", "existing tag", "existing tag 2", "new tag"),
+        (null to "no tag key") to listOf("other tag"),
+        (null to "existing tag key 2") to listOf("existing tag 2", "other tag"),
+        ("namespace" to "namespaced key") to listOf("existing tag", "other tag"),
+      ),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `filterKeys respects the namespace and ignores the name when there is an id`() {
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf(
+        "filterKeys" to
+          listOf(
+            mapOf("name" to "namespaced key"),
+            mapOf("name" to "no tag key", "namespace" to "namespace"),
+            mapOf("id" to testData.existingTagKey.id, "name" to "existing tag key 2"),
+          ),
+        "tagFiltered" to listOf("new tag"),
+        "tagOther" to listOf("other tag"),
+      ),
+    ).andIsOk
+
+    assertKeyTags(
+      mapOf(
+        (null to "test key") to listOf("test", "existing tag", "existing tag 2", "new tag"),
+        (null to "no tag key") to listOf("other tag"),
+        (null to "existing tag key 2") to listOf("existing tag 2", "other tag"),
+        ("namespace" to "namespaced key") to listOf("existing tag", "other tag"),
+      ),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `filterKeysNot with a namespace does not exclude the same name without a namespace`() {
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf(
+        "filterKeysNot" to listOf(mapOf("name" to "no tag key", "namespace" to "namespace")),
+        "tagFiltered" to listOf("new tag"),
+        "tagOther" to listOf("other tag"),
+      ),
+    ).andIsOk
+
+    assertKeyTags(mapOf((null to "no tag key") to listOf("new tag")))
   }
 
   @Test
@@ -286,7 +363,7 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `handles thousands of filter keys in a constant number of statements`() {
+  fun `handles thousands of filter keys in fewer than 100 statements`() {
     testData.generateVeryLotOfData()
     saveAndPrepare()
     val notInProject = (1..5000).map { mapOf("name" to "not in project $it", "namespace" to "namespace") }

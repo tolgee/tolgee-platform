@@ -65,15 +65,12 @@ interface TagRepository : JpaRepository<Tag, Long> {
     select k.id as keyId, t.name as tagName from Key k
     join k.keyMeta km
     join km.tags t
-    where t.project.id = :projectId and t.name in :tagNames
+    where k.id in :keyIds
   """,
   )
-  fun getKeyIdsWithTagNames(
-    projectId: Long,
-    tagNames: Collection<String>,
-  ): List<KeyIdWithTagName>
+  fun getTagNamesOfKeys(keyIds: Collection<Long>): List<KeyIdWithTagNameView>
 
-  interface KeyIdWithTagName {
+  interface KeyIdWithTagNameView {
     val keyId: Long
     val tagName: String
   }
@@ -96,7 +93,7 @@ interface TagRepository : JpaRepository<Tag, Long> {
    * and the tag survives with zero keyMetas.
    *
    * flushAutomatically = true is required so that pending key_meta_tags removals are written
-   * before this DELETE FROM tag runs (same reason as deleteByIdIn).
+   * before this DELETE FROM tag runs.
    */
   @Transactional
   @Modifying(flushAutomatically = true)

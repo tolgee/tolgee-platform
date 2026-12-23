@@ -61,7 +61,7 @@ class TaggedKeyIdsProvider(
     return query.resultList as List<Long>
   }
 
-  fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
+  private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
     return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
   }
 }

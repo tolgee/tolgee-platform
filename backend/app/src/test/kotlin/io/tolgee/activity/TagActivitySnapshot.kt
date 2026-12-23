@@ -4,24 +4,35 @@ import io.tolgee.activity.data.EntityDescriptionRef
 import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.KeyMeta
 import io.tolgee.model.key.Namespace
 import jakarta.persistence.EntityManager
 
-/** What the activity tables hold for a project, except for its test data, as text with entity ids replaced by names. */
 class TagActivitySnapshot(
   private val entityManager: EntityManager,
   private val projectId: Long,
 ) {
   fun get(): List<String> =
-    list<ActivityRevision>(
-      "from ActivityRevision r where r.projectId = :projectId and r.type is not null order by r.id",
-    ).flatMap { revision ->
-      listOf("${revision.type} by ${if (revision.authorId == null) "nobody" else "user"}") +
+    revisionsExceptTestDataSetup().flatMap { revision ->
+      listOf("${revision.type} by ${authorOf(revision)}") +
         modifiedEntities(revision).map { it.render() }.sorted() +
         describingEntities(revision).map { it.render() }.sorted()
     }
+
+  private fun revisionsExceptTestDataSetup() =
+    entityManager
+      .createQuery(
+        "from ActivityRevision r where r.projectId = :projectId and r.type is not null order by r.id",
+        ActivityRevision::class.java,
+      ).setParameter("projectId", projectId)
+      .resultList
+
+  private fun authorOf(revision: ActivityRevision): String {
+    if (revision.authorId == null) return "nobody"
+    return "user"
+  }
 
   private fun modifiedEntities(revision: ActivityRevision) =
     entityManager
@@ -43,7 +54,8 @@ class TagActivitySnapshot(
         "$name ${change.old.render()} -> ${change.new.render()}"
       }
     return "  $revisionType ${nameOf(entityClass, entityId)}: $changes" +
-      " | data ${describingData?.toSortedMap()} | relations ${describingRelations.render()}"
+      " | data ${describingData?.toSortedMap()} | relations ${describingRelations.render()}" +
+      branchId?.let { " | ${nameOf("Branch", it)}" }.orEmpty()
   }
 
   private fun ActivityDescribingEntity.render() =
@@ -63,11 +75,9 @@ class TagActivitySnapshot(
         "KeyMeta" -> entityManager.find(KeyMeta::class.java, entityId)?.key?.name
         "Key" -> entityManager.find(Key::class.java, entityId)?.name
         "Namespace" -> entityManager.find(Namespace::class.java, entityId)?.name
+        "Branch" -> entityManager.find(Branch::class.java, entityId)?.name
         else -> null
       }
     return "$entityClass(${name ?: "?"})"
   }
-
-  private inline fun <reified T> list(query: String): List<T> =
-    entityManager.createQuery(query, T::class.java).setParameter("projectId", projectId).resultList
 }

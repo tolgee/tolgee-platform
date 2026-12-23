@@ -13,6 +13,7 @@ import io.tolgee.model.key.Tag
 import io.tolgee.repository.TagRepository
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
+import io.tolgee.util.flushAndClear
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Lazy
@@ -351,17 +352,8 @@ class TagService(
     val toAdd = tagWith.orEmpty().toSet()
     val toRemove = untagWith?.applyWildcards(projectId).orEmpty().toSet()
 
-    getKeyIdsToChange(projectId, keyIds, toAdd, toRemove).chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
-      val keys = keyService.getKeysWithTagsById(projectId, chunkIds)
-      if (toAdd.isNotEmpty()) {
-        val tags = (findOrCreate(projectId, toAdd) - toRemove).values
-        keys.forEach { key -> keyMetaService.getOrCreateForKey(key).tags.addAll(tags) }
-      }
-      // Hibernate batches statements only while they are the same, so a flush with both additions and removals
-      // makes two round trips per key
-      entityManager.flush()
-      keys.forEach { key -> key.keyMeta?.tags?.removeIf { it.name in toRemove } }
-      entityManager.flush()
+    keyIds.chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
+      tagAndUntagChunk(projectId, chunkIds, toAdd, toRemove)
     }
 
     if (untagWith != null) {
@@ -369,27 +361,42 @@ class TagService(
     }
   }
 
-  private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
-    return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
-  }
-
-  private fun getKeyIdsToChange(
+  private fun tagAndUntagChunk(
     projectId: Long,
-    keyIds: List<Long>,
+    chunkIds: List<Long>,
     toAdd: Set<String>,
     toRemove: Set<String>,
+  ) {
+    val affectedIds = getKeyIdsMissingAnyOrHavingAny(chunkIds, missingAnyOf = toAdd, havingAnyOf = toRemove)
+    if (affectedIds.isEmpty()) {
+      return
+    }
+
+    val keys = keyService.getKeysWithTagsById(projectId, affectedIds)
+    if (toAdd.isNotEmpty()) {
+      val tagsNotRemovedAgain = (findOrCreate(projectId, toAdd) - toRemove).values
+      keys.forEach { key -> keyMetaService.getOrCreateForKey(key).tags.addAll(tagsNotRemovedAgain) }
+      // Only for speed, the activity log does not need it: JDBC cannot batch inserts mixed with deletes
+      entityManager.flush()
+    }
+    keys.forEach { key -> key.keyMeta?.tags?.removeIf { it.name in toRemove } }
+    entityManager.flushAndClear()
+  }
+
+  private fun getKeyIdsMissingAnyOrHavingAny(
+    keyIds: List<Long>,
+    missingAnyOf: Set<String>,
+    havingAnyOf: Set<String>,
   ): List<Long> {
-    if (toAdd.isEmpty() && toRemove.isEmpty()) {
-      return emptyList()
-    }
-    val currentTags =
-      tagRepository
-        .getKeyIdsWithTagNames(projectId, toAdd + toRemove)
-        .groupBy({ it.keyId }, { it.tagName })
+    val tagNamesByKeyId = tagRepository.getTagNamesOfKeys(keyIds).groupBy({ it.keyId }, { it.tagName })
     return keyIds.filter { keyId ->
-      val current = currentTags[keyId].orEmpty()
-      !current.containsAll(toAdd) || current.any { it in toRemove }
+      val tagNames = tagNamesByKeyId[keyId].orEmpty()
+      !tagNames.containsAll(missingAnyOf) || tagNames.any { it in havingAnyOf }
     }
+  }
+
+  private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
+    return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
   }
 
   @Transactional

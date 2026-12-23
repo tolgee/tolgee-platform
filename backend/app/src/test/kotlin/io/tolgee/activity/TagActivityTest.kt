@@ -2,56 +2,43 @@ package io.tolgee.activity
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.batch.BatchJobService
-import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.development.testDataBuilder.data.TagActivityTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitFor
 import io.tolgee.model.key.Key
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.JsonNode
 
-/** Pins what tagging and untagging write to the activity log and what the activity API returns for it. */
 class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Autowired
   lateinit var batchJobService: BatchJobService
 
-  private lateinit var untagged: Key
-  private lateinit var draft: Key
-  private lateinit var stable: Key
+  private lateinit var testData: TagActivityTestData
 
   @BeforeEach
   fun setup() {
-    val testData = BaseTestData()
-    testData.projectBuilder.apply {
-      untagged = addKey { name = "untagged" }.self
-      draft =
-        addKey { name = "draft" }
-          .build {
-            addTag("draft-1")
-            addTag("draft-2")
-            addTag("web")
-          }.self
-      stable = addKey { name = "stable" }.build { addTag("web") }.self
-      addKey { name = "namespaced" }.build {
-        setNamespace("namespace")
-        addTag("draft-1")
-      }
-    }
-    testDataService.saveTestData(testData.root)
-    userAccount = testData.user
+    testData = TagActivityTestData()
     projectSupplier = { testData.projectBuilder.self }
+  }
+
+  @AfterEach
+  fun clean() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation tags filtered and other keys`() {
-    complex(
+    saveAndPrepare()
+    performComplexTagOperation(
       "filterKeys" to
         listOf(
-          mapOf("id" to draft.id),
+          mapOf("id" to testData.draft.id),
           mapOf("name" to "untagged"),
           mapOf("name" to "namespaced", "namespace" to "namespace"),
         ),
@@ -72,7 +59,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Namespace(namespace): {name=namespace} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "COMPLEX_TAG_OPERATION",
       counts = mapOf("KeyMeta" to 4),
       tagChanges =
@@ -88,7 +75,8 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation tags and untags at once`() {
-    complex(
+    saveAndPrepare()
+    performComplexTagOperation(
       "filterTag" to listOf("draft-1"),
       "tagFiltered" to listOf("production"),
       "untagFiltered" to listOf("draft-*"),
@@ -109,7 +97,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Namespace(namespace): {name=namespace} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "COMPLEX_TAG_OPERATION",
       counts = mapOf("KeyMeta" to 4),
       tagChanges =
@@ -124,8 +112,9 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `complex operation adds and removes the same tag`() {
-    complex(
+  fun `complex operation removes a tag that is both added and removed`() {
+    saveAndPrepare()
+    performComplexTagOperation(
       "filterKeys" to listOf(mapOf("name" to "untagged"), mapOf("name" to "draft")),
       "tagFiltered" to listOf("web"),
       "untagFiltered" to listOf("web"),
@@ -139,7 +128,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Key(untagged): {name=untagged} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "COMPLEX_TAG_OPERATION",
       counts = mapOf("KeyMeta" to 2),
       tagChanges =
@@ -152,7 +141,8 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation stores only keys it changes`() {
-    complex(
+    saveAndPrepare()
+    performComplexTagOperation(
       "filterTagNot" to listOf("missing"),
       "tagFiltered" to listOf("web"),
       "untagFiltered" to listOf("missing"),
@@ -167,7 +157,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Namespace(namespace): {name=namespace} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "COMPLEX_TAG_OPERATION",
       counts = mapOf("KeyMeta" to 2),
       tagChanges =
@@ -181,19 +171,20 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation without a change stores nothing`() {
-    complex("filterTag" to listOf("web"), "tagFiltered" to listOf("web"))
-    complex("filterTag" to listOf("web"), "untagFiltered" to listOf("missing"))
+    saveAndPrepare()
+    performComplexTagOperation("filterTag" to listOf("web"), "tagFiltered" to listOf("web"))
+    performComplexTagOperation("filterTag" to listOf("web"), "untagFiltered" to listOf("missing"))
     assertStored("")
   }
 
   @Test
   @ProjectJWTAuthTestMethod
   fun `single key is tagged and untagged`() {
+    saveAndPrepare()
     val webTagId = tagService.find(project, "web")!!.id
-    performProjectAuthPut("keys/${untagged.id}/tags", mapOf("name" to "new")).andIsOk
-    performProjectAuthPut("keys/${draft.id}/tags", mapOf("name" to "new")).andIsOk
-    performProjectAuthPut("keys/${draft.id}/tags", mapOf("name" to "new")).andIsOk
-    performProjectAuthDelete("keys/${draft.id}/tags/$webTagId").andIsOk
+    performProjectAuthPut("keys/${testData.untagged.id}/tags", mapOf("name" to "new")).andIsOk
+    performProjectAuthPut("keys/${testData.draft.id}/tags", mapOf("name" to "new")).andIsOk
+    performProjectAuthDelete("keys/${testData.draft.id}/tags/$webTagId").andIsOk
     assertStored(
       """
       KEY_TAGS_EDIT by user
@@ -207,7 +198,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Key(draft): {name=draft} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "KEY_TAGS_EDIT",
       counts = null,
       tagChanges =
@@ -219,8 +210,61 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `tagging a key with a tag it already has stores nothing`() {
+    saveAndPrepare()
+    performProjectAuthPut("keys/${testData.draft.id}/tags", mapOf("name" to "web")).andIsOk
+    assertStored("")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex operation stores the branch`() {
+    testData.addDefaultBranchKey()
+    saveAndPrepare()
+    performComplexTagOperation(
+      "filterKeys" to listOf(mapOf("name" to "on main")),
+      "tagFiltered" to listOf("new"),
+      "untagFiltered" to listOf("draft-*"),
+    )
+    assertStored(
+      """
+      COMPLEX_TAG_OPERATION by user
+        MOD KeyMeta(on main): tags [draft-1] -> [new] | data {} | relations [key=Key(on main)] | Branch(main)
+        described by Key(on main): {name=on main} | relations []
+      """,
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `complex operation stores one activity for more keys than fit in a batch`() {
+    testData.addKeysTaggedMany(5001)
+    saveAndPrepare()
+    performComplexTagOperation(
+      "filterTag" to listOf("many"),
+      "tagFiltered" to listOf("new"),
+      "untagFiltered" to listOf("many"),
+    )
+    val names = (1..5001).map { "many $it" }
+    executeInNewTransaction { TagActivitySnapshot(entityManager, project.id).get() }
+      .assert
+      .isEqualTo(
+        listOf("COMPLEX_TAG_OPERATION by user") +
+          names.map { "  MOD KeyMeta($it): tags [many] -> [new] | data {} | relations [key=Key($it)]" }.sorted() +
+          names.map { "  described by Key($it): {name=$it} | relations []" }.sorted(),
+      )
+    tagService.find(project, "many").assert.isNull()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `batch job tags keys`() {
-    batch("tag-keys", "web", "new")
+    saveAndPrepare()
+    runBatchJob(
+      "tag-keys",
+      keys = listOf(testData.untagged, testData.draft, testData.stable),
+      tags = listOf("web", "new"),
+    )
     assertStored(
       """
       BATCH_TAG_KEYS by user
@@ -232,7 +276,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Key(untagged): {name=untagged} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "BATCH_TAG_KEYS",
       counts = mapOf("KeyMeta" to 3),
       tagsParam = listOf("web", "new"),
@@ -248,7 +292,12 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `batch job untags keys`() {
-    batch("untag-keys", "draft-1", "web", "missing")
+    saveAndPrepare()
+    runBatchJob(
+      "untag-keys",
+      keys = listOf(testData.untagged, testData.draft, testData.stable),
+      tags = listOf("draft-1", "web", "missing"),
+    )
     assertStored(
       """
       BATCH_UNTAG_KEYS by user
@@ -258,7 +307,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Key(stable): {name=stable} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "BATCH_UNTAG_KEYS",
       counts = mapOf("KeyMeta" to 2),
       tagsParam = listOf("draft-1", "web", "missing"),
@@ -273,6 +322,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `keys import tags new keys`() {
+    saveAndPrepare()
     performProjectAuthPost(
       "keys/import",
       mapOf("keys" to listOf(mapOf("name" to "imported", "tags" to listOf("web", "new")))),
@@ -285,7 +335,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
         described by Key(imported): {name=imported} | relations []
       """,
     )
-    assertApi(
+    assertLatestActivityInApi(
       type = "IMPORT",
       counts = mapOf("Key" to 1, "KeyMeta" to 1),
       tagChanges =
@@ -295,15 +345,20 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
     )
   }
 
-  private fun complex(vararg request: Pair<String, Any>) {
+  private fun saveAndPrepare() {
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.user
+  }
+
+  private fun performComplexTagOperation(vararg request: Pair<String, Any>) {
     performProjectAuthPut("tag-complex", mapOf(*request)).andIsOk
   }
 
-  private fun batch(
+  private fun runBatchJob(
     operation: String,
-    vararg tags: String,
+    keys: List<Key>,
+    tags: List<String>,
   ) {
-    val keys = listOf(untagged, draft, stable)
     performProjectAuthPost(
       "start-batch-job/$operation",
       mapOf("keyIds" to keys.map { it.id }, "tags" to tags),
@@ -318,8 +373,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
       .isEqualTo(expected.trimIndent())
   }
 
-  /** Checks the newest activity in the list and its detail, the two requests behind the activity screen. */
-  private fun assertApi(
+  private fun assertLatestActivityInApi(
     type: String,
     counts: Map<String, Int>?,
     tagChanges: List<String>,

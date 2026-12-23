@@ -23,20 +23,20 @@ class ComplexTagOperationKeyProvider(
   val restKeyIds: List<Long>
     get() = partitionedKeyIds.second
 
-  /**
-   * The key filters are matched here and not in SQL: the CLI sends every key extracted from the code, and a query
-   * with a condition per key does not scale.
-   */
+  // The CLI sends every key extracted from the code, so there can be thousands of filterKeys and filterKeysNot
+  private val included = request.filterKeys?.let { KeyMatcher(it) }
+  private val excluded = request.filterKeysNot?.let { KeyMatcher(it) }
+
   private val partitionedKeyIds: Pair<List<Long>, List<Long>> by lazy {
-    val included = request.filterKeys?.let { KeyMatcher(it) }
-    val excluded = request.filterKeysNot?.let { KeyMatcher(it) }
-    val (filtered, rest) =
-      branchKeys.partition { key ->
-        included?.matches(key) != false &&
-          excluded?.matches(key) != true &&
-          keyIdsFilteredByTag?.contains(key.id) != false
-      }
+    val (filtered, rest) = branchKeys.partition { matchesFilters(it) }
     filtered.map { it.id } to rest.map { it.id }
+  }
+
+  private fun matchesFilters(key: BranchKey): Boolean {
+    if (included != null && !included.matches(key)) return false
+    if (excluded != null && excluded.matches(key)) return false
+    val idsFilteredByTag = keyIdsFilteredByTag ?: return true
+    return key.id in idsFilteredByTag
   }
 
   private val branchKeys: List<BranchKey> by lazy {
@@ -95,8 +95,14 @@ class ComplexTagOperationKeyProvider(
     keys: List<KeyId>,
   ) {
     private val ids = keys.mapNotNullTo(HashSet()) { it.id }
-    private val names = keys.filter { it.id == null }.mapTo(HashSet()) { it.namespace to it.name }
 
-    fun matches(key: BranchKey) = key.id in ids || (key.namespace to key.name) in names
+    // Sets of plain strings: names come from the request, and a set of pairs is quadratic when their hashes collide
+    private val namesByNamespace =
+      keys
+        .filter { it.id == null }
+        .groupBy({ it.namespace }, { it.name })
+        .mapValues { (_, names) -> names.toHashSet() }
+
+    fun matches(key: BranchKey) = key.id in ids || namesByNamespace[key.namespace]?.contains(key.name) == true
   }
 }
