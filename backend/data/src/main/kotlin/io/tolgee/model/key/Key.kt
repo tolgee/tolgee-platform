@@ -276,9 +276,9 @@ class Key(
       }
     }
 
-    source.keyMeta?.let { sourceMeta ->
+    if (this.keyMeta != null || source.keyMeta != null) {
       val meta = this.keyMeta ?: KeyMeta(this).also { this.keyMeta = it }
-      meta.merge(sourceMeta, snapshot?.keyMetaSnapshot, resolution)
+      meta.merge(source.metaOrEmpty, snapshot?.keyMetaSnapshot, resolution)
     }
 
     mergeScreenshots(source, snapshot, resolution)

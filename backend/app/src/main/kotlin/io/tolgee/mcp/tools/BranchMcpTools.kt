@@ -197,7 +197,8 @@ class BranchMcpTools(
         string(
           "resolution",
           "Which side wins where both branches changed the same thing: SOURCE is the merged branch, TARGET the " +
-            "branch it is merged into. What only one branch changed is kept either way. " +
+            "branch it is merged into. A text, state or key property that only one branch " +
+            "changed is kept either way. " +
             "A text emptied in one branch never wins over a text changed in the other.",
           required = true,
           enum = BranchKeyMergeResolutionType.entries.map { it.name },
@@ -231,7 +232,8 @@ class BranchMcpTools(
       "Merge branch",
       McpToolEffect.DESTRUCTIVE,
       "Merge a branch into the branch it was created from: adds, updates and deletes keys there. This cannot be " +
-        "undone. Preview it with preview_branch_merge first. Merges nothing and fails with " +
+        "undone. Preview it with preview_branch_merge first: without an open preview, this merges the branch as " +
+        "it is now, including changes you have not seen. Merges nothing and fails with " +
         "branch_merge_conflicts_not_resolved, listing the conflicting keys, when there are conflicts left to " +
         "resolve, and with branch_merge_revision_not_valid when either branch has changed since the stored preview " +
         "was last brought up to date, by you or by anyone in the web app: call preview_branch_merge again. " +

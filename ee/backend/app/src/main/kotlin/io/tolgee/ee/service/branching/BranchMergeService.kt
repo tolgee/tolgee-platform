@@ -28,6 +28,7 @@ import io.tolgee.service.language.LanguageService
 import io.tolgee.util.Logging
 import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Primary
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -185,6 +186,11 @@ class BranchMergeService(
     return branchMergeChangeRepository.findActiveMergeConflict(projectId, mergeId, changeId)
       ?: throw NotFoundException(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
   }
+
+  fun getSourceKeysOfUnresolvedConflicts(
+    mergeId: Long,
+    limit: Int,
+  ): List<Key> = branchMergeChangeRepository.findSourceKeysOfUnresolvedConflicts(mergeId, Limit.of(limit))
 
   fun getChange(
     project: Project,

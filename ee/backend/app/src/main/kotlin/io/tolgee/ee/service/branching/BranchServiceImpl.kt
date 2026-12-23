@@ -248,10 +248,8 @@ class BranchServiceImpl(
   }
 
   private fun unresolvedKeys(merge: BranchMerge): List<HashMap<String, String?>> =
-    merge.changes
-      .filter { !it.isResolved }
-      .take(MAX_REPORTED_CONFLICTS)
-      .mapNotNull { it.sourceKey }
+    branchMergeService
+      .getSourceKeysOfUnresolvedConflicts(merge.id, MAX_REPORTED_CONFLICTS)
       .map { hashMapOf("keyName" to it.name, "namespace" to it.namespace?.name) }
 
   override fun getBranchMergeView(

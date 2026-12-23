@@ -3,10 +3,7 @@ package io.tolgee.ee.service.branching.merging
 import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.key.Key
 
-/**
- * Pairs keys with their snapshot the way [BranchMergeAnalyzer] does: a key that was deleted and created again has a
- * new ID, so its snapshot is found by the ID of the other key, or by the name when both were created again.
- */
+/** Must pair keys with their snapshot the same way as [BranchMergeAnalyzer]. */
 class KeySnapshotLookup(
   snapshots: Collection<KeySnapshot>,
 ) {
