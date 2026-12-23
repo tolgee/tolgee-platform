@@ -1,3 +1,10 @@
+## [3.269.3](https://github.com/tolgee/tolgee-platform/compare/v3.269.2...v3.269.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* bump Spring Boot to 4.2.1 to patch Snyk-reported vulnerabilities ([#4222](https://github.com/tolgee/tolgee-platform/issues/4222)) ([75e322d](https://github.com/tolgee/tolgee-platform/commit/75e322da1712742e4c7ccef9344cab4038ae55fe)), closes [tolgee/billing#369](https://github.com/tolgee/billing/issues/369)
+
 ## [3.269.2](https://github.com/tolgee/tolgee-platform/compare/v3.269.1...v3.269.2) (2026-12-23)
 
 
