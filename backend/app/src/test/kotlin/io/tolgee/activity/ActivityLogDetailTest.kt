@@ -259,6 +259,22 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `import does not count entities of a branch that no longer exists`() {
+    importKeys(listOf("new 1", "new 2"), "imported text", "NEW")
+    jdbcTemplate
+      .update(
+        "update activity_modified_entity set branch_id = -1 where activity_revision_id = ? and entity_class = 'Key' " +
+          "and modifications -> 'name' ->> 'new' = 'new 2'",
+        latest(ActivityType.IMPORT)["revisionId"],
+      ).assert
+      .isEqualTo(1)
+    val activity = latest(ActivityType.IMPORT)
+    (activity["counts"] as Map<*, *>)["Key"].assert.isEqualTo(1)
+    (activity["params"] as Map<*, *>)["KeyCount"].assert.isEqualTo(1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `branch merge and AI review are listed even without any change`() {
     listOf(ActivityType.BRANCH_MERGE, ActivityType.AI_REVIEW).forEach {
       saveRevisionWithoutChange(it)
@@ -340,6 +356,16 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
     performProjectAuthPut("translations", mapOf("key" to key, "translations" to mapOf(languageTag to text))).andIsOk
   }
 
+  private fun saveRevisionWithoutChange(type: ActivityType) {
+    importKeys(listOf("key1"), "imported as $type", "OVERRIDE")
+    val revisionId = latest(ActivityType.IMPORT)["revisionId"]
+    jdbcTemplate.update("update activity_revision set type = ? where id = ?", type.name, revisionId)
+    jdbcTemplate.update(
+      "update activity_modified_entity set modifications = '{}' where activity_revision_id = ?",
+      revisionId,
+    )
+  }
+
   private fun importKeys(
     names: List<String>,
     text: String,
@@ -350,16 +376,6 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
       "keys/import-resolvable",
       mapOf("keys" to names.map { mapOf("name" to it, "translations" to translations) }),
     ).andIsOk
-  }
-
-  private fun saveRevisionWithoutChange(type: ActivityType) {
-    importKeys(listOf("key1"), "imported as $type", "OVERRIDE")
-    val revisionId = latest(ActivityType.IMPORT)["revisionId"]
-    jdbcTemplate.update("update activity_revision set type = ? where id = ?", type.name, revisionId)
-    jdbcTemplate.update(
-      "update activity_modified_entity set modifications = '{}' where activity_revision_id = ?",
-      revisionId,
-    )
   }
 
   private fun enableAutoTranslation() {

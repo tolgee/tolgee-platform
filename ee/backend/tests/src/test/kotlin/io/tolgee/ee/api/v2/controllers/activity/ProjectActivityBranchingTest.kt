@@ -165,6 +165,10 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
         node("_embedded.activities[0].params").isEqualTo(mapOf("KeyCount" to 1, "TranslationCount" to 1))
       }
     }
+
+    val viewOfAllBranches = activityService.findProjectActivity(revisionId)!!
+    viewOfAllBranches.counts!!["Key"].assert.isEqualTo(2L)
+    viewOfAllBranches.params.assert.isEqualTo(mapOf("KeyCount" to 2L, "TranslationCount" to 2L))
   }
 
   @Test

@@ -86,10 +86,16 @@ export class E2ActivityChecker {
   }
 
   assertStateChange(from: string, to: string) {
-    gcy('activity-detail-dialog').within(() => {
-      gcyAdvanced({ value: 'activity-state', state: from }).should('exist');
-      gcyAdvanced({ value: 'activity-state', state: to }).should('exist');
-    });
+    gcy('activity-detail-dialog')
+      .findDcy('activity-state')
+      .should(($states) => {
+        const states = $states
+          .toArray()
+          .map((state) => state.getAttribute('data-cy-state'));
+        expect(states).to.not.be.empty;
+        const expected = states.map((_, i) => (i % 2 === 0 ? from : to));
+        expect(states).to.deep.equal(expected);
+      });
     return this;
   }
 

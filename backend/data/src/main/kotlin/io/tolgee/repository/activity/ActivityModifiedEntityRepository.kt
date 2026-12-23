@@ -54,7 +54,7 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
         and me.activityRevision.id in :revisionIds
         and $HAS_VISIBLE_CHANGE
         and (:filterEntityClass is null or me.entityClass in :filterEntityClass)
-        and ((b.id = :branchId and b.deletedAt is null) or (:branchId is null and (b is null or b.isDefault)))
+        and ((b.id = :branchId and b.deletedAt is null) or (:branchId is null and (me.branchId is null or b.isDefault)))
         order by me.activityRevision.id, me.entityClass, me.entityId
     """,
   )

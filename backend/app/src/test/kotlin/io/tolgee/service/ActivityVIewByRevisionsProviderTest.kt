@@ -48,6 +48,22 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
       .modifications!!
       .size.assert
       .isEqualTo(7)
+
+    executeInNewTransaction {
+      entityManager
+        .createNativeQuery(
+          "update activity_modified_entity set modifications = '{}' where activity_revision_id = :id " +
+            "and entity_class = 'Translation' and entity_id = (select min(entity_id) from activity_modified_entity " +
+            "where activity_revision_id = :id and entity_class = 'Translation')",
+        ).setParameter("id", revision.first().id)
+        .executeUpdate()
+    }
+    ActivityViewByRevisionsProvider(applicationContext, revision, BranchScope.Default, onlyCountInListAbove = 5)
+      .get()
+      .first()
+      .modifications!!
+      .size.assert
+      .isEqualTo(6)
   }
 
   @Test

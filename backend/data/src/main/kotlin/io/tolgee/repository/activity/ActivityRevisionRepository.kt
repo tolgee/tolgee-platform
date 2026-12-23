@@ -214,7 +214,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     private const val IN_BRANCH_SCOPE = """(
       (:allActiveBranches = true and (me.branchId is null or b.deletedAt is null and b.id is not null))
       or (b.id = :branchId and b.deletedAt is null)
-      or (:allActiveBranches = false and :branchId is null and (b is null or b.isDefault))
+      or (:allActiveBranches = false and :branchId is null and (me.branchId is null or b.isDefault))
     )"""
   }
 }

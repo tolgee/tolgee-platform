@@ -16,7 +16,7 @@ class ImportActivityParamsProvider(
     activityRevisionRepository
       .getImportedKeyAndTranslationCounts(
         revisionIds = revisionIds,
-        branchId = (branchScope as? BranchScope.Single)?.branchId,
+        branchId = branchScope.singleBranchId,
         allActiveBranches = branchScope == BranchScope.AllActive,
       ).associate { (revisionId, keyCount, translationCount) ->
         // the names are parameters of the translated activity titles stored in Tolgee

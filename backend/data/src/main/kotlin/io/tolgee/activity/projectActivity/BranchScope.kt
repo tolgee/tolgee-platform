@@ -1,6 +1,8 @@
 package io.tolgee.activity.projectActivity
 
 sealed interface BranchScope {
+  val singleBranchId: Long? get() = (this as? Single)?.branchId
+
   data object Default : BranchScope
 
   data object AllActive : BranchScope

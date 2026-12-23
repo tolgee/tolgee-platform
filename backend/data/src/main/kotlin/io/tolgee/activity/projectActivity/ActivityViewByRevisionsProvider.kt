@@ -2,6 +2,7 @@ package io.tolgee.activity.projectActivity
 
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.model.Project_
+import io.tolgee.model.Screenshot
 import io.tolgee.model.UserAccount
 import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
@@ -125,7 +126,7 @@ class ActivityViewByRevisionsProvider(
       .getModifiedEntityTypeCounts(
         revisionIds = revisionIds,
         allowedTypes = allowedTypes,
-        branchId = (branchScope as? BranchScope.Single)?.branchId,
+        branchId = branchScope.singleBranchId,
         allActiveBranches = branchScope == BranchScope.AllActive,
       ).forEach { (revisionId, entityClass, count) ->
         counts
@@ -236,11 +237,23 @@ class ActivityViewByRevisionsProvider(
 
     val filter =
       cb.or(
-        cb.and(*expandFilters.toTypedArray()),
+        cb.and(*expandFilters.toTypedArray(), getVisibleChangePredicate(cb, root)),
         allActivityTypeFilter,
       )
 
     return filter
+  }
+
+  private fun getVisibleChangePredicate(
+    cb: CriteriaBuilder,
+    root: Root<ActivityModifiedEntity>,
+  ): Predicate {
+    val hasNoModification =
+      cb.function("empty_json", Boolean::class.javaObjectType, root.get(ActivityModifiedEntity_.modifications))
+    return cb.or(
+      cb.isFalse(hasNoModification),
+      cb.equal(root.get(ActivityModifiedEntity_.entityClass), Screenshot::class.simpleName),
+    )
   }
 
   private val classesToExpand: Map<Long, Set<String>>
