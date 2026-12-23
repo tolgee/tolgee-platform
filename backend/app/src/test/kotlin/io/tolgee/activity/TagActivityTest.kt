@@ -6,6 +6,7 @@ import io.tolgee.development.testDataBuilder.data.TagActivityTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitFor
 import io.tolgee.model.key.Key
+import io.tolgee.service.key.TagService
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
@@ -219,7 +220,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation stores the branch`() {
-    testData.addDefaultBranchKey()
+    testData.enableBranchingWithKeyOnMain()
     saveAndPrepare()
     performComplexTagOperation(
       "filterKeys" to listOf(mapOf("name" to "on main")),
@@ -238,14 +239,15 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
   @Test
   @ProjectJWTAuthTestMethod
   fun `complex operation stores one activity for more keys than fit in a batch`() {
-    testData.addKeysTaggedMany(5001)
+    val moreThanOneBatch = TagService.COMPLEX_TAG_BATCH_SIZE + 1
+    testData.addKeysTaggedMany(moreThanOneBatch)
     saveAndPrepare()
     performComplexTagOperation(
       "filterTag" to listOf("many"),
       "tagFiltered" to listOf("new"),
       "untagFiltered" to listOf("many"),
     )
-    val names = (1..5001).map { "many $it" }
+    val names = (1..moreThanOneBatch).map { "many $it" }
     executeInNewTransaction { TagActivitySnapshot(entityManager, project.id).get() }
       .assert
       .isEqualTo(

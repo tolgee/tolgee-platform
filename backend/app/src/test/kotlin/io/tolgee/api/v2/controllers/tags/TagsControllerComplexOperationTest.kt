@@ -31,11 +31,6 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
     testDataService.cleanTestData(testData.root)
   }
 
-  private fun saveAndPrepare() {
-    testDataService.saveTestData(testData.root)
-    userAccount = testData.user
-  }
-
   @Test
   @ProjectJWTAuthTestMethod
   fun `tag filtered by tag`() {
@@ -412,6 +407,11 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
         ("namespace" to "namespaced key") to listOf("existing tag", "b", "c"),
       ),
     )
+  }
+
+  private fun saveAndPrepare() {
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.user
   }
 
   private fun countStatements(fn: () -> Unit): Long {

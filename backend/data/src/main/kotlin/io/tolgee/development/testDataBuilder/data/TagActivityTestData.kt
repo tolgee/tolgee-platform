@@ -3,9 +3,9 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.model.key.Key
 
 class TagActivityTestData : BaseTestData() {
-  lateinit var untagged: Key
-  lateinit var draft: Key
-  lateinit var stable: Key
+  val untagged: Key
+  val draft: Key
+  val stable: Key
 
   init {
     projectBuilder.apply {
@@ -25,7 +25,7 @@ class TagActivityTestData : BaseTestData() {
     }
   }
 
-  fun addDefaultBranchKey() {
+  fun enableBranchingWithKeyOnMain() {
     projectBuilder.apply {
       self.useBranching = true
       addBranch {

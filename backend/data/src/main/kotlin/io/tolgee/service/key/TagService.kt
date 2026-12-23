@@ -434,6 +434,6 @@ class TagService(
   }
 
   companion object {
-    private const val COMPLEX_TAG_BATCH_SIZE = 5000
+    const val COMPLEX_TAG_BATCH_SIZE = 5000
   }
 }
