@@ -2,6 +2,7 @@ package io.tolgee.mcp.tools
 
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
+import io.tolgee.activity.TagActivitySnapshot
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -304,4 +305,46 @@ class McpTagToolsTest : AbstractMcpTest() {
     json: JsonNode,
     keyName: String,
   ): List<String> = json["items"].elements().single { it["keyName"].asString() == keyName }["tags"].strings()
+
+  @Test
+  fun `tag_keys and untag_keys store activity`() {
+    callTool(
+      client,
+      "create_keys",
+      mapOf(
+        "projectId" to data.projectId,
+        "keys" to listOf(mapOf("name" to "first"), mapOf("name" to "second", "tags" to listOf("old"))),
+      ),
+    )
+    val before = activity().size
+
+    fun call(
+      tool: String,
+      vararg tags: String,
+    ) = callTool(
+      client,
+      tool,
+      mapOf("projectId" to data.projectId, "keyNames" to listOf("first", "second"), "tags" to tags.toList()),
+    )
+    call("tag_keys", "old", "new")
+    call("tag_keys", "old", "new")
+    call("untag_keys", "old", "missing")
+
+    assertThat(activity().drop(before).joinToString("\n")).isEqualTo(
+      """
+      KEY_TAGS_EDIT by user
+        ADD KeyMeta(first): tags [] -> [new, old] | data {} | relations [key=Key(first)]
+        MOD KeyMeta(second): tags [old] -> [new, old] | data {} | relations [key=Key(second)]
+        described by Key(first): {name=first} | relations []
+        described by Key(second): {name=second} | relations []
+      KEY_TAGS_EDIT by user
+        MOD KeyMeta(first): tags [new, old] -> [new] | data {} | relations [key=Key(first)]
+        MOD KeyMeta(second): tags [new, old] -> [new] | data {} | relations [key=Key(second)]
+        described by Key(first): {name=first} | relations []
+        described by Key(second): {name=second} | relations []
+      """.trimIndent(),
+    )
+  }
+
+  private fun activity() = executeInNewTransaction { TagActivitySnapshot(entityManager, data.projectId).get() }
 }
