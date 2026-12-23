@@ -66,9 +66,9 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
               <CircledLanguageIcon size={14} flag={l.flagEmoji} />
             </span>
           </Tooltip>
-          {i + 1 < data.languages!.length && ' '}
+          {i + 1 < uniqueLanguages.length && ' '}
         </React.Fragment>
-      )) || []}
+      ))}
     </>
   );
 
@@ -76,7 +76,7 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
   return href ? (
     <MuiLink
       component={Link}
-      to={branch ? applyBranchToUrl(href, branch) : href}
+      to={applyBranchToUrl(href, branch)}
       className={clsx(classes, 'referenceLink')}
     >
       {content}

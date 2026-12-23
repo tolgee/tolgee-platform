@@ -23,7 +23,7 @@ class ProjectActivityViewByPageableProvider(
       ActivityViewByRevisionsProvider(
         applicationContext,
         revisions.content,
-        branchId,
+        BranchScope.singleOrDefault(branchId),
       ).get()
     return PageImpl(newContent, revisions.pageable, revisions.totalElements)
   }

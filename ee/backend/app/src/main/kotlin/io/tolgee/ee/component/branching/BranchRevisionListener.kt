@@ -1,7 +1,6 @@
 package io.tolgee.ee.component.branching
 
 import io.tolgee.events.OnProjectActivityEvent
-import io.tolgee.model.Screenshot
 import io.tolgee.model.TranslationSuggestion
 import io.tolgee.model.qa.TranslationQaIssue
 import io.tolgee.model.translation.TranslationComment
@@ -33,6 +32,6 @@ class BranchRevisionListener(
 
   companion object {
     private val NOT_INVALIDATING_MERGE =
-      setOf(TranslationComment::class, TranslationSuggestion::class, TranslationQaIssue::class, Screenshot::class)
+      setOf(TranslationComment::class, TranslationSuggestion::class, TranslationQaIssue::class)
   }
 }

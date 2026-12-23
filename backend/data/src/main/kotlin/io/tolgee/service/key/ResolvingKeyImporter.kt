@@ -233,7 +233,7 @@ class ResolvingKeyImporter(
           imagesById[screenshot.uploadedImageId]
             ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
         val screenshotResult =
-          createdScreenshots.getOrPut(image.id) { screenshotService.saveScreenshot(image, key) }
+          createdScreenshots.getOrPut(image.id) { screenshotService.saveScreenshot(image, activityKey = key) }
 
         screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
 
@@ -281,10 +281,7 @@ class ResolvingKeyImporter(
 
     screenshotService.removeScreenshotReferences(referencesToDelete)
 
-    return createdScreenshots
-      .map { (uploadedImageId, screenshotResult) ->
-        uploadedImageId to screenshotResult.screenshot
-      }.toMap()
+    return createdScreenshots.mapValues { (_, result) -> result.screenshot }
   }
 
   private fun checkLanguagePermissions(keys: List<ImportKeysResolvableItemDto>) {

@@ -4,6 +4,7 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.repository.ProjectRepository.Companion.PUBLIC_PROJECT_VISIBILITY
+import io.tolgee.repository.activity.ActivityModifiedEntityRepository.Companion.HAS_VISIBLE_CHANGE
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -14,18 +15,22 @@ import org.springframework.stereotype.Repository
 @Repository
 @Lazy
 interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
+  /**
+   * Don't merge the two `exists` conditions: Postgres then reads every modified entity of the project to count
+   * the revisions.
+   */
   @Query(
     value = """
     from ActivityRevision ar
     where ar.projectId = :projectId and ar.type is not null and ar.batchJobChunkExecution is null and ar.type in :types
     and exists (
-      select 1
-      from ActivityModifiedEntity me
-      where me.activityRevision = ar
-        and (
-          (:branchId is not null and me.branchId = :branchId)
-          or (:branchId is null and (me.branchId is null or me.branchId = :defaultBranchId))
-        )
+      select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $ON_BRANCH
+    )
+    and (
+      ar.type not in :hiddenWithoutChanges
+      or exists (
+        select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $ON_BRANCH and $HAS_VISIBLE_CHANGE
+      )
     )
   """,
     countQuery = """
@@ -33,13 +38,13 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     from ActivityRevision ar
     where ar.projectId = :projectId and ar.type is not null and ar.batchJobChunkExecution is null and ar.type in :types
     and exists (
-      select 1
-      from ActivityModifiedEntity me
-      where me.activityRevision = ar
-        and (
-          (:branchId is not null and me.branchId = :branchId)
-          or (:branchId is null and (me.branchId is null or me.branchId = :defaultBranchId))
-        )
+      select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $ON_BRANCH
+    )
+    and (
+      ar.type not in :hiddenWithoutChanges
+      or exists (
+        select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $ON_BRANCH and $HAS_VISIBLE_CHANGE
+      )
     )
   """,
   )
@@ -49,6 +54,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     types: List<ActivityType>,
     branchId: Long? = null,
     defaultBranchId: Long? = null,
+    hiddenWithoutChanges: List<ActivityType> = ActivityType.hiddenWithoutChanges,
   ): Page<ActivityRevision>
 
   @Query(
@@ -121,9 +127,9 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
       left join Branch b on me.branchId = b.id
       where ar.id in :revisionIds
       and ar.type in :allowedTypes
-      and cast(empty_json(me.modifications) as boolean) = false
+      and $HAS_VISIBLE_CHANGE
       and (
-        :allBranches = true
+        (:allActiveBranches = true and (me.branchId is null or b.deletedAt is null and b.id is not null))
         or (b.id = :branchId and b.deletedAt is null)
         or (:branchId is null and (b is null or b.isDefault))
       )
@@ -134,7 +140,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     revisionIds: List<Long>,
     allowedTypes: Collection<ActivityType>,
     branchId: Long? = null,
-    allBranches: Boolean = false,
+    allActiveBranches: Boolean = false,
   ): List<Array<Any>>
 
   @Query(
@@ -193,4 +199,10 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
   """,
   )
   fun findInfo(id: Long): ActivityRevisionInfo?
+
+  companion object {
+    private const val ON_BRANCH =
+      "((:branchId is not null and me.branchId = :branchId) " +
+        "or (:branchId is null and (me.branchId is null or me.branchId = :defaultBranchId)))"
+  }
 }

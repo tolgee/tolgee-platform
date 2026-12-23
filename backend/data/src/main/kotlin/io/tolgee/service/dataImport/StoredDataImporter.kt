@@ -422,7 +422,6 @@ class StoredDataImporter(
     }
   }
 
-  /** The stored import data already has the values, so without this the activity would see no change. */
   private fun logAsCreated(importedKeyMeta: KeyMeta) {
     importedKeyMeta.disableActivityLogging = false
     if (importedKeyMeta.id == 0L) return

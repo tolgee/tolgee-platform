@@ -156,6 +156,12 @@ class InterceptedEventsManager(
     activityModifiedEntity.setEntityDescription(entity)
   }
 
+  /** Logs a removal Hibernate does not report, because the entity itself stays in the database. */
+  fun onDetached(entity: EntityWithId) {
+    if (!shouldHandleActivity(entity)) return
+    getModifiedEntity(entity, RevisionType.DEL).setEntityDescription(entity)
+  }
+
   private fun isAllIgnored(
     entity: EntityWithId,
     currentState: Array<out Any>?,
@@ -164,12 +170,9 @@ class InterceptedEventsManager(
   ): Boolean {
     val ignoredFields = getEntityIgnoredMembers(entity)
 
-    return propertyNames?.foldIndexed(true) { index, acc, current ->
-      if (!ignoredFields.contains(current) && isChanged(currentState?.get(index), previousState?.get(index))) {
-        return@foldIndexed false
-      }
-      return@foldIndexed acc
-    } ?: true
+    return propertyNames.orEmpty().withIndex().none { (index, name) ->
+      name !in ignoredFields && isChanged(currentState?.get(index), previousState?.get(index))
+    }
   }
 
   // Collections are compared by identity only: equals() would load a lazy collection in the middle of a flush.

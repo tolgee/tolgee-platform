@@ -50,19 +50,20 @@ class ScreenshotImporter(
 
     screenshots.forEach {
       val screenshot = it.screenshot
+      val namespace = it.key.namespace?.nullIfEmpty
+      val isRequestedKey = { key: Key -> key.name == it.key.name && key.namespace?.name == namespace }
       val key =
-        newKeys.find { key -> key.name == it.key.name && key.namespace?.name == it.key.namespace?.nullIfEmpty }
-          ?: existingKeys.find { key ->
-            key.name == it.key.name && key.namespace?.name == it.key.namespace?.nullIfEmpty
-          } ?: addKeyToSave(it.key.namespace?.nullIfEmpty, it.key.name)
+        newKeys.find(isRequestedKey)
+          ?: existingKeys.find(isRequestedKey)
+          ?: addKeyToSave(namespace, it.key.name)
 
       val image =
         imagesById[screenshot.uploadedImageId]
           ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
       val screenshotResult =
         createdScreenshots.getOrPut(image.id) {
-          // a new key has no id yet, so the activity could not refer to it
-          screenshotService.saveScreenshot(image, key.takeIf { it.id != 0L })
+          val alreadySavedKey = key.takeIf { candidate -> candidate.id != 0L }
+          screenshotService.saveScreenshot(image, activityKey = alreadySavedKey)
         }
       val info = ScreenshotInfoDto(screenshot.text, screenshot.positions)
       screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)

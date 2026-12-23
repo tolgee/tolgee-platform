@@ -3,11 +3,11 @@ import { branchTestData } from '../../common/apiCalls/testData/testData';
 import { deleteSelected, selectAll } from '../../common/batchOperations';
 import { importJson } from '../../common/import';
 import { visitTranslations } from '../../common/translations';
-import { E2ActivityLog } from '../../compounds/E2ActivityLog';
+import { E2ActivityChecker } from '../../compounds/E2ActivityChecker';
 
 describe('Activity log of a branch', () => {
   const branch = 'feature-branch';
-  const log = new E2ActivityLog();
+  const activity = new E2ActivityChecker();
   let projectId: number;
 
   beforeEach(() => {
@@ -30,15 +30,15 @@ describe('Activity log of a branch', () => {
     selectAll();
     deleteSelected();
 
-    log
-      .visit(projectId, branch)
-      .assertTitleContains('IMPORT', '2')
-      .openDetail('IMPORT')
+    activity
+      .visitDashboard(projectId, branch)
+      .assertLatestImported({ keys: 2, translations: 2 })
+      .openLatestDetail('IMPORT')
       .assertEntityCount('Key', 2)
       .assertField('Translation', 'text', 'one', 'two');
-    log
-      .visit(projectId, branch)
-      .openDetail('KEY_SOFT_DELETE')
+    activity
+      .visitDashboard(projectId, branch)
+      .openLatestDetail('KEY_SOFT_DELETE')
       .assertEntityCount('Key', 2)
       .assertEntityContains('Key', 'new1');
   });
@@ -47,14 +47,16 @@ describe('Activity log of a branch', () => {
     importJson(projectId, { 'branch-key': 'branch text' }, { branch });
     importJson(projectId, { 'main-key': 'main text' });
 
-    log
-      .visit(projectId)
-      .openDetail('IMPORT')
+    activity
+      .visitDashboard(projectId)
+      .assertActivityCount('IMPORT', 1)
+      .openLatestDetail('IMPORT')
       .assertEntityCount('Key', 1)
       .assertField('Key', 'name', 'main-key');
-    log
-      .visit(projectId, branch)
-      .openDetail('IMPORT')
+    activity
+      .visitDashboard(projectId, branch)
+      .assertActivityCount('IMPORT', 1)
+      .openLatestDetail('IMPORT')
       .assertEntityCount('Key', 1)
       .assertField('Key', 'name', 'branch-key');
   });

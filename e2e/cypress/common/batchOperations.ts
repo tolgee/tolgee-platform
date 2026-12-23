@@ -1,5 +1,5 @@
 import { waitForGlobalLoading } from './loading';
-import { confirmStandard } from './shared';
+import { confirmStandard, dismissMenu, gcyAdvanced } from './shared';
 
 export function selectAll() {
   cy.gcy('translations-row-checkbox').first().click();
@@ -20,6 +20,20 @@ export function selectOperation(operation: string) {
   findBatchOperation(operation).click();
 }
 
+export function selectOperationById(id: string) {
+  openBatchOperationMenu();
+  gcyAdvanced({ value: 'batch-select-item', id }).click();
+}
+
+export function selectBatchLanguage(tag: string) {
+  cy.gcy('batch-operations-section')
+    .findDcy('translations-language-select-form-control')
+    .click();
+  gcyAdvanced({ value: 'translations-language-select-item', tag }).click();
+  dismissMenu();
+  cy.gcy('translations-language-select-item').should('not.exist');
+}
+
 export function executeBatchOperationWithConfirmation() {
   cy.gcy('batch-operations-submit-button').click();
   confirmStandard();
@@ -34,6 +48,6 @@ export function executeBatchOperation() {
 }
 
 export function deleteSelected() {
-  selectOperation('Delete');
+  selectOperationById('delete');
   executeBatchOperationWithConfirmation();
 }

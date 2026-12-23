@@ -24,13 +24,12 @@ import org.springframework.context.ApplicationContext
 class ActivityViewByRevisionsProvider(
   private val applicationContext: ApplicationContext,
   private val revisions: Collection<ActivityRevision>,
-  private val branchId: Long? = null,
+  private val branchScope: BranchScope,
   /**
    * For Activities, which have onlyCountInList = true in io.tolgee.activity.data.ActivityType,
    * this parameter specifies what's the maximum per-entity modification to be included in the list.
    */
   private val onlyCountInListAbove: Int = 0,
-  private val allBranches: Boolean = false,
 ) {
   val userAccountService: UserAccountService =
     applicationContext.getBean(UserAccountService::class.java)
@@ -126,8 +125,8 @@ class ActivityViewByRevisionsProvider(
       .getModifiedEntityTypeCounts(
         revisionIds = revisionIds,
         allowedTypes = allowedTypes,
-        branchId = branchId,
-        allBranches = allBranches,
+        branchId = (branchScope as? BranchScope.Single)?.branchId,
+        allActiveBranches = branchScope == BranchScope.AllActive,
       ).forEach { (revisionId, entityClass, count) ->
         counts
           .computeIfAbsent(revisionId as Long) { mutableMapOf() }
@@ -192,19 +191,20 @@ class ActivityViewByRevisionsProvider(
     root: Root<ActivityModifiedEntity>,
     revision: Join<ActivityModifiedEntity, ActivityRevision>,
   ): Predicate {
-    if (allBranches) return cb.conjunction()
     val branchPath = root.get(ActivityModifiedEntity_.branchId)
-    if (branchId != null) {
-      return cb.equal(branchPath, branchId)
+    if (branchScope is BranchScope.Single) {
+      return cb.equal(branchPath, branchScope.branchId)
     }
 
     val subquery = query.subquery(Long::class.java)
     val branch = subquery.from(Branch::class.java)
     subquery.select(branch.get(Branch_.id))
     subquery.where(
-      cb.equal(branch.get(Branch_.project).get(Project_.id), revision.get(ActivityRevision_.projectId)),
-      cb.isTrue(branch.get(Branch_.isDefault)),
-      cb.isNull(branch.get(Branch_.deletedAt)),
+      *listOfNotNull(
+        cb.equal(branch.get(Branch_.project).get(Project_.id), revision.get(ActivityRevision_.projectId)),
+        cb.isNull(branch.get(Branch_.deletedAt)),
+        cb.isTrue(branch.get(Branch_.isDefault)).takeIf { branchScope == BranchScope.Default },
+      ).toTypedArray(),
     )
 
     return cb.or(

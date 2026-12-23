@@ -8,6 +8,7 @@ import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.BranchRevisionData
 import io.tolgee.dtos.request.key.CreateKeyDto
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.ee.data.qa.QaCheckIssueIgnoreRequest
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
@@ -18,8 +19,11 @@ import io.tolgee.fixtures.waitFor
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.branching.Branch
+import io.tolgee.model.enums.qa.QaCheckType
+import io.tolgee.model.enums.qa.QaIssueMessage
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -53,12 +57,18 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
     userAccount = testData.user
     projectSupplier = { testData.project }
     defaultBranch = testData.defaultBranch
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING, Feature.QA_CHECKS)
+  }
+
+  @AfterEach
+  fun cleanup() {
+    enabledFeaturesProvider.forceEnabled = null
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
   @ProjectJWTAuthTestMethod
   fun `filters activity list by branch`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
     performProjectAuthPost(
       "translations",
       mapOf("key" to "default_key", "translations" to mapOf("en" to "default text")),
@@ -91,7 +101,6 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
   @Test
   @ProjectJWTAuthTestMethod
   fun `filters modified entities by branch in detail`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
     val defaultKeyId =
       performProjectAuthPost("keys", CreateKeyDto(name = "default_key"))
         .andIsCreated
@@ -121,7 +130,6 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
   @Test
   @ProjectJWTAuthTestMethod
   fun `import to a branch with a new namespace is listed only on the branch`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
     performProjectAuthPost(
       "keys/import?branch=${testData.devBranch.name}",
       mapOf(
@@ -140,15 +148,26 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `import to several branches lists a new namespace on none but the changed branches`() {
+    val texts = mapOf("en" to mapOf("text" to "text", "resolution" to "NEW"))
+    val keys =
+      listOf(testData.devBranch.name, testData.otherBranch.name).map {
+        mapOf("name" to "imported to $it", "namespace" to "new-ns", "branch" to it, "translations" to texts)
+      }
+    performProjectAuthPost("keys/import-resolvable", mapOf("keys" to keys)).andIsOk
+    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `comment on a branch is listed only on the branch`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
-    performProjectAuthPost(
-      "translations/${testData.translation.id}/comments",
-      mapOf("text" to "comment", "state" to "NEEDS_RESOLUTION"),
-    ).andIsCreated
-    val revisionId = waitForNewRevisionId()
-    assertListedOnlyOnDevBranch(revisionId)
-    val webhookView = activityService.findProjectActivity(revisionId)!!
+    assertListedOnlyOnDevBranch(commentOnDevBranch())
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `webhook activity contains the changes made on a non-default branch`() {
+    val webhookView = activityService.findProjectActivity(commentOnDevBranch())!!
     webhookView.modifications!!
       .single { it.entityClass == "TranslationComment" }
       .modifications!!["text"]!!
@@ -158,8 +177,33 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `suggestion on a branch is listed only on the branch`() {
+    performProjectAuthPost(
+      "languages/${testData.english.id}/key/${testData.firstKey.id}/suggestion",
+      mapOf("translation" to "suggested"),
+    ).andIsOk
+    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `ignored QA issue on a branch is listed only on the branch`() {
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/qa-issues/suppressions",
+      QaCheckIssueIgnoreRequest(
+        type = QaCheckType.PUNCTUATION_MISMATCH,
+        message = QaIssueMessage.QA_PUNCTUATION_ADD,
+        replacement = null,
+        positionStart = null,
+        positionEnd = null,
+      ),
+    ).andIsOk
+    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `screenshot on a branch is listed only on the branch`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
     performProjectAuthMultipart(
       url = "keys/${testData.firstKey.id}/screenshots",
       files =
@@ -172,23 +216,59 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `screenshot from a resolvable import to a branch is listed only on the branch`() {
-    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
-    val imageId = imageUploadService.store(generateImage(), userAccount!!, null).id
-    performProjectAuthPost(
+  fun `removing a screenshot still used by another key is listed with its key`() {
+    performProjectAuthDelete("keys/${testData.firstKey.id}/screenshots/${testData.screenshot.id}").andIsOk
+    val revisionId = waitForNewRevisionId()
+    assertListedOnlyOnDevBranch(revisionId)
+    val removed = activityService.findProjectActivity(revisionId)!!.modifications!!.single()
+    removed.entityClass.assert.isEqualTo("Screenshot")
+    removed.describingRelations!!["key"]!!
+      .data["name"]
+      .assert
+      .isEqualTo(testData.firstKey.name)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `screenshot from a resolvable import to a branch is shown only on the branch`() {
+    assertScreenshotImportedOnlyToDevBranch(
       "keys/import-resolvable?branch=${testData.devBranch.name}",
+      testData.firstKey.name,
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `screenshot of a key created by a single step import to a branch is shown only on the branch`() {
+    assertScreenshotImportedOnlyToDevBranch("single-step-import-resolvable", "new key")
+  }
+
+  private fun assertScreenshotImportedOnlyToDevBranch(
+    url: String,
+    keyName: String,
+  ) {
+    val imageId = imageUploadService.store(generateImage(), userAccount!!, null).id
+    val key =
       mapOf(
-        "keys" to
-          listOf(
-            mapOf(
-              "name" to testData.firstKey.name,
-              "translations" to emptyMap<String, Any>(),
-              "screenshots" to listOf(mapOf("uploadedImageId" to imageId)),
-            ),
-          ),
-      ),
-    ).andIsOk
-    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+        "name" to keyName,
+        "translations" to emptyMap<String, Any>(),
+        "screenshots" to listOf(mapOf("uploadedImageId" to imageId)),
+      )
+    performProjectAuthPost(url, mapOf("branch" to testData.devBranch.name, "keys" to listOf(key))).andIsOk
+    val revisionId = waitForNewRevisionId()
+    assertListedOnlyOnDevBranch(revisionId)
+    getModifiedEntitiesFromApi(revisionId, testData.devBranch.name)
+      .map { it.substringBefore(":") }
+      .assert
+      .contains("Screenshot")
+  }
+
+  private fun commentOnDevBranch(): Long {
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      mapOf("text" to "comment", "state" to "NEEDS_RESOLUTION"),
+    ).andIsCreated
+    return waitForNewRevisionId()
   }
 
   private fun assertListedOnlyOnDevBranch(revisionId: Long) {

@@ -2,6 +2,7 @@ package io.tolgee.service
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.activity.projectActivity.ActivityViewByRevisionsProvider
+import io.tolgee.activity.projectActivity.BranchScope
 import io.tolgee.development.testDataBuilder.data.dataImport.ImportTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.activity.ActivityRevision
@@ -28,13 +29,20 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
           "from ActivityRevision ar order by ar.id desc limit 1",
           ActivityRevision::class.java,
         ).resultList
-    var views = ActivityViewByRevisionsProvider(applicationContext, revision, onlyCountInListAbove = 1).get()
+    var views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revision,
+        BranchScope.Default,
+        onlyCountInListAbove = 1,
+      ).get()
     views
       .first()
       .modifications!!
       .size.assert
       .isEqualTo(2)
-    views = ActivityViewByRevisionsProvider(applicationContext, revision, onlyCountInListAbove = 5).get()
+    views =
+      ActivityViewByRevisionsProvider(applicationContext, revision, BranchScope.Default, onlyCountInListAbove = 5).get()
     views
       .first()
       .modifications!!
@@ -79,7 +87,13 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
 
     branchIds.any { it == testData.defaultBranch.id }.assert.isTrue()
 
-    val views = ActivityViewByRevisionsProvider(applicationContext, revision, null, onlyCountInListAbove = 1).get()
+    val views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revision,
+        BranchScope.Default,
+        onlyCountInListAbove = 1,
+      ).get()
     views
       .first()
       .modifications!!

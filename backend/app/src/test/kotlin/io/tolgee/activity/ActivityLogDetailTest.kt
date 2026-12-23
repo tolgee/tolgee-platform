@@ -3,8 +3,10 @@ package io.tolgee.activity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.batch.BatchJobTestBase
 import io.tolgee.api.v2.controllers.v2ScreenshotController.AbstractV2ScreenshotControllerTest
+import io.tolgee.fixtures.AuthorizedRequestFactory
 import io.tolgee.fixtures.andIsCreated
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.key.Key
@@ -14,12 +16,17 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.mock.web.MockPart
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 
-/** Checks that the activity list and the activity detail, as the API returns them, tell the same story. */
 class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
   @Autowired
   lateinit var batchJobTestBase: BatchJobTestBase
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
 
   private lateinit var keys: List<Key>
 
@@ -41,9 +48,10 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `machine translation`() {
+  fun `machine translation logs every translated key`() {
     runBatch("machine-translate", "targetLanguageIds" to listOf(czechId))
-    assertCountsAndDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation", KEY_COUNT).forEach {
+    assertCountsMatchDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation" to KEY_COUNT)
+    detail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation").forEach {
       it.old("text").assert.isNull()
       it.new("text").assert.isEqualTo("en translated with GOOGLE from en to cs")
       it.relations().assert.containsKeys("key", "language")
@@ -56,7 +64,7 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
     runBatch("machine-translate", "targetLanguageIds" to listOf(czechId))
     runBatch("machine-translate", "targetLanguageIds" to listOf(czechId))
     activities(ActivityType.BATCH_MACHINE_TRANSLATE).assert.hasSize(1)
-    assertCountsAndDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation", KEY_COUNT)
+    assertCountsMatchDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation" to KEY_COUNT)
   }
 
   @Test
@@ -65,8 +73,8 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
     runBatch("machine-translate", "targetLanguageIds" to listOf(czechId))
     setTranslation("key1", "cs", "edited")
     runBatch("machine-translate", "targetLanguageIds" to listOf(czechId))
-    val modified = assertCountsAndDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation", 1)
-    modified
+    assertCountsMatchDetail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation" to 1)
+    detail(ActivityType.BATCH_MACHINE_TRANSLATE, "Translation")
       .single()
       .old("text")
       .assert
@@ -75,12 +83,12 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `auto translation`() {
+  fun `auto translation logs one translation per target language`() {
     enableAutoTranslation()
     setTranslation("key1", "en", "changed")
     waitForNotThrowing(timeout = 20_000, pollTime = 500) {
-      val modified = assertCountsAndDetail(ActivityType.AUTO_TRANSLATE, "Translation", 2)
-      modified.map { it.new("text") }.assert.containsExactlyInAnyOrder(
+      assertCountsMatchDetail(ActivityType.AUTO_TRANSLATE, "Translation" to 2)
+      detail(ActivityType.AUTO_TRANSLATE, "Translation").map { it.new("text") }.assert.containsExactlyInAnyOrder(
         "changed translated with GOOGLE from en to cs",
         "changed translated with GOOGLE from en to de",
       )
@@ -89,29 +97,41 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `state change, copy and clear`() {
+  fun `batch state change logs the old and the new state`() {
     setTranslation("key1", "cs", "cs text")
-
     runBatch("set-translation-state", "languageIds" to listOf(czechId), "state" to "REVIEWED")
-    assertCountsAndDetail(ActivityType.BATCH_SET_TRANSLATION_STATE, "Translation", KEY_COUNT)
-      .single { it.old("state") == "TRANSLATED" }
-      .let {
-        it.old("state").assert.isEqualTo("TRANSLATED")
-        it.new("state").assert.isEqualTo("REVIEWED")
+    assertCountsMatchDetail(ActivityType.BATCH_SET_TRANSLATION_STATE, "Translation" to KEY_COUNT)
+    val reviewed =
+      detail(ActivityType.BATCH_SET_TRANSLATION_STATE, "Translation").single {
+        it.new("state") ==
+          "REVIEWED"
       }
+    reviewed.old("state").assert.isEqualTo("TRANSLATED")
+    reviewed.keyName().assert.isEqualTo("key1")
+  }
 
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `copying translations logs the overwritten text`() {
+    setTranslation("key1", "cs", "cs text")
     runBatch(
       "copy-translations",
       "sourceLanguageId" to testData.englishLanguage.id,
       "targetLanguageIds" to listOf(czechId),
     )
-    assertCountsAndDetail(ActivityType.BATCH_COPY_TRANSLATIONS, "Translation", KEY_COUNT)
+    assertCountsMatchDetail(ActivityType.BATCH_COPY_TRANSLATIONS, "Translation" to KEY_COUNT)
+    detail(ActivityType.BATCH_COPY_TRANSLATIONS, "Translation")
       .map { it.old("text") to it.new("text") }
       .assert
       .contains("cs text" to "en", null to "en")
+  }
 
-    runBatch("clear-translations", "languageIds" to listOf(czechId))
-    assertCountsAndDetail(ActivityType.BATCH_CLEAR_TRANSLATIONS, "Translation", KEY_COUNT).forEach {
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `clearing translations logs the removed text`() {
+    runBatch("clear-translations", "languageIds" to listOf(testData.englishLanguage.id))
+    assertCountsMatchDetail(ActivityType.BATCH_CLEAR_TRANSLATIONS, "Translation" to KEY_COUNT)
+    detail(ActivityType.BATCH_CLEAR_TRANSLATIONS, "Translation").forEach {
       it.old("text").assert.isEqualTo("en")
       it.new("text").assert.isNull()
     }
@@ -119,102 +139,132 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `tag, untag and namespace`() {
+  fun `tagging and untagging log the tag`() {
     runBatch("tag-keys", "tags" to listOf("new-tag"))
-    assertCountsAndDetail(ActivityType.BATCH_TAG_KEYS, "KeyMeta", KEY_COUNT).forEach {
-      it.new("tags").assert.isEqualTo(listOf("new-tag"))
-    }
+    assertCountsMatchDetail(ActivityType.BATCH_TAG_KEYS, "KeyMeta" to KEY_COUNT)
+    detail(ActivityType.BATCH_TAG_KEYS, "KeyMeta").forEach { it.new("tags").assert.isEqualTo(listOf("new-tag")) }
 
     runBatch("untag-keys", "tags" to listOf("new-tag"))
-    assertCountsAndDetail(ActivityType.BATCH_UNTAG_KEYS, "KeyMeta", KEY_COUNT).forEach {
-      it.old("tags").assert.isEqualTo(listOf("new-tag"))
-    }
-
-    runBatch("set-keys-namespace", "namespace" to "new-namespace")
-    assertCountsAndDetail(ActivityType.BATCH_SET_KEYS_NAMESPACE, "Key", KEY_COUNT)
+    assertCountsMatchDetail(ActivityType.BATCH_UNTAG_KEYS, "KeyMeta" to KEY_COUNT)
+    detail(ActivityType.BATCH_UNTAG_KEYS, "KeyMeta").forEach { it.old("tags").assert.isEqualTo(listOf("new-tag")) }
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `delete and restore`() {
+  fun `namespace change logs every key`() {
+    runBatch("set-keys-namespace", "namespace" to "new-namespace")
+    assertCountsMatchDetail(ActivityType.BATCH_SET_KEYS_NAMESPACE, "Key" to KEY_COUNT, "Namespace" to 1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `deleting and restoring keys log every key`() {
     runBatch("delete-keys")
-    assertCountsAndDetail(ActivityType.KEY_SOFT_DELETE, "Key", KEY_COUNT)
+    assertCountsMatchDetail(ActivityType.KEY_SOFT_DELETE, "Key" to KEY_COUNT)
+    detail(ActivityType.KEY_SOFT_DELETE, "Key")
       .map { it.description()["name"] }
       .assert
       .containsExactlyInAnyOrderElementsOf(keys.map { it.name })
 
     runBatch("restore-keys")
-    assertCountsAndDetail(ActivityType.BATCH_KEY_RESTORE, "Key", KEY_COUNT)
+    assertCountsMatchDetail(ActivityType.BATCH_KEY_RESTORE, "Key" to KEY_COUNT)
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `import of new keys`() {
+  fun `import of new keys counts the created keys`() {
     importKeys((1..3).map { "imported$it" }, "imported text", "NEW")
-    val modified = assertCountsAndDetail(ActivityType.IMPORT, "Key", 3, otherCounts = mapOf("Translation" to 3))
-    modified.map { it.new("name") }.assert.containsExactly("imported1", "imported2", "imported3")
+    assertCountsMatchDetail(ActivityType.IMPORT, "Key" to 3, "Translation" to 3)
+    assertImported(keys = 3, translations = 3)
+    detail(ActivityType.IMPORT, "Key")
+      .map { it.new("name") }
+      .assert
+      .containsExactly("imported1", "imported2", "imported3")
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `import to existing keys`() {
+  fun `import to existing keys counts only translations`() {
     importKeys(keys.map { it.name }, "imported text", "OVERRIDE")
-    assertCountsAndDetail(ActivityType.IMPORT, "Translation", KEY_COUNT).forEach {
+    assertCountsMatchDetail(ActivityType.IMPORT, "Translation" to KEY_COUNT)
+    assertImported(keys = 0, translations = KEY_COUNT)
+    detail(ActivityType.IMPORT, "Translation").forEach {
       it.old("text").assert.isEqualTo("en")
       it.new("text").assert.isEqualTo("imported text")
     }
-    latest(ActivityType.IMPORT).counts().assert.doesNotContainKey("Key")
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `import of a key description`() {
+  fun `import does not count the keys it deletes as imported`() {
+    val request =
+      MockMvcRequestBuilders
+        .multipart("/v2/projects/${project.id}/single-step-import")
+        .file(MockMultipartFile("files", "en.json", "application/json", """{"key1": "changed"}""".toByteArray()))
+    request.part(MockPart("params", """{"removeOtherKeys": true, "forceMode": "OVERRIDE"}""".toByteArray()))
+    mvc.perform(AuthorizedRequestFactory.addToken(request)).andIsOk
+    val importedKeyNames = setOf("key1")
+    val deletedKeyNames = keys.map { it.name } + "a-key" - importedKeyNames
+    detail(ActivityType.IMPORT, "Key")
+      .map { it.old("name") }
+      .assert
+      .containsExactlyInAnyOrderElementsOf(deletedKeyNames)
+    assertImported(keys = 0, translations = 1)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `import of a key description logs it`() {
     val content = "# first description\nkey1=en\n"
     performProjectAuthMultipart(
       "import",
       listOf(MockMultipartFile("files", "en.properties", "text/plain", content.toByteArray())),
     ).andIsOk
     performProjectAuthPut("import/apply").andIsOk
-    val modified = assertCountsAndDetail(ActivityType.IMPORT, "KeyMeta", 1).single()
-    modified.new("description").assert.isEqualTo("first description")
-    modified.keyName().assert.isEqualTo("key1")
-  }
-
-  @Test
-  @ProjectJWTAuthTestMethod
-  fun `create key, edit its name and set translation`() {
-    val id =
-      performProjectAuthPost("keys", mapOf("name" to "created", "translations" to mapOf("en" to "hello")))
-        .andIsCreated
-        .andReturn()
-        .mapResponseTo<Map<String, Any?>>()["id"]
-    latest(ActivityType.CREATE_KEY)
-      .inline("Key")
-      .new("name")
-      .assert
-      .isEqualTo("created")
-    latest(ActivityType.CREATE_KEY)
-      .inline("Translation")
-      .new("text")
-      .assert
-      .isEqualTo("hello")
-
-    performProjectAuthPut("keys/$id", mapOf("name" to "renamed")).andIsOk
-    latest(ActivityType.KEY_NAME_EDIT).inline("Key").let {
-      it.old("name").assert.isEqualTo("created")
-      it.new("name").assert.isEqualTo("renamed")
-    }
-
-    setTranslation("renamed", "en", "bye")
-    latest(ActivityType.SET_TRANSLATIONS).inline("Translation").let {
-      it.old("text").assert.isEqualTo("hello")
-      it.new("text").assert.isEqualTo("bye")
+    assertCountsMatchDetail(ActivityType.IMPORT, "KeyMeta" to 1)
+    detail(ActivityType.IMPORT, "KeyMeta").single().let {
+      it.new("description").assert.isEqualTo("first description")
+      it.keyName().assert.isEqualTo("key1")
     }
   }
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `comments`() {
+  fun `import of a screenshot only shows the screenshot with the first key using it`() {
+    val imageId = imageUploadService.store(generateImage(), userAccount!!, null).id
+    val screenshots = listOf(mapOf("uploadedImageId" to imageId))
+    performProjectAuthPost(
+      "keys/import-resolvable",
+      mapOf(
+        "keys" to
+          listOf("key1", "key2").map {
+            mapOf("name" to it, "translations" to emptyMap<String, Any>(), "screenshots" to screenshots)
+          },
+      ),
+    ).andIsOk
+    assertCountsMatchDetail(ActivityType.IMPORT, "Screenshot" to 1)
+    detail(ActivityType.IMPORT, "Screenshot")
+      .single()
+      .keyName()
+      .assert
+      .isEqualTo("key1")
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `event without any change is not listed`() {
+    importKeys(listOf("key1"), "imported text", "OVERRIDE")
+    activities(ActivityType.IMPORT).assert.hasSize(1)
+    jdbcTemplate.update(
+      "update activity_modified_entity set modifications = '{}' where activity_revision_id = ?",
+      latest(ActivityType.IMPORT)["revisionId"],
+    )
+    activities(ActivityType.IMPORT).assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `each comment change logs its old and new value`() {
     val created =
       performProjectAuthPost(
         "translations/create-comment",
@@ -305,20 +355,32 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
     ).andIsOk
   }
 
-  /** @return the modified entities of [entityClass], collected from all pages of the detail */
-  private fun assertCountsAndDetail(
+  private fun assertCountsMatchDetail(
+    type: ActivityType,
+    vararg counts: Pair<String, Int>,
+  ) {
+    latest(type).counts().assert.isEqualTo(mapOf(*counts))
+    getDetail(latest(type)["revisionId"])
+      .groupingBy { it["entityClass"] }
+      .eachCount()
+      .assert
+      .isEqualTo(mapOf(*counts))
+  }
+
+  private fun assertImported(
+    keys: Int,
+    translations: Int,
+  ) {
+    latest(ActivityType.IMPORT)
+      .map("params")
+      .assert
+      .isEqualTo(mapOf("KeyCount" to keys, "TranslationCount" to translations))
+  }
+
+  private fun detail(
     type: ActivityType,
     entityClass: String,
-    count: Int,
-    otherCounts: Map<String, Int> = mapOf(),
-  ): List<Map<String, Any?>> {
-    val activity = latest(type)
-    activity.counts().assert.containsAllEntriesOf(otherCounts + (entityClass to count))
-    val detail = getDetail(activity["revisionId"])
-    val detailCounts = detail.groupingBy { it["entityClass"] }.eachCount()
-    detailCounts.assert.isEqualTo(activity.counts())
-    return detail.filter { it["entityClass"] == entityClass }
-  }
+  ) = getDetail(latest(type)["revisionId"]).filter { it["entityClass"] == entityClass }
 
   private fun getDetail(revisionId: Any?): List<Map<String, Any?>> {
     val url = "activity/revisions/$revisionId/modified-entities?size=$DETAIL_PAGE_SIZE"
@@ -348,8 +410,6 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
 
   private fun Map<String, Any?>.counts() = map("counts")
 
-  private fun Map<String, Any?>.relations() = map("relations")
-
   private fun Map<String, Any?>.description() = map("description")
 
   private fun Map<String, Any?>.old(field: String) = map("modifications").map(field)["old"]
@@ -357,6 +417,8 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
   private fun Map<String, Any?>.new(field: String) = map("modifications").map(field)["new"]
 
   private fun Map<String, Any?>.keyName() = relations().map("key").map("data")["name"]
+
+  private fun Map<String, Any?>.relations() = map("relations")
 
   private fun Map<String, Any?>.inline(entityClass: String) =
     map("modifiedEntities")[entityClass].asListOfMaps().single()

@@ -165,15 +165,21 @@ export const actionsConfiguration: Partial<
       return <T keyName="activity_import" params={params} />;
     },
     title(data) {
-      const { Key, Translation } = data.counts ?? {};
-      if (Key) {
-        return undefined;
+      const { KeyCount = 0, TranslationCount = 0 } = (data.params ??
+        {}) as Record<string, number>;
+      if (KeyCount) {
+        return (
+          <T
+            keyName="activity_import"
+            params={{ KeyCount, TranslationCount }}
+          />
+        );
       }
-      if (Translation) {
+      if (TranslationCount) {
         return (
           <T
             keyName="activity_import_translations"
-            params={{ TranslationCount: Translation }}
+            params={{ TranslationCount }}
           />
         );
       }

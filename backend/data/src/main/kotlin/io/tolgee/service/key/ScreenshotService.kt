@@ -4,6 +4,7 @@
 
 package io.tolgee.service.key
 
+import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
@@ -25,6 +26,7 @@ import io.tolgee.service.ImageUploadService
 import io.tolgee.service.ImageUploadService.Companion.UPLOADED_IMAGES_STORAGE_FOLDER_NAME
 import io.tolgee.util.ImageConverter
 import jakarta.persistence.EntityManager
+import org.hibernate.Hibernate
 import org.springframework.core.io.InputStreamSource
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -42,6 +44,7 @@ class ScreenshotService(
   private val authenticationFacade: AuthenticationFacade,
   private val entityManager: EntityManager,
   private val keyScreenshotReferenceRepository: KeyScreenshotReferenceRepository,
+  private val interceptedEventsManager: InterceptedEventsManager,
 ) {
   companion object {
     const val SCREENSHOTS_STORAGE_FOLDER_NAME = "screenshots"
@@ -74,7 +77,7 @@ class ScreenshotService(
         thumbnail.toByteArray(),
         info?.location,
         converter.targetDimension,
-        key,
+        activityKey = key,
       )
 
     return addReference(
@@ -171,7 +174,7 @@ class ScreenshotService(
 
         val info = ScreenshotInfoDto(screenshotInfo.text, screenshotInfo.positions)
 
-        val (screenshot, originalDimension, targetDimension) = saveScreenshot(image, key)
+        val (screenshot, originalDimension, targetDimension) = saveScreenshot(image, activityKey = key)
         setDescription(screenshot, screenshotInfo.description)
 
         addReference(key, screenshot, info, originalDimension, targetDimension)
@@ -185,7 +188,7 @@ class ScreenshotService(
    */
   fun saveScreenshot(
     image: UploadedImage,
-    key: Key? = null,
+    activityKey: Key?,
   ): CreateScreenshotResult {
     val img =
       fileStorage
@@ -203,7 +206,14 @@ class ScreenshotService(
           UPLOADED_IMAGES_STORAGE_FOLDER_NAME + "/" + image.thumbnailFilenameWithExtension,
         )
     val screenshot =
-      saveScreenshot(img, middleSized, thumbnail, image.location, Dimension(image.width, image.height), key)
+      saveScreenshot(
+        img,
+        middleSized,
+        thumbnail,
+        image.location,
+        Dimension(image.width, image.height),
+        activityKey,
+      )
     imageUploadService.delete(image)
     return CreateScreenshotResult(
       screenshot = screenshot,
@@ -221,10 +231,10 @@ class ScreenshotService(
     thumbnail: ByteArray,
     location: String?,
     dimension: Dimension,
-    key: Key? = null,
+    activityKey: Key? = null,
   ): Screenshot {
     val screenshot = Screenshot()
-    screenshot.key = key
+    screenshot.activityKey = activityKey
     screenshot.extension = "png"
     screenshot.location = location
     screenshot.width = dimension.width
@@ -274,11 +284,13 @@ class ScreenshotService(
 
     checkScreenshotsPerKeyLimit(keyScreenshots)
 
-    val keyByImageId =
+    val firstKeyByImageId =
       keyScreenshots
         .flatMap { (key, screenshots) -> screenshots.map { it.uploadedImageId to key } }
+        .distinctBy { (imageId, _) -> imageId }
         .toMap()
-    val createdScreenshots = images.mapValues { (id, image) -> saveScreenshot(image, keyByImageId[id]) }
+    val createdScreenshots =
+      images.mapValues { (id, image) -> saveScreenshot(image, activityKey = firstKeyByImageId[id]) }
 
     keyScreenshots
       .flatMap { (key, screenshots) -> screenshots.map { key to it } }
@@ -356,33 +368,22 @@ class ScreenshotService(
   ) {
     screenshotIds ?: return
     val references = keyScreenshotReferenceRepository.findAll(key, screenshotIds)
-    references.forEach { it.screenshot.key = it.key }
-    keyScreenshotReferenceRepository.deleteAll(references)
-    val screenshotReferences =
-      keyScreenshotReferenceRepository
-        .findAll(screenshotIds)
-        .groupBy { it.screenshot.id }
-    screenshotIds.forEach {
-      if (screenshotReferences[it] == null) {
-        delete(it)
-      }
-    }
+    removeScreenshotReferences(references)
   }
 
   @Transactional
   fun removeScreenshotReferences(references: List<KeyScreenshotReference>) {
-    references.forEach { it.screenshot.key = it.key }
-    val screenshotIds = references.map { it.screenshot.id }.toSet()
+    val removed = references.distinctBy { it.screenshot.id }
+    removed.forEach { it.screenshot.activityKey = it.key }
     keyScreenshotReferenceRepository.deleteAll(references)
-    val screenshotReferences =
+    val stillUsedIds =
       keyScreenshotReferenceRepository
-        .findAll(screenshotIds)
-        .groupBy { it.screenshot.id }
-    screenshotIds.forEach {
-      if (screenshotReferences[it].isNullOrEmpty()) {
-        delete(it)
-      }
-    }
+        .findAll(removed.map { it.screenshot.id })
+        .map { it.screenshot.id }
+        .toSet()
+    val (stillUsed, unused) = removed.map { it.screenshot }.partition { it.id in stillUsedIds }
+    unused.forEach { delete(it.id) }
+    stillUsed.forEach { interceptedEventsManager.onDetached(Hibernate.unproxy(it, Screenshot::class.java)) }
   }
 
   private fun delete(it: Long) {

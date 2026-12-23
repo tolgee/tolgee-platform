@@ -20,7 +20,7 @@ import org.hibernate.annotations.ColumnDefault
 
 @Entity
 @ActivityLoggedEntity
-@ActivityEntityDescribingPaths(paths = ["key"])
+@ActivityEntityDescribingPaths(paths = ["key=activityKey"])
 @Table(indexes = [Index(name = "screenshot_location_idx", columnList = "location")])
 class Screenshot :
   StandardAuditModel(),
@@ -28,9 +28,8 @@ class Screenshot :
   @OneToMany(mappedBy = "screenshot", orphanRemoval = true)
   var keyScreenshotReferences: MutableList<KeyScreenshotReference> = mutableListOf()
 
-  /** The key the screenshot is being added to or removed from. Set only for the activity log. */
   @Transient
-  var key: Key? = null
+  var activityKey: Key? = null
 
   /**
    * For legacy projects the path was ${key.project.id}/${key.id}
@@ -88,7 +87,7 @@ class Screenshot :
   @ColumnDefault("0")
   var height: Int = 0
 
-  override fun resolveKey(): Key? = key
+  override fun resolveKey(): Key? = activityKey
 
   override fun equals(other: Any?): Boolean {
     if (this === other) return true

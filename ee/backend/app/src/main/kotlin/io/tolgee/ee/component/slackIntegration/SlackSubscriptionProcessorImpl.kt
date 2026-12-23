@@ -1,6 +1,7 @@
 package io.tolgee.ee.component.slackIntegration
 
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.activity.projectActivity.BranchScope
 import io.tolgee.activity.projectActivity.ProjectActivityViewByRevisionProvider
 import io.tolgee.api.IProjectActivityModelAssembler
 import io.tolgee.component.automations.processors.SlackSubscriptionProcessor
@@ -32,6 +33,7 @@ class SlackSubscriptionProcessorImpl(
       ProjectActivityViewByRevisionProvider(
         applicationContext = applicationContext,
         activityRevisionId,
+        branchScope = BranchScope.Default,
         onlyCountInListAbove =
           when {
             isBigOperation -> maxMessages

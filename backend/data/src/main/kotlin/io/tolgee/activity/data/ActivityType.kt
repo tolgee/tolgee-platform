@@ -7,6 +7,7 @@ import io.tolgee.model.EntityWithId
 import io.tolgee.model.Language
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.translationMemory.TranslationMemory
+import io.tolgee.service.dataImport.ImportActivityParamsProvider
 import io.tolgee.service.translation.CommentActivityParamsProvider
 import kotlin.reflect.KClass
 
@@ -43,7 +44,7 @@ enum class ActivityType(
   BATCH_KEY_HARD_DELETE(true),
   CREATE_KEY,
   COMPLEX_EDIT,
-  IMPORT(true),
+  IMPORT(true, paramsProvider = ImportActivityParamsProvider::class),
   CREATE_LANGUAGE,
   EDIT_LANGUAGE,
   DELETE_LANGUAGE(restrictEntitiesInList = arrayOf(Language::class)),
@@ -133,4 +134,10 @@ enum class ActivityType(
   BRANCH_MERGE(onlyCountsInList = true, paramsProvider = BranchMergeActivityParamsProvider::class),
   QA_ISSUE_IGNORE,
   QA_ISSUE_UNIGNORE,
+  ;
+
+  companion object {
+    /** A merge, or a review that only scored translations, is worth listing even when it changed no logged field. */
+    val hiddenWithoutChanges = entries.filter { it.onlyCountsInList && it !in listOf(BRANCH_MERGE, AI_REVIEW) }
+  }
 }

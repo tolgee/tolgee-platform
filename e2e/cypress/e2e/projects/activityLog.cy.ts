@@ -6,12 +6,12 @@ import {
   deleteSelected,
   executeBatchOperation,
   selectAll,
-  selectOperation,
+  selectBatchLanguage,
+  selectOperationById,
 } from '../../common/batchOperations';
 import { createComment, resolveComment } from '../../common/comments';
 import { importJson } from '../../common/import';
-import { waitForGlobalLoading } from '../../common/loading';
-import { confirmStandard, dismissMenu, gcy } from '../../common/shared';
+import { confirmStandard, gcy } from '../../common/shared';
 import { setStateToReviewed } from '../../common/state';
 import {
   createTranslation,
@@ -19,13 +19,12 @@ import {
   editKeyName,
   visitTranslations,
 } from '../../common/translations';
-import { E2ActivityLog } from '../../compounds/E2ActivityLog';
+import { E2ActivityChecker } from '../../compounds/E2ActivityChecker';
 
-// "a-key" with a translation in every language and key1 to key100 with an English one
-const KEY_COUNT = 101;
+const GENERATED_KEY_COUNT = 101;
 
 describe('Activity log', { scrollBehavior: false }, () => {
-  const log = new E2ActivityLog();
+  const activity = new E2ActivityChecker();
   let projectId: number;
 
   beforeEach(() => {
@@ -42,10 +41,10 @@ describe('Activity log', { scrollBehavior: false }, () => {
 
   it('shows an import of new keys', () => {
     importJson(projectId, { new1: 'one', new2: 'two', new3: 'three' });
-    log
-      .visit(projectId)
-      .assertTitleContains('IMPORT', '3')
-      .openDetail('IMPORT')
+    activity
+      .visitDashboard(projectId)
+      .assertLatestImported({ keys: 3, translations: 3 })
+      .openLatestDetail('IMPORT')
       .assertEntityCount('Key', 3)
       .assertEntityCount('Translation', 3)
       .assertField('Key', 'name', 'new1', 'new2', 'new3')
@@ -58,12 +57,12 @@ describe('Activity log', { scrollBehavior: false }, () => {
       { key1: 'imported1', key2: 'imported2' },
       { override: true }
     );
-    log
-      .visit(projectId)
-      .openDetail('IMPORT')
+    activity
+      .visitDashboard(projectId)
+      .assertLatestImported({ keys: 0, translations: 2 })
+      .openLatestDetail('IMPORT')
       .assertEntityCount('Translation', 2)
       .assertField('Translation', 'text', 'imported1', 'imported2');
-    gcy('activity-detail-dialog').should('not.contain', 'Imported 0');
   });
 
   it('shows auto translation', () => {
@@ -76,89 +75,91 @@ describe('Activity log', { scrollBehavior: false }, () => {
     gcy('translation-text')
       .contains('hello translated with')
       .should('be.visible');
-    log
-      .visit(projectId)
-      .openDetail('AUTO_TRANSLATE')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('AUTO_TRANSLATE')
       .assertEntityCount('Translation', 2)
       .assertEntityContains('Translation', 'auto-key')
       .assertField('Translation', 'text', 'from en to de', 'from en to cs');
   });
 
-  it('shows machine translation of more keys than one page, once', () => {
+  it('shows every key of a machine translation larger than one detail page', () => {
     machineTranslateAll();
-    log
-      .visit(projectId)
-      .openDetail('BATCH_MACHINE_TRANSLATE')
-      .assertEntityCount('Translation', KEY_COUNT)
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_MACHINE_TRANSLATE')
+      .assertEntityCount('Translation', GENERATED_KEY_COUNT)
       .assertField('Translation', 'text', 'from en to de');
+  });
 
+  it('does not log a repeated machine translation that changes nothing', () => {
     machineTranslateAll();
-    log.visit(projectId);
-    gcy('activity-compact')
-      .filter('[data-cy-type="BATCH_MACHINE_TRANSLATE"]')
-      .should('have.length', 1);
+    machineTranslateAll();
+    activity
+      .visitDashboard(projectId)
+      .assertActivityCount('BATCH_MACHINE_TRANSLATE', 1);
   });
 
   it('shows pre-translation from memory', () => {
     visitTranslations(projectId);
     selectAll();
-    selectOperation('Translate from memory');
+    selectOperationById('pre_translate');
     executeBatchOperation();
-    log
-      .visit(projectId)
-      .openDetail('BATCH_PRE_TRANSLATE_BY_TM')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_PRE_TRANSLATE_BY_TM')
       .assertField('Translation', 'text', 'de');
   });
 
   it('shows tagging and untagging', () => {
-    changeTags('Add tags', 'Add');
-    changeTags('Remove tags', 'new-tag');
-    log
-      .visit(projectId)
-      .openDetail('BATCH_TAG_KEYS')
-      .assertEntityCount('KeyMeta', KEY_COUNT)
+    batchAddTag('new-tag');
+    batchRemoveTag('new-tag');
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_TAG_KEYS')
+      .assertEntityCount('KeyMeta', GENERATED_KEY_COUNT)
       .assertEntityContains('KeyMeta', 'a-key')
       .assertField('KeyMeta', 'tags', 'new-tag');
-    log
-      .visit(projectId)
-      .openDetail('BATCH_UNTAG_KEYS')
-      .assertEntityCount('KeyMeta', KEY_COUNT)
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_UNTAG_KEYS')
+      .assertEntityCount('KeyMeta', GENERATED_KEY_COUNT)
       .assertField('KeyMeta', 'tags', 'new-tag');
   });
 
   it('shows copying, state change and clearing of translations', () => {
     visitTranslations(projectId);
     selectAll();
-    selectOperation('Copy translations');
+    selectOperationById('copy_translations');
     gcy('batch-operation-copy-source-select').click();
     gcy('batch-operation-copy-source-select-item').contains('English').click();
-    selectLanguage('German');
+    selectBatchLanguage('de');
     executeBatchOperation();
 
     selectAll();
-    selectOperation('Mark as reviewed');
-    selectLanguage('English');
+    selectOperationById('mark_as_reviewed');
+    selectBatchLanguage('en');
     executeBatchOperation();
 
     selectAll();
-    selectOperation('Clear translations');
-    selectLanguage('English');
+    selectOperationById('clear_translations');
+    selectBatchLanguage('en');
     executeBatchOperation();
 
-    log
-      .visit(projectId)
-      .openDetail('BATCH_COPY_TRANSLATIONS')
-      .assertEntityCount('Translation', KEY_COUNT)
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_COPY_TRANSLATIONS')
+      .assertEntityCount('Translation', GENERATED_KEY_COUNT)
       .assertField('Translation', 'text', 'de', 'en');
-    log
-      .visit(projectId)
-      .openDetail('BATCH_SET_TRANSLATION_STATE')
-      .assertEntityCount('Translation', KEY_COUNT)
-      .assertField('Translation', 'state', 'Translated', 'Reviewed');
-    log
-      .visit(projectId)
-      .openDetail('BATCH_CLEAR_TRANSLATIONS')
-      .assertEntityCount('Translation', KEY_COUNT)
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_SET_TRANSLATION_STATE')
+      .assertEntityCount('Translation', GENERATED_KEY_COUNT)
+      .assertStateChange('TRANSLATED', 'REVIEWED');
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('BATCH_CLEAR_TRANSLATIONS')
+      .assertEntityCount('Translation', GENERATED_KEY_COUNT)
       .assertField('Translation', 'text', 'en');
   });
 
@@ -166,10 +167,10 @@ describe('Activity log', { scrollBehavior: false }, () => {
     visitTranslations(projectId);
     selectAll();
     deleteSelected();
-    log
-      .visit(projectId)
-      .openDetail('KEY_SOFT_DELETE')
-      .assertEntityCount('Key', KEY_COUNT)
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('KEY_SOFT_DELETE')
+      .assertEntityCount('Key', GENERATED_KEY_COUNT)
       .assertEntityContains('Key', 'a-key');
   });
 
@@ -182,31 +183,31 @@ describe('Activity log', { scrollBehavior: false }, () => {
     resolveComment('my comment');
     editKeyName('a-created-key', 'a-renamed-key');
 
-    log
-      .visit(projectId)
-      .openDetail('CREATE_KEY')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('CREATE_KEY')
       .assertField('Key', 'name', 'a-created-key')
       .assertField('Translation', 'text', 'first text');
-    log
-      .visit(projectId)
-      .openDetail('SET_TRANSLATIONS')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('SET_TRANSLATIONS')
       .assertEntityCount('Translation', 1)
       .assertField('Translation', 'text', 'first', 'second');
-    log
-      .visit(projectId)
-      .openDetail('SET_TRANSLATION_STATE')
-      .assertField('Translation', 'state', 'Translated', 'Reviewed');
-    log
-      .visit(projectId)
-      .openDetail('TRANSLATION_COMMENT_ADD')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('SET_TRANSLATION_STATE')
+      .assertStateChange('TRANSLATED', 'REVIEWED');
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('TRANSLATION_COMMENT_ADD')
       .assertField('TranslationComment', 'text', 'my comment');
-    log
-      .visit(projectId)
-      .openDetail('TRANSLATION_COMMENT_SET_STATE')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('TRANSLATION_COMMENT_SET_STATE')
       .assertEntityCount('TranslationComment', 1);
-    log
-      .visit(projectId)
-      .openDetail('KEY_NAME_EDIT')
+    activity
+      .visitDashboard(projectId)
+      .openLatestDetail('KEY_NAME_EDIT')
       .assertField('Key', 'name', 'a-created-key', 'a-renamed-key');
   });
 
@@ -223,10 +224,10 @@ describe('Activity log', { scrollBehavior: false }, () => {
     gcy('screenshot-thumbnail').should('not.exist');
 
     ['SCREENSHOT_ADD', 'SCREENSHOT_DELETE'].forEach((type) =>
-      log
-        .visit(projectId)
-        .assertTitleContains(type, 'a-key')
-        .openDetail(type)
+      activity
+        .visitDashboard(projectId)
+        .assertLatestContains(type, 'a-key')
+        .openLatestDetail(type)
         .assertEntityCount('Screenshot', 1)
         .assertEntityContains('Screenshot', 'a-key')
     );
@@ -235,25 +236,24 @@ describe('Activity log', { scrollBehavior: false }, () => {
   function machineTranslateAll() {
     visitTranslations(projectId);
     selectAll();
-    selectOperation('Machine translation');
+    selectOperationById('machine_translate');
     executeBatchOperation();
   }
 
-  function changeTags(operation: string, option: string) {
+  function batchAddTag(tag: string) {
+    changeTag('add_tags', tag);
+  }
+
+  function batchRemoveTag(tag: string) {
+    changeTag('remove_tags', tag);
+  }
+
+  function changeTag(operationId: string, tag: string) {
     visitTranslations(projectId);
     selectAll();
-    selectOperation(operation);
-    gcy('tag-autocomplete-input').type('new-tag');
-    gcy('tag-autocomplete-option').contains(option).click();
+    selectOperationById(operationId);
+    gcy('tag-autocomplete-input').type(tag);
+    gcy('tag-autocomplete-option').should('have.length', 1).click();
     executeBatchOperation();
-  }
-
-  function selectLanguage(language: string) {
-    gcy('batch-operations-section')
-      .findDcy('translations-language-select-form-control')
-      .click();
-    gcy('translations-language-select-item').contains(language).click();
-    dismissMenu();
-    waitForGlobalLoading();
   }
 });

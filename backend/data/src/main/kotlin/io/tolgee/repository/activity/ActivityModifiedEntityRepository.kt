@@ -48,14 +48,14 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
 
   @Query(
     """
-      select ame from ActivityModifiedEntity ame
-        left join Branch b on ame.branchId = b.id
-        where (:projectId is null or ame.activityRevision.projectId = :projectId)
-        and ame.activityRevision.id in :revisionIds
-        and cast(empty_json(ame.modifications) as boolean) = false 
-        and (:filterEntityClass is null or ame.entityClass in :filterEntityClass)
+      select me from ActivityModifiedEntity me
+        left join Branch b on me.branchId = b.id
+        where (:projectId is null or me.activityRevision.projectId = :projectId)
+        and me.activityRevision.id in :revisionIds
+        and $HAS_VISIBLE_CHANGE
+        and (:filterEntityClass is null or me.entityClass in :filterEntityClass)
         and ((b.id = :branchId and b.deletedAt is null) or (:branchId is null and (b is null or b.isDefault)))
-        order by ame.activityRevision.id, ame.entityClass, ame.entityId
+        order by me.activityRevision.id, me.entityClass, me.entityId
     """,
   )
   fun getModifiedEntities(
@@ -107,4 +107,10 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     """,
   )
   fun findModifiedTranslationLanguageTags(revisionId: Long): List<String>
+
+  companion object {
+    /** Screenshot has no logged field, so its rows have no modifications. */
+    const val HAS_VISIBLE_CHANGE =
+      "(cast(empty_json(me.modifications) as boolean) = false or me.entityClass = 'Screenshot')"
+  }
 }

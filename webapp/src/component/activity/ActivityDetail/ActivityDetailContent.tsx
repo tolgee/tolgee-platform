@@ -55,8 +55,6 @@ export const ActivityDetailContent = ({
   const filteredActivity = useMemo(() => buildActivity(data, true), [data]);
 
   const isBatch = !data?.modifiedEntities;
-  const withBranch = (url: string) =>
-    branch ? applyBranchToUrl(url, branch) : url;
   const translationsUrl = `${LINKS.PROJECT_TRANSLATIONS.build({
     [PARAMS.PROJECT_ID]: project.id,
   })}?activity=${data.revisionId}`;
@@ -73,10 +71,11 @@ export const ActivityDetailContent = ({
             <Button
               color="primary"
               size="medium"
-              href={withBranch(
+              href={applyBranchToUrl(
                 LINKS.PROJECT_TRANSLATIONS_TRASH.build({
                   [PARAMS.PROJECT_ID]: project.id,
-                })
+                }),
+                branch
               )}
               endIcon={<Share03 width={18} />}
               target="_blank"
@@ -89,7 +88,7 @@ export const ActivityDetailContent = ({
             <Button
               color="primary"
               size="medium"
-              href={withBranch(translationsUrl)}
+              href={applyBranchToUrl(translationsUrl, branch)}
               endIcon={<Share03 width={18} />}
               target="_blank"
               rel="noreferrer noopener"

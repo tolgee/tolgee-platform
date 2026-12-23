@@ -227,6 +227,31 @@ class CommunityProfileControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `the feed shows changes made on a branch until the branch is deleted`() {
+    val branchId =
+      jdbcTemplate.queryForObject(
+        "insert into branch (id, name, project_id, is_default, is_protected, revision, pending, " +
+          "created_at, updated_at) " +
+          "values (nextval('hibernate_sequence'), 'feature', ?, false, false, 0, false, now(), now()) returning id",
+        Long::class.java,
+        testData.publicProject.id,
+      )
+    jdbcTemplate.update(
+      "update activity_modified_entity set branch_id = ? where entity_class = 'TranslationComment'",
+      branchId,
+    )
+    val commentText = "_embedded.activities[0].modifiedEntities.TranslationComment[0].modifications.text.new"
+    performAuthGet("/v2/users/${testData.alice.id}/community-activity")
+      .andIsOk
+      .andAssertThatJson { node(commentText).isEqualTo("Looks right") }
+
+    jdbcTemplate.update("update branch set deleted_at = now() where id = ?", branchId)
+    performAuthGet("/v2/users/${testData.alice.id}/community-activity")
+      .andIsOk
+      .andAssertThatJson { node(commentText).isAbsent() }
+  }
+
+  @Test
   fun `the feed lists public translation activity newest first with project, key and language, no author`() {
     jdbcTemplate.update(
       "insert into activity_revision (id, project_id, author_id, type, \"timestamp\") " +
