@@ -8,7 +8,6 @@ import io.tolgee.dtos.request.branching.ApplyBranchMergeRequest
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
-import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.mcp.McpRequestContext
 import io.tolgee.mcp.McpToolsProvider
@@ -33,7 +32,7 @@ class BranchMcpTools(
   private val transactionManager: PlatformTransactionManager,
 ) : McpToolsProvider {
   companion object {
-    private const val PAGE_SIZE = 100
+    private const val MERGE_PAGE_SIZE = 50
     private val branchControllerClass =
       Class.forName("io.tolgee.ee.api.v2.controllers.branching.BranchController")
     private val createBranchModelClass =
@@ -146,11 +145,11 @@ class BranchMcpTools(
       "Preview branch merge",
       McpToolEffect.IDEMPOTENT_WRITE,
       "Show what merging a branch into the branch it was created from would change, without merging it: the keys " +
-        "added, updated and deleted, and the conflicts (keys changed in both branches). Returns up to $PAGE_SIZE " +
-        "changes per page. The preview is stored and shared with the Tolgee web app, with the resolutions of its " +
-        "conflicts. When either branch has changed since, calling this again brings it up to date and gives the " +
-        "changes new IDs. Then resolve the conflicts with resolve_branch_merge_conflicts and merge with " +
-        "merge_branch. $NEEDS_BRANCHING",
+        "added, updated and deleted, and the conflicts (keys where both branches changed the same thing). Returns " +
+        "up to $MERGE_PAGE_SIZE changes per page. The preview is stored and shared with the Tolgee web app, with " +
+        "the resolutions of its conflicts. When either branch has changed since, calling this again brings it up " +
+        "to date and gives the changes new IDs. Then resolve the conflicts with resolve_branch_merge_conflicts " +
+        "and merge with merge_branch. $NEEDS_BRANCHING",
       toolSchema {
         projectId()
         string("branch", "Name of the branch to merge", required = true)
@@ -166,11 +165,10 @@ class BranchMcpTools(
       mcpRequestContext.executeAs(previewMergeSpec, request.arguments.getProjectId()) {
         val merge =
           executeInNewTransaction(transactionManager) {
-            val merge = branchesFacade.getMerge(getOrCreateMergeId(request.arguments.requireString("branch")))
-            if (merge.revisionsMatch) merge else branchesFacade.refreshMerge(merge.id)
+            getUpToDateMerge(request.arguments.requireString("branch"))
           }
         val type = request.arguments.getString("type")?.let { BranchKeyMergeChangeType.valueOf(it) }
-        val pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, PAGE_SIZE)
+        val pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, MERGE_PAGE_SIZE)
         executeInNewTransaction(transactionManager) {
           BranchMergePreview(
             summary = merge.toSummary(),
@@ -194,31 +192,30 @@ class BranchMcpTools(
         string("branch", "Name of the branch to merge", required = true)
         string(
           "resolution",
-          "SOURCE keeps the version of the merged branch, TARGET the version of the branch it is merged into",
+          "Which side wins where both branches changed the same thing: SOURCE is the merged branch, TARGET the " +
+            "branch it is merged into. What only one branch changed is kept either way.",
           required = true,
           enum = BranchKeyMergeResolutionType.entries.map { it.name },
         )
         numberArray(
           "changeIds",
-          "Optional: changeId of the conflicts to resolve, from preview_branch_merge. Without it, all conflicts are " +
-            "resolved this way, including those already resolved.",
+          "Optional: changeId of the conflicts to resolve, from preview_branch_merge, at most $MERGE_PAGE_SIZE. " +
+            "Without it, all conflicts are resolved this way, including those already resolved.",
         )
       },
       spec = resolveConflictsSpec,
     ) { request ->
       mcpRequestContext.executeAs(resolveConflictsSpec, request.arguments.getProjectId()) {
         val resolution = BranchKeyMergeResolutionType.valueOf(request.arguments.requireString("resolution"))
-        val changeIds = request.arguments.getLongList("changeIds")
+        val changeIds = request.arguments.getLongList("changeIds")?.toSet()
+        if (changeIds != null && changeIds.size !in 1..MERGE_PAGE_SIZE) {
+          invalidArgument("changeIds", "between 1 and $MERGE_PAGE_SIZE IDs")
+        }
         executeInNewTransaction(transactionManager) {
           val mergeId =
             findOpenMergeId(branchesFacade.getActiveBranch(request.arguments.requireString("branch")))
               ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
-          if (changeIds == null) {
-            branchesFacade.resolveAllMergeConflicts(mergeId, ResolveAllBranchMergeConflictsRequest(resolution))
-          }
-          changeIds?.forEach {
-            branchesFacade.resolveMergeConflict(mergeId, ResolveBranchMergeConflictRequest(it, resolution))
-          }
+          resolveConflicts(mergeId, changeIds, resolution)
           ResolvedBranchMergeConflicts(branchesFacade.getMerge(mergeId).keyUnresolvedConflictsCount)
         }
       }
@@ -230,24 +227,47 @@ class BranchMcpTools(
       McpToolEffect.DESTRUCTIVE,
       "Merge a branch into the branch it was created from: adds, updates and deletes keys there. This cannot be " +
         "undone. Preview it with preview_branch_merge first. Merges nothing and fails with " +
-        "branch_merge_conflicts_not_resolved, listing up to $PAGE_SIZE of the conflicting keys, when there are " +
-        "conflicts left to resolve, and with branch_merge_revision_not_valid when either branch has changed since " +
-        "the preview: call preview_branch_merge again. $NEEDS_BRANCHING",
+        "branch_merge_conflicts_not_resolved, listing the conflicting keys, when there are conflicts left to " +
+        "resolve, and with branch_merge_revision_not_valid when either branch has changed since the stored preview " +
+        "was last brought up to date, by you or by anyone in the web app: call preview_branch_merge again. " +
+        NEEDS_BRANCHING,
       toolSchema {
         projectId()
         string("branch", "Name of the branch to merge", required = true)
-        boolean("deleteBranch", "Optional: delete the branch after the merge (default false)")
+        boolean(
+          "deleteBranch",
+          "Optional: delete the branch after the merge and cancel its unfinished tasks (default false)",
+        )
       },
       spec = mergeSpec,
     ) { request ->
       mcpRequestContext.executeAs(mergeSpec, request.arguments.getProjectId()) {
         executeInNewTransaction(transactionManager) {
           val merge = branchesFacade.getMerge(getOrCreateMergeId(request.arguments.requireString("branch")))
-          if (merge.revisionsMatch && merge.keyUnresolvedConflictsCount > 0) throwConflictsNotResolved(merge.id)
           branchesFacade.applyMerge(merge.id, request.arguments.getBoolean("deleteBranch") ?: false)
           MergedBranch(merged = true, summary = merge.toSummary())
         }
       }
+    }
+  }
+
+  private fun getUpToDateMerge(branchName: String): BranchMergeView {
+    val merge = branchesFacade.getMerge(getOrCreateMergeId(branchName))
+    if (merge.revisionsMatch) return merge
+    return branchesFacade.refreshMerge(merge.id)
+  }
+
+  private fun resolveConflicts(
+    mergeId: Long,
+    changeIds: Set<Long>?,
+    resolution: BranchKeyMergeResolutionType,
+  ) {
+    if (changeIds == null) {
+      branchesFacade.resolveAllMergeConflicts(mergeId, ResolveAllBranchMergeConflictsRequest(resolution))
+      return
+    }
+    changeIds.forEach {
+      branchesFacade.resolveMergeConflict(mergeId, ResolveBranchMergeConflictRequest(it, resolution))
     }
   }
 
@@ -257,18 +277,6 @@ class BranchMcpTools(
   }
 
   private fun findOpenMergeId(branch: Branch): Long? = branch.lastMerge?.takeUnless { it.isMerged }?.id
-
-  private fun throwConflictsNotResolved(mergeId: Long): Nothing {
-    val conflicts =
-      branchesFacade.getMergeChanges(mergeId, BranchKeyMergeChangeType.CONFLICT, PageRequest.of(0, PAGE_SIZE))
-    throw BadRequestException(
-      Message.BRANCH_MERGE_CONFLICTS_NOT_RESOLVED,
-      conflicts.content
-        .filter { it.resolutionType == null }
-        .map { it.toResult() }
-        .map { hashMapOf("keyName" to it.keyName, "namespace" to it.namespace) },
-    )
-  }
 
   private fun BranchMergeView.toSummary() =
     BranchMergeSummary(
@@ -283,24 +291,35 @@ class BranchMcpTools(
     val key = (sourceBranchKey ?: targetBranchKey)!!
     val sourceTexts = sourceBranchKey.textsByLanguage()
     val targetTexts = targetBranchKey.textsByLanguage()
-    val languages =
-      changedTranslations
-        ?: (sourceTexts + targetTexts)
-          .filterValues { it != null }
-          .keys
-          .filter { it in allowedLanguageTags!! }
-          .sorted()
+    val mergedTexts = keyAfterMerge().textsByLanguage()
     return BranchMergeChangeResult(
       changeId = id,
       type = changeType,
       keyName = key.name,
       namespace = key.namespace?.name,
-      resolution = effectiveResolutionType,
+      resolution = resolutionType,
       sourceDescription = sourceBranchKey?.keyMeta?.description,
       targetDescription = targetBranchKey?.keyMeta?.description,
-      translations = languages.map { BranchMergeTranslation(it, sourceTexts[it], targetTexts[it]) },
+      translations =
+        (changedTranslations ?: key.translatedLanguages(allowedLanguageTags!!)).map {
+          BranchMergeTranslation(it, sourceTexts[it], targetTexts[it], mergedTexts[it])
+        },
     )
   }
+
+  private fun BranchMergeChangeView.keyAfterMerge(): Key? =
+    when (changeType) {
+      BranchKeyMergeChangeType.ADD -> sourceBranchKey
+      BranchKeyMergeChangeType.DELETE -> null
+      BranchKeyMergeChangeType.UPDATE, BranchKeyMergeChangeType.CONFLICT -> mergedBranchKey
+    }
+
+  private fun Key.translatedLanguages(allowedLanguageTags: Set<String>): List<String> =
+    textsByLanguage()
+      .filterValues { it != null }
+      .keys
+      .filter { it in allowedLanguageTags }
+      .sorted()
 
   private fun Key?.textsByLanguage(): Map<String, String?> =
     this?.translations.orEmpty().associate { it.language.tag to it.text }

@@ -228,15 +228,22 @@ data class BranchMergeTranslation(
   @Schema(description = "Tag of the language") val languageTag: String,
   @Schema(description = "Text in the merged branch, null when not translated") val sourceText: String?,
   @Schema(description = "Current text in the target branch, null when not translated") val targetText: String?,
+  @Schema(
+    description = "Text in the target branch after the merge, null when there is none or the conflict is unresolved",
+  )
+  val mergedText: String?,
 )
 
 data class BranchMergeChangeResult(
-  @Schema(description = "ID of the change, for resolve_branch_merge_conflicts") val changeId: Long,
+  @Schema(description = "ID of the change. resolve_branch_merge_conflicts takes the IDs of conflicts")
+  val changeId: Long,
   @Schema(description = "What the merge does with the key in the target branch") val type: BranchKeyMergeChangeType,
   @Schema(description = "Name of the key") val keyName: String,
   @Schema(description = "Namespace of the key, null when it has none") val namespace: String?,
   @Schema(
-    description = "Which side wins: SOURCE is the merged branch, TARGET the target branch. Null if unresolved",
+    description =
+      "Which side wins where both branches changed the same thing: SOURCE is the merged branch, TARGET the " +
+        "target branch. Null only for an unresolved conflict",
   )
   val resolution: BranchKeyMergeResolutionType?,
   @Schema(description = "Description of the key in the merged branch") val sourceDescription: String?,
@@ -248,9 +255,7 @@ data class BranchMergeChangeResult(
 data class BranchMergePreview(
   @JsonUnwrapped val summary: BranchMergeSummary,
   @Schema(description = "Number of conflicts to resolve before the merge") val unresolvedConflicts: Long,
-  @Schema(
-    description = "Number of unfinished tasks in the branch, moved to the default branch if it is deleted",
-  )
+  @Schema(description = "Number of unfinished tasks in the branch. merge_branch with deleteBranch cancels them")
   val uncompletedTasks: Long,
   @JsonUnwrapped val changes: Paged<BranchMergeChangeResult>,
 )

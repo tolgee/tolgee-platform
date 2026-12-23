@@ -64,6 +64,10 @@ class BranchServiceImpl(
     translationSnapshotRepository,
     keyMetaSnapshotRepository,
   ) {
+  companion object {
+    private const val MAX_REPORTED_CONFLICTS = 100
+  }
+
   override fun getBranches(
     projectId: Long,
     page: Pageable,
@@ -221,7 +225,7 @@ class BranchServiceImpl(
         throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
       }
       if (!merge.isResolved) {
-        throw BadRequestException(Message.BRANCH_MERGE_CONFLICTS_NOT_RESOLVED)
+        throw BadRequestException(Message.BRANCH_MERGE_CONFLICTS_NOT_RESOLVED, unresolvedKeys(merge))
       }
     }
     val mergedMerge = branchMergeService.applyMerge(merge)
@@ -242,6 +246,13 @@ class BranchServiceImpl(
       }
     }
   }
+
+  private fun unresolvedKeys(merge: BranchMerge): List<HashMap<String, String?>> =
+    merge.changes
+      .filter { !it.isResolved }
+      .take(MAX_REPORTED_CONFLICTS)
+      .mapNotNull { it.sourceKey }
+      .map { hashMapOf("keyName" to it.name, "namespace" to it.namespace?.name) }
 
   override fun getBranchMergeView(
     projectId: Long,

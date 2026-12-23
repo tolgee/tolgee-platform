@@ -65,7 +65,8 @@ class BranchMergeExecutor(
       BranchKeyMergeChangeType.ADD -> applyAddition(change, merge.targetBranch)
       BranchKeyMergeChangeType.UPDATE -> change.withSnapshotKey(snapshotKeys) { applyUpdate(change, it) }
       BranchKeyMergeChangeType.DELETE -> applyDeletion(change)
-      BranchKeyMergeChangeType.CONFLICT -> change.withSnapshotKey(snapshotKeys) { applyConflict(change, it) }
+      // a key created in both branches conflicts without having a snapshot
+      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshotKeys[change.targetKey?.id])
     }
   }
 
@@ -104,7 +105,7 @@ class BranchMergeExecutor(
 
   private fun applyConflict(
     change: BranchMergeChange,
-    keySnapshot: KeySnapshot,
+    keySnapshot: KeySnapshot?,
   ) {
     change.resolution ?: throw BranchMergeConflictNotResolvedException()
     applyUpdate(change, keySnapshot)
@@ -112,7 +113,7 @@ class BranchMergeExecutor(
 
   private fun applyUpdate(
     change: BranchMergeChange,
-    snapshotKey: KeySnapshot,
+    snapshotKey: KeySnapshot?,
   ) {
     val resolution = change.resolution ?: BranchKeyMergeResolutionType.SOURCE
     val sourceKey = change.sourceKey ?: return

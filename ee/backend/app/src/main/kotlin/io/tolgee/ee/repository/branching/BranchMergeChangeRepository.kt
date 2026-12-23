@@ -67,6 +67,7 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
       where sb.project.id = :projectId 
         and bm.id = :mergeId 
         and bmc.id = :changeId
+        and bmc.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT
         and bm.mergedAt IS NULL
     """,
   )

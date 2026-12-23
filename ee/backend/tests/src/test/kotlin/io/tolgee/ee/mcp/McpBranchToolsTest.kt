@@ -4,8 +4,8 @@ import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
-import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
 import io.tolgee.service.branching.BranchService
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -158,13 +158,8 @@ class McpBranchToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `merge_branch merges the previewed changes and keeps the branch`() {
-    createKey("shared", "Old text", "main")
-    createKey("removed", "Removed text", "main")
-    createFeatureBranch()
-    createKey("added", "Added text", "feature")
-    setText("shared", "New text", "feature")
-    callToolAndGetJson(client, "delete_keys", mapOf("keyNames" to listOf("removed"), "branch" to "feature"))
+  fun `preview_branch_merge lists added, updated and deleted keys without merging them`() {
+    createBranchWithAddedUpdatedAndDeletedKey()
 
     val preview = preview()
 
@@ -175,10 +170,16 @@ class McpBranchToolsTest : AbstractMcpTest() {
     assertThat(preview["unresolvedConflicts"].asInt()).isZero()
     val changes = preview["items"].values().associateBy { it["keyName"].asString() }
     assertThat(changes.keys).containsExactlyInAnyOrder("shared", "added", "removed")
-    assertChange(changes["added"]!!, "ADD", sourceText = "Added text", targetText = null)
-    assertChange(changes["shared"]!!, "UPDATE", sourceText = "New text", targetText = "Old text")
-    assertChange(changes["removed"]!!, "DELETE", sourceText = null, targetText = "Removed text")
+    assertChange(changes["added"]!!, "ADD", source = "Added text", target = null, merged = "Added text")
+    assertChange(changes["shared"]!!, "UPDATE", source = "New text", target = "Old text", merged = "New text")
+    assertChange(changes["removed"]!!, "DELETE", source = null, target = "Removed text", merged = null)
+    assertThat(changes.values.map { it["resolution"].asString() }).containsOnly("SOURCE")
     assertThat(textOnMain("shared")).isEqualTo("Old text")
+  }
+
+  @Test
+  fun `merge_branch applies the changes, keeps the branch and logs one merge activity`() {
+    createBranchWithAddedUpdatedAndDeletedKey()
 
     val merged = callToolAndGetJson(client, "merge_branch", mapOf("branch" to "feature"))
 
@@ -189,6 +190,77 @@ class McpBranchToolsTest : AbstractMcpTest() {
     assertToolFails(client, "get_key", mapOf("keyName" to "removed", "branch" to "main"), "key_not_found")
     assertThat(branchNames()).contains("feature")
     assertThat(mergeActivityCount()).isEqualTo(1)
+  }
+
+  @Test
+  fun `a kept branch is merged again with only its new changes`() {
+    createFeatureBranch()
+    createKey("first", "First", "feature")
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+    createKey("second", "Second", "feature")
+
+    assertThat(preview()["items"].values().map { it["keyName"].asString() }).containsExactly("second")
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("second")).isEqualTo("Second")
+  }
+
+  @Test
+  fun `the preview shows that a text changed only in the target branch is kept`() {
+    addGerman()
+    createKey("key", mapOf("en" to "Old", "de" to "Alt"), "main")
+    createFeatureBranch()
+    setText("key", "New", "feature")
+    assertToolSucceeds(
+      client,
+      "set_translation",
+      mapOf("keyName" to "key", "translations" to mapOf("de" to "Neu"), "branch" to "main"),
+    )
+
+    val translations = preview()["items"][0]["translations"].values().associateBy { it["languageTag"].asString() }
+
+    assertThat(translations["en"]!!["mergedText"].asString()).isEqualTo("New")
+    assertThat(translations["de"]!!["sourceText"].asString()).isEqualTo("Alt")
+    assertThat(translations["de"]!!["mergedText"].asString()).isEqualTo("Neu")
+  }
+
+  @Test
+  fun `the preview hides languages the user may not view`() {
+    addGerman()
+    createFeatureBranch()
+    createKey("added", mapOf("en" to "Added", "de" to "Neu"), "feature")
+    val englishOnly = createClientOfUserViewingOnlyEnglish()
+
+    val change = callToolAndGetJson(englishOnly, "preview_branch_merge", mapOf("branch" to "feature"))["items"][0]
+
+    assertThat(change["translations"].values().map { it["languageTag"].asString() }).containsExactly("en")
+  }
+
+  @Test
+  fun `a conflict of a key created in both branches takes the chosen side`() {
+    createFeatureBranch()
+    createKey("same", "Main text", "main")
+    createKey("same", "Feature text", "feature")
+    preview()
+    resolve("SOURCE")
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("same")).isEqualTo("Feature text")
+  }
+
+  @Test
+  fun `resolve_branch_merge_conflicts refuses the id of a change that is not a conflict`() {
+    createFeatureBranch()
+    createKey("added", "Added text", "feature")
+    val changeId = preview()["items"][0]["changeId"].asLong()
+
+    assertToolFails(
+      client,
+      "resolve_branch_merge_conflicts",
+      mapOf("branch" to "feature", "resolution" to "TARGET", "changeIds" to listOf(changeId)),
+      "branch_merge_change_not_found",
+    )
   }
 
   @Test
@@ -218,7 +290,7 @@ class McpBranchToolsTest : AbstractMcpTest() {
     createConflicts("first", "second")
     val conflicts = preview("type" to "CONFLICT")["items"].values()
     val first = conflicts.single { it["keyName"].asString() == "first" }
-    assertChange(first, "CONFLICT", sourceText = "Feature text", targetText = "Main text")
+    assertChange(first, "CONFLICT", source = "Feature text", target = "Main text", merged = null)
     assertThat(first["resolution"].isNull).isTrue()
 
     val afterAll = resolve("TARGET")
@@ -237,12 +309,14 @@ class McpBranchToolsTest : AbstractMcpTest() {
   @Test
   fun `resolving one conflict leaves the others unresolved`() {
     createConflicts("first", "second")
-    val changeId = preview()["items"][0]["changeId"].asLong()
+    val first = preview()["items"].values().single { it["keyName"].asString() == "first" }
 
-    val resolved = resolve("SOURCE", "changeIds" to listOf(changeId))
+    val resolved = resolve("SOURCE", "changeIds" to listOf(first["changeId"].asLong()))
 
     assertThat(resolved["unresolvedConflicts"].asInt()).isEqualTo(1)
-    assertToolFails(client, "merge_branch", mapOf("branch" to "feature"), "branch_merge_conflicts_not_resolved")
+    val error = callToolAndGetError(client, "merge_branch", mapOf("branch" to "feature"))
+    assertThat(error["code"].asString()).isEqualTo("branch_merge_conflicts_not_resolved")
+    assertThat(error["params"].values().map { it["keyName"].asString() }).containsExactly("second")
   }
 
   @Test
@@ -277,13 +351,7 @@ class McpBranchToolsTest : AbstractMcpTest() {
     createKey("added", "Added text", "feature")
     preview()
     val limited =
-      createMcpClientWithPak(
-        createTestDataWithPak(
-          scopes = Scope.projectAssignable - setOf(Scope.BRANCH_MANAGEMENT, Scope.ADMIN),
-          pakKey = "limited_pak",
-          base = BaseTestData(userName = "limited_user", projectName = "limited_project"),
-        ).apiKey.encodedKey!!,
-      )
+      createClient(data.testData.user, Scope.projectAssignable - setOf(Scope.BRANCH_MANAGEMENT, Scope.ADMIN))
 
     mergeToolCalls("feature").forEach { (tool, arguments) ->
       assertToolFails(limited, tool, arguments, "operation_not_permitted")
@@ -306,6 +374,10 @@ class McpBranchToolsTest : AbstractMcpTest() {
       assertToolFails(client, tool, arguments, "branch_not_found")
     }
     assertToolFails(client, "merge_branch", mapOf("branch" to "main"), "origin_branch_not_found")
+  }
+
+  @Test
+  fun `resolve_branch_merge_conflicts needs a preview first`() {
     createFeatureBranch()
     assertToolFails(
       client,
@@ -322,8 +394,48 @@ class McpBranchToolsTest : AbstractMcpTest() {
       "merge_branch" to mapOf("branch" to branch),
     )
 
-  private fun createFeatureBranch() {
-    assertToolSucceeds(client, "create_branch", mapOf("name" to "feature", "originBranch" to "main"))
+  private fun addGerman() {
+    assertToolSucceeds(client, "create_language", mapOf("name" to "German", "tag" to "de"))
+  }
+
+  private fun createClientOfUserViewingOnlyEnglish(): McpSyncClient {
+    val scopes = setOf(Scope.BRANCH_MANAGEMENT, Scope.KEYS_VIEW, Scope.TRANSLATIONS_VIEW)
+    val viewer =
+      data.testData.root
+        .addUserAccount { username = "english_viewer" }
+        .self
+    data.testData.projectBuilder.addPermission {
+      project = data.testData.project
+      user = viewer
+      type = null
+      this.scopes = scopes.toTypedArray()
+      viewLanguages = mutableSetOf(data.testData.englishLanguage)
+    }
+    return createClient(viewer, scopes)
+  }
+
+  private fun createClient(
+    user: UserAccount,
+    scopes: Set<Scope>,
+  ): McpSyncClient {
+    val apiKey =
+      data.testData.projectBuilder
+        .addApiKey {
+          key = "second_pak"
+          scopesEnum = scopes.toMutableSet()
+          userAccount = user
+        }.self
+    testDataService.saveTestData(data.testData.root)
+    return createMcpClientWithPak(apiKey.encodedKey!!)
+  }
+
+  private fun createBranchWithAddedUpdatedAndDeletedKey() {
+    createKey("shared", "Old text", "main")
+    createKey("removed", "Removed text", "main")
+    createFeatureBranch()
+    createKey("added", "Added text", "feature")
+    setText("shared", "New text", "feature")
+    assertToolSucceeds(client, "delete_keys", mapOf("keyNames" to listOf("removed"), "branch" to "feature"))
   }
 
   private fun createConflicts(vararg keyNames: String) {
@@ -335,12 +447,22 @@ class McpBranchToolsTest : AbstractMcpTest() {
     }
   }
 
+  private fun createFeatureBranch() {
+    assertToolSucceeds(client, "create_branch", mapOf("name" to "feature", "originBranch" to "main"))
+  }
+
   private fun createKey(
     name: String,
     text: String,
     branch: String,
+  ) = createKey(name, mapOf("en" to text), branch)
+
+  private fun createKey(
+    name: String,
+    translations: Map<String, String>,
+    branch: String,
   ) {
-    val key = mapOf("name" to name, "translations" to mapOf("en" to text))
+    val key = mapOf("name" to name, "translations" to translations)
     assertToolSucceeds(client, "create_keys", mapOf("keys" to listOf(key), "branch" to branch))
   }
 
@@ -379,15 +501,19 @@ class McpBranchToolsTest : AbstractMcpTest() {
   private fun assertChange(
     change: JsonNode,
     type: String,
-    sourceText: String?,
-    targetText: String?,
+    source: String?,
+    target: String?,
+    merged: String?,
   ) {
     assertThat(change["type"].asString()).isEqualTo(type)
     val translation = change["translations"].values().single()
     assertThat(translation["languageTag"].asString()).isEqualTo("en")
-    assertThat(translation["sourceText"].takeUnless { it.isNull }?.asString()).isEqualTo(sourceText)
-    assertThat(translation["targetText"].takeUnless { it.isNull }?.asString()).isEqualTo(targetText)
+    assertThat(translation["sourceText"].stringOrNull()).isEqualTo(source)
+    assertThat(translation["targetText"].stringOrNull()).isEqualTo(target)
+    assertThat(translation["mergedText"].stringOrNull()).isEqualTo(merged)
   }
+
+  private fun JsonNode.stringOrNull(): String? = takeUnless { it.isNull }?.asString()
 
   private fun mergeActivityCount(): Long =
     entityManager
