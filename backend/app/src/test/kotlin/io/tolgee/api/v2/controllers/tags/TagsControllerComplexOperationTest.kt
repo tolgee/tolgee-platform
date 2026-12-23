@@ -172,6 +172,22 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `untag wildcards match only tags that existed before the operation`() {
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf(
+        "filterKeys" to listOf(mapOf("name" to "test key")),
+        "tagFiltered" to listOf("existing tag 3"),
+        "untagFiltered" to listOf("existing*"),
+      ),
+    ).andIsOk
+
+    assertKeyTags(mapOf((null to "test key") to listOf("test", "existing tag 3")))
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `combines key and tag filters`() {
     saveAndPrepare()
     performProjectAuthPut(

@@ -23,7 +23,6 @@ class ComplexTagOperationKeyProvider(
   val restKeyIds: List<Long>
     get() = partitionedKeyIds.second
 
-  // The CLI sends every key extracted from the code, so there can be thousands of filterKeys and filterKeysNot
   private val included = request.filterKeys?.let { KeyMatcher(it) }
   private val excluded = request.filterKeysNot?.let { KeyMatcher(it) }
 

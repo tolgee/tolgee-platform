@@ -346,7 +346,7 @@ class TagService(
     if (toAdd.isNotEmpty()) {
       val tagsNotRemovedAgain = (findOrCreate(projectId, toAdd) - toRemove).values
       keys.forEach { key -> keyMetaService.getOrCreateForKey(key).tags.addAll(tagsNotRemovedAgain) }
-      // Only for speed, the activity log does not need it: JDBC cannot batch inserts mixed with deletes
+      // JDBC cannot batch inserts mixed with deletes
       entityManager.flush()
     }
     keys.forEach { key -> key.keyMeta?.tags?.removeIf { it.name in toRemove } }

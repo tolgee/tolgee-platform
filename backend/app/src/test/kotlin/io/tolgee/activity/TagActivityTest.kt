@@ -219,7 +219,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `complex operation stores the branch`() {
+  fun `complex operation without a branch parameter stores the default branch of the key`() {
     testData.enableBranchingWithKeyOnMain()
     saveAndPrepare()
     performComplexTagOperation(
