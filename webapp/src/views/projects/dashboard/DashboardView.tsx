@@ -12,10 +12,15 @@ import { ProjectTotals } from './ProjectTotals';
 import { LanguageStats } from './LanguageStats/LanguageStats';
 import { DailyActivityChart } from './DailyActivityChart';
 import { ActivityList } from './ActivityList';
+import {
+  ActivityFilter,
+  DEFAULT_ACTIVITY_FILTER,
+  useActivityFilter,
+} from 'tg.views/projects/activityStream/useActivityFilter';
 import { BaseProjectView } from '../BaseProjectView';
 import { ProjectDescription } from './ProjectDescription';
 import { useReportEvent } from 'tg.hooks/useReportEvent';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ProjectNameAndId } from './ProjectNameAndId';
 import { ProjectSettingsRight } from './ProjectSettingsRight';
 import { canOpenProjectSettings } from 'tg.views/projects/projectMenu/ProjectMenu';
@@ -71,14 +76,24 @@ export const DashboardView = () => {
   const canViewActivity = satisfiesPermission('activity-contributions.view');
 
   const path = { projectId: project.id };
-  const query = { size: 15, sort: ['timestamp,desc'], branch };
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>(
+    DEFAULT_ACTIVITY_FILTER
+  );
+  const [filterOpened, setFilterOpened] = useState(false);
+  const activityFilterState = useActivityFilter(
+    activityFilter,
+    setActivityFilter,
+    { enabled: canViewActivity && filterOpened }
+  );
+  const query = { size: 15, branch, ...activityFilterState.query };
   const activityLoadable = useApiInfiniteQuery({
-    url: '/v2/projects/{projectId}/activity',
+    url: '/v2/projects/{projectId}/activity/stream',
     method: 'get',
     path,
     query,
     options: {
-      enabled: canViewActivity,
+      enabled: canViewActivity && activityFilterState.canLoad,
+      keepPreviousData: true,
       getNextPageParam: (lastPage) => {
         if (
           lastPage.page &&
@@ -121,9 +136,7 @@ export const DashboardView = () => {
   });
 
   const anythingLoading =
-    activityLoadable.isLoading ||
-    statsLoadable.isLoading ||
-    dailyActivityLoadable.isLoading;
+    statsLoadable.isLoading || dailyActivityLoadable.isLoading;
 
   return (
     <BaseProjectView
@@ -161,8 +174,17 @@ export const DashboardView = () => {
                 <Box
                   gridArea="activityList"
                   data-cy="project-dashboard-activity-list"
+                  position="relative"
+                  alignSelf="start"
+                  height="clamp(480px, calc(100vh - 160px), 860px)"
                 >
-                  <ActivityList activityLoadable={activityLoadable} />
+                  <ActivityList
+                    activityLoadable={activityLoadable}
+                    filter={activityFilter}
+                    onFilterChange={setActivityFilter}
+                    filterState={activityFilterState}
+                    onFilterOpen={() => setFilterOpened(true)}
+                  />
                 </Box>
                 <Box
                   gridArea="activityChart"

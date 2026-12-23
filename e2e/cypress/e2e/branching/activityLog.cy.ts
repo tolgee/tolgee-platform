@@ -32,8 +32,8 @@ describe('Activity log of a branch', () => {
 
     activity
       .visitDashboard(projectId, branch)
-      .assertLatestImported({ keys: 2, translations: 2 })
       .openLatestDetail('IMPORT')
+      .assertImported({ keys: 2, translations: 2 })
       .assertEntityCount('Key', 2)
       .assertField('Translation', 'text', 'one', 'two');
     activity

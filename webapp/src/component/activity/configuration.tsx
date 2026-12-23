@@ -136,6 +136,7 @@ export const actionsConfiguration: Partial<
       return <T keyName="activity_translation_comment_add" params={params} />;
     },
     entities: { TranslationComment: ['text'] },
+    titleReferences: ['key'],
   },
   TRANSLATION_COMMENT_EDIT: {
     label(params) {
@@ -265,7 +266,6 @@ export const actionsConfiguration: Partial<
       );
     },
     entities: { Params: true },
-    compactFieldCount: 2,
   },
   BATCH_COPY_TRANSLATIONS: {
     label(params) {
@@ -602,12 +602,6 @@ export const actionsConfiguration: Partial<
     },
     entities: {
       TranslationSuggestion: true,
-    },
-    description(data) {
-      const translation =
-        data.modifiedEntities?.TranslationSuggestion?.[0]?.modifications
-          ?.translation?.new;
-      return typeof translation === 'string' ? translation : undefined;
     },
   },
   ACCEPT_SUGGESTION: {

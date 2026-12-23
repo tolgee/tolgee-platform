@@ -43,8 +43,8 @@ describe('Activity log', { scrollBehavior: false }, () => {
     importJson(projectId, { new1: 'one', new2: 'two', new3: 'three' });
     activity
       .visitDashboard(projectId)
-      .assertLatestImported({ keys: 3, translations: 3 })
       .openLatestDetail('IMPORT')
+      .assertImported({ keys: 3, translations: 3 })
       .assertEntityCount('Key', 3)
       .assertEntityCount('Translation', 3)
       .assertField('Key', 'name', 'new1', 'new2', 'new3')
@@ -59,8 +59,8 @@ describe('Activity log', { scrollBehavior: false }, () => {
     );
     activity
       .visitDashboard(projectId)
-      .assertLatestImported({ keys: 0, translations: 2 })
       .openLatestDetail('IMPORT')
+      .assertImported({ keys: 0, translations: 2 })
       .assertEntityCount('Translation', 2)
       .assertField('Translation', 'text', 'imported1', 'imported2');
   });
@@ -79,7 +79,7 @@ describe('Activity log', { scrollBehavior: false }, () => {
       .visitDashboard(projectId)
       .openLatestDetail('AUTO_TRANSLATE')
       .assertEntityCount('Translation', 2)
-      .assertEntityContains('Translation', 'auto-key')
+      .assertActivityDetails(['auto-key'])
       .assertField('Translation', 'text', 'from en to de', 'from en to cs');
   });
 
@@ -186,8 +186,7 @@ describe('Activity log', { scrollBehavior: false }, () => {
     activity
       .visitDashboard(projectId)
       .openLatestDetail('CREATE_KEY')
-      .assertField('Key', 'name', 'a-created-key')
-      .assertField('Translation', 'text', 'first text');
+      .assertActivityDetails(['a-created-key', 'first text']);
     activity
       .visitDashboard(projectId)
       .openLatestDetail('SET_TRANSLATIONS')

@@ -13,6 +13,7 @@ import {
   getTranslationCell,
   visitTranslations,
 } from '../../../common/translations';
+import { E2ActivityChecker } from '../../../compounds/E2ActivityChecker';
 
 describe('Suggestions reviewer', () => {
   let projectId: number;
@@ -134,10 +135,7 @@ describe('Suggestions reviewer', () => {
       .findDcy('translation-suggestion')
       .should('have.length', 1);
     visitProjectDashboard(projectId);
-    gcyAdvanced({
-      value: 'activity-compact',
-      type: 'SUGGESTION_SET_ACTIVE',
-    }).should('contain', 'Navržený překlad');
+    assertActivityContains('SUGGESTION_SET_ACTIVE', 'Navržený překlad');
   });
 
   it('reviewer can decline suggestion', () => {
@@ -172,10 +170,7 @@ describe('Suggestions reviewer', () => {
     }).should('not.exist');
 
     visitProjectDashboard(projectId);
-    gcyAdvanced({
-      value: 'activity-compact',
-      type: 'DECLINE_SUGGESTION',
-    }).should('contain', 'Navržený překlad');
+    assertActivityContains('DECLINE_SUGGESTION', 'Navržený překlad');
   });
 
   it('reviewer can delete his own suggestion', () => {
@@ -188,10 +183,7 @@ describe('Suggestions reviewer', () => {
       .should('not.exist');
 
     visitProjectDashboard(projectId);
-    gcyAdvanced({
-      value: 'activity-compact',
-      type: 'DELETE_SUGGESTION',
-    }).should('contain', 'Navržený překlad');
+    assertActivityContains('DELETE_SUGGESTION', 'Navržený překlad');
   });
 
   it('reviewer can accept his own suggestion', () => {
@@ -205,10 +197,7 @@ describe('Suggestions reviewer', () => {
     assertMessage('Suggestion accepted, other variant declined');
 
     visitProjectDashboard(projectId);
-    gcyAdvanced({
-      value: 'activity-compact',
-      type: 'ACCEPT_SUGGESTION',
-    }).should('contain', 'Navržený překlad 0-1');
+    assertActivityContains('ACCEPT_SUGGESTION', 'Navržený překlad 0-1');
   });
 
   it('single active suggestion shows accept inline without the overflow menu', () => {
@@ -290,3 +279,9 @@ describe('Suggestions reviewer', () => {
     }).click();
   }
 });
+
+const assertActivityContains = (type: string, text: string) => {
+  const activity = new E2ActivityChecker();
+  activity.getActivity(type).click();
+  activity.assertActivityDetails([text]);
+};

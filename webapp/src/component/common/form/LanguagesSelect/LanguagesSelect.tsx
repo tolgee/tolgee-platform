@@ -46,6 +46,7 @@ export type Props = {
   placement?: 'top';
   allSelectedLabel?: string;
   className?: string;
+  name?: string;
 };
 
 export const LanguagesSelect: FunctionComponent<
@@ -90,6 +91,11 @@ export const LanguagesSelect: FunctionComponent<
         <InputLabel focused={false} shrink={false}>
           {props.placeholder}
         </InputLabel>
+      )}
+      {props.name && (
+        <span id={`languages-${props.context}`} hidden>
+          {props.name}
+        </span>
       )}
       <StyledSelect
         labelId={`languages-${props.context}`}

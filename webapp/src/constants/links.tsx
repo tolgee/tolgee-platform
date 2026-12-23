@@ -442,6 +442,8 @@ export class LINKS {
   static PROJECT_STORAGE = Link.ofParent(LINKS.PROJECT_DEVELOPER, 'storage');
   static PROJECT_WEBHOOKS = Link.ofParent(LINKS.PROJECT_DEVELOPER, 'webhooks');
 
+  static PROJECT_ACTIVITY = Link.ofParent(LINKS.PROJECT, 'activity');
+
   static GO_TO_PROJECT_ACTIVITY_DETAIL = Link.ofParent(
     LINKS.PROJECT,
     'activity-detail'
@@ -478,6 +480,10 @@ export class LINKS {
   );
   static PROJECT_EXPORT_BRANCHED = Link.ofParent(
     LINKS.PROJECT_EXPORT,
+    'tree/' + p(PARAMS.BRANCH) + '*'
+  );
+  static PROJECT_ACTIVITY_BRANCHED = Link.ofParent(
+    LINKS.PROJECT_ACTIVITY,
     'tree/' + p(PARAMS.BRANCH) + '*'
   );
   static PROJECT_TASKS_BRANCHED = Link.ofParent(LINKS.PROJECT_TASKS, '*');

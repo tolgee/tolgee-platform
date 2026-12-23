@@ -80,6 +80,12 @@ export const useDateFormatter = () => {
   ) => new Intl.DateTimeFormat(locale, options).format(date);
 };
 
+export const useDateRangeFormatter = () => {
+  const locale = dateLocale(useCurrentLanguage());
+  return (from: number | Date, to: number | Date) =>
+    new Intl.DateTimeFormat(locale).formatRange(from, to);
+};
+
 export const useNumberFormatter = () => {
   const language = useCurrentLanguage();
   return (number: number, options?: Intl.NumberFormatOptions) =>

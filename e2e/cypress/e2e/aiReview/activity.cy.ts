@@ -61,7 +61,6 @@ describe('AI reviewer in activity', () => {
     new E2SourceChangeSettings().choose('humanEdited', 'RETRANSLATE');
 
     activity.visitDashboard(projectId);
-    // activity-compact uses display: contents, so it has no own box to be "visible".
     activity.getActivity('AI_REVIEW_RULE_CREATE').should('exist');
     activity.getActivity('AI_REVIEW_RULE_UPDATE').should('exist');
     activity.getActivity('AI_REVIEW_RULE_DELETE').should('exist');
@@ -78,20 +77,15 @@ describe('AI reviewer in activity', () => {
       timeout: AUTOMATIC_REVIEW_TIMEOUT,
     });
     activity.visitDashboard(projectId);
-    activity.getActivity('AI_REVIEW').should('exist');
-    gcyAdvanced({
-      value: 'activity-system-actor',
-      'started-by': 'false',
-    }).should('be.visible');
+    activity.getActivity('AI_REVIEW').first().click();
+    activity.assertSystemActorInDetails({ startedByUser: false });
   });
 
   // Asserts on seeded data: a live run finalizes its activity asynchronously, so it would race.
-  it('a run shows the AI reviewer with the started-by tooltip', () => {
+  it('a run shows the AI reviewer and who started it', () => {
     activity.visitDashboard(projectId);
-    gcyAdvanced({
-      value: 'activity-system-actor',
-      'started-by': 'true',
-    }).should('be.visible');
+    activity.getActivity('AI_REVIEW').first().click();
+    activity.assertSystemActorInDetails({ startedByUser: true });
   });
 
   it('translation history shows the AI reviewer', () => {

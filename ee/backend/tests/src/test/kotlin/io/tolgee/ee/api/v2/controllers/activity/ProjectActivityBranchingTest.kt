@@ -100,6 +100,28 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `filters activity stream by branch`() {
+    enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
+    performProjectAuthPost("keys", CreateKeyDto(name = "default_key")).andIsCreated
+    performProjectAuthPost(
+      "translations",
+      mapOf(
+        "key" to testData.firstKey.name,
+        "translations" to mapOf("en" to "updated"),
+        "branch" to testData.devBranch.name,
+      ),
+    ).andIsOk
+
+    val devRevisions = getRevisionIds("activity/stream?branch=${testData.devBranch.name}")
+    val defaultRevisions = getRevisionIds("activity/stream")
+
+    devRevisions.assert.hasSize(1).isEqualTo(getRevisionIds("activity?branch=${testData.devBranch.name}"))
+    defaultRevisions.assert.hasSize(1).isEqualTo(getRevisionIds("activity"))
+    defaultRevisions.assert.doesNotContainAnyElementsOf(devRevisions)
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `filters modified entities by branch in detail`() {
     val defaultKeyId =
       performProjectAuthPost("keys", CreateKeyDto(name = "default_key"))
