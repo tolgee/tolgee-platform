@@ -1,11 +1,14 @@
 package io.tolgee.service.dataImport
 
+import io.tolgee.activity.data.RevisionType
+import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.constants.Message
 import io.tolgee.dtos.CreateScreenshotResult
 import io.tolgee.dtos.request.KeyDefinitionDto
 import io.tolgee.dtos.request.ScreenshotInfoDto
 import io.tolgee.dtos.request.key.KeyScreenshotDto
 import io.tolgee.exceptions.NotFoundException
+import io.tolgee.model.Screenshot
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import io.tolgee.service.ImageUploadService
@@ -20,6 +23,9 @@ class ScreenshotImporter(
   private val imageUploadService = applicationContext.getBean(ImageUploadService::class.java)
   private val securityService = applicationContext.getBean(SecurityService::class.java)
   private val screenshotService = applicationContext.getBean(ScreenshotService::class.java)
+  private val interceptedEventsManager = applicationContext.getBean(InterceptedEventsManager::class.java)
+
+  private val screenshotsOfUnsavedKeys = mutableListOf<Pair<Screenshot, Key>>()
 
   fun importScreenshots(
     screenshots: List<ScreenshotToImport>,
@@ -62,8 +68,10 @@ class ScreenshotImporter(
           ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
       val screenshotResult =
         createdScreenshots.getOrPut(image.id) {
-          val alreadySavedKey = key.takeIf { candidate -> candidate.id != 0L }
-          screenshotService.saveScreenshot(image, activityKey = alreadySavedKey)
+          val isKeySaved = key.id != 0L
+          val result = screenshotService.saveScreenshot(image, activityKey = key.takeIf { isKeySaved })
+          if (!isKeySaved) screenshotsOfUnsavedKeys.add(result.screenshot to key)
+          result
         }
       val info = ScreenshotInfoDto(screenshot.text, screenshot.positions)
       screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
@@ -85,6 +93,15 @@ class ScreenshotImporter(
     }
 
     screenshotService.removeScreenshotReferences(referencesToDelete)
+  }
+
+  /** The activity refers to a key by its id, so this has to run after the new keys are saved. */
+  fun logKeysOfNewScreenshots() {
+    screenshotsOfUnsavedKeys.forEach { (screenshot, key) ->
+      screenshot.activityKey = key
+      interceptedEventsManager.logDescription(screenshot, RevisionType.ADD)
+    }
+    screenshotsOfUnsavedKeys.clear()
   }
 
   companion object {

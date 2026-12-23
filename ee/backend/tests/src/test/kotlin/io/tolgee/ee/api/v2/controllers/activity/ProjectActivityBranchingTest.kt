@@ -257,10 +257,13 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
     performProjectAuthPost(url, mapOf("branch" to testData.devBranch.name, "keys" to listOf(key))).andIsOk
     val revisionId = waitForNewRevisionId()
     assertListedOnlyOnDevBranch(revisionId)
-    getModifiedEntitiesFromApi(revisionId, testData.devBranch.name)
-      .map { it.substringBefore(":") }
-      .assert
-      .contains("Screenshot")
+    performProjectAuthGet(
+      "activity/revisions/$revisionId/modified-entities" +
+        "?branch=${testData.devBranch.name}&filterEntityClass=Screenshot",
+    ).andIsOk.andAssertThatJson {
+      node("_embedded.modifiedEntities").isArray.hasSize(1)
+      node("_embedded.modifiedEntities[0].relations.key.data.name").isEqualTo(keyName)
+    }
   }
 
   private fun commentOnDevBranch(): Long {

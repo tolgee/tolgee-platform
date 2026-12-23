@@ -4,6 +4,7 @@
 
 package io.tolgee.service.key
 
+import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.component.fileStorage.FileStorage
 import io.tolgee.configuration.tolgee.TolgeeProperties
@@ -383,7 +384,9 @@ class ScreenshotService(
         .toSet()
     val (stillUsed, unused) = removed.map { it.screenshot }.partition { it.id in stillUsedIds }
     unused.forEach { delete(it.id) }
-    stillUsed.forEach { interceptedEventsManager.onDetached(Hibernate.unproxy(it, Screenshot::class.java)) }
+    stillUsed.forEach {
+      interceptedEventsManager.logDescription(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
+    }
   }
 
   private fun delete(it: Long) {

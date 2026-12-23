@@ -202,6 +202,7 @@ class StoredDataImporter(
     reportStatus(ImportApplicationStatusItem(ImportApplicationStatus.STORING_TRANSLATIONS))
 
     saveKeysAndTranslationsInBatches()
+    screenshotImporter.logKeysOfNewScreenshots()
 
     reportStatus(ImportApplicationStatusItem(ImportApplicationStatus.FINALIZING))
 

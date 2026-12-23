@@ -11,7 +11,6 @@ import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.dtos.queryResults.TranslationHistoryView
 import io.tolgee.events.OnProjectActivityStoredEvent
 import io.tolgee.exceptions.NotFoundException
-import io.tolgee.model.Screenshot
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.model.key.Namespace
@@ -275,6 +274,6 @@ class ActivityService(
   }
 
   companion object {
-    private val ENTITIES_WITHOUT_OWN_BRANCH = setOf(Namespace::class.simpleName, Screenshot::class.simpleName)
+    private val ENTITIES_WITHOUT_OWN_BRANCH = setOf(Namespace::class.simpleName)
   }
 }

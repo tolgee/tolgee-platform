@@ -156,10 +156,16 @@ class InterceptedEventsManager(
     activityModifiedEntity.setEntityDescription(entity)
   }
 
-  /** Logs a removal Hibernate does not report, because the entity itself stays in the database. */
-  fun onDetached(entity: EntityWithId) {
+  /**
+   * Logs an entity with its current description and branch, for changes Hibernate does not report.
+   * An entity logged earlier in the same activity keeps its revision type.
+   */
+  fun logDescription(
+    entity: EntityWithId,
+    revisionType: RevisionType,
+  ) {
     if (!shouldHandleActivity(entity)) return
-    getModifiedEntity(entity, RevisionType.DEL).setEntityDescription(entity)
+    getModifiedEntity(entity, revisionType).setEntityDescription(entity)
   }
 
   private fun isAllIgnored(
