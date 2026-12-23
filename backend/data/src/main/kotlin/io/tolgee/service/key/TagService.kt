@@ -339,10 +339,6 @@ class TagService(
     }
   }
 
-  private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
-    return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
-  }
-
   private fun tagAndUntag(
     projectId: Long,
     keyIds: List<Long>,
@@ -371,6 +367,10 @@ class TagService(
     if (untagWith != null) {
       removeUnusedTags(projectId)
     }
+  }
+
+  private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
+    return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
   }
 
   private fun getKeyIdsToChange(
