@@ -13,6 +13,7 @@ import io.tolgee.model.key.Tag
 import io.tolgee.repository.TagRepository
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
+import io.tolgee.util.flushAndClear
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Lazy
@@ -105,25 +106,6 @@ class TagService(
       }.toMap()
   }
 
-  private fun findOrCreate(
-    projectId: Long,
-    tagNames: Set<String>,
-  ): Map<String, Tag> {
-    val existing = getFromProject(projectId, tagNames).associateBy { it.name }
-    val missing = tagNames - existing.keys
-    if (missing.isEmpty()) {
-      return existing
-    }
-    if (missing.any { it.isEmpty() }) {
-      throw BadRequestException(Message.TAG_IS_BLANK)
-    }
-
-    // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
-    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
-
-    return getFromProject(projectId, tagNames).associateBy { it.name }
-  }
-
   private fun addTag(
     keyMeta: KeyMeta,
     tag: Tag,
@@ -164,10 +146,6 @@ class TagService(
     }
   }
 
-  private fun removeUnusedTags(projectId: Long) {
-    tagRepository.deleteAllUnused(projectId)
-  }
-
   private fun getSingleProjectId(keysWithTags: Map<Long, Key>): Long {
     val projectIds = keysWithTags.map { it.value.project.id }.toSet()
 
@@ -180,13 +158,6 @@ class TagService(
     }
 
     return projectIds.single()
-  }
-
-  private fun getFromProject(
-    projectId: Long,
-    tags: Collection<String>,
-  ): List<Tag> {
-    return tagRepository.findAllByProject(projectId, tags)
   }
 
   fun remove(
@@ -328,20 +299,69 @@ class TagService(
     req: ComplexTagKeysRequest,
     branch: String?,
   ) {
-    val provider =
-      ComplexTagOperationKeyProvider(projectId, req, branch, applicationContext)
+    val provider = ComplexTagOperationKeyProvider(projectId, req, branch, applicationContext)
 
     if (req.tagFiltered != null || req.untagFiltered != null) {
-      val untagFilteredWithAppliedWildcards = req.untagFiltered?.applyWildcards(projectId)?.toList()
-      tagAndUntag(req.tagFiltered, untagFilteredWithAppliedWildcards, provider.filtered)
+      tagAndUntag(projectId, provider.filteredKeyIds, req.tagFiltered, req.untagFiltered)
     }
 
     if (req.tagOther != null || req.untagOther != null) {
-      val untagOtherWithAppliedWildcards = req.untagOther?.applyWildcards(projectId)?.toList()
-      provider.restKeyIds.chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
-        val keys = keyService.getKeysWithTagsById(projectId, chunkIds)
-        tagAndUntag(req.tagOther, untagOtherWithAppliedWildcards, keys.toList())
-      }
+      tagAndUntag(projectId, provider.restKeyIds, req.tagOther, req.untagOther)
+    }
+  }
+
+  private fun tagAndUntag(
+    projectId: Long,
+    keyIds: List<Long>,
+    tagWith: List<String>?,
+    untagWith: List<String>?,
+  ) {
+    if (keyIds.isEmpty()) {
+      return
+    }
+    val toAdd = tagWith.orEmpty().toSet()
+    val toRemove = untagWith?.applyWildcards(projectId).orEmpty().toSet()
+
+    keyIds.chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
+      tagAndUntagChunk(projectId, chunkIds, toAdd, toRemove)
+    }
+
+    if (untagWith != null) {
+      removeUnusedTags(projectId)
+    }
+  }
+
+  private fun tagAndUntagChunk(
+    projectId: Long,
+    chunkIds: List<Long>,
+    toAdd: Set<String>,
+    toRemove: Set<String>,
+  ) {
+    val affectedIds = getKeyIdsMissingAnyOrHavingAny(chunkIds, missingAnyOf = toAdd, havingAnyOf = toRemove)
+    if (affectedIds.isEmpty()) {
+      return
+    }
+
+    val keys = keyService.getKeysWithTagsById(projectId, affectedIds)
+    if (toAdd.isNotEmpty()) {
+      val tagsNotRemovedAgain = (findOrCreate(projectId, toAdd) - toRemove).values
+      keys.forEach { key -> keyMetaService.getOrCreateForKey(key).tags.addAll(tagsNotRemovedAgain) }
+      // JDBC cannot batch inserts mixed with deletes
+      entityManager.flush()
+    }
+    keys.forEach { key -> key.keyMeta?.tags?.removeIf { it.name in toRemove } }
+    entityManager.flushAndClear()
+  }
+
+  private fun getKeyIdsMissingAnyOrHavingAny(
+    keyIds: List<Long>,
+    missingAnyOf: Set<String>,
+    havingAnyOf: Set<String>,
+  ): List<Long> {
+    val tagNamesByKeyId = tagRepository.getTagNamesOfKeys(keyIds).groupBy({ it.keyId }, { it.tagName })
+    return keyIds.filter { keyId ->
+      val tagNames = tagNamesByKeyId[keyId].orEmpty()
+      !tagNames.containsAll(missingAnyOf) || tagNames.any { it in havingAnyOf }
     }
   }
 
@@ -349,37 +369,34 @@ class TagService(
     return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
   }
 
-  private fun TagService.tagAndUntag(
-    tagWith: List<String>?,
-    untagWith: List<String>?,
-    keys: List<Key>,
-  ): Boolean {
-    if (keys.isEmpty()) {
-      return true
+  private fun findOrCreate(
+    projectId: Long,
+    tagNames: Set<String>,
+  ): Map<String, Tag> {
+    val existing = getFromProject(projectId, tagNames).associateBy { it.name }
+    val missing = tagNames - existing.keys
+    if (missing.isEmpty()) {
+      return existing
     }
-    tagKeys(keys, tagWith)
-    untagKeys(keys, untagWith)
-    return false
+    if (missing.any { it.isEmpty() }) {
+      throw BadRequestException(Message.TAG_IS_BLANK)
+    }
+
+    // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
+    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
+
+    return getFromProject(projectId, tagNames).associateBy { it.name }
   }
 
-  private fun tagKeys(
-    keysWithFetchedTags: List<Key>,
-    tags: List<String>?,
-  ) {
-    if (tags != null) {
-      val mapToTag = keysWithFetchedTags.associate { it.id to tags }
-      tagKeys(keysWithFetchedTags, mapToTag)
-    }
+  private fun removeUnusedTags(projectId: Long) {
+    tagRepository.deleteAllUnused(projectId)
   }
 
-  private fun untagKeys(
-    keysWithFetchedTags: List<Key>,
-    tags: List<String>?,
-  ) {
-    if (tags != null) {
-      val mapToTag = keysWithFetchedTags.associate { it.id to tags }
-      untagKeys(keysWithFetchedTags, mapToTag)
-    }
+  private fun getFromProject(
+    projectId: Long,
+    tags: Collection<String>,
+  ): List<Tag> {
+    return tagRepository.findAllByProject(projectId, tags)
   }
 
   @Transactional
@@ -417,6 +434,6 @@ class TagService(
   }
 
   companion object {
-    private const val COMPLEX_TAG_BATCH_SIZE = 5000
+    const val COMPLEX_TAG_BATCH_SIZE = 5000
   }
 }
