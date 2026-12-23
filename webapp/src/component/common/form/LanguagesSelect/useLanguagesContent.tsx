@@ -136,6 +136,8 @@ export const useLanguagesContent = ({
       data-cy-tag={lang.tag}
       onClick={handleLanguageChange(lang.tag)}
       disabled={disabledLanguages?.includes(lang.id)}
+      role="menuitemcheckbox"
+      aria-checked={value.includes(lang.tag)}
     >
       <Checkbox checked={value?.includes(lang.tag)} size="small" />
       <LanguageName name={lang.name} />
@@ -148,6 +150,8 @@ export const useLanguagesContent = ({
         key="select-all"
         onClick={handleToggleAll}
         data-cy="translations-language-select-all"
+        role="menuitemcheckbox"
+        aria-checked={allSelected}
       >
         <Checkbox checked={allSelected} size="small" />
         <ListItemText primary={t('languages_permitted_list_select_all')} />
@@ -158,6 +162,8 @@ export const useLanguagesContent = ({
               key="select-base"
               onClick={handleSelectBase}
               data-cy="translations-language-select-base"
+              role="menuitemcheckbox"
+              aria-checked={isOnlyBaseSelected}
             >
               <Checkbox checked={isOnlyBaseSelected} size="small" />
               <ListItemText primary={t('languages_select_base_language')} />
@@ -175,6 +181,8 @@ export const useLanguagesContent = ({
         key="select-all"
         onClick={handleToggleAll}
         data-cy="translations-language-select-all"
+        role="menuitemcheckbox"
+        aria-checked={allSelected}
       >
         <Checkbox checked={allSelected} size="small" />
         <ListItemText primary={t('languages_permitted_list_select_all')} />

@@ -12,6 +12,7 @@ const BRANCHING_LINKS = new Set<Link>([
   LINKS.PROJECT_IMPORT,
   LINKS.PROJECT_EXPORT,
   LINKS.PROJECT_TASKS,
+  LINKS.PROJECT_ACTIVITY,
 ]);
 
 export const useBranchLinks = (selectedBranch?: string) => {

@@ -10,8 +10,11 @@ import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.ActivityService
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.activity.stream.ActivityStreamService
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.request.activity.ActivityStreamFilters
 import io.tolgee.exceptions.NotFoundException
+import io.tolgee.hateoas.activity.ActivityStreamBoundsModel
 import io.tolgee.hateoas.activity.ModifiedEntityModel
 import io.tolgee.hateoas.activity.ModifiedEntityModelAssembler
 import io.tolgee.hateoas.activity.ProjectActivityModel
@@ -45,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Projects")
 class ProjectActivityController(
   private val activityService: ActivityService,
+  private val activityStreamService: ActivityStreamService,
   private val projectHolder: ProjectHolder,
   private val activityPagedResourcesAssembler: PagedResourcesAssembler<ProjectActivityView>,
   private val modificationResourcesAssembler: PagedResourcesAssembler<ModifiedEntityView>,
@@ -80,6 +84,47 @@ class ProjectActivityController(
         types = typesVisibleToViewer(),
       )
     return activityPagedResourcesAssembler.toModel(views, projectActivityModelAssembler)
+  }
+
+  @Operation(
+    summary = "Get filtered project activity",
+    description =
+      "Always newest first, `sort` is ignored. A page has at most 100 items. " +
+        "Types the viewer can't see are left out the same way as in the project activity. " +
+        "Bulk activity, such as imports and batch operations, has the number of changed entities of each entity " +
+        "class in `counts` and lists the entities only for classes with at most 20 of them. " +
+        "Used by the web application, so it is not available with API keys.",
+  )
+  @GetMapping("/stream")
+  @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
+  fun getActivityStream(
+    @ParameterObject pageable: Pageable,
+    @ParameterObject filters: ActivityStreamFilters,
+    @RequestParam(required = false) branch: String? = null,
+  ): PagedModel<ProjectActivityModel> {
+    rateLimitService.checkActivityRateLimit("activity")
+    projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
+    val views =
+      activityStreamService.find(
+        projectId = projectHolder.project.id,
+        branchName = branch,
+        visibleTypes = typesVisibleToViewer(),
+        filters = filters,
+        pageable = pageable,
+      )
+    return activityPagedResourcesAssembler.toModel(views, projectActivityModelAssembler)
+  }
+
+  @Operation(summary = "Get what the project activity can be filtered by")
+  @GetMapping("/stream/bounds")
+  @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
+  fun getActivityStreamBounds(): ActivityStreamBoundsModel {
+    rateLimitService.checkActivityRateLimit("activity-bounds")
+    val firstByType = activityStreamService.findFirstActivityByType(projectHolder.project.id, typesVisibleToViewer())
+    return ActivityStreamBoundsModel(
+      since = firstByType.values.minOrNull()?.time,
+      presentTypes = firstByType.keys.toList(),
+    )
   }
 
   @Operation(summary = "Get one revision data")

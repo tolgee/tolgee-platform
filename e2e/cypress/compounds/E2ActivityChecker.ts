@@ -19,9 +19,8 @@ export class E2ActivityChecker {
     return this;
   }
 
-  assertLatestImported(counts: { keys: number; translations: number }) {
-    this.getActivity('IMPORT')
-      .first()
+  assertImported(counts: { keys: number; translations: number }) {
+    gcy('activity-detail-dialog')
       .findDcy('activity-title')
       .should('have.attr', 'data-cy-key-count', `${counts.keys}`)
       .and('have.attr', 'data-cy-translation-count', `${counts.translations}`);
@@ -36,14 +35,14 @@ export class E2ActivityChecker {
   openLatestDetail(type: string) {
     this.getActivity(type)
       .first()
-      .findDcy('activity-compact-detail-button')
+      .findDcy('activity-row-toggle')
       .click({ force: true });
     gcy('activity-detail-dialog').should('be.visible');
     return this;
   }
 
   getActivity(type: string) {
-    return gcyAdvanced({ value: 'activity-compact', type });
+    return gcyAdvanced({ value: 'activity-revision-row', type });
   }
 
   assertEntityCount(entityType: string, count: number) {
@@ -100,18 +99,20 @@ export class E2ActivityChecker {
     return this;
   }
 
-  checkActivity(activityText: string) {
+  openLatestActivity(type: string) {
     selectInProjectMenu('Project Dashboard');
     cy.waitForDom();
+    this.getActivity(type).first().click();
+    return this;
+  }
 
-    gcy('activity-compact').contains(activityText).should('be.visible');
-
-    gcy('activity-compact')
-      .contains(activityText)
-      .closestDcy('activity-compact')
-      .findDcy('activity-compact-detail-button')
-      .click({ force: true });
-
+  assertSystemActorInDetails({ startedByUser }: { startedByUser: boolean }) {
+    gcy('activity-detail-dialog').within(() => {
+      gcyAdvanced({
+        value: 'activity-system-actor',
+        'started-by': String(startedByUser),
+      }).should('be.visible');
+    });
     return this;
   }
 

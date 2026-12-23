@@ -237,7 +237,7 @@ class ActivityViewByRevisionsProvider(
 
     val filter =
       cb.or(
-        cb.and(*expandFilters.toTypedArray(), getVisibleChangePredicate(cb, root)),
+        cb.and(cb.or(*expandFilters.toTypedArray()), getVisibleChangePredicate(cb, root)),
         allActivityTypeFilter,
       )
 

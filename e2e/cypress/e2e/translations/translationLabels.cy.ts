@@ -8,7 +8,10 @@ import { dismissMenu, gcy } from '../../common/shared';
 import { isDarkMode } from '../../common/helpers';
 import { E2TranslationLabel } from '../../compounds/E2TranslationLabel';
 import { E2TranslationsView } from '../../compounds/E2TranslationsView';
-import { assertActivityDetails, checkActivity } from '../../common/activities';
+import {
+  assertActivityDetails,
+  openLatestActivity,
+} from '../../common/activities';
 import { setFeature } from '../../common/features';
 import {
   findBatchOperation,
@@ -155,7 +158,7 @@ describe('Projects Settings - Labels', () => {
       4
     );
 
-    checkActivity('Translation labels updated');
+    openLatestActivity('TRANSLATION_LABEL_ASSIGN');
     assertActivityDetails([
       'Translation labels updated',
       'first key',
@@ -173,7 +176,7 @@ describe('Projects Settings - Labels', () => {
       'First label'
     );
 
-    checkActivity('Translation labels updated');
+    openLatestActivity('TRANSLATION_LABEL_ASSIGN');
     assertActivityDetails(['Translation labels updated', 'first key']);
   });
 

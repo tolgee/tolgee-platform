@@ -16,7 +16,7 @@ import { useProject } from 'tg.hooks/useProject';
 import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
 import { applyBranchToUrl } from 'tg.component/branching/branchingPath';
 
-import { ActivityDetail } from './ActivityDetail';
+import { ActivityRevisionChanges } from 'tg.component/activity/ActivityDetail/ActivityRevisionChanges';
 import { ActivityTitle } from '../ActivityTitle';
 import { ActivityModel } from '../types';
 import { buildActivity } from '../activityTools';
@@ -51,10 +51,10 @@ export const ActivityDetailContent = ({
   const project = useProject();
   const branch = useBranchFromUrlPath();
 
-  const activity = useMemo(() => buildActivity(data), [data]);
   const filteredActivity = useMemo(() => buildActivity(data, true), [data]);
 
-  const isBatch = !data?.modifiedEntities;
+  const isBulkActivity =
+    !data.modifiedEntities || Object.keys(data.counts ?? {}).length > 0;
   const translationsUrl = `${LINKS.PROJECT_TRANSLATIONS.build({
     [PARAMS.PROJECT_ID]: project.id,
   })}?activity=${data.revisionId}`;
@@ -84,7 +84,7 @@ export const ActivityDetailContent = ({
               <T keyName="activity_detail_trash_view_link" />
             </Button>
           )}
-          {isBatch && !isSoftDelete && (
+          {isBulkActivity && !isSoftDelete && (
             <Button
               color="primary"
               size="medium"
@@ -110,11 +110,7 @@ export const ActivityDetailContent = ({
         </Box>
       </StyledDialogTitle>
       <StyledDialogContent>
-        <ActivityDetail
-          data={data}
-          activity={activity}
-          diffEnabled={diffEnabled}
-        />
+        <ActivityRevisionChanges data={data} diffEnabled={diffEnabled} />
       </StyledDialogContent>
       <DialogActions>
         <Button onClick={onClose}>

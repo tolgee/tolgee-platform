@@ -3,7 +3,10 @@ import { labelsTestData } from '../../common/apiCalls/testData/testData';
 import { assertMessage, assertMissingFeature, gcy } from '../../common/shared';
 import { E2ProjectLabelsSection } from '../../compounds/projectSettings/labels/E2ProjectLabelsSection';
 import { isDarkMode } from '../../common/helpers';
-import { assertActivityDetails, checkActivity } from '../../common/activities';
+import {
+  assertActivityDetails,
+  openLatestActivity,
+} from '../../common/activities';
 import { setFeature } from '../../common/features';
 
 let projectId = null;
@@ -97,7 +100,7 @@ describe('Projects Settings - Labels', () => {
     const labelModal = projectLabels.openCreateLabelModal();
     labelModal.fillAndSave('test-label', '#FF0055', 'New label description');
 
-    checkActivity('Created translation label');
+    openLatestActivity('TRANSLATION_LABEL_CREATE');
     assertActivityDetails([
       'Created translation label',
       'test-label',
@@ -111,7 +114,7 @@ describe('Projects Settings - Labels', () => {
     const labelModal = projectLabels.openEditLabelModal('First label');
     labelModal.fillAndSave('Edited label', '#00FF00', 'Totally new text');
 
-    checkActivity('Edited translation label');
+    openLatestActivity('TRANSLATION_LABEL_UPDATE');
     assertActivityDetails(['Edited translation label']);
   });
 
@@ -120,7 +123,7 @@ describe('Projects Settings - Labels', () => {
 
     projectLabels.deleteLabel('First label');
 
-    checkActivity('Deleted translation label');
+    openLatestActivity('TRANSLATION_LABEL_DELETE');
     assertActivityDetails([
       'Deleted translation label',
       'This is a description',
