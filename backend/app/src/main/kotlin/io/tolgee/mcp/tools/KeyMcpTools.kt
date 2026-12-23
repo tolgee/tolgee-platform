@@ -202,6 +202,8 @@ class KeyMcpTools(
             )
           }
 
+        checkTranslationLanguagesExist(keys)
+
         val relatedKeysInOrder =
           request.arguments
             .getListOfLists("relatedKeysInOrder")
@@ -209,8 +211,12 @@ class KeyMcpTools(
 
         val created =
           keyFacade
-            .importKeys(ImportKeysDto(keys, relatedKeysInOrder), branch, checkNamespaceFeature = true)
-            .map { KeyRef(it.name, it.namespace?.name) }
+            .importKeys(
+              ImportKeysDto(keys, relatedKeysInOrder),
+              branch,
+              checkNamespaceFeature = true,
+              ignoreImportAutoTranslateSetting = true,
+            ).map { KeyRef(it.name, it.namespace?.name) }
         CreatedKeys(
           created = created.isNotEmpty(),
           keyCount = created.size,
@@ -390,6 +396,10 @@ class KeyMcpTools(
         }
       }
     }
+  }
+
+  private fun checkTranslationLanguagesExist(keys: List<ImportKeysItemDto>) {
+    languagesFacade.getByTags(keys.flatMap { it.translations.keys }.distinct())
   }
 
   private fun newNamespace(

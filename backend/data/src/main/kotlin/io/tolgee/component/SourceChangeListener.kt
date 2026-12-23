@@ -64,8 +64,8 @@ class SourceChangeListener(
   ): Set<Long> {
     if (newBaseValue.isNullOrBlank()) return emptySet()
     val project = event.key.project
-    val activityType = activityHolder.activityRevision.type
-    if (!autoTranslationService.startsForActivity(activityType, autoTranslationService.getConfigs(project))) {
+    val revision = activityHolder.activityRevision
+    if (!autoTranslationService.startsForActivity(revision, autoTranslationService.getConfigs(project))) {
       return emptySet()
     }
     val languageIds =

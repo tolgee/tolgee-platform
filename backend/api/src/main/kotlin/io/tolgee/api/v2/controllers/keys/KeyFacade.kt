@@ -1,5 +1,6 @@
 package io.tolgee.api.v2.controllers.keys
 
+import io.tolgee.activity.ActivityHolder
 import io.tolgee.api.mcp.McpFacade
 import io.tolgee.api.mcp.checkValid
 import io.tolgee.api.v2.controllers.KeyScreenshotFacade
@@ -42,6 +43,7 @@ class KeyFacade(
   private val bigMetaService: BigMetaService,
   private val languageService: LanguageService,
   private val applicationContext: ApplicationContext,
+  private val activityHolder: ActivityHolder,
 ) : McpFacade {
   fun getPaged(
     branch: String?,
@@ -88,6 +90,7 @@ class KeyFacade(
     dto: ImportKeysDto,
     branch: String?,
     checkNamespaceFeature: Boolean = false,
+    ignoreImportAutoTranslateSetting: Boolean = false,
   ): List<Key> {
     validator.checkValid(dto)
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
@@ -107,6 +110,7 @@ class KeyFacade(
       securityService.checkBigMetaUploadPermission(project.id)
     }
 
+    activityHolder.activityRevision.ignoreImportAutoTranslateSetting = ignoreImportAutoTranslateSetting
     val created = keyService.importKeys(dto.keys, project, branch)
     keyScreenshotFacade.addUploadedImages(screenshots, branch)
     relatedKeyGroups.forEach { group ->

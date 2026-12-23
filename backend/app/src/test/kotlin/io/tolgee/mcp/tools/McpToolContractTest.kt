@@ -153,6 +153,18 @@ class McpToolContractTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `create_keys refuses a translation in an unknown language instead of dropping it`() {
+    assertToolFails(
+      client,
+      "create_keys",
+      mapOf("keys" to listOf(mapOf("name" to "a", "translations" to mapOf("en" to "Hello", "xx" to "Hi")))),
+      "language_not_found",
+    )
+
+    assertThat(callToolAndGetJson(client, "list_keys")["totalItems"].asInt()).isZero()
+  }
+
+  @Test
   fun `get_translations lists the languages the key is not translated in`() {
     assertToolSucceeds(client, "create_language", mapOf("name" to "German", "tag" to "de"))
     assertToolSucceeds(

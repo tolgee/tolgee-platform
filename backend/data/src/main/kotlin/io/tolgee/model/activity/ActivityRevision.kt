@@ -116,6 +116,9 @@ class ActivityRevision : java.io.Serializable {
   var isInitializedByInterceptor: Boolean = false
 
   @Transient
+  var ignoreImportAutoTranslateSetting: Boolean = false
+
+  @Transient
   var cancelledBatchJobExecutionCount: Int? = null
 
   fun copyForRetry(): ActivityRevision =
@@ -127,6 +130,7 @@ class ActivityRevision : java.io.Serializable {
       it.authorId = authorId
       it.actingAuthorId = actingAuthorId
       it.batchJobChunkExecution = batchJobChunkExecution
+      it.ignoreImportAutoTranslateSetting = ignoreImportAutoTranslateSetting
     }
 
   companion object {

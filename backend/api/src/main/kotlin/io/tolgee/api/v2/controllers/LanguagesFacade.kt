@@ -33,10 +33,10 @@ class LanguagesFacade(
   fun getByTag(tag: String): LanguageDto = findByTag(tag) ?: throw NotFoundException(Message.LANGUAGE_NOT_FOUND, tag)
 
   fun getByTags(tags: List<String>): List<LanguageDto> {
-    val languages = tags.associateWith { findByTag(it) }
-    val notFound = languages.filterValues { it == null }.keys
-    if (notFound.isNotEmpty()) throw NotFoundException(Message.LANGUAGE_NOT_FOUND, notFound.toList())
-    return languages.values.filterNotNull()
+    val languages = languageService.findByTags(tags, projectHolder.project.id)
+    val notFound = tags.distinct() - languages.map { it.tag }.toSet()
+    if (notFound.isNotEmpty()) throw NotFoundException(Message.LANGUAGE_NOT_FOUND, notFound)
+    return languages.toList()
   }
 
   fun createLanguage(dto: LanguageRequest): Language {

@@ -1,11 +1,11 @@
 package io.tolgee.component.autoTranslation
 
-import com.google.cloud.translate.Translation
 import io.tolgee.events.OnProjectActivityStoredEvent
 import io.tolgee.model.Language
 import io.tolgee.model.Project
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.key.Key
+import io.tolgee.model.translation.Translation
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.translation.AutoTranslationService
 import jakarta.persistence.EntityManager
@@ -55,7 +55,7 @@ class AutoTranslationEventHandler(
       autoTranslationService.getConfigs(
         entityManager.getReference(Project::class.java, projectId),
       )
-    return autoTranslationService.startsForActivity(event.activityRevision.type, configs)
+    return autoTranslationService.startsForActivity(event.activityRevision, configs)
   }
 
   private fun OnProjectActivityStoredEvent.isLowVolumeActivity() =
