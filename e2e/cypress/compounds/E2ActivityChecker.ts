@@ -93,6 +93,7 @@ export class E2ActivityChecker {
           .toArray()
           .map((state) => state.getAttribute('data-cy-state'));
         expect(states).to.not.be.empty;
+        expect(states.length % 2).to.equal(0);
         const expected = states.map((_, i) => (i % 2 === 0 ? from : to));
         expect(states).to.deep.equal(expected);
       });
