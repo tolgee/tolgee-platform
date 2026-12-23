@@ -269,7 +269,7 @@ class McpBranchToolsTest : AbstractMcpTest() {
     createKey("key", "Old", "main")
     createFeatureBranch()
     setText("key", "New", "feature")
-    recreateOnMain("key", mapOf("en" to "Old"))
+    recreate("key", mapOf("en" to "Old"), "main")
     assertChange(preview()["items"][0], "UPDATE", source = "New", target = "Old", merged = "New")
 
     assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
@@ -278,12 +278,58 @@ class McpBranchToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `a key created again in both branches keeps a text changed only in the target branch`() {
+    addGerman()
+    createKey("key", mapOf("en" to "Old", "de" to "Alt"), "main")
+    createFeatureBranch()
+    recreate("key", mapOf("en" to "New", "de" to "Alt"), "feature")
+    recreate("key", mapOf("en" to "Old", "de" to "Neu"), "main")
+    val translations = preview()["items"][0]["translations"].values().associateBy { it["languageTag"].asString() }
+    assertThat(translations["de"]!!["mergedText"].asString()).isEqualTo("Neu")
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("key")).isEqualTo("New")
+    assertThat(textOnMain("key", "de")).isEqualTo("Neu")
+  }
+
+  @Test
+  fun `a description and tags added in the branch to a key without any are merged`() {
+    createKey("described", "Text", "main")
+    createKey("tagged", "Text", "main")
+    createFeatureBranch()
+    updateKey("described", "newDescription" to "Title of the page")
+    assertToolSucceeds(
+      client,
+      "tag_keys",
+      mapOf("keyNames" to listOf("tagged"), "tags" to listOf("new"), "branch" to "feature"),
+    )
+    assertThat(preview()["updatedKeys"].asInt()).isEqualTo(2)
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(keyOnMain("described")["description"].asString()).isEqualTo("Title of the page")
+    assertThat(keyOnMain("tagged")["tags"].values().map { it.asString() }).containsExactly("new")
+  }
+
+  @Test
+  fun `an added key keeps its character limit`() {
+    createFeatureBranch()
+    createKey("limited", "Text", "feature")
+    updateKey("limited", "maxCharLimit" to 42)
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(keyOnMain("limited")["maxCharLimit"].asInt()).isEqualTo(42)
+  }
+
+  @Test
   fun `a conflict resolved to SOURCE keeps a text changed only in the target branch`() {
     addGerman()
     createKey("key", mapOf("en" to "Old", "de" to "Alt"), "main")
     createFeatureBranch()
     setText("key", "Feature text", "feature")
-    recreateOnMain("key", mapOf("en" to "Main text", "de" to "Neu"))
+    recreate("key", mapOf("en" to "Main text", "de" to "Neu"), "main")
     preview()
     resolve("SOURCE")
 
@@ -506,12 +552,13 @@ class McpBranchToolsTest : AbstractMcpTest() {
     }
   }
 
-  private fun recreateOnMain(
+  private fun recreate(
     name: String,
     translations: Map<String, String>,
+    branch: String,
   ) {
-    assertToolSucceeds(client, "delete_keys", mapOf("keyNames" to listOf(name), "branch" to "main"))
-    createKey(name, translations, "main")
+    assertToolSucceeds(client, "delete_keys", mapOf("keyNames" to listOf(name), "branch" to branch))
+    createKey(name, translations, branch)
   }
 
   private fun createFeatureBranch() {
@@ -544,6 +591,14 @@ class McpBranchToolsTest : AbstractMcpTest() {
       mapOf("keyName" to keyName, "translations" to mapOf("en" to text), "branch" to branch),
     )
   }
+
+  private fun updateKey(
+    name: String,
+    change: Pair<String, Any>,
+  ) = assertToolSucceeds(client, "update_key", mapOf("keyName" to name, "branch" to "feature", change))
+
+  private fun keyOnMain(name: String) =
+    callToolAndGetJson(client, "get_key", mapOf("keyName" to name, "branch" to "main"))
 
   private fun textOnMain(
     keyName: String,

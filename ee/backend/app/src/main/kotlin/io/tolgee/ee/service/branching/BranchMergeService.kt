@@ -228,8 +228,7 @@ class BranchMergeService(
         keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
       }
 
-    val snapshots =
-      KeySnapshotLookup(branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id, sourceIds, targetIds))
+    val snapshots = KeySnapshotLookup(branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id, keysById.values))
 
     changes.forEach { change ->
       change.sourceBranchKeyId?.let { id -> change.sourceBranchKey = keysById[id] }
@@ -294,8 +293,7 @@ class BranchMergeService(
       KeySnapshotLookup(
         branchSnapshotService.getSnapshotKeys(
           merge.sourceBranch.id,
-          conflicts.map { it.sourceBranchKeyId }.toList(),
-          conflicts.map { it.targetBranchKeyId }.toList(),
+          conflicts.content.flatMap { listOf(it.sourceBranchKey, it.targetBranchKey) },
         ),
       )
     conflicts.forEach { conflict ->
@@ -303,7 +301,7 @@ class BranchMergeService(
       conflict.changedTranslations =
         computeChangedTranslations(conflict.sourceBranchKey, conflict.targetBranchKey, allowedLanguageTags)
       val resolution = conflict.resolutionType ?: return@forEach
-      val snapshot = snapshots.find(conflict.sourceBranchKeyId, conflict.targetBranchKeyId)
+      val snapshot = snapshots.find(conflict.sourceBranchKey, conflict.targetBranchKey)
       conflict.mergedBranchKey =
         mergeKeyView(conflict.sourceBranchKey, conflict.targetBranchKey, snapshot, resolution)
     }
@@ -327,7 +325,7 @@ class BranchMergeService(
           else -> change.resolutionType ?: BranchKeyMergeResolutionType.SOURCE
         }
       if (sourceKey != null && targetKey != null && resolution != null) {
-        val snapshot = snapshots.find(change.sourceBranchKeyId, change.targetBranchKeyId)
+        val snapshot = snapshots.find(sourceKey, targetKey)
         change.mergedBranchKey = mergeKeyView(sourceKey, targetKey, snapshot, resolution)
       }
     }

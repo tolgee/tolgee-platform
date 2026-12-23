@@ -16,13 +16,13 @@ interface KeySnapshotRepository : KeySnapshotRepositoryOss {
     """
       select ks from KeySnapshot ks
       where ks.branch.id = :branchId
-        and (ks.originalKeyId in :targetKeyIds or ks.branchKeyId in :sourceKeyIds)
+        and (ks.originalKeyId in :keyIds or ks.branchKeyId in :keyIds or ks.name in :keyNames)
     """,
   )
   fun findAllOfKeys(
     branchId: Long,
-    sourceKeyIds: Collection<Long>,
-    targetKeyIds: Collection<Long>,
+    keyIds: Collection<Long>,
+    keyNames: Collection<String>,
   ): List<KeySnapshot>
 
   fun deleteAllByBranchId(branchId: Long)

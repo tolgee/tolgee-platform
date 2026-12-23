@@ -60,9 +60,9 @@ class BranchMergeExecutor(
   ) {
     when (change.change) {
       BranchKeyMergeChangeType.ADD -> applyAddition(change, merge.targetBranch)
-      BranchKeyMergeChangeType.UPDATE -> applyUpdate(change, snapshots.findFor(change))
+      BranchKeyMergeChangeType.UPDATE -> applyUpdate(change, snapshots.find(change.sourceKey, change.targetKey))
       BranchKeyMergeChangeType.DELETE -> applyDeletion(change)
-      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshots.findFor(change))
+      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshots.find(change.sourceKey, change.targetKey))
     }
   }
 
@@ -137,6 +137,7 @@ class BranchMergeExecutor(
         namespace = sourceKey.namespace
         isPlural = sourceKey.isPlural
         pluralArgName = sourceKey.pluralArgName
+        maxCharLimit = sourceKey.maxCharLimit
         project = targetBranch.project
         branch = targetBranch
       }
@@ -189,13 +190,11 @@ class BranchMergeExecutor(
   }
 
   private fun persistAfterMerge(key: Key) {
+    key.keyMeta?.takeIf { it.id == 0L }?.let(keyMetaService::save)
     key.translations.forEach {
       if (it.id == 0L) {
         translationService.save(it)
       }
     }
   }
-
-  private fun KeySnapshotLookup.findFor(change: BranchMergeChange): KeySnapshot? =
-    find(change.sourceKey?.id, change.targetKey?.id)
 }

@@ -250,8 +250,8 @@ data class BranchMergeChangeResult(
   @Schema(description = "Description of the key in the target branch") val targetDescription: String?,
   @Schema(
     description =
-      "The translations that differ, in the languages you may view. Empty when only other properties of the key " +
-        "or other languages differ",
+      "The translations whose text differs, in the languages you may view. Empty when only translation states, " +
+        "labels, other properties of the key or other languages differ",
   )
   val translations: List<BranchMergeTranslation>,
 )
