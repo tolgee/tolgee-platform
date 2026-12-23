@@ -253,13 +253,17 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
   @Test
   @ProjectJWTAuthTestMethod
   fun `event without any change is not listed`() {
-    importKeys(listOf("key1"), "imported text", "OVERRIDE")
-    activities(ActivityType.IMPORT).assert.hasSize(1)
-    jdbcTemplate.update(
-      "update activity_modified_entity set modifications = '{}' where activity_revision_id = ?",
-      latest(ActivityType.IMPORT)["revisionId"],
-    )
+    saveRevisionWithoutChange(ActivityType.IMPORT)
     activities(ActivityType.IMPORT).assert.isEmpty()
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `branch merge and AI review are listed even without any change`() {
+    listOf(ActivityType.BRANCH_MERGE, ActivityType.AI_REVIEW).forEach {
+      saveRevisionWithoutChange(it)
+      activities(it).assert.hasSize(1)
+    }
   }
 
   @Test
@@ -346,6 +350,16 @@ class ActivityLogDetailTest : AbstractV2ScreenshotControllerTest() {
       "keys/import-resolvable",
       mapOf("keys" to names.map { mapOf("name" to it, "translations" to translations) }),
     ).andIsOk
+  }
+
+  private fun saveRevisionWithoutChange(type: ActivityType) {
+    importKeys(listOf("key1"), "imported as $type", "OVERRIDE")
+    val revisionId = latest(ActivityType.IMPORT)["revisionId"]
+    jdbcTemplate.update("update activity_revision set type = ? where id = ?", type.name, revisionId)
+    jdbcTemplate.update(
+      "update activity_modified_entity set modifications = '{}' where activity_revision_id = ?",
+      revisionId,
+    )
   }
 
   private fun enableAutoTranslation() {

@@ -285,16 +285,14 @@ class ScreenshotService(
 
     checkScreenshotsPerKeyLimit(keyScreenshots)
 
-    val firstKeyByImageId =
-      keyScreenshots
-        .flatMap { (key, screenshots) -> screenshots.map { it.uploadedImageId to key } }
-        .distinctBy { (imageId, _) -> imageId }
-        .toMap()
+    val keysWithScreenshot = keyScreenshots.flatMap { (key, screenshots) -> screenshots.map { key to it } }
     val createdScreenshots =
-      images.mapValues { (id, image) -> saveScreenshot(image, activityKey = firstKeyByImageId[id]) }
+      images.mapValues { (id, image) ->
+        val (firstKey, _) = keysWithScreenshot.first { (_, dto) -> dto.uploadedImageId == id }
+        saveScreenshot(image, activityKey = firstKey)
+      }
 
-    keyScreenshots
-      .flatMap { (key, screenshots) -> screenshots.map { key to it } }
+    keysWithScreenshot
       .groupBy { (key, dto) -> key.id to dto.uploadedImageId }
       .values
       .forEach { keyWithDtos ->
@@ -385,7 +383,7 @@ class ScreenshotService(
     val (stillUsed, unused) = removed.map { it.screenshot }.partition { it.id in stillUsedIds }
     unused.forEach { delete(it.id) }
     stillUsed.forEach {
-      interceptedEventsManager.logDescription(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
+      interceptedEventsManager.logEntity(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
     }
   }
 

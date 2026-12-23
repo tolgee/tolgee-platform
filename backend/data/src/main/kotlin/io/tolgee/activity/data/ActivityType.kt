@@ -21,6 +21,7 @@ enum class ActivityType(
    * not contain any changes in fields market for activity logging
    */
   val saveWithoutModification: Boolean = false,
+  val listWithoutChanges: Boolean = false,
 ) {
   UNKNOWN,
   SET_TRANSLATION_STATE,
@@ -125,19 +126,22 @@ enum class ActivityType(
   AI_REVIEW_RULE_CREATE,
   AI_REVIEW_RULE_UPDATE,
   AI_REVIEW_RULE_DELETE,
-  AI_REVIEW(onlyCountsInList = true),
+  AI_REVIEW(onlyCountsInList = true, listWithoutChanges = true),
   AI_REVIEW_DEMOTION(onlyCountsInList = true),
   BRANCH_CREATE,
   BRANCH_RENAME,
   BRANCH_DELETE,
   BRANCH_PROTECTION_CHANGE,
-  BRANCH_MERGE(onlyCountsInList = true, paramsProvider = BranchMergeActivityParamsProvider::class),
+  BRANCH_MERGE(
+    onlyCountsInList = true,
+    paramsProvider = BranchMergeActivityParamsProvider::class,
+    listWithoutChanges = true,
+  ),
   QA_ISSUE_IGNORE,
   QA_ISSUE_UNIGNORE,
   ;
 
   companion object {
-    /** A merge, or a review that only scored translations, is worth listing even when it changed no logged field. */
-    val hiddenWithoutChanges = entries.filter { it.onlyCountsInList && it !in listOf(BRANCH_MERGE, AI_REVIEW) }
+    val hiddenWithoutChanges = entries.filter { it.onlyCountsInList && !it.listWithoutChanges }
   }
 }

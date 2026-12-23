@@ -228,14 +228,7 @@ class CommunityProfileControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `the feed shows changes made on a branch until the branch is deleted`() {
-    val branchId =
-      jdbcTemplate.queryForObject(
-        "insert into branch (id, name, project_id, is_default, is_protected, revision, pending, " +
-          "created_at, updated_at) " +
-          "values (nextval('hibernate_sequence'), 'feature', ?, false, false, 0, false, now(), now()) returning id",
-        Long::class.java,
-        testData.publicProject.id,
-      )
+    val branchId = testData.featureBranch.id
     jdbcTemplate.update(
       "update activity_modified_entity set branch_id = ? where entity_class = 'TranslationComment'",
       branchId,

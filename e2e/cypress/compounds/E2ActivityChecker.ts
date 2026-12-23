@@ -1,7 +1,7 @@
 import { gcy, gcyAdvanced, selectInProjectMenu } from '../common/shared';
 import { HOST } from '../common/constants';
 
-const DETAIL_PAGE_SIZE = 40;
+const WEBAPP_DETAIL_PAGE_SIZE = 40;
 
 export class E2ActivityChecker {
   visitDashboard(projectId: number, branch?: string) {
@@ -53,7 +53,11 @@ export class E2ActivityChecker {
   }
 
   private scrollUntilLoaded(entityType: string, count: number) {
-    for (let i = DETAIL_PAGE_SIZE; i < count; i += DETAIL_PAGE_SIZE) {
+    for (
+      let i = WEBAPP_DETAIL_PAGE_SIZE;
+      i < count;
+      i += WEBAPP_DETAIL_PAGE_SIZE
+    ) {
       this.getDetailEntities(entityType)
         .should('have.length.at.least', i)
         .last()

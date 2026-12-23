@@ -95,11 +95,11 @@ class ScreenshotImporter(
     screenshotService.removeScreenshotReferences(referencesToDelete)
   }
 
-  /** The activity refers to a key by its id, so this has to run after the new keys are saved. */
   fun logKeysOfNewScreenshots() {
     screenshotsOfUnsavedKeys.forEach { (screenshot, key) ->
+      check(key.id != 0L) { "The key must be saved before its screenshot is logged" }
       screenshot.activityKey = key
-      interceptedEventsManager.logDescription(screenshot, RevisionType.ADD)
+      interceptedEventsManager.logEntity(screenshot, RevisionType.ADD)
     }
     screenshotsOfUnsavedKeys.clear()
   }

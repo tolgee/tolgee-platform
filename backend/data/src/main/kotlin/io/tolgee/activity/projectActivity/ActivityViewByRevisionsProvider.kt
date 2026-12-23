@@ -111,7 +111,7 @@ class ActivityViewByRevisionsProvider(
         val revisionIds = revisions.map { it.id }
         applicationContext
           .getBean(providerClass.java)
-          .provide(revisionIds)
+          .provide(revisionIds, branchScope)
           .forEach(result::put)
       }
 

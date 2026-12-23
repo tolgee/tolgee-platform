@@ -156,16 +156,12 @@ class InterceptedEventsManager(
     activityModifiedEntity.setEntityDescription(entity)
   }
 
-  /**
-   * Logs an entity with its current description and branch, for changes Hibernate does not report.
-   * An entity logged earlier in the same activity keeps its revision type.
-   */
-  fun logDescription(
+  fun logEntity(
     entity: EntityWithId,
-    revisionType: RevisionType,
+    revisionTypeIfNotLogged: RevisionType,
   ) {
     if (!shouldHandleActivity(entity)) return
-    getModifiedEntity(entity, revisionType).setEntityDescription(entity)
+    getModifiedEntity(entity, revisionTypeIfNotLogged).setEntityDescription(entity)
   }
 
   private fun isAllIgnored(

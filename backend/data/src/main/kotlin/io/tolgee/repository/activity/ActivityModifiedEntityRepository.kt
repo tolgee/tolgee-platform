@@ -109,8 +109,8 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
   fun findModifiedTranslationLanguageTags(revisionId: Long): List<String>
 
   companion object {
-    /** Screenshot has no logged field, so its rows have no modifications. */
-    const val HAS_VISIBLE_CHANGE =
-      "(cast(empty_json(me.modifications) as boolean) = false or me.entityClass = 'Screenshot')"
+    private const val HAS_CHANGED_FIELD = "cast(empty_json(me.modifications) as boolean) = false"
+    private const val IS_ENTITY_WITHOUT_LOGGED_FIELDS = "me.entityClass = 'Screenshot'"
+    const val HAS_VISIBLE_CHANGE = "($HAS_CHANGED_FIELD or $IS_ENTITY_WITHOUT_LOGGED_FIELDS)"
   }
 }

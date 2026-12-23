@@ -1,6 +1,5 @@
 package io.tolgee.activity.projectActivity
 
-/** Which branches' modified entities an activity view contains. */
 sealed interface BranchScope {
   data object Default : BranchScope
 

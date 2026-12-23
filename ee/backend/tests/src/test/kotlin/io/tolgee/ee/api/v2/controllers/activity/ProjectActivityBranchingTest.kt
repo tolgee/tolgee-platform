@@ -139,7 +139,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
     ).andIsOk
 
     val revisionId = waitForNewRevisionId()
-    assertListedOnlyOnDevBranch(revisionId)
+    assertListedOnDevBranchAndNotOnDefault(revisionId)
     getModifiedEntitiesFromApi(revisionId, testData.devBranch.name)
       .map { it.substringBefore(":") }
       .assert
@@ -148,20 +148,29 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
-  fun `import to several branches lists a new namespace on none but the changed branches`() {
+  fun `import to several non-default branches with a new namespace is not listed on the default branch`() {
     val texts = mapOf("en" to mapOf("text" to "text", "resolution" to "NEW"))
+    val branches = listOf(testData.devBranch.name, testData.otherBranch.name)
     val keys =
-      listOf(testData.devBranch.name, testData.otherBranch.name).map {
+      branches.map {
         mapOf("name" to "imported to $it", "namespace" to "new-ns", "branch" to it, "translations" to texts)
       }
     performProjectAuthPost("keys/import-resolvable", mapOf("keys" to keys)).andIsOk
-    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+
+    val revisionId = waitForNewRevisionId()
+    assertListedOnDevBranchAndNotOnDefault(revisionId)
+    branches.forEach {
+      performProjectAuthGet("activity?branch=$it&sort=timestamp,desc").andIsOk.andAssertThatJson {
+        node("_embedded.activities[0].revisionId").isEqualTo(revisionId)
+        node("_embedded.activities[0].params").isEqualTo(mapOf("KeyCount" to 1, "TranslationCount" to 1))
+      }
+    }
   }
 
   @Test
   @ProjectJWTAuthTestMethod
   fun `comment on a branch is listed only on the branch`() {
-    assertListedOnlyOnDevBranch(commentOnDevBranch())
+    assertListedOnDevBranchAndNotOnDefault(commentOnDevBranch())
   }
 
   @Test
@@ -182,7 +191,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
       "languages/${testData.english.id}/key/${testData.firstKey.id}/suggestion",
       mapOf("translation" to "suggested"),
     ).andIsOk
-    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+    assertListedOnDevBranchAndNotOnDefault(waitForNewRevisionId())
   }
 
   @Test
@@ -198,7 +207,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
         positionEnd = null,
       ),
     ).andIsOk
-    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+    assertListedOnDevBranchAndNotOnDefault(waitForNewRevisionId())
   }
 
   @Test
@@ -211,7 +220,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
           MockMultipartFile("screenshot", "shot.png", "image/png", generateImage().inputStream.readAllBytes()),
         ),
     ).andIsCreated
-    assertListedOnlyOnDevBranch(waitForNewRevisionId())
+    assertListedOnDevBranchAndNotOnDefault(waitForNewRevisionId())
   }
 
   @Test
@@ -219,7 +228,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
   fun `removing a screenshot still used by another key is listed with its key`() {
     performProjectAuthDelete("keys/${testData.firstKey.id}/screenshots/${testData.screenshot.id}").andIsOk
     val revisionId = waitForNewRevisionId()
-    assertListedOnlyOnDevBranch(revisionId)
+    assertListedOnDevBranchAndNotOnDefault(revisionId)
     val removed = activityService.findProjectActivity(revisionId)!!.modifications!!.single()
     removed.entityClass.assert.isEqualTo("Screenshot")
     removed.describingRelations!!["key"]!!
@@ -256,7 +265,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
       )
     performProjectAuthPost(url, mapOf("branch" to testData.devBranch.name, "keys" to listOf(key))).andIsOk
     val revisionId = waitForNewRevisionId()
-    assertListedOnlyOnDevBranch(revisionId)
+    assertListedOnDevBranchAndNotOnDefault(revisionId)
     performProjectAuthGet(
       "activity/revisions/$revisionId/modified-entities" +
         "?branch=${testData.devBranch.name}&filterEntityClass=Screenshot",
@@ -274,7 +283,7 @@ class ProjectActivityBranchingTest : ProjectAuthControllerTest("/v2/projects/") 
     return waitForNewRevisionId()
   }
 
-  private fun assertListedOnlyOnDevBranch(revisionId: Long) {
+  private fun assertListedOnDevBranchAndNotOnDefault(revisionId: Long) {
     getRevisionIds("activity?branch=${testData.devBranch.name}").assert.contains(revisionId)
     getRevisionIds("activity").assert.doesNotContain(revisionId)
   }

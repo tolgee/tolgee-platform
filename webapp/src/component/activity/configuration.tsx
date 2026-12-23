@@ -183,7 +183,7 @@ export const actionsConfiguration: Partial<
           />
         );
       }
-      return <T keyName="activity_import_key_details" />;
+      return <T keyName="activity_import_data" />;
     },
   },
   KEY_TAGS_EDIT: {

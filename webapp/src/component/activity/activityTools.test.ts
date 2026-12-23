@@ -58,8 +58,8 @@ describe('IMPORT activity title', () => {
     });
   });
 
-  it('counts nothing when only key details or screenshots changed', () => {
-    expect(importTitle()?.keyName).toBe('activity_import_key_details');
+  it('counts nothing when the import neither created keys nor changed translations', () => {
+    expect(importTitle()?.keyName).toBe('activity_import_data');
   });
 });
 

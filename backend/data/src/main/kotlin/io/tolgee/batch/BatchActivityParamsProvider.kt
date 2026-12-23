@@ -1,6 +1,7 @@
 package io.tolgee.batch
 
 import io.tolgee.activity.PublicParamsProvider
+import io.tolgee.activity.projectActivity.BranchScope
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
 
@@ -8,7 +9,10 @@ import org.springframework.stereotype.Component
 class BatchActivityParamsProvider(
   private val entityManager: EntityManager,
 ) : PublicParamsProvider {
-  override fun provide(revisionIds: List<Long>): Map<Long, Any?> {
+  override fun provide(
+    revisionIds: List<Long>,
+    branchScope: BranchScope,
+  ): Map<Long, Any?> {
     return entityManager
       .createQuery(
         """select bj.activityRevision.id, bj.params from BatchJob bj 
