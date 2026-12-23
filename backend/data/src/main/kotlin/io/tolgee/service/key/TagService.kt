@@ -328,20 +328,14 @@ class TagService(
     req: ComplexTagKeysRequest,
     branch: String?,
   ) {
-    val provider =
-      ComplexTagOperationKeyProvider(projectId, req, branch, applicationContext)
+    val provider = ComplexTagOperationKeyProvider(projectId, req, branch, applicationContext)
 
     if (req.tagFiltered != null || req.untagFiltered != null) {
-      val untagFilteredWithAppliedWildcards = req.untagFiltered?.applyWildcards(projectId)?.toList()
-      tagAndUntag(req.tagFiltered, untagFilteredWithAppliedWildcards, provider.filtered)
+      tagAndUntag(projectId, provider.filteredKeyIds, req.tagFiltered, req.untagFiltered)
     }
 
     if (req.tagOther != null || req.untagOther != null) {
-      val untagOtherWithAppliedWildcards = req.untagOther?.applyWildcards(projectId)?.toList()
-      provider.restKeyIds.chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
-        val keys = keyService.getKeysWithTagsById(projectId, chunkIds)
-        tagAndUntag(req.tagOther, untagOtherWithAppliedWildcards, keys.toList())
-      }
+      tagAndUntag(projectId, provider.restKeyIds, req.tagOther, req.untagOther)
     }
   }
 
@@ -349,36 +343,52 @@ class TagService(
     return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
   }
 
-  private fun TagService.tagAndUntag(
+  private fun tagAndUntag(
+    projectId: Long,
+    keyIds: List<Long>,
     tagWith: List<String>?,
     untagWith: List<String>?,
-    keys: List<Key>,
-  ): Boolean {
-    if (keys.isEmpty()) {
-      return true
+  ) {
+    if (keyIds.isEmpty()) {
+      return
     }
-    tagKeys(keys, tagWith)
-    untagKeys(keys, untagWith)
-    return false
+    val toAdd = tagWith.orEmpty().toSet()
+    val toRemove = untagWith?.applyWildcards(projectId).orEmpty().toSet()
+
+    getKeyIdsToChange(projectId, keyIds, toAdd, toRemove).chunked(COMPLEX_TAG_BATCH_SIZE).forEach { chunkIds ->
+      val keys = keyService.getKeysWithTagsById(projectId, chunkIds)
+      if (toAdd.isNotEmpty()) {
+        val tags = (findOrCreate(projectId, toAdd) - toRemove).values
+        keys.forEach { key -> keyMetaService.getOrCreateForKey(key).tags.addAll(tags) }
+      }
+      // Hibernate batches statements only while they are the same, so a flush with both additions and removals
+      // makes two round trips per key
+      entityManager.flush()
+      keys.forEach { key -> key.keyMeta?.tags?.removeIf { it.name in toRemove } }
+      entityManager.flush()
+    }
+
+    if (untagWith != null) {
+      removeUnusedTags(projectId)
+    }
   }
 
-  private fun tagKeys(
-    keysWithFetchedTags: List<Key>,
-    tags: List<String>?,
-  ) {
-    if (tags != null) {
-      val mapToTag = keysWithFetchedTags.associate { it.id to tags }
-      tagKeys(keysWithFetchedTags, mapToTag)
+  private fun getKeyIdsToChange(
+    projectId: Long,
+    keyIds: List<Long>,
+    toAdd: Set<String>,
+    toRemove: Set<String>,
+  ): List<Long> {
+    if (toAdd.isEmpty() && toRemove.isEmpty()) {
+      return emptyList()
     }
-  }
-
-  private fun untagKeys(
-    keysWithFetchedTags: List<Key>,
-    tags: List<String>?,
-  ) {
-    if (tags != null) {
-      val mapToTag = keysWithFetchedTags.associate { it.id to tags }
-      untagKeys(keysWithFetchedTags, mapToTag)
+    val currentTags =
+      tagRepository
+        .getKeyIdsWithTagNames(projectId, toAdd + toRemove)
+        .groupBy({ it.keyId }, { it.tagName })
+    return keyIds.filter { keyId ->
+      val current = currentTags[keyId].orEmpty()
+      !current.containsAll(toAdd) || current.any { it in toRemove }
     }
   }
 

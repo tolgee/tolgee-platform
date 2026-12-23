@@ -5,12 +5,18 @@ import io.tolgee.development.testDataBuilder.data.TagsTestData
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import jakarta.persistence.EntityManagerFactory
+import org.hibernate.SessionFactory
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import kotlin.time.measureTime
 
 class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var testData: TagsTestData
+
+  @Autowired
+  lateinit var entityManagerFactory: EntityManagerFactory
 
   @BeforeEach
   fun setup() {
@@ -276,6 +282,67 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
         ("namespace" to "namespaced key") to listOf("existing tag", "other tag"),
       ),
     )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `handles thousands of filter keys in a constant number of statements`() {
+    testData.generateVeryLotOfData()
+    saveAndPrepare()
+    val notInProject = (1..5000).map { mapOf("name" to "not in project $it", "namespace" to "namespace") }
+    val inProject = (1..999).map { mapOf("name" to "test key from lot of $it") }
+
+    val statements =
+      countStatements {
+        performProjectAuthPut(
+          "tag-complex",
+          mapOf(
+            "filterKeysNot" to notInProject + inProject,
+            "tagFiltered" to listOf("not extracted"),
+            "tagOther" to listOf("production"),
+            "untagOther" to listOf("tag from lot of 1"),
+          ),
+        ).andIsOk
+      }
+
+    statements.assert.isLessThan(100)
+    assertKeyTags(
+      mapOf(
+        (null to "test key from lot of 1") to listOf("tag from lot of 2", "production"),
+        (null to "test key from lot of 999") to listOf("tag from lot of 2", "production"),
+        (null to "test key from lot of 1000") to listOf("tag from lot of 1", "tag from lot of 2", "not extracted"),
+        (null to "no tag key") to listOf("not extracted"),
+      ),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `empty key filters match nothing and exclude nothing`() {
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf("filterKeys" to listOf<Any>(), "tagFiltered" to listOf("a"), "tagOther" to listOf("b")),
+    ).andIsOk
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf("filterKeysNot" to listOf<Any>(), "tagFiltered" to listOf("c"), "tagOther" to listOf("d")),
+    ).andIsOk
+
+    assertKeyTags(
+      mapOf(
+        (null to "no tag key") to listOf("b", "c"),
+        ("namespace" to "namespaced key") to listOf("existing tag", "b", "c"),
+      ),
+    )
+  }
+
+  private fun countStatements(fn: () -> Unit): Long {
+    val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
+    statistics.isStatisticsEnabled = true
+    val before = statistics.prepareStatementCount
+    fn()
+    return statistics.prepareStatementCount - before
   }
 
   fun assertKeyTags(map: Map<Pair<String?, String>, List<String>>) {

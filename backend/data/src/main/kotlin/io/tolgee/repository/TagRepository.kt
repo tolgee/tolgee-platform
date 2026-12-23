@@ -62,6 +62,24 @@ interface TagRepository : JpaRepository<Tag, Long> {
 
   @Query(
     """
+    select k.id as keyId, t.name as tagName from Key k
+    join k.keyMeta km
+    join km.tags t
+    where t.project.id = :projectId and t.name in :tagNames
+  """,
+  )
+  fun getKeyIdsWithTagNames(
+    projectId: Long,
+    tagNames: Collection<String>,
+  ): List<KeyIdWithTagName>
+
+  interface KeyIdWithTagName {
+    val keyId: Long
+    val tagName: String
+  }
+
+  @Query(
+    """
     from ImportKey k
     join fetch k.keyMeta km
     join fetch km.tags

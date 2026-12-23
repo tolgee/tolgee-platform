@@ -19,7 +19,7 @@ class TaggedKeyIdsProvider(
         select km.id from key_meta km
         join key_meta_tags tk on km.id = tk.key_metas_id
         join public.tag t on tk.tags_id = t.id
-        where t.name in :filterTag
+        where t.project_id = :projectId and t.name in :filterTag
      )
     """
       } ?: "1 = 1"
@@ -31,7 +31,7 @@ class TaggedKeyIdsProvider(
         select km.id from key_meta km
         join key_meta_tags tk on km.id = tk.key_metas_id
         join public.tag t on tk.tags_id = t.id
-        where t.name in :filterTagNot
+        where t.project_id = :projectId and t.name in :filterTagNot
      ))
     """
       } ?: "1 = 1"

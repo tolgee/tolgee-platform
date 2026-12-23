@@ -343,6 +343,7 @@ interface KeyRepository : JpaRepository<Key, Long> {
     select k from Key k
     left join fetch k.keyMeta km
     left join fetch km.tags
+    left join fetch k.namespace
     where k.id in :keyIds and k.project.id = :projectId
   """,
   )
