@@ -7756,7 +7756,6 @@ export interface components {
       /** @enum {string} */
       type: "PROJECT" | "SHARED";
     };
-    /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
     SimpleUserAccountModel: {
       avatar?: components["schemas"]["Avatar"];
       deleted: boolean;

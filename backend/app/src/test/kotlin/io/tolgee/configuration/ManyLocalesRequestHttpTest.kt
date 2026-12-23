@@ -11,9 +11,9 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 /**
- * Tomcat 11.0.27 rejects requests whose Accept-Language header holds more than
- * maxLocaleCount (default 10) locales when a handler reads the request locales.
- * Browsers of multilingual users send more, so such requests must still succeed.
+ * Tomcat caps Accept-Language parsing at maxLocaleCount (default 10), and versions before
+ * 11.0.29 rejected requests with more locales. Browsers of multilingual users send more,
+ * so such requests must still succeed.
  * MockMvc cannot cover this: only a real Tomcat parses the header.
  */
 @SpringBootTest(
@@ -37,19 +37,6 @@ class ManyLocalesRequestHttpTest {
     val response = get(fifteenLocales)
 
     response.statusCode().assert.isEqualTo(HttpStatus.OK.value())
-  }
-
-  @Test
-  fun `request with more locales than the raised cap is still rejected`() {
-    val tooManyLocales =
-      ('a'..'z')
-        .flatMap { first -> ('a'..'z').map { second -> "$first$second" } }
-        .take(TomcatMaxLocaleCountConfiguration.MAX_LOCALE_COUNT + 1)
-        .joinToString(",")
-
-    val response = get(tooManyLocales)
-
-    response.statusCode().assert.isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value())
   }
 
   private fun get(acceptLanguage: String): HttpResponse<String> {

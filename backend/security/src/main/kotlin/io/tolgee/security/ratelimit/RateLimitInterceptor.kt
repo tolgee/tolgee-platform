@@ -18,6 +18,7 @@ package io.tolgee.security.ratelimit
 
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.util.pathVariableValuesInPatternOrder
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -82,28 +83,20 @@ class RateLimitInterceptor(
     account: UserAccountDto?,
   ): String {
     val matchedPath = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as String
-    val pathVariablesMap = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as Map<*, *>
 
     val id = if (account?.id != null) "user.${account.id}" else "ip.${request.remoteAddr}"
-    val pathVariables = pathVariablesMap.values.iterator()
-
-    var bucketName = "endpoint.$id.${annotation.bucketName.ifEmpty { "${request.method} $matchedPath" }}"
 
     // Include path variables to discriminate major routes, but not minor routes.
     // Example: These are different
-    //  - /major/1/some-path -> "/major/{id}/some-path 1"
-    //  - /major/2/some-path -> "/major/{id}/some-path 2"
+    //  - /major/1/some-path -> "/major/{id}/some-path1"
+    //  - /major/2/some-path -> "/major/{id}/some-path2"
     // However, for minor routes: These are the same
-    //  - /major/1/minor/1/some-path -> "/major/{id}/minor/{subId}/some-path 1"
-    //  - /major/1/minor/2/some-path -> "/major/{id}/minor/{subId}/some-path 1"
+    //  - /major/1/minor/1/some-path -> "/major/{id}/minor/{subId}/some-path1"
+    //  - /major/1/minor/2/some-path -> "/major/{id}/minor/{subId}/some-path1"
+    val discriminator =
+      request.pathVariableValuesInPatternOrder().take(annotation.pathVariablesToDiscriminate).joinToString("")
 
-    var i = 0
-    while (i < annotation.pathVariablesToDiscriminate && pathVariables.hasNext()) {
-      bucketName += pathVariables.next()
-      i++
-    }
-
-    return bucketName
+    return "endpoint.$id.${annotation.bucketName.ifEmpty { "${request.method} $matchedPath" }}$discriminator"
   }
 
   override fun getOrder(): Int {

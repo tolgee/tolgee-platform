@@ -253,6 +253,31 @@ class RateLimitInterceptorTest {
   }
 
   @Test
+  fun `endpoint rate limit bucket discriminates by the pattern's first variable, not the map's first entry`() {
+    fun request(
+      major: String,
+      minor: String,
+    ) = makeFakeGenericRequest().apply {
+      setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, mapOf("minor" to minor, "major" to major))
+      setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/fake/route/{major}/{minor}")
+    }
+    val handler = HandlerMethod("", FakeController::fakeHandler.javaMethod!!)
+
+    val major1 = rateLimitInterceptor.extractEndpointRateLimit(request(major = "1", minor = "7"), null, handler)
+    val major2 = rateLimitInterceptor.extractEndpointRateLimit(request(major = "2", minor = "7"), null, handler)
+    val major2OtherMinor =
+      rateLimitInterceptor.extractEndpointRateLimit(
+        request(major = "2", minor = "8"),
+        null,
+        handler,
+      )
+
+    assertThat(major1?.bucketName).isEqualTo("endpoint.ip.127.0.0.1.GET /fake/route/{major}/{minor}1")
+    assertThat(major2?.bucketName).isEqualTo("endpoint.ip.127.0.0.1.GET /fake/route/{major}/{minor}2")
+    assertThat(major2OtherMinor?.bucketName).isEqualTo(major2?.bucketName)
+  }
+
+  @Test
   fun `endpoint rate limit uses the correct user or ip discrimination method`() {
     val fakeRequest = makeFakeGenericRequest()
     val handler = HandlerMethod("", FakeController::fakeHandler.javaMethod!!)
