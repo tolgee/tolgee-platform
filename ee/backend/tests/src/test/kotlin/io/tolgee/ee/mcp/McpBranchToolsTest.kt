@@ -250,6 +250,65 @@ class McpBranchToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `a key created in both branches keeps the target text and gains new translations with TARGET`() {
+    addGerman()
+    createFeatureBranch()
+    createKey("same", "Main text", "main")
+    createKey("same", mapOf("en" to "Feature text", "de" to "Neu"), "feature")
+    preview()
+    resolve("TARGET")
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("same")).isEqualTo("Main text")
+    assertThat(textOnMain("same", "de")).isEqualTo("Neu")
+  }
+
+  @Test
+  fun `an update reaches a target key that was deleted and created again`() {
+    createKey("key", "Old", "main")
+    createFeatureBranch()
+    setText("key", "New", "feature")
+    recreateOnMain("key", mapOf("en" to "Old"))
+    assertChange(preview()["items"][0], "UPDATE", source = "New", target = "Old", merged = "New")
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("key")).isEqualTo("New")
+  }
+
+  @Test
+  fun `a conflict resolved to SOURCE keeps a text changed only in the target branch`() {
+    addGerman()
+    createKey("key", mapOf("en" to "Old", "de" to "Alt"), "main")
+    createFeatureBranch()
+    setText("key", "Feature text", "feature")
+    recreateOnMain("key", mapOf("en" to "Main text", "de" to "Neu"))
+    preview()
+    resolve("SOURCE")
+
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("key")).isEqualTo("Feature text")
+    assertThat(textOnMain("key", "de")).isEqualTo("Neu")
+  }
+
+  @Test
+  fun `resolve_branch_merge_conflicts refuses an empty list of ids and resolves nothing`() {
+    createConflicts("first")
+    preview()
+
+    assertToolFails(
+      client,
+      "resolve_branch_merge_conflicts",
+      mapOf("branch" to "feature", "resolution" to "SOURCE", "changeIds" to emptyList<Long>()),
+      "between 1 and 50 IDs",
+    )
+
+    assertThat(preview()["unresolvedConflicts"].asInt()).isEqualTo(1)
+  }
+
+  @Test
   fun `resolve_branch_merge_conflicts refuses the id of a change that is not a conflict`() {
     createFeatureBranch()
     createKey("added", "Added text", "feature")
@@ -447,6 +506,14 @@ class McpBranchToolsTest : AbstractMcpTest() {
     }
   }
 
+  private fun recreateOnMain(
+    name: String,
+    translations: Map<String, String>,
+  ) {
+    assertToolSucceeds(client, "delete_keys", mapOf("keyNames" to listOf(name), "branch" to "main"))
+    createKey(name, translations, "main")
+  }
+
   private fun createFeatureBranch() {
     assertToolSucceeds(client, "create_branch", mapOf("name" to "feature", "originBranch" to "main"))
   }
@@ -478,9 +545,14 @@ class McpBranchToolsTest : AbstractMcpTest() {
     )
   }
 
-  private fun textOnMain(keyName: String): String =
+  private fun textOnMain(
+    keyName: String,
+    languageTag: String = "en",
+  ): String =
     callToolAndGetJson(client, "get_translations", mapOf("keyName" to keyName, "branch" to "main"))
-      .get("translations")[0]["text"]
+      .get("translations")
+      .values()
+      .single { it["languageTag"].asString() == languageTag }["text"]
       .asString()
 
   private fun branchNames() =

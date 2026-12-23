@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 
 @Component
 @ConditionalOnClass(name = ["io.tolgee.ee.service.branching.BranchServiceImpl"])
@@ -145,11 +146,12 @@ class BranchMcpTools(
       "Preview branch merge",
       McpToolEffect.IDEMPOTENT_WRITE,
       "Show what merging a branch into the branch it was created from would change, without merging it: the keys " +
-        "added, updated and deleted, and the conflicts (keys where both branches changed the same thing). Returns " +
-        "up to $MERGE_PAGE_SIZE changes per page. The preview is stored and shared with the Tolgee web app, with " +
-        "the resolutions of its conflicts. When either branch has changed since, calling this again brings it up " +
-        "to date and gives the changes new IDs. Then resolve the conflicts with resolve_branch_merge_conflicts " +
-        "and merge with merge_branch. $NEEDS_BRANCHING",
+        "added, updated and deleted, and the conflicts (keys where both branches changed the same thing). A key " +
+        "renamed or moved to another namespace in the branch is listed under its new name, but merging does not " +
+        "rename or move it. Returns up to $MERGE_PAGE_SIZE changes per page. The preview is stored and shared with " +
+        "the Tolgee web app, with the resolutions of its conflicts. When either branch has changed since, calling " +
+        "this again brings it up to date and gives the changes new IDs. Then resolve the conflicts with " +
+        "resolve_branch_merge_conflicts and merge with merge_branch. $NEEDS_BRANCHING",
       toolSchema {
         projectId()
         string("branch", "Name of the branch to merge", required = true)
@@ -163,18 +165,20 @@ class BranchMcpTools(
       spec = previewMergeSpec,
     ) { request ->
       mcpRequestContext.executeAs(previewMergeSpec, request.arguments.getProjectId()) {
-        val merge =
+        val mergeId =
           executeInNewTransaction(transactionManager) {
-            getUpToDateMerge(request.arguments.requireString("branch"))
+            getUpToDateMerge(request.arguments.requireString("branch")).id
           }
         val type = request.arguments.getString("type")?.let { BranchKeyMergeChangeType.valueOf(it) }
         val pageable = PageRequest.of(request.arguments.getInt("page") ?: 0, MERGE_PAGE_SIZE)
-        executeInNewTransaction(transactionManager) {
+        // the merge is shared with the web app, which may replace its changes between the two reads
+        executeInNewTransaction(transactionManager, TransactionDefinition.ISOLATION_REPEATABLE_READ) {
+          val merge = branchesFacade.getMerge(mergeId)
           BranchMergePreview(
             summary = merge.toSummary(),
             unresolvedConflicts = merge.keyUnresolvedConflictsCount,
             uncompletedTasks = merge.uncompletedTasksCount,
-            changes = pagedResponse(branchesFacade.getMergeChanges(merge.id, type, pageable)) { it.toResult() },
+            changes = pagedResponse(branchesFacade.getMergeChanges(mergeId, type, pageable)) { it.toResult() },
           )
         }
       }
@@ -193,7 +197,8 @@ class BranchMcpTools(
         string(
           "resolution",
           "Which side wins where both branches changed the same thing: SOURCE is the merged branch, TARGET the " +
-            "branch it is merged into. What only one branch changed is kept either way.",
+            "branch it is merged into. What only one branch changed is kept either way. " +
+            "A text emptied in one branch never wins over a text changed in the other.",
           required = true,
           enum = BranchKeyMergeResolutionType.entries.map { it.name },
         )

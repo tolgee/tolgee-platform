@@ -34,10 +34,7 @@ class BranchMergeExecutor(
   @Transactional
   fun execute(merge: BranchMerge): BranchMerge {
     attachKeysForMerge(merge)
-    val snapshotKeys by lazy {
-      branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id).associateBy { it.originalKeyId }
-    }
-    applyChanges(merge, snapshotKeys)
+    applyChanges(merge, KeySnapshotLookup(branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id)))
     return finalizeMerge(merge)
   }
 
@@ -49,24 +46,23 @@ class BranchMergeExecutor(
    */
   private fun applyChanges(
     merge: BranchMerge,
-    snapshotKeys: Map<Long, KeySnapshot>,
+    snapshots: KeySnapshotLookup,
   ) {
     merge.changes
       .sortedBy { it.change == BranchKeyMergeChangeType.DELETE }
-      .forEach { applyChange(it, merge, snapshotKeys) }
+      .forEach { applyChange(it, merge, snapshots) }
   }
 
   private fun applyChange(
     change: BranchMergeChange,
     merge: BranchMerge,
-    snapshotKeys: Map<Long, KeySnapshot>,
+    snapshots: KeySnapshotLookup,
   ) {
     when (change.change) {
       BranchKeyMergeChangeType.ADD -> applyAddition(change, merge.targetBranch)
-      BranchKeyMergeChangeType.UPDATE -> change.withSnapshotKey(snapshotKeys) { applyUpdate(change, it) }
+      BranchKeyMergeChangeType.UPDATE -> applyUpdate(change, snapshots.findFor(change))
       BranchKeyMergeChangeType.DELETE -> applyDeletion(change)
-      // a key created in both branches conflicts without having a snapshot
-      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshotKeys[change.targetKey?.id])
+      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshots.findFor(change))
     }
   }
 
@@ -200,12 +196,6 @@ class BranchMergeExecutor(
     }
   }
 
-  private inline fun BranchMergeChange.withSnapshotKey(
-    snapshotKeys: Map<Long, KeySnapshot>,
-    block: (KeySnapshot) -> Unit,
-  ) {
-    val id = targetKey?.id ?: return
-    val snapshotKey = snapshotKeys[id] ?: return
-    block(snapshotKey)
-  }
+  private fun KeySnapshotLookup.findFor(change: BranchMergeChange): KeySnapshot? =
+    find(change.sourceKey?.id, change.targetKey?.id)
 }

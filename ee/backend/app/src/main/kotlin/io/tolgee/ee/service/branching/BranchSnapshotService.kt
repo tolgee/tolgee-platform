@@ -209,15 +209,11 @@ class BranchSnapshotService(
 
   fun getSnapshotKeys(branchId: Long): List<KeySnapshot> = keySnapshotRepository.findAllByBranchId(branchId)
 
-  fun getSnapshotKeysByOriginalKeyIdIn(
+  fun getSnapshotKeys(
     branchId: Long,
-    originalKeyIds: Collection<Long>,
-  ): List<KeySnapshot> {
-    if (originalKeyIds.isEmpty()) {
-      return emptyList()
-    }
-    return keySnapshotRepository.findAllByBranchIdAndOriginalKeyIdIn(branchId, originalKeyIds)
-  }
+    sourceKeyIds: Collection<Long>,
+    targetKeyIds: Collection<Long>,
+  ): List<KeySnapshot> = keySnapshotRepository.findAllOfKeys(branchId, sourceKeyIds, targetKeyIds)
 
   fun deleteSnapshots(branchId: Long) {
     entityManager

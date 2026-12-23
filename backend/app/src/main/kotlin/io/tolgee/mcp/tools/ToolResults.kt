@@ -243,12 +243,16 @@ data class BranchMergeChangeResult(
   @Schema(
     description =
       "Which side wins where both branches changed the same thing: SOURCE is the merged branch, TARGET the " +
-        "target branch. Null only for an unresolved conflict",
+        "target branch, but an emptied text never wins over a changed one. Null only for an unresolved conflict",
   )
   val resolution: BranchKeyMergeResolutionType?,
   @Schema(description = "Description of the key in the merged branch") val sourceDescription: String?,
   @Schema(description = "Description of the key in the target branch") val targetDescription: String?,
-  @Schema(description = "The translations that differ. Empty when only other properties of the key do")
+  @Schema(
+    description =
+      "The translations that differ, in the languages you may view. Empty when only other properties of the key " +
+        "or other languages differ",
+  )
   val translations: List<BranchMergeTranslation>,
 )
 
