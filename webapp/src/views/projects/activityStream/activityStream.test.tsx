@@ -124,6 +124,23 @@ describe('getRevisionObject', () => {
     });
   });
 
+  it('counts keys of the same name separately', () => {
+    const translationOf = (keyId: number) => ({
+      entityClass: 'Translation',
+      entityId: keyId,
+      relations: { key: { ...key('title'), entityId: keyId } },
+    });
+    const data = revision('BATCH_SET_TRANSLATION_STATE', {
+      modifiedEntities: {
+        Translation: [translationOf(1), translationOf(2), translationOf(2)],
+      },
+    });
+    expect(getRevisionObject(data, false)).toMatchObject({
+      type: 'keys',
+      names: ['title', 'title'],
+    });
+  });
+
   it('does not name keys removed by an import', () => {
     const importedKey = (name: string, modifications: any) => ({
       ...deletedKeys(name).Key[0],

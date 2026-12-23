@@ -112,9 +112,12 @@ const getKeyNames = (data: ProjectActivityModel) => {
   const entities = getEntities(data).filter(
     (e) => data.type !== 'IMPORT' || !isRemoved(e)
   );
-  const keys = entities.filter((e) => e.entityClass === 'Key').map(getName);
+  const keys = entities
+    .filter((e) => e.entityClass === 'Key')
+    .map((e): KeyName => [e.entityId, getName(e)]);
   const relatedKeys = entities.flatMap((e) => getRelatedKeyNames(e.relations));
-  return [...new Set([...keys, ...relatedKeys])].filter(isPresent);
+  const namedKeys = [...keys, ...relatedKeys].filter(([, name]) => name);
+  return [...new Map(namedKeys).values()].filter(isPresent);
 };
 
 const getOtherObject = (
@@ -142,17 +145,19 @@ const getName = (entity: ModifiedEntity) => {
   return name ? String(name) : undefined;
 };
 
+type KeyName = [id: number, name: string | undefined];
+
 type Relations = Record<
   string,
-  { data?: Record<string, unknown>; relations?: Relations }
+  { entityId: number; data?: Record<string, unknown>; relations?: Relations }
 >;
 
 const getRelatedKeyNames = (
   relations?: ModifiedEntity['relations'] | Relations
-): string[] =>
+): KeyName[] =>
   Object.entries((relations ?? {}) as Relations).flatMap(([name, relation]) => [
     ...(name === 'key' && relation.data?.name
-      ? [String(relation.data.name)]
+      ? [[relation.entityId, String(relation.data.name)] as KeyName]
       : []),
     ...getRelatedKeyNames(relation.relations),
   ]);
