@@ -390,6 +390,33 @@ class TagsControllerComplexOperationTest : ProjectAuthControllerTest("/v2/projec
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `does not touch keys in the trash`() {
+    testData.existingTagKey.deletedAt = currentDateProvider.date
+    testData.existingTagKey2.deletedAt = currentDateProvider.date
+    saveAndPrepare()
+    performProjectAuthPut(
+      "tag-complex",
+      mapOf(
+        "filterKeys" to listOf(mapOf("id" to testData.existingTagKey.id), mapOf("name" to "no tag key")),
+        "tagFiltered" to listOf("new tag"),
+        "untagFiltered" to listOf("existing*"),
+        "tagOther" to listOf("other tag"),
+        "untagOther" to listOf("existing*"),
+      ),
+    ).andIsOk
+
+    assertKeyTags(
+      mapOf(
+        (null to "test key") to listOf("test", "existing tag", "existing tag 2"),
+        (null to "existing tag key 2") to listOf("existing tag 2"),
+        (null to "no tag key") to listOf("new tag"),
+        ("namespace" to "namespaced key") to listOf("other tag"),
+      ),
+    )
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `empty key filters match nothing and exclude nothing`() {
     saveAndPrepare()
     performProjectAuthPut(

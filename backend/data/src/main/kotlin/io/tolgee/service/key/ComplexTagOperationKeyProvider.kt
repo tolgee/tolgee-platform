@@ -58,6 +58,7 @@ class ComplexTagOperationKeyProvider(
           ).where(
             cb.and(
               cb.equal(root.get(Key_.project).get(Project_.id), projectId),
+              cb.isNull(root.get(Key_.deletedAt)),
               if (branch.isNullOrEmpty()) {
                 cb.or(
                   branchJoin.get(Branch_.id).isNull,
