@@ -191,6 +191,8 @@
   "activity_group_create_key_item_table_header_key_name": "Назва",
   "activity_impersonated_by": "через адміністратора {name}",
   "activity_import": "{KeyCount, plural, one {Імпортовано один ключ ({TranslationCount, plural, \n  one {1 переклад} \n  other {# перекладів}\n})} few {Імпортовано # ключі ({TranslationCount, plural, \n  one {1 переклад} \n  other {# перекладів}\n})} other {Імпортовано # ключів ({TranslationCount, plural, \n  one {1 переклад} \n  other {# перекладів}\n})} }",
+  "activity_import_data": "Імпортовано дані",
+  "activity_import_translations": "{TranslationCount, plural, one {Імпортовано # переклад} few {Імпортовано # переклади} many {Імпортовано # перекладів} other {Імпортовано # перекладу}}",
   "activity_key_character_limit_edit": "Ліміт символів оновлено",
   "activity_key_delete": "{KeyCount, plural, one {Видалено 1 ключ} few {Видалено # ключі} many {Видалено # ключів} other {Видалено # ключа}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Остаточно видалено 1 ключ} few {Остаточно видалено # ключі} many {Остаточно видалено # ключів} other {Остаточно видалено # ключа}}",

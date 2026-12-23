@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "Naam",
   "activity_impersonated_by": "via beheerder {name}",
   "activity_import": "{KeyCount, plural, one {Geïmporteerde sleutel ({TranslationCount, plural, \n  one {1 vertaling} \n  other {# vertalingen}\n})} other {# geïmporteerde sleutels ({TranslationCount, plural, \n  one {1 vertaling} \n  other {# vertalingen}\n})}}",
+  "activity_import_data": "Gegevens geïmporteerd",
+  "activity_import_translations": "{TranslationCount, plural, one {# vertaling geïmporteerd} other {# vertalingen geïmporteerd}}",
   "activity_key_character_limit_edit": "Tekenlimiet bijgewerkt",
   "activity_key_delete": "{KeyCount, plural, one {1 sleutel verwijderd} other {# sleutels verwijderd}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {1 sleutel permanent verwijderd} other {# sleutels permanent verwijderd}}",

@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "Name",
   "activity_impersonated_by": "via admin {name}",
   "activity_import": "{KeyCount, plural, one {Imported one key ({TranslationCount, plural, \n  one {1 translation} \n  other {# translations}\n})} other {Imported # keys ({TranslationCount, plural, \n  one {1 translation} \n  other {# translations}\n})}}",
+  "activity_import_data": "Imported data",
+  "activity_import_translations": "{TranslationCount, plural, one {Imported # translation} other {Imported # translations}}",
   "activity_key_character_limit_edit": "Character limit updated",
   "activity_key_delete": "{KeyCount, plural, one {Deleted 1 key} other {Deleted # keys}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Permanently deleted 1 key} other {Permanently deleted # keys}}",

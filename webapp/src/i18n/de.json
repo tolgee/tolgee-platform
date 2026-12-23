@@ -206,6 +206,8 @@
   "activity_git_repository_edit": "Git-Repository bearbeitet",
   "activity_impersonated_by": "über Admin {name}",
   "activity_import": "{KeyCount, plural, one {Ein Schlüssel importiert ({TranslationCount, plural, \n  one {1 Übersetzung} \n  other {# Übersetzungen}\n})} other {# Schlüssel importiert ({TranslationCount, plural, \n  one {1 Übersetzung} \n  other {# Übersetzungen}\n})}}",
+  "activity_import_data": "Daten importiert",
+  "activity_import_translations": "{TranslationCount, plural, one {# Übersetzung importiert} other {# Übersetzungen importiert}}",
   "activity_key_character_limit_edit": "Zeichenlimit aktualisiert",
   "activity_key_delete": "{KeyCount, plural, one {1 Schlüssel gelöscht} other {# Schlüssel gelöscht}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {1 Schlüssel endgültig gelöscht} other {# Schlüssel endgültig gelöscht}}",

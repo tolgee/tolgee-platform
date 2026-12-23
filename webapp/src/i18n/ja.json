@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "名前",
   "activity_impersonated_by": "管理者 {name} 経由",
   "activity_import": "{KeyCount, plural, one {1 個のキーをインポート ({TranslationCount, plural, \n one {1 件の翻訳} \n other {# 件の翻訳}\n})} other {# 個のキーをインポート ({TranslationCount, plural, \n one {1 件の翻訳} \n other {# 件の翻訳}\n})}}",
+  "activity_import_data": "データをインポートしました",
+  "activity_import_translations": "{TranslationCount, plural, other {# 件の翻訳をインポート}}",
   "activity_key_character_limit_edit": "文字数制限を更新",
   "activity_key_delete": "{KeyCount, plural, one {1 個のキーを削除} other {#個のキーを削除}}",
   "activity_key_hard_delete": "{KeyCount, plural, other {# 個のキーを完全に削除}}",

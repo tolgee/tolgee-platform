@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "Název",
   "activity_impersonated_by": "přes administrátora {name}",
   "activity_import": "{KeyCount, plural, one {Importován jeden klíč ({TranslationCount, plural, \n  one {1 překlad}\n  few {# překlady}\n  other {# překladů}\n})} few {Importovány # klíče ({TranslationCount, plural, \n  one {1 překlad}\n  few {# překlady}\n  other {# překladů}\n})} other {Importováno # klíčů ({TranslationCount, plural, \n  one {1 překlad}\n  few {# překlady}\n  other {# překladů}\n})}}",
+  "activity_import_data": "Importována data",
+  "activity_import_translations": "{TranslationCount, plural, one {Importován # překlad} few {Importovány # překlady} many {Importováno # překladu} other {Importováno # překladů}}",
   "activity_key_character_limit_edit": "Limit znaků aktualizován",
   "activity_key_delete": "{KeyCount, plural, one {Odstraněn 1 klíč} few {Odstraněny # klíče} other {Odstraněno # klíčů}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Trvale odstraněn # klíč} few {Trvale odstraněny # klíče} many {Trvale odstraněno # klíče} other {Trvale odstraněno # klíčů}}",

@@ -206,6 +206,8 @@
   "activity_git_repository_edit": "Git-tároló szerkesztve",
   "activity_impersonated_by": "{name} admin által",
   "activity_import": "{KeyCount, plural, one {Importált egy kulcs ({TranslationCount, plural, \n  one {1 fordítás} \n  other {# fordítás}\n})} other {Importált # kulcs ({TranslationCount, plural, \n  one {1 fordítás} \n  other {# fordítás}\n})}}",
+  "activity_import_data": "Adatok importálva",
+  "activity_import_translations": "{TranslationCount, plural, other {Importált # fordítás} }",
   "activity_key_character_limit_edit": "Karakterkorlát frissítve",
   "activity_key_delete": "{KeyCount, plural, one {Törölve 1 kulcs} other {Törölve # kulcs}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Véglegesen törölve 1 kulcs} other {Véglegesen törölve # kulcs}}",

@@ -58,6 +58,8 @@
   "activity_git_repository_disconnect": "Odpojený Git repozitár",
   "activity_git_repository_edit": "Upravený Git repozitár",
   "activity_impersonated_by": "cez administrátora {name}",
+  "activity_import_data": "Importované dáta",
+  "activity_import_translations": "{TranslationCount, plural, one {Importovaný # preklad} few {Importované # preklady} many {Importovaného # prekladu} other {Importovaných # prekladov}}",
   "activity_project_closed": "Projekt zatvorený pre komunitný preklad",
   "activity_project_opened": "Projekt otvorený pre komunitný preklad",
   "activity_started_by": "spustil {name}",

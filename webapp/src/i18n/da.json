@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "Navn",
   "activity_impersonated_by": "via admin {name}",
   "activity_import": "{KeyCount, plural, one {Importerede én nøgle ({TranslationCount, plural, \n  one {1 oversættelse} \n  other {# oversættelser}\n})} other {Importerede # nøgler ({TranslationCount, plural, \n  one {1 oversættelse} \n  other {# oversættelser}\n})}}",
+  "activity_import_data": "Importerede data",
+  "activity_import_translations": "{TranslationCount, plural, one {Importerede # oversættelse} other {Importerede # oversættelser}}",
   "activity_key_character_limit_edit": "Tegnbegrænsning opdateret",
   "activity_key_delete": "{KeyCount, plural, one {Slettede 1 nøgle} other {Slettede # nøgler}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Slettede 1 nøgle permanent} other {Slettede # nøgler permanent}}",

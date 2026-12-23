@@ -190,6 +190,8 @@
   "activity_group_create_key_item_table_header_key_name": "Nazwa",
   "activity_impersonated_by": "przez administratora {name}",
   "activity_import": "{KeyCount, plural, one {Zaimportowano jeden klucz ({TranslationCount, plural, \n  one {1 tłumaczenie} \n  other {# tłumaczeń}\n})} other {Zaimportowano # kluczy ({TranslationCount, plural, \n  one {1 tłumaczenie} \n  other {# tłumaczeń}\n})}}",
+  "activity_import_data": "Zaimportowano dane",
+  "activity_import_translations": "{TranslationCount, plural, one {Zaimportowano # tłumaczenie} many {Zaimportowano # tłumaczeń} other {Zaimportowano # tłumaczenia} }",
   "activity_key_character_limit_edit": "Limit znaków zaktualizowany",
   "activity_key_delete": "{KeyCount, plural, one {Usunięto 1 klucz} few {Usunięto # klucze} many {Usunięto # kluczy} other {Usunięto # klucza}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Trwale usunięto 1 klucz} few {Trwale usunięto # klucze} many {Trwale usunięto # kluczy} other {Trwale usunięto # klucza}}",

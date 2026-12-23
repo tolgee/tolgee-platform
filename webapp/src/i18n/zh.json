@@ -206,6 +206,8 @@
   "activity_git_repository_edit": "已编辑 Git 仓库",
   "activity_impersonated_by": "通过管理员 {name}",
   "activity_import": "{KeyCount, plural, one {导入了一个词条 ({TranslationCount, plural, \n  one {1 个翻译} \n  other {# 个翻译}\n})} other {导入了 # 个词条 ({TranslationCount, plural, \n  one {1 个翻译} \n  other {# 个翻译}\n})}}",
+  "activity_import_data": "已导入数据",
+  "activity_import_translations": "{TranslationCount, plural, other {导入了 # 个翻译}}",
   "activity_key_character_limit_edit": "更新了字符限制",
   "activity_key_delete": "{KeyCount, plural, one {删除了 1 个词条。} other {删除了 # 个词条。}}",
   "activity_key_hard_delete": "{KeyCount, plural, other {永久删除了 # 个词条}}",

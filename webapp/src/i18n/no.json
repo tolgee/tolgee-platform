@@ -206,6 +206,8 @@
   "activity_git_repository_edit": "Redigerte Git-repository",
   "activity_impersonated_by": "via admin {name}",
   "activity_import": "{KeyCount, plural, one {Importerte én nøkkel ({TranslationCount, plural, \n  one {1 oversettelse}\n  other {# oversettelser}\n})} other {Importerte # nøkler ({TranslationCount, plural, \n  one {1 oversettelse}\n  other {# oversettelser}\n})}}",
+  "activity_import_data": "Importerte data",
+  "activity_import_translations": "{TranslationCount, plural, one {Importerte # oversettelse} other {Importerte # oversettelser}}",
   "activity_key_character_limit_edit": "Tegngrense oppdatert",
   "activity_key_delete": "{KeyCount, plural, one {Slettet 1 nøkkel} other {Slettet # nøkler}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Slettet 1 nøkkel permanent} other {Slettet # nøkler permanent}}",

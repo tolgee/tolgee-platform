@@ -1,3 +1,10 @@
+## [3.269.4](https://github.com/tolgee/tolgee-platform/compare/v3.269.3...v3.269.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* show the right counts and entities in the activity log ([#4240](https://github.com/tolgee/tolgee-platform/issues/4240)) ([af394a5](https://github.com/tolgee/tolgee-platform/commit/af394a5d611c0ac0a5152ca8769ff24637ed2ec1))
+
 ## [3.269.3](https://github.com/tolgee/tolgee-platform/compare/v3.269.2...v3.269.3) (2026-12-23)
 
 

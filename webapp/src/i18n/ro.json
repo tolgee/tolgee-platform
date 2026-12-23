@@ -207,6 +207,8 @@
   "activity_group_create_key_item_table_header_key_name": "Nume",
   "activity_impersonated_by": "via admin {name}",
   "activity_import": "{KeyCount, plural, one {Importat o cheie ({TranslationCount, plural, \n  one {1 traducere} \n  few {# traduceri} \n  other {# de traduceri}\n})} few {Importate # chei ({TranslationCount, plural, \n  one {1 traducere} \n  few {# traduceri} \n  other {# de traduceri}\n})} other {Importate # de chei ({TranslationCount, plural, \n  one {1 traducere} \n  few {# traduceri} \n  other {# de traduceri}\n})}}",
+  "activity_import_data": "Date importate",
+  "activity_import_translations": "{TranslationCount, plural, one {Importată # traducere} few {Importate # traduceri} other {Importate # de traduceri}}",
   "activity_key_character_limit_edit": "Limită de caractere actualizată",
   "activity_key_delete": "{KeyCount, plural, one {Șters 1 cheie} few {Șters # chei} other {Șters # de chei}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Șters permanent 1 cheie} few {Șters permanent # chei} other {Șters permanent # de chei}}",

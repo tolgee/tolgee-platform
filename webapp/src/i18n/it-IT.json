@@ -206,6 +206,8 @@
   "activity_git_repository_edit": "Repository Git modificato",
   "activity_impersonated_by": "tramite admin {name}",
   "activity_import": "{value, plural, other {'{'KeyCount, plural,\none '{'Importata una chiave ('{'TranslationCount, plural, \n  one '{'1 traduzione'}' \n  other '{#' traduzioni'}'\n'}')'}'\nmany '{'Importate '#' chiavi ('{'TranslationCount, plural, \n  one '{'1 traduzione'}' \n  other '{#' traduzioni'}'\n'}')'}'\naltra '{'Importate '#' chiavi ('{'TranslationCount, plural, \n  one '{'1 traduzione'}' \n  other '{#' traduzioni'}'\n'}')'}'\n'}'}}",
+  "activity_import_data": "Dati importati",
+  "activity_import_translations": "{TranslationCount, plural, one {Importata # traduzione} other {Importate # traduzioni} }",
   "activity_key_character_limit_edit": "Limite di caratteri aggiornato",
   "activity_key_delete": "{value, plural, other {'{'KeyCount, plural,\none '{'Eliminata 1 chiave'}'\nmany '{'Eliminate '#' chiavi'}'\naltra '{'Eliminate '#' chiavi'}'\n'}'}}",
   "activity_key_hard_delete": "{KeyCount, plural, one {Eliminata definitivamente # chiave} other {Eliminate definitivamente # chiavi} }",
