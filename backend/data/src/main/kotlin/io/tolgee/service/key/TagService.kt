@@ -106,25 +106,6 @@ class TagService(
       }.toMap()
   }
 
-  private fun findOrCreate(
-    projectId: Long,
-    tagNames: Set<String>,
-  ): Map<String, Tag> {
-    val existing = getFromProject(projectId, tagNames).associateBy { it.name }
-    val missing = tagNames - existing.keys
-    if (missing.isEmpty()) {
-      return existing
-    }
-    if (missing.any { it.isEmpty() }) {
-      throw BadRequestException(Message.TAG_IS_BLANK)
-    }
-
-    // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
-    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
-
-    return getFromProject(projectId, tagNames).associateBy { it.name }
-  }
-
   private fun addTag(
     keyMeta: KeyMeta,
     tag: Tag,
@@ -165,10 +146,6 @@ class TagService(
     }
   }
 
-  private fun removeUnusedTags(projectId: Long) {
-    tagRepository.deleteAllUnused(projectId)
-  }
-
   private fun getSingleProjectId(keysWithTags: Map<Long, Key>): Long {
     val projectIds = keysWithTags.map { it.value.project.id }.toSet()
 
@@ -181,13 +158,6 @@ class TagService(
     }
 
     return projectIds.single()
-  }
-
-  private fun getFromProject(
-    projectId: Long,
-    tags: Collection<String>,
-  ): List<Tag> {
-    return tagRepository.findAllByProject(projectId, tags)
   }
 
   fun remove(
@@ -397,6 +367,36 @@ class TagService(
 
   private fun Collection<String>.applyWildcards(projectId: Long): Collection<String> {
     return WildcardTagsProvider(entityManager).getTagsWithAppliedWildcards(projectId, this)
+  }
+
+  private fun findOrCreate(
+    projectId: Long,
+    tagNames: Set<String>,
+  ): Map<String, Tag> {
+    val existing = getFromProject(projectId, tagNames).associateBy { it.name }
+    val missing = tagNames - existing.keys
+    if (missing.isEmpty()) {
+      return existing
+    }
+    if (missing.any { it.isEmpty() }) {
+      throw BadRequestException(Message.TAG_IS_BLANK)
+    }
+
+    // Sorted: concurrent inserts of overlapping tag sets then lock names in the same order and cannot deadlock
+    tagRepository.insertMissing(projectId, missing.sorted().toTypedArray(), currentDateProvider.date)
+
+    return getFromProject(projectId, tagNames).associateBy { it.name }
+  }
+
+  private fun removeUnusedTags(projectId: Long) {
+    tagRepository.deleteAllUnused(projectId)
+  }
+
+  private fun getFromProject(
+    projectId: Long,
+    tags: Collection<String>,
+  ): List<Tag> {
+    return tagRepository.findAllByProject(projectId, tags)
   }
 
   @Transactional
