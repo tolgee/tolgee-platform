@@ -179,7 +179,6 @@ class FakeSecretsProxy(
         ),
         Route(Regex("/azure-translate/translate"), setOf("api-version", "from", "to", "textType")),
         Route(Regex("/aws-translate/?")),
-        Route(Regex("/auth-check")),
       )
   }
 }

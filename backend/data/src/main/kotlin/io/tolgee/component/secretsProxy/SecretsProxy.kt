@@ -1,6 +1,7 @@
 package io.tolgee.component.secretsProxy
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.model.enums.LlmProviderType
 import org.springframework.stereotype.Component
 import java.net.URI
 
@@ -23,11 +24,8 @@ class SecretsProxy(
 
   fun routeUrl(route: String): String = "$base/$route"
 
-  fun routeOf(url: String): String? {
-    if (!matches(url)) return null
-    val rest = path(parse(url)!!).removePrefix(path(parse(base)!!)).trimStart('/')
-    return rest.substringBefore('/').ifEmpty { null }
-  }
+  fun llmRouteUrl(type: LlmProviderType): String =
+    routeUrl(checkNotNull(LLM_ROUTES[type]) { "LLM provider type $type cannot use the secrets proxy" })
 
   fun matches(url: String): Boolean {
     if (!enabled) return false
@@ -77,5 +75,12 @@ class SecretsProxy(
     const val ROUTE_GOOGLE_TRANSLATE = "google-translate"
     const val ROUTE_AZURE_TRANSLATE = "azure-translate"
     const val ROUTE_AWS_TRANSLATE = "aws-translate"
+    val LLM_ROUTES =
+      mapOf(
+        LlmProviderType.OPENAI to ROUTE_OPENAI,
+        LlmProviderType.OPENAI_AZURE to ROUTE_AZURE_OPENAI,
+        LlmProviderType.ANTHROPIC to ROUTE_ANTHROPIC,
+        LlmProviderType.GOOGLE_AI to ROUTE_GOOGLE_AI,
+      )
   }
 }

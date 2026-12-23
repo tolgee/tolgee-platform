@@ -77,19 +77,9 @@ class RestTemplateConfiguration(
   @Bean(name = ["secretsProxyRestTemplate"])
   @Lazy
   fun secretsProxyRestTemplate(secretsProxy: SecretsProxy): RestTemplate =
-    secretsProxyTemplate(secretsProxy, Duration.ofSeconds(180))
-
-  @Bean(name = ["secretsProxyCheckRestTemplate"])
-  @Lazy
-  fun secretsProxyCheckRestTemplate(secretsProxy: SecretsProxy): RestTemplate =
-    secretsProxyTemplate(secretsProxy, Duration.ofSeconds(30))
-
-  private fun secretsProxyTemplate(
-    secretsProxy: SecretsProxy,
-    timeout: Duration,
-  ) = ssrfSafeTemplate(allowLocalAddresses = true, timeout, followRedirects = false).apply {
-    interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
-  }
+    ssrfSafeTemplate(allowLocalAddresses = true, Duration.ofSeconds(180), followRedirects = false).apply {
+      interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
+    }
 
   /**
    * [followRedirects] has no default: every template here carries a secret, and httpclient5 copies method, headers

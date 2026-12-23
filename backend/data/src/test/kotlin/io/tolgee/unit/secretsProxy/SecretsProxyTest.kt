@@ -2,6 +2,7 @@ package io.tolgee.unit.secretsProxy
 
 import io.tolgee.component.secretsProxy.SecretsProxy
 import io.tolgee.configuration.tolgee.TolgeeProperties
+import io.tolgee.model.enums.LlmProviderType
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -11,7 +12,6 @@ class SecretsProxyTest {
   fun `matches urls under the proxy`() {
     val secretsProxy = proxyAt("http://secrets-proxy:8080")
     assertThat(secretsProxy.matches("http://secrets-proxy:8080/openai")).isTrue()
-    assertThat(secretsProxy.routeOf("http://secrets-proxy:8080/openai/v1/chat/completions")).isEqualTo("openai")
     assertThat(secretsProxy.routeUrl("openai")).isEqualTo("http://secrets-proxy:8080/openai")
   }
 
@@ -30,7 +30,6 @@ class SecretsProxyTest {
     assertThat(secretsProxy.matches("http://secrets-proxy.evil.com:8080/openai")).isFalse()
     assertThat(secretsProxy.matches("https://secrets-proxy:8080/openai")).isFalse()
     assertThat(secretsProxy.matches("http://secrets-proxy:8081/openai")).isFalse()
-    assertThat(secretsProxy.routeOf("http://secrets-proxy:8081/openai")).isNull()
   }
 
   @Test
@@ -38,7 +37,6 @@ class SecretsProxyTest {
     val secretsProxy = proxyAt("http://p/base")
     assertThat(secretsProxy.matches("http://p/base-evil/x")).isFalse()
     assertThat(secretsProxy.matches("http://p/base/openai")).isTrue()
-    assertThat(secretsProxy.routeOf("http://p/base/openai/v1")).isEqualTo("openai")
     assertThat(secretsProxy.routeUrl("openai")).isEqualTo("http://p/base/openai")
   }
 
@@ -77,7 +75,6 @@ class SecretsProxyTest {
     val secretsProxy = proxyAt("http://p/base")
     assertThat(secretsProxy.matches("http://p/base/openai?x=1#f")).isTrue()
     assertThat(secretsProxy.matches("http://p/other?path=/base/openai")).isFalse()
-    assertThat(secretsProxy.routeOf("http://p/base/openai?x=1#f")).isEqualTo("openai")
   }
 
   @Test
@@ -91,7 +88,6 @@ class SecretsProxyTest {
       "http://p/base/openai/..",
     ).forEach {
       assertThat(secretsProxy.matches(it)).describedAs(it).isFalse()
-      assertThat(secretsProxy.routeOf(it)).describedAs(it).isNull()
     }
   }
 
@@ -99,6 +95,17 @@ class SecretsProxyTest {
   fun `unparseable url does not match`() {
     assertThat(proxyAt("http://p").matches("http://p/a b")).isFalse()
     assertThat(proxyAt("http://p").matches("not a url")).isFalse()
+  }
+
+  @Test
+  fun `llm route url follows the provider type`() {
+    val secretsProxy = proxyAt("http://p/base/")
+    assertThat(secretsProxy.llmRouteUrl(LlmProviderType.OPENAI_AZURE)).isEqualTo("http://p/base/azure-openai")
+    assertThatThrownBy {
+      secretsProxy.llmRouteUrl(
+        LlmProviderType.TOLGEE,
+      )
+    }.isInstanceOf(IllegalStateException::class.java)
   }
 
   private fun proxyAt(url: String?) = SecretsProxy(TolgeeProperties().apply { secretsProxy.url = url })

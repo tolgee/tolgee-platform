@@ -172,7 +172,9 @@ class LlmProviderService(
 
   fun getAllServerProviders(): List<LlmProviderDto> {
     return llmPropertiesService.getProviders().mapIndexed { index, llmProvider ->
-      llmProvider.toDto(-(index.toLong()) - 1)
+      llmProvider.toDto(-(index.toLong()) - 1).also {
+        if (it.useSecretsProxy) it.apiUrl = secretsProxy.llmRouteUrl(it.type)
+      }
     }
   }
 
@@ -253,7 +255,7 @@ class LlmProviderService(
           responseTimeout = timeout,
           followRedirects = false,
         )
-      if (provider.serverConfigured && secretsProxy.matches(apiUrl)) {
+      if (provider.useSecretsProxy) {
         interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
       }
     }

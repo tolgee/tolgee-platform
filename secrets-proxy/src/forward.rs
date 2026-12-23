@@ -6,6 +6,7 @@ use axum::http::header::{CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
+use secrecy::SecretString;
 
 use crate::app::{AppState, error_body, error_response};
 use crate::aws;
@@ -137,7 +138,7 @@ fn method_override(headers: &HeaderMap) -> Option<String> {
 fn outgoing_headers(
     route: RouteId,
     incoming: &HeaderMap,
-    key_headers: Vec<(&'static str, String)>,
+    key_headers: Vec<(&'static str, SecretString)>,
 ) -> Result<HeaderMap, Response> {
     let mut headers = HeaderMap::new();
     for (name, value) in incoming {

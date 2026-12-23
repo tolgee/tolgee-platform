@@ -1,7 +1,6 @@
 package io.tolgee.configuration.tolgee
 
 import io.tolgee.configuration.annotations.DocProperty
-import org.springframework.boot.context.properties.NestedConfigurationProperty
 
 @DocProperty(
   prefix = "tolgee.secrets-proxy",
@@ -16,21 +15,4 @@ class SecretsProxyProperties {
 
   @DocProperty(description = "Secret Tolgee sends to the proxy. At least 32 characters; required when `url` is set.")
   var secret: String? = null
-
-  @DocProperty(
-    description = "Extra provider keys Tolgee checks through the proxy every minute, besides the configured providers.",
-  )
-  @NestedConfigurationProperty
-  var precheck: MutableList<PrecheckEntry> = mutableListOf()
-
-  class PrecheckEntry {
-    @DocProperty(description = "Proxy route, e.g. `openai` or `deepl`.")
-    var route: String = ""
-
-    @DocProperty(description = "Key name on the proxy (LLM routes).")
-    var keyName: String? = null
-
-    @DocProperty(description = "Model to check (LLM routes).")
-    var model: String? = null
-  }
 }

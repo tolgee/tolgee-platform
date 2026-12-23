@@ -2,20 +2,21 @@ use std::collections::BTreeMap;
 
 use axum::http::header::InvalidHeaderValue;
 use axum::http::{HeaderMap, HeaderValue};
+use secrecy::{ExposeSecret, SecretString};
 
 use crate::config::{ApiKey, Config, NamedKeys, Upstreams};
 use crate::routes::RouteId;
 
 const ERROR_BODY_LIMIT: usize = 1024 * 1024;
 
-pub type Upstream = (String, Vec<(&'static str, String)>);
+pub type Upstream = (String, Vec<(&'static str, SecretString)>);
 
 pub fn insert_key_headers(
     headers: &mut HeaderMap,
-    key_headers: Vec<(&'static str, String)>,
+    key_headers: Vec<(&'static str, SecretString)>,
 ) -> Result<(), InvalidHeaderValue> {
     for (name, value) in key_headers {
-        let mut value = HeaderValue::try_from(value)?;
+        let mut value = HeaderValue::try_from(value.expose_secret())?;
         value.set_sensitive(true);
         headers.insert(name, value);
     }
@@ -40,15 +41,12 @@ pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<U
             base(|u| &u.openai, "https://api.openai.com"),
             vec![(
                 "authorization",
-                format!("Bearer {}", named(name, config.openai.as_ref())?),
+                format!("Bearer {}", named(name, config.openai.as_ref())?).into(),
             )],
         ),
         RouteId::Anthropic => (
             base(|u| &u.anthropic, "https://api.anthropic.com"),
-            vec![(
-                "x-api-key",
-                named(name, config.anthropic.as_ref())?.to_string(),
-            )],
+            vec![("x-api-key", named(name, config.anthropic.as_ref())?.into())],
         ),
         RouteId::GoogleAi => (
             base(
@@ -57,7 +55,7 @@ pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<U
             ),
             vec![(
                 "x-goog-api-key",
-                named(name, config.google_ai.as_ref())?.to_string(),
+                named(name, config.google_ai.as_ref())?.into(),
             )],
         ),
         RouteId::AzureOpenAi => {
@@ -65,7 +63,7 @@ pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<U
             let entry = lookup(&section.keys, name)?;
             (
                 entry.endpoint.trim_end_matches('/').to_string(),
-                vec![("api-key", entry.key.expose().to_string())],
+                vec![("api-key", entry.key.expose().into())],
             )
         }
         RouteId::Deepl => {
@@ -77,7 +75,7 @@ pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<U
             };
             (
                 base,
-                vec![("authorization", format!("DeepL-Auth-Key {key}"))],
+                vec![("authorization", format!("DeepL-Auth-Key {key}").into())],
             )
         }
         RouteId::GoogleTranslate => {
@@ -87,17 +85,14 @@ pub fn upstream(config: &Config, route: RouteId, name: Option<&str>) -> Result<U
                     |u| &u.google_translate,
                     "https://translation.googleapis.com",
                 ),
-                vec![("x-goog-api-key", key.key.expose().to_string())],
+                vec![("x-goog-api-key", key.key.expose().into())],
             )
         }
         RouteId::AzureTranslate => {
             let section = config.azure_translate.as_ref().ok_or(NoKey::Route)?;
-            let mut key_headers = vec![(
-                "ocp-apim-subscription-key",
-                section.key.expose().to_string(),
-            )];
+            let mut key_headers = vec![("ocp-apim-subscription-key", section.key.expose().into())];
             if let Some(region) = &section.region {
-                key_headers.push(("ocp-apim-subscription-region", region.clone()));
+                key_headers.push(("ocp-apim-subscription-region", region.as_str().into()));
             }
             (
                 base(

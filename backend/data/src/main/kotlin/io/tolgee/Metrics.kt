@@ -4,7 +4,6 @@ import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.DistributionSummary
 import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.MeterRegistry
-import io.micrometer.core.instrument.MultiGauge
 import io.micrometer.core.instrument.Timer
 import io.tolgee.util.StreamType
 import org.springframework.stereotype.Component
@@ -373,24 +372,6 @@ class Metrics(
       .tag("stream_type", streamType.tag)
       .publishPercentileHistogram()
       .register(meterRegistry)
-
-  // ==========================================================================
-  // Secrets Proxy Metrics
-  // ==========================================================================
-
-  fun secretsProxyAuthCheckCounter(result: String): Counter =
-    Counter
-      .builder("tolgee.secrets_proxy.auth_check")
-      .description("Shadow checks of the secrets proxy auth-check endpoint, by outcome of the whole call")
-      .tag("result", result)
-      .register(meterRegistry)
-
-  val secretsProxyKeyCheck: MultiGauge by lazy {
-    MultiGauge
-      .builder("tolgee.secrets_proxy.key_check")
-      .description("1 when the last shadow check of the route, key name and model ended with this result")
-      .register(meterRegistry)
-  }
 }
 
 enum class EmailOutcome { SENT, SKIPPED, FAILED }

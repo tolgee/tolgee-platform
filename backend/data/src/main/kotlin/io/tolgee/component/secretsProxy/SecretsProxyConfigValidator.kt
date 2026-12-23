@@ -1,8 +1,7 @@
 package io.tolgee.component.secretsProxy
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
-import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
-import io.tolgee.model.enums.LlmProviderType
+import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.service.LlmPropertiesService
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.stereotype.Component
@@ -17,7 +16,6 @@ class SecretsProxyConfigValidator(
     validateProxy()
     validateMachineTranslation()
     validateLlmProviders()
-    validatePrecheck()
   }
 
   private fun validateProxy() {
@@ -59,44 +57,28 @@ class SecretsProxyConfigValidator(
   }
 
   private fun validateLlmProviders() {
-    if (!secretsProxy.enabled) return
-    llmPropertiesService.getMergedProviders().filter { it.enabled }.forEach { validateLlmProvider(it) }
+    llmPropertiesService
+      .getMergedProviders()
+      .filter { it.enabled && it.useSecretsProxy }
+      .forEach { validateLlmProvider(it) }
   }
 
-  private fun validateLlmProvider(provider: LlmProviderInterface) {
-    val apiUrl = provider.apiUrl
-    if (apiUrl == null || !secretsProxy.matches(apiUrl)) return
+  private fun validateLlmProvider(provider: LlmProperties.LlmProvider) {
+    val prefix = "tolgee.llm provider '${provider.name}'"
+    check(secretsProxy.enabled) { "$prefix has use-secrets-proxy set but tolgee.secrets-proxy.url is empty" }
+    check(provider.type in SecretsProxy.LLM_ROUTES) {
+      "$prefix of type ${provider.type} cannot use the secrets proxy"
+    }
+    check(provider.apiUrl.isNullOrEmpty()) { "$prefix api-url must be empty when use-secrets-proxy is set" }
     check(provider.apiKey?.let { isKeyName(it) } == true) {
-      "tolgee.llm provider '${provider.name}' api-key must be a secrets proxy key name " +
-        "(lowercase letters, digits and at least one '-') when api-url points to tolgee.secrets-proxy.url"
-    }
-    val route = LLM_ROUTES[provider.type]
-    check(route != null && secretsProxy.routeOf(apiUrl) == route) {
-      "tolgee.llm provider '${provider.name}' of type ${provider.type} cannot use the secrets proxy route " +
-        "'${secretsProxy.routeOf(apiUrl)}'"
-    }
-  }
-
-  private fun validatePrecheck() {
-    tolgeeProperties.secretsProxy.precheck.forEachIndexed { index, entry ->
-      val keyName = entry.keyName ?: return@forEachIndexed
-      check(isKeyName(keyName)) {
-        "tolgee.secrets-proxy.precheck[$index].key-name must be a secrets proxy key name " +
-          "(lowercase letters, digits and at least one '-')"
-      }
+      "$prefix api-key must be a secrets proxy key name (lowercase letters, digits and at least one '-') " +
+        "when use-secrets-proxy is set"
     }
   }
 
   companion object {
     const val MIN_SECRET_LENGTH = 32
     private val KEY_NAME = Regex("^[a-z0-9-]{1,64}$")
-    private val LLM_ROUTES =
-      mapOf(
-        LlmProviderType.OPENAI to SecretsProxy.ROUTE_OPENAI,
-        LlmProviderType.OPENAI_AZURE to SecretsProxy.ROUTE_AZURE_OPENAI,
-        LlmProviderType.ANTHROPIC to SecretsProxy.ROUTE_ANTHROPIC,
-        LlmProviderType.GOOGLE_AI to SecretsProxy.ROUTE_GOOGLE_AI,
-      )
 
     fun isKeyName(s: String) = KEY_NAME.matches(s) && '-' in s
   }

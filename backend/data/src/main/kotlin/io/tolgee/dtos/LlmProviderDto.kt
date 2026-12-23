@@ -23,6 +23,7 @@ data class LlmProviderDto(
   override var thinking: String? = null,
   /** True only for providers from server config; allows private addresses. */
   val serverConfigured: Boolean = false,
+  val useSecretsProxy: Boolean = false,
 ) : LlmProviderInterface {
   @JsonSetter("type")
   fun setType(type: String) {

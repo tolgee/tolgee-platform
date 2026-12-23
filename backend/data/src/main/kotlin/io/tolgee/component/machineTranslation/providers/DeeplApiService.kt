@@ -2,31 +2,25 @@ package io.tolgee.component.machineTranslation.providers
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.tolgee.component.secretsProxy.SecretsProxy
+import io.tolgee.component.secretsProxy.SecretsProxyEndpoints
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.mtServiceConfig.Formality
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.config.ConfigurableBeanFactory
-import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Scope
 import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.util.MultiValueMap
-import org.springframework.web.client.RestTemplate
 import org.springframework.web.client.postForEntity
 
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
 class DeeplApiService(
   private val tolgeeProperties: TolgeeProperties,
-  private val restTemplate: RestTemplate,
-  private val secretsProxy: SecretsProxy,
-  @Lazy @Qualifier("secretsProxyRestTemplate") private val secretsProxyRestTemplate: RestTemplate,
+  private val secretsProxyEndpoints: SecretsProxyEndpoints,
 ) {
   private val deeplMachineTranslationProperties get() = tolgeeProperties.machineTranslation.deepl
-  private val useSecretsProxy get() = deeplMachineTranslationProperties.useSecretsProxy
 
   fun translate(
     text: String,
@@ -35,11 +29,16 @@ class DeeplApiService(
     formality: Formality,
     context: String? = null,
   ): String? {
-    val headers = HttpHeaders()
+    val endpoint =
+      secretsProxyEndpoints.resolve(
+        deeplMachineTranslationProperties.useSecretsProxy,
+        SecretsProxy.ROUTE_DEEPL,
+        ::apiEndpointFromKey,
+      ) {
+        set("Authorization", "DeepL-Auth-Key ${deeplMachineTranslationProperties.authKey}")
+      }
+    val headers = endpoint.headers
     headers.contentType = MediaType.APPLICATION_FORM_URLENCODED
-    if (!useSecretsProxy) {
-      headers.set("Authorization", "DeepL-Auth-Key ${deeplMachineTranslationProperties.authKey}")
-    }
 
     val requestBody: MultiValueMap<String, String> = LinkedMultiValueMap()
     // Mandatory parameters
@@ -54,15 +53,7 @@ class DeeplApiService(
 
     val request = HttpEntity(requestBody, headers)
 
-    val response =
-      when {
-        useSecretsProxy ->
-          secretsProxyRestTemplate.postForEntity<DeeplResponse>(
-            secretsProxy.routeUrl(SecretsProxy.ROUTE_DEEPL) + "/v2/translate",
-            request,
-          )
-        else -> restTemplate.postForEntity<DeeplResponse>(apiEndpointFromKey(), request)
-      }
+    val response = endpoint.restTemplate.postForEntity<DeeplResponse>("${endpoint.url}/v2/translate", request)
 
     return response.body
       ?.translations
@@ -90,9 +81,9 @@ class DeeplApiService(
    */
   private fun apiEndpointFromKey(): String {
     if (deeplMachineTranslationProperties.authKey!!.endsWith(":fx")) {
-      return "https://api-free.deepl.com/v2/translate"
+      return "https://api-free.deepl.com"
     }
-    return "https://api.deepl.com/v2/translate"
+    return "https://api.deepl.com"
   }
 
   /**

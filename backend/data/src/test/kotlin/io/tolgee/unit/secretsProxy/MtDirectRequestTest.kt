@@ -3,6 +3,7 @@ package io.tolgee.unit.secretsProxy
 import io.tolgee.component.machineTranslation.providers.AzureCognitiveApiService
 import io.tolgee.component.machineTranslation.providers.DeeplApiService
 import io.tolgee.component.secretsProxy.SecretsProxy
+import io.tolgee.component.secretsProxy.SecretsProxyEndpoints
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.mtServiceConfig.Formality
 import org.assertj.core.api.Assertions.assertThat
@@ -24,6 +25,7 @@ class MtDirectRequestTest {
   private val restTemplate = RestTemplate()
   private val server = MockRestServiceServer.createServer(restTemplate)
   private val proxyTemplate = mock<RestTemplate>()
+  private val endpoints = SecretsProxyEndpoints(SecretsProxy(properties), restTemplate, proxyTemplate)
 
   @Test
   fun `deepl sends the key to deepl`() {
@@ -41,7 +43,7 @@ class MtDirectRequestTest {
         .andRespond(withSuccess("""{"translations":[{"text":"Hallo"}]}""", MediaType.APPLICATION_JSON))
 
       val result =
-        DeeplApiService(properties, restTemplate, SecretsProxy(properties), proxyTemplate)
+        DeeplApiService(properties, endpoints)
           .translate("Hello", "en", "de", Formality.DEFAULT)
 
       assertThat(result).isEqualTo("Hallo")
@@ -63,7 +65,7 @@ class MtDirectRequestTest {
       .andRespond(withSuccess("""[{"translations":[{"text":"Hallo","to":"de"}]}]""", MediaType.APPLICATION_JSON))
 
     val result =
-      AzureCognitiveApiService(properties, restTemplate, SecretsProxy(properties), proxyTemplate)
+      AzureCognitiveApiService(properties, endpoints)
         .translate("Hello", "en", "de")
 
     assertThat(result).isEqualTo("Hallo")

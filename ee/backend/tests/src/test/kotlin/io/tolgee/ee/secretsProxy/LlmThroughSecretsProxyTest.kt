@@ -57,10 +57,10 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
     fake.respond("/google-ai/v1beta/models/gemini-2.0-flash:generateContent", 200, GOOGLE_RESPONSE)
     llmProperties.providers =
       mutableListOf(
-        provider("p-openai", LlmProviderType.OPENAI, "openai", "openai-high-1"),
-        provider("p-azure", LlmProviderType.OPENAI_AZURE, "azure-openai", "azure-openai-1", deployment = "dep1"),
-        provider("p-anthropic", LlmProviderType.ANTHROPIC, "anthropic", "anthropic-high-1"),
-        provider("p-google", LlmProviderType.GOOGLE_AI, "google-ai", "google-ai-1", model = "gemini-2.0-flash"),
+        provider("p-openai", LlmProviderType.OPENAI, "openai-high-1"),
+        provider("p-azure", LlmProviderType.OPENAI_AZURE, "azure-openai-1", deployment = "dep1"),
+        provider("p-anthropic", LlmProviderType.ANTHROPIC, "anthropic-high-1"),
+        provider("p-google", LlmProviderType.GOOGLE_AI, "google-ai-1", model = "gemini-2.0-flash"),
       )
 
     listOf("p-openai", "p-azure", "p-anthropic", "p-google").forEach {
@@ -90,7 +90,7 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
     fake.respond("/google-ai/v1beta/models/gemini-2.0-flash:generateContent", 200, GOOGLE_RESPONSE)
     llmProperties.providers =
       mutableListOf(
-        provider("p-google", LlmProviderType.GOOGLE_AI, "google-ai", "google-ai-1", model = "gemini-2.0-flash"),
+        provider("p-google", LlmProviderType.GOOGLE_AI, "google-ai-1", model = "gemini-2.0-flash"),
       )
 
     call("p-google")
@@ -173,8 +173,8 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
     fake.respondIfHeaderContains("/openai/v1/chat/completions", "openai-low-1", 429, """{"error":"slow down"}""")
     llmProperties.providers =
       mutableListOf(
-        provider("p-rotation", LlmProviderType.OPENAI, "openai", "openai-low-1", LlmProviderPriority.LOW),
-        provider("p-rotation", LlmProviderType.OPENAI, "openai", "openai-low-2", LlmProviderPriority.LOW),
+        provider("p-rotation", LlmProviderType.OPENAI, "openai-low-1", LlmProviderPriority.LOW),
+        provider("p-rotation", LlmProviderType.OPENAI, "openai-low-2", LlmProviderPriority.LOW),
       )
 
     assertThat(call("p-rotation", LlmProviderPriority.LOW)).isEqualTo("Ahoj svet")
@@ -204,7 +204,6 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
   private fun provider(
     name: String,
     type: LlmProviderType,
-    route: String,
     keyName: String,
     priority: LlmProviderPriority? = null,
     deployment: String? = null,
@@ -212,7 +211,7 @@ class LlmThroughSecretsProxyTest : AuthorizedControllerTest() {
   ) = LlmProperties.LlmProvider(
     name = name,
     type = type,
-    apiUrl = "${fake.url()}/$route",
+    useSecretsProxy = true,
     apiKey = keyName,
     priority = priority,
     deployment = deployment,
