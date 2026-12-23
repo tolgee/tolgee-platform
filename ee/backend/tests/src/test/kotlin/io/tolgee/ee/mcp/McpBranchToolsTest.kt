@@ -2,8 +2,11 @@ package io.tolgee.ee.mcp
 
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
+import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
+import io.tolgee.model.enums.Scope
 import io.tolgee.service.branching.BranchService
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.PageRequest
+import tools.jackson.databind.JsonNode
 
 class McpBranchToolsTest : AbstractMcpTest() {
   lateinit var data: McpPakTestData
@@ -152,4 +156,245 @@ class McpBranchToolsTest : AbstractMcpTest() {
     val allAfter = branchService.getBranches(data.projectId, PageRequest.of(0, 100))
     assertThat(allAfter.content.map { it.name }).doesNotContain("to-delete")
   }
+
+  @Test
+  fun `merge_branch merges the previewed changes and keeps the branch`() {
+    createKey("shared", "Old text", "main")
+    createKey("removed", "Removed text", "main")
+    createFeatureBranch()
+    createKey("added", "Added text", "feature")
+    setText("shared", "New text", "feature")
+    callToolAndGetJson(client, "delete_keys", mapOf("keyNames" to listOf("removed"), "branch" to "feature"))
+
+    val preview = preview()
+
+    assertThat(preview["targetBranch"].asString()).isEqualTo("main")
+    assertThat(preview["addedKeys"].asInt()).isEqualTo(1)
+    assertThat(preview["updatedKeys"].asInt()).isEqualTo(1)
+    assertThat(preview["deletedKeys"].asInt()).isEqualTo(1)
+    assertThat(preview["unresolvedConflicts"].asInt()).isZero()
+    val changes = preview["items"].values().associateBy { it["keyName"].asString() }
+    assertThat(changes.keys).containsExactlyInAnyOrder("shared", "added", "removed")
+    assertChange(changes["added"]!!, "ADD", sourceText = "Added text", targetText = null)
+    assertChange(changes["shared"]!!, "UPDATE", sourceText = "New text", targetText = "Old text")
+    assertChange(changes["removed"]!!, "DELETE", sourceText = null, targetText = "Removed text")
+    assertThat(textOnMain("shared")).isEqualTo("Old text")
+
+    val merged = callToolAndGetJson(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(merged["merged"].asBoolean()).isTrue()
+    assertThat(merged["addedKeys"].asInt()).isEqualTo(1)
+    assertThat(textOnMain("added")).isEqualTo("Added text")
+    assertThat(textOnMain("shared")).isEqualTo("New text")
+    assertToolFails(client, "get_key", mapOf("keyName" to "removed", "branch" to "main"), "key_not_found")
+    assertThat(branchNames()).contains("feature")
+    assertThat(mergeActivityCount()).isEqualTo(1)
+  }
+
+  @Test
+  fun `merge_branch works without a preview and deletes the branch when asked to`() {
+    createFeatureBranch()
+    createKey("added", "Added text", "feature")
+
+    callToolAndGetJson(client, "merge_branch", mapOf("branch" to "feature", "deleteBranch" to true))
+
+    assertThat(textOnMain("added")).isEqualTo("Added text")
+    assertThat(branchNames()).doesNotContain("feature")
+  }
+
+  @Test
+  fun `merge_branch refuses conflicts by key name and merges nothing`() {
+    createConflicts("first", "second")
+
+    val error = callToolAndGetError(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(error["code"].asString()).isEqualTo("branch_merge_conflicts_not_resolved")
+    assertThat(error["params"].values().map { it["keyName"].asString() }).containsExactlyInAnyOrder("first", "second")
+    assertThat(textOnMain("first")).isEqualTo("Main text")
+  }
+
+  @Test
+  fun `conflicts are resolved one by one and all at once`() {
+    createConflicts("first", "second")
+    val conflicts = preview("type" to "CONFLICT")["items"].values()
+    val first = conflicts.single { it["keyName"].asString() == "first" }
+    assertChange(first, "CONFLICT", sourceText = "Feature text", targetText = "Main text")
+    assertThat(first["resolution"].isNull).isTrue()
+
+    val afterAll = resolve("TARGET")
+    assertThat(afterAll["unresolvedConflicts"].asInt()).isZero()
+    resolve("SOURCE", "changeIds" to listOf(first["changeId"].asLong()))
+    val resolutions =
+      preview()["items"].values().associate { it["keyName"].asString() to it["resolution"].asString() }
+    assertThat(resolutions).isEqualTo(mapOf("first" to "SOURCE", "second" to "TARGET"))
+
+    callToolAndGetJson(client, "merge_branch", mapOf("branch" to "feature"))
+
+    assertThat(textOnMain("first")).isEqualTo("Feature text")
+    assertThat(textOnMain("second")).isEqualTo("Main text")
+  }
+
+  @Test
+  fun `resolving one conflict leaves the others unresolved`() {
+    createConflicts("first", "second")
+    val changeId = preview()["items"][0]["changeId"].asLong()
+
+    val resolved = resolve("SOURCE", "changeIds" to listOf(changeId))
+
+    assertThat(resolved["unresolvedConflicts"].asInt()).isEqualTo(1)
+    assertToolFails(client, "merge_branch", mapOf("branch" to "feature"), "branch_merge_conflicts_not_resolved")
+  }
+
+  @Test
+  fun `merge_branch refuses a preview that is out of date until it is previewed again`() {
+    createFeatureBranch()
+    createKey("a", "A", "feature")
+    preview()
+    createKey("b", "B", "feature")
+
+    assertToolFails(client, "merge_branch", mapOf("branch" to "feature"), "branch_merge_revision_not_valid")
+
+    assertThat(preview()["addedKeys"].asInt()).isEqualTo(2)
+    assertToolSucceeds(client, "merge_branch", mapOf("branch" to "feature"))
+    assertThat(textOnMain("b")).isEqualTo("B")
+  }
+
+  @Test
+  fun `previewing again keeps the change ids, so pages can be read one after another`() {
+    createFeatureBranch()
+    createKey("a", "A", "feature")
+
+    val first = preview()
+    val second = preview()
+
+    assertThat(second["items"][0]["changeId"].asLong()).isEqualTo(first["items"][0]["changeId"].asLong())
+    assertThat(branchService.getBranchMerges(data.projectId, PageRequest.of(0, 10)).totalElements).isEqualTo(1)
+  }
+
+  @Test
+  fun `merge tools need the branch management scope`() {
+    createFeatureBranch()
+    createKey("added", "Added text", "feature")
+    preview()
+    val limited =
+      createMcpClientWithPak(
+        createTestDataWithPak(
+          scopes = Scope.projectAssignable - setOf(Scope.BRANCH_MANAGEMENT, Scope.ADMIN),
+          pakKey = "limited_pak",
+          base = BaseTestData(userName = "limited_user", projectName = "limited_project"),
+        ).apiKey.encodedKey!!,
+      )
+
+    mergeToolCalls("feature").forEach { (tool, arguments) ->
+      assertToolFails(limited, tool, arguments, "operation_not_permitted")
+    }
+  }
+
+  @Test
+  fun `merge tools fail when the server does not offer branching`() {
+    createFeatureBranch()
+    enabledFeaturesProvider.forceEnabled = emptySet()
+
+    mergeToolCalls("feature").forEach { (tool, arguments) ->
+      assertToolFails(client, tool, arguments, "feature_not_enabled")
+    }
+  }
+
+  @Test
+  fun `merge tools refuse a branch that does not exist or has nothing to merge into`() {
+    mergeToolCalls("missing").forEach { (tool, arguments) ->
+      assertToolFails(client, tool, arguments, "branch_not_found")
+    }
+    assertToolFails(client, "merge_branch", mapOf("branch" to "main"), "origin_branch_not_found")
+    createFeatureBranch()
+    assertToolFails(
+      client,
+      "resolve_branch_merge_conflicts",
+      mapOf("branch" to "feature", "resolution" to "SOURCE"),
+      "branch_merge_not_found",
+    )
+  }
+
+  private fun mergeToolCalls(branch: String) =
+    listOf(
+      "preview_branch_merge" to mapOf("branch" to branch),
+      "resolve_branch_merge_conflicts" to mapOf("branch" to branch, "resolution" to "SOURCE"),
+      "merge_branch" to mapOf("branch" to branch),
+    )
+
+  private fun createFeatureBranch() {
+    assertToolSucceeds(client, "create_branch", mapOf("name" to "feature", "originBranch" to "main"))
+  }
+
+  private fun createConflicts(vararg keyNames: String) {
+    keyNames.forEach { createKey(it, "Original text", "main") }
+    createFeatureBranch()
+    keyNames.forEach {
+      setText(it, "Main text", "main")
+      setText(it, "Feature text", "feature")
+    }
+  }
+
+  private fun createKey(
+    name: String,
+    text: String,
+    branch: String,
+  ) {
+    val key = mapOf("name" to name, "translations" to mapOf("en" to text))
+    assertToolSucceeds(client, "create_keys", mapOf("keys" to listOf(key), "branch" to branch))
+  }
+
+  private fun setText(
+    keyName: String,
+    text: String,
+    branch: String,
+  ) {
+    assertToolSucceeds(
+      client,
+      "set_translation",
+      mapOf("keyName" to keyName, "translations" to mapOf("en" to text), "branch" to branch),
+    )
+  }
+
+  private fun textOnMain(keyName: String): String =
+    callToolAndGetJson(client, "get_translations", mapOf("keyName" to keyName, "branch" to "main"))
+      .get("translations")[0]["text"]
+      .asString()
+
+  private fun branchNames() =
+    callToolAndGetJson(client, "list_branches")["items"].values().map { it["name"].asString() }
+
+  private fun preview(vararg arguments: Pair<String, Any?>) =
+    callToolAndGetJson(client, "preview_branch_merge", mapOf("branch" to "feature", *arguments))
+
+  private fun resolve(
+    resolution: String,
+    vararg arguments: Pair<String, Any?>,
+  ) = callToolAndGetJson(
+    client,
+    "resolve_branch_merge_conflicts",
+    mapOf("branch" to "feature", "resolution" to resolution, *arguments),
+  )
+
+  private fun assertChange(
+    change: JsonNode,
+    type: String,
+    sourceText: String?,
+    targetText: String?,
+  ) {
+    assertThat(change["type"].asString()).isEqualTo(type)
+    val translation = change["translations"].values().single()
+    assertThat(translation["languageTag"].asString()).isEqualTo("en")
+    assertThat(translation["sourceText"].takeUnless { it.isNull }?.asString()).isEqualTo(sourceText)
+    assertThat(translation["targetText"].takeUnless { it.isNull }?.asString()).isEqualTo(targetText)
+  }
+
+  private fun mergeActivityCount(): Long =
+    entityManager
+      .createQuery(
+        "select count(r) from ActivityRevision r where r.projectId = :projectId and r.type = :type",
+        Long::class.javaObjectType,
+      ).setParameter("projectId", data.projectId)
+      .setParameter("type", ActivityType.BRANCH_MERGE)
+      .singleResult
 }

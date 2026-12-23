@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped
 import io.swagger.v3.oas.annotations.media.Schema
 import io.tolgee.batch.data.BatchJobType
 import io.tolgee.model.batch.BatchJobStatus
+import io.tolgee.model.enums.BranchKeyMergeChangeType
+import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.enums.TranslationProtection
@@ -212,6 +214,54 @@ data class BranchResult(
 
 data class DeletedBranch(
   @Schema(description = "Always true") val deleted: Boolean,
+)
+
+data class BranchMergeSummary(
+  @Schema(description = "Name of the branch the changes are merged into") val targetBranch: String,
+  @Schema(description = "Number of keys added to the target branch") val addedKeys: Long,
+  @Schema(description = "Number of keys updated in the target branch, without conflicts") val updatedKeys: Long,
+  @Schema(description = "Number of keys deleted from the target branch") val deletedKeys: Long,
+  @Schema(description = "Number of conflicts with a chosen resolution") val resolvedConflicts: Long,
+)
+
+data class BranchMergeTranslation(
+  @Schema(description = "Tag of the language") val languageTag: String,
+  @Schema(description = "Text in the merged branch, null when not translated") val sourceText: String?,
+  @Schema(description = "Current text in the target branch, null when not translated") val targetText: String?,
+)
+
+data class BranchMergeChangeResult(
+  @Schema(description = "ID of the change, for resolve_branch_merge_conflicts") val changeId: Long,
+  @Schema(description = "What the merge does with the key in the target branch") val type: BranchKeyMergeChangeType,
+  @Schema(description = "Name of the key") val keyName: String,
+  @Schema(description = "Namespace of the key, null when it has none") val namespace: String?,
+  @Schema(
+    description = "Which side wins: SOURCE is the merged branch, TARGET the target branch. Null if unresolved",
+  )
+  val resolution: BranchKeyMergeResolutionType?,
+  @Schema(description = "Description of the key in the merged branch") val sourceDescription: String?,
+  @Schema(description = "Description of the key in the target branch") val targetDescription: String?,
+  @Schema(description = "The translations that differ. Empty when only other properties of the key do")
+  val translations: List<BranchMergeTranslation>,
+)
+
+data class BranchMergePreview(
+  @JsonUnwrapped val summary: BranchMergeSummary,
+  @Schema(description = "Number of conflicts to resolve before the merge") val unresolvedConflicts: Long,
+  @Schema(
+    description = "Number of unfinished tasks in the branch, moved to the default branch if it is deleted",
+  )
+  val uncompletedTasks: Long,
+  @JsonUnwrapped val changes: Paged<BranchMergeChangeResult>,
+)
+
+data class ResolvedBranchMergeConflicts(
+  @Schema(description = "Number of conflicts still to resolve before the merge") val unresolvedConflicts: Long,
+)
+
+data class MergedBranch(
+  @Schema(description = "Always true") val merged: Boolean,
+  @JsonUnwrapped val summary: BranchMergeSummary,
 )
 
 data class ImageUploadUrl(
