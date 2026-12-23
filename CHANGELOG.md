@@ -1,3 +1,10 @@
+## [3.269.1](https://github.com/tolgee/tolgee-platform/compare/v3.269.0...v3.269.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* auto-translate keys created through the MCP create_keys tool ([#4236](https://github.com/tolgee/tolgee-platform/issues/4236)) ([3e75406](https://github.com/tolgee/tolgee-platform/commit/3e75406aa2bfae2c139c013622b6b434c5981f94))
+
 # [3.269.0](https://github.com/tolgee/tolgee-platform/compare/v3.268.2...v3.269.0) (2026-12-22)
 
 
