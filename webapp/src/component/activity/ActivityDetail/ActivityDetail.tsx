@@ -15,6 +15,7 @@ import { useEffect, useMemo } from 'react';
 import { buildEntity } from '../activityTools';
 import { activityEntities } from '../activityEntities';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
+import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
 import { useInView } from 'react-intersection-observer';
 
 const StyledContainer = styled('div')`
@@ -50,11 +51,12 @@ type Props = {
 export const ActivityDetail = ({ data, diffEnabled, activity }: Props) => {
   const { ref, inView } = useInView({ rootMargin: '100px' });
   const project = useProject();
+  const branch = useBranchFromUrlPath();
 
   const isBatch = !data.modifiedEntities;
 
   const path = { projectId: project.id, revisionId: data.revisionId };
-  const query = { size: 40 };
+  const query = { size: 40, branch };
   const detailLoadable = useApiInfiniteQuery({
     url: '/v2/projects/{projectId}/activity/revisions/{revisionId}/modified-entities',
     method: 'get',
@@ -83,10 +85,10 @@ export const ActivityDetail = ({ data, diffEnabled, activity }: Props) => {
   });
 
   useEffect(() => {
-    if (inView) {
+    if (inView && detailLoadable.hasNextPage) {
       detailLoadable.fetchNextPage();
     }
-  }, [inView]);
+  }, [inView, detailLoadable.data]);
 
   const activityWithData = useMemo(() => {
     const entities = detailLoadable.data?.pages.flatMap((p) => {

@@ -135,9 +135,7 @@ export const TranslationControls: React.FC<React.PropsWithChildren<Props>> = ({
                         [PARAMS.PROJECT_ID]: project.id,
                       });
                       history.push(
-                        selectedBranch?.name
-                          ? applyBranchToUrl(trashUrl, selectedBranch.name)
-                          : trashUrl
+                        applyBranchToUrl(trashUrl, selectedBranch?.name)
                       );
                     }}
                     data-cy="translations-trash-button"

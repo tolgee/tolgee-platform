@@ -3,6 +3,7 @@ package io.tolgee.service.translation
 import io.tolgee.activity.PublicParamsProvider
 import io.tolgee.activity.data.DescribingDataMap
 import io.tolgee.activity.data.PropertyModifications
+import io.tolgee.activity.projectActivity.BranchScope
 import io.tolgee.model.translation.TranslationComment
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
@@ -13,7 +14,10 @@ class CommentActivityParamsProvider(
   private val entityManager: EntityManager,
   private val userAccountService: UserAccountService,
 ) : PublicParamsProvider {
-  override fun provide(revisionIds: List<Long>): Map<Long, Any?> {
+  override fun provide(
+    revisionIds: List<Long>,
+    branchScope: BranchScope,
+  ): Map<Long, Any?> {
     val textsByRevision =
       entityManager
         .createQuery(

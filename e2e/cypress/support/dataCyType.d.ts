@@ -25,8 +25,12 @@ declare namespace DataCy {
         "activity-compact-detail-button": true;
         "activity-detail": true;
         "activity-detail-dialog": true;
+        "activity-detail-entity": true;
+        "activity-detail-field": true;
         "activity-started-by": true;
+        "activity-state": true;
         "activity-system-actor": true;
+        "activity-title": true;
         "admin-access-blocked": true;
         "admin-access-blocked-retry": true;
         "administration-access-message": true;

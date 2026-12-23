@@ -147,12 +147,21 @@ class InterceptedEventsManager(
         currentState ?: previousState,
       )
 
-    val changesMap = getChangesMap(entity, currentState, previousState, propertyNames)
+    val loggedPreviousState = previousState.takeIf { effectiveRevisionType != RevisionType.ADD }
+    val changesMap = getChangesMap(entity, currentState, loggedPreviousState, propertyNames)
 
     activityModifiedEntity.revisionType = effectiveRevisionType
     activityModifiedEntity.modifications.addAll(changesMap)
 
     activityModifiedEntity.setEntityDescription(entity)
+  }
+
+  fun logEntity(
+    entity: EntityWithId,
+    revisionTypeIfNotLogged: RevisionType,
+  ) {
+    if (!shouldHandleActivity(entity)) return
+    getModifiedEntity(entity, revisionTypeIfNotLogged).setEntityDescription(entity)
   }
 
   private fun isAllIgnored(
@@ -163,12 +172,19 @@ class InterceptedEventsManager(
   ): Boolean {
     val ignoredFields = getEntityIgnoredMembers(entity)
 
-    return propertyNames?.foldIndexed(true) { index, acc, current ->
-      if (currentState?.get(index) !== previousState?.get(index) && !ignoredFields.contains(current)) {
-        return@foldIndexed false
-      }
-      return@foldIndexed acc
-    } ?: true
+    return propertyNames.orEmpty().withIndex().none { (index, name) ->
+      name !in ignoredFields && isChanged(currentState?.get(index), previousState?.get(index))
+    }
+  }
+
+  // Collections are compared by identity only: equals() would load a lazy collection in the middle of a flush.
+  private fun isChanged(
+    current: Any?,
+    previous: Any?,
+  ): Boolean {
+    if (current === previous) return false
+    if (current is AbstractPersistentCollection<*> || previous is AbstractPersistentCollection<*>) return true
+    return current != previous
   }
 
   private fun ActivityModifiedEntity.setEntityDescription(entity: EntityWithId) {

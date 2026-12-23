@@ -1,10 +1,14 @@
 package io.tolgee.service.dataImport
 
+import io.tolgee.activity.data.RevisionType
+import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.constants.Message
+import io.tolgee.dtos.CreateScreenshotResult
 import io.tolgee.dtos.request.KeyDefinitionDto
 import io.tolgee.dtos.request.ScreenshotInfoDto
 import io.tolgee.dtos.request.key.KeyScreenshotDto
 import io.tolgee.exceptions.NotFoundException
+import io.tolgee.model.Screenshot
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import io.tolgee.service.ImageUploadService
@@ -19,6 +23,9 @@ class ScreenshotImporter(
   private val imageUploadService = applicationContext.getBean(ImageUploadService::class.java)
   private val securityService = applicationContext.getBean(SecurityService::class.java)
   private val screenshotService = applicationContext.getBean(ScreenshotService::class.java)
+  private val interceptedEventsManager = applicationContext.getBean(InterceptedEventsManager::class.java)
+
+  private val screenshotsOfUnsavedKeys = mutableListOf<Pair<Screenshot, Key>>()
 
   fun importScreenshots(
     screenshots: List<ScreenshotToImport>,
@@ -33,10 +40,8 @@ class ScreenshotImporter(
     val uploadedImagesIds = screenshots.map { it.screenshot.uploadedImageId }
     val images = imageUploadService.find(uploadedImagesIds)
     securityService.checkImageUploadPermissions(projectId, images)
-    val createdScreenshots =
-      images.associate {
-        it.id to screenshotService.saveScreenshot(it)
-      }
+    val imagesById = images.associateBy { it.id }
+    val createdScreenshots = mutableMapOf<Long, CreateScreenshotResult>()
 
     val locations = images.map { it.location }
 
@@ -51,15 +56,23 @@ class ScreenshotImporter(
 
     screenshots.forEach {
       val screenshot = it.screenshot
+      val namespace = it.key.namespace?.nullIfEmpty
+      val isRequestedKey = { key: Key -> key.name == it.key.name && key.namespace?.name == namespace }
       val key =
-        newKeys.find { key -> key.name == it.key.name && key.namespace?.name == it.key.namespace?.nullIfEmpty }
-          ?: existingKeys.find { key ->
-            key.name == it.key.name && key.namespace?.name == it.key.namespace?.nullIfEmpty
-          } ?: addKeyToSave(it.key.namespace?.nullIfEmpty, it.key.name)
+        newKeys.find(isRequestedKey)
+          ?: existingKeys.find(isRequestedKey)
+          ?: addKeyToSave(namespace, it.key.name)
 
-      val screenshotResult =
-        createdScreenshots[screenshot.uploadedImageId]
+      val image =
+        imagesById[screenshot.uploadedImageId]
           ?: throw NotFoundException(Message.ONE_OR_MORE_IMAGES_NOT_FOUND)
+      val screenshotResult =
+        createdScreenshots.getOrPut(image.id) {
+          val isKeySaved = key.id != 0L
+          val result = screenshotService.saveScreenshot(image, activityKey = key.takeIf { isKeySaved })
+          if (!isKeySaved) screenshotsOfUnsavedKeys.add(result.screenshot to key)
+          result
+        }
       val info = ScreenshotInfoDto(screenshot.text, screenshot.positions)
       screenshotService.setDescription(screenshotResult.screenshot, screenshot.description)
 
@@ -80,6 +93,15 @@ class ScreenshotImporter(
     }
 
     screenshotService.removeScreenshotReferences(referencesToDelete)
+  }
+
+  fun logKeysOfNewScreenshots() {
+    screenshotsOfUnsavedKeys.forEach { (screenshot, key) ->
+      check(key.id != 0L) { "The key must be saved before its screenshot is logged" }
+      screenshot.activityKey = key
+      interceptedEventsManager.logEntity(screenshot, RevisionType.ADD)
+    }
+    screenshotsOfUnsavedKeys.clear()
   }
 
   companion object {

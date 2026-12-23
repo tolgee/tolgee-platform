@@ -8,6 +8,7 @@ import io.tolgee.model.Screenshot
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.key.Key
 import io.tolgee.model.key.Tag
 import io.tolgee.model.translation.Label
@@ -22,6 +23,7 @@ class BranchRevisionData {
   lateinit var tag: Tag
   lateinit var firstKey: Key
   lateinit var devBranch: Branch
+  lateinit var otherBranch: Branch
   lateinit var defaultBranch: Branch
   lateinit var translation: Translation
   lateinit var label: Label
@@ -42,6 +44,7 @@ class BranchRevisionData {
           organizationOwner = userAccountBuilder.defaultOrganizationBuilder.self
           project = this
           useBranching = true
+          suggestionsMode = SuggestionsMode.ENABLED
         }.build {
           english =
             addLanguage {
@@ -71,6 +74,8 @@ class BranchRevisionData {
               name = Branch.DEFAULT_BRANCH_NAME
               isDefault = true
             }.self
+
+          otherBranch = addBranch { name = "other" }.self
 
           devBranch =
             addBranch {

@@ -35,6 +35,34 @@ describe('EDIT_PROJECT activity title', () => {
   });
 });
 
+describe('IMPORT activity title', () => {
+  const importTitle = (params?: Record<string, number>) =>
+    buildActivity({
+      revisionId: 1,
+      timestamp: 0,
+      type: 'IMPORT',
+      params,
+    } as unknown as ActivityModel).translation?.()?.props;
+
+  it('counts keys when the import created some', () => {
+    expect(importTitle({ KeyCount: 2, TranslationCount: 4 })).toMatchObject({
+      keyName: 'activity_import',
+      params: { KeyCount: 2, TranslationCount: 4 },
+    });
+  });
+
+  it('counts translations when no key was created', () => {
+    expect(importTitle({ KeyCount: 0, TranslationCount: 4 })).toMatchObject({
+      keyName: 'activity_import_translations',
+      params: { TranslationCount: 4 },
+    });
+  });
+
+  it('counts nothing when the import neither created keys nor changed translations', () => {
+    expect(importTitle()?.keyName).toBe('activity_import_data');
+  });
+});
+
 describe('comment activity mentions', () => {
   const commentActivity = {
     revisionId: 2,

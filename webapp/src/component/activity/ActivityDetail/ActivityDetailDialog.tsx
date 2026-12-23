@@ -6,6 +6,7 @@ import { ActivityDetailContent } from './ActivityDetailContent';
 import { ActivityModel } from '../types';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
+import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
 
 type Props = DialogProps & {
   detailId: number;
@@ -21,6 +22,7 @@ export const ActivityDetailDialog: React.FC<React.PropsWithChildren<Props>> = ({
   ...dialogProps
 }) => {
   const project = useProject();
+  const branch = useBranchFromUrlPath();
   const [diffEnabled, setDiffEnabled] = useState(initialDiffEnabled);
   const toggleDiff = () => {
     setDiffEnabled(!diffEnabled);
@@ -30,7 +32,7 @@ export const ActivityDetailDialog: React.FC<React.PropsWithChildren<Props>> = ({
     url: '/v2/projects/{projectId}/activity/revisions/{revisionId}',
     method: 'get',
     path: { projectId: project.id, revisionId: detailId },
-    query: {},
+    query: { branch },
     options: { enabled: !data },
   });
 

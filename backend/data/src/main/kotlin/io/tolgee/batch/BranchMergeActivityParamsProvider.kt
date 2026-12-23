@@ -2,6 +2,7 @@ package io.tolgee.batch
 
 import io.tolgee.activity.PublicParamsProvider
 import io.tolgee.activity.data.EntityDescriptionRef
+import io.tolgee.activity.projectActivity.BranchScope
 import io.tolgee.model.branching.BranchMerge
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
@@ -11,7 +12,10 @@ class BranchMergeActivityParamsProvider(
   private val entityManager: EntityManager,
 ) : PublicParamsProvider {
   @Suppress("UNCHECKED_CAST")
-  override fun provide(revisionIds: List<Long>): Map<Long, Any?> {
+  override fun provide(
+    revisionIds: List<Long>,
+    branchScope: BranchScope,
+  ): Map<Long, Any?> {
     val modifiedRows =
       entityManager
         .createQuery(

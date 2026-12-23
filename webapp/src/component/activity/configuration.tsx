@@ -164,6 +164,27 @@ export const actionsConfiguration: Partial<
     label(params) {
       return <T keyName="activity_import" params={params} />;
     },
+    title(data) {
+      const { KeyCount = 0, TranslationCount = 0 } = (data.params ??
+        {}) as Record<string, number>;
+      if (KeyCount) {
+        return (
+          <T
+            keyName="activity_import"
+            params={{ KeyCount, TranslationCount }}
+          />
+        );
+      }
+      if (TranslationCount) {
+        return (
+          <T
+            keyName="activity_import_translations"
+            params={{ TranslationCount }}
+          />
+        );
+      }
+      return <T keyName="activity_import_data" />;
+    },
   },
   KEY_TAGS_EDIT: {
     label(params) {

@@ -5,6 +5,8 @@ import { Link as MuiLink, Tooltip } from '@mui/material';
 
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
+import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
+import { applyBranchToUrl } from 'tg.component/branching/branchingPath';
 import { queryEncode } from 'tg.hooks/useUrlSearchState';
 import { KeyReferenceData } from '../types';
 import { CircledLanguageIcon } from 'tg.component/languages/CircledLanguageIcon';
@@ -18,6 +20,7 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
   data,
 }) => {
   const project = useProject();
+  const branch = useBranchFromUrlPath();
 
   const href = data.exists
     ? data.activityType === 'KEY_SOFT_DELETE'
@@ -63,9 +66,9 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
               <CircledLanguageIcon size={14} flag={l.flagEmoji} />
             </span>
           </Tooltip>
-          {i + 1 < data.languages!.length && ' '}
+          {i + 1 < uniqueLanguages.length && ' '}
         </React.Fragment>
-      )) || []}
+      ))}
     </>
   );
 
@@ -73,7 +76,7 @@ export const KeyReference: React.FC<React.PropsWithChildren<Props>> = ({
   return href ? (
     <MuiLink
       component={Link}
-      to={href}
+      to={applyBranchToUrl(href, branch)}
       className={clsx(classes, 'referenceLink')}
     >
       {content}

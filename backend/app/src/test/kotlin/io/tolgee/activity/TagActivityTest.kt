@@ -131,7 +131,7 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
     )
     assertLatestActivityInApi(
       type = "COMPLEX_TAG_OPERATION",
-      counts = mapOf("KeyMeta" to 2),
+      counts = mapOf("KeyMeta" to 1),
       tagChanges =
         listOf(
           "draft: [draft-1, draft-2, web] -> [draft-1, draft-2]",

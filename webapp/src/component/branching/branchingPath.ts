@@ -12,7 +12,8 @@ export const extractBranchFromPathname = (
   return after;
 };
 
-export const applyBranchToUrl = (url: string, branch: string) => {
+export const applyBranchToUrl = (url: string, branch?: string) => {
+  if (!branch) return url;
   const [path, query] = url.split('?');
   const idx = path.indexOf(BRANCH_SEGMENT);
   const base = idx === -1 ? path : path.substring(0, idx);
