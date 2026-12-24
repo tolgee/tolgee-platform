@@ -9,6 +9,8 @@ export type ProviderItem = {
   id?: number | undefined;
   name: string;
   type: components['schemas']['LlmProviderModel']['type'];
+  operatedBy?: string;
+  hostedIn?: string;
 };
 
 export const useLlmProvidersViewItems = () => {

@@ -5147,7 +5147,11 @@ export interface components {
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
     LlmProviderSimpleModel: {
+      /** @description Where the model runs, e.g. `EU`. Null when the server configuration doesn't say. */
+      hostedIn?: string;
       name: string;
+      /** @description Company that runs the model. Null when the server configuration doesn't say. */
+      operatedBy?: string;
       /** @description Name of the concrete provider the server default ("default" provider) currently resolves to. It is only set on the synthetic "default" entry and is always null for concrete providers. Clients can rely on non-null resolvesToName to identify the server-default entry. */
       resolvesToName?: string;
       source?: string;

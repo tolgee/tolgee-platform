@@ -114,6 +114,8 @@ class LlmPropertiesService(
     listEntry.attempts?.let { base.attempts = it }
     listEntry.tokenPriceInCreditsInput?.let { base.tokenPriceInCreditsInput = it }
     listEntry.tokenPriceInCreditsOutput?.let { base.tokenPriceInCreditsOutput = it }
+    listEntry.operatedBy?.let { base.operatedBy = it }
+    listEntry.hostedIn?.let { base.hostedIn = it }
     // Non-nullable fields: override only if different from Spring default
     if (listEntry.type != LlmProvider.TYPE_DEFAULT) {
       base.type = listEntry.type

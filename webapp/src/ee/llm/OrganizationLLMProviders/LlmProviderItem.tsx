@@ -1,4 +1,11 @@
-import { Box, IconButton, Menu, MenuItem, styled } from '@mui/material';
+import {
+  Box,
+  IconButton,
+  Menu,
+  MenuItem,
+  styled,
+  Typography,
+} from '@mui/material';
 import { useRef, useState } from 'react';
 import { ProviderItem } from './llmProvidersViewItems';
 import { DotsVertical } from '@untitled-ui/icons-react';
@@ -8,6 +15,7 @@ import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useOrganization } from 'tg.views/organizations/useOrganization';
 import { messageService } from 'tg.service/MessageService';
 import { useLlmProviderTranslation } from 'tg.translationTools/useLlmProviderTranslation';
+import { getProviderHosting } from 'tg.ee.module/llm/getProviderHosting';
 
 const StyledContainer = styled('div')`
   display: contents;
@@ -52,6 +60,7 @@ export const LlmProviderItem = ({ provider, onEdit }: Props) => {
   const isEditable = provider.id !== undefined;
   const translateProviderType = useLlmProviderTranslation();
   const organization = useOrganization();
+  const hosting = getProviderHosting(provider);
   const { t } = useTranslate();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,12 +107,22 @@ export const LlmProviderItem = ({ provider, onEdit }: Props) => {
       <StyledName {...actionProps} data-cy="llm-provider-item-name">
         {provider.name}
       </StyledName>
-      <StyledModel
-        {...actionProps}
-        data-cy="llm-provider-item-type"
-        data-cy-name={provider.name}
-      >
-        {translateProviderType(provider.type)}
+      <StyledModel {...actionProps}>
+        <div>
+          <div data-cy="llm-provider-item-type" data-cy-name={provider.name}>
+            {translateProviderType(provider.type)}
+          </div>
+          {hosting && (
+            <Typography
+              variant="caption"
+              component="div"
+              data-cy="llm-provider-item-hosting"
+              data-cy-name={provider.name}
+            >
+              {hosting}
+            </Typography>
+          )}
+        </div>
       </StyledModel>
       {isEditable && (
         <StyledAction

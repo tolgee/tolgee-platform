@@ -55,6 +55,10 @@ interface LlmProviderInterface {
   @DocProperty(hidden = true)
   var tokenPriceInCreditsOutput: Double?
 
+  // known only for providers from server config
+  val operatedBy: String? get() = null
+  val hostedIn: String? get() = null
+
   @DocProperty(description = "List of attempts (values are timeouts in seconds)")
   var attempts: List<Int>?
 }
