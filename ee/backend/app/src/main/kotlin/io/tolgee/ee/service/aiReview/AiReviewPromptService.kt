@@ -49,9 +49,21 @@ class AiReviewPromptService(
     promptId: Long?,
     priority: LlmProviderPriority,
   ): ReviewRunResult {
-    val prompt = promptId?.let { promptService.findPrompt(projectId, it) }
-    val promptDto = prompt?.toDto() ?: DefaultReviewPromptHelper.get()
-    return reviewWithPrompt(organizationId, projectId, translation, promptDto, priority, savedPrompt = prompt)
+    val prompt = resolve(projectId, promptId)
+    return reviewWithPrompt(organizationId, projectId, translation, prompt.dto, priority, savedPrompt = prompt.saved)
+  }
+
+  class ResolvedReviewPrompt(
+    val saved: Prompt?,
+    val dto: PromptDto,
+  )
+
+  fun resolve(
+    projectId: Long,
+    promptId: Long?,
+  ): ResolvedReviewPrompt {
+    val saved = promptId?.let { promptService.findPrompt(projectId, it) }
+    return ResolvedReviewPrompt(saved, saved?.toDto() ?: DefaultReviewPromptHelper.get())
   }
 
   fun reviewWithPrompt(
@@ -110,4 +122,8 @@ class AiReviewPromptService(
 
   private fun LlmParams.withSchema(): LlmParams =
     LlmParams(messages, shouldOutputJson, priority, AiReviewResponseSchema.SCHEMA)
+
+  companion object {
+    val JOB_PRIORITY = LlmProviderPriority.LOW
+  }
 }

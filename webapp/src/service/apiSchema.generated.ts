@@ -1597,6 +1597,8 @@ export interface components {
       /** Format: int64 */
       overriddenToReReview: number;
       /** Format: int64 */
+      reusedScoreCount: number;
+      /** Format: int64 */
       scoreOnlyRunCount: number;
       skipped: { [key: string]: number };
       /** Format: int64 */
@@ -3865,6 +3867,7 @@ export interface components {
         | "ai_review_not_an_approval"
         | "ai_review_nothing_to_review"
         | "ai_review_disabled"
+        | "ai_review_score_only_rule_already_exists"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
         | "community_profile_private"
@@ -8289,6 +8292,7 @@ export interface components {
         | "ai_review_not_an_approval"
         | "ai_review_nothing_to_review"
         | "ai_review_disabled"
+        | "ai_review_score_only_rule_already_exists"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
         | "community_profile_private"

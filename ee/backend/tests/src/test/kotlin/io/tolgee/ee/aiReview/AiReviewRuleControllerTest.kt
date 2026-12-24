@@ -5,11 +5,13 @@ import io.tolgee.constants.Message
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.development.AiReviewTestData
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.model.enums.aiReview.AiReviewRuleMode
 import io.tolgee.repository.aiReview.AiReviewRuleRepository
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.assert
@@ -198,6 +200,73 @@ class AiReviewRuleControllerTest : AuthorizedControllerTest() {
         .isPresent.assert
         .isFalse()
     }
+  }
+
+  private fun createScoreOnlyRule(enabled: Boolean = true): Long {
+    val rule =
+      testData
+        .addRule {
+          name = "Scores"
+          mode = AiReviewRuleMode.SCORE_ONLY
+          this.enabled = enabled
+        }.self
+    executeInNewTransaction(platformTransactionManager) { aiReviewRuleRepository.save(rule) }
+    return rule.id
+  }
+
+  @Test
+  fun `a second Score only rule is refused on create`() {
+    createScoreOnlyRule()
+    performAuthPost(rulesUrl, mapOf("name" to "Second", "mode" to "SCORE_ONLY"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
+  }
+
+  @Test
+  fun `a rule without a mode is refused when a Score only rule exists`() {
+    createScoreOnlyRule()
+    performAuthPost(rulesUrl, mapOf("name" to "No mode"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
+  }
+
+  @Test
+  fun `switching an Active rule to Score only is refused when another one exists`() {
+    createScoreOnlyRule()
+    performAuthPut("$rulesUrl/${testData.rule.id}", mapOf("name" to "UI", "mode" to "SCORE_ONLY"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
+  }
+
+  @Test
+  fun `unchecking Never on a Score only mode rule is refused when another one exists`() {
+    createScoreOnlyRule()
+    val created = performAuthPost(rulesUrl, mapOf("name" to "Blocked", "never" to true)).andIsOk.andGetContentAsString
+    val id = Regex("\"id\":(\\d+)").find(created)!!.groupValues[1]
+    performAuthPut("$rulesUrl/$id", mapOf("name" to "Blocked", "never" to false))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
+  }
+
+  @Test
+  fun `a disabled Score only rule still blocks a second one`() {
+    createScoreOnlyRule(enabled = false)
+    performAuthPost(rulesUrl, mapOf("name" to "Second", "mode" to "SCORE_ONLY"))
+      .andIsBadRequest
+      .andHasErrorMessage(Message.AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS)
+  }
+
+  @Test
+  fun `a Never rule does not take the Score only slot`() {
+    performAuthPost(rulesUrl, mapOf("name" to "Never", "never" to true)).andIsOk
+    performAuthPost(rulesUrl, mapOf("name" to "Scores", "mode" to "SCORE_ONLY")).andIsOk
+    performAuthPost(rulesUrl, mapOf("name" to "Never 2", "never" to true)).andIsOk
+  }
+
+  @Test
+  fun `the Score only rule itself can be saved again`() {
+    val id = createScoreOnlyRule()
+    performAuthPut("$rulesUrl/$id", mapOf("name" to "Renamed", "mode" to "SCORE_ONLY")).andIsOk
   }
 
   @Test

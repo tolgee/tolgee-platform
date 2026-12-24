@@ -142,7 +142,6 @@ declare namespace DataCy {
         "ai-review-popover-score-value": true;
         "ai-review-popover-status": true;
         "ai-review-prompt-delete-warning": true;
-        "ai-review-prompt-save-warning": true;
         "ai-review-rule-counts": true;
         "ai-review-rule-dialog": true;
         "ai-review-rule-dialog-content": true;
@@ -154,6 +153,7 @@ declare namespace DataCy {
         "ai-review-rule-form-branch-in": true;
         "ai-review-rule-form-branch-not-in": true;
         "ai-review-rule-form-cancel": true;
+        "ai-review-rule-form-existing-info": true;
         "ai-review-rule-form-keys-filter": true;
         "ai-review-rule-form-keys-filter-clear": true;
         "ai-review-rule-form-keys-filter-select": true;
@@ -163,6 +163,7 @@ declare namespace DataCy {
         "ai-review-rule-form-mode": true;
         "ai-review-rule-form-mode-active": true;
         "ai-review-rule-form-mode-score-only": true;
+        "ai-review-rule-form-mode-score-only-wrapper": true;
         "ai-review-rule-form-name": true;
         "ai-review-rule-form-never": true;
         "ai-review-rule-form-never-info": true;
@@ -171,6 +172,8 @@ declare namespace DataCy {
         "ai-review-rule-form-prompt-playground": true;
         "ai-review-rule-form-save": true;
         "ai-review-rule-form-scope-option": true;
+        "ai-review-rule-form-score-only-priority-warning": true;
+        "ai-review-rule-form-score-only-taken-hint": true;
         "ai-review-rule-form-skip-qa": true;
         "ai-review-rule-form-threshold-docs": true;
         "ai-review-rule-form-threshold-input": true;
@@ -183,21 +186,20 @@ declare namespace DataCy {
         "ai-review-rule-marked": true;
         "ai-review-rule-menu": true;
         "ai-review-rule-menu-delete": true;
-        "ai-review-rule-menu-duplicate": true;
         "ai-review-rule-mode": true;
+        "ai-review-rule-not-reviewed": true;
+        "ai-review-rule-not-reviewed-tooltip": true;
         "ai-review-rule-prompt": true;
         "ai-review-rule-retry-failed": true;
-        "ai-review-rule-review-now": true;
         "ai-review-rule-scope": true;
         "ai-review-rule-scored": true;
         "ai-review-rule-switch": true;
-        "ai-review-rule-waiting": true;
         "ai-review-rules-view": true;
-        "ai-review-run-button": true;
         "ai-review-run-cancel": true;
         "ai-review-run-dialog": true;
         "ai-review-run-includes-overridden": true;
         "ai-review-run-re-review": true;
+        "ai-review-run-reused-count": true;
         "ai-review-run-score-only-count": true;
         "ai-review-run-skip-reason": true;
         "ai-review-run-start": true;

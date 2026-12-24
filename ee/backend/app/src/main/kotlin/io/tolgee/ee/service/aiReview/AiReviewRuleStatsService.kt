@@ -56,20 +56,6 @@ class AiReviewRuleStatsService(
     return counts
   }
 
-  @Transactional(readOnly = true)
-  fun forEachBacklogItem(
-    projectId: Long,
-    ruleId: Long,
-    fn: (translationId: Long) -> Unit,
-  ) {
-    val decide = evaluator.decider(projectId)
-    backlogQuery.forEachCandidate(projectId, baseLanguageId(projectId), evaluator.defaultBranchName(projectId)) {
-      val decision = decide(it.scope, it.languageId) as? RuleDecision.Review ?: return@forEachCandidate
-      if (it.hasScoreOnlyRow && decision.rule.mode != AiReviewRuleMode.ACTIVE) return@forEachCandidate
-      if (decision.rule.id == ruleId) fn(it.translationId)
-    }
-  }
-
   private fun baseLanguageId(projectId: Long): Long = languageService.getProjectBaseLanguage(projectId).id
 
   private fun AiReviewRuleCounts.add(

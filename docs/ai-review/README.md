@@ -62,10 +62,20 @@ stay.
 
 ### 3.1 Rule matching
 
-- **Strictest rule wins.** Never beats any number; otherwise the highest threshold wins; on a tie a
-  Score only rule wins over an Active one, then the lowest rule id.
-  *Why:* adding a tag can only make auto-review harder, so tagging a key `legal` is a reliable off
-  switch.
+- **The order is: Never, then the Score only rule, then the live rule with the highest
+  threshold.** A matching `Never` rule wins first. Then a matching Score only rule wins. Then the
+  live rule with the highest threshold wins, and the lowest rule id breaks a tie. If old data has
+  several Score only rules, the lowest id wins. *Why:* people can understand this order without
+  thinking about thresholds. Adding a tag to a key can switch auto-review off with `Never`. Results
+  that already exist stay (see 3.4).
+- **A project has one Score only rule.** Create and update fail with
+  `AI_REVIEW_SCORE_ONLY_RULE_ALREADY_EXISTS` when the request is Score only, the rule was not Score
+  only before, and another rule of the project is Score only. A disabled Score only rule counts;
+  `Never` rules do not. A request without `mode` is Score only, so it fails when the slot is taken.
+  *Why:* one Score only rule makes the order clear. The limit is only checked in the service: there
+  is no unique index, so two requests at the same moment can create two rules. Then the lowest id
+  wins. The stored threshold of a Score only rule is not shown and decides nothing in the order;
+  the pass and fail result is still computed from it.
 - **Never is a blocker, not a mode.** It is checked across all matching rules, in every mode.
   *Why:* a Score only rule with Never would otherwise contradict itself ("score it" vs "never
   look").
@@ -78,16 +88,13 @@ stay.
     read it as a human review. The AI would stop checking it, and the next MT text would stay
     Reviewed unseen. Counting Score only rows as AI-managed is not safe either: a bulk-reviewed
     text can have a leftover Score only row.
-  - "Strictest wins" includes Score only rules. A stricter rule tested in Score only would take
-    over the approvals after the next source change. Score only must never change anything live.
+  - The Score only rule comes before the live rules in the order. It would take over the approvals
+    after the next source change. Score only must never change anything live.
   The cost: these translations get no Score only scores. If no Active rule wins for such a
   translation, or it can no longer be reviewed (for example it is outdated), its row stays: an
   approval stays `APPROVED`, any other row becomes `FAILED`. It leaves the queue, and the
   translation stays an AI-managed review. This is the same when the job claims the row and when
   the text changes, so the result does not depend on timing.
-- **Demotion compares the stored score with the strictest Active rule.** A matching Score only
-  rule never blocks a demotion, and an approval whose matching rules are all Score only stays.
-  *Why:* Score only must never change anything live.
 - **Deleting a language never widens a rule.** If a rule's language list becomes empty, the rule is
   disabled. *Why:* an empty list means "all languages".
 - **Tags and namespaces match exactly; only branches have `*` patterns.** `""` means "without tags"
@@ -152,8 +159,8 @@ stay.
   `counts = null`, and the webapp reads the counts from the reloaded list. *Why:* the backlog scans
   the whole project, and the list is reloaded after every change anyway.
 - **Protect reviewed keeps the Reviewed state, also for AI approvals.** Under protection the AI never
-  sets a Reviewed translation to Translated: not when the source text changes, not after a failed
-  re-review, not on demotion. *Why:* the team rule is that a protected Reviewed translation stays
+  sets a Reviewed translation to Translated: not when the source text changes and not after a failed
+  re-review. *Why:* the team rule is that a protected Reviewed translation stays
   Reviewed no matter what. Human actions (the state button) still work as today.
 - **Under protection an AI-approved machine translation is translated again like in main.** It keeps
   `auto`, so MT writes new text when the source changes, and the state stays Reviewed. The setting
@@ -166,7 +173,7 @@ stay.
 - **"AI-managed review"** (`AiReviewManaged`): a Reviewed translation with an AI approval or a
   below-threshold result for the current text, or with `auto` and an AI row that is not
   `OVERRIDDEN` or Score only. It is not human-reviewed, so the AI may review it again.
-  *Why:* after MT replaced an approval, or after a demotion or a failed re-review under protection,
+  *Why:* after MT replaced an approval, or after a failed re-review under protection,
   the row is no longer an approval, but the state is still the AI's. This also holds for
   human-written text (no `auto`) that the AI approved. When a human sets Reviewed, the activity
   listener converts or deletes every AI row that would keep the translation AI-managed, so a human
@@ -217,22 +224,67 @@ stay.
   says "Failed … Nothing changes", and the old approval is still valid for the same text.
 - **The rule, mode, threshold and prompt on a row describe its result**, not the last attempt. The
   job writes them when it stores a new result. The claim only takes the row (`batch_job_id`). A
-  failed re-review keeps the previous result and its rule. A demotion to below threshold writes the
-  demoting rule; a demotion that keeps the approval keeps its rule. *Why:* the counters and the
+  failed re-review keeps the previous result and its rule. *Why:* the counters and the
   popover must name the rule and prompt that produced the result.
-- **Demotion uses the stored score and never promotes.** A stricter rule can take an approval away
-  without a new LLM call; a lower threshold never turns an old score into an approval. *Why:* the old
-  score is good enough to remove trust, not to give it.
-- **Deleting a rule keeps approval rows** (the rule reference becomes null) but deletes Score only,
-  failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were deleted, their Reviewed translations would
-  look like human reviews. Later demotion runs keep these approvals too (also for a disabled rule):
-  only a matching rule that is stricter than the stored score, or a Never, removes them. A rule edit
-  that changes only the name starts no demotion.
-- **Scope drift starts a demotion.** Moving a key to another namespace, changing its tags, or
-  renaming a branch re-checks approvals, so a Never or stricter rule that now matches them takes
-  effect. A namespace rename instead rewrites the rules' scope lists, and deleting a rule's only
-  language disables the rule. *Why:* scoping must stay a reliable off switch when the things it
-  matches on change under it.
+- **Rule and scope changes never change an existing result.** Saving, enabling or disabling a rule,
+  changing a key's tags or namespace, and renaming a branch leave every stored result and every
+  translation state as they are. A rule that now wins, or a Never rule, applies from the next review
+  of the text. A lower threshold does not turn an old score into an approval on save. *Why:* a
+  Reviewed translation must not go back to Translated without anyone asking for it. Teams move keys
+  between release tags, and each move would take their approvals away. A result changes only when
+  the text or the source text changes, a human changes it, the user starts a review, or the base
+  language changes (see below). This also holds while a run is in progress: a queued row that
+  already has a result keeps it when its rule stops matching before the job claims the row. The QA
+  gate is the one exception: a queued row with an open QA issue becomes `SKIPPED_QA_ISSUES`, also
+  when it had a result. Its score stays on the row but is not shown or reused. The batch job type
+  `AI_REVIEW_DEMOTION` stays only so that stored jobs and activity records still load; it does
+  nothing.
+- **A review reuses a stored score when it is still valid** (`AiReviewScoreReuse`). Before the job
+  calls the LLM, it checks the row: it has a result with a score for the current text, the
+  translation is not outdated, the winning rule uses the same prompt (id and revision), and the
+  stored provider name and model are among the providers the job could use now. Then the stored
+  score and issues go the same way as a fresh result, and the threshold of the current winner
+  decides. So a Score only result becomes an approval when its rule turns Active, and a
+  below-threshold result joins a plain run when its score passes a lowered threshold. The own score
+  of an AI-managed review is never reused, because that row survives a source change. A run with
+  Re-review or Retry failed always calls the LLM: only a run with the `reuseScores` flag reuses,
+  and a row whose run cannot be found gets an LLM call. The job logs each reuse at debug level
+  with the id of the row that gave the score; `reviewedAt` is the time of the decision, not of
+  the first scoring. *Why:* the LLM does not get the rule, the threshold or the mode. They are
+  applied afterwards, so the same text, prompt and model need no second call. A provider without
+  a model name (the built-in Tolgee provider, Azure OpenAI) matches by its name alone. Known
+  limit: the prompt also renders context that the check does not compare (glossary, project
+  description, language notes, key description, screenshots, related keys, translation memory).
+  After a change there, a stored score is still reused; "Include already AI reviewed" gives
+  fresh scores.
+- **A review also reuses the score of the same key on another branch** (a "branch sibling"). When
+  the translation has no valid score of its own, the job looks for a row on a translation with the
+  same project, key name, namespace and language, on another branch that is not deleted, with the
+  same translation text and the same base language text. The base text must not be saved after
+  the review: under Protect reviewed an approval survives a source change, and machine translation
+  clears `outdated` even when it returns the same text. That row must pass the same validity
+  check against the winner of the translation under review, and the lowest valid score wins. This
+  works in automatic reviews too, and for a Score only winner. A row that a human overrode never
+  gives its score. *Why:* a branch starts as a copy, so without this every branch pays for the
+  same review again. The lowest score wins so that a reused score never helps more than the
+  weakest stored result. Known limits: a merge that deletes the source branch gives no reuse,
+  because the branch rows are deleted right after the merge; two branch siblings that are both
+  without a score inside one run are both sent to the LLM; the key description, screenshots and
+  tags are not compared.
+- **A run on existing translations starts only from the AI review batch operation** in the
+  translations view. The rules page offers no run: saving a rule opens no run dialog, and the
+  count of not reviewed translations is only a number. "Retry failed" on a rule stays. The run dialog always warns that
+  AI review can use a lot of MT credits, and shows how many translations reuse a stored score.
+  *Why:* a rule often matches the whole project in every language and branch, so one click could
+  spend a team's credits for a month. In the translations view the user picks the keys and
+  languages first. The same holds for the API: a rule id in a run request is only for "Retry
+  failed". A request with a rule id and without `failedOnly` selects nothing.
+- **Deleting a rule keeps every row that has a score** (the rule reference becomes null) and deletes
+  only failed and skipped rows, except the rows of AI-managed reviews. *Why:* if approval rows were
+  deleted, their Reviewed translations would look like human reviews, and another rule can still
+  reuse a kept Score only score.
+- **A namespace rename rewrites the rules' scope lists.** *Why:* a rule must keep matching the same
+  keys when the namespace it names gets a new name.
 - **A base language change deletes all rows except human decisions** (`OVERRIDDEN`).
   *Why:* every stored score was measured against the old base language. The cost: a Reviewed
   translation that the AI approved keeps its state and `auto` but loses its row, so it counts as a
@@ -254,7 +306,8 @@ stay.
   type coalescing added to `BatchJobActivityFinalizer`, and the claim re-pointing in
   `AiReviewBatchServiceEeImpl.refreshForCurrentText`. The queue columns on the result row
   (`PENDING`, `batch_job_id`, `manual_run_batch_job_id`, `re_review_requested`) then move to a
-  separate queue table.
+  separate queue table. `reuseScores` moves from the job params to that table too, because one job
+  then serves rows from many runs.
 - **One chunk execution can own several activity revisions.** An AI review chunk claims and saves
   each translation in its own short transaction (`AiReviewBatchServiceEeImpl.reviewTranslation`),
   and each of those transactions gets its own `ActivityHolder`, so it writes its own activity
@@ -280,15 +333,22 @@ stay.
   translation (see PR #3979 for the same bug in QA).
 - **`manual_run_batch_job_id`** records which manual run queued a row, separate from the job that
   claims it. *Why:* cancelling a run must undo only its own rows, while an automatic job may queue
-  the same translation after an edit.
-- **A prompt change switches its rules to Score only**, and an LLM call that was already running
-  with the old prompt is dropped (`Prompt.revision`). *Why:* an approval must never come from a
-  prompt the rule no longer uses.
-- **Known limit: a change of the LLM model or of the built-in default review prompt does not switch
-  rules to Score only.** A rule without a prompt uses the built-in prompt, which can change in a
+  the same translation after an edit. The claiming job also reads the run's `reuseScores` flag
+  through it, so code that queues a row with a result must set it.
+- **A prompt change or delete never changes a rule.** A prompt change that changes its output (the
+  template, the provider or the options) raises `Prompt.revision`, and an LLM call that was already
+  running with the old prompt is dropped. A delete only removes the prompt from its rules (mode and
+  enabled stay), as machine translation does. *Why:* the team decided that a prompt change must not
+  change rules. An approval must never come from an old version of the prompt, and the revision
+  check on the call keeps that true.
+- **Known limit: a change of the LLM model or of the built-in default review prompt does not
+  change rules.** A rule without a prompt uses the built-in prompt, which can change in a
   Tolgee release. A prompt that uses the organization's default provider gets a new model when an
   admin changes the provider. Scores depend on the model and the prompt, so after such a change a
-  team should test its thresholds again in Score only. Tolgee does not detect this yet.
+  team should test its thresholds again in the Score only rule. Tolgee does not detect this yet.
+  Score reuse (3.4) compares the provider name and model, so a new model means a new LLM call. It
+  cannot see a model change behind a provider without a model name, or a change of the built-in
+  prompt.
 
 ### 3.6 Activity log
 

@@ -280,18 +280,6 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
 
   @Query(
     """
-    select t.id from Translation t
-    join t.key k
-    left join k.branch b
-    where k.project.id = :projectId
-      and k.deletedAt is null
-      and (b is null or b.deletedAt is null)
-    """,
-  )
-  fun getIdsByProject(projectId: Long): List<Long>
-
-  @Query(
-    """
     select new io.tolgee.dtos.queryResults.qa.KeyLanguagePairView(k.id, t.language.id)
     from Translation t
     join t.key k

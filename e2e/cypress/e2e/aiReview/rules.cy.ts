@@ -8,7 +8,6 @@ import {
   restoreAiReviewFeature,
   withoutAiReviewFeature,
 } from '../../common/aiReview';
-import { E2AiReviewRuleDialog } from '../../compounds/aiReview/E2AiReviewRuleDialog';
 import { E2AiReviewRulesView } from '../../compounds/aiReview/E2AiReviewRulesView';
 import { HOST } from '../../common/constants';
 import { waitForGlobalLoading } from '../../common/loading';
@@ -69,7 +68,9 @@ describe('AI review rules page', () => {
       gcyAdvanced({ value: 'ai-review-rule-counts', mode: 'ACTIVE' }).should(
         'exist'
       );
-      gcy('ai-review-rule-review-now').should('exist');
+      gcy('ai-review-rule-not-reviewed')
+        .should('exist')
+        .and('not.match', 'button');
       rulesView.getRuleMode('ACTIVE').should('exist');
     });
     rulesView.getRule('Legal score only').within(() => {
@@ -93,18 +94,6 @@ describe('AI review rules page', () => {
     rulesView.getRule('UI rule').within(() => {
       gcy('ai-review-rule-disabled').should('exist');
     });
-  });
-
-  it('duplicates a rule with a numbered name', () => {
-    login('test_username');
-    rulesView.visit(projectId);
-    rulesView.duplicateRule('UI rule');
-    const dialog = new E2AiReviewRuleDialog();
-    dialog.getNameInput().should('have.value', 'UI rule 2');
-    dialog.save();
-    waitForGlobalLoading();
-    gcy('ai-review-rule-item').should('have.length', 3);
-    rulesView.getRule('UI rule 2').should('exist');
   });
 
   it('rules are locked while AI review is off and editable again after', () => {

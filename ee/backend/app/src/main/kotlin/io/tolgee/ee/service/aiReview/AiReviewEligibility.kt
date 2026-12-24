@@ -65,4 +65,12 @@ object AiReviewEligibility {
   fun currentTextHash(translation: Translation): String = AiReviewTextHash.of(translation)
 
   val HUMAN_DECISIONS = AiReviewManaged.HUMAN_DECISIONS
+
+  val RESULT_STATUSES =
+    setOf(
+      AiReviewStatus.APPROVED,
+      AiReviewStatus.BELOW_THRESHOLD,
+      AiReviewStatus.SCORE_ONLY_PASS,
+      AiReviewStatus.SCORE_ONLY_FAIL,
+    )
 }

@@ -257,14 +257,7 @@ class LlmProviderService(
     name: String,
     priority: LlmProviderPriority?,
   ): LlmProviderDto {
-    val providersOfTheName = getProvidersByName(organizationId, name)
-
-    val providersWithPriority =
-      if (providersOfTheName.find { it.priority == priority } != null) {
-        providersOfTheName.filter { it.priority == priority }
-      } else {
-        providersOfTheName
-      }
+    val providersWithPriority = getProvidersPreferringPriority(organizationId, name, priority)
 
     if (providersWithPriority.isEmpty()) {
       throw LlmProviderNotFoundException(name)
@@ -291,6 +284,24 @@ class LlmProviderService(
     val provider = providers.get(newIndex)
     lastUsedMap.set(name, provider.id)
     return provider
+  }
+
+  fun getCandidateProviders(
+    organizationId: Long,
+    provider: String,
+    priority: LlmProviderPriority?,
+  ): List<LlmProviderDto> {
+    val name = llmProviderResolver.resolveProviderName(organizationId, provider)
+    return getProvidersPreferringPriority(organizationId, name, priority)
+  }
+
+  private fun getProvidersPreferringPriority(
+    organizationId: Long,
+    name: String,
+    priority: LlmProviderPriority?,
+  ): List<LlmProviderDto> {
+    val providersOfTheName = getProvidersByName(organizationId, name)
+    return providersOfTheName.filter { it.priority == priority }.ifEmpty { providersOfTheName }
   }
 
   fun consumesCredits(

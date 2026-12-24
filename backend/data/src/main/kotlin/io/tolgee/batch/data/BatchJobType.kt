@@ -4,7 +4,6 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.batch.ChunkProcessor
 import io.tolgee.batch.processors.AiPlaygroundChunkProcessor
 import io.tolgee.batch.processors.AiReviewChunkProcessor
-import io.tolgee.batch.processors.AiReviewDemotionChunkProcessor
 import io.tolgee.batch.processors.AssignTranslationLabelChunkProcessor
 import io.tolgee.batch.processors.AutoTranslateChunkProcessor
 import io.tolgee.batch.processors.AutoUpgradeNoticeProcessor
@@ -60,10 +59,12 @@ enum class BatchJobType(
     defaultExclusive = false,
     systemActor = SystemActor.AI_REVIEWER,
   ),
+
+  // Retired: nothing starts it any more. Stored jobs and activity records still use the name.
   AI_REVIEW_DEMOTION(
     activityType = ActivityType.AI_REVIEW_DEMOTION,
     maxRetries = 3,
-    processor = AiReviewDemotionChunkProcessor::class,
+    processor = NoOpChunkProcessor::class,
     defaultExclusive = false,
     systemActor = SystemActor.AI_REVIEWER,
   ),

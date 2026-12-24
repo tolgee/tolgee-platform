@@ -94,7 +94,7 @@ export const AiPromptItem = ({ prompt }: Props) => {
           {prompt.activeRuleCount > 0 && (
             <div data-cy="ai-review-prompt-delete-warning">
               <T
-                keyName="ai_review_prompt_delete_warning"
+                keyName="ai_review_prompt_delete_default_prompt_warning"
                 params={{ count: prompt.activeRuleCount }}
               />
             </div>
