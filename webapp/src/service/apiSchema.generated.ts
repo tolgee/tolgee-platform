@@ -3970,9 +3970,7 @@ export interface components {
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
         | "summary_email_is_off"
-        | "reset_password_code_expired";
-        | "summary_email_is_off";
-        | "admin_access_not_allowed_from_ip";
+        | "reset_password_code_expired"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -4288,6 +4286,7 @@ export interface components {
         | "dont_have_direct_permissions"
         | "tag_too_log"
         | "too_many_uploaded_images"
+        | "image_too_large"
         | "one_or_more_images_not_found"
         | "screenshot_not_of_key"
         | "service_not_found"
@@ -4560,6 +4559,7 @@ export interface components {
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
         | "summary_email_is_off"
+        | "reset_password_code_expired"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -9270,9 +9270,7 @@ export interface components {
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
         | "summary_email_is_off"
-        | "reset_password_code_expired";
-        | "summary_email_is_off";
-        | "admin_access_not_allowed_from_ip";
+        | "reset_password_code_expired"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"

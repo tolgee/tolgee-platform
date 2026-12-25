@@ -49,6 +49,13 @@ const PullRequestLink = ({ branch }: { branch: BranchModel }) => {
   );
 };
 
+/** The row shows its branch already, and a provider's own text may end with a full stop of its own. */
+function detailOf(branch: BranchModel) {
+  const detail = branch.lastErrorDetail?.replace(/\.$/, '');
+  if (!detail || detail === branch.gitBranch) return undefined;
+  return detail;
+}
+
 type BranchNoteProps = {
   status: StatusKind;
   branch: BranchModel;
@@ -67,21 +74,20 @@ export const GitBranchNote = ({ status, branch }: BranchNoteProps) => {
       : t('time_difference_right_now'));
 
   if (status === 'failing' || status === 'failing-access') {
-    const cause = causeOf(branch.lastError!);
+    const reason = causeOf(branch.lastError!);
+    const detail = status === 'failing' ? detailOf(branch) : undefined;
+    const cause = detail
+      ? t('git_status_failing_cause_detail', { cause: reason, detail })
+      : reason;
     return (
-      <>
-        <StyledNote>
-          {nextPush
-            ? t('git_status_failing_retrying', {
-                cause,
-                time: nextPush,
-              })
-            : t('git_status_failing_reason', { cause })}
-        </StyledNote>
-        {status === 'failing' && branch.lastErrorDetail && (
-          <StyledNote>{branch.lastErrorDetail}</StyledNote>
-        )}
-      </>
+      <StyledNote>
+        {nextPush
+          ? t('git_status_failing_retrying', {
+              cause,
+              time: nextPush,
+            })
+          : t('git_status_failing_reason', { cause })}
+      </StyledNote>
     );
   }
 
