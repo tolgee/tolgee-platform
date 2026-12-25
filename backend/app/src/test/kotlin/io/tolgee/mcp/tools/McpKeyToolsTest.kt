@@ -206,6 +206,21 @@ class McpKeyToolsTest : AbstractMcpTest() {
   }
 
   @Test
+  fun `search_keys returns the exact key name on the first page`() {
+    val similarNames = (1..60).map { "checkout.summary.title.$it" }
+    (similarNames + "title").forEach { keyService.create(data.testData.projectBuilder.self, it, null) }
+
+    val json =
+      callToolAndGetJson(
+        client,
+        "search_keys",
+        mapOf("projectId" to data.projectId, "query" to "title"),
+      )
+    assertThat(json["totalItems"].asLong()).isEqualTo(61)
+    assertThat(json["items"][0]["keyName"].asString()).isEqualTo("title")
+  }
+
+  @Test
   fun `get_key returns key details by name`() {
     callTool(
       client,
