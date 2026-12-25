@@ -51,9 +51,8 @@ const PullRequestLink = ({ branch }: { branch: BranchModel }) => {
 
 /** The row shows its branch already, and a provider's own text may end with a full stop of its own. */
 function detailOf(branch: BranchModel) {
-  const detail = branch.lastErrorDetail?.replace(/\.$/, '');
-  if (!detail || detail === branch.gitBranch) return undefined;
-  return detail;
+  if (branch.lastError === 'git_branch_not_found') return undefined;
+  return branch.lastErrorDetail?.replace(/\.$/, '') || undefined;
 }
 
 type BranchNoteProps = {

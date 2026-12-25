@@ -70,7 +70,7 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
     val mapping = push()
 
     mapping.lastError.assert.isEqualTo(Message.GIT_FILE_PATH_INVALID)
-    mapping.lastErrorDetail.assert.isEqualTo("package.json")
+    mapping.lastErrorDetail.assert.isEqualTo(GitIntegrationTestData.PATH_LANGUAGE_TAG)
     provider.pushedCommits.assert.isEmpty()
     provider.pullRequests.assert.isEmpty()
   }

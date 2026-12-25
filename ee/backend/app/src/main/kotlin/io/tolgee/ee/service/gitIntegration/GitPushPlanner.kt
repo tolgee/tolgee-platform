@@ -16,6 +16,7 @@ import io.tolgee.service.export.ExportFilePathPlaceholder
 import io.tolgee.service.export.ExportService
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.key.NamespaceService
+import io.tolgee.service.language.LanguageService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -71,6 +72,7 @@ class GitPushPlanner(
   private val transactionManager: PlatformTransactionManager,
   private val keyService: KeyService,
   private val namespaceService: NamespaceService,
+  private val languageService: LanguageService,
 ) {
   fun plan(request: GitPushRequest): GitPushPlan {
     val tip = gitProvider.getBranchTip(request.repo, request.gitBranch)
@@ -187,7 +189,7 @@ class GitPushPlanner(
 
   private fun export(request: GitPushRequest): Map<String, String> {
     return executeInNewTransaction(transactionManager, readOnly = true) {
-      checkNamespacesStayInPlace(request)
+      checkFilesStayInPlace(request)
       exportService
         .export(request.projectId, request.exportParams, keepArrayPositions = true)
         .entries
@@ -202,23 +204,30 @@ class GitPushPlanner(
   }
 
   /**
-   * The export path is normalized, so a namespace like "../package" would put its file outside the
-   * place the template gives it, for example over the repository's own package.json.
+   * The export path is normalized, so a language tag or namespace like "../package" would put its file
+   * outside the place the template gives it, for example over the repository's own package.json.
    */
-  private fun checkNamespacesStayInPlace(request: GitPushRequest) {
-    val template = request.exportParams.fileStructureTemplate ?: return
-    if (!template.contains(ExportFilePathPlaceholder.NAMESPACE.placeholder)) return
-    val leaving =
-      namespaceService
-        .getAllWithActiveKeysInProject(request.projectId)
-        .map { it.name }
-        .firstOrNull { leavesItsPlace(it) } ?: return
+  private fun checkFilesStayInPlace(request: GitPushRequest) {
+    val leaving = placeholderValues(request).firstOrNull { leavesItsPlace(it) } ?: return
     throw GitProviderException(Message.GIT_FILE_PATH_INVALID, leaving)
   }
 
-  private fun leavesItsPlace(namespace: String): Boolean {
-    if (namespace.startsWith("/") || namespace.startsWith("\\")) return true
-    return namespace.split('/', '\\').any { it == ".." || it == "." }
+  private fun placeholderValues(request: GitPushRequest): Sequence<String> {
+    val selected = request.exportParams.languages
+    val tags =
+      languageService
+        .getProjectLanguages(request.projectId)
+        .asSequence()
+        .map { it.tag }
+        .filter { selected == null || it in selected }
+    val template = request.exportParams.fileStructureTemplate.orEmpty()
+    if (!template.contains(ExportFilePathPlaceholder.NAMESPACE.placeholder)) return tags
+    return tags + namespaceService.getAllWithActiveKeysInProject(request.projectId).map { it.name }
+  }
+
+  private fun leavesItsPlace(value: String): Boolean {
+    if (value.startsWith("/") || value.startsWith("\\")) return true
+    return value.split('/', '\\').any { it == ".." || it == "." }
   }
 
   private fun baseFileContents(
