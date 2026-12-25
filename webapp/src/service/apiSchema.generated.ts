@@ -3579,8 +3579,8 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
-        | "EMPTY_HIDDEN_FEATURE"
         | "GIT_INTEGRATION"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       isPayAsYouGo: boolean;
       /** Format: int64 */
@@ -3975,10 +3975,7 @@ export interface components {
         | "invalid_time_zone"
         | "summary_email_is_off"
         | "reset_password_code_expired"
-        | "email_sending_temporarily_failed";
-        | "reset_password_code_expired";
-        | "summary_email_is_off";
-        | "admin_access_not_allowed_from_ip";
+        | "email_sending_temporarily_failed"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -4552,6 +4549,7 @@ export interface components {
         | "ai_review_not_an_approval"
         | "ai_review_nothing_to_review"
         | "ai_review_disabled"
+        | "ai_review_score_only_rule_already_exists"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
         | "community_profile_private"
@@ -4568,6 +4566,7 @@ export interface components {
         | "invalid_time_zone"
         | "summary_email_is_off"
         | "reset_password_code_expired"
+        | "email_sending_temporarily_failed"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"
@@ -7267,8 +7266,8 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
-        | "EMPTY_HIDDEN_FEATURE"
         | "GIT_INTEGRATION"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       /** Format: int64 */
       id: number;
@@ -7835,8 +7834,8 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
-        | "EMPTY_HIDDEN_FEATURE"
         | "GIT_INTEGRATION"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -8460,8 +8459,8 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
-        | "EMPTY_HIDDEN_FEATURE"
         | "GIT_INTEGRATION"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
@@ -9283,10 +9282,7 @@ export interface components {
         | "invalid_time_zone"
         | "summary_email_is_off"
         | "reset_password_code_expired"
-        | "email_sending_temporarily_failed";
-        | "reset_password_code_expired";
-        | "summary_email_is_off";
-        | "admin_access_not_allowed_from_ip";
+        | "email_sending_temporarily_failed"
         | "git_provider_not_configured"
         | "git_connect_state_invalid"
         | "git_repository_not_allowed"

@@ -232,6 +232,24 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a language tag that leads out of the folder of the files stops the push`() {
+    testData.connection.self.fileStructureTemplate = "{namespace}/{languageTag}.json"
+    testData.addLanguageWithPathInTag()
+    save("package.json" to """{"name":"app"}""")
+
+    val result = push()
+
+    result.lastError.assert.isEqualTo(Message.GIT_FILE_PATH_INVALID)
+    result.lastErrorDetail.assert.isEqualTo(GitIntegrationTestData.PATH_LANGUAGE_TAG)
+    provider
+      .tip(repository, "main")!!
+      .files["package.json"]
+      .assert
+      .isEqualTo("""{"name":"app"}""")
+    provider.tip(repository, "tolgee/${testData.project.id}/main").assert.isNull()
+  }
+
+  @Test
   fun `a plural key keeps the forms the base language does not have`() {
     testData.setExistingKeysOnly()
     testData.addI18nextPlural()
