@@ -14,15 +14,18 @@ type SourceChangeAction = SourceChangeSettingsModel['humanEdited'];
 type Field = 'aiApproved' | 'humanEdited' | 'humanReviewed';
 
 const StyledRows = styled(Box)`
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: ${({ theme }) => theme.spacing(3)};
   border: 1px solid ${({ theme }) => theme.palette.divider1};
   border-radius: ${({ theme }) => theme.shape.borderRadius * 2}px;
 `;
 
 const StyledRow = styled(Box)`
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing(3)};
   padding: ${({ theme }) => theme.spacing(1.5, 2)};
 
   & + & {
@@ -30,7 +33,9 @@ const StyledRow = styled(Box)`
   }
 `;
 
+// Without the containment, the hint text would widen the select column.
 const StyledLockedHint = styled(Typography)`
+  contain: inline-size;
   color: ${({ theme }) => theme.palette.text.secondary};
 `;
 
@@ -126,9 +131,15 @@ export const SourceChangeSettings = () => {
                 {row.hint}
               </Typography>
             </Box>
-            <Box display="grid" gap={0.5} justifyItems="start" width={230}>
+            <Box
+              display="grid"
+              gap={0.5}
+              minWidth={230}
+              maxWidth={{ xs: 230, md: 360 }}
+            >
               <Select
                 size="small"
+                sx={{ minWidth: 0 }}
                 value={settings[row.field]}
                 disabled={!canEdit || row.locked || updateMutation.isLoading}
                 onChange={(e) =>
