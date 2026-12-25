@@ -866,6 +866,7 @@ declare namespace DataCy {
         "passkeys-review-error": true;
         "passkeys-review-retry": true;
         "passkeys-settings": true;
+        "password-visibility-toggle": true;
         "past-due-banner": true;
         "past-due-banner-update-payment-link": true;
         "pat-expiry-info": true;
