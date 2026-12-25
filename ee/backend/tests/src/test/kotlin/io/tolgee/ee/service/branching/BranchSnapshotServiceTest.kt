@@ -2,7 +2,9 @@ package io.tolgee.ee.service.branching
 
 import io.tolgee.AbstractSpringTest
 import io.tolgee.development.testDataBuilder.data.BranchSnapshotTestData
+import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -13,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional
 class BranchSnapshotServiceTest : AbstractSpringTest() {
   @Autowired
   lateinit var branchSnapshotService: BranchSnapshotService
+
+  @Autowired
+  lateinit var keySnapshotRepository: KeySnapshotRepository
 
   private lateinit var testData: BranchSnapshotTestData
 
@@ -25,6 +30,11 @@ class BranchSnapshotServiceTest : AbstractSpringTest() {
       testData.mainBranch,
       testData.featureBranch,
     )
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @Test
@@ -67,7 +77,7 @@ class BranchSnapshotServiceTest : AbstractSpringTest() {
   }
 
   private fun getSnapshotKey() =
-    branchSnapshotService
-      .getSnapshotKeys(testData.featureBranch.id)
+    keySnapshotRepository
+      .findAllByBranchId(testData.featureBranch.id)
       .first { it.name == testData.keyToSnapshot.name }
 }

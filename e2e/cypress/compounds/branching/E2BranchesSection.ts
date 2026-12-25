@@ -24,9 +24,12 @@ export class E2BranchesSection {
       .click();
   }
 
-  createBranch(name: string) {
+  createBranch(name: string, options?: { protected?: boolean }) {
     this.getAddButton().click();
     gcy('branch-name-input').find('input').type(name);
+    if (options?.protected) {
+      gcy('branch-protected-checkbox').find('input').click();
+    }
     gcy('global-form-save-button').click();
   }
 
@@ -57,6 +60,36 @@ export class E2BranchesSection {
       .should('have.attr', 'data-cy-protect', 'false')
       .click();
     gcy('global-confirmation-confirm').click();
+  }
+
+  assertUpdateDisabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-update-from-button')
+      .should('be.disabled');
+  }
+
+  assertUpdateEnabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-update-from-button')
+      .should('be.enabled');
+  }
+
+  assertNoPendingAction(name: string) {
+    this.getBranchItem(name)
+      .findDcy('branch-action-pending')
+      .should('not.exist');
+  }
+
+  assertMergeDisabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-merge-into-button')
+      .should('be.disabled');
+  }
+
+  assertMergeEnabled(name: string) {
+    this.getBranchItem(name)
+      .findDcy('project-settings-branches-merge-into-button')
+      .should('be.enabled');
   }
 
   assertBranchExists(name: string) {

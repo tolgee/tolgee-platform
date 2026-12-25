@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { ReactNode } from 'react';
 import { Box, styled } from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import { KeyName } from 'tg.component/KeyName/KeyName';
@@ -8,7 +8,7 @@ import { MinusCircle, PlusCircle } from '@untitled-ui/icons-react';
 import { LimitedHeightText } from 'tg.component/LimitedHeightText';
 import { MarkdownLink } from 'tg.component/common/MarkdownLink';
 import { CELL_PLAIN } from 'tg.views/projects/translations/cell/styles';
-import { BranchMergeKeyModel } from '../../types';
+import { BranchMergeKeyModel } from 'tg.ee.module/branching/merge/types';
 
 const StyledKey = styled('div')`
   overflow: hidden;
@@ -32,6 +32,7 @@ const Markdown = styled('div')`
 type Props = {
   data: BranchMergeKeyModel;
   variant?: 'added' | 'deleted';
+  headerStart?: ReactNode;
 };
 
 const HeaderRow = styled('div')`
@@ -58,6 +59,7 @@ const TextColumn = styled('div')<{ strike?: boolean }>`
 export const MergeKeyHeader: React.FC<React.PropsWithChildren<Props>> = ({
   data,
   variant,
+  headerStart,
 }) => {
   const strike = variant === 'deleted';
   return (
@@ -72,6 +74,7 @@ export const MergeKeyHeader: React.FC<React.PropsWithChildren<Props>> = ({
       })}
     >
       <HeaderRow>
+        {headerStart}
         {variant && (
           <IconWrapper variant={variant}>
             {variant === 'added' ? (

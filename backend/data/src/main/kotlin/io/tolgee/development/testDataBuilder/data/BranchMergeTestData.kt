@@ -17,7 +17,7 @@ import io.tolgee.model.task.Task
 import io.tolgee.model.translation.Label
 import java.util.Date
 
-class BranchMergeTestData : BaseTestData("branch_merge", "Project prepared for branch merge tests") {
+open class BranchMergeTestData : BaseTestData("branch_merge", "Project prepared for branch merge tests") {
   lateinit var mainBranch: Branch
   lateinit var featureBranch: Branch
   lateinit var conflictsBranch: Branch

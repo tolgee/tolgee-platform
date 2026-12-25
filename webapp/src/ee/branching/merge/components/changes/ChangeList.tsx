@@ -1,12 +1,13 @@
 import {
   Box,
   Button,
+  Checkbox,
   CircularProgress,
   styled,
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { T, useTranslate } from '@tolgee/react';
+import { T } from '@tolgee/react';
 import { useInView } from 'react-intersection-observer';
 import { Branch, CheckDone } from 'tg.component/CustomIcons';
 
@@ -15,10 +16,8 @@ import {
   BranchMergeChangeType,
   BranchMergeConflictModel,
   BranchMergeModel,
-} from '../../types';
-import { ConflictKeyPanel } from './ConflictKeyPanel';
-import { PlaceholderKeyPanel } from './PlaceholderKeyPanel';
-import { SingleKeyPanel } from './SingleKeyPanel';
+} from 'tg.ee.module/branching/merge/types';
+import { ChangeRow } from 'tg.ee.module/branching/merge/components/changes/ChangeRow';
 
 const ConflictsWrapper = styled(Box)`
   display: grid;
@@ -42,20 +41,12 @@ const CenteredConflictsHeaderColumn = styled(ConflictsHeaderColumn)`
   justify-content: center;
 `;
 
-const ConflictColumns = styled(Box)`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing(2)};
-`;
-
-const ChangeCard = styled(Box)`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing(2)};
-`;
-
 type Props = {
   merge: BranchMergeModel;
   changes: BranchMergeChangeModel[];
   selectedTab: BranchMergeChangeType;
+  includedCount: number;
+  excludedCount: number;
   isLoading: boolean;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
@@ -65,22 +56,27 @@ type Props = {
     resolution: 'SOURCE' | 'TARGET'
   ) => void;
   onResolveAll?: (resolution: 'SOURCE' | 'TARGET') => void;
-  resolveAllLoading?: boolean;
+  busy: boolean;
+  onSetExcluded?: (change: BranchMergeChangeModel, excluded: boolean) => void;
+  onSetTypeExcluded?: (type: BranchMergeChangeType, excluded: boolean) => void;
 };
 
 export const ChangeList = ({
   merge,
   changes,
   selectedTab,
+  includedCount,
+  excludedCount,
   isLoading,
   hasNextPage,
   isFetchingNextPage,
   onLoadMore,
   onResolve,
   onResolveAll,
-  resolveAllLoading,
+  busy,
+  onSetExcluded,
+  onSetTypeExcluded,
 }: Props) => {
-  const { t } = useTranslate();
   const [showAllMap, setShowAllMap] = useState<Record<string, boolean>>({});
   const { ref, inView } = useInView({ rootMargin: '200px' });
 
@@ -94,6 +90,10 @@ export const ChangeList = ({
     setShowAllMap((prev) => ({ ...prev, [changeId]: !prev[changeId] }));
   };
 
+  const selectionDisabled = merge.mergedAt != null || busy;
+  const allIncluded = excludedCount === 0;
+  const someIncluded = includedCount > 0;
+
   const showMergedColumn =
     selectedTab === 'CONFLICT' || selectedTab === 'UPDATE';
 
@@ -106,7 +106,19 @@ export const ChangeList = ({
           <ConflictsWrapper>
             <ConflictsHeader>
               <ConflictsHeaderColumn>
-                <Box display="flex" gap={1}>
+                <Box display="flex" gap={1} alignItems="center">
+                  {onSetTypeExcluded && (
+                    <Checkbox
+                      data-cy="project-branch-merge-include-all"
+                      sx={{ p: 0, ml: 2 }}
+                      disabled={selectionDisabled}
+                      checked={allIncluded}
+                      indeterminate={!allIncluded && someIncluded}
+                      onChange={(e) =>
+                        onSetTypeExcluded(selectedTab, !e.target.checked)
+                      }
+                    />
+                  )}
                   <Branch height={18} width={18} />
                   <Typography variant="body2" fontWeight="medium">
                     {merge.sourceBranchName}
@@ -120,7 +132,7 @@ export const ChangeList = ({
                       size="small"
                       variant="outlined"
                       onClick={() => onResolveAll('SOURCE')}
-                      disabled={resolveAllLoading}
+                      disabled={busy}
                       endIcon={<CheckDone />}
                     >
                       <T keyName="branch_merges_accept_all" />
@@ -149,7 +161,7 @@ export const ChangeList = ({
                       size="small"
                       variant="outlined"
                       onClick={() => onResolveAll('TARGET')}
-                      disabled={resolveAllLoading}
+                      disabled={busy}
                       endIcon={<CheckDone />}
                     >
                       <T keyName="branch_merges_accept_all" />
@@ -158,143 +170,19 @@ export const ChangeList = ({
               </ConflictsHeaderColumn>
             </ConflictsHeader>
 
-            {changes.map((change) => {
-              const sourceKey = change.sourceKey;
-              const mergedKey = change.mergedKey;
-              const targetKey = change.targetKey;
-              const isConflict = change.type === 'CONFLICT';
-              const isModification = change.type === 'UPDATE';
-              const isAddition = change.type === 'ADD';
-              const isDeletion = change.type === 'DELETE';
-              const showThreeColumns =
-                showMergedColumn && (isConflict || isModification);
-              const showTwoColumns = isAddition || isDeletion;
-              const acceptedSource = change.resolution === 'SOURCE';
-              const acceptedTarget = change.resolution === 'TARGET';
-              const showAll = showAllMap[change.id] ?? false;
-              const toggleLabels = {
-                showAll: t('branch_merge_show_translations'),
-                showLess: t('branch_merge_hide_translations'),
-              };
-              const changedTranslations = change.changedTranslations ?? [];
-
-              const additionPlaceholder = (
-                <PlaceholderKeyPanel text={t('branch_merge_placeholder_add')} />
-              );
-              const deletionPlaceholder = (
-                <PlaceholderKeyPanel text={t('branch_merge_placeholder_del')} />
-              );
-              const unresolvedMergedPlaceholder = (
-                <PlaceholderKeyPanel
-                  text={t('branch_merge_placeholder_merged')}
-                />
-              );
-
-              let leftPanel: JSX.Element | null = null;
-              let middlePanel: JSX.Element | null = null;
-              let rightPanel: JSX.Element | null = null;
-
-              if (isConflict || isModification) {
-                leftPanel = sourceKey ? (
-                  <ConflictKeyPanel
-                    keyData={sourceKey}
-                    accepted={isConflict ? acceptedSource : undefined}
-                    changedTranslations={changedTranslations}
-                    showAll={showAll}
-                    onToggleShowAll={() => toggleShowAll(change.id)}
-                    onAccept={
-                      isConflict && merge.mergedAt == null && onResolve
-                        ? () =>
-                            onResolve(
-                              change as BranchMergeConflictModel,
-                              'SOURCE'
-                            )
-                        : undefined
-                    }
-                  />
-                ) : null;
-
-                middlePanel = mergedKey ? (
-                  <SingleKeyPanel
-                    keyData={mergedKey}
-                    changedTranslations={changedTranslations}
-                    showAll={showAll}
-                    onToggleShowAll={() => toggleShowAll(change.id)}
-                  />
-                ) : (
-                  unresolvedMergedPlaceholder
-                );
-
-                rightPanel = targetKey ? (
-                  <ConflictKeyPanel
-                    keyData={targetKey}
-                    accepted={isConflict ? acceptedTarget : undefined}
-                    changedTranslations={changedTranslations}
-                    showAll={showAll}
-                    onToggleShowAll={() => toggleShowAll(change.id)}
-                    onAccept={
-                      isConflict && merge.mergedAt == null && onResolve
-                        ? () =>
-                            onResolve(
-                              change as BranchMergeConflictModel,
-                              'TARGET'
-                            )
-                        : undefined
-                    }
-                  />
-                ) : null;
-              } else if (isAddition) {
-                leftPanel = sourceKey ? (
-                  <SingleKeyPanel
-                    keyData={sourceKey}
-                    showAll={showAll}
-                    onToggleShowAll={() => toggleShowAll(change.id)}
-                    hideAllWhenFalse
-                    toggleLabels={toggleLabels}
-                    variant="added"
-                  />
-                ) : (
-                  additionPlaceholder
-                );
-                rightPanel = additionPlaceholder;
-              } else if (isDeletion) {
-                leftPanel = deletionPlaceholder;
-                rightPanel = targetKey ? (
-                  <SingleKeyPanel
-                    keyData={targetKey}
-                    showAll={showAll}
-                    onToggleShowAll={() => toggleShowAll(change.id)}
-                    hideAllWhenFalse
-                    toggleLabels={toggleLabels}
-                    variant="deleted"
-                  />
-                ) : (
-                  deletionPlaceholder
-                );
-              }
-
-              return (
-                <ChangeCard
-                  key={change.id}
-                  data-cy="project-branch-merge-change"
-                >
-                  {showThreeColumns ? (
-                    <ConflictColumns>
-                      {leftPanel}
-                      {middlePanel}
-                      {rightPanel}
-                    </ConflictColumns>
-                  ) : showTwoColumns ? (
-                    <ConflictColumns>
-                      {leftPanel}
-                      {rightPanel}
-                    </ConflictColumns>
-                  ) : (
-                    <SingleKeyPanel keyData={(sourceKey || targetKey)!} />
-                  )}
-                </ChangeCard>
-              );
-            })}
+            {changes.map((change) => (
+              <ChangeRow
+                key={change.id}
+                change={change}
+                merge={merge}
+                showMergedColumn={showMergedColumn}
+                selectionDisabled={selectionDisabled}
+                showAll={showAllMap[change.id] ?? false}
+                onToggleShowAll={() => toggleShowAll(change.id)}
+                onResolve={onResolve}
+                onSetExcluded={onSetExcluded}
+              />
+            ))}
           </ConflictsWrapper>
         )
       )}

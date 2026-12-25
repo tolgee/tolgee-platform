@@ -7146,4 +7146,123 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-1">
+        <addColumn tableName="branch_merge_change">
+            <column name="excluded" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-2">
+        <addColumn tableName="branch_merge">
+            <column name="existing_keys_only" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reviewed_only" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tag_filter" type="VARCHAR(255)"/>
+            <column name="without_tag_filter" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-3">
+        <createIndex indexName="branch_merge_source_branch_id" tableName="branch_merge">
+            <column name="source_branch_id"/>
+        </createIndex>
+        <createIndex indexName="branch_merge_target_branch_id" tableName="branch_merge">
+            <column name="target_branch_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-4">
+        <comment>
+            A branch created while its origin had an active and a trashed key of one name got a snapshot row for
+            each of them. The row of the trashed key looks like a deletion on the origin.
+        </comment>
+        <sql dbms="postgresql" splitStatements="false"><![CDATA[
+            CREATE TEMPORARY TABLE duplicate_snapshot ON COMMIT DROP AS
+            SELECT id FROM (
+              SELECT s.id, row_number() OVER (
+                PARTITION BY s.branch_id, s.branch_key_id
+                ORDER BY (k.id IS NOT NULL AND k.deleted_at IS NULL) DESC, s.id
+              ) AS position
+              FROM branch_key_snapshot s
+              LEFT JOIN key k ON k.id = s.original_key_id
+            ) ranked WHERE position > 1;
+            DELETE FROM branch_translation_snapshot WHERE key_snapshot_id IN (SELECT id FROM duplicate_snapshot);
+            DELETE FROM branch_key_meta_snapshot WHERE key_snapshot_id IN (SELECT id FROM duplicate_snapshot);
+            DELETE FROM branch_key_snapshot WHERE id IN (SELECT id FROM duplicate_snapshot);
+        ]]></sql>
+        <rollback/>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-7">
+        <comment>Deferred, because the project import first stores the exported key ids and then remaps them row by row.</comment>
+        <addUniqueConstraint columnNames="branch_id, branch_key_id" constraintName="branch_key_snapshot_branch_key_unique" deferrable="true" initiallyDeferred="true" tableName="branch_key_snapshot"/>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-5">
+        <addColumn tableName="branch_merge_change">
+            <column name="key_snapshot_id" type="BIGINT"/>
+        </addColumn>
+        <createIndex indexName="branch_merge_change_key_snapshot_id" tableName="branch_merge_change">
+            <column name="key_snapshot_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseColumnNames="key_snapshot_id" baseTableName="branch_merge_change" constraintName="FKbranch_merge_change_key_snapshot" deferrable="false" initiallyDeferred="false" onDelete="SET NULL" referencedColumnNames="id" referencedTableName="branch_key_snapshot" validate="true"/>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-6">
+        <comment>Open previews have no key_snapshot_id, so they must be refreshed before they can be applied.</comment>
+        <update tableName="branch_merge">
+            <column name="source_revision" valueNumeric="-1"/>
+            <where>merged_at IS NULL</where>
+        </update>
+        <rollback/>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-8">
+        <addColumn tableName="branch_merge_change">
+            <column defaultValueBoolean="false" name="hidden_by_filters" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-9">
+        <comment>Baselines used to keep languages and labels that were deleted from the project.</comment>
+        <sql dbms="postgresql"><![CDATA[
+            DELETE FROM branch_translation_snapshot ts
+            USING branch_key_snapshot ks
+            WHERE ks.id = ts.key_snapshot_id
+              AND NOT EXISTS (
+                SELECT 1 FROM language l
+                WHERE l.project_id = ks.project_id AND l.tag = ts.language AND l.deleted_at IS NULL
+              );
+            UPDATE branch_translation_snapshot ts
+            SET labels = (
+              SELECT coalesce(jsonb_agg(e.label_name), '[]'::jsonb)
+              FROM jsonb_array_elements_text(ts.labels) AS e(label_name)
+              WHERE EXISTS (SELECT 1 FROM label l WHERE l.project_id = ks.project_id AND l.name = e.label_name)
+            )
+            FROM branch_key_snapshot ks
+            WHERE ks.id = ts.key_snapshot_id
+              AND ts.labels <> '[]'::jsonb
+              AND EXISTS (
+                SELECT 1 FROM jsonb_array_elements_text(ts.labels) AS e(label_name)
+                WHERE NOT EXISTS (SELECT 1 FROM label l WHERE l.project_id = ks.project_id AND l.name = e.label_name)
+              );
+        ]]></sql>
+        <rollback/>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-10">
+        <addColumn tableName="branch_merge">
+            <column defaultValueNumeric="0" name="preview_version" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-11">
+        <addColumn tableName="branch">
+            <column name="origin_revision" type="INTEGER"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="dkrizan" id="1793600000000-12">
+        <addColumn tableName="branch">
+            <column name="merged_revision" type="INTEGER"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

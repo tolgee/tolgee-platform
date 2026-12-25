@@ -15,6 +15,7 @@ interface BranchesFacade : McpFacade {
   fun createBranch(
     name: String,
     originBranchId: Long,
+    isProtected: Boolean = false,
   ): Branch
 
   fun getActiveBranch(name: String): Branch

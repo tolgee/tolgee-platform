@@ -1,33 +1,31 @@
 import React, { FC, useEffect, useRef, useState } from 'react';
-import { useQueryClient } from 'react-query';
-import {
-  Box,
-  Button,
-  Checkbox,
-  CircularProgress,
-  FormControlLabel,
-  Portal,
-  styled,
-  Alert,
-} from '@mui/material';
+import { Box, CircularProgress, styled, Alert } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 import { useHistory, useParams } from 'react-router-dom';
-import { useInView } from 'react-intersection-observer';
 
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
-import { useMergeTabs } from './hooks/useMergeTabs';
-import { useMergeData } from './hooks/useMergeData';
-import { MergeHeader } from './components/MergeHeader';
-import { ChangesTabs } from './components/changes/ChangesTabs';
-import { ChangeList } from './components/changes/ChangeList';
-import { BranchMergeChangeType, BranchMergeConflictModel } from './types';
+import { useMergeTabs } from 'tg.ee.module/branching/merge/hooks/useMergeTabs';
+import { useMergeData } from 'tg.ee.module/branching/merge/hooks/useMergeData';
+import { useMergeChangeActions } from 'tg.ee.module/branching/merge/hooks/useMergeChangeActions';
+import { MergeHeader } from 'tg.ee.module/branching/merge/components/MergeHeader';
+import { ChangesTabs } from 'tg.ee.module/branching/merge/components/changes/ChangesTabs';
+import { ChangeList } from 'tg.ee.module/branching/merge/components/changes/ChangeList';
+import {
+  BranchMergeChangeType,
+  BranchMergeFilters,
+} from 'tg.ee.module/branching/merge/types';
 import { BaseProjectView } from 'tg.views/projects/BaseProjectView';
 import { useMessage } from 'tg.hooks/useSuccessMessage';
-import { MENU_WIDTH } from 'tg.views/projects/projectMenu/SideMenu';
 import { confirmation } from 'tg.hooks/confirmation';
-import { BranchProgressModal } from '../components/BranchProgressModal';
-import { apiSchemaHttpService } from 'tg.service/http/ApiSchemaHttpService';
+import { BranchProgressModal } from 'tg.ee.module/branching/components/BranchProgressModal';
+import { MergeActions } from 'tg.ee.module/branching/merge/components/MergeActions';
+import { MergeEmptyState } from 'tg.ee.module/branching/merge/components/MergeEmptyState';
+import { hasAnyFilter } from 'tg.ee.module/branching/merge/mergeFilterVisibility';
+import {
+  countAllChanges,
+  countIncludedChanges,
+} from 'tg.ee.module/branching/merge/mergeChangeCounts';
 
 type RouteParams = {
   mergeId: string;
@@ -39,37 +37,14 @@ const StyledDetail = styled(Box)`
   gap: ${({ theme }) => theme.spacing(2)};
 `;
 
-const StyledFloatingActions = styled(Box)`
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-`;
-
-const StyledFloatingActionsInner = styled(Box)`
-  pointer-events: all;
-  background: ${({ theme }) => theme.palette.background.paper};
-  box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.15);
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-`;
-
 export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
   const { t } = useTranslate();
   const project = useProject();
-  const queryClient = useQueryClient();
   const messaging = useMessage();
   const history = useHistory();
   const { mergeId } = useParams<RouteParams>();
   const numericMergeId = Number(mergeId);
   const userSelectedTab = useRef(false);
-  const { ref: actionsRef, inView: actionsInView } = useInView({
-    rootMargin: '0px',
-    threshold: 0.1,
-  });
 
   const [selectedTab, setSelectedTab] =
     useState<BranchMergeChangeType>('CONFLICT');
@@ -84,140 +59,89 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
 
   const {
     previewLoadable,
+    refetchPreview,
+    refetchAfterOwnRowChange,
     merge,
     changesLoadable,
     changes,
-    resolveMutation,
-    resolveAllMutation,
     applyMutation,
     refreshPreviewMutation,
   } = useMergeData(project.id, numericMergeId, selectedTab);
 
-  const { tabs } = useMergeTabs(merge, labels, selectedTab, setSelectedTab);
+  const {
+    handleResolve,
+    handleResolveAll,
+    handleSetExcluded,
+    handleSetTypeExcluded,
+    isSaving,
+  } = useMergeChangeActions({
+    projectId: project.id,
+    mergeId: numericMergeId,
+    previewVersion: merge?.previewVersion,
+    refetchPreview,
+    refetchAfterOwnRowChange,
+  });
+
+  const { tabs } = useMergeTabs(
+    merge,
+    labels,
+    selectedTab,
+    setSelectedTab,
+    userSelectedTab.current
+  );
+  const currentTab = tabs.find((tab) => tab.key === selectedTab);
 
   useEffect(() => {
     userSelectedTab.current = false;
     setSelectedTab('CONFLICT');
   }, [numericMergeId]);
 
-  useEffect(() => {
-    if (!merge || userSelectedTab.current) {
-      return;
-    }
-
-    const totalConflicts =
-      merge.keyResolvedConflictsCount + merge.keyUnresolvedConflictsCount;
-
-    const firstTabWithData: BranchMergeChangeType | undefined = [
-      ['CONFLICT', totalConflicts],
-      ['ADD', merge.keyAdditionsCount],
-      ['UPDATE', merge.keyModificationsCount],
-      ['DELETE', merge.keyDeletionsCount],
-    ].find(([, count]) => (count as number) > 0)?.[0] as BranchMergeChangeType;
-
-    if (firstTabWithData && firstTabWithData !== selectedTab) {
-      setSelectedTab(firstTabWithData);
-    }
-  }, [merge, selectedTab]);
+  const refreshMerge = async (filters?: BranchMergeFilters) => {
+    await refreshPreviewMutation.mutateAsync({
+      path: { projectId: project.id, mergeId: numericMergeId },
+      content: { 'application/json': { filters } },
+    });
+    await refetchPreview();
+  };
 
   useEffect(() => {
-    if (!merge) return;
     if (
-      merge.outdated &&
-      !previewLoadable.isLoading &&
+      merge?.outdated &&
+      !merge.mergedAt &&
       !refreshPreviewMutation.isLoading
     ) {
-      refreshPreviewMutation
-        .mutateAsync({
-          path: { projectId: project.id, mergeId: numericMergeId },
-        })
-        .then(() => {
-          Promise.all([
-            previewLoadable.refetch?.(),
-            changesLoadable.refetch?.(),
-          ]);
-        });
+      refreshMerge(merge.filters);
     }
   }, [merge?.outdated]);
 
-  const handleResolve = async (
-    conflict: BranchMergeConflictModel,
-    resolution: 'SOURCE' | 'TARGET'
-  ) => {
-    await resolveMutation.mutateAsync({
-      path: { projectId: project.id, mergeId: numericMergeId },
-      content: {
-        'application/json': {
-          changeId: conflict.id,
-          resolve: resolution,
-        },
-      },
-    });
-
-    // Fetch just the updated change instead of all pages
-    const updatedChange = await apiSchemaHttpService.schemaRequest(
-      '/v2/projects/{projectId}/branches/merge/{mergeId}/changes/{changeId}',
-      'get'
-    )({
-      path: {
-        projectId: project.id,
-        mergeId: numericMergeId,
-        changeId: conflict.id,
-      },
-    });
-
-    // Update the cache with the single changed item
-    const queryKey = [
-      '/v2/projects/{projectId}/branches/merge/{mergeId}/changes',
-      { projectId: project.id, mergeId: numericMergeId },
-      { size: 10, type: selectedTab },
-    ];
-
-    queryClient.setQueryData(queryKey, (oldData: any) => {
-      if (!oldData?.pages) return oldData;
-      return {
-        ...oldData,
-        pages: oldData.pages.map((page: any) => ({
-          ...page,
-          _embedded: {
-            ...page._embedded,
-            branchMergeChanges: page._embedded?.branchMergeChanges?.map(
-              (change: any) =>
-                change.id === conflict.id ? updatedChange : change
-            ),
-          },
-        })),
-      };
-    });
-
-    // Only refetch preview for updated stats (conflict counts)
-    await previewLoadable.refetch?.();
-  };
-
-  const handleResolveAll = async (resolution: 'SOURCE' | 'TARGET') => {
-    await resolveAllMutation.mutateAsync({
-      path: { projectId: project.id, mergeId: numericMergeId },
-      content: {
-        'application/json': {
-          resolve: resolution,
-        },
-      },
-    });
-    // For resolve all, we need to refetch all conflicts since every item is updated
-    await Promise.all([
-      changesLoadable.refetch?.(),
-      previewLoadable.refetch?.(),
-    ]);
-  };
+  const canDeleteBranch =
+    Boolean(merge?.canDeleteSourceBranch) && !merge?.isSelective;
+  const willDeleteBranch = canDeleteBranch && deleteBranchAfterMerge;
 
   const applyMerge = async () => {
-    await applyMutation.mutateAsync({
+    const request = {
       path: { projectId: project.id, mergeId: numericMergeId },
       content: {
-        'application/json': { deleteBranch: deleteBranchAfterMerge },
+        'application/json': {
+          deleteBranch: willDeleteBranch,
+          previewVersion: merge!.previewVersion,
+        },
       },
-    });
-    messaging.success(<T keyName="branch_merges_apply_success" />);
+    };
+    try {
+      await applyMutation.mutateAsync(request);
+    } catch {
+      // Somebody else may have changed the preview, so show its current state.
+      refetchPreview();
+      return;
+    }
+    messaging.success(
+      merge?.isUpdate ? (
+        <T keyName="branch_update_apply_success" />
+      ) : (
+        <T keyName="branch_merges_apply_success" />
+      )
+    );
     history.push(
       LINKS.PROJECT_TRANSLATIONS_WITH_BRANCH.build({
         [PARAMS.PROJECT_ID]: project.id,
@@ -227,7 +151,7 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
   };
 
   const handleApply = async () => {
-    if (deleteBranchAfterMerge && (merge?.uncompletedTasksCount ?? 0) > 0) {
+    if (willDeleteBranch && (merge?.uncompletedTasksCount ?? 0) > 0) {
       confirmation({
         message: (
           <T
@@ -246,76 +170,53 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
     await applyMerge();
   };
 
+  const handleFiltersChange = (filters: BranchMergeFilters) => {
+    userSelectedTab.current = true;
+    refreshMerge(filters);
+  };
+
   const handleTabSelect = (tab: BranchMergeChangeType) => {
     userSelectedTab.current = true;
     setSelectedTab(tab);
   };
 
-  const totalChanges = merge
-    ? merge.keyAdditionsCount +
-      merge.keyModificationsCount +
-      merge.keyDeletionsCount +
-      merge.keyUnresolvedConflictsCount +
-      merge.keyResolvedConflictsCount
-    : 0;
+  const includedChanges = merge ? countIncludedChanges(merge) : 0;
+
+  const allChanges = merge ? countAllChanges(merge) : 0;
 
   const isOutdated = merge?.outdated;
 
-  const readyToMerge =
-    totalChanges > 0 && merge?.keyUnresolvedConflictsCount === 0 && !isOutdated;
+  const hasFilters = merge ? hasAnyFilter(merge.filters) : false;
+  const isEmpty =
+    Boolean(merge) && !merge?.mergedAt && !isOutdated && allChanges === 0;
+  const isNothingToMerge = isEmpty && !hasFilters;
 
-  const actionControls = (
-    <>
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={deleteBranchAfterMerge}
-            onChange={(event) =>
-              setDeleteBranchAfterMerge(event.target.checked)
-            }
-            data-cy="project-branch-merge-delete-branch-checkbox"
-          />
-        }
-        label={
-          <T
-            keyName="branch_merge_delete_branch_after_merge"
-            params={{ b: <b />, branch: merge?.sourceBranchName }}
-          />
-        }
-      />
-      <Box display="flex" columnGap={2}>
-        <Button
-          variant="outlined"
-          color="primary"
-          data-cy="project-branch-merge-cancel"
-          onClick={() =>
-            history.push(
-              LINKS.PROJECT_BRANCHES.build({
-                [PARAMS.PROJECT_ID]: project.id,
-              })
-            )
-          }
-        >
-          <T keyName="branch_merge_cancel_button" />
-        </Button>
-        <Button
-          variant="contained"
-          color="primary"
-          data-cy="project-branch-merge-apply"
-          onClick={handleApply}
-          disabled={!readyToMerge || applyMutation.isLoading}
-        >
-          <T keyName="branch_merges_apply_button" />
-        </Button>
-      </Box>
-    </>
-  );
+  const backToBranches = () =>
+    history.push(
+      LINKS.PROJECT_BRANCHES.build({
+        [PARAMS.PROJECT_ID]: project.id,
+      })
+    );
+
+  const isRefreshing =
+    refreshPreviewMutation.isLoading ||
+    previewLoadable.isFetching ||
+    (changesLoadable.isFetching && !changesLoadable.isFetchingNextPage);
+
+  const readyToMerge =
+    includedChanges > 0 &&
+    merge?.keyUnresolvedConflictsCount === 0 &&
+    !isOutdated &&
+    !isRefreshing &&
+    !isSaving &&
+    !applyMutation.isLoading;
 
   return (
     <BaseProjectView
       maxWidth={1200}
-      windowTitle={t('branch_merges_title')}
+      windowTitle={
+        merge?.isUpdate ? t('branches_update_title') : t('branch_merges_title')
+      }
       navigation={[
         [
           t('branches_title'),
@@ -328,7 +229,14 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
       ) : (
         merge && (
           <StyledDetail>
-            <MergeHeader merge={merge} />
+            <MergeHeader
+              merge={merge}
+              onFiltersChange={handleFiltersChange}
+              filtersBusy={isRefreshing || isSaving}
+              willDeleteBranch={willDeleteBranch}
+              showStats={!isNothingToMerge}
+              showFilters={!isNothingToMerge}
+            />
 
             {isOutdated && (
               <Box mt={1}>
@@ -338,68 +246,87 @@ export const BranchMergeDetail: FC<React.PropsWithChildren<unknown>> = () => {
               </Box>
             )}
 
-            {totalChanges > 0 && (
+            {allChanges > 0 && (
               <ChangesTabs
                 tabs={tabs}
-                selectedTab={selectedTab ?? 'CONFLICT'}
+                selectedTab={selectedTab}
                 onSelect={handleTabSelect}
               />
             )}
 
             <Box display="grid" rowGap={2}>
-              <ChangeList
+              {isEmpty ? (
+                <MergeEmptyState merge={merge} hasFilters={hasFilters} />
+              ) : (
+                <>
+                  <ChangeList
+                    merge={merge}
+                    changes={changes}
+                    selectedTab={selectedTab}
+                    includedCount={currentTab?.count ?? 0}
+                    excludedCount={currentTab?.excluded ?? 0}
+                    isLoading={changesLoadable.isLoading}
+                    hasNextPage={changesLoadable.hasNextPage}
+                    isFetchingNextPage={changesLoadable.isFetchingNextPage}
+                    onLoadMore={changesLoadable.fetchNextPage}
+                    onResolve={handleResolve}
+                    onResolveAll={handleResolveAll}
+                    busy={isRefreshing || isSaving}
+                    onSetExcluded={(change, excluded) => {
+                      userSelectedTab.current = true;
+                      handleSetExcluded(change, excluded);
+                    }}
+                    onSetTypeExcluded={(type, excluded) => {
+                      userSelectedTab.current = true;
+                      handleSetTypeExcluded(type, excluded);
+                    }}
+                  />
+                  <Alert severity="info">
+                    <div>
+                      <T keyName="branch_merge_tags_labels_screenshots_joined" />
+                    </div>
+                    <div>
+                      {merge.isUpdate ? (
+                        <T keyName="branch_update_excluded_stay_pending" />
+                      ) : (
+                        <T keyName="branch_merge_excluded_stay_pending" />
+                      )}
+                    </div>
+                  </Alert>
+                </>
+              )}
+              <MergeActions
                 merge={merge}
-                changes={changes}
-                selectedTab={selectedTab ?? 'CONFLICT'}
-                isLoading={changesLoadable.isLoading}
-                hasNextPage={changesLoadable.hasNextPage}
-                isFetchingNextPage={changesLoadable.isFetchingNextPage}
-                onLoadMore={changesLoadable.fetchNextPage}
-                onResolve={handleResolve}
-                onResolveAll={handleResolveAll}
-                resolveAllLoading={resolveAllMutation.isLoading}
+                isNothingToMerge={isNothingToMerge}
+                canDeleteBranch={canDeleteBranch}
+                deleteBranchAfterMerge={deleteBranchAfterMerge}
+                onDeleteBranchAfterMergeChange={setDeleteBranchAfterMerge}
+                includedChanges={includedChanges}
+                allChanges={allChanges}
+                readyToMerge={readyToMerge}
+                onApply={handleApply}
+                onBack={backToBranches}
               />
-              <Alert severity="info">
-                {t('branch_merge_tags_labels_screenshots_joined')}
-              </Alert>
-              <Box
-                ref={actionsRef}
-                display="flex"
-                justifyContent="space-between"
-                alignItems="center"
-              >
-                {actionControls}
-              </Box>
             </Box>
           </StyledDetail>
         )
       )}
-      {!actionsInView && merge && (
-        <Portal>
-          <StyledFloatingActions
-            style={{
-              left: MENU_WIDTH / 2,
-            }}
-          >
-            <StyledFloatingActionsInner
-              display="flex"
-              justifyContent="space-between"
-              alignItems="center"
-              maxWidth={1200}
-              mx="auto"
-              width="100%"
-              px={2}
-              py={1.5}
-            >
-              {actionControls}
-            </StyledFloatingActionsInner>
-          </StyledFloatingActions>
-        </Portal>
-      )}
       <BranchProgressModal
         open={applyMutation.isLoading}
-        title={<T keyName="branch_merge_applying_title" />}
-        message={<T keyName="branch_merge_applying_message" />}
+        title={
+          merge?.isUpdate ? (
+            <T keyName="branch_update_applying_title" />
+          ) : (
+            <T keyName="branch_merge_applying_title" />
+          )
+        }
+        message={
+          merge?.isUpdate ? (
+            <T keyName="branch_update_applying_message" />
+          ) : (
+            <T keyName="branch_merge_applying_message" />
+          )
+        }
       />
       <BranchProgressModal
         open={refreshPreviewMutation.isLoading}

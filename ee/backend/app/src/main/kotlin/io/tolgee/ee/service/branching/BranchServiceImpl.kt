@@ -2,6 +2,7 @@ package io.tolgee.ee.service.branching
 
 import io.tolgee.Metrics
 import io.tolgee.activity.ActivityHolder
+import io.tolgee.activity.data.ActivityType
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.constants.Message
 import io.tolgee.dtos.queryResults.branching.BranchMergeChangeView
@@ -10,6 +11,7 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeView
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.ee.repository.branching.BranchRepository
 import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.ee.service.TaskService
@@ -22,6 +24,7 @@ import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.repository.branching.KeyMetaSnapshotRepository
 import io.tolgee.repository.branching.TranslationSnapshotRepository
@@ -130,6 +133,7 @@ class BranchServiceImpl(
     name: String,
     originBranchId: Long,
     author: UserAccount,
+    isProtected: Boolean,
   ): Branch {
     return metrics.branchCreateTimer.recordCallable {
       val originBranch =
@@ -140,6 +144,9 @@ class BranchServiceImpl(
       val branch =
         createBranch(projectId, name, author).also {
           it.originBranch = originBranch
+          it.originRevision = originBranch.revision
+          it.mergedRevision = it.revision
+          it.isProtected = isProtected
         }
       branchRepository.save(branch)
 
@@ -194,17 +201,36 @@ class BranchServiceImpl(
     request: DryRunMergeBranchRequest,
   ): BranchMerge {
     val sourceBranch = getActiveBranch(projectId, request.sourceBranchId)
-    val origin = sourceBranch.originBranch ?: throw BadRequestException(Message.ORIGIN_BRANCH_NOT_FOUND)
-    val targetBranch = getActiveBranch(projectId, origin.id)
-    return dryRunMerge(sourceBranch, targetBranch)
+    return dryRunMerge(
+      sourceBranch,
+      resolveMergeTarget(projectId, sourceBranch, request.targetBranchId),
+      request.filters.withoutBlankTags(),
+    )
   }
 
   @Transactional
   fun dryRunMerge(
     sourceBranch: Branch,
     targetBranch: Branch,
+    filters: BranchMergeFilters = BranchMergeFilters(),
   ): BranchMerge {
-    return branchMergeService.dryRun(sourceBranch, targetBranch)
+    return branchMergeService.dryRun(sourceBranch, targetBranch, filters)
+  }
+
+  private fun resolveMergeTarget(
+    projectId: Long,
+    source: Branch,
+    targetBranchId: Long?,
+  ): Branch {
+    if (targetBranchId == null) {
+      val origin = source.originBranch ?: throw BadRequestException(Message.ORIGIN_BRANCH_NOT_FOUND)
+      return getActiveBranch(projectId, origin.id)
+    }
+    val target = getActiveBranch(projectId, targetBranchId)
+    if (source.originBranch?.id == target.id || target.originBranch?.id == source.id) {
+      return target
+    }
+    throw BadRequestException(Message.BRANCH_MERGE_BRANCHES_NOT_RELATED)
   }
 
   @Transactional
@@ -212,10 +238,14 @@ class BranchServiceImpl(
     projectId: Long,
     mergeId: Long,
     deleteBranch: Boolean?,
+    previewVersion: Long?,
   ) {
-    val merge =
-      branchMergeService.findActiveMergeFull(projectId, mergeId)
-        ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
+    val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    branchMergeService.lockBranches(merge)
+    if (previewVersion != null && previewVersion != merge.previewVersion) {
+      throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
+    }
+    if (merge.isUpdate) activityHolder.activity = ActivityType.BRANCH_UPDATE
     if (!merge.isReadyToMerge) {
       if (!merge.isRevisionValid) {
         throw BadRequestException(Message.BRANCH_MERGE_REVISION_NOT_VALID)
@@ -224,23 +254,14 @@ class BranchServiceImpl(
         throw BadRequestException(Message.BRANCH_MERGE_CONFLICTS_NOT_RESOLVED)
       }
     }
-    val mergedMerge = branchMergeService.applyMerge(merge)
-    if (!mergedMerge.sourceBranch.isDefault) {
-      if (deleteBranch == true) {
-        val defaultBranch =
-          getDefaultBranch(projectId)
-            ?: throw NotFoundException(Message.BRANCH_NOT_FOUND)
-        taskService.moveTasksAfterMerge(projectId, mergedMerge.sourceBranch, defaultBranch)
-        deleteBranch(projectId, mergedMerge.sourceBranch.id)
-      } else {
-        entityManager.flush()
-        branchSnapshotService.rebuildSnapshotFromSource(
-          projectId = projectId,
-          sourceBranch = mergedMerge.sourceBranch,
-          targetBranch = mergedMerge.targetBranch,
-        )
-      }
+    val view = branchMergeService.getMergeView(projectId, mergeId)
+    val shouldDelete = (deleteBranch ?: !view.isSelective) && view.canDeleteSourceBranch
+    branchMergeService.applyMerge(merge, keepsSourceBranch = !shouldDelete)
+    if (!shouldDelete) {
+      return
     }
+    taskService.moveTasksAfterMerge(projectId, merge.sourceBranch, merge.targetBranch)
+    deleteBranch(projectId, merge.sourceBranch.id)
   }
 
   override fun getBranchMergeView(
@@ -254,11 +275,10 @@ class BranchServiceImpl(
   override fun refreshMerge(
     projectId: Long,
     mergeId: Long,
+    filters: BranchMergeFilters?,
   ): BranchMergeView {
-    val merge =
-      branchMergeService.findActiveMergeFull(projectId, mergeId)
-        ?: throw NotFoundException(Message.BRANCH_MERGE_NOT_FOUND)
-    branchMergeService.refresh(merge)
+    val merge = branchMergeService.getActiveMergeForUpdate(projectId, mergeId)
+    branchMergeService.refresh(merge, filters?.withoutBlankTags())
     return branchMergeService.getMergeView(projectId, mergeId)
   }
 
@@ -319,6 +339,15 @@ class BranchServiceImpl(
     request: ResolveAllBranchMergeConflictsRequest,
   ) {
     branchMergeService.resolveAllConflicts(projectId, mergeId, request.resolve)
+  }
+
+  @Transactional
+  override fun setChangesExcluded(
+    projectId: Long,
+    mergeId: Long,
+    request: SetBranchMergeChangesExcludedRequest,
+  ) {
+    branchMergeService.setChangesExcluded(projectId, mergeId, request)
   }
 
   @Transactional

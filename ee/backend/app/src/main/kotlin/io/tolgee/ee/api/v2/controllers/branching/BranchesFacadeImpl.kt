@@ -34,6 +34,7 @@ class BranchesFacadeImpl(
   override fun createBranch(
     name: String,
     originBranchId: Long,
+    isProtected: Boolean,
   ): Branch {
     validator.checkValid(CreateBranchModel(name, originBranchId))
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
@@ -42,6 +43,7 @@ class BranchesFacadeImpl(
       name,
       originBranchId,
       authenticationFacade.authenticatedUserEntity,
+      isProtected,
     )
   }
 

@@ -22,6 +22,7 @@ import io.tolgee.model.key.screenshotReference.KeyInScreenshotPosition
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
 import io.tolgee.repository.KeyScreenshotReferenceRepository
 import io.tolgee.repository.ScreenshotRepository
+import io.tolgee.repository.branching.BranchRepositoryOss
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.ImageUploadService.Companion.UPLOADED_IMAGES_STORAGE_FOLDER_NAME
@@ -46,6 +47,7 @@ class ScreenshotService(
   private val entityManager: EntityManager,
   private val keyScreenshotReferenceRepository: KeyScreenshotReferenceRepository,
   private val interceptedEventsManager: InterceptedEventsManager,
+  private val branchRepository: BranchRepositoryOss,
 ) {
   companion object {
     const val SCREENSHOTS_STORAGE_FOLDER_NAME = "screenshots"
@@ -96,12 +98,14 @@ class ScreenshotService(
     info: ScreenshotInfoDto?,
     originalDimension: Dimension?,
     targetDimension: Dimension?,
+    raisesBranchRevision: Boolean = true,
   ): Screenshot {
     val reference = KeyScreenshotReference()
     reference.key = key
     reference.screenshot = screenshot
     reference.setInfo(info, originalDimension, targetDimension)
     entityManager.persist(reference)
+    if (raisesBranchRevision) raiseBranchRevisions(listOf(key))
     screenshot.keyScreenshotReferences.add(reference)
     key.keyScreenshotReferences.add(reference)
     return screenshot
@@ -178,10 +182,11 @@ class ScreenshotService(
         val (screenshot, originalDimension, targetDimension) = saveScreenshot(image, activityKey = key)
         setDescription(screenshot, screenshotInfo.description)
 
-        addReference(key, screenshot, info, originalDimension, targetDimension)
+        addReference(key, screenshot, info, originalDimension, targetDimension, raisesBranchRevision = false)
 
         screenshotInfo.uploadedImageId to screenshot
       }.toMap()
+      .also { raiseBranchRevisions(listOf(key)) }
   }
 
   /**
@@ -302,8 +307,16 @@ class ScreenshotService(
         val mergedPositions = dtos.flatMap { it.positions ?: emptyList() }.ifEmpty { null }
         val info = ScreenshotInfoDto(dtos.firstNotNullOfOrNull { it.text }, mergedPositions)
         setDescription(saved.screenshot, dtos.firstNotNullOfOrNull { it.description })
-        addReference(key, saved.screenshot, info, saved.originalDimension, saved.targetDimension)
+        addReference(
+          key,
+          saved.screenshot,
+          info,
+          saved.originalDimension,
+          saved.targetDimension,
+          raisesBranchRevision = false,
+        )
       }
+    raiseBranchRevisions(keyScreenshots.map { (key, _) -> key })
   }
 
   /** Must run before any image is converted: saveScreenshot writes screenshot files that a rollback does not remove. */
@@ -375,6 +388,7 @@ class ScreenshotService(
     val removed = references.distinctBy { it.screenshot.id }
     removed.forEach { it.screenshot.activityKey = it.key }
     keyScreenshotReferenceRepository.deleteAll(references)
+    raiseBranchRevisions(references.map { it.key })
     val stillUsedIds =
       keyScreenshotReferenceRepository
         .findAll(removed.map { it.screenshot.id })
@@ -389,6 +403,13 @@ class ScreenshotService(
 
   private fun delete(it: Long) {
     screenshotRepository.deleteById(it)
+  }
+
+  // Screenshot links are not activity-logged, so BranchRevisionListener never sees them change.
+  fun raiseBranchRevisions(keys: Collection<Key>) {
+    val branchIds = keys.filter { it.deletedAt == null }.mapNotNull { it.branch?.id }.toSet()
+    if (branchIds.isEmpty()) return
+    branchRepository.incrementRevisions(branchIds)
   }
 
   fun findByIdIn(ids: Collection<Long>): List<Screenshot> {

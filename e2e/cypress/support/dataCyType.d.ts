@@ -252,8 +252,10 @@ declare namespace DataCy {
         "billing-plan-onboarding-boost": true;
         "billing-plan-subtitle": true;
         "billing-progress-label-item": true;
+        "branch-action-pending": true;
         "branch-default-chip": true;
         "branch-name-input": true;
+        "branch-protected-checkbox": true;
         "branch-protected-icon": true;
         "branch-select-item": true;
         "branch-selector": true;
@@ -911,10 +913,17 @@ declare namespace DataCy {
         "project-base-language-tm-conflict-list": true;
         "project-branch-merge-accept": true;
         "project-branch-merge-apply": true;
+        "project-branch-merge-back": true;
         "project-branch-merge-cancel": true;
         "project-branch-merge-change": true;
+        "project-branch-merge-change-include": true;
         "project-branch-merge-delete-branch-checkbox": true;
         "project-branch-merge-detail": true;
+        "project-branch-merge-empty": true;
+        "project-branch-merge-filter-existing-keys-only": true;
+        "project-branch-merge-filter-reviewed-only": true;
+        "project-branch-merge-include-all": true;
+        "project-branch-merge-included-count": true;
         "project-contributor-invitation-pending": true;
         "project-contributor-invite-button": true;
         "project-contributor-item": true;
@@ -990,6 +999,7 @@ declare namespace DataCy {
         "project-settings-branches-protection-button": true;
         "project-settings-branches-remove-button": true;
         "project-settings-branches-rename-button": true;
+        "project-settings-branches-update-from-button": true;
         "project-settings-button": true;
         "project-settings-community-oss-note": true;
         "project-settings-community-oss-note-link": true;

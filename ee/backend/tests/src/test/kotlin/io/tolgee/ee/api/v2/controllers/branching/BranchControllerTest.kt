@@ -27,6 +27,7 @@ import io.tolgee.service.branching.BranchService
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -64,6 +65,11 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     enabledFeaturesProvider.forceEnabled = setOf(Feature.BRANCHING)
   }
 
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
+  }
+
   @Test
   @ProjectJWTAuthTestMethod
   fun `returns list of all branches`() {
@@ -74,6 +80,15 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
         node("[0].active").isEqualTo(true)
       }
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `branch list exposes the origin branch id`() {
+    val response = performProjectAuthGet("branches").andIsOk.andReturn().mapResponseTo<Map<String, Any>>()
+    val branches = (response["_embedded"] as Map<*, *>)["branches"] as List<*>
+    val feature = branches.filterIsInstance<Map<*, *>>().single { it["name"] == "feature-branch" }
+    (feature["originBranchId"] as Number).toLong().assert.isEqualTo(testData.mainBranch.id)
   }
 
   @Test
@@ -112,6 +127,23 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       node("active").isEqualTo(true)
     }
     branchRepository.findActiveByProjectIdAndName(testData.project.id, "new-branch").assert.isNotNull()
+  }
+
+  @Test()
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.BRANCH_MANAGEMENT],
+  )
+  fun `creates a protected branch`() {
+    performProjectAuthPost(
+      "branches",
+      mapOf("name" to "release", "originBranchId" to testData.mainBranch.id, "isProtected" to true),
+    ).andIsOk.andAssertThatJson {
+      node("name").isEqualTo("release")
+      node("isProtected").isEqualTo(true)
+    }
+    branchRepository
+      .findActiveByProjectIdAndName(testData.project.id, "release")!!
+      .isProtected.assert.isTrue
   }
 
   @Test()
@@ -204,6 +236,30 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       "branches/${testData.featureBranch.id}/protected",
       mapOf("isProtected" to true),
     ).andIsForbidden
+  }
+
+  @Test
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.BRANCH_MANAGEMENT],
+  )
+  fun `unprotecting a branch requires the protected-modify scope`() {
+    performProjectAuthPost(
+      "branches/${testData.mainBranch.id}/protected",
+      mapOf("isProtected" to false),
+    ).andIsForbidden
+  }
+
+  @Test
+  @ProjectApiKeyAuthTestMethod(
+    scopes = [Scope.BRANCH_MANAGEMENT, Scope.BRANCH_PROTECTED_MODIFY],
+  )
+  fun `unprotects a branch with the protected-modify scope`() {
+    performProjectAuthPost(
+      "branches/${testData.mainBranch.id}/protected",
+      mapOf("isProtected" to false),
+    ).andIsOk.andAssertThatJson {
+      node("isProtected").isEqualTo(false)
+    }
   }
 
   @Test

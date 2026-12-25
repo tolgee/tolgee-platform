@@ -56,15 +56,29 @@ class Branch(
   var isProtected: Boolean = false,
   @Column(name = "pending")
   var pending: Boolean = false,
-  @Column(name = "revision")
+  @Column(name = "revision", updatable = false)
   @ColumnDefault("0")
   var revision: Int = 0,
-  // Restricted to the single latest merge (see lastMerge); a fetch join can't filter its collection
-  // in Hibernate 7, so the restriction lives here instead of in the repository query.
+  /** The origin's revision when this branch last had all of the origin's changes. */
+  @Column(name = "origin_revision", updatable = false)
+  var originRevision: Int? = null,
+  /** This branch's own revision when the origin last had all of this branch's changes. */
+  @Column(name = "merged_revision", updatable = false)
+  var mergedRevision: Int? = null,
+  // Hibernate 7 cannot filter a fetch-joined collection, so the restriction has to stay here, not in the query.
   @OneToMany(targetEntity = BranchMerge::class, mappedBy = "sourceBranch", fetch = FetchType.LAZY)
   @OrderBy("createdAt DESC")
-  @SQLRestriction("id = (select max(m.id) from branch_merge m where m.source_branch_id = source_branch_id)")
+  @SQLRestriction(
+    "id = (select max(m.id) from branch_merge m where m.source_branch_id = source_branch_id " +
+      "and m.target_branch_id = (select b.origin_branch_id from branch b where b.id = m.source_branch_id))",
+  )
   var merges: MutableList<BranchMerge> = mutableListOf(),
+  @OneToMany(targetEntity = BranchMerge::class, mappedBy = "targetBranch", fetch = FetchType.LAZY)
+  @SQLRestriction(
+    "id = (select max(m.id) from branch_merge m where m.target_branch_id = target_branch_id " +
+      "and m.source_branch_id = (select b.origin_branch_id from branch b where b.id = m.target_branch_id))",
+  )
+  var updates: MutableSet<BranchMerge> = mutableSetOf(),
   var deletedAt: Date? = null,
 ) : StandardAuditModel() {
   companion object {
@@ -98,6 +112,18 @@ class Branch(
   val lastMerge: BranchMerge?
     get() = merges.firstOrNull()
 
+  val lastUpdate: BranchMerge?
+    get() = updates.firstOrNull()
+
   val isActive: Boolean
     get() = deletedAt == null
+
+  val isUpToDateWithOrigin: Boolean
+    get() {
+      val origin = originBranch ?: return false
+      return originRevision == origin.revision
+    }
+
+  val isMergedIntoOrigin: Boolean
+    get() = originBranch != null && mergedRevision == revision
 }
