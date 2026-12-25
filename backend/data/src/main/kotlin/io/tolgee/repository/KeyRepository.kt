@@ -214,6 +214,7 @@ interface KeyRepository : JpaRepository<Key, Long> {
             where tkm.key_id = k.id and tg.name = :tag
           ))
        order by
+       (lower(f_unaccent(k.name)) = searchUnaccent) desc,
        (
        3 * coalesce(lower(f_unaccent(ns.name)) <-> searchUnaccent, 1) +
        3 * (lower(f_unaccent(k.name)) <-> searchUnaccent) +

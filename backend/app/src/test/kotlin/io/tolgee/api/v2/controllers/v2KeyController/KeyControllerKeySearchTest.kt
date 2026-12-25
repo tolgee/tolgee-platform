@@ -186,6 +186,19 @@ class KeyControllerKeySearchTest :
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `returns the exact key name before similar names with a better matching text`() {
+    (1..30).forEach { addKey("title.$it", base = "Title") }
+    addKey("title", base = "Welcome aboard")
+    saveAndPrepare()
+
+    performProjectAuthGet("keys/search?search=title").andAssertThatJson {
+      node("page.totalElements").isEqualTo(31)
+      node("_embedded.keys[0].name").isEqualTo("title")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `returns the better match first when the keys have a namespace and all translations`() {
     addKey("orders.detail.cancel.button", base = "Cancel the whole order", german = "Cancel", namespace = "shop")
     addKey("cancel", base = "Cancel", german = "Cancel", namespace = "shop")
