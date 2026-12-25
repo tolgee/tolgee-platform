@@ -1,6 +1,7 @@
 package io.tolgee.model.notifications
 
 import io.tolgee.model.notifications.NotificationTypeGroup.ACCOUNT_SECURITY
+import io.tolgee.model.notifications.NotificationTypeGroup.GIT_INTEGRATION
 import io.tolgee.model.notifications.NotificationTypeGroup.TASKS
 
 enum class NotificationType(
@@ -19,6 +20,8 @@ enum class NotificationType(
   COMMENT_MENTION(NotificationTypeGroup.MENTIONS),
   COMMENT_REPLY(NotificationTypeGroup.MENTIONS),
   COMMENT_ADDED(NotificationTypeGroup.COMMENTS),
+  GIT_PUSH_FAILING(GIT_INTEGRATION),
+  GIT_UPDATES_PAUSED(GIT_INTEGRATION),
   ;
 
   companion object {

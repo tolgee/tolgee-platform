@@ -156,6 +156,7 @@ class WorkRecipient(
         editLanguageIds.isNotEmpty() || reviewLanguageIds.isNotEmpty()
       NotificationTypeGroup.SUGGESTIONS -> editLanguageIds.intersect(reviewLanguageIds).isNotEmpty()
       NotificationTypeGroup.ACCOUNT_SECURITY, NotificationTypeGroup.TASKS, NotificationTypeGroup.MENTIONS -> true
+      NotificationTypeGroup.GIT_INTEGRATION -> false
     }
 
   fun languageIdsOf(audience: NotificationAudience): Set<Long> =

@@ -1,0 +1,196 @@
+import { useEffect, useState } from 'react';
+import { focusManager } from 'react-query';
+import { useHistory, useLocation } from 'react-router-dom';
+import { Box, Button, Typography } from '@mui/material';
+import { T, useTranslate } from '@tolgee/react';
+import { Plus } from '@untitled-ui/icons-react';
+
+import { BoxLoading } from 'tg.component/common/BoxLoading';
+import { DisabledFeatureBanner } from 'tg.component/common/DisabledFeatureBanner';
+import { useEnabledFeatures } from 'tg.globalContext/helpers';
+import { isMuiDialogOpen } from 'tg.hooks/useNoMuiDialogForAWhile';
+import { useProject } from 'tg.hooks/useProject';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useUrlSearch } from 'tg.hooks/useUrlSearch';
+import { components } from 'tg.service/apiSchema.generated';
+import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
+
+import { isChecked } from 'tg.ee.module/developer/git/gitBranchState';
+
+import { GitConnectDialog } from 'tg.ee.module/developer/git/GitConnectDialog';
+import { GIT_CONNECT_OPEN_PARAM } from 'tg.ee.module/developer/git/GitHubCallbackHandler';
+import { GitRepositoryCard } from 'tg.ee.module/developer/git/GitRepositoryCard';
+
+type ConnectionModel = components['schemas']['GitRepositoryConnectionModel'];
+
+export const GitList = () => {
+  const project = useProject();
+  const { t } = useTranslate();
+  const features = useEnabledFeatures();
+  const { satisfiesPermission } = useProjectPermissions();
+  const history = useHistory();
+  const location = useLocation();
+  const search = useUrlSearch();
+  const returnedFromGitHub = search[GIT_CONNECT_OPEN_PARAM] === '1';
+  const [connectOpen, setConnectOpen] = useState(returnedFromGitHub);
+
+  const [loadedProjectId, setLoadedProjectId] = useState<number>();
+  const loaded = loadedProjectId === project.id;
+
+  function closeConnect() {
+    setConnectOpen(false);
+    history.replace(location.pathname);
+  }
+
+  const isEnabled = features.isEnabled('GIT_INTEGRATION');
+  const canManage = satisfiesPermission('git.manage');
+  const canPush = satisfiesPermission('git.push');
+  const canConnect = canManage && isEnabled;
+
+  const checkBranches = useApiMutation({
+    url: '/v2/projects/{projectId}/git-repositories/check',
+    method: 'post',
+    invalidatePrefix: '/v2/projects/{projectId}/git-repositories',
+    fetchOptions: { disableErrorNotification: true },
+    options: { noGlobalLoading: true },
+  });
+
+  const connectionsLoadable = useApiQuery({
+    url: '/v2/projects/{projectId}/git-repositories',
+    method: 'get',
+    path: { projectId: project.id },
+    options: {
+      refetchInterval: 30_000,
+      noGlobalLoading: true,
+      // The cards show what is stored first, then the provider is asked.
+      onSuccess: (data) => {
+        if (loaded) return;
+        setLoadedProjectId(project.id);
+        askAboutBranches(data._embedded?.gitRepositoryConnections);
+      },
+    },
+    // Only the first load may report a failure. A failed background refresh keeps the list as it
+    // is; the global error dialog would otherwise reopen every 30 seconds over an open dialog.
+    fetchOptions: {
+      disableAutoErrorHandle: loaded,
+      disableErrorNotification: loaded,
+    },
+  });
+
+  /**
+   * A merge, an approval, a commit or a close made on the provider shows right away, without
+   * waiting for the regular check: when the tab is opened and when the user comes back to it.
+   * The same goes for a change of the translation files in Git, which nothing else looks for.
+   */
+  function askAboutBranches(
+    connections: ConnectionModel[] | undefined,
+    thorough = false
+  ) {
+    if (!connections?.some((c) => c.branches.some(isChecked))) return;
+    if (!isEnabled || checkBranches.isLoading) return;
+    checkBranches.mutate({
+      path: { projectId: project.id },
+      query: { thorough },
+    });
+  }
+
+  useEffect(() =>
+    focusManager.subscribe(() => {
+      if (!focusManager.isFocused() || isMuiDialogOpen()) return;
+      askAboutBranches(
+        connectionsLoadable.data?._embedded?.gitRepositoryConnections
+      );
+    })
+  );
+
+  if (connectionsLoadable.isLoading) {
+    return (
+      <Box mt={6}>
+        <BoxLoading />
+      </Box>
+    );
+  }
+
+  const connections =
+    connectionsLoadable.data?._embedded?.gitRepositoryConnections ?? [];
+  const isEmpty = connections.length === 0;
+
+  return (
+    <Box mt={4}>
+      <Box
+        display="flex"
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        gap={2}
+        pb={1.5}
+        minHeight={52}
+      >
+        <Typography component="h5" variant="h5" data-cy="git-subtitle">
+          {t('git_subtitle')}
+        </Typography>
+        {isEmpty && (
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => setConnectOpen(true)}
+            disabled={!canConnect}
+            startIcon={<Plus width={19} height={19} />}
+            data-cy="git-connect-button"
+          >
+            {t('git_connect_button')}
+          </Button>
+        )}
+      </Box>
+      <Box pb={5}>{t('git_hint')}</Box>
+
+      {isEmpty && (
+        <Box display="flex" justifyContent="center" data-cy="git-empty">
+          <T keyName="global_empty_list_message" />
+        </Box>
+      )}
+
+      <Box display="grid" gap={3}>
+        {connections.map((connection) => (
+          <GitRepositoryCard
+            key={connection.id}
+            data={connection}
+            canPush={canPush && isEnabled}
+            canManage={canManage}
+            canEdit={canConnect}
+            checking={checkBranches.isLoading}
+            onRefresh={() => askAboutBranches(connections, true)}
+          />
+        ))}
+      </Box>
+
+      {!isEmpty && (
+        <Box display="flex" mt={1.5}>
+          <Button
+            size="small"
+            color="inherit"
+            onClick={() => setConnectOpen(true)}
+            disabled={!canConnect}
+            startIcon={<Plus width={16} height={16} />}
+            data-cy="git-connect-another-button"
+          >
+            {t('git_connect_another_button')}
+          </Button>
+        </Box>
+      )}
+
+      {!isEnabled && (
+        <Box mt={6}>
+          <DisabledFeatureBanner customMessage={t('git_not_enabled_message')} />
+        </Box>
+      )}
+
+      {connectOpen && (
+        <GitConnectDialog
+          skipProviders={returnedFromGitHub}
+          onClose={closeConnect}
+        />
+      )}
+    </Box>
+  );
+};

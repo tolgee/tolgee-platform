@@ -8,4 +8,5 @@ enum class NotificationTypeGroup {
   SUGGESTIONS,
   MENTIONS,
   COMMENTS,
+  GIT_INTEGRATION,
 }

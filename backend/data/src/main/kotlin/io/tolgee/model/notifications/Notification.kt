@@ -47,6 +47,9 @@ class Notification : StandardAuditModel() {
   @ManyToOne(fetch = FetchType.LAZY)
   @OnDelete(action = OnDeleteAction.CASCADE)
   var linkedComment: TranslationComment? = null
+  var gitRepository: String? = null
+
+  var gitBranch: String? = null
 
   @ColumnDefault("false")
   var seen: Boolean = false

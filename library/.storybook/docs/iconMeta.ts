@@ -199,7 +199,12 @@ export const ICON_MEANINGS: {
   },
 
   custom: {
-    GitHub: { means: 'GitHub, on sign-in and in the help menu.' },
+    AzureDevOps: { means: 'Azure DevOps, as a Git provider.' },
+    Bitbucket: { means: 'Bitbucket, as a Git provider.' },
+    GitHub: {
+      means: 'GitHub, on sign-in, in the help menu and as a Git provider.',
+    },
+    GitLab: { means: 'GitLab, as a Git provider.' },
     Google: { means: 'Google, on sign-in.' },
     Slack: { means: 'The Slack integration.' },
     Mt: { means: 'Machine translation, as a source of a translation.' },
