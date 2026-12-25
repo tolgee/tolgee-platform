@@ -18,6 +18,10 @@ class OrganizationLlmProviderCreditsTestData : BaseTestData() {
         name = TOLGEE_TYPE_ORGANIZATION_PROVIDER
         type = LlmProviderType.TOLGEE
       }
+      addLlmProvider {
+        name = OPPER_ORGANIZATION_PROVIDER
+        type = LlmProviderType.OPPER
+      }
     }
 
     projectBuilder.build {
@@ -45,5 +49,6 @@ class OrganizationLlmProviderCreditsTestData : BaseTestData() {
   companion object {
     const val ORGANIZATION_PROVIDER = "organization-provider"
     const val TOLGEE_TYPE_ORGANIZATION_PROVIDER = "tolgee-type-organization-provider"
+    const val OPPER_ORGANIZATION_PROVIDER = "opper-organization-provider"
   }
 }

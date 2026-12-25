@@ -27,8 +27,10 @@ import io.tolgee.model.enums.LlmProviderType
 import io.tolgee.repository.LlmProviderRepository
 import io.tolgee.service.LlmPropertiesService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.util.Logging
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import io.tolgee.util.UrlSecurity
+import io.tolgee.util.logger
 import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.cache.Cache
 import org.springframework.cache.CacheManager
@@ -37,7 +39,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.RestTemplate
 import java.time.Duration
 import kotlin.math.roundToInt
@@ -60,7 +64,7 @@ class LlmProviderService(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
   private val adminMtServiceFilter: AdminMtServiceFilter,
   private val resilientCacheAccessor: ResilientCacheAccessor,
-) {
+) : Logging {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
   private var lastUsedMap: MutableMap<String, Long> = mutableMapOf()
@@ -81,19 +85,20 @@ class LlmProviderService(
     params: LlmParams,
     attempts: List<Int>? = null,
   ): PromptResult {
-    val result =
-      repeatWhileProvidersRateLimited(organizationId, provider, params.priority) { providerConfig ->
-        val providerService = getProviderService(providerConfig.type)
-        val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
-        repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
-          val result = getProviderResponse(providerService, params, providerConfig, restTemplate)
-          result.price = if (result.price != 0) result.price else calculatePrice(providerConfig, result.usage)
-          result.providerName = providerConfig.name
-          result.model = providerConfig.model
-          result
-        }
+    return repeatWhileProvidersRateLimited(organizationId, provider, params.priority) { providerConfig ->
+      val providerService = getProviderService(providerConfig.type)
+      val resolvedAttempts = attempts ?: providerConfig.attempts ?: providerService.defaultAttempts()
+      repeatWithTimeouts(resolvedAttempts, providerConfig) { restTemplate ->
+        val result =
+          hidingServerOpperErrorBody(providerConfig) {
+            getProviderResponse(providerService, params, providerConfig, restTemplate)
+          }
+        result.price = getPrice(providerConfig, result)
+        result.providerName = providerConfig.name
+        result.model = providerConfig.model
+        result
       }
-    return result
+    }
   }
 
   fun createProvider(
@@ -333,13 +338,47 @@ class LlmProviderService(
     return when (providerType) {
       LlmProviderType.OPENAI -> openaiApiService
       LlmProviderType.OPENAI_AZURE -> openaiApiService
+      LlmProviderType.OPPER -> openaiApiService
       LlmProviderType.TOLGEE -> tolgeeApiService
       LlmProviderType.ANTHROPIC -> anthropicApiService
       LlmProviderType.GOOGLE_AI -> googleAiApiService
     }
   }
 
-  fun calculatePrice(
+  private fun <T> hidingServerOpperErrorBody(
+    providerConfig: LlmProviderDto,
+    callback: () -> T,
+  ): T {
+    try {
+      return callback()
+    } catch (e: RestClientResponseException) {
+      if (!providerConfig.isServerOpper) throw e
+      logger.warn("LLM provider ${providerConfig.name} answered ${e.statusCode}: ${e.responseBodyAsString}")
+      if (e.statusCode.is4xxClientError) throw HttpClientErrorException(e.statusCode)
+      throw HttpServerErrorException(e.statusCode)
+    }
+  }
+
+  private fun getPrice(
+    providerConfig: LlmProviderDto,
+    result: PromptResult,
+  ): Int {
+    if (result.price != 0) return result.price
+    val creditsPerUsd =
+      providerConfig.serverOpperCreditsPerUsd ?: return calculatePriceByTokens(providerConfig, result.usage)
+    val costInUsd = result.costInUsd
+    if (costInUsd == null) {
+      if (!providerConfig.isDeclaredFree) {
+        logger.warn(
+          "LLM provider ${providerConfig.name} reported no cost, charging by token prices, or nothing if it has none",
+        )
+      }
+      return calculatePriceByTokens(providerConfig, result.usage)
+    }
+    return (costInUsd * creditsPerUsd * 100).roundToInt()
+  }
+
+  private fun calculatePriceByTokens(
     providerConfig: LlmProviderDto,
     usage: PromptResult.Usage?,
   ): Int {
@@ -356,10 +395,23 @@ class LlmProviderService(
   }
 
   private fun LlmProviderDto.consumesCredits(): Boolean {
-    // a TOLGEE provider returns its own price in the response, see callProviderInternal
+    // a TOLGEE provider returns its own price in the response, see getPrice
     if (type == LlmProviderType.TOLGEE) return true
+    if (serverOpperCreditsPerUsd != null) return !isDeclaredFree
     return inputTokenPrice > 0 || outputTokenPrice > 0
   }
+
+  private val LlmProviderDto.serverOpperCreditsPerUsd: Double?
+    get() = tolgeeProperties.llm.creditsPerUsd.takeIf { isServerOpper }
+
+  private val LlmProviderDto.isServerOpper: Boolean get() = type == LlmProviderType.OPPER && serverConfigured
+
+  /**
+   * Token prices of 0 are the operator's statement that a model is free, so it also runs when no credits are left.
+   * If it reports a cost anyway, the cost is charged. Missing prices mean a paid model that isn't priced yet.
+   */
+  private val LlmProviderDto.isDeclaredFree: Boolean
+    get() = tokenPriceInCreditsInput == 0.0 && tokenPriceInCreditsOutput == 0.0
 
   private val LlmProviderDto.inputTokenPrice: Double get() = tokenPriceInCreditsInput ?: 0.0
 

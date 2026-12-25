@@ -24,12 +24,13 @@ import java.net.URI
  */
 fun stubLlmRestTemplate(
   responseJson: String,
+  status: HttpStatus = HttpStatus.OK,
   onRequest: (URI, HttpHeaders) -> Unit = { _, _ -> },
   onRequestBody: (String) -> Unit = {},
 ): RestTemplate {
   val factory =
     ClientHttpRequestFactory { uri, httpMethod ->
-      StubClientHttpRequest(uri, httpMethod, responseJson, onRequestBody, onRequest)
+      StubClientHttpRequest(uri, httpMethod, responseJson, status, onRequestBody, onRequest)
     }
 
   val restTemplate = RestTemplate(factory)
@@ -45,6 +46,7 @@ private class StubClientHttpRequest(
   private val uri: URI,
   private val httpMethod: HttpMethod,
   private val responseJson: String,
+  private val status: HttpStatus,
   private val onRequestBody: (String) -> Unit,
   private val onRequest: (URI, HttpHeaders) -> Unit,
 ) : ClientHttpRequest {
@@ -64,19 +66,20 @@ private class StubClientHttpRequest(
   override fun execute(): ClientHttpResponse {
     onRequestBody(outputStream.toString(Charsets.UTF_8))
     onRequest(uri, headers)
-    return StubClientHttpResponse(responseJson)
+    return StubClientHttpResponse(responseJson, status)
   }
 }
 
 private class StubClientHttpResponse(
   private val body: String,
+  private val status: HttpStatus,
 ) : ClientHttpResponse {
   private val headers =
     HttpHeaders().apply {
       contentType = MediaType.APPLICATION_JSON
     }
 
-  override fun getStatusCode() = HttpStatus.OK
+  override fun getStatusCode() = status
 
   override fun getHeaders() = headers
 
@@ -85,5 +88,5 @@ private class StubClientHttpResponse(
   override fun close() {}
 
   @Deprecated("Deprecated in Java")
-  override fun getStatusText() = "OK"
+  override fun getStatusText() = status.reasonPhrase
 }

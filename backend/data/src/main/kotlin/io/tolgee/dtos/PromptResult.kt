@@ -1,5 +1,7 @@
 package io.tolgee.dtos
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+
 class PromptResult(
   val response: String,
   val usage: Usage?,
@@ -7,6 +9,9 @@ class PromptResult(
   var providerName: String? = null,
   var model: String? = null,
 ) {
+  @JsonIgnore
+  var costInUsd: Double? = null
+
   data class DiagnosticInfo(
     val request: Any,
     var response: Any,

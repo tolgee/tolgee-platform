@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestTemplate
+import tools.jackson.databind.JsonNode
 
 @Component
 @Scope(value = ConfigurableBeanFactory.SCOPE_SINGLETON)
@@ -62,28 +63,16 @@ class OpenaiApiService :
 
     val request = HttpEntity(requestBody, headers)
 
-    val url =
-      if (config.type === LlmProviderType.OPENAI) {
-        "${config.apiUrl}/v1/chat/completions"
-      } else {
-        "${config.apiUrl}/openai/deployments/${config.deployment}/chat/completions?api-version=2025-01-01-preview"
-      }
-
     val response: ResponseEntity<ResponseBody> =
       try {
         restTemplate.exchange(
-          url,
+          getUrl(config),
           HttpMethod.POST,
           request,
           ResponseBody::class.java,
         )
       } catch (e: HttpClientErrorException) {
-        if (e.statusCode == HttpStatus.BAD_REQUEST) {
-          val body = parseErrorBody(e)
-          if (body?.get("error")?.get("code")?.asString() == "content_filter") {
-            throw LlmContentFilterException()
-          }
-        }
+        if (isContentRefusal(config, e)) throw LlmContentFilterException()
         throw e
       }
 
@@ -105,7 +94,36 @@ class OpenaiApiService :
             cachedTokens = it.prompt_tokens_details?.cached_tokens,
           )
         },
-    )
+    ).apply {
+      costInUsd = getCostInUsd(config, response.body)
+    }
+  }
+
+  private fun getUrl(config: LlmProviderInterface): String {
+    return when (config.type) {
+      LlmProviderType.OPENAI -> "${config.apiUrl}/v1/chat/completions"
+      LlmProviderType.OPPER -> "${config.apiUrl}/chat/completions"
+      else ->
+        "${config.apiUrl}/openai/deployments/${config.deployment}/chat/completions?api-version=2025-01-01-preview"
+    }
+  }
+
+  private fun isContentRefusal(
+    config: LlmProviderInterface,
+    e: HttpClientErrorException,
+  ): Boolean {
+    if (e.statusCode != HttpStatus.BAD_REQUEST) return false
+    val code = parseErrorBody(e)?.get("error")?.get("code")?.asString()
+    if (config.type == LlmProviderType.OPPER && code == "content_blocked") return true
+    return code == "content_filter"
+  }
+
+  private fun getCostInUsd(
+    config: LlmProviderInterface,
+    body: ResponseBody?,
+  ): Double? {
+    if (config.type != LlmProviderType.OPPER) return null
+    return body?.cost?.takeIf { it.isNumber }?.asDouble()
   }
 
   fun getContent(params: LlmParams): MutableList<RequestMessageContent> {
@@ -142,9 +160,6 @@ class OpenaiApiService :
     return content
   }
 
-  /**
-   * Data structure for mapping the AzureCognitive JSON response objects.
-   */
   companion object {
     @Suppress("unused")
     class RequestBody(
@@ -197,6 +212,7 @@ class OpenaiApiService :
     class ResponseBody(
       val choices: List<ResponseChoice>,
       val usage: ResponseUsage,
+      val cost: JsonNode? = null,
     )
 
     class ResponseChoice(

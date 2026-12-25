@@ -118,6 +118,9 @@ class LlmProperties : MachineTranslationServiceProperties {
   )
   var fallbacks: MutableMap<String, String> = mutableMapOf()
 
+  @DocProperty(hidden = true)
+  var creditsPerUsd: Double? = null
+
   class LlmProvider(
     @DocProperty(description = "Enable/disable provider")
     var enabled: Boolean = true,
