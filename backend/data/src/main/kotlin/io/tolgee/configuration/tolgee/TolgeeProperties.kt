@@ -185,6 +185,8 @@ class TolgeeProperties(
   var trustedProxies: List<String> = listOf(),
   @NestedConfigurationProperty
   var mcp: McpProperties = McpProperties(),
+  @NestedConfigurationProperty
+  var secretsProxy: SecretsProxyProperties = SecretsProxyProperties(),
 ) {
   @PostConstruct
   fun validateProperties() {

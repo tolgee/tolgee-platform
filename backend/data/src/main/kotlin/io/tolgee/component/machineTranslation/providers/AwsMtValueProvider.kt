@@ -24,7 +24,10 @@ class AwsMtValueProvider(
   override val isEnabled: Boolean
     get() =
       awsMachineTranslationProperties.enabled
-        ?: (awsMachineTranslationProperties.accessKey != null && awsMachineTranslationProperties.secretKey != null)
+        ?: (
+          awsMachineTranslationProperties.useSecretsProxy ||
+            (awsMachineTranslationProperties.accessKey != null && awsMachineTranslationProperties.secretKey != null)
+        )
 
   override fun getSuitableTag(tag: String): String? {
     // AWS Translate does not support zh-Hant; use zh-TW for Chinese (Traditional).

@@ -3,6 +3,8 @@ package io.tolgee.ee.service
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.ResilientCacheAccessor
 import io.tolgee.component.adminMtServiceFilter.AdminMtServiceFilter
+import io.tolgee.component.secretsProxy.SecretsProxy
+import io.tolgee.component.secretsProxy.SecretsProxyHeaderInterceptor
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProviderInterface
 import io.tolgee.constants.Caches
@@ -16,6 +18,7 @@ import io.tolgee.ee.component.llm.AnthropicApiService
 import io.tolgee.ee.component.llm.GoogleAiApiService
 import io.tolgee.ee.component.llm.OpenaiApiService
 import io.tolgee.ee.component.llm.TolgeeApiService
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.FailedDependencyException
 import io.tolgee.exceptions.InvalidStateException
 import io.tolgee.exceptions.LlmProviderNotFoundException
@@ -60,6 +63,7 @@ class LlmProviderService(
   private val ssrfSafeRequestFactoryProvider: SsrfSafeRequestFactoryProvider,
   private val adminMtServiceFilter: AdminMtServiceFilter,
   private val resilientCacheAccessor: ResilientCacheAccessor,
+  private val secretsProxy: SecretsProxy,
 ) {
   private val internalProperties get() = tolgeeProperties.internal
   private val cache: Cache by lazy { cacheManager.getCache(Caches.LLM_PROVIDERS) ?: throw InvalidStateException() }
@@ -168,7 +172,9 @@ class LlmProviderService(
 
   fun getAllServerProviders(): List<LlmProviderDto> {
     return llmPropertiesService.getProviders().mapIndexed { index, llmProvider ->
-      llmProvider.toDto(-(index.toLong()) - 1)
+      llmProvider.toDto(-(index.toLong()) - 1).also {
+        if (it.useSecretsProxy) it.apiUrl = secretsProxy.llmRouteUrl(it.type)
+      }
     }
   }
 
@@ -249,6 +255,9 @@ class LlmProviderService(
           responseTimeout = timeout,
           followRedirects = false,
         )
+      if (provider.useSecretsProxy) {
+        interceptors.add(SecretsProxyHeaderInterceptor(secretsProxy))
+      }
     }
   }
 
@@ -391,6 +400,7 @@ class LlmProviderService(
 
   private fun validateApiUrl(apiUrl: String) {
     if (apiUrl.isNotBlank()) {
+      if (secretsProxy.matches(apiUrl)) throw BadRequestException(Message.URL_NOT_VALID)
       urlSecurity.validateUrl(apiUrl)
     }
   }

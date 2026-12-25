@@ -14,7 +14,9 @@ class AzureCognitiveTranslationProvider(
 ) : AbstractMtValueProvider() {
   private val azureCognitiveTranslationProperties get() = tolgeeProperties.machineTranslation.azurecognitive
   override val isEnabled: Boolean
-    get() = !azureCognitiveTranslationProperties.authKey.isNullOrEmpty()
+    get() =
+      azureCognitiveTranslationProperties.useSecretsProxy ||
+        !azureCognitiveTranslationProperties.authKey.isNullOrEmpty()
 
   override fun translateViaProvider(params: ProviderTranslateParams): MtValueProvider.MtResult {
     val result =

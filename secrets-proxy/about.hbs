@@ -1,0 +1,12 @@
+Third-party software in the secrets-proxy binary and the terms under which it is licensed.
+{{#each licenses}}
+
+================================================================================
+{{{name}}}
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

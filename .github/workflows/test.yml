@@ -675,6 +675,47 @@ jobs:
         if: failure()
         run: docker logs tolgee-slim || true
 
+  secrets-proxy-changes:
+    name: Secrets proxy changes
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.filter.outputs.secrets-proxy }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter
+        with:
+          filters: |
+            secrets-proxy:
+              - 'secrets-proxy/**'
+              - '.github/workflows/test.yml'
+
+  secrets-proxy:
+    name: Secrets proxy
+    needs: secrets-proxy-changes
+    if: needs.secrets-proxy-changes.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: secrets-proxy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: secrets-proxy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - run: docker buildx build --platform linux/amd64,linux/arm64 .
+
   everything-passed:
     name: Everything passed 🎉
     needs:
@@ -694,6 +735,8 @@ jobs:
       - e2e
       - e2e-code-checks
       - e2e-install-deps
+      - secrets-proxy-changes
+      - secrets-proxy
     runs-on: ubuntu-24.04
     if: always()
     steps:
@@ -763,6 +806,14 @@ jobs:
 
           if [[ "${{ needs.email-code-checks.result }}" != "success" ]]; then
             failed_jobs+=("email-code-checks")
+          fi
+
+          if [[ "${{ needs.secrets-proxy-changes.result }}" != "success" ]]; then
+            failed_jobs+=("secrets-proxy-changes")
+          fi
+
+          if [[ "${{ needs.secrets-proxy.result }}" != "success" && "${{ needs.secrets-proxy.result }}" != "skipped" ]]; then
+            failed_jobs+=("secrets-proxy")
           fi
 
           if [[ "${#failed_jobs[@]}" -gt 0 ]]; then

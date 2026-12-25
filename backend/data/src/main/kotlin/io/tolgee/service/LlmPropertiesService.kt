@@ -124,6 +124,9 @@ class LlmPropertiesService(
     if (listEntry.thinking != LlmProvider.THINKING_DEFAULT) {
       base.thinking = listEntry.thinking
     }
+    if (listEntry.useSecretsProxy) {
+      base.useSecretsProxy = true
+    }
     return base
   }
 
