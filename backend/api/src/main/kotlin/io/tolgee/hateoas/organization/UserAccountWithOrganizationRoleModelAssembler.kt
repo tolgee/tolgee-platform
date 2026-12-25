@@ -9,30 +9,35 @@ import io.tolgee.service.AvatarService
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport
 import org.springframework.stereotype.Component
 
+data class OrganizationMemberData(
+  val user: UserAccountWithOrganizationRoleView,
+  val projectsWithDirectPermission: List<Project>,
+  val exposeDetails: Boolean,
+)
+
 @Component
 class UserAccountWithOrganizationRoleModelAssembler(
   private val simpleProjectModelAssembler: SimpleProjectModelAssembler,
   private val avatarService: AvatarService,
-) : RepresentationModelAssemblerSupport<
-    Pair<UserAccountWithOrganizationRoleView, List<Project>>,
-    UserAccountWithOrganizationRoleModel,
-  >(
+) : RepresentationModelAssemblerSupport<OrganizationMemberData, UserAccountWithOrganizationRoleModel>(
     V2UserController::class.java,
     UserAccountWithOrganizationRoleModel::class.java,
   ) {
-  override fun toModel(
-    data: Pair<UserAccountWithOrganizationRoleView, List<Project>>,
-  ): UserAccountWithOrganizationRoleModel {
+  override fun toModel(data: OrganizationMemberData): UserAccountWithOrganizationRoleModel {
+    val user = data.user
     return UserAccountWithOrganizationRoleModel(
-      id = data.first.id,
-      name = data.first.name,
-      username = data.first.username,
-      organizationRole = data.first.organizationRole,
-      projectsWithDirectPermission = data.second.map { simpleProjectModelAssembler.toModel(it) },
-      mfaEnabled = data.first.isMfaEnabled,
-      avatar = avatarService.getAvatarLinks(data.first.avatarHash),
-      managed = data.first.managed == true,
-      disabled = data.first.disabledAt != null,
+      id = user.id,
+      name = user.name,
+      username = user.username,
+      organizationRole = user.organizationRole,
+      projectsWithDirectPermission =
+        data.projectsWithDirectPermission
+          .takeIf { data.exposeDetails }
+          ?.map { simpleProjectModelAssembler.toModel(it) },
+      mfaEnabled = user.isMfaEnabled.takeIf { data.exposeDetails },
+      avatar = avatarService.getAvatarLinks(user.avatarHash),
+      managed = user.managed == true,
+      disabled = user.disabledAt != null,
     )
   }
 }

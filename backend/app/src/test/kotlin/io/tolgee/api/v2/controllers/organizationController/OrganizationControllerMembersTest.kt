@@ -26,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional
 @SpringBootTest
 @AutoConfigureMockMvc
 class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
+  private var permissionsTestData: PermissionsTestData? = null
+
   @Test
   fun testGetAllUsers() {
     val users = dbPopulator.createUsersAndOrganizations()
@@ -49,6 +51,7 @@ class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
     testData.addUserWithPermissions(type = ProjectPermissionType.MANAGE)
     testData.addUnrelatedUsers()
     testDataService.saveTestData(testData.root)
+    permissionsTestData = testData
     userAccount = testData.admin.self
 
     performAuthGet("/v2/organizations/${testData.organizationBuilder.self.id}/users")
@@ -64,6 +67,7 @@ class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
           node("[1]") {
             node("organizationRole").isEqualTo(null)
             node("username").isEqualTo("member@member.com")
+            node("mfaEnabled").isEqualTo(false)
             node("projectsWithDirectPermission") {
               isArray.hasSize(1)
               node("[0]") {
@@ -83,6 +87,47 @@ class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
             node("projectsWithDirectPermission").isArray.isEmpty()
           }
         }
+      }
+  }
+
+  @Test
+  fun `shows MFA status, project access and project-only users to server admins`() {
+    val testData = savePermissionsTestData()
+    userAccount = testData.serverAdmin.self
+
+    performAuthGet("/v2/organizations/${testData.organizationBuilder.self.id}/users")
+      .andIsOk
+      .andAssertThatJson {
+        node("_embedded.usersInOrganization") {
+          isArray.hasSize(3)
+          node("[1]") {
+            node("organizationRole").isEqualTo(null)
+            node("username").isEqualTo("member@member.com")
+            node("mfaEnabled").isEqualTo(false)
+            node("projectsWithDirectPermission").isArray.hasSize(1)
+          }
+        }
+      }
+  }
+
+  @Test
+  fun `hides MFA status, project access and project-only users from organization members`() {
+    val testData = savePermissionsTestData()
+    userAccount = testData.orgMember.self
+
+    performAuthGet("/v2/organizations/${testData.organizationBuilder.self.id}/users")
+      .andIsOk
+      .andAssertThatJson {
+        node("_embedded.usersInOrganization") {
+          isArray.hasSize(2)
+          node("[0]") {
+            node("username").isEqualTo("admin@admin.com")
+            node("mfaEnabled").isEqualTo(null)
+            node("projectsWithDirectPermission").isEqualTo(null)
+          }
+          node("[1].username").isEqualTo("org@org.org")
+        }
+        node("page.totalElements").isEqualTo(2)
       }
   }
 
@@ -108,6 +153,8 @@ class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
   @AfterEach
   fun resetProps() {
     tolgeeProperties.authentication.userCanCreateOrganizations = true
+    permissionsTestData?.let { testDataService.cleanTestData(it.root) }
+    permissionsTestData = null
   }
 
   @Test
@@ -176,5 +223,12 @@ class OrganizationControllerMembersTest : BaseOrganizationControllerTest() {
     userAccount = testData.franta
 
     performAuthGet("/v2/preferred-organization").andIsForbidden
+  }
+
+  private fun savePermissionsTestData(): PermissionsTestData {
+    val testData = PermissionsTestData()
+    testDataService.saveTestData(testData.root)
+    permissionsTestData = testData
+    return testData
   }
 }

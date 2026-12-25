@@ -515,8 +515,14 @@ class UserAccountService(
     organizationId: Long,
     pageable: Pageable,
     search: String?,
+    includeProjectOnlyUsers: Boolean,
   ): Page<UserAccountWithOrganizationRoleView> {
-    return userAccountRepository.getAllInOrganization(organizationId, pageable, search = search ?: "")
+    return userAccountRepository.getAllInOrganization(
+      organizationId,
+      pageable,
+      search = search ?: "",
+      includeProjectOnlyUsers = includeProjectOnlyUsers,
+    )
   }
 
   fun getAllInProject(
