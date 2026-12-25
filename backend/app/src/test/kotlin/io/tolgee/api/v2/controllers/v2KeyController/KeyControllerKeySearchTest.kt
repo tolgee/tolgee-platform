@@ -170,4 +170,61 @@ class KeyControllerKeySearchTest :
       node("_embedded").isAbsent()
     }
   }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `returns the exact key name first`() {
+    (1..30).forEach { addKey("checkout.summary.title.$it", base = "Title $it") }
+    addKey("title", base = "Title")
+    saveAndPrepare()
+
+    performProjectAuthGet("keys/search?search=title").andAssertThatJson {
+      node("page.totalElements").isEqualTo(31)
+      node("_embedded.keys[0].name").isEqualTo("title")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `returns the better match first when the keys have a namespace and all translations`() {
+    addKey("orders.detail.cancel.button", base = "Cancel the whole order", german = "Cancel", namespace = "shop")
+    addKey("cancel", base = "Cancel", german = "Cancel", namespace = "shop")
+    saveAndPrepare()
+
+    performProjectAuthGet("keys/search?search=cancel&languageTag=de").andAssertThatJson {
+      node("_embedded.keys") {
+        isArray.hasSize(2)
+        node("[0].name").isEqualTo("cancel")
+        node("[1].name").isEqualTo("orders.detail.cancel.button")
+      }
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `accents do not make a match worse`() {
+    addKey("first", base = "Resume later")
+    addKey("other", base = "Résumé")
+    saveAndPrepare()
+
+    performProjectAuthGet("keys/search?search=resume").andAssertThatJson {
+      node("_embedded.keys") {
+        isArray.hasSize(2)
+        node("[0].name").isEqualTo("other")
+        node("[1].name").isEqualTo("first")
+      }
+    }
+  }
+
+  private fun addKey(
+    name: String,
+    base: String,
+    german: String? = null,
+    namespace: String? = null,
+  ) {
+    testData.projectBuilder.addKey(namespace, name) {
+      addTranslation("en", base)
+      german?.let { addTranslation("de", it) }
+    }
+  }
 }

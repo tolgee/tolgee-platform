@@ -215,11 +215,11 @@ interface KeyRepository : JpaRepository<Key, Long> {
           ))
        order by
        (
-       3 * (ns.name <-> searchUnaccent) +
-       3 * (k.name <-> searchUnaccent) +
-       (t.text <-> searchUnaccent) +
-       (bt.text <-> searchUnaccent)
-       ) desc, k.id
+       3 * coalesce(lower(f_unaccent(ns.name)) <-> searchUnaccent, 1) +
+       3 * (lower(f_unaccent(k.name)) <-> searchUnaccent) +
+       coalesce(lower(f_unaccent(t.text)) <-> searchUnaccent, 1) +
+       coalesce(lower(f_unaccent(bt.text)) <-> searchUnaccent, 1)
+       ), k.id
     limit :#{#pageable.pageSize}
     offset :#{#pageable.offset}
   """,
