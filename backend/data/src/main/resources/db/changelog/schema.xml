@@ -7134,6 +7134,18 @@
             <column name="last_added_at"/>
         </createIndex>
     </changeSet>
+    <changeSet author="anty" id="1794528000000-1">
+        <addColumn tableName="user_account">
+            <column name="reset_password_code_expiry" type="timestamp(6)"/>
+        </addColumn>
+    </changeSet>
+    <changeSet author="anty" id="1794528000000-2">
+        <addColumn tableName="email_verification">
+            <column name="verified_before_email_change" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
     <changeSet author="danielkrizan (generated)" id="1796217114155-1">
         <createTable tableName="git_available_repository">
             <column defaultValueComputed="nextval('hibernate_sequence'::regclass)" name="id" type="BIGINT">
@@ -7251,14 +7263,6 @@
     <changeSet author="danielkrizan (generated)" id="1796217114155-13">
         <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="git_repository_connection" constraintName="FKh115evtf7ijepqmcxvkpptnsf" deferrable="false" initiallyDeferred="false" referencedColumnNames="id" referencedTableName="project" validate="true"/>
     </changeSet>
-    <changeSet author="anty" id="1794528000000-1">
-        <addColumn tableName="user_account">
-            <column name="reset_password_code_expiry" type="timestamp(6)"/>
-        </addColumn>
-    </changeSet>
-    <changeSet author="anty" id="1794528000000-2">
-        <addColumn tableName="email_verification">
-            <column name="verified_before_email_change" type="BOOLEAN" defaultValueBoolean="false">
     <changeSet author="danielkrizan (generated)" id="1796305330041-1">
         <addColumn tableName="git_branch_mapping">
             <column defaultValueNumeric="0" name="failed_attempts" type="INTEGER">
