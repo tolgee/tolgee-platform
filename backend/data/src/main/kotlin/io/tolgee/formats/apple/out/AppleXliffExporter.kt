@@ -1,5 +1,6 @@
 package io.tolgee.formats.apple.out
 
+import com.ibm.icu.text.PluralRules
 import io.tolgee.formats.ExportFormat
 import io.tolgee.formats.PossiblePluralConversionResult
 import io.tolgee.formats.apple.APPLE_CORRESPONDING_STRINGS_FILE_ORIGINAL
@@ -231,10 +232,19 @@ class AppleXliffExporter(
     languageTag: String,
     conversionResult: PossiblePluralConversionResult?,
   ): Map<String, String> {
-    if (conversionResult?.formsResult == null) {
-      return emptyMap()
+    val forms = conversionResult?.formsResult ?: return emptyMap()
+    val zeroForm = forms[PluralRules.KEYWORD_ZERO] ?: forms["=0"]
+    val normalizedForms =
+      if (zeroForm != null && !forms.containsKey(PluralRules.KEYWORD_ZERO)) {
+        forms + (PluralRules.KEYWORD_ZERO to zeroForm)
+      } else {
+        forms
+      }
+    val populated = io.tolgee.formats.populateForms(languageTag, normalizedForms)
+    if (zeroForm != null && !populated.containsKey(PluralRules.KEYWORD_ZERO)) {
+      return mapOf(PluralRules.KEYWORD_ZERO to zeroForm) + populated
     }
-    return io.tolgee.formats.populateForms(languageTag, conversionResult.formsResult)
+    return populated
   }
 
   private fun getResultXliffFile(
