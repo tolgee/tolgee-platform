@@ -321,6 +321,85 @@ class AppleXliffFileExporterTest {
     files["cs/hello/homepage.xliff"].assert.isNotNull()
   }
 
+  @Test
+  fun `exports explicit zero and =0 plural forms`() {
+    val built =
+      buildExportTranslationList {
+        add(
+          languageTag = "en",
+          keyName = "ATTENDEE_COUNT",
+          text = "{count, plural, zero {No participants} one {1 Participant} other {# Participants}}",
+          baseText = "{count, plural, zero {No participants} one {1 Participant} other {# Participants}}",
+        ) {
+          key.isPlural = true
+          key.custom = mapOf(APPLE_FILE_ORIGINAL_CUSTOM_KEY to "Localizable.xcstrings")
+        }
+        add(
+          languageTag = "en",
+          keyName = "EXACT_ZERO_COUNT",
+          text = "{count, plural, =0 {No items} one {1 item} other {# items}}",
+          baseText = "{count, plural, =0 {No items} one {1 item} other {# items}}",
+        ) {
+          key.isPlural = true
+          key.custom = mapOf(APPLE_FILE_ORIGINAL_CUSTOM_KEY to "Localizable.stringsdict")
+        }
+      }
+    val exporter = getExporter(built.translations, built.baseTranslations)
+    val data = getExported(exporter)
+
+    data.assertFile(
+      "en.xliff",
+      """
+    |<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+    |<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    |  <file datatype="plaintext" original="Localizable.xcstrings" source-language="tag" target-language="en">
+    |    <header>
+    |      <tool tool-id="tolgee.io" tool-name="Tolgee"/>
+    |    </header>
+    |    <body>
+    |      <trans-unit id="ATTENDEE_COUNT|==|plural.zero">
+    |        <source xml:space="preserve">No participants</source>
+    |        <target xml:space="preserve">No participants</target>
+    |      </trans-unit>
+    |      <trans-unit id="ATTENDEE_COUNT|==|plural.one">
+    |        <source xml:space="preserve">1 Participant</source>
+    |        <target xml:space="preserve">1 Participant</target>
+    |      </trans-unit>
+    |      <trans-unit id="ATTENDEE_COUNT|==|plural.other">
+    |        <source xml:space="preserve">%lld Participants</source>
+    |        <target xml:space="preserve">%lld Participants</target>
+    |      </trans-unit>
+    |    </body>
+    |  </file>
+    |  <file datatype="plaintext" original="Localizable.stringsdict" source-language="tag" target-language="en">
+    |    <header>
+    |      <tool tool-id="tolgee.io" tool-name="Tolgee"/>
+    |    </header>
+    |    <body>
+    |      <trans-unit id="/EXACT_ZERO_COUNT:dict/NSStringLocalizedFormatKey:dict/:string">
+    |        <source xml:space="preserve">%#@property@</source>
+    |        <target xml:space="preserve">%#@property@</target>
+    |      </trans-unit>
+    |      <trans-unit id="/EXACT_ZERO_COUNT:dict/property:dict/zero:dict/:string">
+    |        <source xml:space="preserve">No items</source>
+    |        <target xml:space="preserve">No items</target>
+    |      </trans-unit>
+    |      <trans-unit id="/EXACT_ZERO_COUNT:dict/property:dict/one:dict/:string">
+    |        <source xml:space="preserve">1 item</source>
+    |        <target xml:space="preserve">1 item</target>
+    |      </trans-unit>
+    |      <trans-unit id="/EXACT_ZERO_COUNT:dict/property:dict/other:dict/:string">
+    |        <source xml:space="preserve">%lld items</source>
+    |        <target xml:space="preserve">%lld items</target>
+    |      </trans-unit>
+    |    </body>
+    |  </file>
+    |</xliff>
+    |
+      """.trimMargin(),
+    )
+  }
+
   private fun getExported(exporter: AppleXliffExporter): Map<String, String> {
     val files = exporter.produceFiles()
     val data = files.map { it.key to it.value.bufferedReader().readText() }.toMap()
