@@ -111,7 +111,7 @@ class SummaryEmailSender(
           ),
       )
     } catch (e: Exception) {
-      metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.FAILED).increment()
+      metrics.notificationEmailCounter(EMAIL_KIND, NotificationEmails.failureOutcome(e)).increment()
       throw e
     }
   }
