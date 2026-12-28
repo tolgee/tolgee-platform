@@ -11,7 +11,6 @@ import io.tolgee.ee.development.AiReviewTestData
 import io.tolgee.events.OnOrganizationFeaturesChanged
 import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
-import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.Project
 import io.tolgee.model.aiReview.TranslationAiReview
@@ -79,7 +78,7 @@ class AiReviewGatingTest : AbstractAiReviewTest() {
   }
 
   @Test
-  fun `every AI review endpoint returns not found without the feature`() {
+  fun `every AI review endpoint is refused without the feature`() {
     testData.addReview(testData.deTranslationBuilder, AiReviewStatus.APPROVED, 90)
     save()
     enabledFeaturesProvider.forceEnabled = emptySet()
@@ -88,7 +87,7 @@ class AiReviewGatingTest : AbstractAiReviewTest() {
     val translationUrl = "$projectUrl/translations/${testData.deTranslation.id}/ai-review"
     val ruleBody =
       mapOf("name" to "UI", "mode" to "ACTIVE", "threshold" to 85, "tagIn" to listOf("ui"))
-    val runBody = mapOf("ruleId" to testData.rule.id, "languageIds" to emptyList<Long>())
+    val runBody = mapOf("languageIds" to listOf(testData.german.id))
 
     listOf(
       { performAuthGet("$projectUrl/ai-review-rules") },
@@ -103,7 +102,7 @@ class AiReviewGatingTest : AbstractAiReviewTest() {
       { performAuthPost("$projectUrl/ai-review/run", runBody) },
     ).forEachIndexed { index, request ->
       try {
-        request().andIsNotFound
+        request().andIsBadRequest.andHasErrorMessage(Message.FEATURE_NOT_ENABLED)
       } catch (e: Throwable) {
         throw AssertionError("Endpoint #$index is not gated: ${e.message}", e)
       }

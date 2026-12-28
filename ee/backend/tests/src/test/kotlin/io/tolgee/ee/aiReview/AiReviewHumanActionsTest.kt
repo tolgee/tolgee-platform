@@ -8,7 +8,6 @@ import io.tolgee.constants.Message
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.development.AiReviewTestData
 import io.tolgee.ee.service.aiReview.AiReviewActionService
-import io.tolgee.ee.service.aiReview.AiReviewDemotionServiceEeImpl
 import io.tolgee.ee.service.aiReview.AiReviewEligibility
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andHasErrorMessage
@@ -17,7 +16,6 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
-import io.tolgee.model.aiReview.AiReviewRule
 import io.tolgee.model.aiReview.TranslationAiReview
 import io.tolgee.model.batch.BatchJobStatus
 import io.tolgee.model.enums.Scope
@@ -44,9 +42,6 @@ class AiReviewHumanActionsTest : AbstractAiReviewTest() {
 
   @Autowired
   private lateinit var batchJobService: BatchJobService
-
-  @Autowired
-  private lateinit var demotionService: AiReviewDemotionServiceEeImpl
 
   @Autowired
   private lateinit var aiReviewActionService: AiReviewActionService
@@ -335,21 +330,6 @@ class AiReviewHumanActionsTest : AbstractAiReviewTest() {
       translation.state.assert.isEqualTo(TranslationState.REVIEWED)
       AiReviewEligibility.isHumanReviewed(translation, null).assert.isTrue()
     }
-  }
-
-  @Test
-  fun `demotion by the system does not mark OVERRIDDEN`() {
-    save()
-    executeInNewTransaction(platformTransactionManager) {
-      entityManager.find(AiReviewRule::class.java, testData.rule.id).threshold = 95
-    }
-    executeInNewTransaction(platformTransactionManager) {
-      demotionService.demoteKeys(testData.project.id, listOf(testData.key.id))
-    }
-
-    val row = review(testData.deTranslation.id)!!
-    row.status.assert.isEqualTo(AiReviewStatus.BELOW_THRESHOLD)
-    row.resolvedBy.assert.isNull()
   }
 
   @Test

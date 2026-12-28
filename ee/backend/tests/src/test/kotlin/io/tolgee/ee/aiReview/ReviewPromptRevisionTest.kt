@@ -100,25 +100,27 @@ class ReviewPromptRevisionTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `template change increases revision and switches its Active rules to Score only`() {
+  fun `template change increases revision and keeps the mode of its rules`() {
     save()
     performAuthPut(promptUrl, body(template = "{{fragment.reviewJson}}")).andIsOk.andAssertThatJson {
       node("revision").isEqualTo(1)
     }
-    mode(testData.rule.id).assert.isEqualTo(AiReviewRuleMode.SCORE_ONLY)
+    mode(testData.rule.id).assert.isEqualTo(AiReviewRuleMode.ACTIVE)
     mode(scoreOnlyRunRule.id).assert.isEqualTo(AiReviewRuleMode.SCORE_ONLY)
     mode(otherPromptRule.id).assert.isEqualTo(AiReviewRuleMode.ACTIVE)
   }
 
   @Test
-  fun `provider change switches rules to Score only`() {
+  fun `provider change keeps rules Active`() {
     save()
-    performAuthPut(promptUrl, body(providerName = "other-provider")).andIsOk
-    mode(testData.rule.id).assert.isEqualTo(AiReviewRuleMode.SCORE_ONLY)
+    performAuthPut(promptUrl, body(providerName = "other-provider")).andIsOk.andAssertThatJson {
+      node("revision").isEqualTo(1)
+    }
+    mode(testData.rule.id).assert.isEqualTo(AiReviewRuleMode.ACTIVE)
   }
 
   @Test
-  fun `deleting a review prompt sets rules to the default prompt and Active ones to Score only`() {
+  fun `deleting a review prompt only removes it from its rules`() {
     testData.addReview(testData.deTranslationBuilder, AiReviewStatus.APPROVED, 90) {
       promptName = testData.reviewPrompt.name
     }
@@ -134,12 +136,11 @@ class ReviewPromptRevisionTest : AuthorizedControllerTest() {
     executeInNewTransaction(platformTransactionManager) {
       val rule = aiReviewRuleRepository.findById(testData.rule.id).get()
       rule.prompt.assert.isNull()
-      rule.mode.assert.isEqualTo(AiReviewRuleMode.SCORE_ONLY)
-      aiReviewRuleRepository
-        .findById(scoreOnlyRunRule.id)
-        .get()
-        .prompt.assert
-        .isNull()
+      rule.mode.assert.isEqualTo(AiReviewRuleMode.ACTIVE)
+      rule.enabled.assert.isTrue()
+      val scoreOnlyRule = aiReviewRuleRepository.findById(scoreOnlyRunRule.id).get()
+      scoreOnlyRule.prompt.assert.isNull()
+      scoreOnlyRule.mode.assert.isEqualTo(AiReviewRuleMode.SCORE_ONLY)
       val review = translationAiReviewRepository.findByTranslationId(testData.deTranslation.id)!!
       review.promptId.assert.isEqualTo(testData.reviewPrompt.id)
       review.promptName.assert.isEqualTo("Brand voice review")

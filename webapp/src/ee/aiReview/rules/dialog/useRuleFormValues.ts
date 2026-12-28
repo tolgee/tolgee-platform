@@ -24,7 +24,8 @@ export type RuleFormValues = {
 };
 
 export const getRuleInitialValues = (
-  rule?: AiReviewRuleModel
+  rule?: AiReviewRuleModel,
+  scoreOnlyTaken = false
 ): RuleFormValues => ({
   name: rule?.name ?? '',
   tagIn: rule?.tagIn ?? [],
@@ -37,7 +38,7 @@ export const getRuleInitialValues = (
   branchNotIn: rule?.branchNotIn ?? [],
   threshold: rule?.threshold ?? DEFAULT_THRESHOLD,
   never: rule?.never ?? false,
-  mode: rule?.mode ?? 'SCORE_ONLY',
+  mode: scoreOnlyTaken ? 'ACTIVE' : rule?.mode ?? 'SCORE_ONLY',
   promptId: rule?.promptId ?? '',
   skipOpenQaIssues: rule?.skipOpenQaIssues ?? true,
 });

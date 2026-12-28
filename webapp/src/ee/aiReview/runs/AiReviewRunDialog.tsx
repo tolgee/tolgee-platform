@@ -25,11 +25,7 @@ import { useAiReviewRun } from 'tg.ee.module/aiReview/runs/useAiReviewRun';
 type AiReviewRunRequest = components['schemas']['AiReviewRunRequest'];
 type BatchJobModel = components['schemas']['BatchJobModel'];
 
-export type AiReviewRunVariant = 'review' | 'score' | 'retry';
-
-export const runVariantForMode = (
-  mode: components['schemas']['AiReviewRuleModel']['mode']
-): AiReviewRunVariant => (mode === 'SCORE_ONLY' ? 'score' : 'review');
+type AiReviewRunVariant = 'review' | 'retry';
 
 type Props = {
   variant: AiReviewRunVariant;
@@ -37,8 +33,6 @@ type Props = {
   onClose: () => void;
   onStarted?: (job: BatchJobModel) => void;
 };
-
-const WARNING_LIMIT = 1000;
 
 export const AiReviewRunDialog = ({
   variant,
@@ -53,23 +47,13 @@ export const AiReviewRunDialog = ({
   const variantConfig = {
     review: {
       failedOnly: false,
-      showsScoreOnlyRunLine: true,
       title: () => t('ai_review_run_title_review'),
       countLine: (count: number) =>
         t('ai_review_run_to_review_count', { count }),
       startLabel: () => t('ai_review_run_start_review'),
     },
-    score: {
-      failedOnly: false,
-      showsScoreOnlyRunLine: false,
-      title: () => t('ai_review_run_title_score'),
-      countLine: (count: number) =>
-        t('ai_review_run_to_score_count', { count }),
-      startLabel: () => t('ai_review_run_start_score'),
-    },
     retry: {
       failedOnly: true,
-      showsScoreOnlyRunLine: true,
       title: () => t('ai_review_run_title_retry'),
       countLine: (count: number) =>
         t('ai_review_run_to_review_count', { count }),
@@ -97,6 +81,7 @@ export const AiReviewRunDialog = ({
   const data = preview.data;
   const toReview = data?.toReview ?? 0;
   const scoreOnlyRunCount = data?.scoreOnlyRunCount ?? 0;
+  const reusedScoreCount = data?.reusedScoreCount ?? 0;
   const overriddenToReReview = data?.overriddenToReReview ?? 0;
   const skipped = Object.entries(data?.skipped ?? {}).filter(
     ([, count]) => Number(count) > 0
@@ -160,7 +145,17 @@ export const AiReviewRunDialog = ({
                 })}
               </Typography>
             )}
-            {config.showsScoreOnlyRunLine && scoreOnlyRunCount > 0 && (
+            {reusedScoreCount > 0 && (
+              <Typography
+                data-cy="ai-review-run-reused-count"
+                data-cy-count={String(reusedScoreCount)}
+              >
+                {t('ai_review_run_reused_score_count', {
+                  count: reusedScoreCount,
+                })}
+              </Typography>
+            )}
+            {scoreOnlyRunCount > 0 && (
               <Typography data-cy="ai-review-run-score-only-count">
                 {t('ai_review_run_score_only_count', {
                   count: scoreOnlyRunCount,
@@ -185,11 +180,9 @@ export const AiReviewRunDialog = ({
                 ))}
               </Box>
             )}
-            {toReview > WARNING_LIMIT && (
-              <Alert severity="warning" data-cy="ai-review-run-warning">
-                {t('ai_review_run_warning_large', { limit: WARNING_LIMIT })}
-              </Alert>
-            )}
+            <Alert severity="warning" data-cy="ai-review-run-warning">
+              {t('ai_review_run_warning_credits')}
+            </Alert>
           </>
         )}
       </DialogContent>

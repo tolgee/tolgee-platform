@@ -2,7 +2,6 @@ package io.tolgee.ee.service.aiReview
 
 import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.data.BatchJobType
-import io.tolgee.batch.request.AiReviewDemotionRequest
 import io.tolgee.batch.request.AiReviewRequest
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.constants.Feature
@@ -287,21 +286,6 @@ class AiReviewQueueService(
     startJob(projectId, ready, handlingStuckItems = true)
   }
 
-  @Transactional
-  fun startDemotionJob(
-    projectId: Long,
-    keyIds: Collection<Long>,
-  ) {
-    if (keyIds.isEmpty()) return
-    aiReviewProject(projectId) ?: return
-    startHiddenJob(projectId, AiReviewDemotionRequest(keyIds = keyIds.toList()), BatchJobType.AI_REVIEW_DEMOTION)
-  }
-
-  @Transactional
-  fun startDemotionJobForApprovals(projectId: Long) {
-    startDemotionJob(projectId, reviewRepository.findApprovedKeyIds(projectId))
-  }
-
   /**
    * One hidden job per call, no debounce: the batch debounce would return the existing job and
    * drop the new request's targets.
@@ -312,24 +296,11 @@ class AiReviewQueueService(
     handlingStuckItems: Boolean,
   ) {
     if (translationIds.isEmpty()) return
-    startHiddenJob(
-      projectId,
-      AiReviewRequest(translationIds = translationIds, handlingStuckItems = handlingStuckItems),
-      BatchJobType.AI_REVIEW,
-    )
-  }
-
-  private fun startHiddenJob(
-    projectId: Long,
-    request: Any,
-    type: BatchJobType,
-  ) {
-    val projectRef = entityManager.getReference(Project::class.java, projectId)
     batchJobService.startJob(
-      request = request,
-      project = projectRef,
+      request = AiReviewRequest(translationIds = translationIds, handlingStuckItems = handlingStuckItems),
+      project = entityManager.getReference(Project::class.java, projectId),
       author = null,
-      type = type,
+      type = BatchJobType.AI_REVIEW,
       isHidden = true,
     )
   }

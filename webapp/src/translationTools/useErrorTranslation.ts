@@ -583,6 +583,8 @@ export function useErrorTranslation() {
         return t('ai_review_nothing_to_review');
       case 'ai_review_disabled':
         return t('ai_review_disabled');
+      case 'ai_review_score_only_rule_already_exists':
+        return t('ai_review_score_only_rule_already_exists');
       case 'prompt_type_cannot_be_changed':
         return t('prompt_type_cannot_be_changed');
       case 'review_prompt_cannot_translate':

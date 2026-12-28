@@ -30,7 +30,10 @@ enum class Feature(
   BRANCHING,
   QA_CHECKS,
   TRANSLATION_MEMORY,
-  AI_REVIEW(hidden = true),
+  AI_REVIEW,
+
+  // Grants nothing. It exists so that the hidden-feature tests have a hidden feature to use.
+  EMPTY_HIDDEN_FEATURE(hidden = true),
   ;
 
   companion object {
