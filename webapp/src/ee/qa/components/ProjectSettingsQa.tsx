@@ -124,7 +124,12 @@ export const ProjectSettingsQa = () => {
       <StyledSettingsBody sx={{ opacity: disabled ? 0.5 : 1 }}>
         {checkCategories.data.map((category, categoryIndex) => (
           <React.Fragment key={category.category}>
-            {categoryIndex > 0 && <Divider />}
+            {categoryIndex > 0 && <Divider sx={{ my: 2 }} />}
+            <Typography variant="subtitle1" sx={{ mb: 1 }}>
+              {category.category === 'TEXT'
+                ? t('project_settings_qa_category_text')
+                : t('project_settings_qa_category_technical')}
+            </Typography>
             {category.checkTypes.map((type) => (
               <QaSettingsItem
                 key={type}
