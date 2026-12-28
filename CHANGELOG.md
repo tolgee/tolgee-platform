@@ -1,3 +1,10 @@
+# [3.270.0](https://github.com/tolgee/tolgee-platform/compare/v3.269.5...v3.270.0) (2026-12-28)
+
+
+### Features
+
+* reuse AI review scores, keep approvals, and review existing translations only as a batch operation ([#4208](https://github.com/tolgee/tolgee-platform/issues/4208)) ([7cc78ec](https://github.com/tolgee/tolgee-platform/commit/7cc78ecfd990b1f22645695bf6a79ae7ecbe2466)), closes [#4166](https://github.com/tolgee/tolgee-platform/issues/4166) [#4167](https://github.com/tolgee/tolgee-platform/issues/4167) [#4168](https://github.com/tolgee/tolgee-platform/issues/4168) [#4169](https://github.com/tolgee/tolgee-platform/issues/4169) [#4168](https://github.com/tolgee/tolgee-platform/issues/4168) [#4169](https://github.com/tolgee/tolgee-platform/issues/4169) [#4167](https://github.com/tolgee/tolgee-platform/issues/4167) [#4166](https://github.com/tolgee/tolgee-platform/issues/4166) [tolgee/billing#373](https://github.com/tolgee/billing/issues/373) [tolgee/documentation#1168](https://github.com/tolgee/documentation/issues/1168) [#4168](https://github.com/tolgee/tolgee-platform/issues/4168) [#4169](https://github.com/tolgee/tolgee-platform/issues/4169) [#4167](https://github.com/tolgee/tolgee-platform/issues/4167) [#4166](https://github.com/tolgee/tolgee-platform/issues/4166)
+
 ## [3.269.5](https://github.com/tolgee/tolgee-platform/compare/v3.269.4...v3.269.5) (2026-12-28)
 
 
