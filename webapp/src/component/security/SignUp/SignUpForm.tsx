@@ -1,15 +1,7 @@
 import React, { useState } from 'react';
-import {
-  Box,
-  IconButton,
-  Link,
-  styled,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, Link, styled, Typography } from '@mui/material';
 import { LoadingButton } from '@mui/lab';
 import { T, useTranslate } from '@tolgee/react';
-import { Eye, EyeOff } from '@untitled-ui/icons-react';
 
 import {
   LoadableType,
@@ -22,6 +14,7 @@ import { PasswordLabel } from '../SetPasswordField';
 import { LabelHint } from 'tg.component/common/LabelHint';
 import { useGlobalContext } from 'tg.globalContext/GlobalContext';
 import { SignUpError } from './SignUpError';
+import { PasswordVisibilityToggle } from 'tg.component/security/PasswordVisibilityToggle';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -123,21 +116,10 @@ export const SignUpForm = (props: Props) => {
             autoComplete="password"
             InputProps={{
               endAdornment: (
-                <Tooltip
-                  title={
-                    showPassword
-                      ? t('sign_up_form_hide_password')
-                      : t('sign_up_form_show_password')
-                  }
-                >
-                  <IconButton
-                    size="small"
-                    onClick={() => setShowPassword((v) => !v)}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? <EyeOff /> : <Eye />}
-                  </IconButton>
-                </Tooltip>
+                <PasswordVisibilityToggle
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
+                />
               ),
             }}
           />

@@ -1,4 +1,4 @@
-import React, { RefObject } from 'react';
+import React, { RefObject, useState } from 'react';
 import {
   Button,
   Link as MuiLink,
@@ -23,6 +23,7 @@ import {
 } from 'tg.globalContext/GlobalContext';
 import { ApiError } from 'tg.service/http/ApiError';
 import { PasskeyButton } from 'tg.component/security/passkeys/PasskeyButton';
+import { PasswordVisibilityToggle } from 'tg.component/security/PasswordVisibilityToggle';
 
 const StyledInputFields = styled('div')`
   display: grid;
@@ -56,6 +57,7 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
   );
 
   const oAuthServices = useOAuthServices();
+  const [showPassword, setShowPassword] = useState(false);
 
   const nativeEnabled = remoteConfig.nativeEnabled;
   const organizationsSsoEnabled =
@@ -240,10 +242,18 @@ export function LoginCredentialsForm(props: LoginViewCredentialsProps) {
           />
           <TextField
             name="password"
-            type="password"
-            autoComplete="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
             label={<T keyName="login_password_label" />}
             minHeight={false}
+            InputProps={{
+              endAdornment: (
+                <PasswordVisibilityToggle
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
+                />
+              ),
+            }}
           />
         </StyledInputFields>
       )}
