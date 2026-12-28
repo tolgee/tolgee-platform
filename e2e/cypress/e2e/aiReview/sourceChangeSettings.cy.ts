@@ -55,11 +55,12 @@ describe('AI review source change settings', () => {
     settings.getSelect('humanEdited', 'RETRANSLATE').should('exist');
   });
 
-  it('hides the whole block without the AI review feature', () => {
+  it('shows the human rows without the AI review feature', () => {
     withoutAiReviewFeature();
     visitProjectSettingsAdvanced(projectId);
-    gcy('project-settings-use-namespaces-switch').should('be.visible');
-    gcy('ai-review-source-change-settings').should('not.exist');
+    settings.getSelect('humanEdited', 'MARK_OUTDATED').should('exist');
+    settings.getSelect('humanReviewed', 'MARK_OUTDATED').should('exist');
+    settings.getSelect('aiApproved').should('not.exist');
   });
 
   it('hides the AI approved row when the project switch is off', () => {

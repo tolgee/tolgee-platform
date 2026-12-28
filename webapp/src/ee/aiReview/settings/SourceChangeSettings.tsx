@@ -6,7 +6,6 @@ import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useAiReviewActive } from 'tg.ee.module/aiReview/hooks/useAiReviewActive';
-import { useAiReviewFeatureEnabled } from 'tg.ee.module/aiReview/hooks/useAiReviewFeatureEnabled';
 
 type SourceChangeSettingsModel =
   components['schemas']['SourceChangeSettingsModel'];
@@ -39,7 +38,6 @@ export const SourceChangeSettings = () => {
   const project = useProject();
   const { satisfiesPermission } = useProjectPermissions();
   const canEdit = satisfiesPermission('project.edit');
-  const aiReviewFeature = useAiReviewFeatureEnabled();
   const aiReviewActive = useAiReviewActive();
 
   const settingsLoadable = useApiQuery({
@@ -55,7 +53,7 @@ export const SourceChangeSettings = () => {
   });
 
   const settings = settingsLoadable.data;
-  if (!aiReviewFeature || !settings) {
+  if (!settings) {
     return null;
   }
 
