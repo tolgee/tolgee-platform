@@ -1,3 +1,10 @@
+## [3.269.5](https://github.com/tolgee/tolgee-platform/compare/v3.269.4...v3.269.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* retry notification emails later when the SMTP server is busy ([#4249](https://github.com/tolgee/tolgee-platform/issues/4249)) ([906ab4b](https://github.com/tolgee/tolgee-platform/commit/906ab4b83c4d3393b095b119c7a18a3abb4b51b8))
+
 ## [3.269.4](https://github.com/tolgee/tolgee-platform/compare/v3.269.3...v3.269.4) (2026-12-23)
 
 
