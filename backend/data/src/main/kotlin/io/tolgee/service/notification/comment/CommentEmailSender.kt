@@ -41,7 +41,7 @@ class CommentEmailSender(
     try {
       sendEmail(recipient.username, type, comment, frontendUrl)
     } catch (e: Exception) {
-      count(type, EmailOutcome.FAILED)
+      count(type, NotificationEmails.failureOutcome(e))
       throw e
     }
     count(type, EmailOutcome.SENT)

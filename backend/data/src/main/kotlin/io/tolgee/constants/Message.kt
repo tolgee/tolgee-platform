@@ -369,6 +369,7 @@ enum class Message : MessageInterface {
   INVALID_TIME_ZONE,
   SUMMARY_EMAIL_IS_OFF,
   RESET_PASSWORD_CODE_EXPIRED,
+  EMAIL_SENDING_TEMPORARILY_FAILED,
   ;
 
   override val code: String

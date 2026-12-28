@@ -374,7 +374,7 @@ class Metrics(
       .register(meterRegistry)
 }
 
-enum class EmailOutcome { SENT, SKIPPED, FAILED }
+enum class EmailOutcome { SENT, SKIPPED, FAILED, THROTTLED }
 
 enum class WorkEndReason { CLICK, AWAY }
 
