@@ -3490,6 +3490,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       isPayAsYouGo: boolean;
       /** Format: int64 */
@@ -6305,6 +6306,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       /** Format: int64 */
       id: number;
@@ -6867,6 +6869,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -7489,6 +7492,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
