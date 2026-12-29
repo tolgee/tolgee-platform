@@ -159,6 +159,7 @@ subprojects {
     ext['commons-lang3.version'] = commonsLang3Version
     ext['netty.version'] = nettyVersion
     ext['postgresql.version'] = postgresqlVersion
+    ext['httpclient5.version'] = httpclient5Version
     ext['jackson-bom.version'] = jacksonVersion
     ext['jackson-2-bom.version'] = jackson2Version
 
