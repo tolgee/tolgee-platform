@@ -108,6 +108,12 @@ class NamespaceService(
 
   fun getAllWithActiveKeysInProject(projectId: Long) = namespaceRepository.getAllWithActiveKeysByProjectId(projectId)
 
+  /** A null [branchName] means the default branch, as in an export. */
+  fun getNamesWithActiveKeysInBranch(
+    projectId: Long,
+    branchName: String?,
+  ) = namespaceRepository.getNamesWithActiveKeysInBranch(projectId, branchName)
+
   fun getAllInProject(
     projectId: Long,
     pageable: Pageable,

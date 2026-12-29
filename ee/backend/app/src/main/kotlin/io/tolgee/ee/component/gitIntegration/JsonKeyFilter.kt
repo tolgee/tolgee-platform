@@ -1,5 +1,6 @@
 package io.tolgee.ee.component.gitIntegration
 
+import io.tolgee.constants.Message
 import io.tolgee.formats.genericStructuredFile.out.CustomPrettyPrinter
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
@@ -12,8 +13,7 @@ object JsonKeyFilter {
   private val writer = objectMapper.writer().with(CustomPrettyPrinter())
 
   /**
-   * Returns [exported] with only the keys [reference] has, or null when nothing is left or
-   * [reference] is not a JSON object. With [pluralForms] a key such as `item_few` is kept when [reference] has the same key
+   * Returns [exported] with only the keys [reference] has, or null when nothing is left. With [pluralForms] a key such as `item_few` is kept when [reference] has the same key
    * in any plural form, because languages differ in the forms they have.
    */
   fun keep(
@@ -21,7 +21,7 @@ object JsonKeyFilter {
     reference: String,
     pluralForms: Boolean,
   ): String? {
-    val wanted = parse(reference) ?: return null
+    val wanted = parse(reference) ?: throw GitFileMergeException(Message.GIT_REPOSITORY_FILE_INVALID)
     val root = parse(exported) ?: return exported
     keep(root, wanted, pluralForms)
     if (root.isEmpty) return null

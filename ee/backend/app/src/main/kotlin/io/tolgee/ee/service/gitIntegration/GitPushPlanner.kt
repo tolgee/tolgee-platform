@@ -213,16 +213,32 @@ class GitPushPlanner(
   }
 
   private fun placeholderValues(request: GitPushRequest): Sequence<String> {
+    val template =
+      request.exportParams.fileStructureTemplate ?: request.exportParams.format.defaultFileStructureTemplate
+    return languageTagsIn(template, request) + namespacesIn(template, request)
+  }
+
+  private fun languageTagsIn(
+    template: String,
+    request: GitPushRequest,
+  ): Sequence<String> {
+    if (LANGUAGE_PLACEHOLDERS.none { template.contains(it.placeholder) }) return emptySequence()
     val selected = request.exportParams.languages
-    val tags =
-      languageService
-        .getProjectLanguages(request.projectId)
-        .asSequence()
-        .map { it.tag }
-        .filter { selected == null || it in selected }
-    val template = request.exportParams.fileStructureTemplate.orEmpty()
-    if (!template.contains(ExportFilePathPlaceholder.NAMESPACE.placeholder)) return tags
-    return tags + namespaceService.getAllWithActiveKeysInProject(request.projectId).map { it.name }
+    return languageService
+      .getProjectLanguages(request.projectId)
+      .asSequence()
+      .map { it.tag }
+      .filter { selected == null || it in selected }
+  }
+
+  private fun namespacesIn(
+    template: String,
+    request: GitPushRequest,
+  ): Sequence<String> {
+    if (!template.contains(ExportFilePathPlaceholder.NAMESPACE.placeholder)) return emptySequence()
+    return namespaceService
+      .getNamesWithActiveKeysInBranch(request.projectId, request.exportParams.filterBranch)
+      .asSequence()
   }
 
   private fun leavesItsPlace(value: String): Boolean {
@@ -256,7 +272,12 @@ class GitPushPlanner(
         val base = basePath?.let { baseFileContents[it] }
         val companionBase = basePath?.let { format.companionOf(it) }?.let { baseFileContents[it] }
         val reference = base ?: companionBase ?: return@mapNotNull null
-        format.keepExisting(content, reference, companionBase.takeIf { base != null })?.let { path to it }
+        val referencePath = basePath.takeIf { base != null } ?: basePath?.let { format.companionOf(it) }
+        try {
+          format.keepExisting(content, reference, companionBase.takeIf { base != null })?.let { path to it }
+        } catch (e: GitFileMergeException) {
+          throw GitProviderException(e.messageCode, referencePath)
+        }
       }.toMap()
   }
 
@@ -295,6 +316,12 @@ class GitPushPlanner(
   }
 
   companion object {
+    private val LANGUAGE_PLACEHOLDERS =
+      listOf(
+        ExportFilePathPlaceholder.LANGUAGE_TAG,
+        ExportFilePathPlaceholder.ANDROID_LANGUAGE_TAG,
+        ExportFilePathPlaceholder.SNAKE_LANGUAGE_TAG,
+      )
     private val NOT_A_LETTER_OR_DIGIT = Regex("[^\\p{L}\\p{N}]+")
   }
 }

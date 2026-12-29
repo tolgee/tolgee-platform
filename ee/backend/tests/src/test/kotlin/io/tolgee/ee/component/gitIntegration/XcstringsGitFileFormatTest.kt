@@ -158,7 +158,7 @@ class XcstringsGitFileFormatTest {
   fun `only the keys the reference has are kept`() {
     assertThat(format.keepExisting(exported, existing)).contains("\"Hello\"").doesNotContain("item10")
     assertThat(format.keepExisting(exported, """{"strings":{"other":{}}}""")).isNull()
-    assertThat(format.keepExisting(exported, "not json")).isNull()
+    assertThatThrownBy { format.keepExisting(exported, "not json") }.isInstanceOf(GitFileMergeException::class.java)
   }
 
   @Test

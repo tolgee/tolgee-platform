@@ -25,7 +25,10 @@ interface GitFileFormatInterface {
     exported: String,
   ): GitMergedFile
 
-  /** [exported] cut down to the keys [reference] has, or null when nothing is left. */
+  /**
+   * [exported] cut down to the keys [reference] has, or null when nothing is left. Throws
+   * [GitFileMergeException] when [reference] cannot be read.
+   */
   fun keepExisting(
     exported: String,
     reference: String,

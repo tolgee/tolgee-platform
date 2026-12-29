@@ -177,6 +177,6 @@ class AndroidGitFileFormatTest {
       """.trimMargin(),
     )
     assertThat(format.keepExisting(exported, "<resources><string name=\"other\">x</string></resources>")).isNull()
-    assertThat(format.keepExisting(exported, "not xml")).isNull()
+    assertThatThrownBy { format.keepExisting(exported, "not xml") }.isInstanceOf(GitFileMergeException::class.java)
   }
 }

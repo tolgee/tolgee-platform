@@ -79,7 +79,9 @@ abstract class WholeFileGitFormat : GitFileFormatInterface {
     reference: String,
     companionReference: String?,
   ): String? {
-    val wanted = (idsOf(reference) ?: return null) + companionReference?.let { idsOf(it) }.orEmpty()
+    val wanted =
+      (idsOf(reference) ?: throw GitFileMergeException(Message.GIT_REPOSITORY_FILE_INVALID)) +
+        companionReference?.let { idsOf(it) }.orEmpty()
     val written = read(exported) ?: return exported
     if (written.entries.none { it.id in wanted }) return null
     return written.without(written.entries.filter { it.id !in wanted })

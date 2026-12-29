@@ -250,6 +250,42 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a language tag is not checked when no file path holds it`() {
+    testData.setXcstrings()
+    testData.addLanguageWithPathInTag()
+    save()
+
+    val result = push()
+
+    result.lastError.assert.isNull()
+    pushed.keys.assert.containsExactly("App/Localizable.xcstrings")
+  }
+
+  @Test
+  fun `a namespace that only another Tolgee branch has does not stop the push`() {
+    testData.setNamespaceFolders()
+    testData.addPathNamespaceOnFeatureBranch()
+    save()
+
+    val result = push()
+
+    result.lastError.assert.isNull()
+    pushed.keys.assert.doesNotContain("package/en.json")
+  }
+
+  @Test
+  fun `an unreadable base language file stops the push`() {
+    testData.setExistingKeysOnly()
+    save("i18n/en.json" to "{")
+
+    val result = push()
+
+    result.lastError.assert.isEqualTo(Message.GIT_REPOSITORY_FILE_INVALID)
+    result.lastErrorDetail.assert.isEqualTo("i18n/en.json")
+    provider.tip(repository, "tolgee/${testData.project.id}/main").assert.isNull()
+  }
+
+  @Test
   fun `a plural key keeps the forms the base language does not have`() {
     testData.setExistingKeysOnly()
     testData.addI18nextPlural()

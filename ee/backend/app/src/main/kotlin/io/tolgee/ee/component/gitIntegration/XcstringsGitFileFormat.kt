@@ -48,7 +48,8 @@ object XcstringsGitFileFormat : GitFileFormatInterface {
     exported: String,
     reference: String,
   ): String? {
-    val wanted = parse(reference)?.let { stringsOf(it).keys } ?: return null
+    val wanted =
+      parse(reference)?.let { stringsOf(it).keys } ?: throw GitFileMergeException(Message.GIT_REPOSITORY_FILE_INVALID)
     val written = parse(exported) ?: return exported
     val strings = written.get(STRINGS) as? ObjectNode ?: return null
     strings.remove(strings.propertyNames().filter { it !in wanted })

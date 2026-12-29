@@ -2,6 +2,7 @@ package io.tolgee.ee.component.gitIntegration
 
 import io.tolgee.testing.assert
 import net.javacrumbs.jsonunit.assertj.assertThatJson
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class JsonKeyFilterTest {
@@ -71,9 +72,11 @@ class JsonKeyFilterTest {
   }
 
   @Test
-  fun `a file that is not an object gives nothing`() {
-    JsonKeyFilter.keep("""{"a":"A"}""", """["a"]""", pluralForms = false).assert.isNull()
-    JsonKeyFilter.keep("""{"a":"A"}""", "not json", pluralForms = false).assert.isNull()
+  fun `a reference that is not an object cannot be read`() {
+    assertThatThrownBy { JsonKeyFilter.keep("""{"a":"A"}""", """["a"]""", pluralForms = false) }
+      .isInstanceOf(GitFileMergeException::class.java)
+    assertThatThrownBy { JsonKeyFilter.keep("""{"a":"A"}""", "not json", pluralForms = false) }
+      .isInstanceOf(GitFileMergeException::class.java)
   }
 
   private fun keep(

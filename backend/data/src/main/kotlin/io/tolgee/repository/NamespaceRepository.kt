@@ -42,6 +42,20 @@ interface NamespaceRepository : JpaRepository<Namespace, Long> {
   )
   fun getAllWithActiveKeysByProjectId(projectId: Long): List<Namespace>
 
+  @Query(
+    """
+    select distinct ns.name from Key k join k.namespace ns left join k.branch br
+    where k.project.id = :projectId
+      and k.deletedAt is null
+      and ((:branchName is null and (br.id is null or br.isDefault = true))
+        or (br.name = :branchName and br.deletedAt is null))
+  """,
+  )
+  fun getNamesWithActiveKeysInBranch(
+    projectId: Long,
+    branchName: String?,
+  ): List<String>
+
   fun getAllByProjectId(
     id: Long,
     pageable: Pageable,

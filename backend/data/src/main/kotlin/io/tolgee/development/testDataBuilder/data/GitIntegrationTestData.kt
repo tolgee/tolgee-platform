@@ -394,6 +394,15 @@ class GitIntegrationTestData : BaseTestData() {
     }
   }
 
+  /** Only the "feature" branch has a key in the namespace [PATH_LANGUAGE_TAG]. */
+  fun addPathNamespaceOnFeatureBranch() {
+    addFeatureBranch()
+    projectBuilder.addKey(PATH_LANGUAGE_TAG, "scripts.postinstall").apply {
+      self.branch = featureBranch
+      addTranslation("en", "outside")
+    }
+  }
+
   /** A key in a namespace, so the keys of the project live in more than one. */
   fun addNamespacedKey() {
     projectBuilder.addKey("common", "title").addTranslation("en", "Title")
