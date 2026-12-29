@@ -99,11 +99,16 @@ class PoParser(
   }
 
   private fun Char.handleHash() {
-    if (!quoted) {
+    if (!quoted && !hashed) {
       possibleEndTranslationBefore()
       hashed = true
       wasHash = true
       return
+    }
+    if (wasHash) {
+      // In "## Heading", the second hash starts the translator's text.
+      expectTranslatorComments = true
+      wasHash = false
     }
     currentSequence.append(this)
   }
