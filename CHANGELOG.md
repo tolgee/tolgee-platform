@@ -1,3 +1,10 @@
+## [3.270.1](https://github.com/tolgee/tolgee-platform/compare/v3.270.0...v3.270.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* preserve literal hashes in Gettext comments ([#4254](https://github.com/tolgee/tolgee-platform/issues/4254)) ([3375e73](https://github.com/tolgee/tolgee-platform/commit/3375e734dd25f0a485d9b4f0090d227a4d7385ff)), closes [#4126](https://github.com/tolgee/tolgee-platform/issues/4126) [#123](https://github.com/tolgee/tolgee-platform/issues/123) [#1](https://github.com/tolgee/tolgee-platform/issues/1) [#1](https://github.com/tolgee/tolgee-platform/issues/1) [#1](https://github.com/tolgee/tolgee-platform/issues/1)
+
 # [3.270.0](https://github.com/tolgee/tolgee-platform/compare/v3.269.5...v3.270.0) (2026-12-28)
 
 
