@@ -1,3 +1,10 @@
+## [3.270.2](https://github.com/tolgee/tolgee-platform/compare/v3.270.1...v3.270.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* bump Apache HttpClient to 5.6.6 to patch Snyk-reported vulnerabilities ([#4256](https://github.com/tolgee/tolgee-platform/issues/4256)) ([ef15b5d](https://github.com/tolgee/tolgee-platform/commit/ef15b5da3c349f34d480a7f5007ef170efdaf120))
+
 ## [3.270.1](https://github.com/tolgee/tolgee-platform/compare/v3.270.0...v3.270.1) (2026-12-29)
 
 
