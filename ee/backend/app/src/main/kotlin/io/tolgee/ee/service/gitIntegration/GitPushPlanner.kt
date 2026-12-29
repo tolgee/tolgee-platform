@@ -11,6 +11,7 @@ import io.tolgee.ee.component.gitIntegration.GitProviderException
 import io.tolgee.ee.component.gitIntegration.GitProviderInterface
 import io.tolgee.ee.component.gitIntegration.GitRepositoryRef
 import io.tolgee.ee.component.gitIntegration.wasEditedInGit
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.ExportFormat
 import io.tolgee.service.export.ExportFilePathPlaceholder
 import io.tolgee.service.export.ExportService
@@ -20,6 +21,7 @@ import io.tolgee.service.language.LanguageService
 import io.tolgee.util.executeInNewTransaction
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
+import java.io.InputStream
 
 class GitPushRequest(
   val repo: GitRepositoryRef,
@@ -110,8 +112,11 @@ class GitPushPlanner(
         keyService.findTrashedNames(request.projectId, request.exportParams.filterBranch)
       }
     if (trashed.isEmpty()) return emptyList()
-    val exported = comparableNames(plan.exportedByPath.values, plan.format)
-    val inFiles = comparableNames(plan.afterByPath.values, plan.format) - exported
+    val inFiles =
+      plan.afterByPath.flatMapTo(mutableSetOf()) { (path, after) ->
+        comparableNames(listOf(after), plan.format) -
+          comparableNames(listOfNotNull(plan.exportedByPath[path]), plan.format)
+      }
     return trashed.filter { comparable(it) in inFiles }.distinct().sorted()
   }
 
@@ -170,9 +175,32 @@ class GitPushPlanner(
     val candidates = plan.files.filter { changed == null || it.path in changed || it.before == null }
     val syncedFiles = gitProvider.getFiles(repo, candidates.map { it.path }, syncedSha)
     return candidates.any { file ->
-      val exported = file.exported ?: return@any false
       val synced = syncedFiles[file.path]?.ifBlank { null } ?: return@any false
-      plan.format.wasEditedInGit(synced, file.before?.ifBlank { null }, exported)
+      // A key that moved to the companion file is in that file's export, not in this one's.
+      val companion = plan.format.companionOf(file.path)?.let { plan.exportedByPath[it] }
+      listOfNotNull(
+        file.exported,
+        companion,
+      ).any { plan.format.wasEditedInGit(synced, file.before?.ifBlank { null }, it) }
+    }
+  }
+
+  /**
+   * True when [head] is a merge into Tolgee's branch that changed a text Tolgee writes, for example
+   * while solving a conflict. Its first parent is Tolgee's own commit.
+   */
+  fun editedInMerge(
+    plan: GitPushPlan,
+    repo: GitRepositoryRef,
+    head: GitCommitInfo,
+  ): Boolean {
+    if (head.parentShas.size < 2) return false
+    val paths = plan.exportedByPath.keys
+    val own = gitProvider.getFiles(repo, paths, head.parentShas.first())
+    val merged = gitProvider.getFiles(repo, paths, head.sha)
+    return plan.exportedByPath.any { (path, exported) ->
+      val synced = own[path]?.ifBlank { null } ?: return@any false
+      plan.format.wasEditedInGit(synced, merged[path]?.ifBlank { null }, exported)
     }
   }
 
@@ -190,8 +218,7 @@ class GitPushPlanner(
   private fun export(request: GitPushRequest): Map<String, String> {
     return executeInNewTransaction(transactionManager, readOnly = true) {
       checkFilesStayInPlace(request)
-      exportService
-        .export(request.projectId, request.exportParams, keepArrayPositions = true)
+      exportKeepingArrayPositions(request)
         .entries
         .associate { (path, stream) ->
           val relative = path.trimStart('/').let { request.renamedFiles[it] ?: it }
@@ -200,6 +227,15 @@ class GitPushPlanner(
           }
           relative to stream.use { it.readBytes().toString(Charsets.UTF_8) }
         }.toSortedMap()
+    }
+  }
+
+  private fun exportKeepingArrayPositions(request: GitPushRequest): Map<String, InputStream> {
+    try {
+      return exportService.export(request.projectId, request.exportParams, keepArrayPositions = true)
+    } catch (e: BadRequestException) {
+      if (e.tolgeeMessage != Message.GIT_ARRAY_TOO_SPARSE) throw e
+      throw GitProviderException(Message.GIT_ARRAY_TOO_SPARSE, e.params?.firstOrNull()?.toString())
     }
   }
 

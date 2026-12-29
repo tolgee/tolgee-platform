@@ -155,6 +155,18 @@ class GitTranslationFilesControllerTest : ProjectAuthControllerTest("/v2/project
   }
 
   @Test
+  fun `finds Apple files that have only plurals`() {
+    saveTestData()
+    seed("App/en.lproj/Localizable.stringsdict" to "", "App/cs.lproj/Localizable.stringsdict" to "")
+
+    get("translation-files").andIsOk.andAssertThatJson {
+      node("places").isArray.hasSize(1)
+      node("places[0].path").isEqualTo("App/en.lproj/Localizable.strings")
+      node("places[0].foundFiles").isEqualTo(2)
+    }
+  }
+
+  @Test
   fun `finds a String Catalog, whose path has no language`() {
     saveTestData()
     seed("App/Localizable.xcstrings" to "{}")

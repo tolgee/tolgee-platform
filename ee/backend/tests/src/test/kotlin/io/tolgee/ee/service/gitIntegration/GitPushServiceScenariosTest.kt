@@ -97,6 +97,18 @@ class GitPushServiceScenariosTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an array item too far after the others stops the push instead of taking another place`() {
+    saveTestData { addFarArrayItem() }
+    provider.seedBranch(repository, "main", mapOf("i18n/en.json" to """{"steps":["Zero"]}"""))
+
+    val mapping = push()
+
+    mapping.lastError.assert.isEqualTo(Message.GIT_ARRAY_TOO_SPARSE)
+    mapping.lastErrorDetail.assert.isEqualTo("steps")
+    provider.pushedCommits.assert.isEmpty()
+  }
+
+  @Test
   fun `an array item outside the connection's states keeps its place and the items after it`() {
     saveTestData {
       addArrayKeys(notReviewedItem = 1)

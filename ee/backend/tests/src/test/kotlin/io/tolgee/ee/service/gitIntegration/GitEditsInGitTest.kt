@@ -105,6 +105,25 @@ class GitEditsInGitTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a key edited in Git that becomes a plural in Tolgee stops the commit`() {
+    testData.setAppleStrings()
+    saveWithFirstCommit()
+    val strings = "ios/en.lproj/Localizable.strings"
+    val edited =
+      provider.seedBranch(
+        repository,
+        "main",
+        mapOf(strings to target.files.getValue(strings).replace("\"Items\"", "\"Items from Git\"")),
+      )
+    makePluralInTolgee("cart.items")
+
+    gitPushService.pushLocked(mappingId)
+
+    target.sha.assert.isEqualTo(edited.sha)
+    stored().changedInGit.assert.isTrue()
+  }
+
+  @Test
   fun `a key that was only added in Git does not stop the commit`() {
     saveWithFirstCommit()
     val edited = editInGit { it.replaceFirst("{", "{\n  \"only_in_git\": \"Mine\",") }
@@ -232,6 +251,29 @@ class GitEditsInGitTest : AbstractSpringTest() {
     pullRequestTracker.checkLocked(mappingId)
 
     stored().syncedCommitSha.assert.isEqualTo(own)
+  }
+
+  @Test
+  fun `a merge into the pull request that edits a text Tolgee pushes stops the next push`() {
+    save()
+    val first = gitPushService.push(mappingId)
+    val pushed = provider.tip(repository, head)!!.files.getValue(english)
+    val merged =
+      provider.updateBranch(
+        repository,
+        first.pullRequestNumber!!,
+        mapOf(english to pushed.replace("\"Hello\"", "\"Hi from the merge\"")),
+      )
+    pullRequestTracker.checkLocked(mappingId)
+    changeInTolgee()
+
+    gitPushService.pushLocked(mappingId)
+
+    provider
+      .tip(repository, head)!!
+      .sha.assert
+      .isEqualTo(merged.sha)
+    stored().changedInGit.assert.isTrue()
   }
 
   @Test
@@ -412,6 +454,15 @@ class GitEditsInGitTest : AbstractSpringTest() {
       val key = keyService.find(testData.project.id, key, null)!!
       translationService.setForKey(key, mapOf("en" to text))
       if (noticed) schedulingService.markChanged(testData.project.id)
+    }
+  }
+
+  private fun makePluralInTolgee(name: String) {
+    executeInNewTransaction(platformTransactionManager) {
+      val key = keyService.find(testData.project.id, name, null)!!
+      key.isPlural = true
+      translationService.setForKey(key, mapOf("en" to "{count, plural, one {# item} other {# items}}"))
+      schedulingService.markChanged(testData.project.id)
     }
   }
 

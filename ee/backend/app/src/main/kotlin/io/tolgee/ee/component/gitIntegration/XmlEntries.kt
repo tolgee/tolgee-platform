@@ -116,8 +116,11 @@ internal class XmlEntries private constructor(
     /** The export writes a key with every other character as an underscore, and Android reads `a.b` as `a_b` too. */
     private val NOT_IN_A_NAME = Regex("[^a-zA-Z0-9_]+")
     private const val DEFAULT_PRODUCT = "default"
-    private val WHITESPACE = Regex("\\s+")
-    private val ENTITIES = mapOf("&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&apos;" to "'", "&amp;" to "&")
+
+    /** Spacing within a line is part of a text: Android keeps it inside quotes, a property list always. */
+    private val LINE_BREAK = Regex("\\s*\\n\\s*")
+    private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|quot|apos|amp);")
+    private val NAMED_ENTITIES = mapOf("lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "amp" to "&")
 
     /** Null when the text has no [root] element or the element does not end. */
     fun read(
@@ -180,8 +183,15 @@ internal class XmlEntries private constructor(
       keyed: Boolean,
     ): GitFileEntry {
       val raw = text.substring(first.start, end)
-      val value = text.substring(first.tagStart, end).replace(WHITESPACE, " ")
+      val value = text.substring(first.tagStart, end).replace(LINE_BREAK, " ")
       return GitFileEntry(idOf(text, first, keyed), first.start, end, raw, value)
+    }
+
+    private fun decode(entity: String): String? {
+      NAMED_ENTITIES[entity]?.let { return it }
+      val codePoint = entity.removePrefix("#x").takeIf { it != entity }?.toIntOrNull(16) ?: entity.drop(1).toIntOrNull()
+      if (codePoint == null || !Character.isValidCodePoint(codePoint)) return null
+      return String(Character.toChars(codePoint))
     }
 
     /** The same for a string, a plural and an array of one name, so a text that changed its kind is not kept twice. */
@@ -192,7 +202,7 @@ internal class XmlEntries private constructor(
     ): String {
       if (keyed) {
         val inner = text.substring(first.tagStart + first.startTag.length, first.end).substringBeforeLast("</")
-        return ENTITIES.entries.fold(inner) { key, (entity, char) -> key.replace(entity, char) }
+        return ENTITY.replace(inner) { decode(it.groupValues[1]) ?: it.value }
       }
       val tag = tagOf(first.startTag)
       val name = NAME_ATTRIBUTE.find(first.startTag)?.let { it.groupValues[2] + it.groupValues[3] } ?: first.startTag

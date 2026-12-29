@@ -637,6 +637,8 @@ export function useErrorTranslation() {
         return t('git_branch_not_found');
       case 'git_provider_request_failed':
         return t('git_provider_request_failed');
+      case 'git_array_too_sparse':
+        return t('git_array_too_sparse');
       default:
         return code;
     }

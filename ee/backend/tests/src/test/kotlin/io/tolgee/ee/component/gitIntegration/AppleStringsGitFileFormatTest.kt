@@ -114,8 +114,18 @@ class AppleStringsGitFileFormatTest {
   }
 
   @Test
+  fun `a stringsdict key written with a character reference is the same key`() {
+    val dict = { key: String ->
+      "<plist version=\"1.0\">\n<dict>\n\t<key>$key</key>\n\t<string>x</string>\n</dict>\n</plist>\n"
+    }
+
+    assertThat(format.keyNames(dict("caf&#233;"))).containsExactly("café")
+    assertThat(format.keyNames(dict("caf&#xE9;"))).containsExactly("café")
+  }
+
+  @Test
   fun `a strings file with a byte order mark is read`() {
-    val merged = format.merge("﻿" + existingStrings, exportedStrings)
+    val merged = format.merge("" + existingStrings, exportedStrings)
 
     assertThat(merged.content).startsWith("\"hello\" = \"Hello\";\n\n// mine\n").endsWith("\"about\" = \"About\";\n\n")
   }

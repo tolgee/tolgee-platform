@@ -32,6 +32,7 @@ class GitAlertService(
         Message.GIT_BRANCH_PROTECTED,
         Message.GIT_REPOSITORY_FILE_INVALID,
         Message.GIT_REPOSITORY_FILE_CONFLICT,
+        Message.GIT_ARRAY_TOO_SPARSE,
       )
 
     fun isWorthAnAlert(mapping: GitBranchMapping): Boolean {

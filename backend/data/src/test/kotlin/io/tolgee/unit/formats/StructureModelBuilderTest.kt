@@ -1,5 +1,7 @@
 package io.tolgee.unit.formats
 
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.fixtures.node
 import io.tolgee.formats.nestedStructureModel.StructureModelBuilder
 import io.tolgee.testing.assert
@@ -187,10 +189,13 @@ class StructureModelBuilderTest {
   }
 
   @Test
-  fun `an array with a far index is packed even when asked`() {
-    arrayOf("steps[0]" to "One", "steps[50000]" to "Far")
-      .build(keepArrayPositions = true)
-      .isEqualTo("""{"steps":["One","Far"]}""")
+  fun `an array with a far index is refused when its positions are kept`() {
+    val error =
+      assertThrows<BadRequestException> {
+        arrayOf("steps[0]" to "One", "steps[50000]" to "Far").build(keepArrayPositions = true)
+      }
+    error.tolgeeMessage.assert.isEqualTo(Message.GIT_ARRAY_TOO_SPARSE)
+    error.params.assert.containsExactly("steps")
   }
 
   private fun Array<Pair<String, String>>.build(keepArrayPositions: Boolean): JsonAssert.ConfigurableJsonAssert {

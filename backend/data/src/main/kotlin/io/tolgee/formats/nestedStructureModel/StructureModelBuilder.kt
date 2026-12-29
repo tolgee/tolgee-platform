@@ -1,5 +1,7 @@
 package io.tolgee.formats.nestedStructureModel
 
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.formats.path.ArrayPathItem
 import io.tolgee.formats.path.ObjectPathItem
 import io.tolgee.formats.path.PathItem
@@ -46,8 +48,11 @@ class StructureModelBuilder(
   private fun ArrayStructuredModelItem.toList(): List<Any?> {
     val items = entries.sortedBy { it.key }
     val packed = items.map { it.value.toMapOrList() }
+    if (!keepArrayPositions) return packed
     val length = (items.lastOrNull()?.key ?: -1) + 1
-    if (!keepArrayPositions || length - items.size > MAX_ARRAY_GAPS) return packed
+    if (length.toLong() - items.size > MAX_ARRAY_GAPS) {
+      throw BadRequestException(Message.GIT_ARRAY_TOO_SPARSE, listOf(key?.toString()))
+    }
     val positioned = arrayOfNulls<Any?>(length)
     items.forEachIndexed { order, item -> positioned[item.key] = packed[order] }
     return positioned.toList()

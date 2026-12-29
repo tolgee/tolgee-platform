@@ -286,6 +286,22 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a deleted key is listed even when another namespace has a key of the same name`() {
+    testData.addTitleDeletedInOneNamespace()
+    save(
+      "i18n/en.json" to """{"title":"Title"}""",
+      "i18n/common/en.json" to """{"title":"Common title","subtitle":"Old"}""",
+    )
+
+    push()
+
+    provider.pullRequests
+      .last()
+      .body.assert
+      .contains("- `title`")
+  }
+
+  @Test
   fun `a plural key keeps the forms the base language does not have`() {
     testData.setExistingKeysOnly()
     testData.addI18nextPlural()

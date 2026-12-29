@@ -44,6 +44,15 @@ class GitEditedInGitTest {
   }
 
   @Test
+  fun `a changed spacing inside an Android value is an edit, a new line between tags is not`() {
+    val format = GitFileFormats.of(ExportFormat.ANDROID_XML)
+    val synced = "<resources>\n  <string name=\"hello\">\"a b\"</string>\n</resources>\n"
+
+    assertThat(format.wasEditedInGit(synced, synced.replace("a b", "a  b"), synced)).isTrue()
+    assertThat(format.wasEditedInGit(synced, synced.replace("\n  <string", "\n\n    <string"), synced)).isFalse()
+  }
+
+  @Test
   fun `a deleted file is an edit`() {
     kinds.forEach { kind ->
       assertThat(kind.format.wasEditedInGit(kind.write(left), null, kind.write(exported)))

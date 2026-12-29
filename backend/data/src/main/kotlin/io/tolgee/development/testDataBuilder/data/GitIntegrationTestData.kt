@@ -403,9 +403,26 @@ class GitIntegrationTestData : BaseTestData() {
     }
   }
 
+  /** An array item so far after the others that its place cannot be kept, on a [connection] that writes arrays. */
+  fun addFarArrayItem() {
+    connection.self.supportArrays = true
+    projectBuilder.addKey("steps[1001]").addTranslation("en", "Far")
+  }
+
   /** A key in a namespace, so the keys of the project live in more than one. */
   fun addNamespacedKey() {
     projectBuilder.addKey("common", "title").addTranslation("en", "Title")
+  }
+
+  /** A key named `title` in the default namespace, and one in "common" that was deleted. */
+  fun addTitleDeletedInOneNamespace() {
+    setNamespaceFolders()
+    projectBuilder.addKey("title").addTranslation("en", "Title")
+    projectBuilder.addKey("common", "subtitle").addTranslation("en", "Subtitle")
+    projectBuilder.addKey("common", "title").apply {
+      self.deletedAt = Date()
+      addTranslation("en", "Common title")
+    }
   }
 
   /** The [connection] pushes only keys the repository's base language file already has. */

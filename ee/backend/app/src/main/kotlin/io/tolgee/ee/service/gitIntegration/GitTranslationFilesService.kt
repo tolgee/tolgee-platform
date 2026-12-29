@@ -245,7 +245,7 @@ class GitTranslationFilesService(
         .distinct()
     return FileList(
       files =
-        listed.paths.filter {
+        listed.paths.map { it.asStringsPath() }.distinct().filter {
           GitTranslationFilesFinder.extensionOf(it) in GitFileFormats.extensions &&
             GitTranslationFilesFinder.isTranslationFile(it) &&
             !it.isPackageFile()
@@ -257,6 +257,12 @@ class GitTranslationFilesService(
   }
 
   private fun String.isPackageFile() = substringAfterLast('/') == PACKAGE_FILE
+
+  /** The `.strings` path stands for both Apple files of a language, also when only the `.stringsdict` exists. */
+  private fun String.asStringsPath(): String {
+    if (!endsWith(".stringsdict")) return this
+    return removeSuffix("dict")
+  }
 
   /** A guess that could not be made is not kept, so the next question asks the provider again. */
   private fun Source.format(path: String): GitFormatGuess {
