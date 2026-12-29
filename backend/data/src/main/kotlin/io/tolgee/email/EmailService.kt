@@ -66,6 +66,20 @@ class EmailService(
     bcc: Array<String>? = null,
     replyTo: String? = null,
   ) {
+    sendEmailTemplate(recipient, template, locale, properties, attachments, subject, bcc, replyTo, headers = mapOf())
+  }
+
+  fun sendEmailTemplate(
+    recipient: String,
+    template: String,
+    locale: Locale,
+    properties: Map<String, Any> = mapOf(),
+    attachments: List<EmailAttachment> = listOf(),
+    subject: String? = null,
+    bcc: Array<String>? = null,
+    replyTo: String? = null,
+    headers: Map<String, String>,
+  ) {
     val globalVariables = emailGlobalVariablesProvider()
     val context = Context(locale, properties)
     context.setVariables(globalVariables)
@@ -77,7 +91,7 @@ class EmailService(
 
     val html = templateEngine.process(template, context)
     val subject = subject ?: extractEmailTitle(html)
-    sendEmail(recipient, subject, html, attachments, bcc, replyTo)
+    sendEmail(recipient, subject, html, attachments, bcc, replyTo, headers)
   }
 
   fun sendEmail(
@@ -87,6 +101,7 @@ class EmailService(
     attachments: List<EmailAttachment> = listOf(),
     bcc: Array<String>? = null,
     replyTo: String? = null,
+    headers: Map<String, String> = mapOf(),
   ) {
     val message = mailSender.createMimeMessage()
     val helper = MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8")
@@ -102,6 +117,7 @@ class EmailService(
       helper.setReplyTo(it)
     }
     attachments.forEach { helper.addAttachment(it.name, it.inputStreamSource) }
+    headers.forEach { (name, value) -> message.setHeader(name, value) }
 
     mailSender.send(message)
   }

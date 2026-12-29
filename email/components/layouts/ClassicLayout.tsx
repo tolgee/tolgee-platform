@@ -38,6 +38,7 @@ type Props = {
   subject: TranslatedText | string;
   header?: React.ReactNode | string;
   sendReason: TranslatedText | string;
+  extra?: React.ReactNode;
 };
 
 type SocialLinkProps = {
@@ -61,6 +62,7 @@ export default function ClassicLayout({
   subject,
   header,
   sendReason,
+  extra,
 }: Props) {
   return (
     <LayoutCore subject={subject}>
@@ -89,6 +91,7 @@ export default function ClassicLayout({
           <Hr className="hidden" />
           <Section className="p-[10px] text-xs text-gray-600 text-center">
             <Text className="text-xs m-0 mb-2">{t.render(sendReason)}</Text>
+            {extra && <Text className="text-xs m-0 mb-2">{extra}</Text>}
             <Container>
               <Row>
                 <Column>

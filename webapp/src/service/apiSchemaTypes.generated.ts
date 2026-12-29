@@ -417,6 +417,7 @@ export type StringNode = components['schemas']['StringNode'];
 export type SuggestRequestDto = components['schemas']['SuggestRequestDto'];
 export type SuggestResultModel = components['schemas']['SuggestResultModel'];
 export type SumUsageItemModel = components['schemas']['SumUsageItemModel'];
+export type SummaryUnsubscribeRequest = components['schemas']['SummaryUnsubscribeRequest'];
 export type SuperTokenRequest = components['schemas']['SuperTokenRequest'];
 export type TagKeyDto = components['schemas']['TagKeyDto'];
 export type TagKeysRequest = components['schemas']['TagKeysRequest'];

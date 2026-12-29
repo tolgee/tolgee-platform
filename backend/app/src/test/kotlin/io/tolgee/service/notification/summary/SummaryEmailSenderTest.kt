@@ -18,6 +18,7 @@ import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
 import io.tolgee.model.notifications.NotificationTypeGroup
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.testing.assert
@@ -71,6 +72,9 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   @Autowired
   lateinit var notificationSettingsService: NotificationSettingsService
 
+  @Autowired
+  lateinit var summaryUnsubscribeService: SummaryUnsubscribeService
+
   private val readAt = Instant.parse("2027-03-01T08:00:30Z")
 
   @BeforeEach
@@ -117,6 +121,64 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
       it["notificationTypes"].assert.isEqualTo(listOf("NEW_KEYS", "TRANSLATIONS_TO_CHECK"))
     }
     counterCount("tolgee.notifications.email", "kind", "SUMMARY", "outcome", "sent").assert.isEqualTo(before + 1)
+  }
+
+  @Test
+  fun `a summary has one-click unsubscribe headers whose link stops this person's summary`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+
+    send(testData.anna.id)
+
+    val email = emailTestUtil.findEmail(testData.anna.username)!!
+    email.getHeader("List-Unsubscribe-Post")[0].assert.isEqualTo("List-Unsubscribe=One-Click")
+    val link = email.getHeader("List-Unsubscribe")[0]
+    link.assert.contains("/api/public/notifications/summary-unsubscribe?token=")
+    summaryUnsubscribeService.unsubscribe(
+      link.substringAfter("token=").removeSuffix(">"),
+      reason = null,
+      otherText = null,
+    )
+    userAccountService
+      .get(testData.anna.id)
+      .summaryFrequency.assert
+      .isEqualTo(SummaryFrequency.OFF)
+  }
+
+  @Test
+  fun `the summary text has an unsubscribe link to the page that stops this person's summary`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+
+    send(testData.anna.id)
+
+    val link = Regex("""href="([^"]*/unsubscribe/summary\?token=[^"]+)"""").find(emailTo(testData.anna.username))
+    link.assert.isNotNull
+    summaryUnsubscribeService.unsubscribe(
+      link!!.groupValues[1].substringAfter("token="),
+      reason = null,
+      otherText = null,
+    )
+    userAccountService
+      .get(testData.anna.id)
+      .summaryFrequency.assert
+      .isEqualTo(SummaryFrequency.OFF)
+  }
+
+  @Test
+  fun `the unsubscribe link uses the back-end url when it is set`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    val previous = tolgeeProperties.backEndUrl
+    tolgeeProperties.backEndUrl = "https://api.example.com"
+    try {
+      send(testData.anna.id)
+    } finally {
+      tolgeeProperties.backEndUrl = previous
+    }
+
+    emailTestUtil
+      .findEmail(testData.anna.username)!!
+      .getHeader("List-Unsubscribe")[0]
+      .assert
+      .startsWith("<https://api.example.com/api/public/notifications/summary-unsubscribe?token=")
   }
 
   @Test

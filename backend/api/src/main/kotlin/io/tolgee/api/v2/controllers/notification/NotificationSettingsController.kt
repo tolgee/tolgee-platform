@@ -88,13 +88,10 @@ class NotificationSettingsController(
   fun putSummaryFrequency(
     @RequestBody @Valid request: NotificationSummaryRequest,
   ) {
-    val user = authenticationFacade.authenticatedUserEntity
-    val from = user.summaryFrequency
-    notificationSettingsService.setSummaryFrequency(user, request.frequency)
-    reportChange(
-      "NOTIFICATION_SUMMARY_FREQUENCY_CHANGE",
-      user.id,
-      mapOf("from" to from.name, "to" to request.frequency.name),
+    notificationSettingsService.changeSummaryFrequency(
+      authenticationFacade.authenticatedUserEntity,
+      request.frequency,
+      setBy = "USER",
     )
   }
 

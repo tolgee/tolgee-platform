@@ -56,7 +56,7 @@ The classic layout (`ClassicLayout.tsx`) takes 3 properties:
 - `subject` (required): displayed in the header of the email and be used to construct the actual email subject
 - `sendReason` (required): important for anti-spam laws and must reflect the reason why a given email is sent
   - Is it because they have an account? Is it because they enabled notifications? ...
-- `extra` (optional): displayed at the very bottom, useful to insert an unsubscribe link if necessary
+- `extra` (optional): displayed under the send reason, useful to insert an unsubscribe link if necessary
 
 These three properties are generally expected to receive output from the `t.raw()` function documented below. The core
 layout only requires the subject.

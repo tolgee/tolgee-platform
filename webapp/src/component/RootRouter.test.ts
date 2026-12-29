@@ -3,6 +3,7 @@ import source from './RootRouter.tsx?raw';
 const EXPECTED_UNGATED_ROUTES = [
   'RESET_PASSWORD_REQUEST',
   'RESET_PASSWORD_WITH_PARAMS',
+  'SUMMARY_UNSUBSCRIBE',
   'SIGN_UP',
   'LOGIN',
   'ACCEPT_INVITATION',

@@ -100,6 +100,8 @@ export class LINKS {
 
   static SIGN_UP = Link.ofRoot('sign_up');
 
+  static SUMMARY_UNSUBSCRIBE = Link.ofRoot('unsubscribe/summary');
+
   static ACCEPT_INVITATION = Link.ofRoot(
     'accept_invitation/' + p(PARAMS.INVITATION_CODE)
   );

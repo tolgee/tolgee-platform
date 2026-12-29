@@ -5,6 +5,7 @@ import io.tolgee.controllers.internal.InternalController
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
 import io.tolgee.model.notifications.NotificationType
+import io.tolgee.service.notification.summary.SummaryUnsubscribeService
 import io.tolgee.service.notification.work.WorkNotificationWriter
 import io.tolgee.service.notification.work.WorkRun
 import org.springframework.jdbc.core.JdbcTemplate
@@ -19,6 +20,7 @@ class WorkNotificationsE2eDataController(
   private val jdbcTemplate: JdbcTemplate,
   private val workNotificationWriter: WorkNotificationWriter,
   private val currentDateProvider: CurrentDateProvider,
+  private val summaryUnsubscribeService: SummaryUnsubscribeService,
 ) : AbstractE2eDataController() {
   private lateinit var current: WorkNotificationsTestData
 
@@ -74,6 +76,15 @@ class WorkNotificationsE2eDataController(
     run.addBell(request.userId, NotificationType.TRANSLATIONS_TO_CHECK, "OUTDATED")
     workNotificationWriter.write(run)
   }
+
+  @PostMapping("/summary-unsubscribe-token")
+  fun summaryUnsubscribeToken(
+    @RequestBody request: UserRequest,
+  ): String = summaryUnsubscribeService.createToken(request.userId)
+
+  data class UserRequest(
+    val userId: Long,
+  )
 
   data class GrowRequest(
     val userId: Long,
