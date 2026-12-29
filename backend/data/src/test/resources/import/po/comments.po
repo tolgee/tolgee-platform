@@ -1,0 +1,4 @@
+# See issue #123
+#. Use #1 for C# examples
+msgid "example"
+msgstr "Example #1"

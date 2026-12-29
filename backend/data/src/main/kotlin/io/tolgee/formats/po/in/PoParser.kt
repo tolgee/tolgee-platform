@@ -99,7 +99,7 @@ class PoParser(
   }
 
   private fun Char.handleHash() {
-    if (!quoted) {
+    if (!quoted && !hashed) {
       possibleEndTranslationBefore()
       hashed = true
       wasHash = true
