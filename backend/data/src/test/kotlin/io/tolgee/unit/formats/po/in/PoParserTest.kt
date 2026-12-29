@@ -36,8 +36,9 @@ class PoParserTest {
   fun `keeps hash signs inside comments`() {
     mockUtil.mockIt("comments.po", "src/test/resources/import/po/comments.po")
     val entry = PoParser(mockUtil.fileProcessorContext)().translations.single()
-    assertThat(entry.meta.translatorComments).containsExactly("See issue #123")
-    assertThat(entry.meta.extractedComments).containsExactly("Use #1 for C# examples")
+    assertThat(entry.meta.translatorComments).containsExactly("See issue #123", "# Heading", "#Heading", "## Heading")
+    assertThat(entry.meta.extractedComments).containsExactly("Use #1 for C# examples", "# Heading")
+    assertThat(entry.meta.references).containsExactly("file#part.ts:2")
     assertThat(entry.msgstr.toString()).isEqualTo("Example #1")
   }
 

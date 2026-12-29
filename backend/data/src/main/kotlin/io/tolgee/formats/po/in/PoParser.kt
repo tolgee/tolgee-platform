@@ -105,6 +105,11 @@ class PoParser(
       wasHash = true
       return
     }
+    if (wasHash) {
+      // In "## Heading", the second hash starts the translator's text.
+      expectTranslatorComments = true
+      wasHash = false
+    }
     currentSequence.append(this)
   }
 
