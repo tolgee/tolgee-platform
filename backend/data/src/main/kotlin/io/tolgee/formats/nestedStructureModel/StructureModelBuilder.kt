@@ -49,11 +49,11 @@ class StructureModelBuilder(
     val items = entries.sortedBy { it.key }
     val packed = items.map { it.value.toMapOrList() }
     if (!keepArrayPositions) return packed
-    val length = (items.lastOrNull()?.key ?: -1) + 1
-    if (length.toLong() - items.size > MAX_ARRAY_GAPS) {
+    val length = (items.lastOrNull()?.key ?: -1) + 1L
+    if (length - items.size > MAX_ARRAY_GAPS) {
       throw BadRequestException(Message.GIT_ARRAY_TOO_SPARSE, listOf(key?.toString()))
     }
-    val positioned = arrayOfNulls<Any?>(length)
+    val positioned = arrayOfNulls<Any?>(length.toInt())
     items.forEachIndexed { order, item -> positioned[item.key] = packed[order] }
     return positioned.toList()
   }

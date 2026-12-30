@@ -125,7 +125,7 @@ class AppleStringsGitFileFormatTest {
 
   @Test
   fun `a strings file with a byte order mark is read`() {
-    val merged = format.merge("" + existingStrings, exportedStrings)
+    val merged = format.merge("\uFEFF" + existingStrings, exportedStrings)
 
     assertThat(merged.content).startsWith("\"hello\" = \"Hello\";\n\n// mine\n").endsWith("\"about\" = \"About\";\n\n")
   }

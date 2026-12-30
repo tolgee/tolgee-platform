@@ -118,7 +118,7 @@ internal class XmlEntries private constructor(
     private const val DEFAULT_PRODUCT = "default"
 
     /** Spacing within a line is part of a text: Android keeps it inside quotes, a property list always. */
-    private val LINE_BREAK = Regex("\\s*\\n\\s*")
+    private val WHITESPACE = Regex("\\s+")
     private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|quot|apos|amp);")
     private val NAMED_ENTITIES = mapOf("lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "amp" to "&")
 
@@ -183,7 +183,8 @@ internal class XmlEntries private constructor(
       keyed: Boolean,
     ): GitFileEntry {
       val raw = text.substring(first.start, end)
-      val value = text.substring(first.tagStart, end).replace(LINE_BREAK, " ")
+      val value =
+        text.substring(first.tagStart, end).replace(WHITESPACE) { run -> run.value.takeIf { '\n' !in it } ?: " " }
       return GitFileEntry(idOf(text, first, keyed), first.start, end, raw, value)
     }
 

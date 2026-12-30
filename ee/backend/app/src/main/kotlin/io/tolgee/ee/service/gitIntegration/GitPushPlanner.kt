@@ -64,6 +64,8 @@ class GitPushPlan(
   val format: GitFileFormatInterface,
   /** Every file as Tolgee exports it, before it is merged with the repository's file. */
   val exportedByPath: Map<String, String> = emptyMap(),
+  /** [exportedByPath] cut down to the keys this push writes. */
+  val pushedByPath: Map<String, String> = emptyMap(),
 )
 
 /** Works out what a push would change, and changes nothing. */
@@ -99,6 +101,7 @@ class GitPushPlanner(
       waitsForBaseFile = all.keys.any { request.baseFiles?.get(it) in missingBaseFiles },
       format = format,
       exportedByPath = all,
+      pushedByPath = exported,
     )
   }
 
@@ -174,15 +177,7 @@ class GitPushPlanner(
     // A renamed file is not listed under its old path by every provider.
     val candidates = plan.files.filter { changed == null || it.path in changed || it.before == null }
     val syncedFiles = gitProvider.getFiles(repo, candidates.map { it.path }, syncedSha)
-    return candidates.any { file ->
-      val synced = syncedFiles[file.path]?.ifBlank { null } ?: return@any false
-      // A key that moved to the companion file is in that file's export, not in this one's.
-      val companion = plan.format.companionOf(file.path)?.let { plan.exportedByPath[it] }
-      listOfNotNull(
-        file.exported,
-        companion,
-      ).any { plan.format.wasEditedInGit(synced, file.before?.ifBlank { null }, it) }
-    }
+    return candidates.any { wasEdited(plan, it.path, syncedFiles[it.path], it.before) }
   }
 
   /**
@@ -195,12 +190,23 @@ class GitPushPlanner(
     head: GitCommitInfo,
   ): Boolean {
     if (head.parentShas.size < 2) return false
-    val paths = plan.exportedByPath.keys
+    val paths = plan.pushedByPath.keys + plan.pushedByPath.keys.mapNotNull { plan.format.companionOf(it) }
     val own = gitProvider.getFiles(repo, paths, head.parentShas.first())
     val merged = gitProvider.getFiles(repo, paths, head.sha)
-    return plan.exportedByPath.any { (path, exported) ->
-      val synced = own[path]?.ifBlank { null } ?: return@any false
-      plan.format.wasEditedInGit(synced, merged[path]?.ifBlank { null }, exported)
+    return paths.any { wasEdited(plan, it, own[it], merged[it]) }
+  }
+
+  /** A key that moved to the companion file is in that file's export, so both exports are looked at. */
+  private fun wasEdited(
+    plan: GitPushPlan,
+    path: String,
+    synced: String?,
+    current: String?,
+  ): Boolean {
+    if (synced.isNullOrBlank()) return false
+    val companion = plan.format.companionOf(path)?.let { plan.pushedByPath[it] }
+    return listOfNotNull(plan.pushedByPath[path], companion).any {
+      plan.format.wasEditedInGit(synced, current?.ifBlank { null }, it)
     }
   }
 

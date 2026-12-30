@@ -124,6 +124,32 @@ class GitEditsInGitTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an edited key that is not pushed does not stop the commit when it becomes a plural`() {
+    testData.setAppleStrings()
+    testData.setExistingKeysOnly()
+    testData.setCommitMethod()
+    testDataService.saveTestData(testData.root)
+    val czech = "ios/cs.lproj/Localizable.strings"
+    provider.seedBranch(
+      repository,
+      "main",
+      mapOf(
+        "ios/en.lproj/Localizable.strings" to "\"hello\" = \"Hi\";\n",
+        czech to "\"hello\" = \"Nazdar\";\n\"cart.items\" = \"Mine\";\n",
+      ),
+    )
+    gitPushService.push(mappingId)
+    provider.seedBranch(repository, "main", mapOf(czech to target.files.getValue(czech).replace("Mine", "From Git")))
+    makePluralInTolgee("cart.items")
+    changeInTolgee(key = "hello", language = "cs")
+
+    gitPushService.pushLocked(mappingId)
+
+    stored().changedInGit.assert.isFalse()
+    target.files[czech].assert.contains("Changed in Tolgee", "From Git")
+  }
+
+  @Test
   fun `a key that was only added in Git does not stop the commit`() {
     saveWithFirstCommit()
     val edited = editInGit { it.replaceFirst("{", "{\n  \"only_in_git\": \"Mine\",") }
@@ -255,17 +281,47 @@ class GitEditsInGitTest : AbstractSpringTest() {
 
   @Test
   fun `a merge into the pull request that edits a text Tolgee pushes stops the next push`() {
-    save()
-    val first = gitPushService.push(mappingId)
-    val pushed = provider.tip(repository, head)!!.files.getValue(english)
-    val merged =
-      provider.updateBranch(
-        repository,
-        first.pullRequestNumber!!,
-        mapOf(english to pushed.replace("\"Hello\"", "\"Hi from the merge\"")),
-      )
-    pullRequestTracker.checkLocked(mappingId)
+    val merged = editInMerge(english, "\"Hello\"", "\"Hi from the merge\"")
     changeInTolgee()
+
+    gitPushService.pushLocked(mappingId)
+
+    assertPausedOn(merged)
+  }
+
+  @Test
+  fun `a merge that edits a key stops the next push also when every key became a plural`() {
+    testData.setAppleStrings()
+    val merged = editInMerge("ios/en.lproj/Localizable.strings", "\"Items\"", "\"From the merge\"")
+    makePluralInTolgee("hello")
+    makePluralInTolgee("cart.items")
+
+    gitPushService.pushLocked(mappingId)
+
+    assertPausedOn(merged)
+  }
+
+  @Test
+  fun `a merge that edits a plural stops the next push also when the key is no plural any more`() {
+    testData.addI18nextPlural()
+    testData.setAppleStrings()
+    val merged = editInMerge("ios/en.lproj/Localizable.stringsdict", " items</string>", " things</string>")
+    executeInNewTransaction(platformTransactionManager) {
+      val key = keyService.find(testData.project.id, "item", null)!!
+      key.isPlural = false
+      translationService.setForKey(key, mapOf("en" to "Item", "cs" to "Kus"))
+      schedulingService.markChanged(testData.project.id)
+    }
+
+    gitPushService.pushLocked(mappingId)
+
+    assertPausedOn(merged)
+  }
+
+  @Test
+  fun `a merge whose edit was made in Tolgee too does not stop the push`() {
+    val merged = editInMerge(english, "\"Hello\"", "\"Hi\"")
+    changeInTolgee(text = "Hi", key = "hello")
 
     gitPushService.pushLocked(mappingId)
 
@@ -273,7 +329,10 @@ class GitEditsInGitTest : AbstractSpringTest() {
       .tip(repository, head)!!
       .sha.assert
       .isEqualTo(merged.sha)
-    stored().changedInGit.assert.isTrue()
+    val stored = stored()
+    stored.changedInGit.assert.isFalse()
+    stored.lastError.assert.isNull()
+    stored.pendingSince.assert.isNull()
   }
 
   @Test
@@ -449,19 +508,45 @@ class GitEditsInGitTest : AbstractSpringTest() {
     text: String = "Changed in Tolgee",
     noticed: Boolean = true,
     key: String = "cart.items",
+    language: String = "en",
   ) {
     executeInNewTransaction(platformTransactionManager) {
       val key = keyService.find(testData.project.id, key, null)!!
-      translationService.setForKey(key, mapOf("en" to text))
+      translationService.setForKey(key, mapOf(language to text))
       if (noticed) schedulingService.markChanged(testData.project.id)
     }
+  }
+
+  /** Opens the pull request, then merges the target branch into it together with an edit of [path]. */
+  private fun editInMerge(
+    path: String,
+    old: String,
+    new: String,
+  ): InMemoryGitProvider.Commit {
+    save()
+    val first = gitPushService.push(mappingId)
+    val pushed = provider.tip(repository, head)!!.files.getValue(path)
+    pushed.assert.contains(old)
+    val merged =
+      provider.updateBranch(repository, first.pullRequestNumber!!, mapOf(path to pushed.replace(old, new)))
+    pullRequestTracker.checkLocked(mappingId)
+    return merged
+  }
+
+  private fun assertPausedOn(commit: InMemoryGitProvider.Commit) {
+    provider
+      .tip(repository, head)!!
+      .sha.assert
+      .isEqualTo(commit.sha)
+    stored().changedInGit.assert.isTrue()
   }
 
   private fun makePluralInTolgee(name: String) {
     executeInNewTransaction(platformTransactionManager) {
       val key = keyService.find(testData.project.id, name, null)!!
       key.isPlural = true
-      translationService.setForKey(key, mapOf("en" to "{count, plural, one {# item} other {# items}}"))
+      val text = "{count, plural, one {# item} other {# items}}"
+      translationService.setForKey(key, mapOf("en" to text, "cs" to text))
       schedulingService.markChanged(testData.project.id)
     }
   }

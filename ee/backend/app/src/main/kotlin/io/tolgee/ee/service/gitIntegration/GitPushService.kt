@@ -438,10 +438,10 @@ class GitPushService(
     if (open == null && head != null && isSomeoneElses(job, head)) return Outcome.ChangedInGit
     if (open != null && head != null) {
       if (head.sha != open.decision.pushedCommitSha) return lookAgain(job, progress, mayLookAgain)
-      if (!job.replacesEdits && planner.editedInMerge(plan, job.repo, head)) return Outcome.ChangedInGit
       if (isAlreadyThere(job, plan, head, open.decision.targetChanged)) {
         return Outcome.AlreadyCurrent(open, changed, judgedTarget(head, plan, open.decision), tip)
       }
+      if (!job.replacesEdits && planner.editedInMerge(plan, job.repo, head)) return Outcome.ChangedInGit
     }
     val commit =
       commitToHead(job, tip, changes, expectedTip = head?.sha, progress)

@@ -198,6 +198,15 @@ class StructureModelBuilderTest {
     error.params.assert.containsExactly("steps")
   }
 
+  @Test
+  fun `the highest possible array index is refused when its positions are kept`() {
+    val error =
+      assertThrows<BadRequestException> {
+        arrayOf("steps[${Int.MAX_VALUE}]" to "Far").build(keepArrayPositions = true)
+      }
+    error.tolgeeMessage.assert.isEqualTo(Message.GIT_ARRAY_TOO_SPARSE)
+  }
+
   private fun Array<Pair<String, String>>.build(keepArrayPositions: Boolean): JsonAssert.ConfigurableJsonAssert {
     val builder = StructureModelBuilder('.', true, keepArrayPositions = keepArrayPositions)
     forEach { (key, text) -> builder.addValue("en", key, text) }
