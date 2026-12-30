@@ -188,6 +188,18 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
   )
   fun findInfo(id: Long): ActivityRevisionInfo?
 
+  @Query(
+    """
+    select ar.type, min(ar.timestamp) from ActivityRevision ar
+    where ar.projectId = :projectId and ar.type in :types and ar.batchJobChunkExecution is null
+    group by ar.type
+  """,
+  )
+  fun findFirstActivityByType(
+    projectId: Long,
+    types: Collection<ActivityType>,
+  ): List<Array<Any>>
+
   companion object {
     private const val ON_BRANCH =
       "((:branchId is not null and me.branchId = :branchId) " +

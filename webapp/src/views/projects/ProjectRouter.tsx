@@ -17,6 +17,7 @@ import { TranslationsView } from './translations/TranslationsView';
 import { TrashView } from './translations/trash/TrashView';
 import { SingleKeyView } from './translations/SingleKeyView';
 import { DashboardView } from './dashboard/DashboardView';
+import { ActivityStreamView } from 'tg.views/projects/activityStream/ActivityStreamView';
 import { CommunityProjectView } from 'tg.views/projects/community/CommunityProjectView';
 import { CommunityContributorsView } from 'tg.views/projects/community/contributors/CommunityContributorsView';
 import { WebsocketPreview } from './WebsocketPreview';
@@ -80,6 +81,10 @@ export const ProjectRouter = () => {
           <DashboardView />
         </Route>
 
+        <Route exact path={LINKS.PROJECT_ACTIVITY.template}>
+          <ActivityStreamView />
+        </Route>
+
         <Route exact path={LINKS.PROJECT_COMMUNITY.template}>
           <CommunityProjectView />
         </Route>
@@ -128,6 +133,10 @@ export const ProjectRouter = () => {
 
         <Route exact path={BRANCH_ROUTES.dashboard.branched}>
           <DashboardView />
+        </Route>
+
+        <Route exact path={BRANCH_ROUTES.activity.branched}>
+          <ActivityStreamView />
         </Route>
 
         <PrivateRoute exact path={BRANCH_ROUTES.import.branched}>

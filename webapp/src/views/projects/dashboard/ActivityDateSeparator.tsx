@@ -7,8 +7,8 @@ const StyledContainer = styled('div')`
   display: flex;
   align-items: center;
   position: sticky;
-  top: 0px;
-  background: ${({ theme }) => theme.palette.background.default};
+  padding: ${({ theme }) => theme.spacing(1, 0, 0.75)};
+  transition: top 0.2s;
   z-index: 1;
 `;
 
@@ -27,21 +27,24 @@ const StyledDate = styled('div')`
 
 type Props = {
   date: Date;
+  stickyTop?: number;
+  background?: 'paper' | 'default';
 };
 
 export const ActivityDateSeparator: React.FC<
   React.PropsWithChildren<Props>
-> = ({ date }) => {
+> = ({ date, stickyTop = 0, background = 'paper' }) => {
   const formatDate = useDateFormatter();
   const isToday = new Date().toLocaleDateString() === date.toLocaleDateString();
   const { t } = useTranslate();
 
   return (
-    <StyledContainer>
-      <StyledLine maxWidth={10} />
+    <StyledContainer
+      sx={{ top: stickyTop, backgroundColor: `background.${background}` }}
+    >
+      <StyledLine maxWidth={16} />
       <StyledDate>
-        {isToday && `${t('activity_date_today')} `}
-        {formatDate(date)}
+        {isToday ? t('activity_date_today') : formatDate(date)}
       </StyledDate>
       <StyledLine />
     </StyledContainer>

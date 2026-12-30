@@ -3,6 +3,7 @@ import { HOST } from '../common/constants';
 import { deleteUser, login, setTranslations } from '../common/apiCalls/common';
 import { visitTranslations } from '../common/translations';
 import { gcyAdvanced } from '../common/shared';
+import { E2ActivityChecker } from '../compounds/E2ActivityChecker';
 
 describe('Former user', () => {
   let projectId: number;
@@ -25,8 +26,10 @@ describe('Former user', () => {
 
   it('shows the former user in activity', () => {
     cy.visit(`${HOST}/projects/${projectId}`);
-    cy.gcy('project-dashboard-activity-list').should('be.visible');
-    cy.contains('Former user').should('be.visible');
+    new E2ActivityChecker().getActivity('SET_TRANSLATIONS').click();
+    cy.gcy('activity-detail-dialog')
+      .findDcy('former-user-name')
+      .should('be.visible');
   });
 
   it('shows the former user in translation history', () => {

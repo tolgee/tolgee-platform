@@ -46,8 +46,9 @@ describe('Translation states', () => {
     getRemoveOutdatedIndicator('Studený přeložený text 1').click();
     visitProjectDashboard(project.id);
 
-    const lastActivity = cy.gcy('activity-compact').first();
-    lastActivity.contains('Updated state').should('be.visible');
+    cy.gcy('activity-revision-row')
+      .first()
+      .should('have.attr', 'data-cy-type', 'SET_OUTDATED_FLAG');
   });
 
   it("won't mark empty translation", () => {

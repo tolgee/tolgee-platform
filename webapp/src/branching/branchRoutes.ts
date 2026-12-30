@@ -42,6 +42,17 @@ export const BRANCH_ROUTES: Record<string, BranchRoute> = {
           })
         : LINKS.PROJECT_DASHBOARD.build({ [PARAMS.PROJECT_ID]: projectId }),
   },
+  activity: {
+    base: LINKS.PROJECT_ACTIVITY.template,
+    branched: LINKS.PROJECT_ACTIVITY_BRANCHED.template,
+    build: (projectId, branch) =>
+      branch
+        ? LINKS.PROJECT_ACTIVITY_BRANCHED.build({
+            [PARAMS.PROJECT_ID]: projectId,
+            [PARAMS.BRANCH]: branch,
+          })
+        : LINKS.PROJECT_ACTIVITY.build({ [PARAMS.PROJECT_ID]: projectId }),
+  },
   import: {
     base: LINKS.PROJECT_IMPORT.template,
     branched: LINKS.PROJECT_IMPORT_BRANCHED.template,

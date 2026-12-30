@@ -1,36 +1,46 @@
-import React from 'react';
+import { FunctionComponent } from 'react';
 import { Box, styled } from '@mui/material';
+import { Activity } from 'tg.component/activity/types';
+import { formatDiff } from 'tg.component/activity/formatTools';
+import { AnyReference } from 'tg.component/activity/references/AnyReference';
 
-import { Activity } from '../types';
-import { formatDiff } from '../formatTools';
-import { EntityDescription } from '../EntityDescriptioin';
-
-const StyledFields = styled('div')`
+const StyledRow = styled(Box)`
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(160px, 0.8fr) minmax(0, 2fr);
+  gap: ${({ theme }) => theme.spacing(0.5, 2)};
+  padding: ${({ theme }) => theme.spacing(1)};
+  font-size: ${({ theme }) => theme.typography.body2.fontSize};
+  border-bottom: 1px solid ${({ theme }) => theme.palette.divider1};
+
+  &:last-of-type {
+    border-bottom: none;
+  }
+
+  ${({ theme }) => theme.breakpoints.down('sm')} {
+    grid-template-columns: minmax(0, 1fr);
+  }
 `;
 
-const StyledEntityTitle = styled('div')`
-  font-size: 16px;
+const StyledTitle = styled(Box)`
+  min-width: 0;
+`;
+
+const StyledFields = styled(Box)`
+  display: grid;
+  align-content: start;
+  gap: ${({ theme }) => theme.spacing(0.5)};
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+const StyledField = styled(Box)`
   display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing(0, 1)};
 `;
 
-const StyledFieldLabel = styled(Box)`
-  text-align: right;
-  margin-left: 10px;
-`;
-
-const StyledFieldContent = styled(Box)`
-  margin-left: 10px;
-  word-break: break-all;
-`;
-
-const StyledSeparator = styled(Box)`
-  height: 1px;
-  background: ${({ theme }) => theme.palette.divider};
-  margin: 10px 0px;
+const StyledLabel = styled('span')`
+  color: ${({ theme }) => theme.palette.text.secondary};
 `;
 
 type Props = {
@@ -39,56 +49,57 @@ type Props = {
   showAllReferences?: boolean;
 };
 
-export const ActivityEntities: React.FC<React.PropsWithChildren<Props>> = ({
+export const ActivityEntities: FunctionComponent<Props> = ({
   activity,
   diffEnabled,
   showAllReferences,
 }) => {
+  const entities = activity.entities.filter(
+    (e) => e.fields.length || e.references.length
+  );
+  if (!entities.length) return null;
+
   return (
-    <StyledFields>
-      {activity.entities.map((entity, i) => {
-        if (!entity?.fields.length && !entity?.references.length) {
-          return null;
-        }
+    <div>
+      {entities.map((entity, i) => {
+        const references = entity.references.filter(
+          (ref) =>
+            showAllReferences || entity.options.description?.includes(ref.type)
+        );
         return (
-          <React.Fragment key={i}>
-            <StyledSeparator gridColumn="1 / span 2" />
-            <StyledEntityTitle
-              sx={{ gridColumn: '1 / span 2' }}
-              data-cy="activity-detail-entity"
-              data-cy-type={entity.type}
-            >
-              {entity.options.label?.()}
-              <EntityDescription
-                entity={entity}
-                showAllReferences={showAllReferences}
-              />
-            </StyledEntityTitle>
-            {entity.fields.map((field, i) => {
-              const label = field.options.label;
-              const value = formatDiff({
-                value: field.value,
-                options: field.options,
-                diffEnabled,
-                languageTag: field.languageTag,
-              });
-              return value ? (
-                <React.Fragment key={i}>
-                  {label && <StyledFieldLabel>{label?.()}:</StyledFieldLabel>}
-                  <StyledFieldContent
-                    gridColumn={!label ? '1 / span 2' : undefined}
-                    data-cy="activity-detail-field"
-                    data-cy-type={entity.type}
-                    data-cy-field={field.name}
-                  >
-                    {value}
-                  </StyledFieldContent>
-                </React.Fragment>
-              ) : null;
-            })}
-          </React.Fragment>
+          <StyledRow
+            key={i}
+            data-cy="activity-detail-entity"
+            data-cy-type={entity.type}
+          >
+            <StyledTitle>
+              <StyledLabel>{entity.options.label?.()}</StyledLabel>
+              {references.length > 0 && (
+                <AnyReference data={references} plain />
+              )}
+            </StyledTitle>
+            <StyledFields>
+              {entity.fields.map((field) => {
+                const label = field.options.label;
+                const value = formatDiff({ ...field, diffEnabled });
+                return (
+                  value && (
+                    <StyledField
+                      key={field.name}
+                      data-cy="activity-detail-field"
+                      data-cy-type={entity.type}
+                      data-cy-field={field.name}
+                    >
+                      {label && <StyledLabel>{label()}</StyledLabel>}
+                      <div>{value}</div>
+                    </StyledField>
+                  )
+                );
+              })}
+            </StyledFields>
+          </StyledRow>
         );
       })}
-    </StyledFields>
+    </div>
   );
 };

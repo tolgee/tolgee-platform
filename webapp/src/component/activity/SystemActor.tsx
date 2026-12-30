@@ -20,16 +20,20 @@ type ActorProps = {
   author?: Author;
 };
 
-export const ActorAvatar = ({ systemActor, author }: ActorProps) => {
+export const ActorAvatar = ({
+  systemActor,
+  author,
+  size = 24,
+}: ActorProps & { size?: number }) => {
   if (systemActor) {
-    return <SystemActorAvatar systemActor={systemActor} />;
+    return <SystemActorAvatar systemActor={systemActor} size={size} />;
   }
   if (!author) {
     return null;
   }
   return (
     <AvatarImg
-      size={24}
+      size={size}
       owner={{
         type: 'USER',
         id: author.id,
@@ -65,11 +69,12 @@ export const ActorName = ({
 
 type AvatarProps = {
   systemActor: string;
+  size?: number;
 };
 
-export const SystemActorAvatar = ({ systemActor }: AvatarProps) => {
+export const SystemActorAvatar = ({ systemActor, size = 24 }: AvatarProps) => {
   if (systemActor === 'AI_REVIEWER' || systemActor === 'AI_TRANSLATOR') {
-    return <AiActorAvatar />;
+    return <AiActorAvatar size={size} />;
   }
   return null;
 };
@@ -138,9 +143,11 @@ export const SystemActorLabel = ({
   return null;
 };
 
-const AiActorAvatar = () => {
+const AiActorAvatar = ({ size }: { size: number }) => {
   const theme = useTheme();
-  return <Stars width={24} height={24} color={theme.palette.secondary.main} />;
+  return (
+    <Stars width={size} height={size} color={theme.palette.secondary.main} />
+  );
 };
 
 type AiActorLabelProps = {

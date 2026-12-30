@@ -17,7 +17,7 @@ const getTranslation = (value: boolean | undefined) => {
 };
 
 export const getOutdatedChange = (input?: DiffValue<boolean>) => {
-  if (input?.new !== undefined) {
+  if (input && Boolean(input.old) !== Boolean(input.new)) {
     return (
       <StyledState>
         {getTranslation(input.old)}

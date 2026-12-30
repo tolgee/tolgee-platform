@@ -7,6 +7,7 @@ import { gcy, selectInProjectMenu } from '../../common/shared';
 import { getCell } from '../../common/state';
 import { createTag } from '../../common/tags';
 import { createTranslation } from '../../common/translations';
+import { E2ActivityChecker } from '../../compounds/E2ActivityChecker';
 
 describe('Project stats', () => {
   beforeEach(() => {
@@ -35,20 +36,20 @@ describe('Project stats', () => {
 
     selectInProjectMenu('Project Dashboard');
 
-    cy.gcy('activity-compact')
-      .contains('Comment state change')
-      .should('be.visible');
-    cy.gcy('activity-compact').contains('Added comment').should('be.visible');
-    cy.gcy('activity-compact')
-      .contains('Set translation state')
-      .should('be.visible');
-    cy.gcy('activity-compact')
-      .contains('Key tags updated')
-      .should('be.visible');
-    cy.gcy('activity-compact').contains('Created key').should('be.visible');
-    cy.gcy('activity-compact').contains('Created project').should('be.visible');
+    const activity = new E2ActivityChecker();
+    [
+      'TRANSLATION_COMMENT_SET_STATE',
+      'TRANSLATION_COMMENT_ADD',
+      'SET_TRANSLATION_STATE',
+      'KEY_TAGS_EDIT',
+      'CREATE_KEY',
+      'CREATE_PROJECT',
+    ].forEach((type) =>
+      activity.getActivity(type).scrollIntoView().should('be.visible')
+    );
 
-    openActivityDetail('Created key');
+    activity.getActivity('CREATE_KEY').click();
+    gcy('activity-detail-dialog').contains('new translation');
 
     // activity is accessible through external link
     cy.url().then((url) => {
@@ -58,7 +59,7 @@ describe('Project stats', () => {
         HOST + `/projects/${projectId}/activity-detail?activity=${activityId}`
       );
       cy.waitForDom();
-      cy.gcy('activity-detail-dialog').contains('Created key');
+      cy.gcy('activity-detail-dialog').contains('new translation');
     });
   });
 
@@ -97,15 +98,6 @@ describe('Project stats', () => {
     checkLabelRow('Untranslated', '25%', 2, 1);
   });
 });
-
-const openActivityDetail = (label: string) => {
-  cy.gcy('activity-compact')
-    .contains(label)
-    .closestDcy('activity-compact')
-    .findDcy('activity-compact-detail-button')
-    .click({ force: true });
-  cy.gcy('activity-detail-dialog').contains(label);
-};
 
 const checkLabelRow = (
   state: string,

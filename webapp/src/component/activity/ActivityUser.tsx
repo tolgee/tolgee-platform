@@ -39,14 +39,10 @@ const StyledUser = styled(Box)`
 
 type Props = {
   item: ActivityModel;
-  onlyTime?: boolean;
-  fullActorLabel?: boolean;
 };
 
 export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
   item,
-  onlyTime,
-  fullActorLabel,
 }) => {
   const date = new Date(item.timestamp);
   const formatDate = useDateFormatter();
@@ -62,11 +58,7 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
         </StyledAvatar>
       )}
       <StyledUser gridArea="user">
-        <ActorName
-          systemActor={systemActor}
-          author={item.author}
-          full={fullActorLabel}
-        />
+        <ActorName systemActor={systemActor} author={item.author} full />
         {item.impersonatedBy && (
           <StyledImpersonator>
             {t('activity_impersonated_by', {
@@ -77,7 +69,7 @@ export const ActivityUser: React.FC<React.PropsWithChildren<Props>> = ({
       </StyledUser>
       <Box gridArea="time">
         <StyledTime>
-          {!onlyTime && formatDate(date) + ' '}
+          {formatDate(date) + ' '}
           {formatDate(date, {
             hour: 'numeric',
             minute: 'numeric',

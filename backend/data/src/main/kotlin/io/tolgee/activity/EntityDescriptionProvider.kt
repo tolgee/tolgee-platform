@@ -8,6 +8,9 @@ import io.tolgee.activity.data.EntityDescriptionWithRelations
 import io.tolgee.model.EntityWithId
 import io.tolgee.util.EntityUtil
 import io.tolgee.util.urlHostOnly
+import jakarta.persistence.EntityNotFoundException
+import org.hibernate.Hibernate
+import org.hibernate.HibernateException
 import org.springframework.stereotype.Component
 import java.lang.reflect.Field
 import java.util.concurrent.ConcurrentHashMap
@@ -23,6 +26,8 @@ class EntityDescriptionProvider(
   fun getDescriptionWithRelations(entity: EntityWithId): EntityDescriptionWithRelations? {
     val description = getDescription(entity) ?: return null
 
+    if (!load(entity)) return description.toWithRelations(emptyMap())
+
     val realClass = entityUtil.getRealEntityClass(entity::class.java) ?: return description.toWithRelations(emptyMap())
     val paths = describingPaths(realClass)
     if (paths.isEmpty()) return description.toWithRelations(emptyMap())
@@ -31,6 +36,7 @@ class EntityDescriptionProvider(
     paths.forEach pathsForEach@{ path ->
       var realDescribingEntity: Any = entity
       path.steps.forEach { step ->
+        if (!load(realDescribingEntity)) return@pathsForEach
         val member = pathMember(realDescribingEntity::class.java, step) ?: return@pathsForEach
         realDescribingEntity = member.call(realDescribingEntity) ?: return@pathsForEach
       }
@@ -45,15 +51,28 @@ class EntityDescriptionProvider(
   fun getDescription(entity: EntityWithId): EntityDescription? {
     val entityClass = entityUtil.getRealEntityClass(entity::class.java) ?: return null
     val props = describingProps(entityClass)
+    val target = if (load(entity)) Hibernate.unproxy(entity) else entity
     val fieldValues = HashMap<String, Any?>(props.size)
     for ((name, field) in props) {
-      fieldValues[name] = withUrlReducedToHost(field, field.get(entity))
+      fieldValues[name] = withUrlReducedToHost(field, field.get(target))
     }
     return EntityDescription(
       entityClass.simpleName,
       entityId = entity.id,
       fieldValues,
     )
+  }
+
+  // Fields are read by reflection, which does not load a lazy entity.
+  private fun load(entity: Any): Boolean {
+    try {
+      Hibernate.initialize(entity)
+    } catch (e: HibernateException) {
+      return false
+    } catch (e: EntityNotFoundException) {
+      return false
+    }
+    return true
   }
 
   private fun withUrlReducedToHost(

@@ -61,8 +61,50 @@ export const StyledReferences = styled(Box)`
   }
 `;
 
+const StyledPlainReferences = styled(StyledReferences)`
+  && .reference {
+    background: transparent;
+    border: none;
+    padding: 0px;
+    max-height: none;
+  }
+
+  && .reference:not(.referenceLink) {
+    color: ${({ theme }) => theme.palette.text.primary};
+    font-weight: 500;
+  }
+
+  && .referenceComposed {
+    gap: 5px;
+  }
+
+  && .reference,
+  && .referenceComposed {
+    align-items: baseline;
+  }
+
+  && .reference span:has(img) {
+    align-self: center;
+  }
+
+  && .reference div:has(> img) {
+    width: auto !important;
+    height: auto !important;
+    border-radius: 0px;
+    overflow: visible;
+    filter: none;
+  }
+
+  && .reference img {
+    position: static;
+    width: auto;
+    height: 16px;
+  }
+`;
+
 type Props = {
   data: Reference[];
+  plain?: boolean;
 };
 
 const getReference = (reference: Reference) => {
@@ -90,12 +132,14 @@ const getReference = (reference: Reference) => {
 
 export const AnyReference: React.FC<React.PropsWithChildren<Props>> = ({
   data,
+  plain,
 }) => {
+  const Container = plain ? StyledPlainReferences : StyledReferences;
   return (
-    <StyledReferences>
+    <Container>
       {data.map((ref, i) => {
         return <React.Fragment key={i}>{getReference(ref)}</React.Fragment>;
       })}
-    </StyledReferences>
+    </Container>
   );
 };

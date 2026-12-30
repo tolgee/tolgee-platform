@@ -1,6 +1,7 @@
 package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.development.testDataBuilder.builders.KeyBuilder
+import io.tolgee.development.testDataBuilder.builders.ProjectBuilder
 import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.model.enums.OrganizationRoleType
@@ -101,6 +102,19 @@ class CommentMentionsTestData(
       viewLanguages = mutableSetOf(german)
     }
     return gerd
+  }
+
+  fun addOtherProject(): ProjectBuilder {
+    val otherProject =
+      root.addProject {
+        name = "Other project"
+        organizationOwner = userAccountBuilder.defaultOrganizationBuilder.self
+      }
+    otherProject.addLanguage {
+      name = "English"
+      tag = "en"
+    }
+    return otherProject
   }
 
   fun addDisabledThreadParticipant(): UserAccountBuilder {
