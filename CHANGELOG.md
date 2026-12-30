@@ -1,3 +1,11 @@
+## [3.270.3](https://github.com/tolgee/tolgee-platform/compare/v3.270.2...v3.270.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* tighten permission checks on key and translation endpoints ([#4259](https://github.com/tolgee/tolgee-platform/issues/4259)) ([7c44664](https://github.com/tolgee/tolgee-platform/commit/7c44664575277a6f8cdc9395b57eed0fdda485ba))
+* tighten permission checks on translation comments ([#4260](https://github.com/tolgee/tolgee-platform/issues/4260)) ([6e00d8f](https://github.com/tolgee/tolgee-platform/commit/6e00d8f12176b8dd779a31fdb6d780e3e4126de4))
+
 ## [3.270.2](https://github.com/tolgee/tolgee-platform/compare/v3.270.1...v3.270.2) (2026-12-29)
 
 
