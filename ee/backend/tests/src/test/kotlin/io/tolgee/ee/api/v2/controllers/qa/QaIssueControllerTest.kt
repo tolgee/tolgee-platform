@@ -4,16 +4,21 @@ import com.posthog.server.PostHog
 import io.tolgee.ActivityTestUtil
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.constants.Feature
+import io.tolgee.constants.Message
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.data.qa.QaCheckIssueIgnoreRequest
 import io.tolgee.ee.development.QaTestData
 import io.tolgee.ee.utils.QaTestUtil
 import io.tolgee.fixtures.andAssertThatJson
+import io.tolgee.fixtures.andHasErrorMessage
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNoContent
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.assertPostHogEventReported
+import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueMessage
+import io.tolgee.model.enums.qa.QaIssueState
 import io.tolgee.model.qa.TranslationQaIssue
 import io.tolgee.repository.qa.TranslationQaIssueRepository
 import io.tolgee.testing.AuthorizedControllerTest
@@ -26,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.ResultActions
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,6 +53,11 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
   lateinit var qa: QaTestUtil
 
   lateinit var testData: QaTestData
+  private lateinit var englishTranslator: UserAccount
+  private lateinit var frenchTranslator: UserAccount
+  private lateinit var frenchTaskAssignee: UserAccount
+  private lateinit var englishViewer: UserAccount
+  private lateinit var frenchViewer: UserAccount
 
   private val translationUrl
     get() = "/v2/projects/${testData.project.id}/translations/${testData.frTranslation.id}"
@@ -55,6 +66,12 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
   fun setup() {
     enabledFeaturesProvider.forceEnabled = setOf(Feature.QA_CHECKS)
     testData = QaTestData()
+    englishTranslator = testData.addMemberTranslatingOnly(testData.englishLanguage)
+    frenchTaskAssignee = testData.addMemberTranslatingOnly(testData.spanishLanguage)
+    testData.assignTranslateTask(frenchTaskAssignee, testData.frenchLanguage, testData.keyWithIssues)
+    frenchTranslator = testData.addMemberTranslatingOnly(testData.frenchLanguage)
+    englishViewer = testData.addMemberViewingOnly(testData.englishLanguage)
+    frenchViewer = testData.addMemberViewingOnly(testData.frenchLanguage)
     testDataService.saveTestData(testData.root)
     qa.testData = testData
     userAccount = testData.user
@@ -212,14 +229,7 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
     qa.runChecksAndPersist(testData.frTranslation)
     val issue = qa.getPersistedIssues(testData.frTranslation).first()
 
-    val request =
-      QaCheckIssueIgnoreRequest(
-        type = issue.type,
-        message = issue.message,
-        replacement = issue.replacement,
-        positionStart = issue.positionStart,
-        positionEnd = issue.positionEnd,
-      )
+    val request = issue.toRequest()
 
     performAuthPost(
       "$translationUrl/qa-issues/suppressions",
@@ -256,14 +266,7 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
     // First ignore it
     qa.ignoreIssue(issue)
 
-    val request =
-      QaCheckIssueIgnoreRequest(
-        type = issue.type,
-        message = issue.message,
-        replacement = issue.replacement,
-        positionStart = issue.positionStart,
-        positionEnd = issue.positionEnd,
-      )
+    val request = issue.toRequest()
 
     performAuthDelete(
       "$translationUrl/qa-issues/suppressions",
@@ -391,14 +394,7 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
     qa.runChecksAndPersist(testData.frTranslation)
     val issue = qa.getPersistedIssues(testData.frTranslation).first()
 
-    val request =
-      QaCheckIssueIgnoreRequest(
-        type = issue.type,
-        message = issue.message,
-        replacement = issue.replacement,
-        positionStart = issue.positionStart,
-        positionEnd = issue.positionEnd,
-      )
+    val request = issue.toRequest()
 
     performAuthPost(
       "$translationUrl/qa-issues/suppressions",
@@ -446,14 +442,7 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
     val issue = qa.getPersistedIssues(testData.frTranslation).first()
     qa.ignoreIssue(issue)
 
-    val request =
-      QaCheckIssueIgnoreRequest(
-        type = issue.type,
-        message = issue.message,
-        replacement = issue.replacement,
-        positionStart = issue.positionStart,
-        positionEnd = issue.positionEnd,
-      )
+    val request = issue.toRequest()
 
     performAuthDelete(
       "$translationUrl/qa-issues/suppressions",
@@ -563,6 +552,93 @@ class QaIssueControllerTest : AuthorizedControllerTest() {
           .doesNotContain(TranslationQaIssue::class.simpleName)
       }
   }
+
+  @Test
+  fun `does not return issues of a language the user cannot view`() {
+    qa.runChecksAndPersist(testData.frTranslation)
+    userAccount = englishViewer
+
+    performAuthGet("$translationUrl/qa-issues").andIsLanguageNotPermitted()
+  }
+
+  @Test
+  fun `returns issues of the only language the user can view`() {
+    qa.runChecksAndPersist(testData.frTranslation)
+    userAccount = frenchViewer
+
+    performAuthGet("$translationUrl/qa-issues").andIsOk.andAssertThatJson {
+      node("_embedded.qaIssues").isArray.isNotEmpty
+    }
+  }
+
+  @Test
+  fun `does not ignore an issue of a language the user cannot translate`() {
+    qa.runChecksAndPersist(testData.frTranslation)
+    val issue = qa.getPersistedIssues(testData.frTranslation).first()
+    userAccount = englishTranslator
+
+    performAuthPut("$translationUrl/qa-issues/${issue.id}/ignore", null).andIsLanguageNotPermitted()
+    performAuthPost("$translationUrl/qa-issues/suppressions", issue.toRequest()).andIsLanguageNotPermitted()
+
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.OPEN)
+  }
+
+  @Test
+  fun `does not unignore an issue of a language the user cannot translate`() {
+    qa.runChecksAndPersist(testData.frTranslation)
+    val issue = qa.getPersistedIssues(testData.frTranslation).first()
+    qa.ignoreIssue(issue)
+    userAccount = englishTranslator
+
+    performAuthPut("$translationUrl/qa-issues/${issue.id}/unignore", null).andIsLanguageNotPermitted()
+    performAuthDelete("$translationUrl/qa-issues/suppressions", issue.toRequest()).andIsLanguageNotPermitted()
+
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.IGNORED)
+  }
+
+  @Test
+  fun `ignores and unignores an issue of the only language the user can translate`() {
+    qa.runChecksAndPersist(testData.frTranslation)
+    val issue = qa.getPersistedIssues(testData.frTranslation).first()
+    userAccount = frenchTranslator
+
+    performAuthPut("$translationUrl/qa-issues/${issue.id}/ignore", null).andIsOk
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.IGNORED)
+    performAuthPut("$translationUrl/qa-issues/${issue.id}/unignore", null).andIsOk
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.OPEN)
+    performAuthPost("$translationUrl/qa-issues/suppressions", issue.toRequest()).andIsOk
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.IGNORED)
+    performAuthDelete("$translationUrl/qa-issues/suppressions", issue.toRequest()).andIsOk
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.OPEN)
+  }
+
+  @Test
+  fun `ignores an issue of a language the user cannot translate when assigned to its translate task`() {
+    val issue = qa.getPersistedIssues(testData.keyWithIssuesFrTranslation).first()
+    userAccount = frenchTaskAssignee
+
+    performAuthPut(
+      "/v2/projects/${testData.project.id}/translations/${testData.keyWithIssuesFrTranslation.id}" +
+        "/qa-issues/${issue.id}/ignore",
+      null,
+    ).andIsOk
+
+    assertThat(stateOf(issue)).isEqualTo(QaIssueState.IGNORED)
+  }
+
+  private fun ResultActions.andIsLanguageNotPermitted() =
+    andIsForbidden.andHasErrorMessage(Message.LANGUAGE_NOT_PERMITTED)
+
+  private fun stateOf(issue: TranslationQaIssue) = qaIssueRepository.findById(issue.id).get().state
+
+  private fun TranslationQaIssue.toRequest() =
+    QaCheckIssueIgnoreRequest(
+      type = type,
+      message = message,
+      replacement = replacement,
+      positionStart = positionStart,
+      positionEnd = positionEnd,
+    )
 
   private fun virtualCaseMismatchRequest() =
     QaCheckIssueIgnoreRequest(

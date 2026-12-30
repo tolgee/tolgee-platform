@@ -42,7 +42,9 @@ principal is never consulted for authorization, and it cannot be relied on to be
 
 This covers the STOMP endpoint at `/websocket` only. The EE QA-preview endpoint `/ws/qa-preview`
 (`QaCheckPreviewWebSocketHandler`) authenticates separately, from a token in its own init message, and accepts a
-JWT alone — an OAuth token, a project API key and a PAT all fail there. It applies the same admin access restriction.
+JWT alone — an OAuth token, a project API key and a PAT all fail there. It applies the same admin access restriction. It
+refuses a language the user may not view, and leaves out the comparison with the base text when the user may not view
+the base language.
 
 ## Refusals: silent deny vs closing the socket
 

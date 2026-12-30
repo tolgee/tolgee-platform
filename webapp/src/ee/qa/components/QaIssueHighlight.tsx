@@ -40,7 +40,8 @@ export const QaIssueHighlight = ({
   translationId,
 }: QaIssueHighlightProps) => {
   const project = useProject();
-  const { correctTranslation, canEditTranslation } = useTranslationsActions();
+  const { correctTranslation, canEditTranslation, canIgnoreQaIssues } =
+    useTranslationsActions();
   const reportEvent = useReportEvent();
 
   const { replacement, positionStart, positionEnd } = issue;
@@ -98,7 +99,9 @@ export const QaIssueHighlight = ({
             issue={issue}
             text={translationText}
             onCorrect={handleCorrect}
-            onIgnore={handleIgnore}
+            onIgnore={
+              canIgnoreQaIssues(translationId) ? handleIgnore : undefined
+            }
           />
         </div>
       }

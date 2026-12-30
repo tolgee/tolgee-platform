@@ -3,6 +3,7 @@ package io.tolgee.ee.api.v2.controllers.qa
 import io.sentry.Sentry
 import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.ee.data.qa.QaCheckPreviewDone
 import io.tolgee.ee.data.qa.QaCheckPreviewError
 import io.tolgee.ee.data.qa.QaCheckPreviewResult
@@ -21,6 +22,7 @@ import io.tolgee.model.enums.Scope
 import io.tolgee.model.qa.TranslationQaIssue
 import io.tolgee.security.authentication.AdminIpGuard
 import io.tolgee.security.authentication.JwtService
+import io.tolgee.security.authentication.TolgeeAuthentication
 import io.tolgee.security.authentication.withSecurityContext
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.language.LanguageService
@@ -156,9 +158,13 @@ class QaCheckPreviewWebSocketHandler(
         json.get("languageTag")?.asString()
           ?: throw IllegalArgumentException("Missing languageTag")
 
-      checkAuth(session, token, projectId)
-      checkFeatureEnabled(projectId)
-      initializeState(session, projectId, languageTag, keyId)
+      withSecurityContext(authenticate(session, token)) {
+        securityService.checkProjectPermission(projectId, Scope.TRANSLATIONS_VIEW)
+        checkFeatureEnabled(projectId)
+        val language = languageService.findByTag(languageTag, projectId)
+        language?.let { securityService.checkLanguageViewPermission(projectId, listOf(it.id)) }
+        initializeState(session, projectId, languageTag, language, keyId)
+      }
     } catch (e: IllegalArgumentException) {
       logger.debug("WebSocket init validation failed", e)
       sendMessage(session, QaCheckPreviewError(message = e.message ?: "Invalid request"))
@@ -174,20 +180,12 @@ class QaCheckPreviewWebSocketHandler(
     }
   }
 
-  private fun checkAuth(
+  private fun authenticate(
     session: WebSocketSession,
     token: String,
-    projectId: Long,
-  ) {
+  ): TolgeeAuthentication {
     val clientIp = ClientIpHandshakeInterceptor.clientIpFrom(session.attributes)
-    val auth = adminIpGuard.restrict(jwtService.validateToken(token), clientIp)
-    withSecurityContext(auth) {
-      securityService.checkProjectPermission(
-        projectId = projectId,
-        requiredPermission = Scope.TRANSLATIONS_VIEW,
-        user = auth.principal,
-      )
-    }
+    return adminIpGuard.restrict(jwtService.validateToken(token), clientIp)
   }
 
   private fun checkFeatureEnabled(projectId: Long) {
@@ -201,6 +199,7 @@ class QaCheckPreviewWebSocketHandler(
     session: WebSocketSession,
     projectId: Long,
     languageTag: String,
+    language: LanguageDto?,
     keyId: Long?,
   ) {
     val key = keyId?.let { keyService.get(projectId, it) }
@@ -208,17 +207,7 @@ class QaCheckPreviewWebSocketHandler(
     val baseLanguage = languageService.getProjectBaseLanguage(projectId)
     val baseTag: String? = baseLanguage.tag.takeIf { languageTag != it }
 
-    val baseText: String? =
-      if (baseTag != null && keyId != null) {
-        translationService
-          .getTranslations(listOf(keyId), listOf(baseLanguage.id))
-          .firstOrNull()
-          ?.text
-      } else {
-        null
-      }
-
-    val language = languageService.findByTag(languageTag, projectId)
+    val baseText = baseTag?.let { findViewableText(projectId, keyId, baseLanguage) }
 
     val translationId: Long? =
       if (keyId != null && language != null) {
@@ -260,6 +249,16 @@ class QaCheckPreviewWebSocketHandler(
         organizationOwnerId = project.organizationOwnerId,
         glossaryEnabled = glossaryEnabled,
       )
+  }
+
+  private fun findViewableText(
+    projectId: Long,
+    keyId: Long?,
+    language: LanguageDto,
+  ): String? {
+    if (keyId == null) return null
+    if (securityService.filterViewPermissionByTag(projectId, listOf(language.tag)).isEmpty()) return null
+    return translationService.getTranslations(listOf(keyId), listOf(language.id)).firstOrNull()?.text
   }
 
   override fun handleTextMessage(

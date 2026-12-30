@@ -118,7 +118,11 @@ class EeStartBatchJobController(
 
     val languageIds =
       data.languageIds
-        ?: languageService.getProjectLanguages(projectId).map { it.id }
+        ?: securityService
+          .filterTranslatePermissionByLanguageId(
+            projectId,
+            languageService.getProjectLanguages(projectId).map { it.id },
+          ).toList()
 
     val target = TranslationTargetProduct(data.keyIds, languageIds)
     if (target.isEmpty()) {
