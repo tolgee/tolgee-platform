@@ -14,6 +14,7 @@ import { useOrganization } from '../useOrganization';
 export const UpdateRoleButton: FunctionComponent<
   React.PropsWithChildren<{
     user: components['schemas']['UserAccountWithOrganizationRoleModel'];
+    canManage: boolean;
   }>
 > = (props) => {
   const queryClient = useQueryClient();
@@ -48,9 +49,11 @@ export const UpdateRoleButton: FunctionComponent<
 
   return (
     <RoleMenu
-      onSelect={(role) => handleSet(role)}
+      onSelect={handleSet}
       role={props.user.organizationRole}
-      buttonProps={{ disabled: props.user.id === currentUser?.id }}
+      buttonProps={{
+        disabled: !props.canManage || props.user.id === currentUser?.id,
+      }}
     />
   );
 };

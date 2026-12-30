@@ -629,6 +629,7 @@ class ProjectService(
     id: Long,
     userIds: List<Long>,
   ): Map<Long, List<Project>> {
+    if (userIds.isEmpty()) return emptyMap()
     val result = projectRepository.getProjectsWithDirectPermissions(id, userIds)
     return result
       .map { it[0] as Long to it[1] as Project }

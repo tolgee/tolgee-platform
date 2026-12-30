@@ -1,5 +1,5 @@
 import { FunctionComponent, useEffect, useState } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { PaginatedHateoasList } from 'tg.component/common/list/PaginatedHateoasList';
@@ -8,21 +8,24 @@ import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { BaseOrganizationSettingsView } from '../components/BaseOrganizationSettingsView';
 import { useOrganization } from '../useOrganization';
 import { MemberItem } from './MemberItem';
-import { SimpleList } from 'tg.component/common/list/SimpleList';
-import { InviteDialog } from './InviteDialog';
-import { InvitationItem } from './InvitationItem';
+import { OrganizationInvitations } from 'tg.views/organizations/members/OrganizationInvitations';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useReportEvent } from 'tg.hooks/useReportEvent';
+import { useIsAdmin, useIsAdminOrSupporter } from 'tg.globalContext/helpers';
 
 export const OrganizationMembersView: FunctionComponent<
   React.PropsWithChildren<unknown>
 > = () => {
   const organization = useOrganization();
   const { t } = useTranslate();
+  const isAdmin = useIsAdmin();
+  const isAdminOrSupporter = useIsAdminOrSupporter();
+  const isOwner = organization?.currentUserRole === 'OWNER';
+  const canViewInvitations = isOwner || isAdminOrSupporter;
+  const canManageMembers = isOwner || isAdmin;
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [inviteOpen, setInviteOpen] = useState(false);
 
   const membersLoadable = useApiQuery({
     url: '/v2/organizations/{id}/users',
@@ -38,18 +41,6 @@ export const OrganizationMembersView: FunctionComponent<
       keepPreviousData: true,
     },
   });
-
-  const invitationsLoadable = useApiQuery({
-    url: '/v2/organizations/{organizationId}/invitations',
-    method: 'get',
-    path: { organizationId: organization!.id },
-    options: {
-      keepPreviousData: true,
-    },
-  });
-
-  const invitations =
-    invitationsLoadable.data?._embedded?.organizationInvitations;
 
   const reportEvent = useReportEvent();
 
@@ -72,40 +63,9 @@ export const OrganizationMembersView: FunctionComponent<
         ],
       ]}
     >
-      <Box
-        mb={1}
-        display="flex"
-        justifyContent="space-between"
-        alignItems="center"
-      >
-        <Typography variant="h6">{t('invitations_title')}</Typography>
-        <Button
-          color="primary"
-          variant="contained"
-          onClick={() => setInviteOpen(true)}
-          data-cy="invite-generate-button"
-        >
-          {t('invitations_invite_button')}
-        </Button>
-      </Box>
-
-      {!invitations && !invitationsLoadable.isLoading && (
-        <Box m={4} display="flex" justifyContent="center">
-          <Typography color="textSecondary">
-            {t('invite_user_nothing_found')}
-          </Typography>
-        </Box>
+      {canViewInvitations && (
+        <OrganizationInvitations canManage={canManageMembers} />
       )}
-
-      {invitations?.length && (
-        <SimpleList
-          data={invitations}
-          renderItem={(i) => <InvitationItem invitation={i} />}
-        />
-      )}
-      <InviteDialog onClose={() => setInviteOpen(false)} open={inviteOpen} />
-
-      <Box mt={4} />
       <PaginatedHateoasList
         loadable={membersLoadable}
         title={<T keyName="organization_members_view_title" />}
@@ -118,7 +78,9 @@ export const OrganizationMembersView: FunctionComponent<
             </Typography>
           </Box>
         }
-        renderItem={(user) => <MemberItem user={user} />}
+        renderItem={(user) => (
+          <MemberItem user={user} canManage={canManageMembers} />
+        )}
       />
     </BaseOrganizationSettingsView>
   );
