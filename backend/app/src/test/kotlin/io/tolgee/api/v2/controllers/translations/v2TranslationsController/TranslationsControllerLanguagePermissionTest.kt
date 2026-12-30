@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import java.util.Date
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -157,6 +158,19 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `omits a language that is being deleted (all translation endpoint)`() {
+    executeInNewTransaction {
+      languageService.getEntity(testData.germanLanguage.id).deletedAt = Date()
+    }
+    userAccount = testData.translateAllUser
+    performProjectAuthGet("/translations/en,de").andIsOk.andAssertThatJson {
+      node("de").isAbsent()
+      node("en").isPresent
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `returns only permitted languages (translation view endpoint)`() {
     userAccount = testData.viewEnOnlyUser
     performProjectAuthGet("/translations?languages=en&languages=de")
@@ -164,6 +178,22 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
         node("_embedded.keys[0].translations.de").isAbsent()
         node("_embedded.keys[0].translations.en").isPresent
       }.andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `returns only permitted languages from languagesToReturn`() {
+    userAccount = testData.translateUser
+    performProjectAuthPut(
+      "/translations",
+      SetTranslationsWithKeyDto(
+        key = "key",
+        translations = mapOf("en" to "changed"),
+        languagesToReturn = setOf("en", "de"),
+      ),
+    ).andIsOk.andAssertThatJson {
+      node("translations").isObject.containsOnlyKeys("en")
+    }
   }
 
   private fun performUpdate(lang: String) =

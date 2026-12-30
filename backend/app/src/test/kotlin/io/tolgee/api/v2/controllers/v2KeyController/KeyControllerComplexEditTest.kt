@@ -805,7 +805,25 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
     ).andIsForbiddenFor(Scope.SCREENSHOTS_UPLOAD)
   }
 
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.BATCH_JOBS_VIEW])
+  @Test
+  fun `denies an update without changes without keys view`() {
+    performFirstKeyEdit(ComplexEditKeyDto(name = testData.firstKey.name)).andIsForbidden
+  }
+
   @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT])
+  @Test
+  fun `response omits screenshots without screenshots view`() {
+    performNoopEditOfKeyWithScreenshot().andIsOk.andAssertThatJson { node("screenshots").isArray.isEmpty() }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.SCREENSHOTS_VIEW])
+  @Test
+  fun `response contains screenshots with screenshots view`() {
+    performNoopEditOfKeyWithScreenshot().andIsOk.andAssertThatJson { node("screenshots").isArray.hasSize(1) }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.KEYS_EDIT, Scope.TRANSLATIONS_VIEW])
   @Test
   fun `checks permissions on translations`() {
     performFirstKeyEdit(
@@ -839,6 +857,12 @@ class KeyControllerComplexEditTest : ProjectAuthControllerTest("/v2/projects/") 
       ),
     ).andIsForbiddenFor(Scope.TRANSLATIONS_EDIT)
   }
+
+  private fun performNoopEditOfKeyWithScreenshot(): ResultActions =
+    performProjectAuthPut(
+      "keys/${testData.keyWithReferences.id}/complex-update",
+      ComplexEditKeyDto(name = testData.keyWithReferences.name),
+    )
 
   private fun performFirstKeyEdit(dto: ComplexEditKeyDto): ResultActions =
     performProjectAuthPut("keys/${testData.firstKey.id}/complex-update", dto)

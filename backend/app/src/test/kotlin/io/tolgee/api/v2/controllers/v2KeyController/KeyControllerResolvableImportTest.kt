@@ -9,7 +9,9 @@ import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.node
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.key.screenshotReference.KeyInScreenshotPosition
+import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.BeforeEach
@@ -658,6 +660,20 @@ class KeyControllerResolvableImportTest : ProjectAuthControllerTest("/v2/project
       assertTranslationText("namespace-1", "key-1", "en", "new")
       assertTranslationText("namespace-1", "key-2", "en", "existing translation")
     }
+  }
+
+  @Test
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.BATCH_JOBS_VIEW])
+  fun `denies an import without translations without keys view`() {
+    performProjectAuthPost(
+      "keys/import-resolvable",
+      mapOf(
+        "keys" to
+          listOf(
+            mapOf("name" to "key-1", "namespace" to "namespace-1", "translations" to mapOf<String, Any>()),
+          ),
+      ),
+    ).andIsForbidden
   }
 
   // 1000x1000 stays under ImageConverter's 3MP resize threshold, so the stored screenshot keeps
