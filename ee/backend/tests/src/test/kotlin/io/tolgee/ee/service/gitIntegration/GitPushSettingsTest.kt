@@ -286,6 +286,22 @@ class GitPushSettingsTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an unreadable companion of the base language file stops the push`() {
+    testData.setAppleStrings()
+    testData.setExistingKeysOnly()
+    save(
+      "ios/en.lproj/Localizable.strings" to "\"hello\" = \"Hi\";\n",
+      "ios/en.lproj/Localizable.stringsdict" to "not a property list",
+    )
+
+    val result = push()
+
+    result.lastError.assert.isEqualTo(Message.GIT_REPOSITORY_FILE_INVALID)
+    result.lastErrorDetail.assert.isEqualTo("ios/en.lproj/Localizable.stringsdict")
+    provider.tip(repository, "tolgee/${testData.project.id}/main").assert.isNull()
+  }
+
+  @Test
   fun `a deleted key is listed even when another namespace has a key of the same name`() {
     testData.addTitleDeletedInOneNamespace()
     save(

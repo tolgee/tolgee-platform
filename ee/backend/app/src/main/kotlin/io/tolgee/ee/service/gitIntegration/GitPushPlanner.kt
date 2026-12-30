@@ -304,15 +304,18 @@ class GitPushPlanner(
     return exported
       .mapNotNull { (path, content) ->
         val basePath =
-          baseFiles[path] ?: format.companionOf(path)?.let { baseFiles[it] }?.let { format.companionOf(it) }
-        val base = basePath?.let { baseFileContents[it] }
-        val companionBase = basePath?.let { format.companionOf(it) }?.let { baseFileContents[it] }
+          baseFiles[path]
+            ?: format.companionOf(path)?.let { baseFiles[it] }?.let { format.companionOf(it) }
+            ?: return@mapNotNull null
+        val companionPath = format.companionOf(basePath)
+        val base = baseFileContents[basePath]
+        val companionBase = companionPath?.let { baseFileContents[it] }
         val reference = base ?: companionBase ?: return@mapNotNull null
-        val referencePath = basePath.takeIf { base != null } ?: basePath?.let { format.companionOf(it) }
         try {
           format.keepExisting(content, reference, companionBase.takeIf { base != null })?.let { path to it }
         } catch (e: GitFileMergeException) {
-          throw GitProviderException(e.messageCode, referencePath)
+          val isInBase = base != null && !e.isInCompanion
+          throw GitProviderException(e.messageCode, basePath.takeIf { isInBase } ?: companionPath)
         }
       }.toMap()
   }

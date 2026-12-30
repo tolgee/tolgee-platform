@@ -12,6 +12,7 @@ class GitMergedFile(
 /** The repository's file cannot be merged with what Tolgee exports. */
 class GitFileMergeException(
   val messageCode: Message,
+  val isInCompanion: Boolean = false,
 ) : RuntimeException(messageCode.name)
 
 /** How the translation files of one format are written to a repository. */
@@ -69,7 +70,10 @@ fun GitFileFormatInterface.wasEditedInGit(
   if (current == null) return true
   // A file that cannot be read is nothing to compare with. When it is the current one, the push
   // fails on it by itself and says why.
-  val merged = runCatching { keepExisting(synced, exported)?.let { merge(current, it) } }.getOrNull() ?: return false
+  val merged =
+    runCatching { keepExisting(synced, exported)?.let { merge(current, it) } }
+      .getOrElse { return it is GitFileMergeException && it.messageCode == Message.GIT_REPOSITORY_FILE_CONFLICT }
+      ?: return false
   return merged.changedKeys + merged.addedKeys > 0
 }
 

@@ -53,6 +53,16 @@ class GitEditedInGitTest {
   }
 
   @Test
+  fun `a text that became nested texts in Git is an edit`() {
+    val format = GitFileFormats.of(ExportFormat.JSON)
+    val synced = """{"a":"old"}"""
+    val exported = """{"a":{"b":"from Tolgee"}}"""
+
+    assertThat(format.wasEditedInGit(synced, """{"a":{"b":"from Git"}}""", exported)).isTrue()
+    assertThat(format.wasEditedInGit(synced, synced, exported)).isFalse()
+  }
+
+  @Test
   fun `a deleted file is an edit`() {
     kinds.forEach { kind ->
       assertThat(kind.format.wasEditedInGit(kind.write(left), null, kind.write(exported)))
