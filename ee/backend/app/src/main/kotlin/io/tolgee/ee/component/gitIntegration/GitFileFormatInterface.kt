@@ -67,13 +67,13 @@ fun GitFileFormatInterface.wasEditedInGit(
   current: String?,
   exported: String,
 ): Boolean {
-  if (current == null) return true
   // A file that cannot be read is nothing to compare with. When it is the current one, the push
   // fails on it by itself and says why.
+  val left = runCatching { keepExisting(synced, exported) }.getOrNull() ?: return false
+  if (current == null) return true
   val merged =
-    runCatching { keepExisting(synced, exported)?.let { merge(current, it) } }
+    runCatching { merge(current, left) }
       .getOrElse { return it is GitFileMergeException && it.messageCode == Message.GIT_REPOSITORY_FILE_CONFLICT }
-      ?: return false
   return merged.changedKeys + merged.addedKeys > 0
 }
 

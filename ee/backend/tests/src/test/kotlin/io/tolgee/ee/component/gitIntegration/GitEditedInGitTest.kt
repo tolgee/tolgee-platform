@@ -63,6 +63,15 @@ class GitEditedInGitTest {
   }
 
   @Test
+  fun `a deleted file without a key Tolgee pushes is not an edit`() {
+    kinds.forEach { kind ->
+      assertThat(kind.format.wasEditedInGit(kind.write(mapOf("mine" to "Mine")), null, kind.write(exported)))
+        .describedAs(kind.name)
+        .isFalse()
+    }
+  }
+
+  @Test
   fun `a deleted file is an edit`() {
     kinds.forEach { kind ->
       assertThat(kind.format.wasEditedInGit(kind.write(left), null, kind.write(exported)))
