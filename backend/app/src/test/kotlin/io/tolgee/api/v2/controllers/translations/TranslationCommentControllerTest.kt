@@ -7,12 +7,16 @@ import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyD
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsCreated
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.node
+import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -25,10 +29,12 @@ import java.math.BigDecimal
 @AutoConfigureMockMvc
 class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var testData: TranslationCommentsTestData
+  lateinit var englishOnlyViewer: UserAccount
 
   @BeforeEach
   fun setup() {
     testData = TranslationCommentsTestData()
+    englishOnlyViewer = testData.addEnglishOnlyViewer()
     testDataService.saveTestData(testData.root)
     this.projectSupplier = { testData.project }
     userAccount = testData.user
@@ -62,6 +68,43 @@ class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects
         node("createdAt").isNumber.isGreaterThan(BigDecimal(1624985181827))
         node("updatedAt").isNumber.isGreaterThan(BigDecimal(1624985181827))
       }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.SCREENSHOTS_VIEW, Scope.KEYS_VIEW, Scope.BATCH_JOBS_VIEW])
+  @Test
+  fun `does not return comments to API key without translations view scope`() {
+    performProjectAuthGet("translations/${testData.translation.id}/comments").andIsForbidden
+    performProjectAuthGet("translations/${testData.translation.id}/comments/${testData.firstComment.id}").andIsForbidden
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_VIEW])
+  @Test
+  fun `returns comments to API key with translations view scope`() {
+    performProjectAuthGet("translations/${testData.translation.id}/comments").andIsOk
+    performProjectAuthGet("translations/${testData.translation.id}/comments/${testData.firstComment.id}").andIsOk
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not return comments in language the user cannot view`() {
+    userAccount = englishOnlyViewer
+    val czechTranslation = testData.translation
+    val czechComment = testData.firstComment
+    performProjectAuthGet("translations/${czechTranslation.id}/comments").andIsForbidden
+    performProjectAuthGet("translations/${czechTranslation.id}/comments/${czechComment.id}").andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `returns comments in language the user can view`() {
+    userAccount = englishOnlyViewer
+    val englishTranslationId =
+      executeInNewTransaction {
+        translationService.find(testData.aKey, testData.englishLanguage).get().id
+      }
+    performProjectAuthGet("translations/$englishTranslationId/comments").andIsOk.andAssertThatJson {
+      node("page.totalElements").isEqualTo(2)
+    }
   }
 
   @ProjectJWTAuthTestMethod

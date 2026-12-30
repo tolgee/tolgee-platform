@@ -114,6 +114,17 @@ class TranslationCommentsTestData {
         }.self
     }
 
+  fun addEnglishOnlyViewer(): UserAccount {
+    val viewer = root.addUserAccount { username = "english-only-viewer" }.self
+    projectBuilder.addPermission {
+      user = viewer
+      type = null
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW)
+      viewLanguages = mutableSetOf(englishLanguage)
+    }
+    return viewer
+  }
+
   fun addE2eTestData() {
     this.root.apply {
       val jindra =

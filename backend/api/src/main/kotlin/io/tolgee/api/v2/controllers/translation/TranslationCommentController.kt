@@ -20,6 +20,7 @@ import io.tolgee.hateoas.translations.comments.TranslationCommentModelAssembler
 import io.tolgee.hateoas.translations.comments.TranslationWithCommentModel
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationCommentState
+import io.tolgee.model.translation.Translation
 import io.tolgee.model.translation.TranslationComment
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
@@ -76,13 +77,13 @@ class TranslationCommentController(
     summary = "Get translation comments",
     description = "Returns translation comments of translation",
   )
-  @UseDefaultPermissions
+  @RequiresProjectPermissions([Scope.TRANSLATIONS_VIEW])
   @AllowApiAccess
   fun getAll(
     @PathVariable translationId: Long,
     @ParameterObject pageable: Pageable,
   ): PagedModel<TranslationCommentModel> {
-    val translation = translationService.get(projectHolder.project.id, translationId)
+    val translation = getViewableTranslation(translationId)
     val page = translationCommentService.getPaged(translation, pageable)
     return pagedResourcesAssembler.toModel(page, translationCommentModelAssembler.forPage(page.content))
   }
@@ -91,14 +92,21 @@ class TranslationCommentController(
   @Operation(
     summary = "Get one translation comment",
   )
-  @UseDefaultPermissions
+  @RequiresProjectPermissions([Scope.TRANSLATIONS_VIEW])
   @AllowApiAccess
   fun get(
     @PathVariable translationId: Long,
     @PathVariable commentId: Long,
   ): TranslationCommentModel {
+    getViewableTranslation(translationId)
     val comment = translationCommentService.getWithAuthorFetched(projectHolder.project.id, translationId, commentId)
     return translationCommentModelAssembler.toModel(comment)
+  }
+
+  private fun getViewableTranslation(translationId: Long): Translation {
+    val translation = translationService.get(projectHolder.project.id, translationId)
+    securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(translation.language.id))
+    return translation
   }
 
   @PutMapping(value = ["{translationId}/comments/{commentId}"])
