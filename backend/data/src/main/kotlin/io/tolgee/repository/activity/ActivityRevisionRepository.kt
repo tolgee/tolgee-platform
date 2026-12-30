@@ -6,6 +6,7 @@ import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.model.activity.ActivityRevision
 import io.tolgee.repository.ProjectRepository.Companion.PUBLIC_PROJECT_VISIBILITY
 import io.tolgee.repository.activity.ActivityModifiedEntityRepository.Companion.HAS_VISIBLE_CHANGE
+import io.tolgee.repository.activity.ActivityModifiedEntityRepository.Companion.NOT_IN_HIDDEN_LANGUAGE
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -21,6 +22,17 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     projectId: Long,
     pageable: Pageable,
     types: List<ActivityType>,
+    branchId: Long? = null,
+    defaultBranchId: Long? = null,
+    hiddenWithoutChanges: List<ActivityType> = ActivityType.hiddenWithoutChanges,
+  ): Page<ActivityRevision>
+
+  @Query(value = VISIBLE_IN_LANGUAGES, countQuery = "select count(ar.id) $VISIBLE_IN_LANGUAGES")
+  fun getForProjectInLanguages(
+    projectId: Long,
+    pageable: Pageable,
+    types: List<ActivityType>,
+    viewLanguageIds: Collection<Long>,
     branchId: Long? = null,
     defaultBranchId: Long? = null,
     hiddenWithoutChanges: List<ActivityType> = ActivityType.hiddenWithoutChanges,
@@ -96,6 +108,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
       left join Branch b on me.branchId = b.id
       where ar.id in :revisionIds
       and ar.type in :allowedTypes
+      and (:viewLanguageIds is null or $NOT_IN_HIDDEN_LANGUAGE)
       and $HAS_VISIBLE_CHANGE
       and $IN_BRANCH_SCOPE
       group by ar.id, me.entityClass
@@ -106,6 +119,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     allowedTypes: Collection<ActivityType>,
     branchId: Long? = null,
     allActiveBranches: Boolean = false,
+    viewLanguageIds: Collection<Long>?,
   ): List<Array<Any>>
 
   @Query(
@@ -118,6 +132,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
       left join Branch b on me.branchId = b.id
       where ar.id in :revisionIds
       and me.entityClass in ('Key', 'Translation')
+      and (:viewLanguageIds is null or $NOT_IN_HIDDEN_LANGUAGE)
       and $HAS_VISIBLE_CHANGE
       and $IN_BRANCH_SCOPE
       group by ar.id
@@ -127,6 +142,7 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
     revisionIds: List<Long>,
     branchId: Long?,
     allActiveBranches: Boolean,
+    viewLanguageIds: Collection<Long>?,
     added: RevisionType = RevisionType.ADD,
     deleted: RevisionType = RevisionType.DEL,
   ): List<Array<Any>>
@@ -208,6 +224,19 @@ interface ActivityRevisionRepository : JpaRepository<ActivityRevision, Long> {
       or exists (
         select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $ON_BRANCH and $HAS_VISIBLE_CHANGE
       )
+    )
+    """
+
+    /**
+     * The merged `exists` is faster here, unlike in [VISIBLE_IN_PROJECT]: checking the language reads each row anyway.
+     */
+    private const val VISIBLE_IN_LANGUAGES = """
+    from ActivityRevision ar
+    where ar.projectId = :projectId and ar.batchJobChunkExecution is null and ar.type in :types
+    and exists (
+      select 1 from ActivityModifiedEntity me
+      where me.activityRevision = ar and $ON_BRANCH and $NOT_IN_HIDDEN_LANGUAGE
+      and (ar.type not in :hiddenWithoutChanges or $HAS_VISIBLE_CHANGE)
     )
     """
 

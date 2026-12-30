@@ -24,6 +24,12 @@ class ComputedPermissionDto(
   fun canChangeState(languageId: Long) =
     isLanguagePermitted(Scope.TRANSLATIONS_STATE_EDIT, stateChangeLanguageIds, languageId)
 
+  val viewLanguageRestriction: Set<Long>?
+    get() {
+      if (Scope.TRANSLATIONS_VIEW !in expandedScopes) return emptySet()
+      return viewLanguageIds.orEmpty().toSet().takeUnless { isAllLanguagesPermitted(it) }
+    }
+
   private fun isLanguagePermitted(
     scope: Scope,
     permittedLanguageIds: Collection<Long>?,

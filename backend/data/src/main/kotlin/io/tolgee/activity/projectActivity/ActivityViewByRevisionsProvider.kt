@@ -13,6 +13,7 @@ import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.Branch_
 import io.tolgee.model.views.activity.ModifiedEntityView
 import io.tolgee.model.views.activity.ProjectActivityView
+import io.tolgee.repository.activity.ActivityModifiedEntityRepository
 import io.tolgee.repository.activity.ActivityRevisionRepository
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
@@ -31,12 +32,16 @@ class ActivityViewByRevisionsProvider(
    * this parameter specifies what's the maximum per-entity modification to be included in the list.
    */
   private val onlyCountInListAbove: Int = 0,
+  private val viewLanguageIds: Set<Long>?,
 ) {
   val userAccountService: UserAccountService =
     applicationContext.getBean(UserAccountService::class.java)
 
   private val activityRevisionRepository: ActivityRevisionRepository =
     applicationContext.getBean(ActivityRevisionRepository::class.java)
+
+  private val activityModifiedEntityRepository: ActivityModifiedEntityRepository =
+    applicationContext.getBean(ActivityModifiedEntityRepository::class.java)
 
   private val entityManager: EntityManager =
     applicationContext.getBean(EntityManager::class.java)
@@ -88,7 +93,7 @@ class ActivityViewByRevisionsProvider(
 
     counts = getCounts()
 
-    rawModifiedEntities = getModifiedEntitiesRaw()
+    rawModifiedEntities = withoutHiddenLanguages(getModifiedEntitiesRaw())
 
     allRelationData = RelationDataProvider(entityManager, rawModifiedEntities).provide()
 
@@ -112,7 +117,7 @@ class ActivityViewByRevisionsProvider(
         val revisionIds = revisions.map { it.id }
         applicationContext
           .getBean(providerClass.java)
-          .provide(revisionIds, branchScope)
+          .provide(revisionIds, branchScope, viewLanguageIds)
           .forEach(result::put)
       }
 
@@ -128,6 +133,7 @@ class ActivityViewByRevisionsProvider(
         allowedTypes = allowedTypes,
         branchId = branchScope.singleBranchId,
         allActiveBranches = branchScope == BranchScope.AllActive,
+        viewLanguageIds = viewLanguageIds,
       ).forEach { (revisionId, entityClass, count) ->
         counts
           .computeIfAbsent(revisionId as Long) { mutableMapOf() }
@@ -184,6 +190,16 @@ class ActivityViewByRevisionsProvider(
     query.where(cb.and(*whereConditions.toTypedArray()))
     query.orderBy(cb.asc(root.get(ActivityModifiedEntity_.entityId)))
     return entityManager.createQuery(query).resultList
+  }
+
+  private fun withoutHiddenLanguages(entities: List<ActivityModifiedEntity>): List<ActivityModifiedEntity> {
+    if (viewLanguageIds == null || entities.isEmpty()) return entities
+    val visibleIds =
+      activityModifiedEntityRepository
+        .getIdsOutsideHiddenLanguages(entities.map { it.activityRevision.id }.distinct(), viewLanguageIds)
+        .map { (revisionId, entityClass, entityId) -> Triple(revisionId, entityClass, entityId) }
+        .toSet()
+    return entities.filter { Triple(it.activityRevision.id, it.entityClass, it.entityId) in visibleIds }
   }
 
   private fun getBranchPredicate(

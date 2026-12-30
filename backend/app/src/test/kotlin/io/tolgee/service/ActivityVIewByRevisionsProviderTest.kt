@@ -35,6 +35,7 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
         revision,
         BranchScope.Default,
         onlyCountInListAbove = 1,
+        viewLanguageIds = null,
       ).get()
     views
       .first()
@@ -42,7 +43,13 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
       .size.assert
       .isEqualTo(2)
     views =
-      ActivityViewByRevisionsProvider(applicationContext, revision, BranchScope.Default, onlyCountInListAbove = 5).get()
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revision,
+        BranchScope.Default,
+        onlyCountInListAbove = 5,
+        viewLanguageIds = null,
+      ).get()
     views
       .first()
       .modifications!!
@@ -58,8 +65,13 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
         ).setParameter("id", revision.first().id)
         .executeUpdate()
     }
-    ActivityViewByRevisionsProvider(applicationContext, revision, BranchScope.Default, onlyCountInListAbove = 5)
-      .get()
+    ActivityViewByRevisionsProvider(
+      applicationContext,
+      revision,
+      BranchScope.Default,
+      onlyCountInListAbove = 5,
+      viewLanguageIds = null,
+    ).get()
       .first()
       .modifications!!
       .size.assert
@@ -109,6 +121,7 @@ class ActivityVIewByRevisionsProviderTest : ProjectAuthControllerTest() {
         revision,
         BranchScope.Default,
         onlyCountInListAbove = 1,
+        viewLanguageIds = null,
       ).get()
     views
       .first()

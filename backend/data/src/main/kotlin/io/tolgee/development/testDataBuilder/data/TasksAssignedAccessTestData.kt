@@ -25,6 +25,12 @@ class TasksAssignedAccessTestData : BaseTestData("tasksAssignedAccessOwner", "Ta
         username = "granular.without.assigned.access@test.com"
       }.self
 
+  val withScopeInOtherLanguage =
+    root
+      .addUserAccount {
+        username = "granular.with.assigned.access.czech@test.com"
+      }.self
+
   lateinit var taskKey: Key
   lateinit var taskTranslation: Translation
 
@@ -37,6 +43,11 @@ class TasksAssignedAccessTestData : BaseTestData("tasksAssignedAccessOwner", "Ta
       addPermission {
         user = withoutScope
         scopes = arrayOf(Scope.TRANSLATIONS_VIEW, Scope.TASKS_VIEW)
+      }
+      addPermission {
+        user = withScopeInOtherLanguage
+        scopes = arrayOf(Scope.TRANSLATIONS_VIEW, Scope.TASKS_VIEW, Scope.TASKS_ASSIGNED_ACCESS)
+        viewLanguages = mutableSetOf(addCzech().self)
       }
       addTask {
         number = TASK_NUMBER
@@ -54,7 +65,7 @@ class TasksAssignedAccessTestData : BaseTestData("tasksAssignedAccessOwner", "Ta
           number = TASK_WITH_KEY_NUMBER
           name = "Granular assignee task with a key"
           type = TaskType.TRANSLATE
-          assignees = mutableSetOf(withScope, withoutScope)
+          assignees = mutableSetOf(withScope, withoutScope, withScopeInOtherLanguage)
           project = projectBuilder.self
           language = englishLanguage
           author = withScope

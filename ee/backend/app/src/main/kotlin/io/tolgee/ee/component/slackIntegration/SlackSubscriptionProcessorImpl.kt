@@ -39,6 +39,7 @@ class SlackSubscriptionProcessorImpl(
             isBigOperation -> maxMessages
             else -> maxMessages * config.project.languages.size
           },
+        viewLanguageIds = null,
       ).get() ?: return
 
     val activityModel = activityModelAssembler.toModel(view)

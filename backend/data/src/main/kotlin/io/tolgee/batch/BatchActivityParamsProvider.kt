@@ -12,6 +12,7 @@ class BatchActivityParamsProvider(
   override fun provide(
     revisionIds: List<Long>,
     branchScope: BranchScope,
+    viewLanguageIds: Set<Long>?,
   ): Map<Long, Any?> {
     return entityManager
       .createQuery(

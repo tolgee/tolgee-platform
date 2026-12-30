@@ -98,15 +98,9 @@ class TranslationCommentController(
     @PathVariable translationId: Long,
     @PathVariable commentId: Long,
   ): TranslationCommentModel {
-    getViewableTranslation(translationId)
+    checkTranslationViewable(translationId)
     val comment = translationCommentService.getWithAuthorFetched(projectHolder.project.id, translationId, commentId)
     return translationCommentModelAssembler.toModel(comment)
-  }
-
-  private fun getViewableTranslation(translationId: Long): Translation {
-    val translation = translationService.get(projectHolder.project.id, translationId)
-    securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(translation.language.id))
-    return translation
   }
 
   @PutMapping(value = ["{translationId}/comments/{commentId}"])
@@ -122,6 +116,7 @@ class TranslationCommentController(
     @RequestBody @Valid
     dto: TranslationCommentDto,
   ): TranslationCommentModel {
+    checkTranslationViewable(translationId)
     val comment = translationCommentService.getWithAuthorFetched(projectHolder.project.id, translationId, commentId)
     if (comment.author.id != authenticationFacade.authenticatedUser.id) {
       throw BadRequestException(Message.CAN_EDIT_ONLY_OWN_COMMENT)
@@ -143,7 +138,7 @@ class TranslationCommentController(
     @PathVariable commentId: Long,
     @PathVariable state: TranslationCommentState,
   ): TranslationCommentModel {
-    val translation = translationService.get(translationId)
+    val translation = translationService.get(projectHolder.project.id, translationId)
     securityService.checkScopeOrAssignedToTask(
       Scope.TRANSLATIONS_COMMENTS_SET_STATE,
       translation.language.id,
@@ -163,6 +158,7 @@ class TranslationCommentController(
     @PathVariable translationId: Long,
     @PathVariable commentId: Long,
   ) {
+    checkTranslationViewable(translationId)
     val comment = translationCommentService.get(projectHolder.project.id, translationId, commentId)
     checkCanDeleteComment(comment)
     translationCommentService.delete(comment)
@@ -232,9 +228,18 @@ class TranslationCommentController(
     @RequestBody @Valid
     dto: TranslationCommentDto,
   ): ResponseEntity<TranslationCommentModel> {
-    val translation =
-      translationService.get(projectHolder.project.id, translationId)
+    val translation = getViewableTranslation(translationId)
     val comment = translationCommentService.create(dto, translation, authenticationFacade.authenticatedUserEntity)
     return ResponseEntity(translationCommentModelAssembler.toModel(comment), HttpStatus.CREATED)
+  }
+
+  private fun checkTranslationViewable(translationId: Long) {
+    getViewableTranslation(translationId)
+  }
+
+  private fun getViewableTranslation(translationId: Long): Translation {
+    val translation = translationService.get(projectHolder.project.id, translationId)
+    securityService.checkLanguageViewPermission(projectHolder.project.id, listOf(translation.language.id))
+    return translation
   }
 }

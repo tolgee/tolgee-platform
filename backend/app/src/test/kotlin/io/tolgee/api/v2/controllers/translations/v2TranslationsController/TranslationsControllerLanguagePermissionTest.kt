@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.translations.v2TranslationsController
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
+import io.tolgee.dtos.request.SuggestRequestDto
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsForbidden
@@ -195,6 +196,20 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
       node("translations").isObject.containsOnlyKeys("en")
     }
   }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation memory does not suggest in language the user cannot view`() {
+    userAccount = testData.translateUser
+    performSuggestTranslationMemory(testData.germanLanguage.id).andIsForbidden
+    performSuggestTranslationMemory(testData.englishLanguage.id).andIsOk
+  }
+
+  private fun performSuggestTranslationMemory(targetLanguageId: Long) =
+    performProjectAuthPost(
+      "/suggest/translation-memory",
+      SuggestRequestDto(targetLanguageId = targetLanguageId, baseText = "text"),
+    )
 
   private fun performUpdate(lang: String) =
     performProjectAuthPut(

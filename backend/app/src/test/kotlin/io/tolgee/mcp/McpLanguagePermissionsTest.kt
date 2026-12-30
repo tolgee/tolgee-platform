@@ -132,4 +132,21 @@ class McpLanguagePermissionsTest : AbstractMcpTest() {
       mapOf("keyName" to "key", "translations" to mapOf("en" to "updated")),
     )
   }
+
+  @Test
+  fun `add_translation_comment denies a language the user may not view`() {
+    val client = clientFor({ translateUser }, Scope.TRANSLATIONS_COMMENTS_ADD)
+
+    assertToolFails(
+      client,
+      "add_translation_comment",
+      mapOf("keyName" to "key", "languageTag" to "de", "text" to "comment"),
+      expectedError = "language_not_permitted",
+    )
+    assertToolSucceeds(
+      client,
+      "add_translation_comment",
+      mapOf("keyName" to "key", "languageTag" to "en", "text" to "comment"),
+    )
+  }
 }
