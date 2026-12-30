@@ -48,6 +48,38 @@ describe('basic prompt', () => {
     gcy('llm-provider-item-name').should('contain', 'new-provider');
   });
 
+  it('can create an Opper provider', () => {
+    cy.intercept('POST', '**/llm-providers').as('create');
+    gcy('global-plus-button').click();
+    gcy('llm-provider-form-type-select').click();
+    gcyAdvanced({
+      value: 'llm-provider-form-type-select-item',
+      type: 'OPPER',
+    }).click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiUrl' })
+      .find('input')
+      .should('have.value', 'https://api.opper.ai/v3/compat');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'name' }).type(
+      'opper-provider'
+    );
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'model' }).type(
+      'mistral/mistral-large-2512'
+    );
+    gcy('llm-provider-create-dialog-submit').click();
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' })
+      .find('input')
+      .should('have.attr', 'aria-invalid', 'true');
+    gcyAdvanced({ value: 'llm-provider-form-text-field', name: 'apiKey' }).type(
+      'secret key'
+    );
+    gcy('llm-provider-create-dialog-submit').click();
+    cy.wait('@create').then(({ request }) => {
+      expect(request.body.type).to.eq('OPPER');
+      expect(request.body.apiUrl).to.eq('https://api.opper.ai/v3/compat');
+    });
+    gcy('llm-provider-item-name').should('contain', 'opper-provider');
+  });
+
   it('can edit llm provider', () => {
     gcy('llm-provider-item-name').should('contain', 'organization-provider');
     gcyAdvanced({

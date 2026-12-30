@@ -19,6 +19,8 @@ export const useLlmProviderTranslation = () => {
         return t('llm_provider_type_anthropic');
       case 'GOOGLE_AI':
         return t('llm_provider_type_google_ai');
+      case 'OPPER':
+        return t('llm_provider_type_opper', 'Opper');
       default:
         return assertUnreachable(type);
     }
