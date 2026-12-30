@@ -589,19 +589,16 @@ class TranslationService(
     }
     val forms = getPluralForms(text)
     if (throwOnDataLoss) {
-      throwOnDataLoss(forms, text)
+      throwOnDataLoss(forms)
     }
     return forms?.forms?.get("other") ?: text
   }
 
-  private fun throwOnDataLoss(
-    forms: PluralForms?,
-    text: String? = null,
-  ) {
+  private fun throwOnDataLoss(forms: PluralForms?) {
     forms ?: return
     val keys = optimizePluralForms(forms.forms).keys
     if (keys.size > 1) {
-      throw BadRequestException(Message.PLURAL_FORMS_DATA_LOSS, listOf(text))
+      throw BadRequestException(Message.PLURAL_FORMS_DATA_LOSS)
     }
   }
 

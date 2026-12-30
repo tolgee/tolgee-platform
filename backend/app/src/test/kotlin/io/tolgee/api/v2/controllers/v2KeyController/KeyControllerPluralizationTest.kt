@@ -145,7 +145,7 @@ class KeyControllerPluralizationTest : ProjectAuthControllerTest("/v2/projects/"
     ],
   )
   @Test
-  fun `warns on data loss when disabling plural`() {
+  fun `warns on data loss when disabling plural without exposing the translation text`() {
     val key =
       testData.projectBuilder
         .addKey {
@@ -167,7 +167,11 @@ class KeyControllerPluralizationTest : ProjectAuthControllerTest("/v2/projects/"
         isPlural = false,
         warnOnDataLoss = true,
       ),
-    ).andIsBadRequest.andHasErrorMessage(message = Message.PLURAL_FORMS_DATA_LOSS)
+    ).andIsBadRequest
+      .andHasErrorMessage(message = Message.PLURAL_FORMS_DATA_LOSS)
+      .andReturn()
+      .response.contentAsString.assert
+      .doesNotContain("dogsCount")
   }
 
   @ProjectApiKeyAuthTestMethod(

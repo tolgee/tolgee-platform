@@ -324,9 +324,15 @@ class KeyComplexEditHelper private constructor(
     key = keyService.get(keyId)
     key.checkInProject()
     securityService.checkBranchModify(key)
+    checkSubmittedLanguagesViewPermission()
     prepareModifiedTranslations()
     prepareModifiedStates()
     newIsPlural = dto.isPlural ?: key.isPlural
+  }
+
+  private fun checkSubmittedLanguagesViewPermission() {
+    if (languages.isEmpty()) return
+    securityService.checkLanguageViewPermission(projectHolder.project.id, languages.map { it.id })
   }
 
   private fun prepareConditions() {

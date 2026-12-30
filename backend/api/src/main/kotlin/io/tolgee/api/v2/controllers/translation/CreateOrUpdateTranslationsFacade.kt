@@ -105,8 +105,10 @@ class CreateOrUpdateTranslationsFacade(
       dto.languagesToReturn
         ?.let { languagesToReturn ->
           translationService
-            .findForKeyByLanguages(keyNotNull, languagesToReturn)
-            .associateBy { it.language.tag }
+            .findForKeyByLanguages(
+              keyNotNull,
+              securityService.filterViewPermissionByTag(projectHolder.project.id, languagesToReturn),
+            ).associateBy { it.language.tag }
         }
         ?: modifiedTranslations
 
