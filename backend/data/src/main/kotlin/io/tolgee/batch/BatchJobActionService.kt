@@ -35,6 +35,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.UnexpectedRollbackException
 import tools.jackson.databind.ObjectMapper
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 @Service
@@ -57,6 +58,15 @@ class BatchJobActionService(
   private val projectService: ProjectService,
   private val objectMapper: ObjectMapper,
 ) : Logging {
+  /**
+   * Counted per chunk, because populateQueue can queue a fresh item, with no retries counted, for
+   * a chunk which is just being processed.
+   *
+   * shortcut: a chunk finished by another node leaves its entry here until restart, add expiration
+   * if management errors ever get frequent.
+   */
+  private val managementErrorRetrials = ConcurrentHashMap<Long, Int>()
+
   @WithSpan
   suspend fun handleItem(
     executionItem: ExecutionQueueItem,
@@ -224,15 +234,24 @@ class BatchJobActionService(
     executionItem: ExecutionQueueItem,
     fn: () -> T,
   ): T? {
+    val chunkExecutionId = executionItem.chunkExecutionId
+    if (managementErrorRetrials.getOrDefault(chunkExecutionId, 0) > MAX_MANAGEMENT_ERROR_RETRIALS) return null
     return try {
-      fn()
+      fn()?.also { managementErrorRetrials.remove(chunkExecutionId) }
     } catch (e: Throwable) {
       logger.error("Error processing chunk ${executionItem.chunkExecutionId}", e)
       Sentry.captureException(e)
-      val maxRetries = 10
-      if (++executionItem.managementErrorRetrials > maxRetries) {
-        logger.error("Chunk ${executionItem.chunkExecutionId} failed $maxRetries times, failing...")
-        failExecution(executionItem.chunkExecutionId, e)
+      executionItem.managementErrorRetrials =
+        managementErrorRetrials.compute(chunkExecutionId) { _, counted ->
+          maxOf(counted ?: 0, executionItem.managementErrorRetrials) + 1
+        }!!
+      if (executionItem.managementErrorRetrials > MAX_MANAGEMENT_ERROR_RETRIALS) {
+        logger.error("Chunk $chunkExecutionId failed $MAX_MANAGEMENT_ERROR_RETRIALS times, failing...")
+        try {
+          failExecution(chunkExecutionId, e)
+        } finally {
+          managementErrorRetrials.remove(chunkExecutionId)
+        }
         metrics.batchJobManagementTotalFailureFailedCounter.increment()
         return null
       }
@@ -289,5 +308,9 @@ class BatchJobActionService(
         Timeouts.SKIP_LOCKED_MILLI,
       ).resultList
       .singleOrNull()
+  }
+
+  companion object {
+    private const val MAX_MANAGEMENT_ERROR_RETRIALS = 10
   }
 }

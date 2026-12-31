@@ -16,6 +16,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import java.time.Duration
@@ -307,6 +310,19 @@ abstract class AbstractBatchJobsGeneralTest :
     util.assertStatusReported(BatchJobStatus.FAILED)
     util.assertJobStateCacheCleared(job)
     util.assertJobUnlocked()
+  }
+
+  @Test
+  fun `repopulating the queue does not extend the management exceptions retry limit`() {
+    doAnswer { batchJobChunkExecutionQueue.populateQueue() }
+      .whenever(preTranslationByTmChunkProcessor)
+      .process(any(), any(), any())
+    util.makeProgressManagerFail()
+
+    val job = util.runChunkedJob(100)
+    util.fastForwardToFailedJob(job)
+
+    util.assertPreTranslationProcessExecutedTimes(110)
   }
 
   @Test
