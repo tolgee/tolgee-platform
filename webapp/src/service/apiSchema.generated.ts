@@ -490,7 +490,7 @@ export interface paths {
     delete: operations["deleteProject"];
   };
   "/v2/projects/{projectId}/activity": {
-    /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+    /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists activity of all types. */
     get: operations["getActivity_1"];
   };
   "/v2/projects/{projectId}/activity/revisions/{revisionId}": {
@@ -17225,7 +17225,7 @@ export interface operations {
       };
     };
   };
-  /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+  /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists activity of all types. */
   getActivity_1: {
     parameters: {
       query: {

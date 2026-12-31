@@ -54,6 +54,7 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
         and me.activityRevision.id in :revisionIds
         and $HAS_VISIBLE_CHANGE
         and (:filterEntityClass is null or me.entityClass in :filterEntityClass)
+        and (:viewLanguageIds is null or $NOT_IN_HIDDEN_LANGUAGE)
         and ((b.id = :branchId and b.deletedAt is null) or (:branchId is null and (me.branchId is null or b.isDefault)))
         order by me.activityRevision.id, me.entityClass, me.entityId
     """,
@@ -64,7 +65,33 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
     filterEntityClass: List<String>?,
     pageable: Pageable,
     branchId: Long? = null,
+    viewLanguageIds: Collection<Long>?,
   ): Page<ActivityModifiedEntity>
+
+  @Query(
+    """
+    select case when exists (
+      select 1 from ActivityModifiedEntity me where me.activityRevision = ar and $NOT_IN_HIDDEN_LANGUAGE
+    ) then true else false end
+    from ActivityRevision ar
+    where ar.id = :revisionId
+    """,
+  )
+  fun hasEntityOutsideHiddenLanguages(
+    revisionId: Long,
+    viewLanguageIds: Collection<Long>,
+  ): Boolean?
+
+  @Query(
+    """
+    select me.activityRevision.id, me.entityClass, me.entityId from ActivityModifiedEntity me
+    where me.activityRevision.id in :revisionIds and $NOT_IN_HIDDEN_LANGUAGE
+    """,
+  )
+  fun getIdsOutsideHiddenLanguages(
+    revisionIds: Collection<Long>,
+    viewLanguageIds: Collection<Long>,
+  ): List<Array<Any>>
 
   @Query(
     """
@@ -111,6 +138,26 @@ interface ActivityModifiedEntityRepository : JpaRepository<ActivityModifiedEntit
   companion object {
     private const val HAS_CHANGED_FIELD = "cast(empty_json(me.modifications) as boolean) = false"
     private const val IS_ENTITY_WITHOUT_LOGGED_FIELDS = "me.entityClass = 'Screenshot'"
+
+    /**
+     * Comments logged by versions before 3.244.0 and QA issues have no language relation, only their translation has it.
+     *
+     * Don't rewrite the subquery to `exists`: Postgres then hashes the describing entities of all projects.
+     */
+    const val NOT_IN_HIDDEN_LANGUAGE = """(
+      me.entityClass not in ('Translation', 'TranslationComment', 'TranslationSuggestion', 'TranslationQaIssue')
+      or coalesce(
+        cast(function('jsonb_extract_path_text', me.describingRelations, 'language', 'entityId') as Long),
+        (
+          select cast(function('jsonb_extract_path_text', de.describingRelations, 'language', 'entityId') as Long)
+          from ActivityDescribingEntity de
+          where de.activityRevision = me.activityRevision
+          and de.entityClass = 'Translation'
+          and de.entityId =
+            cast(function('jsonb_extract_path_text', me.describingRelations, 'translation', 'entityId') as Long)
+        )
+      ) in :viewLanguageIds
+    )"""
     const val HAS_VISIBLE_CHANGE = "($HAS_CHANGED_FIELD or $IS_ENTITY_WITHOUT_LOGGED_FIELDS)"
   }
 }

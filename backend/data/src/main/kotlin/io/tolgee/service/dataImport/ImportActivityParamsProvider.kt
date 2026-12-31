@@ -12,12 +12,14 @@ class ImportActivityParamsProvider(
   override fun provide(
     revisionIds: List<Long>,
     branchScope: BranchScope,
+    viewLanguageIds: Set<Long>?,
   ): Map<Long, Any?> =
     activityRevisionRepository
       .getImportedKeyAndTranslationCounts(
         revisionIds = revisionIds,
         branchId = branchScope.singleBranchId,
         allActiveBranches = branchScope == BranchScope.AllActive,
+        viewLanguageIds = viewLanguageIds,
       ).associate { (revisionId, keyCount, translationCount) ->
         // the names are parameters of the translated activity titles stored in Tolgee
         revisionId as Long to mapOf("KeyCount" to keyCount, "TranslationCount" to translationCount)

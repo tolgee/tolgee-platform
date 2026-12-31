@@ -390,17 +390,18 @@ class SecurityService(
     keyId: Long,
     taskType: TaskType? = null,
   ) {
+    val projectId = projectHolder.project.id
+    checkLanguageViewPermission(projectId, listOf(languageId))
     try {
-      checkProjectPermission(projectHolder.project.id, scope)
+      checkProjectPermission(projectId, scope)
     } catch (e: PermissionException) {
-      checkProjectPermission(projectHolder.project.id, Scope.TRANSLATIONS_VIEW)
-      if (!hasTaskAssignedAccess(projectHolder.project.id)) {
-        throw e
-      }
-      if (!translationInTask(keyId, languageId, taskType)) {
-        throw e
-      }
+      if (!hasTaskAssignedAccess(projectId) || !translationInTask(keyId, languageId, taskType)) throw e
     }
+  }
+
+  fun getViewLanguageRestriction(projectId: Long): Set<Long>? {
+    if (isElevatedAsSupporterOrAdmin()) return null
+    return getComputedPermissions(projectId).viewLanguageRestriction
   }
 
   fun filterViewPermissionByTag(
@@ -434,13 +435,13 @@ class SecurityService(
     projectId: Long,
     permissionCheckFn: (data: ComputedPermissionDto) -> Unit,
   ) {
-    val usersPermission =
-      permissionService.getProjectPermissionData(
-        projectId,
-        authenticationFacade.authenticatedUserOrGuest.id,
-      )
-    permissionCheckFn(usersPermission.computedPermissions)
+    permissionCheckFn(getComputedPermissions(projectId))
   }
+
+  private fun getComputedPermissions(projectId: Long): ComputedPermissionDto =
+    permissionService
+      .getProjectPermissionData(projectId, authenticationFacade.authenticatedUserOrGuest.id)
+      .computedPermissions
 
   private fun checkLanguagePermissionByTag(
     projectId: Long,
@@ -691,10 +692,13 @@ class SecurityService(
   }
 
   private fun runUnlessElevatedAsSupporterOrAdmin(runnable: () -> Unit) {
-    if (authenticationFacade.isScopedCredential || !activeUser.isSupporterOrAdmin()) {
+    if (!isElevatedAsSupporterOrAdmin()) {
       runnable()
     }
   }
+
+  private fun isElevatedAsSupporterOrAdmin(): Boolean =
+    !authenticationFacade.isScopedCredential && activeUser.isSupporterOrAdmin()
 
   private val activeUser: UserAccountDto
     get() = authenticationFacade.authenticatedUserOrGuest

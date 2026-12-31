@@ -133,6 +133,7 @@ class ActivityService(
     pageable: Pageable,
     branchName: String? = null,
     types: Collection<ActivityType> = ActivityType.entries,
+    viewLanguageIds: Set<Long>?,
   ): Page<ProjectActivityView> {
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     val defaultBranchId = if (branch == null) branchService.getDefaultBranch(projectId)?.id else null
@@ -143,6 +144,7 @@ class ActivityService(
       branchId = branch?.id,
       defaultBranchId = defaultBranchId,
       types = types,
+      viewLanguageIds = viewLanguageIds,
     ).get()
   }
 
@@ -153,13 +155,28 @@ class ActivityService(
   ): ActivityType? = activityRevisionRepository.find(projectId, revisionId)?.type
 
   @Transactional(readOnly = true)
+  fun isRevisionVisibleInLanguages(
+    revisionId: Long,
+    viewLanguageIds: Set<Long>?,
+  ): Boolean {
+    viewLanguageIds ?: return true
+    return activityModifiedEntityRepository.hasEntityOutsideHiddenLanguages(revisionId, viewLanguageIds) == true
+  }
+
+  @Transactional(readOnly = true)
   fun findPublicContributionsOfUser(
     userId: Long,
     types: Collection<ActivityType>,
     pageable: Pageable,
   ): Page<ProjectActivityView> {
     val revisions = activityRevisionRepository.getPublicContributionsOfUser(userId, types, pageable)
-    val views = ActivityViewByRevisionsProvider(applicationContext, revisions.content, BranchScope.AllActive).get()
+    val views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revisions.content,
+        BranchScope.AllActive,
+        viewLanguageIds = null,
+      ).get()
     return PageImpl(views, revisions.pageable, revisions.totalElements)
   }
 
@@ -169,6 +186,7 @@ class ActivityService(
       applicationContext = applicationContext,
       revisionId = revisionId,
       branchScope = BranchScope.AllActive,
+      viewLanguageIds = null,
     ).get()
   }
 
@@ -177,13 +195,16 @@ class ActivityService(
     projectId: Long,
     revisionId: Long,
     branchName: String? = null,
+    viewLanguageIds: Set<Long>?,
   ): ProjectActivityView? {
+    if (!isRevisionVisibleInLanguages(revisionId, viewLanguageIds)) return null
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     return ProjectActivityViewByRevisionProvider(
       applicationContext = applicationContext,
       revisionId = revisionId,
       projectId = projectId,
       branchScope = BranchScope.singleOrDefault(branch?.id),
+      viewLanguageIds = viewLanguageIds,
     ).get()
   }
 
@@ -205,6 +226,7 @@ class ActivityService(
     pageable: Pageable,
     filterEntityClass: List<String>?,
     branchName: String? = null,
+    viewLanguageIds: Set<Long>?,
   ): Page<ModifiedEntityView> {
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     val provider =
@@ -215,6 +237,7 @@ class ActivityService(
         pageable,
         filterEntityClass,
         branch?.id,
+        viewLanguageIds,
       )
     return provider.get()
   }
@@ -229,7 +252,13 @@ class ActivityService(
   ): Page<ProjectActivityView> {
     val revisions =
       activityRevisionRepository.getForOrganization(organizationId, types, entityClass, entityId, pageable)
-    val views = ActivityViewByRevisionsProvider(applicationContext, revisions.content, BranchScope.Default).get()
+    val views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revisions.content,
+        BranchScope.Default,
+        viewLanguageIds = null,
+      ).get()
     return PageImpl(views, revisions.pageable, revisions.totalElements)
   }
 
@@ -250,6 +279,7 @@ class ActivityService(
       pageable,
       filterEntityClass,
       branchId = null,
+      viewLanguageIds = null,
     ).get()
   }
 

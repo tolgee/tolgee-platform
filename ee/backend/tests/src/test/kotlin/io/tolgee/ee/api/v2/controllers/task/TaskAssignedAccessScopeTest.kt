@@ -90,6 +90,14 @@ class TaskAssignedAccessScopeTest : ProjectAuthControllerTest("/v2/projects/") {
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `an assignee cannot comment on a translation in a language they cannot view`() {
+    userAccount = testData.withScopeInOtherLanguage
+
+    addComment().andIsForbidden
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `without tasks assigned-access, a review assignee cannot change a translation's state`() {
     userAccount = testData.withoutScope
 
