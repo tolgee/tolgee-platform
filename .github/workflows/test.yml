@@ -287,7 +287,7 @@ jobs:
           path: |
             library/node_modules
             webapp/node_modules
-          key: installed-webapp-deps-${{ runner.os }}-node22-${{ hashFiles('library/package-lock.json', 'webapp/package-lock.json') }}
+          key: installed-webapp-deps-${{ runner.os }}-${{ hashFiles('.github/actions/setup-env/action.yaml', 'library/package-lock.json', 'webapp/package-lock.json') }}
 
       - name: Install dependencies
         if: steps.installed-deps.outputs.cache-hit != 'true'
@@ -295,9 +295,7 @@ jobs:
           npm ci --prefix library
           npm ci --prefix webapp
 
-      # npm ci runs this script too. It generates sources outside of node_modules.
-      - name: Prepare webapp
-        if: steps.installed-deps.outputs.cache-hit == 'true'
+      - name: Generate branch info and EE module link
         run: npm run prepare
         working-directory: ./webapp
 
