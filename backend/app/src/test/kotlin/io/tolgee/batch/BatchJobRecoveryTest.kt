@@ -155,7 +155,7 @@ class BatchJobRecoveryTest : AbstractBatchJobConcurrentTest() {
   }
 
   private fun repopulateQueueFromDatabase() {
-    logger.info("Phase 5: Repopulating queue from database...")
+    logger.info("Repopulating queue from database...")
     batchJobChunkExecutionQueue.clear()
     batchJobChunkExecutionQueue.populateQueue()
     logger.info("Queue repopulated with ${batchJobChunkExecutionQueue.size} items from database")
