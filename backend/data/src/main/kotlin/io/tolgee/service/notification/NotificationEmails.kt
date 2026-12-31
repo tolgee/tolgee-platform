@@ -1,6 +1,7 @@
 package io.tolgee.service.notification
 
 import io.tolgee.EmailOutcome
+import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.exception.ExceptionUtils
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException
@@ -14,7 +15,8 @@ object NotificationEmails {
   private val SMTP_TRANSIENT_FAILURE_CODES = 400..499
 
   /** Self-hosted instances start with a user named "admin", and mail to such a name would fail and be retried. */
-  fun hasEmailAddress(username: String) = EMAIL_VALIDATOR.isValid(username, null)
+  fun canReceiveEmail(username: String) =
+    EMAIL_VALIDATOR.isValid(username, null) && StringUtils.isAsciiPrintable(username)
 
   fun findTemporaryFailure(e: Throwable): Throwable? {
     val causes = ExceptionUtils.getThrowableList(e)

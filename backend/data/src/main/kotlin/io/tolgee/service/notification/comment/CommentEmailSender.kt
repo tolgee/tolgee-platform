@@ -33,7 +33,7 @@ class CommentEmailSender(
     val comment = target.commentId?.let { translationCommentService.find(it) } ?: return
     val type = target.type ?: return
     val recipient = userAccountService.findActive(target.userId) ?: return
-    if (!NotificationEmails.hasEmailAddress(recipient.username)) return count(type, EmailOutcome.SKIPPED)
+    if (!NotificationEmails.canReceiveEmail(recipient.username)) return count(type, EmailOutcome.SKIPPED)
     val translation = comment.translation
     val frontendUrl =
       frontendUrlProvider.stableUrl

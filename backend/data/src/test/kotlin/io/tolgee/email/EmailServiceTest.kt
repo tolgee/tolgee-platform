@@ -18,15 +18,20 @@ package io.tolgee.email
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.testing.assert
+import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
 import jakarta.mail.internet.MimeMultipart
 import org.assertj.core.api.AbstractStringAssert
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.ArgumentCaptor
 import org.mockito.Captor
 import org.mockito.junit.jupiter.MockitoExtension
+import org.mockito.kotlin.any
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -268,6 +273,48 @@ class EmailServiceTest {
       .assert
       .startsWith("=?UTF-8?")
     email.subject.assert.isEqualTo("Your 🐁 trial will expire tomorrow")
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["łukasz@tolgee.test", "test@tołgee.test"])
+  fun `it does not send to a recipient the mail library would turn into another address`(recipient: String) {
+    sendDefaultEmail(recipient)
+    verify(mailSender, never()).send(any<MimeMessage>())
+  }
+
+  @Test
+  fun `it leaves out only the bcc recipients the mail library would turn into another address`() {
+    sendDefaultEmail("test@tolgee.test", bcc = arrayOf("łukasz@tolgee.test", "bcc@tolgee.test"))
+    verify(mailSender).send(emailCaptor.capture())
+
+    emailCaptor.value.allRecipients
+      .map { it.toString() }
+      .assert
+      .containsExactly("test@tolgee.test", "bcc@tolgee.test")
+  }
+
+  @Test
+  fun `it sends to an ASCII address with a non-ASCII display name`() {
+    sendDefaultEmail("Łukasz <test@tolgee.test>")
+    verify(mailSender).send(emailCaptor.capture())
+
+    val recipient = emailCaptor.value.allRecipients.single() as InternetAddress
+    recipient.address.assert.isEqualTo("test@tolgee.test")
+    recipient.personal.assert.isEqualTo("Łukasz")
+  }
+
+  private fun sendDefaultEmail(
+    recipient: String,
+    bcc: Array<String>? = null,
+  ) {
+    emailService.sendEmailTemplate(
+      recipient,
+      "default",
+      Locale.ENGLISH,
+      mapOf("content" to "Some notification text."),
+      subject = "Notification",
+      bcc = bcc,
+    )
   }
 
   private fun MimeMessage.assertContents(): AbstractStringAssert<*> {

@@ -141,6 +141,22 @@ class CommentEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `an email to a non-ASCII address is counted as skipped, not as sent`() {
+    val tom = testData.tom.self
+    tom.username = "łukasz@example.com"
+    jdbcTemplate.update("update user_account set username = ? where id = ?", tom.username, tom.id)
+    val before = counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "skipped")
+    val commentId = comment("@[user:${tom.id}] hi")
+
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
+
+    emailTestUtil.verifyTimesEmailSent(0)
+    counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "skipped")
+      .assert
+      .isEqualTo(before + 1)
+  }
+
+  @Test
   fun `a sent mention email is reported, counted and its link says it came from an email`() {
     val tom = testData.tom.self
     val before = counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "sent")
