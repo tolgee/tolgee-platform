@@ -17,8 +17,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atMost
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
@@ -321,11 +324,17 @@ abstract class AbstractBatchJobsGeneralTest :
       .process(any(), any(), any())
     util.makeProgressManagerFail()
 
-    val job = util.runChunkedJob(100)
+    val keyCount = 100
+    val job = util.runChunkedJob(keyCount)
     util.fastForwardToFailedJob(job)
 
+    val totalChunks = keyCount / 10
+    val totalRetries = 10
+
     // A repopulated chunk can start right before the last failure is counted, so the count is not exact.
-    verify(preTranslationByTmChunkProcessor, atMost(2 * 110)).process(any(), any(), any())
+    verify(preTranslationByTmChunkProcessor, atMost(2 * totalChunks * (totalRetries + 1))).process(any(), any(), any())
+    verify(progressManager, times(totalChunks))
+      .handleProgress(argThat { status == BatchJobChunkExecutionStatus.FAILED }, anyOrNull())
   }
 
   @Test
