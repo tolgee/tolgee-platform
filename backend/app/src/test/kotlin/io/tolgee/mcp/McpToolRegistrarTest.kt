@@ -68,7 +68,10 @@ class McpToolRegistrarTest {
     val wrapped =
       RuntimeException(
         "Could not commit JPA transaction",
-        RuntimeException("Error while committing the transaction", BadRequestException(Message.CANNOT_MODIFY_DISABLED_TRANSLATION)),
+        RuntimeException(
+          "Error while committing the transaction",
+          BadRequestException(Message.CANNOT_MODIFY_DISABLED_TRANSLATION),
+        ),
       )
 
     val result = registrar(oauthOnly = false).toErrorResult(wrapped)
