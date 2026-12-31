@@ -363,11 +363,11 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
     "signingRegion, other-region",
   )
   @ProjectJWTAuthTestMethod
-  fun `requires s3 keys again when the target of existing storage changes`(
+  fun `never uses the saved s3 keys for a changed endpoint, bucket or region`(
     field: String,
     newValue: String,
   ) {
-    val request = s3RequestForExistingStorage(field to newValue)
+    val request = savedS3TargetWithoutKeys(field to newValue)
 
     performProjectAuthPost("content-storages/${testData.s3ContentStorage.self.id}/test", request)
       .andIsOk
@@ -382,7 +382,7 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
   fun `does not combine a new s3 access key with the saved secret key when the endpoint changes`() {
     performProjectAuthPost(
       "content-storages/${testData.s3ContentStorage.self.id}/test",
-      s3RequestForExistingStorage("endpoint" to "http://127.0.0.1:1", "accessKey" to "new"),
+      savedS3TargetWithoutKeys("endpoint" to "http://127.0.0.1:1", "accessKey" to "new"),
     ).andIsOk.andAssertThatJson { node("message").isEqualTo(Message.S3_SECRET_KEY_REQUIRED.code) }
   }
 
@@ -430,12 +430,18 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
     ).andIsNotFound
   }
 
-  private fun s3RequestForExistingStorage(vararg changes: Pair<String, String>) =
-    mapOf(
+  private fun savedS3TargetWithoutKeys(vararg changes: Pair<String, String>): Map<String, Any> {
+    val saved = testData.s3ContentStorage.self.s3ContentStorageConfig!!
+    return mapOf(
       "name" to "S3",
       "s3ContentStorageConfig" to
-        mapOf("bucketName" to "fake", "endpoint" to "fake", "signingRegion" to "fake") + changes,
+        mapOf(
+          "bucketName" to saved.bucketName,
+          "endpoint" to saved.endpoint,
+          "signingRegion" to saved.signingRegion,
+        ) + changes,
     )
+  }
 
   private fun s3RequestWithoutKeys() =
     mapOf(

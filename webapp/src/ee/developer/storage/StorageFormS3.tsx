@@ -58,13 +58,13 @@ export const StorageFormS3 = ({
         name: data?.name ?? '',
         publicUrlPrefix: data?.publicUrlPrefix ?? '',
         s3ContentStorageConfig: {
-          bucketName: data?.s3ContentStorageConfig?.bucketName ?? '',
+          bucketName: savedConfig?.bucketName ?? '',
           accessKey: '',
           secretKey: '',
-          path: data?.s3ContentStorageConfig?.path ?? '',
-          endpoint: data?.s3ContentStorageConfig?.endpoint ?? '',
-          signingRegion: data?.s3ContentStorageConfig?.signingRegion ?? '',
-          publicRead: data?.s3ContentStorageConfig?.publicRead ?? false,
+          path: savedConfig?.path ?? '',
+          endpoint: savedConfig?.endpoint ?? '',
+          signingRegion: savedConfig?.signingRegion ?? '',
+          publicRead: savedConfig?.publicRead ?? false,
         },
       }}
       onSubmit={(values) => {
@@ -118,6 +118,7 @@ export const StorageFormS3 = ({
                   </LabelHint>
                 }
                 {...savedKeyProps}
+                inputProps={{ 'aria-label': 'Access key' }}
                 data-cy="storage-form-s3-access-key"
               />
               <TextField
@@ -125,6 +126,7 @@ export const StorageFormS3 = ({
                 name="s3ContentStorageConfig.secretKey"
                 label="Secret key"
                 {...savedKeyProps}
+                inputProps={{ 'aria-label': 'Secret key' }}
                 data-cy="storage-form-s3-secret-key"
               />
               <TextField

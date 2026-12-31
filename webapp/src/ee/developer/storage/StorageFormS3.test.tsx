@@ -3,7 +3,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { ThemeProvider } from '@mui/material';
 import { getTheme } from '@tginternal/library/theme/getTheme';
 
-import { StorageFormS3 } from './StorageFormS3';
+import { StorageFormS3 } from 'tg.ee.module/developer/storage/StorageFormS3';
 
 vi.mock('@tolgee/react', () => ({
   T: ({ keyName }: { keyName: string }) => keyName,

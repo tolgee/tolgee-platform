@@ -128,7 +128,7 @@ class ContentStorageController(
     summary = "Test existing Content Storage",
     description =
       "Tests existing Content Storage with new configuration." +
-        " (Uses existing secrets, if nulls provided)",
+        " (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same)",
   )
   @AllowApiAccess
   @RequiresFeatures(Feature.PROJECT_LEVEL_CONTENT_STORAGES)
