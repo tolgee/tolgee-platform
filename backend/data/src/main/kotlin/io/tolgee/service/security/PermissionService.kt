@@ -32,6 +32,7 @@ import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Lazy
@@ -474,10 +475,23 @@ class PermissionService(
   }
 
   fun removeLanguageFromPermissions(language: Language) {
-    val permissions = permissionRepository.findAllByPermittedLanguage(language)
-    permissions.forEach { permission ->
+    lockProjectToSerializeLanguageDeletions(language.project.id)
+    findCurrentPermissionsWithLanguage(language).forEach { permission ->
       LanguageDeletedPermissionUpdater(applicationContext = applicationContext, permission, language).invoke()
     }
+  }
+
+  /**
+   * Detaches and queries again, because the query returns already loaded permissions with their old language sets.
+   * `refresh` would join all five sets of each permission into one cartesian product.
+   */
+  private fun findCurrentPermissionsWithLanguage(language: Language): List<Permission> {
+    permissionRepository.findAllByPermittedLanguage(language).forEach { entityManager.detach(it) }
+    return permissionRepository.findAllByPermittedLanguage(language)
+  }
+
+  private fun lockProjectToSerializeLanguageDeletions(projectId: Long) {
+    entityManager.find(Project::class.java, projectId, LockModeType.PESSIMISTIC_WRITE)
   }
 
   @Transactional

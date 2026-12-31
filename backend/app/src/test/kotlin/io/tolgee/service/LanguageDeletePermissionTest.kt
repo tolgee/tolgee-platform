@@ -166,6 +166,56 @@ class LanguageDeletePermissionTest : AbstractSpringTest() {
     }
   }
 
+  @Test
+  @Transactional
+  fun `removes scopes that imply translations view when last view language is deleted (granular)`() {
+    checkUser(testData.commentAndTasksScopeViewEnOnlyUser) {
+      assertThat(computedPermissions.expandedScopes)
+        .containsExactlyInAnyOrder(Scope.SCREENSHOTS_VIEW, Scope.KEYS_VIEW)
+    }
+  }
+
+  @Test
+  @Transactional
+  fun `removes scopes that imply translations edit when last translate language is deleted (granular)`() {
+    checkUser(testData.machineTranslateScopeEnOnlyUser) {
+      assertThat(computedPermissions.expandedScopes)
+        .containsExactlyInAnyOrder(Scope.TRANSLATIONS_VIEW, Scope.KEYS_VIEW)
+    }
+  }
+
+  @Test
+  @Transactional
+  fun `removes only suggest scope from type when last suggest language is deleted`() {
+    checkUser(testData.translateTypeSuggestEnOnlyUser) {
+      assertThat(computedPermissions.expandedScopes)
+        .containsExactlyInAnyOrderElementsOf(
+          Scope.expand(ProjectPermissionType.TRANSLATE.availableScopes).toSet() - Scope.TRANSLATIONS_SUGGEST,
+        )
+    }
+  }
+
+  @Test
+  @Transactional
+  fun `removes scopes that imply translations edit from type when last translate language is deleted`() {
+    checkUser(testData.editTypeTranslateEnOnlyUser) {
+      assertThat(computedPermissions.expandedScopes)
+        .doesNotContain(
+          Scope.TRANSLATIONS_EDIT,
+          Scope.BATCH_MACHINE_TRANSLATE,
+          Scope.BATCH_PRE_TRANSLATE_BY_TM,
+        ).contains(Scope.KEYS_EDIT, Scope.TRANSLATIONS_STATE_EDIT)
+    }
+  }
+
+  @Test
+  @Transactional
+  fun `keeps admin scope, which ignores language limits, when last suggest language is deleted`() {
+    checkUser(testData.adminScopeSuggestEnOnlyUser) {
+      assertThat(computedPermissions.scopes).containsExactly(Scope.ADMIN)
+    }
+  }
+
   private fun checkUser(
     userAccount: UserAccount,
     checkFn: ProjectPermissionData.() -> Unit,

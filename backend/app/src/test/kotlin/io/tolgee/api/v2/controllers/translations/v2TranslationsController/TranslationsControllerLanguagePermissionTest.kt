@@ -24,6 +24,7 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
   @BeforeEach
   fun setup() {
     testData = LanguagePermissionsTestData()
+    testData.project.baseLanguage = testData.germanLanguage
     this.projectSupplier = { testData.project }
     testDataService.saveTestData(testData.root)
   }
@@ -38,6 +39,15 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
   fun `denies access for user without the language permission - update`() {
     userAccount = testData.translateEnOnlyUser
     performUpdate("de").andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies viewing other languages after the only permitted language is deleted`() {
+    userAccount = testData.commentAndTasksScopeViewEnOnlyUser
+    performProjectAuthGet("/translations/de").andIsOk.andAssertThatJson { node("de").isAbsent() }
+    languageService.deleteLanguage(testData.englishLanguage.id)
+    performProjectAuthGet("/translations/de").andIsForbidden
   }
 
   @ProjectJWTAuthTestMethod
