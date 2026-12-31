@@ -37,7 +37,7 @@ class LanguageConcurrentDeletePermissionTest : AbstractSpringTest() {
       entityManager.flush()
 
       val secondBackendPid = CompletableFuture<Int>()
-      secondDeletion = deleteGermanInAnotherTransaction(secondBackendPid)
+      secondDeletion = deleteGermanInAnotherTransaction(reportBackendPidTo = secondBackendPid)
       val pid = secondBackendPid.get(10, TimeUnit.SECONDS)
       waitFor(timeout = 30000, pollTime = 50) { secondDeletion.isDone || isBlocked(pid) }
     }
@@ -51,10 +51,10 @@ class LanguageConcurrentDeletePermissionTest : AbstractSpringTest() {
     permissions.expandedScopes.assert.containsExactly(Scope.KEYS_VIEW)
   }
 
-  private fun deleteGermanInAnotherTransaction(backendPid: CompletableFuture<Int>): CompletableFuture<Void> =
+  private fun deleteGermanInAnotherTransaction(reportBackendPidTo: CompletableFuture<Int>): CompletableFuture<Void> =
     CompletableFuture.runAsync {
       executeInNewTransaction {
-        backendPid.complete(
+        reportBackendPidTo.complete(
           entityManager.createNativeQuery("select pg_backend_pid()").singleResult as Int,
         )
         loadPermissionToPersistenceContext()
