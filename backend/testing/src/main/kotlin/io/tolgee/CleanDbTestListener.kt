@@ -32,7 +32,7 @@ class CleanDbTestListener : TestExecutionListener {
   }
 
   override fun beforeTestMethod(testContext: TestContext) {
-    if (!shouldClenBeforeClass(testContext)) {
+    if (!shouldCleanBeforeClass(testContext)) {
       cleanWithRetries(testContext)
     }
   }
@@ -67,7 +67,7 @@ class CleanDbTestListener : TestExecutionListener {
               }
             }
             logger.info(
-              "Failed to clean DB, retrying in 1s. Attempt ${i + 1}, " +
+              "Failed to clean DB, retrying. Attempt ${i + 1}, " +
                 "error: ${e.message}, " +
                 "stacktrace: ${e.stackTraceToString()}",
             )
@@ -87,28 +87,23 @@ class CleanDbTestListener : TestExecutionListener {
     ds.connection.use { conn ->
       conn.autoCommit = false
       val stmt = conn.createStatement()
-      try {
-        val allTables = getAllTables(stmt)
-        stmt.execute("SET LOCAL statement_timeout = 5000")
-        // Without the lock, rows that a leftover async task commits during the cleanup would leak into the next test.
-        stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
-        val nonEmptyTables = getNonEmptyTables(stmt, allTables)
-
-        if (nonEmptyTables.isNotEmpty()) {
-          // DELETE, because TRUNCATE ... CASCADE rewrites the files of nearly every table and index: about 200ms per test.
-          // The replica role skips foreign key checks, so the order of the tables does not matter.
-          stmt.execute("SET LOCAL session_replication_role = replica")
-          stmt.execute(nonEmptyTables.joinToString(";") { "DELETE FROM $it" })
-        }
-        conn.commit()
-      } catch (e: Exception) {
-        if (e is InterruptedException) {
-          stmt.cancel()
-        }
-        conn.rollback()
-        throw e
-      }
+      val allTables = getAllTables(stmt)
+      stmt.execute("SET LOCAL statement_timeout = 5000")
+      stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
+      deleteIgnoringForeignKeys(stmt, getNonEmptyTables(stmt, allTables))
+      conn.commit()
     }
+  }
+
+  private fun deleteIgnoringForeignKeys(
+    stmt: Statement,
+    tables: List<String>,
+  ) {
+    if (tables.isEmpty()) {
+      return
+    }
+    stmt.execute("SET LOCAL session_replication_role = replica")
+    stmt.execute(tables.joinToString(";") { "DELETE FROM $it" })
   }
 
   private fun getAllTables(stmt: Statement): List<String> {
@@ -151,25 +146,12 @@ class CleanDbTestListener : TestExecutionListener {
     return result
   }
 
-  @Throws(Exception::class)
-  override fun afterTestMethod(testContext: TestContext) {
-  }
-
-  @Throws(Exception::class)
-  override fun afterTestClass(testContext: TestContext) {
-  }
-
-  @Throws(Exception::class)
   override fun beforeTestClass(testContext: TestContext) {
-    if (shouldClenBeforeClass(testContext)) {
+    if (shouldCleanBeforeClass(testContext)) {
       cleanWithRetries(testContext)
     }
   }
 
-  private fun shouldClenBeforeClass(testContext: TestContext) =
+  private fun shouldCleanBeforeClass(testContext: TestContext) =
     testContext.testClass.isAnnotationPresent(CleanDbBeforeClass::class.java)
-
-  @Throws(Exception::class)
-  override fun prepareTestInstance(testContext: TestContext) {
-  }
 }
