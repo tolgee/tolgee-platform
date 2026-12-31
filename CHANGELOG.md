@@ -1,3 +1,10 @@
+## [3.270.6](https://github.com/tolgee/tolgee-platform/compare/v3.270.5...v3.270.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* respect language permissions in live updates ([#4266](https://github.com/tolgee/tolgee-platform/issues/4266)) ([ae929d9](https://github.com/tolgee/tolgee-platform/commit/ae929d982cc4914c3bf1acf643b656388e7b4d32))
+
 ## [3.270.5](https://github.com/tolgee/tolgee-platform/compare/v3.270.4...v3.270.5) (2026-12-31)
 
 
