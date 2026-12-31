@@ -16,17 +16,20 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.kotlin.mock
+import org.springframework.boot.test.util.TestPropertyValues
 import java.net.InetSocketAddress
+import java.util.concurrent.Callable
 
 class S3FileStorageFactoryTest {
   private lateinit var server: HttpServer
   private val aclHeaders = mutableListOf<String?>()
   private val securityTokens = mutableListOf<String?>()
+  private val authorizations = mutableListOf<String?>()
   private val serverCredentials =
-    mapOf(
-      "aws.accessKeyId" to "server-key-id",
-      "aws.secretAccessKey" to "server-secret",
-      "aws.sessionToken" to "server-session-token",
+    TestPropertyValues.of(
+      "aws.accessKeyId=server-key-id",
+      "aws.secretAccessKey=server-secret",
+      "aws.sessionToken=server-session-token",
     )
 
   @BeforeEach
@@ -35,6 +38,7 @@ class S3FileStorageFactoryTest {
     server.createContext("/") { exchange ->
       aclHeaders.add(exchange.requestHeaders.getFirst("x-amz-acl"))
       securityTokens.add(exchange.requestHeaders.getFirst("x-amz-security-token"))
+      authorizations.add(exchange.requestHeaders.getFirst("Authorization"))
       exchange.requestBody.readAllBytes()
       exchange.sendResponseHeaders(200, -1)
       exchange.close()
@@ -76,13 +80,13 @@ class S3FileStorageFactoryTest {
     expectedMessage: Message,
   ) {
     val result =
-      withServerCredentials {
-        runCatching {
-          userSuppliedStorage(accessKey, secretKey).storeFile("en.json", "{}".toByteArray())
-        }
-      }
+      serverCredentials.applyToSystemProperties(
+        Callable {
+          runCatching { userSuppliedStorage(accessKey, secretKey).storeFile("en.json", "{}".toByteArray()) }
+        },
+      )
 
-    assertThat(securityTokens).isEmpty()
+    assertThat(authorizations).isEmpty()
     assertThat(result.exceptionOrNull()).isInstanceOfSatisfying(BadRequestException::class.java) {
       assertThat(it.tolgeeMessage).isEqualTo(expectedMessage)
     }
@@ -90,11 +94,25 @@ class S3FileStorageFactoryTest {
 
   @Test
   fun `user-supplied storage with keys uploads with those keys`() {
-    withServerCredentials {
-      userSuppliedStorage("access-key", "secret-key").storeFile("en.json", "{}".toByteArray())
-    }
+    serverCredentials.applyToSystemProperties(
+      Runnable { userSuppliedStorage("access-key", "secret-key").storeFile("en.json", "{}".toByteArray()) },
+    )
 
+    assertThat(authorizations.single()).contains("Credential=access-key/")
     assertThat(securityTokens).containsExactly(null)
+  }
+
+  @Test
+  fun `server-configured storage without keys uses the server's own AWS credentials`() {
+    serverCredentials.applyToSystemProperties(
+      Runnable {
+        S3FileStorageFactory(mock())
+          .create(properties(accessKey = null, secretKey = null))
+          .storeFile("en.json", "{}".toByteArray())
+      },
+    )
+
+    assertThat(securityTokens).containsExactly("server-session-token")
   }
 
   private fun userSuppliedStorage(
@@ -105,18 +123,6 @@ class S3FileStorageFactoryTest {
     val requestFactoryProvider = SsrfSafeRequestFactoryProvider(UrlSecurity(tolgeeProperties), tolgeeProperties)
     return S3FileStorageFactory(requestFactoryProvider)
       .createSsrfSafe(properties(accessKey, secretKey), allowLocalAddresses = true)
-  }
-
-  private fun <T> withServerCredentials(block: () -> T): T {
-    val original = serverCredentials.keys.associateWith { System.getProperty(it) }
-    serverCredentials.forEach { (key, value) -> System.setProperty(key, value) }
-    try {
-      return block()
-    } finally {
-      original.forEach { (key, value) ->
-        if (value == null) System.clearProperty(key) else System.setProperty(key, value)
-      }
-    }
   }
 
   private fun store(publicRead: Boolean) {

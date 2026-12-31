@@ -21,8 +21,7 @@ class S3FileStorageFactory(
     return createStorage(config, S3ClientProvider(config, dnsResolver))
   }
 
-  // Without keys, S3ClientProvider signs with the server's own AWS credentials, which must never reach a
-  // user-supplied endpoint.
+  // Blank keys would make S3ClientProvider send the server's own AWS credentials to the user-supplied endpoint.
   private fun requireExplicitCredentials(config: S3Config) {
     if (config.accessKey.isNullOrBlank()) throw BadRequestException(Message.S3_ACCESS_KEY_REQUIRED)
     if (config.secretKey.isNullOrBlank()) throw BadRequestException(Message.S3_SECRET_KEY_REQUIRED)
