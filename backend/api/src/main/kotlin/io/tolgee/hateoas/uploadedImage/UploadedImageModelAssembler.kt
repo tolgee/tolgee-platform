@@ -24,7 +24,7 @@ class UploadedImageModelAssembler(
   override fun toModel(entity: UploadedImage): UploadedImageModel {
     var filename = entity.filenameWithExtension
 
-    if (tolgeeProperties.authentication.securedImageRetrieval) {
+    if (tolgeeProperties.authentication.shouldSecureImageRetrieval()) {
       val token =
         jwtService.emitTicket(
           authenticationFacade.authenticatedUser.id,

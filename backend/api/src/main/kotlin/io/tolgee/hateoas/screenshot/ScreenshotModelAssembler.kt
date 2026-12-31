@@ -85,7 +85,7 @@ class ScreenshotModelAssembler(
 
   private fun getFilenameWithSignature(filename: String): String {
     var filenameWithSignature = filename
-    if (tolgeeProperties.authentication.securedImageRetrieval) {
+    if (tolgeeProperties.authentication.shouldSecureImageRetrieval()) {
       val token =
         jwtService.emitTicket(
           authenticationFacade.authenticatedUserOrGuest.id,
