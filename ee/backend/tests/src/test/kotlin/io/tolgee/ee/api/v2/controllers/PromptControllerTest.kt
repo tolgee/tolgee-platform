@@ -390,6 +390,42 @@ class PromptControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   }
 
   @Test
+  fun `template cannot call Java methods on the variables`() {
+    renderTemplate(
+      "map=[{{entrySet.toArray.[0].comparingByKey.naturalOrder.declaringClass.name}}] " +
+        "nested=[{{#with project}}{{size}}{{/with}}] " +
+        "string=[{{project.name.length}}] " +
+        "each=[{{#each project}}{{length}}{{/each}}]",
+    ).andAssertThatJson {
+      node("prompt").isEqualTo("map=[] nested=[] string=[] each=[]")
+    }
+  }
+
+  @Test
+  fun `template cannot use helpers that reach the server`() {
+    renderTemplate(
+      "i18n=[{{i18n \"slack.common.text.button.connect\" bundle=\"I18n\" locale=\"en\"}}] " +
+        "i18nJs=[{{i18nJs \"en\" bundle=\"I18n\"}}] " +
+        "embedded=[{{embedded \"x\"}}] precompile=[{{precompile \"x\"}}] log=[{{log \"x\"}}]",
+    ).andAssertThatJson {
+      node("prompt").isEqualTo("i18n=[] i18nJs=[] embedded=[] precompile=[] log=[]")
+    }
+  }
+
+  @Test
+  fun `template blocks read nested variables`() {
+    renderTemplate(
+      "{{#with target}}{{languageTag}} {{project.name}}{{/with}} " +
+        "{{#each project}}{{@key}}={{this}};{{/each}} " +
+        "{{lookup key \"name\"}}",
+    ).andAssertThatJson {
+      node("prompt").isEqualTo(
+        "cs Prompt project name=Prompt project;description=Project used for testing llms; Key 1",
+      )
+    }
+  }
+
+  @Test
   fun `renders a plural source translation as a single line without literal newlines`() {
     performAuthPost(
       "/v2/projects/${testData.promptProject.self.id}/prompts/run",
@@ -425,4 +461,16 @@ class PromptControllerTest : ProjectAuthControllerTest("/v2/projects/") {
       node("prompt").isString.contains("""Translate "Says \"hi\"" from English to Czech.""")
     }
   }
+
+  private fun renderTemplate(template: String) =
+    performAuthPost(
+      "/v2/projects/${testData.promptProject.self.id}/prompts/run",
+      PromptRunDto(
+        template = template,
+        keyId = testData.keys[0].self.id,
+        targetLanguageId = testData.czech.self.id,
+        provider = "default",
+        basicPromptOptions = null,
+      ),
+    ).andIsOk
 }

@@ -1,7 +1,9 @@
 package io.tolgee.ee.service.prompt
 
+import com.github.jknack.handlebars.Context
 import com.github.jknack.handlebars.Handlebars
 import com.github.jknack.handlebars.Helper
+import com.github.jknack.handlebars.context.MapValueResolver
 import tools.jackson.module.kotlin.jacksonObjectMapper
 
 object PromptHandlebarsHelper {
@@ -18,11 +20,22 @@ object PromptHandlebarsHelper {
     escaped: String,
   ) : Handlebars.SafeString(escaped)
 
-  fun register(handlebars: Handlebars): Handlebars =
-    handlebars.registerHelper(
-      ESCAPE_JSON,
-      Helper<Any?> { value, _ -> escapeJson(value) },
-    )
+  /** Built-in helpers that reach outside the prompt variables: the server's classpath and log. */
+  private val DISABLED_HELPERS = listOf("i18n", "i18nJs", "embedded", "precompile", "log")
+
+  private val handlebars = createHandlebars()
+
+  /**
+   * Templates are user-written. The default Handlebars resolvers also call public methods of the
+   * values, so the context has to be limited to map lookups.
+   */
+  fun render(
+    template: String,
+    variables: Map<String, Any?>,
+  ): String {
+    val context = Context.newBuilder(variables).resolver(MapValueResolver.INSTANCE).build()
+    return handlebars.compileInline(template).apply(context)
+  }
 
   fun toRenderable(value: Any?): Any? {
     if (value is JsonEscapedString) return value
@@ -44,4 +57,10 @@ object PromptHandlebarsHelper {
 
   private fun escapeJsonString(value: Any?): String =
     objectMapper.writeValueAsString(value.toString()).removeSurrounding("\"")
+
+  private fun createHandlebars(): Handlebars {
+    val handlebars = Handlebars()
+    DISABLED_HELPERS.forEach { handlebars.registerHelper(it, Helper<Any?> { _, _ -> "" }) }
+    return handlebars.registerHelper(ESCAPE_JSON, Helper<Any?> { value, _ -> escapeJson(value) })
+  }
 }
