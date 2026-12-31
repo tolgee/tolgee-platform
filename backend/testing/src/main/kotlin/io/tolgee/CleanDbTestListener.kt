@@ -98,7 +98,7 @@ class CleanDbTestListener : TestExecutionListener {
       deleteIgnoringForeignKeys(stmt, usedTables)
       conn.commit()
       conn.autoCommit = true
-      resetStorage(stmt, usedTables)
+      resetStorage(stmt, usedTables, allTables)
     }
   }
 
@@ -118,14 +118,33 @@ class CleanDbTestListener : TestExecutionListener {
    */
   private fun resetStorage(
     stmt: Statement,
-    tables: List<String>,
+    usedTables: List<String>,
+    allTables: List<String>,
   ) {
-    if (tables.isEmpty()) {
+    if (usedTables.isEmpty()) {
       return
     }
-    stmt.execute("VACUUM ${tables.joinToString(",")}")
-    val oids = tables.joinToString(",") { "'$it'::regclass" }
-    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE oid IN ($oids)")
+    stmt.execute("VACUUM ${usedTables.joinToString(",")}")
+    truncateWhatVacuumKept(stmt, allTables)
+    val oids = allTables.joinToString(",") { "'$it'::regclass" }
+    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE reltuples <> -1 AND oid IN ($oids)")
+  }
+
+  /** VACUUM keeps the space of rows that a transaction in another session may still see. */
+  private fun truncateWhatVacuumKept(
+    stmt: Statement,
+    allTables: List<String>,
+  ) {
+    val keptTables = getUsedTables(stmt, allTables)
+    if (keptTables.isEmpty()) {
+      return
+    }
+    logger.info("Truncating tables that VACUUM did not empty: $keptTables")
+    stmt.connection.autoCommit = false
+    stmt.execute("SET LOCAL statement_timeout = 5000")
+    stmt.execute("TRUNCATE TABLE ${keptTables.joinToString(",")} CASCADE")
+    stmt.connection.commit()
+    stmt.connection.autoCommit = true
   }
 
   private fun deleteIgnoringForeignKeys(

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.TestContext
 import org.springframework.test.jdbc.JdbcTestUtils.countRowsInTable
 import org.springframework.test.jdbc.JdbcTestUtils.countRowsInTableWhere
+import java.sql.Connection
 import java.util.concurrent.CompletableFuture
 import javax.sql.DataSource
 
@@ -44,9 +45,25 @@ class CleanDbTestListenerTest : AbstractSpringTest() {
 
     clean()
 
-    val size = jdbcTemplate.queryForObject("select pg_relation_size('tag')", Long::class.java)
-    assertThat(size).isEqualTo(0)
+    assertThat(tagTableSize()).isEqualTo(0)
   }
+
+  @Test
+  fun `leaves no space of deleted rows when another transaction may still see them`() {
+    jdbcTemplate.execute("insert into tag (id, created_at, updated_at) values (1, now(), now())")
+
+    dataSource.connection.use { reader ->
+      reader.autoCommit = false
+      reader.transactionIsolation = Connection.TRANSACTION_REPEATABLE_READ
+      reader.createStatement().use { it.execute("select 1") }
+      clean()
+      reader.rollback()
+    }
+
+    assertThat(tagTableSize()).isEqualTo(0)
+  }
+
+  private fun tagTableSize() = jdbcTemplate.queryForObject("select pg_relation_size('tag')", Long::class.java)
 
   private fun waitUntilCleanupIsBlocked() {
     waitFor(timeout = 4000, pollTime = 20) {
