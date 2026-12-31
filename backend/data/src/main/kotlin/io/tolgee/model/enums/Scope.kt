@@ -138,14 +138,12 @@ enum class Scope(
             PROMPTS_EDIT,
             listOf(
               promptsView,
-              HierarchyItem(PROJECT_EDIT),
-              HierarchyItem(LANGUAGES_EDIT),
               translationsView,
               screenshotsView,
             ),
           ),
           activityView,
-          HierarchyItem(LANGUAGES_EDIT, listOf(HierarchyItem(PROMPTS_VIEW))),
+          HierarchyItem(LANGUAGES_EDIT, listOf(promptsView)),
           HierarchyItem(PROJECT_EDIT),
           HierarchyItem(
             MEMBERS_EDIT,

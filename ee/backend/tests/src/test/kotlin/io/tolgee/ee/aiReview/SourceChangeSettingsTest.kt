@@ -97,10 +97,10 @@ class SourceChangeSettingsTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `PUT passes with PROMPTS_EDIT because the scope hierarchy grants PROJECT_EDIT`() {
+  fun `PUT with only PROMPTS_EDIT returns 403`() {
     save()
     userAccount = promptsEditor
-    performAuthPut(url, body()).andIsOk
+    performAuthPut(url, body()).andIsForbidden
   }
 
   @Test

@@ -9,6 +9,7 @@ import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.node
 import io.tolgee.model.enums.OrganizationRoleType
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
+import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -45,6 +46,26 @@ class ProjectsControllerTransferringTest : ProjectAuthControllerTest("/v2/projec
     performProjectAuthGet("/transfer-options").andIsOk.andAssertThatJson {
       inPath("$._embedded.transferOptions[*].name").isArray.doesNotContain(testData.anotherOrganization.name)
     }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a member with the Edit role can neither transfer, change nor delete the project`() {
+    testData = ProjectTransferringTestData()
+    testDataService.saveTestData(testData.root)
+    userAccount = testData.editor
+    projectSupplier = { testData.project }
+    val organizationOwnedByEditor = testData.anotherOrganization
+
+    performProjectAuthPut("/transfer-to-organization/${organizationOwnedByEditor.id}", null).andIsForbidden
+    performProjectAuthGet("/transfer-options").andIsForbidden
+    performAuthPut("/v2/projects/${testData.project.id}", mapOf("name" to "Renamed")).andIsForbidden
+    performAuthDelete("/v2/projects/${testData.project.id}").andIsForbidden
+
+    val project = projectService.get(testData.project.id)
+    project.name.assert.isEqualTo(testData.project.name)
+    project.organizationOwner.id.assert
+      .isEqualTo(testData.organization.id)
   }
 
   @Test

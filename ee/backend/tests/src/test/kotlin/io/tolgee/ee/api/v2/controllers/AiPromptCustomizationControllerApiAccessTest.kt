@@ -85,7 +85,7 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `project API key with edit scopes uses all four operations`() {
+  fun `project API key with prompts edit uses all four operations`() {
     val headers = apiKeyHeaders(testData.editApiKey)
 
     getProject(headers, testData.project).andIsOk
@@ -95,7 +95,7 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `project API key without project edit cannot set project customization`() {
+  fun `project API key without prompts edit cannot set project customization`() {
     val headers = apiKeyHeaders(testData.translationsViewApiKey)
 
     putProject(headers, testData.project).andIsForbidden.andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
@@ -103,12 +103,18 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `project API key with project edit only cannot set language customization`() {
+  fun `project API key with project edit only cannot set customizations`() {
     val headers = apiKeyHeaders(testData.projectEditApiKey)
 
+    putProject(headers, testData.project).andIsForbidden.andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
     putLanguage(headers, testData.project, testData.czech.id)
       .andIsForbidden
       .andHasErrorMessage(Message.OPERATION_NOT_PERMITTED)
+  }
+
+  @Test
+  fun `project API key without prompts view cannot read language customizations`() {
+    getLanguages(apiKeyHeaders(testData.translationsViewApiKey), testData.project).andIsForbidden
   }
 
   @Test
@@ -153,7 +159,7 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
     val token =
       tokens.issue(
         subject = testData.user.id,
-        scopes = listOf(Scope.PROJECT_EDIT.value, Scope.LANGUAGES_EDIT.value),
+        scopes = listOf(Scope.PROMPTS_EDIT.value),
         projectIds = null,
       )
 
@@ -167,7 +173,7 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
     val token =
       tokens.issue(
         subject = testData.user.id,
-        scopes = listOf(Scope.PROJECT_EDIT.value, Scope.LANGUAGES_EDIT.value),
+        scopes = listOf(Scope.PROMPTS_EDIT.value),
         projectIds = listOf(testData.otherProjectBuilder.self.id),
       )
 
@@ -176,7 +182,7 @@ class AiPromptCustomizationControllerApiAccessTest : AbstractControllerTest() {
   }
 
   @Test
-  fun `OAuth access token without project edit scope cannot set project customization`() {
+  fun `OAuth access token without prompts edit scope cannot set project customization`() {
     val token =
       tokens.issue(
         subject = testData.user.id,

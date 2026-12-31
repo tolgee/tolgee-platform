@@ -1,3 +1,4 @@
+import { HOST } from '../constants';
 import { visitAiSettings } from '../prompt';
 import { waitForGlobalLoading } from '../loading';
 import { confirmStandard, gcy } from '../shared';
@@ -7,10 +8,8 @@ import { ProjectInfo } from './shared';
 export function testAi({ project }: ProjectInfo) {
   const scopes = project.computedPermission.scopes;
 
-  // The AI menu entry lands on the Context Data tab by default, which loads
-  // language metadata that's not always accessible with prompts.view alone.
-  // Navigate straight to the Prompts tab so the assertions below run from a
-  // page that only requires prompts.view.
+  testContextData(project.id, scopes);
+
   visitAiSettings(project.id);
   waitForGlobalLoading();
 
@@ -54,4 +53,15 @@ export function testAi({ project }: ProjectInfo) {
     gcy('ai-prompts-add-prompt').should('not.exist');
     gcy('ai-prompt-item-menu').should('not.exist');
   }
+}
+
+function testContextData(projectId: number, scopes: string[]) {
+  const visibility = scopes.includes('prompts.edit')
+    ? 'be.visible'
+    : 'not.exist';
+
+  cy.visit(`${HOST}/projects/${projectId}/ai/context-data`);
+  gcy('ai-languages-description').should('exist');
+  gcy('ai-customization-project-description-add').should(visibility);
+  gcy('ai-languages-description-edit').should(visibility);
 }

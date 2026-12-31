@@ -2,8 +2,9 @@ import { useTranslate } from '@tolgee/react';
 import { ProjectLanguages } from 'tg.views/projects/languages/ProjectLanguages';
 import { LINKS, PARAMS } from 'tg.constants/links';
 import { useProject } from 'tg.hooks/useProject';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { Box, Tab, Tabs, styled } from '@mui/material';
-import { Link, useRouteMatch } from 'react-router-dom';
+import { Link, Redirect, useRouteMatch } from 'react-router-dom';
 
 import { BaseProjectView } from '../BaseProjectView';
 import { MachineTranslation } from './MachineTranslation/MachineTranslation';
@@ -30,8 +31,21 @@ export const LanguageSettingsView = () => {
   const pageMT = useRouteMatch(LINKS.PROJECT_LANGUAGES_MT.template);
 
   const isInIndex = pageLanguages?.isExact || pageEditLanguage?.isExact;
+  const isInMachineTranslation = pageMT?.isExact;
+  const requiresLanguagesEdit =
+    isInMachineTranslation || pageEditLanguage?.isExact;
 
   const project = useProject();
+  const { satisfiesPermission } = useProjectPermissions();
+  const canEditLanguages = satisfiesPermission('languages.edit');
+
+  if (requiresLanguagesEdit && !canEditLanguages) {
+    return (
+      <Redirect
+        to={LINKS.PROJECT_LANGUAGES.build({ [PARAMS.PROJECT_ID]: project.id })}
+      />
+    );
+  }
 
   return (
     <BaseProjectView
@@ -49,7 +63,9 @@ export const LanguageSettingsView = () => {
     >
       <StyledTabWrapper>
         <StyledTabs
-          value={isInIndex ? 'languages' : pageMT?.isExact ? 'mt' : undefined}
+          value={
+            isInIndex ? 'languages' : isInMachineTranslation ? 'mt' : undefined
+          }
         >
           <Tab
             value="languages"
@@ -60,23 +76,25 @@ export const LanguageSettingsView = () => {
             label={t('languages_menu_project_languages')}
             data-cy="languages-menu-project-languages"
           />
-          <Tab
-            id="machine-translation-tab"
-            value="mt"
-            component={Link}
-            to={LINKS.PROJECT_LANGUAGES_MT.build({
-              [PARAMS.PROJECT_ID]: project.id,
-            })}
-            label={t('languages_menu_machine_translation')}
-            data-cy="languages-menu-machine-translation"
-            sx={{ overflow: 'visible' }}
-          />
+          {canEditLanguages && (
+            <Tab
+              id="machine-translation-tab"
+              value="mt"
+              component={Link}
+              to={LINKS.PROJECT_LANGUAGES_MT.build({
+                [PARAMS.PROJECT_ID]: project.id,
+              })}
+              label={t('languages_menu_machine_translation')}
+              data-cy="languages-menu-machine-translation"
+              sx={{ overflow: 'visible' }}
+            />
+          )}
         </StyledTabs>
       </StyledTabWrapper>
 
       {isInIndex ? (
         <ProjectLanguages />
-      ) : pageMT?.isExact ? (
+      ) : isInMachineTranslation ? (
         <MachineTranslation />
       ) : null}
 
