@@ -15,6 +15,7 @@ import { LINKS, PARAMS } from 'tg.constants/links';
 import { useReportEvent } from 'tg.hooks/useReportEvent';
 import { LinkExternal } from 'tg.component/LinkExternal';
 import { applyQaReplacement } from 'tg.fixtures/qaUtils';
+import { useTranslationsActions } from 'tg.views/projects/translations/context/TranslationsContext';
 
 const StyledWrapper = styled('div')`
   margin-top: 4px;
@@ -60,6 +61,9 @@ export const QaChecksPanel: FC<React.PropsWithChildren<PanelContentProps>> = (
   const { isEnabled } = useEnabledFeatures();
   const { issues, isLoading, isDisconnected, toggleIgnore } =
     useQaChecksForPanel(data);
+  const { canIgnoreQaIssues } = useTranslationsActions();
+  const translationId = data.keyData.translations[data.language.tag]?.id;
+  const canIgnore = translationId != null && canIgnoreQaIssues(translationId);
   const text = data.editingText ?? '';
   const project = useProject();
   const reportEvent = useReportEvent();
@@ -171,7 +175,7 @@ export const QaChecksPanel: FC<React.PropsWithChildren<PanelContentProps>> = (
                 ? () => handleCorrect(issue)
                 : undefined
             }
-            onIgnore={() => toggleIgnore(issue)}
+            onIgnore={canIgnore ? () => toggleIgnore(issue) : undefined}
           />
         ))}
       </StyledContainer>

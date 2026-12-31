@@ -296,6 +296,9 @@ export const [
     canEditTranslation(translationId: number) {
       return editService.canEditTranslation(translationId);
     },
+    canIgnoreQaIssues(translationId: number) {
+      return editService.canIgnoreQaIssues(translationId);
+    },
     correctTranslation(params: CorrectTranslationParams) {
       return editService.correctTranslation(params);
     },

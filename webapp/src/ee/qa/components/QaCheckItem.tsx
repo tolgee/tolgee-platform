@@ -251,7 +251,7 @@ export const QaCheckItem = ({
     </Button>
   );
 
-  const buttonIgnoreBig = onIgnore && (
+  const ignoreButtonOrState = onIgnore ? (
     <Button
       variant="text"
       color="inherit"
@@ -266,6 +266,12 @@ export const QaCheckItem = ({
         <T keyName="qa_check_action_ignore" />
       )}
     </Button>
+  ) : (
+    issue.state === 'IGNORED' && (
+      <Typography variant="caption">
+        <T keyName="qa_issue_state_ignored" />
+      </Typography>
+    )
   );
 
   const textActions =
@@ -297,7 +303,7 @@ export const QaCheckItem = ({
           </StyledTypeLine>
           <StyledMessage>{messageText}</StyledMessage>
         </StyledContent>
-        {slim && !showDiff && !disabled && buttonIgnoreBig}
+        {slim && !showDiff && !disabled && ignoreButtonOrState}
       </StyledHeader>
 
       {showDiff && (
@@ -317,7 +323,7 @@ export const QaCheckItem = ({
       {!slim && !disabled && (
         <StyledNormalActions>
           {issue.state === 'OPEN' && buttonCorrectBig}
-          {buttonIgnoreBig}
+          {ignoreButtonOrState}
         </StyledNormalActions>
       )}
     </Container>

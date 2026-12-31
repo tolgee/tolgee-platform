@@ -17,17 +17,17 @@ type PermissionParams = {
   tasks?: TaskModel[];
 };
 
-/**
- * Determines whether the user can save or suggest a translation
- * based on permissions, project settings, and task assignments.
- */
 export function getTranslationPermissions({
   project,
   languageId,
   translationState,
   tasks,
-}: PermissionParams): { canSave: boolean; canSuggest: boolean } {
-  const { satisfiesLanguageAccess } = getPermissionTools(
+}: PermissionParams): {
+  canSave: boolean;
+  canSuggest: boolean;
+  canIgnoreQaIssues: boolean;
+} {
+  const { satisfiesPermission, satisfiesLanguageAccess } = getPermissionTools(
     project.computedPermission
   );
 
@@ -46,7 +46,23 @@ export function getTranslationPermissions({
     project.suggestionsMode !== 'DISABLED' &&
     satisfiesLanguageAccess('translations.suggest', languageId);
 
-  return { canSave, canSuggest };
+  const canTranslateAsAssignee =
+    satisfiesPermission('tasks.assigned-access') &&
+    Boolean(
+      tasks?.some(
+        (t) =>
+          t.languageId === languageId &&
+          t.userAssigned &&
+          t.type === 'TRANSLATE'
+      )
+    );
+
+  const canIgnoreQaIssues =
+    satisfiesPermission('translations.edit') &&
+    (satisfiesLanguageAccess('translations.edit', languageId) ||
+      canTranslateAsAssignee);
+
+  return { canSave, canSuggest, canIgnoreQaIssues };
 }
 
 type Props = {

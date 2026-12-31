@@ -2,7 +2,10 @@ package io.tolgee.ee.development
 
 import io.tolgee.development.testDataBuilder.data.BaseTestData
 import io.tolgee.model.Language
+import io.tolgee.model.Permission
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.TaskType
 import io.tolgee.model.enums.qa.QaCheckSeverity
 import io.tolgee.model.enums.qa.QaCheckType
 import io.tolgee.model.enums.qa.QaIssueMessage
@@ -38,6 +41,7 @@ class QaTestData(
    * issues seeded. Used by filter tests that need at least one key with active issues.
    */
   lateinit var keyWithIssues: Key
+  lateinit var keyWithIssuesFrTranslation: Translation
 
   /**
    * Key whose FR translation has only IGNORED QA issues. Used to verify that filters
@@ -82,26 +86,27 @@ class QaTestData(
           name = "key-with-issues"
         }.build {
           addTranslation("en", "Hello world.")
-          addTranslation("fr", "bonjour monde")
-            .also { it.self.qaChecksStale = false }
-            .build {
-              addQaIssue {
-                type = QaCheckType.PUNCTUATION_MISMATCH
-                message = QaIssueMessage.QA_PUNCTUATION_ADD
-                state = QaIssueState.OPEN
-                positionStart = 13
-                positionEnd = 13
-                replacement = "."
-              }
-              addQaIssue {
-                type = QaCheckType.CHARACTER_CASE_MISMATCH
-                message = QaIssueMessage.QA_CASE_CAPITALIZE
-                state = QaIssueState.OPEN
-                positionStart = 0
-                positionEnd = 1
-                replacement = "B"
-              }
-            }
+          keyWithIssuesFrTranslation =
+            addTranslation("fr", "bonjour monde")
+              .also { it.self.qaChecksStale = false }
+              .build {
+                addQaIssue {
+                  type = QaCheckType.PUNCTUATION_MISMATCH
+                  message = QaIssueMessage.QA_PUNCTUATION_ADD
+                  state = QaIssueState.OPEN
+                  positionStart = 13
+                  positionEnd = 13
+                  replacement = "."
+                }
+                addQaIssue {
+                  type = QaCheckType.CHARACTER_CASE_MISMATCH
+                  message = QaIssueMessage.QA_CASE_CAPITALIZE
+                  state = QaIssueState.OPEN
+                  positionStart = 0
+                  positionEnd = 1
+                  replacement = "B"
+                }
+              }.self
           disabledLangTranslationWithIssues =
             addTranslation("es", "hola mundo")
               .also { it.self.qaChecksStale = false }
@@ -264,4 +269,50 @@ class QaTestData(
         username = "qa_server_admin"
         role = UserAccount.Role.ADMIN
       }.self
+
+  fun addMemberTranslatingOnly(language: Language): UserAccount =
+    addMember("translating_only_${language.tag}") {
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW, Scope.TRANSLATIONS_EDIT, Scope.TASKS_ASSIGNED_ACCESS)
+      translateLanguages = mutableSetOf(language)
+    }
+
+  fun assignTranslateTask(
+    assignee: UserAccount,
+    language: Language,
+    key: Key,
+  ) {
+    val task =
+      projectBuilder
+        .addTask {
+          number = 1
+          name = "Translate"
+          type = TaskType.TRANSLATE
+          this.language = language
+          assignees = mutableSetOf(assignee)
+          author = user
+        }.self
+    projectBuilder.addTaskKey {
+      this.task = task
+      this.key = key
+    }
+  }
+
+  fun addMemberViewingOnly(language: Language): UserAccount =
+    addMember("viewing_only_${language.tag}") {
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW)
+      viewLanguages = mutableSetOf(language)
+    }
+
+  private fun addMember(
+    username: String,
+    setPermission: Permission.() -> Unit,
+  ): UserAccount {
+    val member = root.addUserAccount { this.username = username }.self
+    projectBuilder.addPermission {
+      user = member
+      type = null
+      setPermission()
+    }
+    return member
+  }
 }
