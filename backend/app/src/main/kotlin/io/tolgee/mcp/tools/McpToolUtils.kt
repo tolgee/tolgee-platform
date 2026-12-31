@@ -128,22 +128,36 @@ class McpToolRegistrar(
   }
 
   internal fun toErrorResult(e: Exception): CallToolResult {
-    if (e is ValidationException) {
-      val error = e.validationErrors.first()
-      return errorResult(error.message.code, error.parameters.toList())
+    // A domain exception can surface only when the transaction commits, wrapped in a
+    // TransactionSystemException (for example cannot_modify_disabled_translation from
+    // set_translation). Report the wrapped Tolgee error, not a bare unexpected error.
+    val error =
+      generateSequence<Throwable>(e) { it.cause }
+        .take(20)
+        .firstOrNull {
+          it is ValidationException ||
+            it is ConstraintViolationException ||
+            it is NotFoundException ||
+            it is ExceptionWithMessage ||
+            it is OutOfCreditsException ||
+            it is ExceptionWithCode
+        }
+    if (error is ValidationException) {
+      val validationError = error.validationErrors.first()
+      return errorResult(validationError.message.code, validationError.parameters.toList())
     }
-    if (e is ConstraintViolationException) {
+    if (error is ConstraintViolationException) {
       return errorResult(
         Message.REQUEST_VALIDATION_ERROR.code,
-        e.constraintViolations.map { "${it.propertyPath}: ${it.message}" },
+        error.constraintViolations.map { "${it.propertyPath}: ${it.message}" },
       )
     }
-    if (e is NotFoundException) {
-      return errorResult(e.code, (e.resourceId as? Collection<*>)?.toList() ?: listOfNotNull(e.resourceId))
+    if (error is NotFoundException) {
+      return errorResult(error.code, (error.resourceId as? Collection<*>)?.toList() ?: listOfNotNull(error.resourceId))
     }
-    if (e is ExceptionWithMessage) return errorResult(e.code, e.params)
-    if (e is OutOfCreditsException) return errorResult(e.reason.tolgeeMessage.code)
-    if (e is ExceptionWithCode) return errorResult(e.code)
+    if (error is ExceptionWithMessage) return errorResult(error.code, error.params)
+    if (error is OutOfCreditsException) return errorResult(error.reason.tolgeeMessage.code)
+    if (error is ExceptionWithCode) return errorResult(error.code)
     logger.error("MCP tool failed unexpectedly", e)
     return errorResult("unexpected_error_occurred")
   }
