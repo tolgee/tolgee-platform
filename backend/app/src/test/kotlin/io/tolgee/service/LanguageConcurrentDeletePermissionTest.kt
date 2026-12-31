@@ -19,7 +19,7 @@ class LanguageConcurrentDeletePermissionTest : AbstractSpringTest() {
   @BeforeEach
   fun setup() {
     testData = LanguagePermissionsTestData()
-    testData.project.baseLanguage = testData.projectBuilder.addFrench().self
+    testData.useFrenchBaseLanguage()
     testDataService.saveTestData(testData.root)
   }
 
@@ -57,9 +57,14 @@ class LanguageConcurrentDeletePermissionTest : AbstractSpringTest() {
         backendPid.complete(
           entityManager.createNativeQuery("select pg_backend_pid()").singleResult as Int,
         )
+        loadPermissionToPersistenceContext()
         languageService.deleteLanguage(testData.germanLanguage.id)
       }
     }
+
+  private fun loadPermissionToPersistenceContext() {
+    permissionService.findPermissionNonCached(testData.project.id, testData.viewScopeBothLangsUser.id).assert.isNotNull
+  }
 
   private fun isBlocked(backendPid: Int): Boolean =
     entityManager

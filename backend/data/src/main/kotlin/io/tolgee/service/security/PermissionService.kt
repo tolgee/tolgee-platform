@@ -475,12 +475,16 @@ class PermissionService(
   }
 
   fun removeLanguageFromPermissions(language: Language) {
-    // Concurrent deletions have to see each other's result. Otherwise none of them handles the last permitted language.
-    entityManager.find(Project::class.java, language.project.id, LockModeType.PESSIMISTIC_WRITE)
+    lockProjectToSerializeLanguageDeletions(language.project.id)
     val permissions = permissionRepository.findAllByPermittedLanguage(language)
     permissions.forEach { permission ->
+      entityManager.refresh(permission)
       LanguageDeletedPermissionUpdater(applicationContext = applicationContext, permission, language).invoke()
     }
+  }
+
+  private fun lockProjectToSerializeLanguageDeletions(projectId: Long) {
+    entityManager.find(Project::class.java, projectId, LockModeType.PESSIMISTIC_WRITE)
   }
 
   @Transactional

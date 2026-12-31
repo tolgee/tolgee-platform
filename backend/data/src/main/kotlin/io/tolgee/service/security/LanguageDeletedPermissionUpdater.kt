@@ -6,18 +6,14 @@ import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.Scope
 import org.springframework.context.ApplicationContext
 
-/**
- * When a language is deleted, we have to adjust permissions,
- * so the user doesn't gain access to all languages when last
- * permitted language is deleted
- */
+/** An empty language set means all languages, so losing the last one has to remove the capability. */
 class LanguageDeletedPermissionUpdater(
   private val applicationContext: ApplicationContext,
   private val permission: Permission,
   private val language: Language,
 ) {
   operator fun invoke() {
-    if (isLimitedByLanguages()) {
+    if (!isAdmin()) {
       lowerType()
       removeScopesStillLimitedToDeletedLanguage()
     }
@@ -26,7 +22,7 @@ class LanguageDeletedPermissionUpdater(
     saveOrDelete()
   }
 
-  private fun isLimitedByLanguages() = !permission.scopes.contains(Scope.ADMIN)
+  private fun isAdmin() = permission.scopes.contains(Scope.ADMIN)
 
   private fun lowerType() {
     lowerTypeIfLastLanguage(
@@ -60,11 +56,13 @@ class LanguageDeletedPermissionUpdater(
     languages: Set<Language>,
     scope: Scope,
   ) {
+    if (!hasOnlyAccessToDeletedLanguage(languages)) return
+
     val expandedScopes = Scope.expand(permission.scopes)
-    if (hasOnlyAccessToDeletedLanguage(languages) && scope in expandedScopes) {
-      val scopesGrantingScope = Scope.selfAndAncestors(scope)
-      permission.scopes = expandedScopes.filter { it !in scopesGrantingScope }.toTypedArray()
-    }
+    if (scope !in expandedScopes) return
+
+    val scopesGrantingScope = Scope.selfAndAncestors(scope)
+    permission.scopes = expandedScopes.filter { it !in scopesGrantingScope }.toTypedArray()
   }
 
   private fun removeLangFromLanguages() {

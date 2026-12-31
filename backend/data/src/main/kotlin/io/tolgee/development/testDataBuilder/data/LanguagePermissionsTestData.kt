@@ -222,6 +222,10 @@ class LanguagePermissionsTestData(
     }
   }
 
+  fun useFrenchBaseLanguage() {
+    project.baseLanguage = projectBuilder.addFrench().self
+  }
+
   private fun TestDataBuilder.addProject() {
     val organization =
       addOrganization {
