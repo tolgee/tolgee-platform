@@ -32,6 +32,7 @@ import io.tolgee.service.organization.OrganizationRoleService
 import io.tolgee.service.organization.OrganizationService
 import io.tolgee.service.project.ProjectService
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Lazy
@@ -474,6 +475,8 @@ class PermissionService(
   }
 
   fun removeLanguageFromPermissions(language: Language) {
+    // Concurrent deletions have to see each other's result. Otherwise none of them handles the last permitted language.
+    entityManager.find(Project::class.java, language.project.id, LockModeType.PESSIMISTIC_WRITE)
     val permissions = permissionRepository.findAllByPermittedLanguage(language)
     permissions.forEach { permission ->
       LanguageDeletedPermissionUpdater(applicationContext = applicationContext, permission, language).invoke()

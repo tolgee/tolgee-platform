@@ -179,6 +179,13 @@ class LanguagePermissionsTestData(
       viewLanguages = mutableSetOf(englishLanguage)
     }
 
+  val viewScopeBothLangsUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW)
+      type = null
+      viewLanguages = mutableSetOf(englishLanguage, germanLanguage)
+    }
+
   val machineTranslateScopeEnOnlyUser =
     addUserAccountWithPermissions {
       scopes = arrayOf(Scope.BATCH_MACHINE_TRANSLATE)
