@@ -107,7 +107,7 @@ Tolgee 提供了一个 [MCP（Model Context Protocol）](https://modelcontextpro
 - [JavaScript SDK](https://docs.tolgee.io/js-sdk)。试一试，并告诉我们你的想法 #FeedbackWanted ❤️
 - [Tolgee CLI](https://docs.tolgee.io/tolgee-cli)。让使用 Tolgee 更轻松
 - [集成](https://docs.tolgee.io/platform/integrations/about_integrations)。你说得出的，我们都有。
-- [Junie 指南](.junie/guidelines.md)。面向新贡献者与初级开发者的指南。
+- [贡献指南](CONTRIBUTING.md)。面向新贡献者与初级开发者的指南。
 
 ## 快速开始 🚀
 
