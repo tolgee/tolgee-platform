@@ -239,12 +239,12 @@ class BatchJobActionService(
     return try {
       fn()?.also { managementErrorRetrials.remove(chunkExecutionId) }
     } catch (e: Throwable) {
-      logger.error("Error processing chunk ${executionItem.chunkExecutionId}", e)
-      Sentry.captureException(e)
       executionItem.managementErrorRetrials =
         managementErrorRetrials.compute(chunkExecutionId) { _, counted ->
           maxOf(counted ?: 0, executionItem.managementErrorRetrials) + 1
         }!!
+      logger.error("Error processing chunk ${executionItem.chunkExecutionId}", e)
+      Sentry.captureException(e)
       if (executionItem.managementErrorRetrials > MAX_MANAGEMENT_ERROR_RETRIALS) {
         logger.error("Chunk $chunkExecutionId failed $MAX_MANAGEMENT_ERROR_RETRIALS times, failing...")
         try {
