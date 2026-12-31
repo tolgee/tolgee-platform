@@ -276,12 +276,26 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
+        with:
+          java: "false"
 
-      - name: Build webapp
-        run: ./gradlew buildWebapp
+      - name: Install dependencies
+        run: |
+          (cd library && npm ci) & library=$!
+          (cd webapp && npm ci)
+          wait $library
+
+      - name: Load newest translations
+        run: npm run load-translations
+        working-directory: ./webapp
+        if: ${{ env.TOLGEE_API_URL != '' }}
         env:
           TOLGEE_API_KEY: ${{secrets.TOLGEE_API_KEY}}
           TOLGEE_API_URL: ${{secrets.TOLGEE_API_URL}}
+
+      - name: Build webapp
+        run: npm run build
+        working-directory: ./webapp
 
       - name: Upload built webapp
         uses: actions/upload-artifact@v4
