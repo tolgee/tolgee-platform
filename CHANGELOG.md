@@ -1,3 +1,14 @@
+## [3.270.5](https://github.com/tolgee/tolgee-platform/compare/v3.270.4...v3.270.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* accept only ASCII email addresses ([#4267](https://github.com/tolgee/tolgee-platform/issues/4267)) ([a7c379d](https://github.com/tolgee/tolgee-platform/commit/a7c379dfe2ae3555a8485c423f34853c53047edf))
+* adjust permissions consistently when a language is deleted ([#4268](https://github.com/tolgee/tolgee-platform/issues/4268)) ([116d254](https://github.com/tolgee/tolgee-platform/commit/116d254dc81bbb02a3ef5ec8bf9b692c1079275c))
+* enable secured image retrieval by default ([#4271](https://github.com/tolgee/tolgee-platform/issues/4271)) ([c9c63e0](https://github.com/tolgee/tolgee-platform/commit/c9c63e0a50043307bf247596d1339b3ca5a71ac8))
+* tighten S3 key handling in project content storages ([#4270](https://github.com/tolgee/tolgee-platform/issues/4270)) ([81d8753](https://github.com/tolgee/tolgee-platform/commit/81d8753ca83b0f771d2502b96851a0617a5d5f34))
+* use the secure random source for generated webhook secrets and image names ([#4269](https://github.com/tolgee/tolgee-platform/issues/4269)) ([2f76fa8](https://github.com/tolgee/tolgee-platform/commit/2f76fa80042fab5d82ec6a35b3f47c43e7bdb1b9))
+
 ## [3.270.4](https://github.com/tolgee/tolgee-platform/compare/v3.270.3...v3.270.4) (2026-12-31)
 
 
