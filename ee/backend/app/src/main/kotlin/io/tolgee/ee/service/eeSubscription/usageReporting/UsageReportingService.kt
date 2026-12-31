@@ -80,7 +80,7 @@ class UsageReportingService(
     try {
       lockingProvider.withLocking("report_usage_periodically") {
         val subscription = eeSubscriptionServiceImpl.findSubscriptionDto() ?: return@withLocking
-        val usageToReport = usageToReportService.findOrCreateUsageToReport()
+        val usageToReport = usageToReportService.findOrCreateUsageToReportNoCache()
 
         val wordsToReport = refreshWordsToReport(usageToReport)
         val keysAndSeatsDue = !isReportingTooSoon(usageToReport)
