@@ -119,11 +119,13 @@ class AuthenticationProperties(
   var initialPassword: String? = null,
   @DocProperty(
     description =
-      "Whether image assets should be protected by Tolgee. " +
-        "When enabled, all images are served with an access token valid for\n" +
-        "a set period of time to prevent unauthorized access to images.",
+      "Whether screenshots and uploaded images should be protected by Tolgee. " +
+        "When enabled, they are served with an access token valid for\n" +
+        "a set period of time to prevent unauthorized access to images. " +
+        "When disabled, they can be opened without authentication " +
+        "by anyone who knows or guesses their URL.",
   )
-  var securedImageRetrieval: Boolean = false,
+  var securedImageRetrieval: Boolean = true,
   @DocProperty(
     description =
       "When enabled, creates Demo project and quick start guide for inital user\n",

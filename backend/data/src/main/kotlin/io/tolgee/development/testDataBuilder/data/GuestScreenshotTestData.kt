@@ -12,4 +12,12 @@ class GuestScreenshotTestData : BaseTestData() {
     keyBuilder.addScreenshot(ClassPathResource("development/testScreenshot.png", this::class.java.classLoader)) {}
     key = keyBuilder.self
   }
+
+  fun makeProjectPrivate() {
+    projectBuilder.self.public = false
+  }
+
+  fun makeUserInitial() {
+    user.isInitialUser = true
+  }
 }

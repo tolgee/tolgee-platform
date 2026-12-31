@@ -210,7 +210,7 @@ class TranslationsControllerViewTest : ProjectAuthControllerTest("/v2/projects/"
           }
         }
 
-        node("[3].screenshots[1].fileUrl").isString.endsWith(".jpg").startsWith("http://local")
+        node("[3].screenshots[1].fileUrl").isString.contains(".jpg?token=").startsWith("http://local")
       }
     }
   }

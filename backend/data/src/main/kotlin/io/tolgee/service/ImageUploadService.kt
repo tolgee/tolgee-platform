@@ -12,6 +12,7 @@ import io.tolgee.model.UserAccount
 import io.tolgee.repository.UploadedImageRepository
 import io.tolgee.util.ImageConverter
 import io.tolgee.util.ImageProcessor
+import org.apache.commons.lang3.RandomStringUtils
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Lazy
 import org.springframework.core.io.InputStreamSource
@@ -23,8 +24,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile
 import java.time.temporal.ChronoUnit
 import java.util.Date
-import java.util.concurrent.ThreadLocalRandom
-import kotlin.streams.asSequence
 
 @Service
 class ImageUploadService(
@@ -106,15 +105,7 @@ class ImageUploadService(
     }
   }
 
-  private fun generateFilename(): String {
-    val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-    return ThreadLocalRandom
-      .current()
-      .ints(100L, 0, charPool.size)
-      .asSequence()
-      .map(charPool::get)
-      .joinToString("")
-  }
+  private fun generateFilename(): String = RandomStringUtils.secure().nextAlphanumeric(100)
 
   fun save(image: UploadedImage): UploadedImage {
     return uploadedImageRepository.save(image)

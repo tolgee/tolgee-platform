@@ -32,12 +32,14 @@ class V2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest() {
   @BeforeAll
   fun before() {
     initialFileStorageUrl = tolgeeProperties.fileStorageUrl
+    tolgeeProperties.authentication.securedImageRetrieval = false
     whenever(maxUploadedFilesByUserProvider.invoke()).thenAnswer { 100L }
   }
 
   @AfterAll
   fun after() {
     tolgeeProperties.fileStorageUrl = initialFileStorageUrl
+    tolgeeProperties.authentication.securedImageRetrieval = true
   }
 
   @MockitoBean
