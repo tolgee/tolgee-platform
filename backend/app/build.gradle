@@ -267,6 +267,7 @@ tasks.register('runStandardTests', Test) {
         excludeTags "contextRecreating", "websocket"
     }
     maxHeapSize = "4096m"
+    rootProject.setParallelForks(it)
     rootProject.setTestSharding(it)
     rootProject.setTestRetry(it)
 }

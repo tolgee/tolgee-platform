@@ -226,6 +226,15 @@ ext.setTestSharding = { test ->
     test.systemProperty 'tolgee.test.shard.total', shardTotal
 }
 
+// Runs the test classes in two JVMs; ParallelForkEnvironmentPostProcessor keeps their databases apart.
+ext.setParallelForks = { test ->
+    if (!System.getenv().containsKey("CI")) {
+        return
+    }
+    test.maxParallelForks = 2
+    test.systemProperty 'tolgee.test.forks', 2
+}
+
 // Define the setTestRetry method at the root level so it can be used by all subprojects
 ext.setTestRetry = { test ->
     boolean isCiServer = System.getenv().containsKey("CI")

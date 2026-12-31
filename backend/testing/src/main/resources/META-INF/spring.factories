@@ -1,0 +1,1 @@
+org.springframework.boot.EnvironmentPostProcessor=io.tolgee.testing.ParallelForkEnvironmentPostProcessor
