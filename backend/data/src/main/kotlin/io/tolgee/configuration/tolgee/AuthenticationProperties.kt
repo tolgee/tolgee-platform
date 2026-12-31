@@ -124,8 +124,9 @@ class AuthenticationProperties(
         "a set period of time to prevent unauthorized access to images. " +
         "When disabled, they can be opened without authentication " +
         "by anyone who knows or guesses their URL.",
+    defaultExplanation = "`true` when authentication is enabled, `false` otherwise.",
   )
-  var securedImageRetrieval: Boolean = true,
+  var securedImageRetrieval: Boolean? = null,
   @DocProperty(
     description =
       "When enabled, creates Demo project and quick start guide for inital user\n",
@@ -202,4 +203,6 @@ class AuthenticationProperties(
   var ssoOrganizations: SsoOrganizationsProperties = SsoOrganizationsProperties(),
   @NestedConfigurationProperty
   var adminAccess: AdminAccessProperties = AdminAccessProperties(),
-)
+) {
+  fun shouldSecureImageRetrieval() = securedImageRetrieval ?: enabled
+}

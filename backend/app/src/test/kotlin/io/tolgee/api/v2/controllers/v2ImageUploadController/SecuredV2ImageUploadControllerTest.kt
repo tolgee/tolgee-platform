@@ -42,6 +42,19 @@ class SecuredV2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest()
   }
 
   @Test
+  fun `serves an uploaded image without a token when authentication is disabled`() {
+    userAccount!!.isInitialUser = true
+    userAccountService.save(userAccount!!)
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    tolgeeProperties.authentication.enabled = false
+    try {
+      performGet("/uploaded-images/${image.filenameWithExtension}").andIsOk
+    } finally {
+      tolgeeProperties.authentication.enabled = true
+    }
+  }
+
+  @Test
   fun `does not serve an uploaded image with an expired token`() {
     val image = imageUploadService.store(screenshotFile, userAccount!!, null)
 

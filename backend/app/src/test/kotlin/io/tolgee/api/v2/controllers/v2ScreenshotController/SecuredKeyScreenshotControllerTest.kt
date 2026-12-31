@@ -191,7 +191,7 @@ class SecuredKeyScreenshotControllerTest : AbstractV2ScreenshotControllerTest() 
   }
 
   @Test
-  fun `opens a private project's screenshot as the initial user when authentication is disabled`() {
+  fun `opens a private project's screenshot without a token when authentication is disabled`() {
     val testData = GuestScreenshotTestData().also { guestTestData = it }
     testData.makeProjectPrivate()
     testData.makeUserInitial()
@@ -201,7 +201,7 @@ class SecuredKeyScreenshotControllerTest : AbstractV2ScreenshotControllerTest() 
     try {
       val fileUrl = getFirstScreenshotUrl(testData.project.id, testData.key.id)
 
-      assertThat(fileUrl).contains("token=")
+      assertThat(fileUrl).doesNotContain("token=")
       performGet(fileUrl.removePrefix(tolgeeProperties.fileStorageUrl)).andIsOk
     } finally {
       tolgeeProperties.authentication.enabled = true

@@ -36,7 +36,7 @@ class KeyScreenshotControllerTest : AbstractV2ScreenshotControllerTest() {
   @AfterAll
   fun after() {
     tolgeeProperties.fileStorageUrl = initialScreenshotUrl
-    tolgeeProperties.authentication.securedImageRetrieval = true
+    tolgeeProperties.authentication.securedImageRetrieval = null
     (fileStorage as InMemoryFileStorage).clear()
   }
 

@@ -39,7 +39,7 @@ class V2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest() {
   @AfterAll
   fun after() {
     tolgeeProperties.fileStorageUrl = initialFileStorageUrl
-    tolgeeProperties.authentication.securedImageRetrieval = true
+    tolgeeProperties.authentication.securedImageRetrieval = null
   }
 
   @MockitoBean

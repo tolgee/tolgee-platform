@@ -84,7 +84,7 @@ class ImageStorageController(
   ): ByteArray {
     val fileName = getFileName(request, urlPathPrefix)
 
-    if (tolgeeProperties.authentication.securedImageRetrieval) {
+    if (tolgeeProperties.authentication.shouldSecureImageRetrieval()) {
       // Security consideration: pretend it doesn't exist if we're unauthenticated.
       if (token == null) throw NotFoundException()
 
