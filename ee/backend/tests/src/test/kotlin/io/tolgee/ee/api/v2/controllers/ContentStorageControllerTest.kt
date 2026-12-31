@@ -338,6 +338,24 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `rejects s3 storage without keys on test`() {
+    performProjectAuthPost("content-storages/test", s3RequestWithoutKeys()).andIsOk.andAssertThatJson {
+      node("success").isBoolean.isFalse
+      node("message").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `rejects s3 storage without keys on create`() {
+    performProjectAuthPost("content-storages", s3RequestWithoutKeys())
+      .andIsBadRequest
+      .andHasErrorMessage(Message.CONTENT_STORAGE_CONFIG_INVALID)
+      .andAssertThatJson { node("params[0]").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code) }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `cannot update storage of another project`() {
     val foreignStorageId = testData.unrelatedAzureContentStorage.self.id
     performProjectAuthPut(
@@ -379,6 +397,17 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
       ),
     ).andIsNotFound
   }
+
+  private fun s3RequestWithoutKeys() =
+    mapOf(
+      "name" to "s3",
+      "s3ContentStorageConfig" to
+        mapOf(
+          "bucketName" to "bucketName",
+          "endpoint" to "http://127.0.0.1:1",
+          "signingRegion" to "eu-central-1",
+        ),
+    )
 
   private fun performCreate(): Pair<ContentStorage, ResultActions> {
     doAnswer {

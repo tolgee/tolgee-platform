@@ -1,5 +1,7 @@
 package io.tolgee.component.fileStorage
 
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.contentDelivery.S3Config
 import io.tolgee.util.SsrfSafeRequestFactoryProvider
 import org.springframework.stereotype.Component
@@ -14,8 +16,16 @@ class S3FileStorageFactory(
     config: S3Config,
     allowLocalAddresses: Boolean,
   ): S3FileStorage {
+    requireExplicitCredentials(config)
     val dnsResolver = ssrfSafeRequestFactoryProvider.validatingResolver(allowLocalAddresses)
     return createStorage(config, S3ClientProvider(config, dnsResolver))
+  }
+
+  // Without keys, S3ClientProvider signs with the server's own AWS credentials, which must never reach a
+  // user-supplied endpoint.
+  private fun requireExplicitCredentials(config: S3Config) {
+    if (config.accessKey.isNullOrBlank()) throw BadRequestException(Message.S3_ACCESS_KEY_REQUIRED)
+    if (config.secretKey.isNullOrBlank()) throw BadRequestException(Message.S3_SECRET_KEY_REQUIRED)
   }
 
   private fun createStorage(
