@@ -1,3 +1,14 @@
+## [3.270.4](https://github.com/tolgee/tolgee-platform/compare/v3.270.3...v3.270.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* limit AI prompt templates to the prompt variables ([#4264](https://github.com/tolgee/tolgee-platform/issues/4264)) ([f73718e](https://github.com/tolgee/tolgee-platform/commit/f73718e424ef1bc953a0755ffa3580f2872a07b5))
+* tighten language permission checks ([#4262](https://github.com/tolgee/tolgee-platform/issues/4262)) ([71df35c](https://github.com/tolgee/tolgee-platform/commit/71df35c4e657b6dae9fc0a9c46c26369a13a47e5))
+* tighten language permission checks on QA issues ([#4261](https://github.com/tolgee/tolgee-platform/issues/4261)) ([ca8ca45](https://github.com/tolgee/tolgee-platform/commit/ca8ca453e54b4615b4bd7799089bcb1400095e58))
+* tighten password reset email handling ([#4263](https://github.com/tolgee/tolgee-platform/issues/4263)) ([7540acd](https://github.com/tolgee/tolgee-platform/commit/7540acd292b9e8fbe0f289e8d4c2c6c57cdbd747))
+* tighten the scopes granted by prompt editing ([#4265](https://github.com/tolgee/tolgee-platform/issues/4265)) ([df986a9](https://github.com/tolgee/tolgee-platform/commit/df986a9a8f6ac2f868321d5f3d10de3f8b5ee12f))
+
 ## [3.270.3](https://github.com/tolgee/tolgee-platform/compare/v3.270.2...v3.270.3) (2026-12-30)
 
 
