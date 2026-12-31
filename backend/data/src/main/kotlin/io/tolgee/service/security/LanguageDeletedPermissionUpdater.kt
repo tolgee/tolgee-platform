@@ -8,7 +8,7 @@ import org.springframework.context.ApplicationContext
 
 /**
  * When a language is deleted, we have to adjust permissions,
- * so the user doesn't gain access to all languaes when last
+ * so the user doesn't gain access to all languages when last
  * permitted language is deleted
  */
 class LanguageDeletedPermissionUpdater(
@@ -17,22 +17,54 @@ class LanguageDeletedPermissionUpdater(
   private val language: Language,
 ) {
   operator fun invoke() {
-    if (permission.scopes.isNotEmpty()) {
-      handleStateChangeLanguagesGranular()
-      handleSuggestLanguagesGranular()
-      handleSuggestManageLanguagesGranular()
-      handleTranslateLanguagesGranular()
-      handleViewLanguagesGranular()
-    }
-
-    if (permission.type != null) {
-      handleStateChangeLanguagesType()
-      handleTranslateLanguagesType()
-      handleViewLanguagesType()
+    if (isLimitedByLanguages()) {
+      lowerType()
+      removeScopesStillLimitedToDeletedLanguage()
     }
 
     removeLangFromLanguages()
     saveOrDelete()
+  }
+
+  private fun isLimitedByLanguages() = !permission.scopes.contains(Scope.ADMIN)
+
+  private fun lowerType() {
+    lowerTypeIfLastLanguage(
+      permission.stateChangeLanguages,
+      ProjectPermissionType.REVIEW,
+      ProjectPermissionType.TRANSLATE,
+    )
+    lowerTypeIfLastLanguage(permission.translateLanguages, ProjectPermissionType.TRANSLATE, ProjectPermissionType.VIEW)
+    lowerTypeIfLastLanguage(permission.viewLanguages, ProjectPermissionType.VIEW, ProjectPermissionType.NONE)
+  }
+
+  private fun lowerTypeIfLastLanguage(
+    languages: Set<Language>,
+    from: ProjectPermissionType,
+    to: ProjectPermissionType,
+  ) {
+    if (hasOnlyAccessToDeletedLanguage(languages) && permission.type == from) {
+      permission.type = to
+    }
+  }
+
+  private fun removeScopesStillLimitedToDeletedLanguage() {
+    removeScopeAndAncestorsIfLastLanguage(permission.stateChangeLanguages, Scope.TRANSLATIONS_STATE_EDIT)
+    removeScopeAndAncestorsIfLastLanguage(permission.suggestLanguages, Scope.TRANSLATIONS_SUGGEST)
+    removeScopeAndAncestorsIfLastLanguage(permission.suggestManageLanguages, Scope.TRANSLATION_SUGGESTIONS_MANAGE)
+    removeScopeAndAncestorsIfLastLanguage(permission.translateLanguages, Scope.TRANSLATIONS_EDIT)
+    removeScopeAndAncestorsIfLastLanguage(permission.viewLanguages, Scope.TRANSLATIONS_VIEW)
+  }
+
+  private fun removeScopeAndAncestorsIfLastLanguage(
+    languages: Set<Language>,
+    scope: Scope,
+  ) {
+    val expandedScopes = Scope.expand(permission.scopes)
+    if (hasOnlyAccessToDeletedLanguage(languages) && scope in expandedScopes) {
+      val scopesGrantingScope = Scope.selfAndAncestors(scope)
+      permission.scopes = expandedScopes.filter { it !in scopesGrantingScope }.toTypedArray()
+    }
   }
 
   private fun removeLangFromLanguages() {
@@ -55,83 +87,10 @@ class LanguageDeletedPermissionUpdater(
     permissionService.save(permission)
   }
 
-  private fun handleViewLanguagesType() {
-    if (shouldLowerPermissions(permission.viewLanguages, ProjectPermissionType.VIEW)) {
-      permission.type = ProjectPermissionType.NONE
-    }
-  }
-
-  private fun handleViewLanguagesGranular() {
-    if (shouldLowerPermissions(permission.viewLanguages, Scope.TRANSLATIONS_VIEW)) {
-      permission.scopes = scopesWithout(Scope.TRANSLATIONS_VIEW)
-    }
-  }
-
-  private fun handleTranslateLanguagesType() {
-    if (shouldLowerPermissions(permission.translateLanguages, ProjectPermissionType.TRANSLATE)) {
-      permission.type = ProjectPermissionType.VIEW
-    }
-  }
-
-  private fun handleTranslateLanguagesGranular() {
-    if (shouldLowerPermissions(permission.translateLanguages, Scope.TRANSLATIONS_EDIT)) {
-      permission.scopes = scopesWithout(Scope.TRANSLATIONS_EDIT)
-    }
-  }
-
-  private fun handleStateChangeLanguagesType() {
-    if (shouldLowerPermissions(permission.stateChangeLanguages, ProjectPermissionType.REVIEW)) {
-      permission.type = ProjectPermissionType.TRANSLATE
-    }
-  }
-
-  private fun handleStateChangeLanguagesGranular() {
-    if (shouldLowerPermissions(permission.stateChangeLanguages, Scope.TRANSLATIONS_STATE_EDIT)) {
-      permission.scopes = scopesWithout(Scope.TRANSLATIONS_STATE_EDIT)
-    }
-  }
-
-  private fun handleSuggestLanguagesGranular() {
-    if (shouldLowerPermissions(permission.suggestLanguages, Scope.TRANSLATIONS_SUGGEST)) {
-      permission.scopes = scopesWithout(Scope.TRANSLATIONS_SUGGEST)
-    }
-  }
-
-  private fun handleSuggestManageLanguagesGranular() {
-    if (shouldLowerPermissions(permission.suggestManageLanguages, Scope.TRANSLATION_SUGGESTIONS_MANAGE)) {
-      permission.scopes = scopesWithout(Scope.TRANSLATION_SUGGESTIONS_MANAGE)
-    }
-  }
-
-  private fun shouldLowerPermissions(
-    languages: MutableSet<Language>,
-    type: ProjectPermissionType,
-  ): Boolean {
-    return hasOnlyAccessToDeletedLanguage(languages) && hasPermissionType(type)
-  }
-
-  private fun shouldLowerPermissions(
-    languages: MutableSet<Language>,
-    scope: Scope,
-  ): Boolean {
-    return hasOnlyAccessToDeletedLanguage(languages) && hasScope(scope)
-  }
-
-  private fun scopesWithout(scope: Scope) =
-    Scope
-      .expand(permission.scopes)
-      .toMutableList()
-      .also { it.remove(scope) }
-      .toTypedArray()
-
-  private fun hasScope(scope: Scope) = permission.granular && permission.scopes.contains(scope)
-
-  private fun hasPermissionType(type: ProjectPermissionType) = permission.type == type
-
-  private fun hasOnlyAccessToDeletedLanguage(languages: MutableSet<Language>) =
+  private fun hasOnlyAccessToDeletedLanguage(languages: Set<Language>) =
     languages.size == 1 &&
       languages.first().id == language.id
 
-  val permissionService: PermissionService
+  private val permissionService: PermissionService
     get() = applicationContext.getBean(PermissionService::class.java)
 }

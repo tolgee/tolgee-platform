@@ -172,6 +172,39 @@ class LanguagePermissionsTestData(
       suggestLanguages = mutableSetOf(englishLanguage, germanLanguage)
     }
 
+  val commentAndTasksScopeViewEnOnlyUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.TRANSLATIONS_COMMENTS_ADD, Scope.TASKS_VIEW, Scope.SCREENSHOTS_VIEW)
+      type = null
+      viewLanguages = mutableSetOf(englishLanguage)
+    }
+
+  val machineTranslateScopeEnOnlyUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.BATCH_MACHINE_TRANSLATE)
+      type = null
+      translateLanguages = mutableSetOf(englishLanguage)
+    }
+
+  val translateTypeSuggestEnOnlyUser =
+    addUserAccountWithPermissions {
+      type = ProjectPermissionType.TRANSLATE
+      suggestLanguages = mutableSetOf(englishLanguage)
+    }
+
+  val editTypeTranslateEnOnlyUser =
+    addUserAccountWithPermissions {
+      type = ProjectPermissionType.EDIT
+      translateLanguages = mutableSetOf(englishLanguage)
+    }
+
+  val adminScopeSuggestEnOnlyUser =
+    addUserAccountWithPermissions {
+      scopes = arrayOf(Scope.ADMIN)
+      type = null
+      suggestLanguages = mutableSetOf(englishLanguage)
+    }
+
   init {
     projectBuilder.apply {
       addApiKey {
