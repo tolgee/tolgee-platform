@@ -59,9 +59,7 @@ class ActivityWebsocketListener(
     if (systemActor != null) return ActorInfo(type = ActorType.MACHINE, data = null)
     return userId?.let {
       val user = userAccountService.findDto(userId) ?: return@let null
-      // These events fan out to every project subscriber and a recipient's MEMBERS_VIEW can't be
-      // checked per-recipient at fan-out, so the realtime channel never carries the author email (the
-      // `username` field) — REST applies the per-caller members.view gate.
+      // username is the email, and subscribers are not checked for MEMBERS_VIEW
       val data = simpleUserAccountModelAssembler.toModel(user).copy(username = "")
       ActorInfo(type = ActorType.USER, data = data)
     } ?: ActorInfo(type = ActorType.UNKNOWN, data = null)

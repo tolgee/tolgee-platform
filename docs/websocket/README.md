@@ -20,15 +20,28 @@ is checked once, so a later change of the configuration does not affect an open 
 Subscribing to a project topic requires `keys.view` on that project, and a scoped credential must also cover it.
 Two things about that differ from an HTTP call and are worth knowing:
 
-- Every project topic requires exactly `keys.view`, whatever the topic then carries — that is every event type in
-  `WebsocketEventType` under `/projects/{id}/`. A grant consented to as `keys.view` alone therefore receives
-  `translation-data-modified` and `qa-issues-updated` payloads whose HTTP readers require `translations.view`, and
-  `batch-job-progress`. This is the project API key's rule, applied unchanged.
+- Every project topic requires exactly `keys.view`, whatever the topic then carries. What `keys.view` alone delivers
+  is limited as described in [Data of limited languages](#data-of-limited-languages).
 - The credential is resolved **once, at CONNECT**, and never re-checked; see the parity notes in the OAuth doc.
 
 A **user topic is refused to any scoped credential** — a project API key and an OAuth grant alike. `/users/{id}/…`
 carries the account's own notifications, which no scope describes; a credential the user handed to an app does not
 speak for the user there. An unscoped credential reaches only its own user's topic.
+
+## Data of limited languages
+
+Events of the types with `carriesLanguageData` in `WebsocketEventType` hold data of many languages. Every event is
+published once and `WebsocketLanguageFilter` removes, just before delivery, the items of languages the recipient may not
+view. The format does not change: a limited recipient gets the same event with fewer items, or no event when nothing
+is left. Keys, and the "too large, refetch" events with `dataCollapsed`, are delivered to everyone.
+
+- The viewable languages are resolved at SUBSCRIBE and, like the rest of the decision, stay as they were until the next
+  one. Without `translations.view`, on the account or on the scoped credential, there are
+  none. A server admin or supporter with an unscoped credential views every language, as over HTTP.
+- Every `WebsocketEventType` has to state `carriesLanguageData`. With `false`, its events reach every subscriber whole.
+- The language is read from the item: `languageTag`, or `relations.language` of a translation. **An item without it
+  never reaches a limited recipient**, so a new event type with language data has to provide it.
+- A filtered version is built once per event and set of languages, not per recipient.
 
 ## Why the session attribute is the authority
 
