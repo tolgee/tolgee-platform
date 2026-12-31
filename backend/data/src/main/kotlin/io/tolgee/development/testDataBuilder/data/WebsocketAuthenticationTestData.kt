@@ -1,6 +1,7 @@
 package io.tolgee.development.testDataBuilder.data
 
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
+import io.tolgee.model.Permission
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.Scope
@@ -17,11 +18,15 @@ class WebsocketAuthenticationTestData : BaseTestData() {
     user.isInitialUser = true
   }
 
-  fun addProjectApiKey(key: String) {
+  fun addProjectApiKey(
+    key: String,
+    owner: UserAccount = user,
+    scopes: Set<Scope> = setOf(Scope.TRANSLATIONS_VIEW, Scope.KEYS_VIEW),
+  ) {
     projectBuilder.addApiKey {
       this.key = key
-      scopesEnum = mutableSetOf(Scope.TRANSLATIONS_VIEW, Scope.KEYS_VIEW)
-      userAccount = this@WebsocketAuthenticationTestData.user
+      scopesEnum = scopes.toMutableSet()
+      userAccount = owner
     }
   }
 
@@ -40,4 +45,32 @@ class WebsocketAuthenticationTestData : BaseTestData() {
         username = "websocket_outside_admin"
         role = UserAccount.Role.ADMIN
       }.self
+
+  fun addGerman() {
+    projectBuilder.addGerman()
+  }
+
+  fun addMemberViewingOnlyEnglish(): UserAccount =
+    addMember("websocket_viewing_only_english") {
+      scopes = arrayOf(Scope.TRANSLATIONS_VIEW)
+      viewLanguages = mutableSetOf(englishLanguage)
+    }
+
+  fun addMemberViewingOnlyKeys(): UserAccount =
+    addMember("websocket_viewing_only_keys") {
+      scopes = arrayOf(Scope.KEYS_VIEW)
+    }
+
+  private fun addMember(
+    username: String,
+    setPermission: Permission.() -> Unit,
+  ): UserAccount {
+    val member = root.addUserAccount { this.username = username }.self
+    projectBuilder.addPermission {
+      user = member
+      type = null
+      setPermission()
+    }
+    return member
+  }
 }
