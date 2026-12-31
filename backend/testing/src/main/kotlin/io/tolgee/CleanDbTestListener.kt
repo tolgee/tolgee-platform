@@ -2,13 +2,11 @@ package io.tolgee
 
 import io.tolgee.batch.BatchJobChunkExecutionQueue
 import io.tolgee.batch.BatchJobConcurrentLauncher
-import kotlinx.coroutines.TimeoutCancellationException
 import org.postgresql.util.PSQLException
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationContext
 import org.springframework.test.context.TestContext
 import org.springframework.test.context.TestExecutionListener
-import java.sql.BatchUpdateException
 import java.sql.ResultSet
 import java.sql.Statement
 import javax.sql.DataSource
@@ -26,9 +24,6 @@ class CleanDbTestListener : TestExecutionListener {
   companion object {
     @Volatile
     private var cachedTables: List<String>? = null
-
-    @Volatile
-    private var usedTablesQuery: String? = null
   }
 
   override fun beforeTestMethod(testContext: TestContext) {
@@ -54,17 +49,9 @@ class CleanDbTestListener : TestExecutionListener {
           try {
             doClean(testContext)
             break
-          } catch (e: Exception) {
-            when (e) {
-              is PSQLException, is TimeoutCancellationException, is BatchUpdateException -> {
-                if (i > 5) {
-                  throw e
-                }
-              }
-
-              else -> {
-                throw e
-              }
+          } catch (e: PSQLException) {
+            if (i > 5) {
+              throw e
             }
             logger.info(
               "Failed to clean DB, retrying. Attempt ${i + 1}, " +
@@ -87,56 +74,62 @@ class CleanDbTestListener : TestExecutionListener {
     ds.connection.use { conn ->
       val stmt = conn.createStatement()
       val allTables = getAllTables(stmt)
-      conn.autoCommit = false
-      limitLockWaits(stmt)
-      stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
-      val usedTables = getUsedTables(stmt, allTables)
-      deleteIgnoringForeignKeys(stmt, usedTables)
-      conn.commit()
-      conn.autoCommit = true
-      resetStorage(stmt, usedTables, allTables)
+      val usedTables =
+        inTransactionWithShortLockWaits(stmt) {
+          stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
+          getTablesOccupyingSpace(stmt, allTables).also { deleteIgnoringForeignKeys(stmt, it) }
+        }
+      leaveTablesAsTruncateWould(stmt, usedTables, allTables)
     }
   }
 
-  /** Postgres cancels an autovacuum that blocks a lock only after deadlock_timeout, for each table. The default is 1s. */
-  private fun limitLockWaits(stmt: Statement) {
-    stmt.execute("SET LOCAL statement_timeout = 5000")
-    stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
-  }
-
-  /**
-   * Leaves the tables as TRUNCATE would: no space of deleted rows to reuse and an unknown row count (-1). Both change
-   * the order of rows in queries without ORDER BY, which tests rely on.
-   */
-  private fun resetStorage(
+  private fun leaveTablesAsTruncateWould(
     stmt: Statement,
     usedTables: List<String>,
     allTables: List<String>,
   ) {
-    if (usedTables.isEmpty()) {
-      return
+    if (usedTables.isNotEmpty()) {
+      stmt.execute("VACUUM (SKIP_LOCKED) ${usedTables.joinToString(",")}")
     }
-    stmt.execute("VACUUM (SKIP_LOCKED) ${usedTables.joinToString(",")}")
-    truncateWhatVacuumKept(stmt, allTables)
-    val oids = allTables.joinToString(",") { "'$it'::regclass" }
-    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE reltuples <> -1 AND oid IN ($oids)")
+    truncateTablesStillOccupyingSpace(stmt, allTables)
+    forgetRowCounts(stmt, allTables)
   }
 
-  /** VACUUM skips locked tables and keeps the space of rows that a transaction in another session may still see. */
-  private fun truncateWhatVacuumKept(
+  private fun truncateTablesStillOccupyingSpace(
     stmt: Statement,
     allTables: List<String>,
   ) {
-    val keptTables = getUsedTables(stmt, allTables)
-    if (keptTables.isEmpty()) {
+    val tables = getTablesOccupyingSpace(stmt, allTables)
+    if (tables.isEmpty()) {
       return
     }
-    logger.info("Truncating tables that VACUUM did not empty: $keptTables")
+    logger.info("Truncating tables that still occupy space after VACUUM: $tables")
+    inTransactionWithShortLockWaits(stmt) {
+      stmt.execute("TRUNCATE TABLE ${tables.joinToString(",")} CASCADE")
+    }
+  }
+
+  private fun forgetRowCounts(
+    stmt: Statement,
+    allTables: List<String>,
+  ) {
+    val oids = allTables.joinToString(",") { "'$it'::regclass" }
+    // VACUUM records 0 rows. A known count changes query plans, and with them the row order that tests rely on.
+    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE reltuples <> -1 AND oid IN ($oids)")
+  }
+
+  private fun <T> inTransactionWithShortLockWaits(
+    stmt: Statement,
+    block: () -> T,
+  ): T {
     stmt.connection.autoCommit = false
-    limitLockWaits(stmt)
-    stmt.execute("TRUNCATE TABLE ${keptTables.joinToString(",")} CASCADE")
+    stmt.execute("SET LOCAL statement_timeout = 5000")
+    // Postgres cancels an autovacuum that blocks a lock only after this timeout, for each table. The default is 1s.
+    stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
+    val result = block()
     stmt.connection.commit()
     stmt.connection.autoCommit = true
+    return result
   }
 
   private fun deleteIgnoringForeignKeys(
@@ -167,22 +160,15 @@ class CleanDbTestListener : TestExecutionListener {
     }
 
     cachedTables = tables
-    usedTablesQuery = buildUsedTablesQuery(tables)
     return tables
   }
 
-  private fun buildUsedTablesQuery(tables: List<String>): String {
-    return tables.joinToString(" UNION ALL ") { table ->
-      "SELECT '$table' AS t WHERE pg_relation_size('$table') > 0"
-    }
-  }
-
-  private fun getUsedTables(
+  private fun getTablesOccupyingSpace(
     stmt: Statement,
-    allTables: List<String>,
+    tables: List<String>,
   ): List<String> {
-    val query = usedTablesQuery ?: buildUsedTablesQuery(allTables)
-    val rs = stmt.executeQuery(query)
+    val names = tables.joinToString(",") { "'$it'" }
+    val rs = stmt.executeQuery("SELECT t FROM unnest(ARRAY[$names]) AS t WHERE pg_relation_size(t::regclass) > 0")
     val result = mutableListOf<String>()
     while (rs.next()) {
       result.add(rs.getString(1))

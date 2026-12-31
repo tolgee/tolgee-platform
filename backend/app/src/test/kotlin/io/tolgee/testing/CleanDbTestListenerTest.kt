@@ -40,12 +40,13 @@ class CleanDbTestListenerTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `leaves no space of deleted rows that would break the insertion order`() {
+  fun `leaves a table as TRUNCATE would`() {
     jdbcTemplate.execute("insert into tag (id, created_at, updated_at) values (1, now(), now())")
 
     clean()
 
     assertThat(tagTableSize()).isEqualTo(0)
+    assertThat(tagRowCountStatistic()).isEqualTo(-1)
   }
 
   @Test
@@ -65,9 +66,16 @@ class CleanDbTestListenerTest : AbstractSpringTest() {
 
   private fun tagTableSize() = jdbcTemplate.queryForObject("select pg_relation_size('tag')", Long::class.java)
 
+  private fun tagRowCountStatistic() =
+    jdbcTemplate.queryForObject("select reltuples from pg_class where oid = 'tag'::regclass", Int::class.java)
+
   private fun waitUntilCleanupIsBlocked() {
     waitFor(timeout = 4000, pollTime = 20) {
-      countRowsInTableWhere(jdbcTemplate, "pg_locks", "not granted and relation = 'tag'::regclass") > 0
+      countRowsInTableWhere(
+        jdbcTemplate,
+        "pg_locks",
+        "not granted and relation = 'tag'::regclass and mode = 'ExclusiveLock'",
+      ) > 0
     }
   }
 

@@ -358,7 +358,6 @@ class TranslationViewQueryPerfTest :
   private fun languageDtos(langs: List<Language>): Set<LanguageDto> =
     languageService.dtosFromEntities(langs, projectId).toSet()
 
-  /** A query regression should show up as a slow measurement, not as a timeout. */
   private fun liftStatementTimeout() {
     entityManager.createNativeQuery("SET LOCAL statement_timeout TO 600000").executeUpdate()
   }
