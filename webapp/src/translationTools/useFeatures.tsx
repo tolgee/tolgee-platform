@@ -42,6 +42,7 @@ export function useFeatures() {
     QA_CHECKS: t('billing_subscriptions_qa_checks'),
     TRANSLATION_MEMORY: t('billing_subscriptions_translation_memory'),
     AI_REVIEW: t('billing_subscriptions_ai_review'),
+    GIT_INTEGRATION: t('billing_subscriptions_git_integration'),
     // Not translated on purpose.
     EMPTY_HIDDEN_FEATURE: 'EMPTY_HIDDEN_FEATURE',
   } as const satisfies Record<Feature, string>;

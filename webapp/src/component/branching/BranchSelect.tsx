@@ -20,6 +20,7 @@ const StyledLabel = styled('div')`
 
 const Label = styled('div')`
   cursor: pointer;
+  min-width: 0;
 
   &.disabled {
     cursor: default;
@@ -131,7 +132,7 @@ export const BranchSelect = ({
   };
 
   return (
-    <Box display="flex" alignItems="center">
+    <Box display="flex" alignItems="center" minWidth={0}>
       <Label
         onClick={!disabled ? handleOpen : undefined}
         className={clsx(disabled && 'disabled')}

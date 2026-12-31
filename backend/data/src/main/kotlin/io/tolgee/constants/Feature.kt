@@ -31,6 +31,7 @@ enum class Feature(
   QA_CHECKS,
   TRANSLATION_MEMORY,
   AI_REVIEW,
+  GIT_INTEGRATION,
 
   // Grants nothing. It exists so that the hidden-feature tests have a hidden feature to use.
   EMPTY_HIDDEN_FEATURE(hidden = true),

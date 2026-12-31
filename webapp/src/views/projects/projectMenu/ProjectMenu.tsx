@@ -40,7 +40,9 @@ export const ProjectMenu = () => {
   const { satisfiesPermission } = useProjectPermissions();
   const config = useConfig();
   const canPublishCd = satisfiesPermission('content-delivery.publish');
+  const canManageWebhooks = satisfiesPermission('webhooks.manage');
   const projectIdParams = { [PARAMS.PROJECT_ID]: project.id };
+  const developerLink = getDeveloperLink(canPublishCd, canManageWebhooks);
 
   const { t } = useTranslate();
 
@@ -120,10 +122,9 @@ export const ProjectMenu = () => {
       id: 'developer',
       condition: ({ satisfiesPermission }) =>
         satisfiesPermission('content-delivery.publish') ||
-        satisfiesPermission('webhooks.manage'),
-      link: canPublishCd
-        ? LINKS.PROJECT_CONTENT_STORAGE
-        : LINKS.PROJECT_WEBHOOKS,
+        satisfiesPermission('webhooks.manage') ||
+        satisfiesPermission('git.push'),
+      link: developerLink,
       icon: Code02,
       text: t('project_menu_developer'),
       dataCy: 'project-menu-item-developer',
@@ -215,3 +216,13 @@ export const addProjectMenuItems = createAdder<ProjectMenuItem>({
 });
 
 export type ProjectMenuItemsAdder = ReturnType<typeof addProjectMenuItems>;
+
+function getDeveloperLink(canPublishCd: boolean, canManageWebhooks: boolean) {
+  if (canPublishCd) {
+    return LINKS.PROJECT_CONTENT_STORAGE;
+  }
+  if (canManageWebhooks) {
+    return LINKS.PROJECT_WEBHOOKS;
+  }
+  return LINKS.PROJECT_GIT;
+}

@@ -15,6 +15,12 @@ type Props = {
 
 const StyledShieldTick = styled(ShieldTick)`
   margin-left: 4px;
+  flex-shrink: 0;
+`;
+
+const StyledName = styled('span')`
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 export const BranchNameChip = ({
@@ -34,7 +40,7 @@ export const BranchNameChip = ({
       size={size === 'small' ? 'small' : undefined}
       label={
         <Box display="flex" alignItems="center" flexWrap="nowrap">
-          <span>{name}</span>
+          <StyledName>{name}</StyledName>
           {isProtected && (
             <StyledShieldTick
               width={protectedIconSize}
@@ -45,12 +51,14 @@ export const BranchNameChip = ({
             <ArrowDropDown
               width={dropdownIconSize}
               height={dropdownIconSize}
-              style={{ marginRight: -4 }}
+              style={{ marginRight: -4, flexShrink: 0 }}
             />
           )}
         </Box>
       }
-      icon={<Branch width={iconSize} height={iconSize} />}
+      icon={
+        <Branch width={iconSize} height={iconSize} style={{ flexShrink: 0 }} />
+      }
     />
   );
 };

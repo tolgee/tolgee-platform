@@ -25,9 +25,12 @@ import io.tolgee.model.Permission
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.SuggestionsMode
+import io.tolgee.model.gitIntegration.GitProvider
 import io.tolgee.model.views.ProjectView
 import io.tolgee.model.views.ProjectWithLanguagesView
 import io.tolgee.repository.ProjectRepository
+import io.tolgee.repository.gitIntegration.GitBranchMappingRepository
+import io.tolgee.repository.gitIntegration.GitRepositoryConnectionRepository
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.AiPlaygroundResultService
@@ -53,6 +56,7 @@ import io.tolgee.util.SlugGenerator
 import io.tolgee.util.nullIfBlank
 import io.tolgee.util.withoutSort
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
@@ -102,6 +106,14 @@ class ProjectService(
   @set:Autowired
   @set:Lazy
   lateinit var keyService: KeyService
+
+  @set:Autowired
+  @set:Lazy
+  lateinit var gitRepositoryConnectionRepository: GitRepositoryConnectionRepository
+
+  @set:Autowired
+  @set:Lazy
+  lateinit var gitBranchMappingRepository: GitBranchMappingRepository
 
   @set:Autowired
   @set:Lazy
@@ -605,15 +617,29 @@ class ProjectService(
     organizationId: Long,
   ) {
     val project = get(projectId)
+    // Before the connections are read: one that is being created right now waits for this lock.
+    entityManager.lock(project, LockModeType.PESSIMISTIC_WRITE)
     val organization = organizationService.find(organizationId) ?: throw NotFoundException()
     if (project.organizationOwner.id != organization.id) {
       glossaryCleanupService.unassignFromAllProjects(project)
       translationMemoryManagementService.unassignAllSharedTmsByProject(projectId)
       translationMemoryManagementService.moveProjectTmToOrganization(projectId, organization)
       slackConfigCleanupService.deleteProjectConfigsOnOrganizationWorkspaces(projectId, project.organizationOwner.id)
+      deleteGitRepositoryConnections(projectId)
     }
     project.organizationOwner = organization
     save(project)
+  }
+
+  /**
+   * A GitHub connection relies on the repository list of the organization the project is leaving.
+   * One that is reached with an access token of the project does not.
+   */
+  private fun deleteGitRepositoryConnections(projectId: Long) {
+    val connections =
+      gitRepositoryConnectionRepository.findAllByProjectId(projectId).filter { it.provider == GitProvider.GITHUB }
+    gitBranchMappingRepository.deleteAll(connections.flatMap { it.branches })
+    gitRepositoryConnectionRepository.deleteAll(connections)
   }
 
   @Transactional(readOnly = true)

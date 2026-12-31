@@ -22,6 +22,7 @@ class NotificationSettingsModelAssembler :
       suggestions = view.groupModel(NotificationTypeGroup.SUGGESTIONS),
       mentions = view.groupModel(NotificationTypeGroup.MENTIONS),
       comments = view.groupModel(NotificationTypeGroup.COMMENTS),
+      gitIntegration = view.groupModel(NotificationTypeGroup.GIT_INTEGRATION),
     )
 
   private fun List<NotificationSetting>.groupModel(group: NotificationTypeGroup) =

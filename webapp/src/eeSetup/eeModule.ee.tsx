@@ -39,6 +39,8 @@ import { tasksCount, TasksPanel } from '../ee/task/components/TasksPanel';
 import { addDeveloperViewItems } from '../views/projects/developer/developerViewItems';
 import { StorageList } from '../ee/developer/storage/StorageList';
 import { WebhookList } from '../ee/developer/webhook/WebhookList';
+import { GitList } from 'tg.ee.module/developer/git/GitList';
+import { GitHubCallbackHandler } from 'tg.ee.module/developer/git/GitHubCallbackHandler';
 import { addProjectMenuItems } from '../views/projects/projectMenu/ProjectMenu';
 import { addAdministrationMenuItems } from '../views/administration/components/BaseAdministrationView';
 import { SsoLoginView } from '../ee/security/Sso/SsoLoginView';
@@ -147,6 +149,9 @@ export const routes = {
         </PublicOnlyRoute>
         <PrivateRoute exact path={LINKS.MY_TASKS.template}>
           <MyTasksView />
+        </PrivateRoute>
+        <PrivateRoute exact path={LINKS.GIT_GITHUB_CALLBACK.template}>
+          <GitHubCallbackHandler />
         </PrivateRoute>
       </Switch>
     );
@@ -390,6 +395,17 @@ export const useAddDeveloperViewItems = () => {
         },
         link: LINKS.PROJECT_WEBHOOKS,
         component: WebhookList,
+      },
+      {
+        value: 'git',
+        tab: {
+          label: t('developer_menu_git'),
+          dataCy: 'developer-menu-git',
+          condition: ({ satisfiesPermission }) =>
+            satisfiesPermission('git.push'),
+        },
+        link: LINKS.PROJECT_GIT,
+        component: GitList,
       },
     ],
     { position: 'after', value: 'content-delivery' }

@@ -1,5 +1,7 @@
 package io.tolgee.unit.formats
 
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.fixtures.node
 import io.tolgee.formats.nestedStructureModel.StructureModelBuilder
 import io.tolgee.testing.assert
@@ -163,6 +165,52 @@ class StructureModelBuilderTest {
     assertThrows<IllegalStateException> {
       listOf("a[10]", "a").testResult('.', true)
     }.message.assert.contains("Path: a")
+  }
+
+  @Test
+  fun `an array with a missing item is packed by default`() {
+    arrayOf("steps[0]" to "One", "steps[2]" to "Three")
+      .build(keepArrayPositions = false)
+      .isEqualTo("""{"steps":["One","Three"]}""")
+  }
+
+  @Test
+  fun `an array keeps its positions when asked`() {
+    arrayOf("steps[0]" to "One", "steps[2]" to "Three")
+      .build(keepArrayPositions = true)
+      .isEqualTo("""{"steps":["One",null,"Three"]}""")
+  }
+
+  @Test
+  fun `a nested array keeps its positions when asked`() {
+    arrayOf("a.steps[1].title" to "Second")
+      .build(keepArrayPositions = true)
+      .isEqualTo("""{"a":{"steps":[null,{"title":"Second"}]}}""")
+  }
+
+  @Test
+  fun `an array with a far index is refused when its positions are kept`() {
+    val error =
+      assertThrows<BadRequestException> {
+        arrayOf("steps[0]" to "One", "steps[50000]" to "Far").build(keepArrayPositions = true)
+      }
+    error.tolgeeMessage.assert.isEqualTo(Message.GIT_ARRAY_TOO_SPARSE)
+    error.params.assert.containsExactly("steps")
+  }
+
+  @Test
+  fun `the highest possible array index is refused when its positions are kept`() {
+    val error =
+      assertThrows<BadRequestException> {
+        arrayOf("steps[${Int.MAX_VALUE}]" to "Far").build(keepArrayPositions = true)
+      }
+    error.tolgeeMessage.assert.isEqualTo(Message.GIT_ARRAY_TOO_SPARSE)
+  }
+
+  private fun Array<Pair<String, String>>.build(keepArrayPositions: Boolean): JsonAssert.ConfigurableJsonAssert {
+    val builder = StructureModelBuilder('.', true, keepArrayPositions = keepArrayPositions)
+    forEach { (key, text) -> builder.addValue("en", key, text) }
+    return assertThatJson(jacksonObjectMapper().writeValueAsString(builder.result))
   }
 
   @Test

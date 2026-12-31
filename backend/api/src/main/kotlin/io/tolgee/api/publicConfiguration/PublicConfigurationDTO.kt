@@ -37,6 +37,7 @@ class PublicConfigurationDTO(
   val contentDeliveryConfigured: Boolean,
   val plausible: PlausibleDto,
   val slack: SlackDTO,
+  val git: GitDTO,
   val translationsViewLanguagesLimit: Int,
   val llm: PublicLlmConfigurationDTO,
 ) {
@@ -86,5 +87,14 @@ class PublicConfigurationDTO(
   data class SlackDTO(
     val enabled: Boolean,
     val connected: Boolean,
+  )
+
+  data class GitDTO(
+    val github: GitHubDTO,
+  )
+
+  data class GitHubDTO(
+    val enabled: Boolean,
+    val appSlug: String?,
   )
 }
