@@ -210,7 +210,7 @@ class LanguageDeletePermissionTest : AbstractSpringTest() {
 
   @Test
   @Transactional
-  fun `keeps admin scope when last suggest language is deleted`() {
+  fun `keeps admin scope, which ignores language limits, when last suggest language is deleted`() {
     checkUser(testData.adminScopeSuggestEnOnlyUser) {
       assertThat(computedPermissions.scopes).containsExactly(Scope.ADMIN)
     }

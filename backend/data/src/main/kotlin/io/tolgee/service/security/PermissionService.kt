@@ -476,11 +476,18 @@ class PermissionService(
 
   fun removeLanguageFromPermissions(language: Language) {
     lockProjectToSerializeLanguageDeletions(language.project.id)
-    val permissions = permissionRepository.findAllByPermittedLanguage(language)
-    permissions.forEach { permission ->
-      entityManager.refresh(permission)
+    findCurrentPermissionsWithLanguage(language).forEach { permission ->
       LanguageDeletedPermissionUpdater(applicationContext = applicationContext, permission, language).invoke()
     }
+  }
+
+  /**
+   * Detaches and queries again, because the query returns already loaded permissions with their old language sets.
+   * `refresh` would join all five sets of each permission into one cartesian product.
+   */
+  private fun findCurrentPermissionsWithLanguage(language: Language): List<Permission> {
+    permissionRepository.findAllByPermittedLanguage(language).forEach { entityManager.detach(it) }
+    return permissionRepository.findAllByPermittedLanguage(language)
   }
 
   private fun lockProjectToSerializeLanguageDeletions(projectId: Long) {
