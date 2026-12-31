@@ -28,7 +28,10 @@ class CleanDbTestListener : TestExecutionListener {
     private var cachedTables: List<String>? = null
 
     @Volatile
-    private var nonEmptyCheckQuery: String? = null
+    private var usedTablesQuery: String? = null
+
+    @Volatile
+    private var autovacuumDisabled = false
   }
 
   override fun beforeTestMethod(testContext: TestContext) {
@@ -85,16 +88,44 @@ class CleanDbTestListener : TestExecutionListener {
     val ds: DataSource = appContext.getBean(DataSource::class.java)
 
     ds.connection.use { conn ->
-      conn.autoCommit = false
       val stmt = conn.createStatement()
       val allTables = getAllTables(stmt)
+      disableAutovacuum(stmt)
+      conn.autoCommit = false
       stmt.execute("SET LOCAL statement_timeout = 5000")
-      // Postgres cancels an autovacuum that blocks the lock only after this timeout, for each table; the default is 1s.
-      stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
       stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
-      deleteIgnoringForeignKeys(stmt, getNonEmptyTables(stmt, allTables))
+      val usedTables = getUsedTables(stmt, allTables)
+      deleteIgnoringForeignKeys(stmt, usedTables)
       conn.commit()
+      conn.autoCommit = true
+      resetStorage(stmt, usedTables)
     }
+  }
+
+  /** An autovacuum that is working on a table blocks the cleanup lock for seconds. */
+  private fun disableAutovacuum(stmt: Statement) {
+    if (autovacuumDisabled) {
+      return
+    }
+    stmt.execute("ALTER SYSTEM SET autovacuum = off")
+    stmt.execute("SELECT pg_reload_conf()")
+    autovacuumDisabled = true
+  }
+
+  /**
+   * Leaves the tables as TRUNCATE would: no space of deleted rows to reuse and an unknown row count (-1). Both change
+   * the order of rows in queries without ORDER BY, which tests rely on.
+   */
+  private fun resetStorage(
+    stmt: Statement,
+    tables: List<String>,
+  ) {
+    if (tables.isEmpty()) {
+      return
+    }
+    stmt.execute("VACUUM ${tables.joinToString(",")}")
+    val oids = tables.joinToString(",") { "'$it'::regclass" }
+    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE oid IN ($oids)")
   }
 
   private fun deleteIgnoringForeignKeys(
@@ -125,21 +156,21 @@ class CleanDbTestListener : TestExecutionListener {
     }
 
     cachedTables = tables
-    nonEmptyCheckQuery = buildNonEmptyCheckQuery(tables)
+    usedTablesQuery = buildUsedTablesQuery(tables)
     return tables
   }
 
-  private fun buildNonEmptyCheckQuery(tables: List<String>): String {
+  private fun buildUsedTablesQuery(tables: List<String>): String {
     return tables.joinToString(" UNION ALL ") { table ->
-      "SELECT '$table' AS t WHERE EXISTS (SELECT 1 FROM $table)"
+      "SELECT '$table' AS t WHERE pg_relation_size('$table') > 0"
     }
   }
 
-  private fun getNonEmptyTables(
+  private fun getUsedTables(
     stmt: Statement,
     allTables: List<String>,
   ): List<String> {
-    val query = nonEmptyCheckQuery ?: buildNonEmptyCheckQuery(allTables)
+    val query = usedTablesQuery ?: buildUsedTablesQuery(allTables)
     val rs = stmt.executeQuery(query)
     val result = mutableListOf<String>()
     while (rs.next()) {

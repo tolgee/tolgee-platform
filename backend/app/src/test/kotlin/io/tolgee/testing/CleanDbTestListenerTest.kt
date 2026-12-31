@@ -38,9 +38,19 @@ class CleanDbTestListenerTest : AbstractSpringTest() {
     assertThat(countRowsInTable(jdbcTemplate, "tag")).isEqualTo(0)
   }
 
+  @Test
+  fun `leaves no space of deleted rows that would break the insertion order`() {
+    jdbcTemplate.execute("insert into tag (id, created_at, updated_at) values (1, now(), now())")
+
+    clean()
+
+    val size = jdbcTemplate.queryForObject("select pg_relation_size('tag')", Long::class.java)
+    assertThat(size).isEqualTo(0)
+  }
+
   private fun waitUntilCleanupIsBlocked() {
     waitFor(timeout = 4000, pollTime = 20) {
-      countRowsInTableWhere(jdbcTemplate, "pg_locks", "not granted and locktype = 'relation'") > 0
+      countRowsInTableWhere(jdbcTemplate, "pg_locks", "not granted and relation = 'tag'::regclass") > 0
     }
   }
 
