@@ -8,6 +8,7 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.exceptions.FileStoreException
 import io.tolgee.fixtures.generateImage
+import io.tolgee.fixtures.withFixedThreadLocalRandomState
 import io.tolgee.service.ImageUploadService.Companion.UPLOADED_IMAGES_STORAGE_FOLDER_NAME
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -73,5 +74,17 @@ class ImageUploadServiceTest : AbstractSpringTest() {
 
     assertThat(fileStorage.readFile(path)).isNotEmpty
     assertThat(imageUploadService.find(listOf(stored.id))).hasSize(1)
+  }
+
+  @Test
+  fun `generates unpredictable filename`() {
+    val user = dbPopulator.createUserIfNotExists("user")
+
+    fun storeAndGetFilename() =
+      withFixedThreadLocalRandomState { imageUploadService.store(screenshotFile, user, null).filename }
+
+    val filename = storeAndGetFilename()
+    assertThat(filename).matches("[a-zA-Z0-9]{100}")
+    assertThat(storeAndGetFilename()).isNotEqualTo(filename)
   }
 }

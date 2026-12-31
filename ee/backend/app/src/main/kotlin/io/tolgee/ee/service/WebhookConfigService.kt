@@ -13,6 +13,7 @@ import io.tolgee.repository.WebhookConfigRepository
 import io.tolgee.service.automations.AutomationService
 import io.tolgee.util.UrlSecurity
 import jakarta.transaction.Transactional
+import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -107,7 +108,7 @@ class WebhookConfigService(
   }
 
   private fun generateRandomWebhookSecret(): String {
-    val hex = (1..32).joinToString("") { (0..15).random().toString(16) }
+    val hex = RandomStringUtils.secure().next(32, "0123456789abcdef")
     return "whsec_$hex"
   }
 
