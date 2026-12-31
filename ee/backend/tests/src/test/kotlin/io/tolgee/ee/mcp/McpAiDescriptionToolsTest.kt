@@ -62,7 +62,7 @@ class McpAiDescriptionToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `set_project_description needs the project edit scope`() {
+  fun `set_project_description needs the prompts edit scope`() {
     assertToolFails(
       clientWith(testData.translationsViewApiKey),
       "set_project_description",
@@ -122,11 +122,17 @@ class McpAiDescriptionToolsTest : AbstractMcpTest() {
   }
 
   @Test
-  fun `the language tools need the languages edit scope`() {
-    val projectEditOnly = clientWith(testData.projectEditApiKey)
+  fun `set_language_description needs the prompts edit scope`() {
+    assertToolFails(
+      clientWith(testData.projectEditApiKey),
+      "set_language_description",
+      mapOf("languageTag" to "fr", "description" to "New"),
+    )
+  }
 
-    assertToolFails(projectEditOnly, "set_language_description", mapOf("languageTag" to "fr", "description" to "New"))
-    assertToolFails(projectEditOnly, "list_language_descriptions")
+  @Test
+  fun `list_language_descriptions needs the prompts view scope`() {
+    assertToolFails(clientWith(testData.projectEditApiKey), "list_language_descriptions")
     assertToolSucceeds(clientWith(testData.editApiKey), "list_language_descriptions")
   }
 

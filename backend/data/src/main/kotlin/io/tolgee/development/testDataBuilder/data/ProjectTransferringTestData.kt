@@ -12,6 +12,7 @@ class ProjectTransferringTestData(
 ) {
   lateinit var user2: UserAccount
   lateinit var user: UserAccount
+  lateinit var editor: UserAccount
   lateinit var organization: Organization
   lateinit var notOwnedOrganization: Organization
   lateinit var anotherOrganization: Organization
@@ -32,6 +33,11 @@ class ProjectTransferringTestData(
         name = "Filip Malecek"
         user = this
       }
+      addUserAccount {
+        username = "project_transferring_editor"
+        name = "Edit Member"
+        editor = this
+      }
 
       addOrganization {
         name = "Not owned organization"
@@ -45,6 +51,10 @@ class ProjectTransferringTestData(
         addRole {
           user = this@ProjectTransferringTestData.user
           type = roleInAnotherOrganization
+        }
+        addRole {
+          user = this@ProjectTransferringTestData.editor
+          type = OrganizationRoleType.OWNER
         }
       }
 
@@ -64,6 +74,10 @@ class ProjectTransferringTestData(
           addPermission {
             user = this@ProjectTransferringTestData.user2
             type = ProjectPermissionType.VIEW
+          }
+          addPermission {
+            user = this@ProjectTransferringTestData.editor
+            type = ProjectPermissionType.EDIT
           }
         }
       }

@@ -34,9 +34,10 @@ const StyledItems = styled(Box)`
 
 type Props = {
   description: string | undefined;
+  canEdit: boolean;
 };
 
-export const AiProjectDescription = ({ description }: Props) => {
+export const AiProjectDescription = ({ description, canEdit }: Props) => {
   const { t } = useTranslate();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -49,14 +50,16 @@ export const AiProjectDescription = ({ description }: Props) => {
       {description ? (
         <>
           <Box py="8px">{description}</Box>
-          <Box>
-            <IconButton
-              onClick={() => setDialogOpen(true)}
-              data-cy="ai-customization-project-description-edit"
-            >
-              <Edit02 width={19} height={19} />
-            </IconButton>
-          </Box>
+          {canEdit && (
+            <Box>
+              <IconButton
+                onClick={() => setDialogOpen(true)}
+                data-cy="ai-customization-project-description-edit"
+              >
+                <Edit02 width={19} height={19} />
+              </IconButton>
+            </Box>
+          )}
         </>
       ) : (
         <>
@@ -69,17 +72,19 @@ export const AiProjectDescription = ({ description }: Props) => {
               <Box>{EXAMPLE}</Box>
             </StyledItems>
           </Box>
-          <Box>
-            <Button
-              color="primary"
-              variant="contained"
-              startIcon={<Plus width={19} height={19} />}
-              onClick={() => setDialogOpen(true)}
-              data-cy="ai-customization-project-description-add"
-            >
-              {t('project_ai_prompt_add')}
-            </Button>
-          </Box>
+          {canEdit && (
+            <Box>
+              <Button
+                color="primary"
+                variant="contained"
+                startIcon={<Plus width={19} height={19} />}
+                onClick={() => setDialogOpen(true)}
+                data-cy="ai-customization-project-description-add"
+              >
+                {t('project_ai_prompt_add')}
+              </Button>
+            </Box>
+          )}
         </>
       )}
       {dialogOpen && (

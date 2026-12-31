@@ -3,6 +3,7 @@ import { Box, Divider, Typography, Switch, styled } from '@mui/material';
 import { T, useTranslate } from '@tolgee/react';
 
 import { useProject } from 'tg.hooks/useProject';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useApiMutation, useApiQuery } from 'tg.service/http/useQueryApi';
 import { QaCheckType, QaCheckSeverity } from 'tg.service/apiSchemaTypes';
 import { QaSettingsItem } from 'tg.ee.module/qa/components/QaSettingsItem';
@@ -34,6 +35,8 @@ export const ProjectSettingsQa = () => {
   const { t } = useTranslate();
   const project = useProject();
   const { isEnabled } = useEnabledFeatures();
+  const { satisfiesPermission } = useProjectPermissions();
+  const canEdit = satisfiesPermission('project.edit');
   const qaFeatureEnabled = isEnabled('QA_CHECKS');
   const qaProjectEnabled = project.useQaChecks;
 
@@ -102,7 +105,7 @@ export const ProjectSettingsQa = () => {
     return null;
   }
 
-  const disabled = !qaProjectEnabled;
+  const disabled = !qaProjectEnabled || !canEdit;
 
   return (
     <StyledContainer>
@@ -112,6 +115,7 @@ export const ProjectSettingsQa = () => {
         </Typography>
         <Switch
           checked={qaProjectEnabled}
+          disabled={!canEdit}
           onChange={toggleQaMutation.isLoading ? undefined : handleToggle}
           size="small"
           data-cy="qa-enabled-toggle"
@@ -121,7 +125,7 @@ export const ProjectSettingsQa = () => {
         <T keyName="project_settings_qa_global_description" />
       </StyledDescription>
 
-      <StyledSettingsBody sx={{ opacity: disabled ? 0.5 : 1 }}>
+      <StyledSettingsBody sx={{ opacity: qaProjectEnabled ? 1 : 0.5 }}>
         {checkCategories.data.map((category, categoryIndex) => (
           <React.Fragment key={category.category}>
             {categoryIndex > 0 && <Divider />}
