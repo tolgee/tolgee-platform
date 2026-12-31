@@ -29,9 +29,6 @@ class CleanDbTestListener : TestExecutionListener {
 
     @Volatile
     private var usedTablesQuery: String? = null
-
-    @Volatile
-    private var autovacuumDisabled = false
   }
 
   override fun beforeTestMethod(testContext: TestContext) {
@@ -90,9 +87,8 @@ class CleanDbTestListener : TestExecutionListener {
     ds.connection.use { conn ->
       val stmt = conn.createStatement()
       val allTables = getAllTables(stmt)
-      disableAutovacuum(stmt)
       conn.autoCommit = false
-      stmt.execute("SET LOCAL statement_timeout = 5000")
+      limitLockWaits(stmt)
       stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
       val usedTables = getUsedTables(stmt, allTables)
       deleteIgnoringForeignKeys(stmt, usedTables)
@@ -102,14 +98,10 @@ class CleanDbTestListener : TestExecutionListener {
     }
   }
 
-  /** An autovacuum that is working on a table blocks the cleanup lock for seconds. */
-  private fun disableAutovacuum(stmt: Statement) {
-    if (autovacuumDisabled) {
-      return
-    }
-    stmt.execute("ALTER SYSTEM SET autovacuum = off")
-    stmt.execute("SELECT pg_reload_conf()")
-    autovacuumDisabled = true
+  /** Postgres cancels an autovacuum that blocks a lock only after deadlock_timeout, for each table. The default is 1s. */
+  private fun limitLockWaits(stmt: Statement) {
+    stmt.execute("SET LOCAL statement_timeout = 5000")
+    stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
   }
 
   /**
@@ -124,13 +116,13 @@ class CleanDbTestListener : TestExecutionListener {
     if (usedTables.isEmpty()) {
       return
     }
-    stmt.execute("VACUUM ${usedTables.joinToString(",")}")
+    stmt.execute("VACUUM (SKIP_LOCKED) ${usedTables.joinToString(",")}")
     truncateWhatVacuumKept(stmt, allTables)
     val oids = allTables.joinToString(",") { "'$it'::regclass" }
     stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE reltuples <> -1 AND oid IN ($oids)")
   }
 
-  /** VACUUM keeps the space of rows that a transaction in another session may still see. */
+  /** VACUUM skips locked tables and keeps the space of rows that a transaction in another session may still see. */
   private fun truncateWhatVacuumKept(
     stmt: Statement,
     allTables: List<String>,
@@ -141,7 +133,7 @@ class CleanDbTestListener : TestExecutionListener {
     }
     logger.info("Truncating tables that VACUUM did not empty: $keptTables")
     stmt.connection.autoCommit = false
-    stmt.execute("SET LOCAL statement_timeout = 5000")
+    limitLockWaits(stmt)
     stmt.execute("TRUNCATE TABLE ${keptTables.joinToString(",")} CASCADE")
     stmt.connection.commit()
     stmt.connection.autoCommit = true
