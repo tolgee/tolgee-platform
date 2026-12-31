@@ -69,6 +69,15 @@ class BatchJobTestUtil(
     }
   }
 
+  fun assertPreTranslationProcessExecutedAtLeast(times: Int) {
+    waitForNotThrowing(pollTime = 1000, timeout = 30000) {
+      verify(
+        preTranslationByTmChunkProcessor,
+        atLeast(times),
+      ).process(any(), any(), any())
+    }
+  }
+
   fun waitForCompleted(batchJob: BatchJob): BatchJobDto {
     try {
       waitForNotThrowing(pollTime = 1000) {

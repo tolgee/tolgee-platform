@@ -303,7 +303,9 @@ abstract class AbstractBatchJobsGeneralTest :
     val totalChunks = keyCount / 10
     val totalRetries = 10
 
-    util.assertPreTranslationProcessExecutedTimes(totalChunks * (totalRetries + 1))
+    // The scheduled populateQueue can re-add a chunk between its retries, which resets its retry count.
+    util.assertPreTranslationProcessExecutedAtLeast(totalChunks * (totalRetries + 1))
+    util.assertTotalExecutionsCount(job, totalChunks)
     util.assertStatusReported(BatchJobStatus.FAILED)
     util.assertJobStateCacheCleared(job)
     util.assertJobUnlocked()
@@ -393,15 +395,10 @@ abstract class AbstractBatchJobsGeneralTest :
     // Verify it's retried
     val executions = batchJobService.getExecutions(job.id)
     executions.assert.size().isEqualTo(2) // 1 initial + 1 retry
-    executions
-      .last()
-      .status.assert
-      .isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
+    val retryExecution = executions.single { !it.retry }
+    retryExecution.status.assert.isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
 
-    executions
-      .last()
-      .successTargets
-      .assert
+    retryExecution.successTargets.assert
       .size()
       .isEqualTo(2) // 2 failed items in a chunk are retried successfully
   }

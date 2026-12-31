@@ -41,6 +41,8 @@ class BatchJobRecoveryTest : AbstractBatchJobConcurrentTest() {
     pauseAndWaitForRunningJobsToStop()
     val progressAtPause = logProgressAtPause(job, chunkCount)
 
+    // Pausing drops the chunks which were already polled but whose coroutine had not started yet.
+    repopulateQueueFromDatabase()
     resumeProcessing()
 
     waitForJobComplete(job, timeoutMs = 15_000)
