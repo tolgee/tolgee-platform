@@ -45,6 +45,7 @@ class SeatUsageReportingTest : AbstractSpringTest() {
 
   @AfterEach
   fun cleanup() {
+    tolgeeCloudLicencingClientStub.enableReporting = false
     clearForcedDate()
   }
 

@@ -74,7 +74,8 @@ class WordUsageReportingTest : AbstractSpringTest() {
   }
 
   @AfterEach
-  fun clearSubscription() {
+  fun cleanup() {
+    clearForcedDate()
     // The ee_subscription row is a singleton, so a subscription left behind here limits every test
     // class that runs after this one.
     eeSubscriptionRepository.deleteAll()

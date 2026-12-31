@@ -11,7 +11,7 @@ class ParallelForkEnvironmentPostProcessorTest {
   }
 
   @Test
-  fun `a run without parallel forks keeps the configured database`() {
+  fun `a run without parallel forks counts as fork 0`() {
     assertThat(ParallelForkEnvironmentPostProcessor.forkIndex("7", null)).isEqualTo(0)
     assertThat(ParallelForkEnvironmentPostProcessor.forkIndex(null, "2")).isEqualTo(0)
   }

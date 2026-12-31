@@ -29,8 +29,11 @@ allOpen {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
-    maxHeapSize = "5120m"
+    maxHeapSize = "8192m"
     rootProject.setParallelForks(it)
+    if (maxParallelForks > 1) {
+        maxHeapSize = "5120m"
+    }
     rootProject.setTestSharding(it)
     rootProject.setTestRetry(it)
 }

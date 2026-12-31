@@ -5,10 +5,6 @@ import org.springframework.boot.SpringApplication
 import org.springframework.core.env.ConfigurableEnvironment
 import org.springframework.core.env.MapPropertySource
 
-/**
- * Gives every parallel Gradle test JVM its own Postgres container and data directory.
- * The first one keeps the configured values.
- */
 class ParallelForkEnvironmentPostProcessor : EnvironmentPostProcessor {
   override fun postProcessEnvironment(
     environment: ConfigurableEnvironment,
@@ -25,7 +21,6 @@ class ParallelForkEnvironmentPostProcessor : EnvironmentPostProcessor {
         mapOf(
           PORT to port + fork * PORT_STEP,
           CONTAINER to "${environment.getProperty(CONTAINER)}_$fork",
-          DATA_PATH to "${environment.getProperty(DATA_PATH)}_$fork",
         ),
       ),
     )
@@ -34,7 +29,6 @@ class ParallelForkEnvironmentPostProcessor : EnvironmentPostProcessor {
   companion object {
     private const val PORT = "tolgee.postgres-autostart.port"
     private const val CONTAINER = "tolgee.postgres-autostart.container-name"
-    private const val DATA_PATH = "tolgee.data-path"
     private const val PORT_STEP = 100
 
     /** Gradle numbers the test JVMs of a build one after another, so those that run together differ in the remainder. */
@@ -42,8 +36,10 @@ class ParallelForkEnvironmentPostProcessor : EnvironmentPostProcessor {
       worker: String?,
       forks: String?,
     ): Int {
-      val total = forks?.toInt() ?: return 0
-      return (worker?.toInt() ?: return 0) % total
+      if (worker == null || forks == null) {
+        return 0
+      }
+      return worker.toInt() % forks.toInt()
     }
   }
 }
