@@ -8,7 +8,8 @@ import jakarta.validation.constraints.Size
 data class SignUpDto(
   @field:NotBlank
   var name: String = "",
-  @field:Email @field:NotBlank
+  @field:Email(regexp = ValidationConstants.ASCII_EMAIL_REGEX)
+  @field:NotBlank
   var email: String = "",
   @field:Size(min = 3, max = ValidationConstants.MAX_ORGANIZATION_NAME_LENGTH)
   var organizationName: String? = null,

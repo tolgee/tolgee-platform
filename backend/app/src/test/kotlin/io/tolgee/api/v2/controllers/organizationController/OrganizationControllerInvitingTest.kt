@@ -5,6 +5,7 @@ import io.tolgee.dtos.request.organization.OrganizationDto
 import io.tolgee.dtos.request.organization.OrganizationInviteUserDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.fixtures.andAssertError
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andIsBadRequest
@@ -240,6 +241,17 @@ class OrganizationControllerInvitingTest : AuthorizedControllerTest() {
         name = INVITED_NAME,
       ),
     ).andIsBadRequest
+  }
+
+  @Test
+  fun `does not invite a non-ASCII email`() {
+    val organization = prepareTestOrganization()
+    performAuthPut(
+      "/v2/organizations/${organization.id}/invite",
+      OrganizationInviteUserDto(email = "łukasz@example.com"),
+    ).andIsBadRequest
+      .andAssertError.isStandardValidation
+      .onField("email")
   }
 
   private fun inviteWithUserWithNameAndEmail(organizationId: Long): String {

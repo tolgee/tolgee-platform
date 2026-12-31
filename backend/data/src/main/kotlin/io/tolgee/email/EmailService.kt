@@ -18,7 +18,11 @@ package io.tolgee.email
 
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.dtos.misc.EmailAttachment
+import io.tolgee.util.Logging
+import io.tolgee.util.logger
 import jakarta.annotation.PostConstruct
+import jakarta.mail.internet.InternetAddress
+import org.apache.commons.lang3.StringUtils
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.ApplicationContext
 import org.springframework.mail.javamail.JavaMailSender
@@ -37,7 +41,7 @@ class EmailService(
   private val mailSender: JavaMailSender,
   private val emailGlobalVariablesProvider: EmailGlobalVariablesProvider,
   @Qualifier("emailTemplateEngine") private val templateEngine: TemplateEngine,
-) {
+) : Logging {
   @PostConstruct
   fun validateSmtpConfiguration() {
     if (tolgeeProperties.smtp.host != null && tolgeeProperties.smtp.from == null) {
@@ -88,6 +92,7 @@ class EmailService(
     bcc: Array<String>? = null,
     replyTo: String? = null,
   ) {
+    if (!isDeliverable(recipient)) return
     val message = mailSender.createMimeMessage()
     val helper = MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8")
 
@@ -95,8 +100,9 @@ class EmailService(
     helper.setTo(recipient)
     helper.setSubject(subject)
     helper.setText(contents, true)
-    if (!bcc.isNullOrEmpty()) {
-      helper.setBcc(bcc)
+    val deliverableBcc = bcc.orEmpty().filter { isDeliverable(it) }
+    if (deliverableBcc.isNotEmpty()) {
+      helper.setBcc(deliverableBcc.toTypedArray())
     }
     replyTo?.let {
       helper.setReplyTo(it)
@@ -104,6 +110,16 @@ class EmailService(
     attachments.forEach { helper.addAttachment(it.name, it.inputStreamSource) }
 
     mailSender.send(message)
+  }
+
+  /**
+   * Angus Mail keeps only the low byte of each character in the SMTP envelope, so an email to `łukasz@example.com`
+   * would be delivered to `Bukasz@example.com`, which can belong to somebody else.
+   */
+  private fun isDeliverable(recipient: String): Boolean {
+    if (StringUtils.isAsciiPrintable(InternetAddress(recipient).address)) return true
+    logger.warn("Not sending an email to {}: only ASCII email addresses are supported", recipient)
+    return false
   }
 
   private fun extractEmailTitle(html: String): String {

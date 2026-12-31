@@ -182,6 +182,17 @@ class V2UserControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `it refuses a non-ASCII new email`() {
+    val requestDTO =
+      UserUpdateRequestDto(email = "łukasz@example.com", name = "a", currentPassword = initialPassword)
+    val mvcResult = performAuthPut("/v2/user", requestDTO).andIsBadRequest.andReturn()
+    assertThat(mvcResult)
+      .error()
+      .isCustomValidation
+      .hasMessage("validation_email_is_not_valid")
+  }
+
+  @Test
   fun `it validates the password change request data`() {
     val requestDto =
       UserUpdatePasswordRequestDto(

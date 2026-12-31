@@ -359,7 +359,7 @@ People in the examples: Anna manages projects, Tom and Eva translate and review,
 
 ### 51. One email job type; one chunk is one email
 
-- **Decision:** `NOTIFICATION_EMAIL` sends summaries and mention emails. Each chunk sends one email. A person whose username is not an email address (like the first `admin` of a self-hosted instance) gets no notification email.
+- **Decision:** `NOTIFICATION_EMAIL` sends summaries and mention emails. Each chunk sends one email. A person whose username is not an email address (like the first `admin` of a self-hosted instance), or is an address with non-ASCII characters, gets no notification email.
 - **Why:** If a node stops after the mail server took the email and before the commit, the retry sends it again. One email per chunk keeps that to one duplicate email per chunk that was running.
 - **Example:** A pod stops while sending 300 summaries at 8:00, with 2 chunks running. At most two people get their summary twice.
 

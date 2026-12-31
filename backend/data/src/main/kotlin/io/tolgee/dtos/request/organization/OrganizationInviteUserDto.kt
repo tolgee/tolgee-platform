@@ -1,6 +1,7 @@
 package io.tolgee.dtos.request.organization
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.constants.ValidationConstants
 import io.tolgee.model.enums.OrganizationRoleType
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotNull
@@ -18,6 +19,6 @@ data class OrganizationInviteUserDto(
     description = """Email to send invitation to""",
   )
   @field:Size(max = 250)
-  @field:Email
+  @field:Email(regexp = ValidationConstants.ASCII_EMAIL_REGEX)
   var email: String? = null,
 )
