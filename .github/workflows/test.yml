@@ -278,12 +278,28 @@ jobs:
         uses: ./.github/actions/setup-env
         with:
           java: "false"
+          npm-cache: "false"
+
+      - name: Cache installed dependencies
+        id: installed-deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            library/node_modules
+            webapp/node_modules
+          key: installed-webapp-deps-${{ runner.os }}-node22-${{ hashFiles('library/package-lock.json', 'webapp/package-lock.json') }}
 
       - name: Install dependencies
+        if: steps.installed-deps.outputs.cache-hit != 'true'
         run: |
-          (cd library && npm ci) & library=$!
-          (cd webapp && npm ci)
-          wait $library
+          npm ci --prefix library
+          npm ci --prefix webapp
+
+      # npm ci runs this script too. It generates sources outside of node_modules.
+      - name: Prepare webapp
+        if: steps.installed-deps.outputs.cache-hit == 'true'
+        run: npm run prepare
+        working-directory: ./webapp
 
       - name: Load newest translations
         run: npm run load-translations
