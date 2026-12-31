@@ -50,20 +50,13 @@ class UsageToReportService(
   @Cacheable(Caches.EE_LAST_REPORTED_USAGE, key = "1")
   fun findOrCreateUsageToReport(): UsageToReportDto = findOrCreateUsageToReportNoCache()
 
-  /**
-   * A reader can put a figure it read before a concurrent store back into the cache after that store
-   * evicted it. The scheduled report has to use this method, otherwise the stored usage is not
-   * reported until something else evicts the cache.
-   */
+  /** The cached figure can be stale: a concurrent reader may re-cache it after the evict. */
   fun findOrCreateUsageToReportNoCache(): UsageToReportDto {
     return tryUntilItDoesntBreakConstraint {
-      val dto = findDto()
-
-      if (dto == null) {
+      findDto() ?: run {
         self.create()
+        findDto() ?: throw IllegalStateException("Usage to report should be present in database")
       }
-
-      findDto() ?: throw IllegalStateException("Usage to report should be present in database")
     }
   }
 
