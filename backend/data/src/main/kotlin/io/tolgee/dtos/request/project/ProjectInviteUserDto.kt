@@ -1,6 +1,7 @@
 package io.tolgee.dtos.request.project
 
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.constants.ValidationConstants
 import io.tolgee.model.enums.ProjectPermissionType
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.Size
@@ -22,7 +23,7 @@ data class ProjectInviteUserDto(
     description = """Email to send invitation to""",
   )
   @field:Size(max = 250)
-  @field:Email
+  @field:Email(regexp = ValidationConstants.ASCII_EMAIL_REGEX)
   val email: String? = null,
   @Schema(
     description = """Name of invited user""",

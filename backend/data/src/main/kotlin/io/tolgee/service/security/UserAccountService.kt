@@ -50,6 +50,7 @@ import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
 import jakarta.servlet.http.HttpServletRequest
+import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.time.DateUtils
 import org.hibernate.validator.internal.constraintvalidators.bv.EmailValidator
 import org.springframework.beans.factory.annotation.Autowired
@@ -659,7 +660,7 @@ class UserAccountService(
       return
     }
 
-    if (!emailValidator.isValid(newEmail, null)) {
+    if (!emailValidator.isValid(newEmail, null) || !StringUtils.isAsciiPrintable(newEmail)) {
       // todo: Allow to specify STANDARD_VALIDATION typed errors to show errors on specific fields
       throw ValidationException(Message.VALIDATION_EMAIL_IS_NOT_VALID)
     }
