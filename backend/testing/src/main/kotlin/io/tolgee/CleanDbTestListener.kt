@@ -89,6 +89,8 @@ class CleanDbTestListener : TestExecutionListener {
       val stmt = conn.createStatement()
       val allTables = getAllTables(stmt)
       stmt.execute("SET LOCAL statement_timeout = 5000")
+      // Postgres cancels an autovacuum that blocks the lock only after this timeout, for each table; the default is 1s.
+      stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
       stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
       deleteIgnoringForeignKeys(stmt, getNonEmptyTables(stmt, allTables))
       conn.commit()
