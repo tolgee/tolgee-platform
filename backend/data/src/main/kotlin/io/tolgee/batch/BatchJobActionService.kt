@@ -268,14 +268,17 @@ class BatchJobActionService(
   ) {
     val execution =
       executeInNewTransaction(transactionManager) {
-        val execution = entityManager.find(BatchJobChunkExecution::class.java, chunkExecutionId)
+        val execution =
+          entityManager.find(BatchJobChunkExecution::class.java, chunkExecutionId, LockModeType.PESSIMISTIC_WRITE)
+        // two attempts can reach the retry limit, but the completed chunk must be counted only once
+        if (execution.status.completed) return@executeInNewTransaction null
         execution.status = BatchJobChunkExecutionStatus.FAILED
         execution.errorMessage = Message.EXECUTION_FAILED_ON_MANAGEMENT_ERROR
         execution.stackTrace = e.stackTraceToString()
         execution.errorKey = "management_error"
         entityManager.persist(execution)
         execution
-      }
+      } ?: return
     executeInNewTransaction(transactionManager) {
       progressManager.handleProgress(execution)
     }
