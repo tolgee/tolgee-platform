@@ -27,7 +27,7 @@ class CleanDbTestListenerTest : AbstractSpringTest() {
         writer.autoCommit = false
         writer.createStatement().use {
           it.execute("set local session_replication_role = replica")
-          it.execute("insert into tag (id, name, project_id) values (1, 'leftover', 1)")
+          it.execute("insert into tag (id, created_at, updated_at) values (1, now(), now())")
         }
         val cleanup = CompletableFuture.runAsync { clean() }
         waitForNotThrowing(timeout = 4000, pollTime = 20) {
