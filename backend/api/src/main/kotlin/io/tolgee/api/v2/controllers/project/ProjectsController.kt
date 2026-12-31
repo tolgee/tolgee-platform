@@ -228,11 +228,13 @@ class ProjectsController(
     @ParameterObject params: SetPermissionLanguageParams,
   ) {
     projectPermissionFacade.checkNotCurrentUser(userId)
+    val languages = projectPermissionFacade.getLanguages(params, projectHolder.project.id)
+    projectPermissionFacade.checkCanGrant(projectHolder.project.id, permissionType, languages)
     permissionService.setUserDirectPermission(
       projectId = projectHolder.project.id,
       userId = userId,
       newPermissionType = permissionType,
-      languages = projectPermissionFacade.getLanguages(params, projectHolder.project.id),
+      languages = languages,
     )
   }
 
@@ -249,6 +251,7 @@ class ProjectsController(
     @PathVariable("userId") userId: Long,
   ) {
     projectPermissionFacade.checkNotCurrentUser(userId)
+    projectPermissionFacade.checkCanResetToOrganizationBase(projectHolder.project.id, userId)
     permissionService.removeDirectProjectPermissions(
       projectId = projectHolder.project.id,
       userId = userId,

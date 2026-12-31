@@ -7,7 +7,7 @@ import io.tolgee.model.enums.SuggestionsMode
 data class ProjectPermissionData(
   val directPermissions: PermissionDto?,
   val organizationRole: OrganizationRoleType?,
-  val organizationBasePermissions: PermissionDto?,
+  val organizationBasePermissions: PermissionDto,
   val computedPermissions: ComputedPermissionDto,
   val suggestionsMode: SuggestionsMode,
 )

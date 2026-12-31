@@ -55,10 +55,12 @@ class AdvancedPermissionController(
   ) {
     val parsedScopes = Scope.parse(scopes)
     projectPermissionFacade.checkNotCurrentUser(userId)
+    val languages = projectPermissionFacade.getLanguages(params, projectHolder.project.id)
+    projectPermissionFacade.checkCanGrant(projectHolder.project.id, parsedScopes, languages)
     eePermissionService.setUserDirectPermission(
       projectId = projectHolder.project.id,
       userId = userId,
-      languages = projectPermissionFacade.getLanguages(params, projectHolder.project.id),
+      languages = languages,
       scopes = parsedScopes,
     )
   }

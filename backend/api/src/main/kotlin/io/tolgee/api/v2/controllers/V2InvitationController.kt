@@ -6,6 +6,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.misc.CreateOrganizationInvitationParams
 import io.tolgee.dtos.misc.CreateProjectInvitationParams
 import io.tolgee.dtos.request.organization.OrganizationInviteUserDto
+import io.tolgee.dtos.request.project.LanguagePermissions
 import io.tolgee.dtos.request.project.ProjectInviteUserDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
@@ -147,6 +148,7 @@ class V2InvitationController(
       )
 
     val languagesPermissions = projectPermissionFacade.getLanguages(invitation, projectHolder.project.id)
+    checkCanGrant(invitation, languagesPermissions)
 
     val params =
       if (invitation.agencyId != null) {
@@ -180,6 +182,15 @@ class V2InvitationController(
       }
 
     return projectInvitationModelAssembler.toModel(created)
+  }
+
+  private fun checkCanGrant(
+    invitation: ProjectInviteUserDto,
+    languages: LanguagePermissions,
+  ) {
+    val projectId = projectHolder.project.id
+    invitation.type?.let { return projectPermissionFacade.checkCanGrant(projectId, it, languages) }
+    projectPermissionFacade.checkCanGrant(projectId, Scope.parse(invitation.scopes), languages)
   }
 
   private fun validatePermissions(invitation: ProjectInviteUserDto) {

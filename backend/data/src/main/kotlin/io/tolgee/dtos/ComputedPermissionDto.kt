@@ -64,6 +64,44 @@ class ComputedPermissionDto(
       suggestManageLanguageIds,
     )
 
+  fun checkCoversLanguagesOf(granted: IPermission) {
+    val grantedScopes = Scope.expand(granted.scopes)
+
+    fun checkLanguagesCovered(
+      scope: Scope,
+      grantedIds: Set<Long>?,
+      ownIds: Set<Long>?,
+    ) {
+      if (!grantedIds.isNullOrEmpty()) return checkLanguagePermitted(grantedIds, ownIds)
+      val grantsAllLanguages = scope in grantedScopes
+      if (grantsAllLanguages && !isAllLanguagesPermitted(ownIds)) {
+        throw LanguageNotPermittedException(languageIds = emptyList())
+      }
+    }
+
+    checkLanguagesCovered(Scope.TRANSLATIONS_VIEW, grantedIds = granted.viewLanguageIds, ownIds = viewLanguageIds)
+    checkLanguagesCovered(
+      Scope.TRANSLATIONS_EDIT,
+      grantedIds = granted.translateLanguageIds,
+      ownIds = translateLanguageIds,
+    )
+    checkLanguagesCovered(
+      Scope.TRANSLATIONS_STATE_EDIT,
+      grantedIds = granted.stateChangeLanguageIds,
+      ownIds = stateChangeLanguageIds,
+    )
+    checkLanguagesCovered(
+      Scope.TRANSLATIONS_SUGGEST,
+      grantedIds = granted.suggestLanguageIds,
+      ownIds = suggestLanguageIds,
+    )
+    checkLanguagesCovered(
+      Scope.TRANSLATION_SUGGESTIONS_MANAGE,
+      grantedIds = granted.suggestManageLanguageIds,
+      ownIds = suggestManageLanguageIds,
+    )
+  }
+
   private fun isAllLanguagesPermitted(languageIds: Collection<Long>?): Boolean {
     if (scopes.isEmpty()) {
       return false
