@@ -22,6 +22,8 @@ import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
@@ -338,6 +340,54 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `rejects s3 storage without keys on test`() {
+    performProjectAuthPost("content-storages/test", s3RequestWithoutKeys()).andIsOk.andAssertThatJson {
+      node("success").isBoolean.isFalse
+      node("message").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code)
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `rejects s3 storage without keys on create`() {
+    performProjectAuthPost("content-storages", s3RequestWithoutKeys())
+      .andIsBadRequest
+      .andHasErrorMessage(Message.CONTENT_STORAGE_CONFIG_INVALID)
+      .andAssertThatJson { node("params[0]").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code) }
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    "endpoint, http://127.0.0.1:1",
+    "bucketName, other-bucket",
+    "signingRegion, other-region",
+  )
+  @ProjectJWTAuthTestMethod
+  fun `never uses the saved s3 keys for a changed endpoint, bucket or region`(
+    field: String,
+    newValue: String,
+  ) {
+    val request = savedS3TargetWithoutKeys(field to newValue)
+
+    performProjectAuthPost("content-storages/${testData.s3ContentStorage.self.id}/test", request)
+      .andIsOk
+      .andAssertThatJson { node("message").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code) }
+    performProjectAuthPut("content-storages/${testData.s3ContentStorage.self.id}", request)
+      .andIsBadRequest
+      .andAssertThatJson { node("params[0]").isEqualTo(Message.S3_ACCESS_KEY_REQUIRED.code) }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `does not combine a new s3 access key with the saved secret key when the endpoint changes`() {
+    performProjectAuthPost(
+      "content-storages/${testData.s3ContentStorage.self.id}/test",
+      savedS3TargetWithoutKeys("endpoint" to "http://127.0.0.1:1", "accessKey" to "new"),
+    ).andIsOk.andAssertThatJson { node("message").isEqualTo(Message.S3_SECRET_KEY_REQUIRED.code) }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `cannot update storage of another project`() {
     val foreignStorageId = testData.unrelatedAzureContentStorage.self.id
     performProjectAuthPut(
@@ -379,6 +429,30 @@ class ContentStorageControllerTest : ProjectAuthControllerTest("/v2/projects/") 
       ),
     ).andIsNotFound
   }
+
+  private fun savedS3TargetWithoutKeys(vararg changes: Pair<String, String>): Map<String, Any> {
+    val saved = testData.s3ContentStorage.self.s3ContentStorageConfig!!
+    return mapOf(
+      "name" to "S3",
+      "s3ContentStorageConfig" to
+        mapOf(
+          "bucketName" to saved.bucketName,
+          "endpoint" to saved.endpoint,
+          "signingRegion" to saved.signingRegion,
+        ) + changes,
+    )
+  }
+
+  private fun s3RequestWithoutKeys() =
+    mapOf(
+      "name" to "s3",
+      "s3ContentStorageConfig" to
+        mapOf(
+          "bucketName" to "bucketName",
+          "endpoint" to "http://127.0.0.1:1",
+          "signingRegion" to "eu-central-1",
+        ),
+    )
 
   private fun performCreate(): Pair<ContentStorage, ResultActions> {
     doAnswer {

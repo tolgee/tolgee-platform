@@ -653,7 +653,7 @@ export interface paths {
     delete: operations["delete_4"];
   };
   "/v2/projects/{projectId}/content-storages/{id}/test": {
-    /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided) */
+    /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same) */
     post: operations["testExisting"];
   };
   "/v2/projects/{projectId}/contributors": {
@@ -20244,7 +20244,7 @@ export interface operations {
       };
     };
   };
-  /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided) */
+  /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same) */
   testExisting: {
     parameters: {
       path: {
