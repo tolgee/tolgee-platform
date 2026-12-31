@@ -85,20 +85,27 @@ class CleanDbTestListener : TestExecutionListener {
     val ds: DataSource = appContext.getBean(DataSource::class.java)
 
     ds.connection.use { conn ->
+      conn.autoCommit = false
       val stmt = conn.createStatement()
       try {
         val allTables = getAllTables(stmt)
+        stmt.execute("SET LOCAL statement_timeout = 5000")
+        // Without the lock, rows that a leftover async task commits during the cleanup would leak into the next test.
+        stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
         val nonEmptyTables = getNonEmptyTables(stmt, allTables)
 
         if (nonEmptyTables.isNotEmpty()) {
-          val tablesString = nonEmptyTables.joinToString(",")
-          stmt.execute(
-            "SET LOCAL statement_timeout = 5000;" +
-              "TRUNCATE TABLE $tablesString CASCADE;",
-          )
+          // DELETE, because TRUNCATE ... CASCADE rewrites the files of nearly every table and index: about 200ms per test.
+          // The replica role skips foreign key checks, so the order of the tables does not matter.
+          stmt.execute("SET LOCAL session_replication_role = replica")
+          stmt.execute(nonEmptyTables.joinToString(";") { "DELETE FROM $it" })
         }
-      } catch (e: InterruptedException) {
-        stmt.cancel()
+        conn.commit()
+      } catch (e: Exception) {
+        if (e is InterruptedException) {
+          stmt.cancel()
+        }
+        conn.rollback()
         throw e
       }
     }
