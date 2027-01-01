@@ -11,6 +11,8 @@ jobs:
   main:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
     steps:
       - uses: actions/checkout@v3
         with:
@@ -124,3 +126,11 @@ jobs:
             -H "Authorization: token ${{ secrets.TOLGEE_MACHINE_PAT }}" \
             https://api.github.com/repos/tolgee/billing/actions/workflows/test-and-release.yml/dispatches \
             -d '{"ref":"main","inputs":{"release-version":"${{ steps.version.outputs.VERSION }}"}}'
+
+  secrets-proxy-image:
+    needs: main
+    if: ${{ needs.main.outputs.version != '' }}
+    uses: ./.github/workflows/secrets-proxy-image.yml
+    with:
+      tag: ${{ needs.main.outputs.version }}
+    secrets: inherit

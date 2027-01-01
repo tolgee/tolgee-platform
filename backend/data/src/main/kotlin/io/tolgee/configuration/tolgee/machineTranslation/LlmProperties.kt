@@ -165,6 +165,12 @@ class LlmProperties : MachineTranslationServiceProperties {
     override var tokenPriceInCreditsInput: Double? = null,
     @DocProperty(hidden = true)
     override var tokenPriceInCreditsOutput: Double? = null,
+    @DocProperty(
+      description =
+        "Send the calls through the secrets proxy (`tolgee.secrets-proxy.url`). " +
+          "`api-key` is then a key name on the proxy and `api-url` must be empty.",
+    )
+    var useSecretsProxy: Boolean = false,
   ) : LlmProviderInterface {
     fun toDto(id: Long): LlmProviderDto {
       return LlmProviderDto(
@@ -184,6 +190,7 @@ class LlmProperties : MachineTranslationServiceProperties {
         attempts = attempts,
         maxTokens = maxTokens,
         serverConfigured = true,
+        useSecretsProxy = useSecretsProxy,
       )
     }
 
@@ -239,6 +246,12 @@ class LlmProperties : MachineTranslationServiceProperties {
     var tokenPriceInCreditsInput: Double? = null,
     @DocProperty(hidden = true)
     var tokenPriceInCreditsOutput: Double? = null,
+    @DocProperty(
+      description =
+        "Send the calls through the secrets proxy (`tolgee.secrets-proxy.url`). " +
+          "`api-key` is then a key name on the proxy and `api-url` must be empty.",
+    )
+    var useSecretsProxy: Boolean = false,
   ) {
     fun toLlmProvider(name: String): LlmProvider {
       return LlmProvider(
@@ -257,6 +270,7 @@ class LlmProperties : MachineTranslationServiceProperties {
         attempts = attempts,
         tokenPriceInCreditsInput = tokenPriceInCreditsInput,
         tokenPriceInCreditsOutput = tokenPriceInCreditsOutput,
+        useSecretsProxy = useSecretsProxy,
       )
     }
   }
