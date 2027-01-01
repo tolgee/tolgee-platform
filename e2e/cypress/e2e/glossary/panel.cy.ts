@@ -222,7 +222,8 @@ describe('Glossary panel', () => {
       view.getTranslationCell('key_with_term', 'en').click();
       const panel = view.openGlossaryPanel();
 
-      getTranslationEditor().type('{moveToStart}');
+      // {moveToStart} only moves the DOM selection, which CodeMirror picks up later and can overwrite.
+      getTranslationEditor().type('{home}');
       panel.getTermPreview('Term').click();
 
       getTranslationEditor().should(

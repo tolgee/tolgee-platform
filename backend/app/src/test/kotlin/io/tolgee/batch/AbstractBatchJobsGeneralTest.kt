@@ -340,7 +340,6 @@ abstract class AbstractBatchJobsGeneralTest :
   @Test
   fun `debounces job`() {
     currentDateProvider.forcedDate = currentDateProvider.date
-    currentDateProvider.date
 
     util.makeAutomationChunkProcessorPass()
     val firstJobId = util.runDebouncedJob().id
@@ -421,15 +420,10 @@ abstract class AbstractBatchJobsGeneralTest :
     // Verify it's retried
     val executions = batchJobService.getExecutions(job.id)
     executions.assert.size().isEqualTo(2) // 1 initial + 1 retry
-    executions
-      .last()
-      .status.assert
-      .isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
+    val finalExecution = executions.single { !it.retry }
+    finalExecution.status.assert.isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
 
-    executions
-      .last()
-      .successTargets
-      .assert
+    finalExecution.successTargets.assert
       .size()
       .isEqualTo(2) // 2 failed items in a chunk are retried successfully
   }
