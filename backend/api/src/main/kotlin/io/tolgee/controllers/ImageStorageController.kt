@@ -16,6 +16,7 @@ import io.tolgee.service.key.ScreenshotService.Companion.SCREENSHOTS_STORAGE_FOL
 import io.tolgee.service.security.SecurityService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -125,7 +126,13 @@ class ImageStorageController(
     response: HttpServletResponse,
   ): ByteArray {
     response.addHeader("Cache-Control", "max-age=365, must-revalidate, no-transform")
-    return fileStorage.readFile("$storageFolderName/$fileName")
+    val file = fileStorage.readFile("$storageFolderName/$fileName")
+    // Without a fixed type Spring answers with the type from the Accept header (text/html on a page load),
+    // so a stored file would run as a page on the app's origin.
+    response.contentType = IMAGE_CONTENT_TYPES[fileName.substringAfterLast('.', "").lowercase()]
+      ?: MediaType.APPLICATION_OCTET_STREAM_VALUE
+    response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox")
+    return file
   }
 
   private fun getFileName(
@@ -137,5 +144,14 @@ class ImageStorageController(
       throw NotFoundException()
     }
     return fileName
+  }
+
+  companion object {
+    private val IMAGE_CONTENT_TYPES =
+      mapOf(
+        "png" to MediaType.IMAGE_PNG_VALUE,
+        "jpg" to MediaType.IMAGE_JPEG_VALUE,
+        "jpeg" to MediaType.IMAGE_JPEG_VALUE,
+      )
   }
 }
