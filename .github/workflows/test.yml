@@ -276,12 +276,40 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-env
+        with:
+          java: "false"
+          npm-cache: "false"
 
-      - name: Build webapp
-        run: ./gradlew buildWebapp
+      - name: Cache installed dependencies
+        id: installed-deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            library/node_modules
+            webapp/node_modules
+          key: installed-webapp-deps-${{ runner.os }}-${{ hashFiles('.github/actions/setup-env/action.yaml', 'library/package-lock.json', 'webapp/package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.installed-deps.outputs.cache-hit != 'true'
+        run: |
+          npm ci --prefix library
+          npm ci --prefix webapp
+
+      - name: Generate branch info and EE module link
+        run: npm run prepare
+        working-directory: ./webapp
+
+      - name: Load newest translations
+        run: npm run load-translations
+        working-directory: ./webapp
+        if: ${{ env.TOLGEE_API_URL != '' }}
         env:
           TOLGEE_API_KEY: ${{secrets.TOLGEE_API_KEY}}
           TOLGEE_API_URL: ${{secrets.TOLGEE_API_URL}}
+
+      - name: Build webapp
+        run: npm run build
+        working-directory: ./webapp
 
       - name: Upload built webapp
         uses: actions/upload-artifact@v4
