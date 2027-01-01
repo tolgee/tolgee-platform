@@ -33,6 +33,7 @@ class SortPropertiesTest : AuthorizedControllerTest() {
   fun setup() {
     enabledFeaturesProvider.forceEnabled = Feature.entries.toSet()
     testData = SuggestionsTestData(SuggestionsMode.ENABLED, public = true)
+    testData.relatedProject.self.useBranching = true
     testDataService.saveTestData(testData.root)
   }
 
