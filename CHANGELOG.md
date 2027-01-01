@@ -1,3 +1,10 @@
+## [3.270.7](https://github.com/tolgee/tolgee-platform/compare/v3.270.6...v3.270.7) (2027-01-01)
+
+
+### Bug Fixes
+
+* allow sorting lists only by properties the endpoint offers ([#4281](https://github.com/tolgee/tolgee-platform/issues/4281)) ([b30e6b8](https://github.com/tolgee/tolgee-platform/commit/b30e6b8f794e5d3ed2e924be943ddb7e9ea6fede))
+
 ## [3.270.6](https://github.com/tolgee/tolgee-platform/compare/v3.270.5...v3.270.6) (2026-12-31)
 
 
