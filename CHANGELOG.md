@@ -1,3 +1,12 @@
+## [3.270.11](https://github.com/tolgee/tolgee-platform/compare/v3.270.10...v3.270.11) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep the retry limit of failing batch chunks when the queue is repopulated ([#4274](https://github.com/tolgee/tolgee-platform/issues/4274)) ([03ed32c](https://github.com/tolgee/tolgee-platform/commit/03ed32ca87c59f29904a68796dbfcb6116e73d98))
+* report deferred usage even when a stale figure is cached ([#4273](https://github.com/tolgee/tolgee-platform/issues/4273)) ([47adb08](https://github.com/tolgee/tolgee-platform/commit/47adb0867ce9c3bec9e0370dcbc8aef6d02ff056))
+* show comment mentions only for people who can be mentioned in the project ([#4289](https://github.com/tolgee/tolgee-platform/issues/4289)) ([5a4891d](https://github.com/tolgee/tolgee-platform/commit/5a4891d2144243a9bd02a0ea9ca400e30469cdb7))
+
 ## [3.270.10](https://github.com/tolgee/tolgee-platform/compare/v3.270.9...v3.270.10) (2027-01-01)
 
 
