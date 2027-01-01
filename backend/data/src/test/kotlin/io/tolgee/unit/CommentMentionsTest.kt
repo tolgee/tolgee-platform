@@ -19,4 +19,12 @@ class CommentMentionsTest {
   fun `keeps an allowed token written inside another one`() {
     CommentMentions.keepOnly("@[use@[user:1]r:5]", setOf(1)).assert.isEqualTo("@[use@[user:1]r:5]")
   }
+
+  @Test
+  fun `an earlier author stays in the thread when nobody can be mentioned`() {
+    CommentMentions
+      .threadUserIds("@[user:1]", listOf(2L to "@[user:3]")) { emptySet() }
+      .assert
+      .isEqualTo(setOf(2L))
+  }
 }
