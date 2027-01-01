@@ -63,7 +63,7 @@ To run only selected specs, pass `specs` property with a comma-separated list or
 ## CI sharding
 
 CI splits the specs into `E2E_TOTAL_JOBS` groups balanced by duration, using
-`e2e/spec-durations.json` (seconds per spec, measured from a CI run). A spec
+`e2e/spec-durations.json` (seconds per spec, the median of several CI runs). A spec
 missing from the file counts as 30 seconds, so new specs need no entry. To see
 the groups:
 
@@ -73,4 +73,5 @@ E2E_TOTAL_JOBS=20 ./gradlew printE2eGroups
 
 `printE2eGroups` prints each group's total and the specs missing from or stale in the file.
 Refresh the file when the groups drift apart: take the `Running:` timestamps
-from the E2E job logs of a recent run and write the wall seconds per spec.
+from the E2E job logs of a few recent runs and write the median wall seconds
+per spec.
