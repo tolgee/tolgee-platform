@@ -36,7 +36,8 @@ class RateLimitProperties(
       "Control whether per-endpoint limits on authentication-related endpoints are enabled or not.\n" +
         ":::warning\n" +
         "It is **strongly** recommended to keep these limits enabled. They act as a protection layer against\n" +
-        "brute-force attacks on the login (and register) prompt.\n" +
+        "brute-force attacks on the login and sign-up prompts and on the endpoints that check or change\n" +
+        "the credentials of a signed-in user (password, two-factor authentication, passkeys).\n" +
         ":::\n\n",
   )
   var authenticationLimits: Boolean = true,

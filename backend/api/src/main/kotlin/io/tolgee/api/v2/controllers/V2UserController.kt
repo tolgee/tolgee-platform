@@ -27,6 +27,7 @@ import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.payload.JwtAuthenticationResponse
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.TenantService
@@ -122,6 +123,7 @@ class V2UserController(
   @Operation(summary = "Update user", description = "Updates current user's profile information.")
   @OpenApiOrderExtension(2)
   @BypassEmailVerification
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUser(
     @RequestBody @Valid
     dto: UserUpdateRequestDto?,
@@ -140,6 +142,7 @@ class V2UserController(
     description = "Updates current user's password. Invalidates all previous sessions upon success.",
   )
   @OpenApiOrderExtension(3)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUserPassword(
     @RequestBody @Valid
     dto: UserUpdatePasswordRequestDto?,
@@ -275,6 +278,7 @@ class V2UserController(
   @Operation(summary = "Updates current user's data.", deprecated = true)
   @OpenApiHideFromPublicDocs
   @BypassEmailVerification
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUserOld(
     @RequestBody @Valid
     dto: UserUpdateRequestDto?,
@@ -296,6 +300,7 @@ class V2UserController(
   @Operation(summary = "Get super JWT", description = "Generates new JWT token permitted to sensitive operations")
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun getSuperToken(
     @RequestBody @Valid
     req: SuperTokenRequest,

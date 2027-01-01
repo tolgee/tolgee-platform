@@ -22,6 +22,7 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.RequiresSuperAuthentication
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.PatService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -80,6 +81,7 @@ class PatController(
   @Operation(summary = "Create PAK")
   @ResponseStatus(HttpStatus.CREATED)
   @RequiresSuperAuthentication
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun create(
     @RequestBody @Valid
     dto: CreatePatDto,
@@ -95,6 +97,7 @@ class PatController(
         "It generates new token value and updates its time of expiration.",
   )
   @RequiresSuperAuthentication
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun regenerate(
     @RequestBody @Valid
     dto: RegeneratePatDto,

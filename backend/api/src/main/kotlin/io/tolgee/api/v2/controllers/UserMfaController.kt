@@ -9,6 +9,7 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.payload.JwtAuthenticationResponse
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.MfaService
 import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -30,6 +31,7 @@ class UserMfaController(
     summary = "Enable TOTP",
     description = "Enables TOTP-based two-factor authentication. Invalidates all previous sessions upon success.",
   )
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun enableMfa(
     @RequestBody @Valid
     dto: UserTotpEnableRequestDto,
@@ -46,6 +48,7 @@ class UserMfaController(
     description = "Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success.",
   )
   @BypassEmailVerification
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun disableMfa(
     @RequestBody @Valid
     dto: UserTotpDisableRequestDto,
@@ -58,6 +61,7 @@ class UserMfaController(
 
   @PutMapping("/recovery")
   @Operation(summary = "Regenerate Codes", description = "Regenerates multi-factor authentication recovery codes")
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun regenerateRecoveryCodes(
     @RequestBody @Valid
     dto: UserMfaRecoveryRequestDto,

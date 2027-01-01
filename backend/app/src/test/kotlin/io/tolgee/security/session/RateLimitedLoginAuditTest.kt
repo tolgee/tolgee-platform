@@ -33,7 +33,7 @@ class RateLimitedLoginAuditTest : AuthorizedControllerTest() {
     testData = BaseTestData()
     testDataService.saveTestData(testData.root)
     cacheManager.getCache(Caches.RATE_LIMITS)?.clear()
-    // frozen clock, so the one second bucket cannot refill mid burst
+    // frozen clock, so the bucket cannot refill mid burst
     setForcedDate(Date())
   }
 
@@ -60,6 +60,7 @@ class RateLimitedLoginAuditTest : AuthorizedControllerTest() {
     }
 
     rateLimited.assert.isTrue()
+    reachedHandler.assert.isEqualTo(LOGINS_PER_MINUTE)
     // only the attempts that got as far as the handler leave a trace
     failureEvents().assert.hasSize(reachedHandler)
   }
@@ -79,6 +80,7 @@ class RateLimitedLoginAuditTest : AuthorizedControllerTest() {
     )
 
   companion object {
-    const val MAX_LOGIN_ATTEMPTS = 10
+    const val LOGINS_PER_MINUTE = 30
+    const val MAX_LOGIN_ATTEMPTS = LOGINS_PER_MINUTE + 5
   }
 }
