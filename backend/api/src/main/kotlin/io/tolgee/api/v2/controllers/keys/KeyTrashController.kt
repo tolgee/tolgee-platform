@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.dtos.queryResults.KeyView
 import io.tolgee.dtos.request.translation.SelectAllResponse
 import io.tolgee.dtos.request.translation.TranslationFilters
@@ -70,6 +71,7 @@ class KeyTrashController(
   fun list(
     @ParameterObject
     @SortDefault("deletedAt")
+    @EndpointHandlesSort
     pageable: Pageable,
     @ParameterObject
     @ModelAttribute

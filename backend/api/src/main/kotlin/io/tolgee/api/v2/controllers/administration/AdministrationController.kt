@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.administration
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isAdmin
 import io.tolgee.dtos.queryResults.organization.OrganizationView
@@ -66,6 +67,7 @@ class AdministrationController(
   fun getOrganizations(
     @ParameterObject
     @SortDefault(sort = ["name"])
+    @AllowedSort("slug")
     pageable: Pageable,
     search: String? = null,
   ): PagedModel<OrganizationModel> {
@@ -84,6 +86,7 @@ class AdministrationController(
   fun getUsers(
     @ParameterObject
     @SortDefault(sort = ["name"])
+    @AllowedSort("username", "createdAt")
     pageable: Pageable,
     search: String? = null,
   ): PagedModel<UserAccountModel> {

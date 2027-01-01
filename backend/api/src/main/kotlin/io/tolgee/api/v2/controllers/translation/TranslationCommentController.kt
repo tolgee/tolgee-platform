@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.swagger.v3.oas.annotations.tags.Tags
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyDto
@@ -81,6 +82,7 @@ class TranslationCommentController(
   @AllowApiAccess
   fun getAll(
     @PathVariable translationId: Long,
+    @AllowedSort("createdAt", "updatedAt", "state", "text")
     @ParameterObject pageable: Pageable,
   ): PagedModel<TranslationCommentModel> {
     val translation = getViewableTranslation(translationId)

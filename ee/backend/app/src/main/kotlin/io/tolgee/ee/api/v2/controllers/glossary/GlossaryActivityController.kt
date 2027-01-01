@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.glossary.GlossaryActivityFacade
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Feature
 import io.tolgee.hateoas.activity.ModifiedEntityModel
 import io.tolgee.hateoas.activity.ModifiedEntityModelAssembler
@@ -49,6 +50,7 @@ class GlossaryActivityController(
   @RequiresFeatures(Feature.GLOSSARY)
   fun getGlossaryActivity(
     @PathVariable organizationId: Long,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
     @RequestParam(required = false) filterType: List<ActivityType>?,
     @RequestParam(required = false) filterGlossaryId: Long?,
@@ -65,6 +67,7 @@ class GlossaryActivityController(
   fun getGlossaryActivityModifiedEntities(
     @PathVariable organizationId: Long,
     @PathVariable revisionId: Long,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
     @RequestParam(required = false) filterEntityClass: List<String>?,
   ): PagedModel<ModifiedEntityModel> {

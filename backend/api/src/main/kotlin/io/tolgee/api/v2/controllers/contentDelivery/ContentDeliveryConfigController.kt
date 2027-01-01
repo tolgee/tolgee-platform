@@ -6,6 +6,7 @@ import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
 import io.tolgee.component.contentDelivery.ContentDeliveryUploader
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.dtos.request.ContentDeliveryConfigRequest
 import io.tolgee.hateoas.contentDelivery.ContentDeliveryConfigModel
 import io.tolgee.hateoas.contentDelivery.ContentDeliveryConfigModelAssembler
@@ -79,6 +80,7 @@ class ContentDeliveryConfigController(
   @Operation(summary = "List existing Content Delivery Configs")
   @AllowApiAccess
   fun list(
+    @AllowedSort("name", "slug", "lastPublished")
     @ParameterObject pageable: Pageable,
   ): PagedModel<ContentDeliveryConfigModel> {
     val page = contentDeliveryService.getAllInProject(projectHolder.project.id, pageable)

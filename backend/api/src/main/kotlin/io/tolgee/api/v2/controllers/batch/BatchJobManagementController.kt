@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.batch.BatchJobCancellationManager
 import io.tolgee.batch.BatchJobService
 import io.tolgee.batch.data.BatchJobDto
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.hateoas.batch.BatchJobModel
 import io.tolgee.hateoas.batch.BatchJobModelAssembler
 import io.tolgee.model.enums.Scope
@@ -53,6 +54,7 @@ class BatchJobManagementController(
     @Valid
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("status", "type", "createdAt", "updatedAt", "totalItems")
     pageable: Pageable,
   ): PagedModel<BatchJobModel> {
     val views = batchJobService.getViews(projectHolder.project.id, null, pageable)
@@ -67,6 +69,7 @@ class BatchJobManagementController(
     @Valid
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("status", "type", "createdAt", "updatedAt", "totalItems")
     pageable: Pageable,
   ): PagedModel<BatchJobModel> {
     val views =

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.dtos.request.key.UpdateNamespaceDto
 import io.tolgee.hateoas.key.namespace.NamespaceModel
 import io.tolgee.hateoas.key.namespace.NamespaceModelAssembler
@@ -61,6 +62,7 @@ class NamespaceController(
   fun getAllNamespaces(
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("name")
     pageable: Pageable,
     @RequestParam("search") search: String?,
   ): PagedModel<NamespaceModel> {

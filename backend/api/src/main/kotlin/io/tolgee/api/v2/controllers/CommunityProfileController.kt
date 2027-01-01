@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.dtos.community.CommunityActivityItem
 import io.tolgee.dtos.request.community.PeriodParams
 import io.tolgee.dtos.request.community.RangeParams
@@ -72,6 +73,7 @@ class CommunityProfileController(
   )
   fun getActivityFeed(
     @PathVariable userId: Long,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<CommunityActivityModel> {
     rateLimitService.checkActivityRateLimit("activity")

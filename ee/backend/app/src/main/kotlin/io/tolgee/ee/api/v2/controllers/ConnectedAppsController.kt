@@ -3,6 +3,7 @@ package io.tolgee.ee.api.v2.controllers
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.ee.api.v2.hateoas.assemblers.ConnectedAppModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.ConnectedAppModel
 import io.tolgee.ee.service.connectedApps.ConnectedAppService
@@ -37,6 +38,7 @@ class ConnectedAppsController(
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
   fun getAll(
+    @AllowedSort("createdAt")
     @ParameterObject pageable: Pageable,
   ): PagedModel<ConnectedAppModel> {
     val apps = connectedAppService.find(authenticationFacade.authenticatedUser.id, pageable)

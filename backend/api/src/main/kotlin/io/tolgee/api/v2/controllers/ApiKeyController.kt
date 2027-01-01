@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isAdmin
@@ -145,6 +146,7 @@ class ApiKeyController(
   @GetMapping(path = ["/api-keys"])
   @OpenApiOrderExtension(4)
   fun allByUser(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt")
     pageable: Pageable,
     @RequestParam filterProjectId: Long?,
   ): PagedModel<ApiKeyModel> {
@@ -157,7 +159,9 @@ class ApiKeyController(
   @Operation(summary = "Get all project API keys", description = "Returns all API keys for specified project")
   @RequiresProjectPermissions([Scope.ADMIN])
   @OpenApiOrderExtension(5)
-  fun allByProject(pageable: Pageable): PagedModel<ApiKeyModel> {
+  fun allByProject(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt") pageable: Pageable,
+  ): PagedModel<ApiKeyModel> {
     return apiKeyService
       .getAllByProject(projectHolder.project.id, pageable)
       .let { pagedResourcesAssembler.toModel(it, apiKeyModelAssembler) }

@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.project
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.community.CommunityContributorStats
 import io.tolgee.dtos.request.community.PeriodParams
@@ -55,6 +56,7 @@ class CommunityStatsController(
   @AllowApiAccess
   fun getContributors(
     @PathVariable projectId: Long,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
     @ParameterObject period: RangeParams,
     @Parameter(

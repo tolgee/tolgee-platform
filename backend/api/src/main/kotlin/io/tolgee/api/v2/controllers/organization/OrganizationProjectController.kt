@@ -6,6 +6,7 @@ package io.tolgee.api.v2.controllers.organization
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.dtos.request.project.ProjectFilters
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.facade.ProjectWithStatsFacade
@@ -48,6 +49,7 @@ class OrganizationProjectController(
   @UseDefaultPermissions
   fun getAllProjects(
     @PathVariable("id") id: Long,
+    @AllowedSort("name", "slug", "createdAt")
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
     @ParameterObject filters: ProjectFilters,
@@ -69,6 +71,7 @@ class OrganizationProjectController(
   @UseDefaultPermissions
   fun getAllProjects(
     @PathVariable("slug") slug: String,
+    @AllowedSort("name", "slug", "createdAt")
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
     @ParameterObject filters: ProjectFilters,
@@ -87,6 +90,7 @@ class OrganizationProjectController(
   @GetMapping("/{organizationId:[0-9]+}/projects-with-stats")
   @UseDefaultPermissions
   fun getAllWithStatistics(
+    @AllowedSort("name", "slug", "createdAt")
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
     @PathVariable organizationId: Long,
@@ -106,6 +110,7 @@ class OrganizationProjectController(
   fun getAllWithStatistics(
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("name", "slug", "createdAt")
     pageable: Pageable,
     @RequestParam("search") search: String?,
     @PathVariable("slug") organizationSlug: String,

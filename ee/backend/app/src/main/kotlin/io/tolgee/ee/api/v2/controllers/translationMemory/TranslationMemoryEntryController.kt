@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.translationMemory.TranslationMemoryEntryModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.translationMemory.TranslationMemoryRowModelAssembler
@@ -68,6 +69,7 @@ class TranslationMemoryEntryController(
     @PathVariable translationMemoryId: Long,
     @RequestParam(required = false) search: String?,
     @RequestParam(required = false) targetLanguageTag: String?,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<TranslationMemoryRowModel> {
     val page =
