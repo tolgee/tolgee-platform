@@ -1,3 +1,10 @@
+## [3.270.12](https://github.com/tolgee/tolgee-platform/compare/v3.270.11...v3.270.12) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep profile edits made while the browser time zone is being saved ([#4288](https://github.com/tolgee/tolgee-platform/issues/4288)) ([45281a1](https://github.com/tolgee/tolgee-platform/commit/45281a1a97d332bd5b9f1fdcdde99bf738b5b949))
+
 ## [3.270.11](https://github.com/tolgee/tolgee-platform/compare/v3.270.10...v3.270.11) (2027-01-01)
 
 
