@@ -6,15 +6,12 @@ import io.tolgee.model.notifications.Notification
 import io.tolgee.model.translation.TranslationComment
 import io.tolgee.service.notification.comment.CommentNotificationLink
 import io.tolgee.service.security.PermissionService
-import io.tolgee.service.security.UserAccountService
-import io.tolgee.service.translation.CommentMentions
 import io.tolgee.service.translation.TranslationCommentService
 import org.springframework.stereotype.Component
 
 @Component
 class CommentNotificationEnhancer(
   private val translationCommentService: TranslationCommentService,
-  private val userAccountService: UserAccountService,
   private val notificationUserModelAssembler: NotificationUserModelAssembler,
   private val permissionService: PermissionService,
 ) : NotificationEnhancer {
@@ -22,18 +19,7 @@ class CommentNotificationEnhancer(
     val commentIds = notifications.keys.mapNotNull { it.linkedComment?.id }.distinct()
     if (commentIds.isEmpty()) return
     val comments = translationCommentService.findAllForNotifications(commentIds).associateBy { it.id }
-    val users =
-      comments.values
-        .groupBy { it.translation.key.project }
-        .flatMap { (project, projectComments) ->
-          val mentioned =
-            userAccountService.findMentionedUsers(
-              project.id,
-              project.public,
-              projectComments.joinToString(" ") { it.text },
-            )
-          projectComments.map { it.id to mentioned }
-        }.toMap()
+    val mentionedUsers = translationCommentService.findMentionedUsersByCommentId(comments.values)
     val permissions = mutableMapOf<Pair<Long, Long>, ComputedPermissionDto>()
 
     notifications.forEach { (source, target) ->
@@ -51,10 +37,7 @@ class CommentNotificationEnhancer(
           keyNamespace = translation.key.namespace?.name,
           languageTag = translation.language.tag,
           mentionedUsers =
-            CommentMentions
-              .userIds(comment.text)
-              .mapNotNull { users[comment.id]?.get(it) }
-              .map { notificationUserModelAssembler.toModel(it, seesMembers) },
+            mentionedUsers[comment.id].orEmpty().map { notificationUserModelAssembler.toModel(it, seesMembers) },
         )
       target.link = CommentNotificationLink.of(comment)
     }

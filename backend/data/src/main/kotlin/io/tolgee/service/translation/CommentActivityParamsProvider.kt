@@ -18,43 +18,52 @@ class CommentActivityParamsProvider(
     revisionIds: List<Long>,
     branchScope: BranchScope,
     viewLanguageIds: Set<Long>?,
-  ): Map<Long, Any?> {
-    val rows =
-      entityManager
-        .createQuery(
-          """select me.activityRevision.id, me.modifications, me.describingData, p.id, p.public
-          from ActivityModifiedEntity me join Project p on p.id = me.activityRevision.projectId
-          where me.activityRevision.id in :revisionIds and me.entityClass = :entityClass""",
-          Array<Any?>::class.java,
-        ).setParameter("revisionIds", revisionIds)
-        .setParameter("entityClass", TranslationComment::class.simpleName)
-        .resultList
-
-    return rows
-      .groupBy { it[3] as Long to it[4] as Boolean }
-      .flatMap { (project, projectRows) -> mentionedUsersByRevision(project.first, project.second, projectRows) }
+  ): Map<Long, Any?> =
+    loadCommentTexts(revisionIds)
+      .groupBy { it.projectId }
+      .flatMap { (projectId, texts) -> mentionedUsersParams(projectId, texts) }
       .toMap()
-  }
 
-  private fun mentionedUsersByRevision(
+  private fun loadCommentTexts(revisionIds: List<Long>): List<RevisionCommentTexts> =
+    entityManager
+      .createQuery(
+        """select me.activityRevision.id, me.activityRevision.projectId, me.modifications, me.describingData
+        from ActivityModifiedEntity me
+        where me.activityRevision.id in :revisionIds and me.entityClass = :entityClass
+          and me.activityRevision.projectId is not null""",
+        Array<Any?>::class.java,
+      ).setParameter("revisionIds", revisionIds)
+      .setParameter("entityClass", TranslationComment::class.simpleName)
+      .resultList
+      .map { row ->
+        val text = (row[2] as PropertyModifications?)?.get("text")
+        RevisionCommentTexts(
+          revisionId = row[0] as Long,
+          projectId = row[1] as Long,
+          texts = listOf(text?.old, text?.new, (row[3] as DescribingDataMap?)?.get("text")).filterIsInstance<String>(),
+        )
+      }
+
+  private fun mentionedUsersParams(
     projectId: Long,
-    projectIsPublic: Boolean,
-    rows: List<Array<Any?>>,
+    commentTexts: List<RevisionCommentTexts>,
   ): List<Pair<Long, Map<String, List<MentionedUser>>>> {
-    val textsByRevision =
-      rows
-        .groupBy({ it[0] as Long }) { row ->
-          val text = (row[1] as PropertyModifications?)?.get("text")
-          listOf(text?.old, text?.new, (row[2] as DescribingDataMap?)?.get("text")).filterIsInstance<String>()
-        }.mapValues { (_, texts) -> texts.flatten().joinToString("\n") }
-    val users =
-      userAccountService.findMentionedUsers(projectId, projectIsPublic, textsByRevision.values.joinToString("\n"))
-    return textsByRevision
-      .mapValues { (_, text) ->
-        CommentMentions.userIds(text).mapNotNull { users[it] }.map { MentionedUser(it.id, it.name) }
-      }.filterValues { it.isNotEmpty() }
+    val idsByRevision =
+      commentTexts
+        .groupBy({ it.revisionId }) { revision -> revision.texts.flatMap(CommentMentions::userIds) }
+        .mapValues { (_, ids) -> ids.flatten().distinct() }
+    val users = userAccountService.findMentionableUsers(projectId, idsByRevision.values.flatten().toSet())
+    return idsByRevision
+      .mapValues { (_, ids) -> ids.mapNotNull { users[it] }.map { MentionedUser(it.id, it.name) } }
+      .filterValues { it.isNotEmpty() }
       .map { (revisionId, mentionedUsers) -> revisionId to mapOf("mentionedUsers" to mentionedUsers) }
   }
+
+  private class RevisionCommentTexts(
+    val revisionId: Long,
+    val projectId: Long,
+    val texts: List<String>,
+  )
 
   data class MentionedUser(
     val id: Long,

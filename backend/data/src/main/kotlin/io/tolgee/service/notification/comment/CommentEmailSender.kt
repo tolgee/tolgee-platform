@@ -85,8 +85,11 @@ class CommentEmailSender(
   }
 
   private fun textWithNames(comment: TranslationComment): String {
-    val project = comment.translation.key.project
-    val users = userAccountService.findMentionedUsers(project.id, project.public, comment.text)
+    val users =
+      userAccountService.findMentionableUsers(
+        comment.translation.key.project.id,
+        CommentMentions.userIds(comment.text),
+      )
     return CommentMentions.replace(comment.text) { id -> users[id]?.let { "@${it.name}" }.orEmpty() }
   }
 

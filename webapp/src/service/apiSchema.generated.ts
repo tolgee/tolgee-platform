@@ -8607,7 +8607,7 @@ export interface components {
        * @description Id of translation comment record
        */
       id: number;
-      /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
+      /** @description People mentioned in the text as `@[user:id]` who can be mentioned in the project now. */
       mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
       /**
        * @description State of translation

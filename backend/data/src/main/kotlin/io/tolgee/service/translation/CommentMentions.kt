@@ -10,22 +10,28 @@ object CommentMentions {
   fun threadUserIds(
     text: String,
     earlier: List<Pair<Long?, String>>,
-  ): Set<Long> =
-    userIds(text) + earlier.flatMap { (authorId, earlierText) -> userIds(earlierText) + listOfNotNull(authorId) }
+    mentionable: (Set<Long>) -> Set<Long> = { it },
+  ): Set<Long> {
+    val mentioned = userIds(text) + earlier.flatMap { (_, earlierText) -> userIds(earlierText) }
+    return mentionable(mentioned) + earlier.mapNotNull { (authorId, _) -> authorId }
+  }
+
+  fun keepOnly(
+    text: String,
+    allowedUserIds: Set<Long>,
+  ): String {
+    var current = text
+    while (true) {
+      val filtered = replace(current) { id -> token(id).takeIf { id in allowedUserIds }.orEmpty() }
+      if (filtered == current) return filtered
+      current = filtered
+    }
+  }
 
   fun token(userId: Long) = "@[user:$userId]"
 
   fun replace(
     text: String,
-    name: (Long) -> String,
-  ): String = TOKEN.replace(text) { match -> match.groupValues[1].toLongOrNull()?.let(name) ?: match.value }
-
-  /** Repeats the removal, because the text around a removed token can join into a new token. */
-  fun keepOnly(
-    text: String,
-    allowedUserIds: Set<Long>,
-  ): String =
-    generateSequence(text) { current ->
-      replace(current) { id -> token(id).takeIf { id in allowedUserIds }.orEmpty() }.takeIf { it != current }
-    }.last()
+    replacement: (Long) -> String,
+  ): String = TOKEN.replace(text) { match -> match.groupValues[1].toLongOrNull()?.let(replacement) ?: match.value }
 }

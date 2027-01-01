@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.notification
 
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
+import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
 import io.tolgee.development.testDataBuilder.data.NotificationsTestData
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
@@ -14,6 +15,7 @@ import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.node
 import io.tolgee.hateoas.notification.NotificationEnhancer
 import io.tolgee.hateoas.notification.NotificationModelAssembler
+import io.tolgee.model.enums.ProjectPermissionType
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.notifications.NotificationChannel
 import io.tolgee.model.notifications.NotificationType
@@ -115,24 +117,49 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
-  fun `a comment notification does not resolve a stored token of someone outside the project`() {
+  fun `a comment notification resolves a stored token only for people of the comment's project`() {
     val testData = CommentMentionsTestData()
+    lateinit var otherTranslation: TranslationBuilder
+    val otherProject =
+      testData.root
+        .addProject(testData.projectBuilder.self.organizationOwner) { name = "other" }
+        .build {
+          listOf(testData.tom, testData.zed).forEach { member ->
+            addPermission {
+              user = member.self
+              type = ProjectPermissionType.TRANSLATE
+            }
+          }
+          addLanguage {
+            tag = "en"
+            name = "English"
+          }
+          addKey("farewell") { otherTranslation = addTranslation("en", "Bye") }
+        }
     save(testData.root)
     val tom = testData.tom.self
+    val zed = testData.zed.self
+    val mentionBoth =
+      TranslationCommentDto("@[user:${tom.id}] @[user:${zed.id}]", TranslationCommentState.NEEDS_RESOLUTION)
     executeInNewTransaction {
-      val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
-      translationCommentService.create(
-        TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
-        translation,
-        testData.user,
-      )
+      listOf(
+        translationService.get(otherProject.self.id, otherTranslation.self.id),
+        translationService.get(testData.project.id, testData.greetingEn.self.id),
+      ).forEach { translationCommentService.create(mentionBoth, it, testData.user) }
     }
-    jdbcTemplate.update("update translation_comment set text = text || ?", " @[user:${testData.zed.self.id}]")
+    jdbcTemplate.update(
+      "update translation_comment set text = ? where translation_id = ?",
+      mentionBoth.text,
+      testData.greetingEn.self.id,
+    )
     loginAsUser(tom.username)
 
     performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0].linkedComment.keyName").isEqualTo("greeting")
       node("_embedded.notificationModelList[0].linkedComment.mentionedUsers").isArray.hasSize(1)
       node("_embedded.notificationModelList[0].linkedComment.mentionedUsers[0].name").isEqualTo("Tom Novak")
+      node("_embedded.notificationModelList[1].linkedComment.keyName").isEqualTo("farewell")
+      node("_embedded.notificationModelList[1].linkedComment.mentionedUsers").isArray.hasSize(2)
     }
   }
 

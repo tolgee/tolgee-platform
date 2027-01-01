@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers
 import com.jayway.jsonpath.JsonPath
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
+import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyDto
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsCreated
@@ -211,11 +212,36 @@ class MentionableUsersControllerTest : ProjectAuthControllerTest("/v2/projects/"
         state = TranslationCommentState.NEEDS_RESOLUTION,
       ),
     ).andIsCreated
-    jdbcTemplate.update("update translation_comment set text = text || ?", " @[user:${testData.zed.self.id}]")
+    jdbcTemplate.update(
+      "update translation_comment set text = text || ? where translation_id = ?",
+      " @[user:${testData.zed.self.id}]",
+      testData.greetingEn.self.id,
+    )
 
     performProjectAuthGet("translations/${testData.greetingEn.self.id}/comments").andIsOk.andAssertThatJson {
       node("_embedded.translationComments[0].mentionedUsers").isArray.hasSize(1)
       node("_embedded.translationComments[0].mentionedUsers[0].name").isEqualTo("Tom Novak")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `editing a comment does not keep a token written around another one`() {
+    save()
+    val commentId =
+      executeInNewTransaction {
+        val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+        translationCommentService
+          .create(TranslationCommentDto("hi", TranslationCommentState.NEEDS_RESOLUTION), translation, testData.user)
+          .id
+      }
+
+    performProjectAuthPut(
+      "translations/${testData.greetingEn.self.id}/comments/$commentId",
+      TranslationCommentDto("hi @[use@[user:0]r:${testData.zed.self.id}]", TranslationCommentState.NEEDS_RESOLUTION),
+    ).andIsOk.andAssertThatJson {
+      node("text").isEqualTo("hi ")
+      node("mentionedUsers").isArray.isEmpty()
     }
   }
 

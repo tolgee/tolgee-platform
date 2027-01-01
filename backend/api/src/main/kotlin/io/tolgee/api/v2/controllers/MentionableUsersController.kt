@@ -51,7 +51,6 @@ class MentionableUsersController(
     val users =
       userAccountService.findMentionable(
         projectId = projectHolder.project.id,
-        withContributors = projectHolder.project.public,
         search = search,
         searchUsername = securityService.shouldExposeMemberInfo(),
         pageable = pageable,

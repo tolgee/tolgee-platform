@@ -116,7 +116,9 @@ private const val MENTIONABLE_USERS = """
         select members.user_id from ($PROJECT_MEMBER_IDS) members
         where exists (select 1 from project pub where pub.id = :projectId and pub.is_public)
         union
-        select pc.user_id from project_contributor pc where :withContributors and pc.project_id = :projectId
+        select pc.user_id from project_contributor pc
+        where pc.project_id = :projectId
+            and exists (select 1 from project pub where pub.id = :projectId and pub.is_public)
     )
 """
 private const val MENTIONABLE_USERS_MAIN = """
@@ -481,7 +483,6 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     viewLanguageId: Long?,
     editLanguageId: Long?,
     stateLanguageId: Long?,
-    withContributors: Boolean,
     search: String?,
     searchUsername: Boolean,
     ids: Collection<Long>,
@@ -502,7 +503,6 @@ interface UserAccountRepository : JpaRepository<UserAccount, Long> {
     viewLanguageId: Long?,
     editLanguageId: Long?,
     stateLanguageId: Long?,
-    withContributors: Boolean,
     search: String?,
     searchUsername: Boolean,
     pageable: Pageable,

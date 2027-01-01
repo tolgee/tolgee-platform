@@ -368,19 +368,14 @@ class CommentNotificationsTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `a token written around another one notifies nobody outside the project`() {
-    save()
-    comment(testData.user, "@[use@[user:0]r:${testData.zed.self.id}] hi")
-
-    mentionNotifications().assert.isEmpty()
-    emailTargets().assert.isEmpty()
-  }
-
-  @Test
   fun `a stored token of someone outside the project gets no reply`() {
     save()
     comment(testData.tom.self, "Looks fine")
-    jdbcTemplate.update("update translation_comment set text = text || ?", " ${mention(testData.zed.self)}")
+    jdbcTemplate.update(
+      "update translation_comment set text = text || ? where translation_id = ?",
+      " ${mention(testData.zed.self)}",
+      testData.greetingEn.self.id,
+    )
     clearNotifications()
 
     val reply = comment(testData.user, "Thanks!")
