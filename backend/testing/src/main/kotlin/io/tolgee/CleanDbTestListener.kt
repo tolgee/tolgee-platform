@@ -2,13 +2,11 @@ package io.tolgee
 
 import io.tolgee.batch.BatchJobChunkExecutionQueue
 import io.tolgee.batch.BatchJobConcurrentLauncher
-import kotlinx.coroutines.TimeoutCancellationException
 import org.postgresql.util.PSQLException
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationContext
 import org.springframework.test.context.TestContext
 import org.springframework.test.context.TestExecutionListener
-import java.sql.BatchUpdateException
 import java.sql.ResultSet
 import java.sql.Statement
 import javax.sql.DataSource
@@ -26,13 +24,10 @@ class CleanDbTestListener : TestExecutionListener {
   companion object {
     @Volatile
     private var cachedTables: List<String>? = null
-
-    @Volatile
-    private var nonEmptyCheckQuery: String? = null
   }
 
   override fun beforeTestMethod(testContext: TestContext) {
-    if (!shouldClenBeforeClass(testContext)) {
+    if (!shouldCleanBeforeClass(testContext)) {
       cleanWithRetries(testContext)
     }
   }
@@ -54,20 +49,12 @@ class CleanDbTestListener : TestExecutionListener {
           try {
             doClean(testContext)
             break
-          } catch (e: Exception) {
-            when (e) {
-              is PSQLException, is TimeoutCancellationException, is BatchUpdateException -> {
-                if (i > 5) {
-                  throw e
-                }
-              }
-
-              else -> {
-                throw e
-              }
+          } catch (e: PSQLException) {
+            if (i > 5) {
+              throw e
             }
             logger.info(
-              "Failed to clean DB, retrying in 1s. Attempt ${i + 1}, " +
+              "Failed to clean DB, retrying. Attempt ${i + 1}, " +
                 "error: ${e.message}, " +
                 "stacktrace: ${e.stackTraceToString()}",
             )
@@ -86,22 +73,74 @@ class CleanDbTestListener : TestExecutionListener {
 
     ds.connection.use { conn ->
       val stmt = conn.createStatement()
-      try {
-        val allTables = getAllTables(stmt)
-        val nonEmptyTables = getNonEmptyTables(stmt, allTables)
-
-        if (nonEmptyTables.isNotEmpty()) {
-          val tablesString = nonEmptyTables.joinToString(",")
-          stmt.execute(
-            "SET LOCAL statement_timeout = 5000;" +
-              "TRUNCATE TABLE $tablesString CASCADE;",
-          )
+      val allTables = getAllTables(stmt)
+      val usedTables =
+        inTransactionWithShortLockWaits(stmt) {
+          stmt.execute("LOCK TABLE ${allTables.joinToString(",")} IN EXCLUSIVE MODE")
+          getTablesOccupyingSpace(stmt, allTables).also { deleteIgnoringForeignKeys(stmt, it) }
         }
-      } catch (e: InterruptedException) {
-        stmt.cancel()
-        throw e
-      }
+      leaveTablesAsTruncateWould(stmt, usedTables, allTables)
     }
+  }
+
+  private fun leaveTablesAsTruncateWould(
+    stmt: Statement,
+    usedTables: List<String>,
+    allTables: List<String>,
+  ) {
+    if (usedTables.isNotEmpty()) {
+      stmt.execute("VACUUM (SKIP_LOCKED) ${usedTables.joinToString(",")}")
+    }
+    truncateTablesStillOccupyingSpace(stmt, allTables)
+    forgetRowCounts(stmt, allTables)
+  }
+
+  private fun truncateTablesStillOccupyingSpace(
+    stmt: Statement,
+    allTables: List<String>,
+  ) {
+    val tables = getTablesOccupyingSpace(stmt, allTables)
+    if (tables.isEmpty()) {
+      return
+    }
+    logger.info("Truncating tables that still occupy space after VACUUM: $tables")
+    inTransactionWithShortLockWaits(stmt) {
+      stmt.execute("TRUNCATE TABLE ${tables.joinToString(",")} CASCADE")
+    }
+  }
+
+  private fun forgetRowCounts(
+    stmt: Statement,
+    allTables: List<String>,
+  ) {
+    val oids = allTables.joinToString(",") { "'$it'::regclass" }
+    // VACUUM records 0 rows. A known count changes query plans, and with them the row order that tests rely on.
+    stmt.execute("UPDATE pg_class SET reltuples = -1 WHERE reltuples <> -1 AND oid IN ($oids)")
+  }
+
+  private fun <T> inTransactionWithShortLockWaits(
+    stmt: Statement,
+    block: () -> T,
+  ): T {
+    stmt.connection.autoCommit = false
+    stmt.execute("SET LOCAL statement_timeout = 5000")
+    // Postgres cancels an autovacuum that blocks a lock only after this timeout, for each table. The default is 1s.
+    stmt.execute("SET LOCAL deadlock_timeout = '50ms'")
+    val result = block()
+    stmt.connection.commit()
+    stmt.connection.autoCommit = true
+    return result
+  }
+
+  private fun deleteIgnoringForeignKeys(
+    stmt: Statement,
+    tables: List<String>,
+  ) {
+    if (tables.isEmpty()) {
+      return
+    }
+    stmt.execute("SET LOCAL session_replication_role = replica")
+    stmt.execute(tables.joinToString(";") { "DELETE FROM $it" })
   }
 
   private fun getAllTables(stmt: Statement): List<String> {
@@ -121,22 +160,15 @@ class CleanDbTestListener : TestExecutionListener {
     }
 
     cachedTables = tables
-    nonEmptyCheckQuery = buildNonEmptyCheckQuery(tables)
     return tables
   }
 
-  private fun buildNonEmptyCheckQuery(tables: List<String>): String {
-    return tables.joinToString(" UNION ALL ") { table ->
-      "SELECT '$table' AS t WHERE EXISTS (SELECT 1 FROM $table)"
-    }
-  }
-
-  private fun getNonEmptyTables(
+  private fun getTablesOccupyingSpace(
     stmt: Statement,
-    allTables: List<String>,
+    tables: List<String>,
   ): List<String> {
-    val query = nonEmptyCheckQuery ?: buildNonEmptyCheckQuery(allTables)
-    val rs = stmt.executeQuery(query)
+    val names = tables.joinToString(",") { "'$it'" }
+    val rs = stmt.executeQuery("SELECT t FROM unnest(ARRAY[$names]) AS t WHERE pg_relation_size(t::regclass) > 0")
     val result = mutableListOf<String>()
     while (rs.next()) {
       result.add(rs.getString(1))
@@ -144,25 +176,12 @@ class CleanDbTestListener : TestExecutionListener {
     return result
   }
 
-  @Throws(Exception::class)
-  override fun afterTestMethod(testContext: TestContext) {
-  }
-
-  @Throws(Exception::class)
-  override fun afterTestClass(testContext: TestContext) {
-  }
-
-  @Throws(Exception::class)
   override fun beforeTestClass(testContext: TestContext) {
-    if (shouldClenBeforeClass(testContext)) {
+    if (shouldCleanBeforeClass(testContext)) {
       cleanWithRetries(testContext)
     }
   }
 
-  private fun shouldClenBeforeClass(testContext: TestContext) =
+  private fun shouldCleanBeforeClass(testContext: TestContext) =
     testContext.testClass.isAnnotationPresent(CleanDbBeforeClass::class.java)
-
-  @Throws(Exception::class)
-  override fun prepareTestInstance(testContext: TestContext) {
-  }
 }
