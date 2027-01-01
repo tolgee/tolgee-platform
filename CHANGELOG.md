@@ -1,3 +1,10 @@
+## [3.270.8](https://github.com/tolgee/tolgee-platform/compare/v3.270.7...v3.270.8) (2027-01-01)
+
+
+### Bug Fixes
+
+* respect API credential scopes when uploading images ([#4283](https://github.com/tolgee/tolgee-platform/issues/4283)) ([c7752b1](https://github.com/tolgee/tolgee-platform/commit/c7752b108adee4fd5dd4b188349eafa999ac7dbb))
+
 ## [3.270.7](https://github.com/tolgee/tolgee-platform/compare/v3.270.6...v3.270.7) (2027-01-01)
 
 
