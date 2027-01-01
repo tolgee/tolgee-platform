@@ -80,6 +80,7 @@ class ScheduledUsageReportingTest : AbstractSpringTest() {
   fun cleanup() {
     Mockito.reset(scheduledReportingManager)
     tolgeeCloudLicencingClientStub.enableReporting = false
+    clearForcedDate()
   }
 
   /**
