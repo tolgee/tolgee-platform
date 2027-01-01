@@ -30,7 +30,13 @@ class CacheProperties(
         ":::\n\n",
   )
   var useRedis: Boolean = false,
-  @DocProperty(description = "TTL of cache data, in milliseconds.", defaultExplanation = "≈ 2 hours")
+  @DocProperty(
+    description =
+      "TTL of cache data, in milliseconds.\n" +
+        "Rate limit counters are kept in the cache, so a value below 15 minutes weakens the per-endpoint\n" +
+        "rate limits, whose longest window is 15 minutes.",
+    defaultExplanation = "≈ 2 hours",
+  )
   var defaultTtl: Long = 120 * 60 * 1000,
   @DocProperty(
     description =

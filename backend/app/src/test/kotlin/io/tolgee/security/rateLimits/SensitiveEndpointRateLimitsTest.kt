@@ -11,6 +11,7 @@ import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 import org.springframework.web.bind.annotation.PostMapping
+import java.lang.reflect.Method
 import kotlin.reflect.KClass
 
 class SensitiveEndpointRateLimitsTest {
@@ -18,17 +19,15 @@ class SensitiveEndpointRateLimitsTest {
   private val minute = 60_000L
 
   @Test
-  fun `endpoints that check the password or second factor of a signed-in user are limited`() {
-    listOf("enableMfa", "disableMfa", "regenerateRecoveryCodes").forEach {
-      limitsOf(UserMfaController::class, it).assertAllAre(10, quarterHour, "mfa", authentication = true)
-    }
-    limitsOf(V2UserController::class, "updateUserPassword").assertAllAre(5, quarterHour, authentication = true)
-    limitsOf(V2UserController::class, "getSuperToken").assertAllAre(10, quarterHour, authentication = true)
-    listOf("updateUser", "updateUserOld").forEach {
-      limitsOf(V2UserController::class, it).assertAllAre(10, quarterHour, "user-update", authentication = true)
-    }
-    limitsOf(UserPasskeyController::class, "getPasskeyRegistrationOptions")
-      .assertAllAre(10, quarterHour, authentication = true)
+  fun `endpoints that check the password or second factor of a signed-in user share one limit`() {
+    val methods =
+      listOf("enableMfa", "disableMfa", "regenerateRecoveryCodes").flatMap { limitsOf(UserMfaController::class, it) } +
+        listOf("updateUserPassword", "getSuperToken", "updateUser", "updateUserOld")
+          .flatMap { limitsOf(V2UserController::class, it) } +
+        limitsOf(UserPasskeyController::class, "getPasskeyRegistrationOptions")
+
+    methods.assert.hasSize(8)
+    methods.assertAllAre(10, quarterHour, "credentials", authentication = true)
   }
 
   @Test
@@ -60,7 +59,7 @@ class SensitiveEndpointRateLimitsTest {
     method: String,
   ) = controller.java.methods.filter { it.name == method }
 
-  private fun List<java.lang.reflect.Method>.assertAllAre(
+  private fun List<Method>.assertAllAre(
     limit: Int,
     window: Long,
     bucket: String = "",
