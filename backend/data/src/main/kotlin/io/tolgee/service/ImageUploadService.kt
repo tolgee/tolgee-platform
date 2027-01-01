@@ -80,12 +80,14 @@ class ImageUploadService(
   @Transactional
   fun delete(uploadedImage: UploadedImage) {
     uploadedImageRepository.delete(uploadedImage)
-    val filePath = uploadedImage.filePath
+    val filePaths = with(uploadedImage) { listOf(filePath, middleSizedFilePath, thumbnailFilePath) }
     TransactionSynchronizationManager.registerSynchronization(
       object : TransactionSynchronization {
         override fun afterCommit() {
-          runCatching { fileStorage.deleteFile(filePath) }
-            .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
+          filePaths.forEach { filePath ->
+            runCatching { fileStorage.deleteFile(filePath) }
+              .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
+          }
         }
       },
     )

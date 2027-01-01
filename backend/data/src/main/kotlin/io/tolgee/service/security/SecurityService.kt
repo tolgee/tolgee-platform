@@ -157,9 +157,7 @@ class SecurityService(
 
     val credential = authenticationFacade.scopedCredential ?: return
     requireCoversProject(credential, projectId)
-    if (!Scope.expand(credential.scopes).contains(requiredPermission)) {
-      throw PermissionException(missingScopes = listOf(requiredPermission))
-    }
+    requireHasScope(credential, requiredPermission)
   }
 
   fun checkTaskEditScopeOrAssigned(
@@ -530,6 +528,19 @@ class SecurityService(
 
   fun checkScreenshotsUploadPermission(projectId: Long) {
     checkProjectPermission(projectId, Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  fun checkCredentialCanManageUploadedImages() {
+    val credential = authenticationFacade.scopedCredential ?: return
+    requireHasScope(credential, Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  private fun requireHasScope(
+    credential: ScopedCredential,
+    scope: Scope,
+  ) {
+    if (Scope.expand(credential.scopes).contains(scope)) return
+    throw PermissionException(missingScopes = listOf(scope))
   }
 
   fun getProjectPermissionScopesNoApiKey(

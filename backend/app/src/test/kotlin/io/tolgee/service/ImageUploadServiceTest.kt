@@ -60,6 +60,20 @@ class ImageUploadServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `deletes all size variants of the image`() {
+    val user = dbPopulator.createUserIfNotExists("user")
+    val stored = imageUploadService.store(screenshotFile, user, null)
+    val paths =
+      listOf(stored.filenameWithExtension, stored.middleSizedWithExtension, stored.thumbnailFilenameWithExtension)
+        .map { "$UPLOADED_IMAGES_STORAGE_FOLDER_NAME/$it" }
+    assertThat(paths).allMatch { fileStorage.fileExists(it) }
+
+    imageUploadService.delete(imageUploadService.find(listOf(stored.id)).single())
+
+    assertThat(paths).noneMatch { fileStorage.fileExists(it) }
+  }
+
+  @Test
   fun `keeps the file when the deleting transaction rolls back`() {
     val user = dbPopulator.createUserIfNotExists("user")
     val stored = imageUploadService.store(screenshotFile, user, null)

@@ -125,6 +125,17 @@ class V2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest() {
   }
 
   @Test
+  fun `deletes nothing when one of the images is not owned`() {
+    whenever(maxUploadedFilesByUserProvider.invoke()).thenAnswer { 30L }
+    val own = imageUploadService.store(screenshotFile, userAccount!!, null)
+    val foreign = imageUploadService.store(screenshotFile, dbPopulator.createUserIfNotExists("user"), null)
+
+    performAuthDelete("/v2/image-upload/${own.id},${foreign.id}", null).andIsForbidden
+
+    assertThat(imageUploadService.find(listOf(own.id, foreign.id))).hasSize(2)
+  }
+
+  @Test
   fun uploadValidationNoImage() {
     val response =
       performAuthMultipart(
