@@ -17,6 +17,7 @@ import io.tolgee.model.branching.BranchMergeableEntity
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TaskType
 import io.tolgee.model.enums.TranslationProtection
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.translation.Translation
 import io.tolgee.repository.KeyRepository
 import io.tolgee.security.ProjectHolder
@@ -333,6 +334,23 @@ class SecurityService(
         }
       },
     )
+  }
+
+  fun checkCanEditReviewedTranslations(translations: Collection<Translation>) {
+    val projectId = projectHolder.project.id
+    val denied =
+      translations.any {
+        it.state == TranslationState.REVIEWED && !canEditReviewedTranslation(projectId, it.language.id, it.key.id)
+      }
+    if (denied) throw PermissionException(missingScopes = listOf(Scope.TRANSLATIONS_STATE_EDIT))
+  }
+
+  /**
+   * Returns nothing when no project is set, which is the case in batch workers. Call it when the job is started.
+   */
+  fun getLanguageIdsWhereUserCannotEditReviewed(languageIds: Collection<Long>): List<Long> {
+    val project = projectHolder.projectOrNull ?: return emptyList()
+    return languageIds.filterNot { canEditReviewedTranslation(project.id, it, keyId = null) }
   }
 
   fun canEditReviewedTranslation(

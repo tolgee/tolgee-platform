@@ -57,7 +57,9 @@ class StartBatchJobController(
   @PostMapping(value = ["/pre-translate-by-tm"])
   @Operation(
     summary = "Translate from memory",
-    description = "Pre-translate provided keys to provided languages by TM.",
+    description =
+      "Pre-translate provided keys to provided languages by TM. " +
+        "Reviewed translations are skipped when the project protects them and you cannot change translation states.",
   )
   @RequiresProjectPermissions([Scope.BATCH_PRE_TRANSLATE_BY_TM])
   @AllowApiAccess
@@ -80,7 +82,9 @@ class StartBatchJobController(
   @PostMapping(value = ["/machine-translate"])
   @Operation(
     summary = "Machine Translation",
-    description = "Translate provided keys to provided languages through primary MT provider.",
+    description =
+      "Translate provided keys to provided languages through primary MT provider. " +
+        "Reviewed translations are skipped when the project protects them and you cannot change translation states.",
   )
   @RequiresProjectPermissions([Scope.BATCH_MACHINE_TRANSLATE])
   @AllowApiAccess
@@ -168,7 +172,9 @@ class StartBatchJobController(
   @PostMapping(value = ["/clear-translations"])
   @Operation(
     summary = "Clear translation values",
-    description = "Clear translation values for provided keys in selected languages.",
+    description =
+      "Clear translation values for provided keys in selected languages. " +
+        "Reviewed translations are skipped when the project protects them and you cannot change translation states.",
   )
   @RequiresProjectPermissions([Scope.TRANSLATIONS_EDIT])
   @AllowApiAccess
@@ -191,7 +197,9 @@ class StartBatchJobController(
   @PostMapping(value = ["/copy-translations"])
   @Operation(
     summary = "Copy translation values",
-    description = "Copy translation values from one language to other languages.",
+    description =
+      "Copy translation values from one language to other languages. " +
+        "Reviewed translations are skipped when the project protects them and you cannot change translation states.",
   )
   @RequiresProjectPermissions([Scope.TRANSLATIONS_EDIT])
   @AllowApiAccess

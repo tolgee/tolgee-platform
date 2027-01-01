@@ -22,6 +22,11 @@ class BatchActivityParamsProvider(
         Array<Any?>::class.java,
       ).setParameter("revisionIds", revisionIds)
       .resultList
-      .associate { (it[0] as Long) to it[1] }
+      .associate { (it[0] as Long) to withoutInternalParams(it[1]) }
+  }
+
+  private fun withoutInternalParams(params: Any?): Any? {
+    if (params !is Map<*, *>) return params
+    return params - "protectedReviewedLanguageIds"
   }
 }

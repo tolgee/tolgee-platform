@@ -8,6 +8,7 @@ import io.tolgee.batch.data.TranslationTargetProduct
 import io.tolgee.batch.request.MachineTranslationRequest
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.model.batch.params.MachineTranslationJobParams
+import io.tolgee.service.security.SecurityService
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 import kotlin.coroutines.CoroutineContext
@@ -16,6 +17,7 @@ import kotlin.coroutines.CoroutineContext
 class MachineTranslationChunkProcessor(
   private val genericAutoTranslationChunkProcessor: GenericAutoTranslationChunkProcessor,
   private val tolgeeProperties: TolgeeProperties,
+  private val securityService: SecurityService,
   objectMapper: ObjectMapper,
 ) : AbstractChunkProcessor<MachineTranslationRequest, MachineTranslationJobParams, BatchTranslationTargetItem>(
     objectMapper,
@@ -27,13 +29,13 @@ class MachineTranslationChunkProcessor(
     chunk: List<BatchTranslationTargetItem>,
     coroutineContext: CoroutineContext,
   ) {
-    @Suppress("UNCHECKED_CAST")
     genericAutoTranslationChunkProcessor.process(
       job,
       chunk,
       coroutineContext,
       useMachineTranslation = true,
       useTranslationMemory = false,
+      protectedReviewedLanguageIds = getParams(job).protectedReviewedLanguageIds,
     )
   }
 
@@ -70,6 +72,8 @@ class MachineTranslationChunkProcessor(
   override fun getParams(data: MachineTranslationRequest): MachineTranslationJobParams {
     return MachineTranslationJobParams().apply {
       this.targetLanguageIds = data.targetLanguageIds
+      this.protectedReviewedLanguageIds =
+        securityService.getLanguageIdsWhereUserCannotEditReviewed(data.targetLanguageIds)
     }
   }
 }

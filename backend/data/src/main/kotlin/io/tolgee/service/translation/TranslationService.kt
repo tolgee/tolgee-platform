@@ -489,8 +489,9 @@ class TranslationService(
   fun clearBatch(
     keyIds: List<Long>,
     languageIds: List<Long>,
+    protectedReviewedLanguageIds: List<Long>,
   ) {
-    val translations = getTargetTranslations(keyIds, languageIds)
+    val translations = getTargetTranslations(keyIds, languageIds).withoutReviewedIn(protectedReviewedLanguageIds)
     translations.forEach {
       it.clear()
     }
@@ -501,10 +502,11 @@ class TranslationService(
     keyIds: List<Long>,
     sourceLanguageId: Long,
     targetLanguageIds: List<Long>,
+    protectedReviewedLanguageIds: List<Long>,
   ) {
     val sourceTranslations = getTargetTranslations(keyIds, listOf(sourceLanguageId)).associateBy { it.key.id }
     val targetTranslations =
-      getTargetTranslations(keyIds, targetLanguageIds).onEach {
+      getTargetTranslations(keyIds, targetLanguageIds).withoutReviewedIn(protectedReviewedLanguageIds).onEach {
         it.text = sourceTranslations[it.key.id]?.text
         if (!it.text.isNullOrEmpty()) {
           it.state = TranslationState.TRANSLATED
@@ -515,6 +517,9 @@ class TranslationService(
       }
     saveAll(targetTranslations)
   }
+
+  private fun List<Translation>.withoutReviewedIn(languageIds: List<Long>): List<Translation> =
+    filterNot { it.state == TranslationState.REVIEWED && it.language.id in languageIds }
 
   private fun getTargetTranslations(
     keyIds: List<Long>,
