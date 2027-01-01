@@ -1,3 +1,10 @@
+## [3.270.9](https://github.com/tolgee/tolgee-platform/compare/v3.270.8...v3.270.9) (2027-01-01)
+
+
+### Bug Fixes
+
+* serve stored images with a fixed content type ([#4284](https://github.com/tolgee/tolgee-platform/issues/4284)) ([42622f5](https://github.com/tolgee/tolgee-platform/commit/42622f5e1d2f4ae12e1d27035c27adee3e6de1ff))
+
 ## [3.270.8](https://github.com/tolgee/tolgee-platform/compare/v3.270.7...v3.270.8) (2027-01-01)
 
 
