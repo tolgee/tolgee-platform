@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.ActivityService
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.activity.ModifiedEntityModel
@@ -67,6 +68,7 @@ class ProjectActivityController(
   @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
   @AllowApiAccess
   fun getActivity(
+    @AllowedSort("timestamp", "type")
     @ParameterObject pageable: Pageable,
     @RequestParam(required = false) branch: String? = null,
   ): PagedModel<ProjectActivityModel> {
@@ -109,6 +111,7 @@ class ProjectActivityController(
   @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
   @AllowApiAccess
   fun getModifiedEntitiesByRevision(
+    @AllowedSort("entityClass", "entityId")
     @ParameterObject pageable: Pageable,
     @PathVariable revisionId: Long,
     @Parameter(

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.component.LanguageValidator
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.request.LanguageRequest
@@ -93,7 +94,9 @@ class V2LanguagesController(
   @OpenApiOrderExtension(3)
   fun getAll(
     @PathVariable("projectId") pathProjectId: Long?,
-    @ParameterObject @SortDefault("tag") pageable: Pageable,
+    @AllowedSort("name", "originalName")
+    @ParameterObject
+    @SortDefault("tag") pageable: Pageable,
     @ParameterObject
     filters: LanguageFilters,
   ): PagedModel<LanguageModel> {

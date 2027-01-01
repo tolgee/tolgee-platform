@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.AllowedSort
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.queryResults.KeyView
@@ -144,6 +146,7 @@ class KeyController(
   fun getAll(
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("name", "createdAt")
     pageable: Pageable,
     @RequestParam
     branch: String? = null,
@@ -309,6 +312,7 @@ class KeyController(
     languageTag: String? = null,
     @RequestParam
     branch: String? = null,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<KeySearchSearchResultModel> {
     val result = keyFacade.searchKeys(search, languageTag, branch, pageable)

@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.notification
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.component.CurrentDateProvider
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.notification.NotificationFilters
 import io.tolgee.events.OnNotificationsChangedForUser
@@ -64,6 +65,7 @@ class NotificationController(
       SortDefault(sort = ["updatedAt"], direction = Sort.Direction.DESC),
       SortDefault(sort = ["id"], direction = Sort.Direction.DESC),
     )
+    @AllowedSort("createdAt")
     pageable: Pageable,
     @ParameterObject
     filters: NotificationFilters = NotificationFilters(),

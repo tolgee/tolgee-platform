@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.project.CreateProjectRequest
 import io.tolgee.dtos.request.project.EditProjectRequest
@@ -115,6 +116,7 @@ class ProjectsController(
     filters: ProjectFilters,
     @ParameterObject
     @SortDefault("name")
+    @AllowedSort("slug", "createdAt")
     pageable: Pageable,
     @RequestParam("search") search: String?,
   ): PagedModel<ProjectModel> {
@@ -156,6 +158,7 @@ class ProjectsController(
   @GetMapping("/with-stats")
   @IsGlobalRoute
   fun getAllWithStatistics(
+    @AllowedSort("name", "slug", "createdAt")
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
   ): PagedModel<ProjectWithStatsModel> {
@@ -173,6 +176,7 @@ class ProjectsController(
   @AllowApiAccess
   fun getAllUsers(
     @PathVariable("projectId") projectId: Long,
+    @AllowedSort("name", "username")
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
     @ParameterObject filters: UserAccountFilters = UserAccountFilters(),

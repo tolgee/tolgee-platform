@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.pat.CreatePatDto
 import io.tolgee.dtos.request.pat.RegeneratePatDto
@@ -55,6 +56,7 @@ class PatController(
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
   fun getAll(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt")
     @ParameterObject pageable: Pageable,
   ): PagedModel<PatModel> {
     return pagedResourcesAssembler.toModel(

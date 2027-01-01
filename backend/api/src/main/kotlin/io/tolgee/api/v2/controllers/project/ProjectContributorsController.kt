@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.project
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.hateoas.contributor.ContributorModel
 import io.tolgee.hateoas.contributor.ContributorModelAssembler
 import io.tolgee.model.enums.Scope
@@ -44,6 +45,7 @@ class ProjectContributorsController(
   @AllowApiAccess
   fun getContributors(
     @PathVariable("projectId") projectId: Long,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<ContributorModel> {
     val contributors = projectContributorService.getContributors(projectId, pageable)

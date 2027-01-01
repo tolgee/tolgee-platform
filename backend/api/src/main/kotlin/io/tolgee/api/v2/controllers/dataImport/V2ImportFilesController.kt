@@ -5,6 +5,7 @@
 package io.tolgee.api.v2.controllers.dataImport
 
 import io.swagger.v3.oas.annotations.Operation
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.dtos.dataImport.SetFileNamespaceRequest
 import io.tolgee.hateoas.dataImport.ImportFileIssueModel
 import io.tolgee.hateoas.dataImport.ImportFileIssueModelAssembler
@@ -69,6 +70,7 @@ class V2ImportFilesController(
   @AllowApiAccess
   fun getImportFileIssues(
     @PathVariable("importFileId") importFileId: Long,
+    @AllowedSort("type")
     @ParameterObject pageable: Pageable,
   ): PagedModel<ImportFileIssueModel> {
     val page =

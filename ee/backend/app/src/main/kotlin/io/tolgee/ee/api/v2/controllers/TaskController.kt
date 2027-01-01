@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.userAccount.UserAccountPermissionsFilters
 import io.tolgee.ee.api.v2.hateoas.assemblers.TaskModelAssembler
@@ -141,6 +142,7 @@ class TaskController(
     @ParameterObject
     filters: TaskFilters,
     @ParameterObject
+    @AllowedSort("number", "name", "type", "state", "createdAt", "dueDate", "closedAt")
     pageable: Pageable,
     @RequestParam("search", required = false)
     search: String?,
@@ -356,6 +358,7 @@ class TaskController(
     @ParameterObject
     filters: UserAccountPermissionsFilters,
     @ParameterObject
+    @AllowedSort("name")
     pageable: Pageable,
     @RequestParam("search", required = false)
     search: String?,
