@@ -116,7 +116,7 @@ class PublicController(
     summary = "Create new user account (Sign Up)",
     description = "When E-mail verification is enabled, null is returned. Otherwise JWT token is provided.",
   )
-  @RateLimited(limit = 30, refillDurationInMs = 3_600_000, isAuthentication = true)
+  @RateLimited(limit = 10, refillDurationInMs = 60_000, isAuthentication = true)
   fun signUp(
     @RequestBody @Valid
     dto: SignUpDto,
@@ -136,7 +136,6 @@ class PublicController(
     description = "It checks whether the code from email is valid",
   )
   @OpenApiHideFromPublicDocs
-  @RateLimited(limit = 10, refillDurationInMs = 3_600_000, pathVariablesToDiscriminate = 0, isAuthentication = true)
   fun verifyEmail(
     @PathVariable("userId") @NotNull userId: Long,
     @PathVariable("code") @NotBlank code: String,

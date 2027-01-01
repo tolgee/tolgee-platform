@@ -81,7 +81,7 @@ class PatController(
   @Operation(summary = "Create PAK")
   @ResponseStatus(HttpStatus.CREATED)
   @RequiresSuperAuthentication
-  @RateLimited(limit = 30, refillDurationInMs = 3_600_000, bucketName = "pat-create", pathVariablesToDiscriminate = 0)
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun create(
     @RequestBody @Valid
     dto: CreatePatDto,
@@ -97,7 +97,7 @@ class PatController(
         "It generates new token value and updates its time of expiration.",
   )
   @RequiresSuperAuthentication
-  @RateLimited(limit = 30, refillDurationInMs = 3_600_000, bucketName = "pat-create", pathVariablesToDiscriminate = 0)
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun regenerate(
     @RequestBody @Valid
     dto: RegeneratePatDto,

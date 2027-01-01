@@ -275,9 +275,10 @@ class ExceptionHandlers(
   @ExceptionHandler(RateLimitedException::class)
   fun handleRateLimited(ex: RateLimitedException): ResponseEntity<RateLimitResponseBody> {
     logger.debug("Rate limited", ex)
+    val retryAfterSeconds = Math.ceilDiv(ex.retryAfter, 1000)
     return ResponseEntity
       .status(HttpStatus.TOO_MANY_REQUESTS)
-      .header(HttpHeaders.RETRY_AFTER, ((ex.retryAfter + 999) / 1000).toString())
+      .header(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString())
       .body(RateLimitResponseBody(Message.RATE_LIMITED, ex.retryAfter, ex.global))
   }
 
@@ -354,7 +355,7 @@ class ExceptionHandlers(
   }
 
   fun handleBrokenPipe(ex: Throwable): ResponseEntity<ErrorResponseBody> {
-    logger.debug("Client aborted: ${ex.javaClass.simpleName}}: ${ex.message}")
+    logger.debug("Client aborted: ${ex.javaClass.simpleName}: ${ex.message}")
     return ResponseEntity(HttpStatus.BAD_GATEWAY)
   }
 

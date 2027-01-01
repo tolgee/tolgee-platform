@@ -79,9 +79,9 @@ class ApiKeyController(
   @RequiresSuperAuthentication
   @OpenApiOrderExtension(1)
   @RateLimited(
-    limit = 30,
-    refillDurationInMs = 3_600_000,
-    bucketName = "api-key-create",
+    limit = 15,
+    refillDurationInMs = 900_000,
+    bucketName = "api-key-secret",
     pathVariablesToDiscriminate = 0,
   )
   fun create(
@@ -270,9 +270,9 @@ class ApiKeyController(
   )
   @RequiresSuperAuthentication
   @RateLimited(
-    limit = 30,
-    refillDurationInMs = 3_600_000,
-    bucketName = "api-key-create",
+    limit = 15,
+    refillDurationInMs = 900_000,
+    bucketName = "api-key-secret",
     pathVariablesToDiscriminate = 0,
   )
   fun regenerate(

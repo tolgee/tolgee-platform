@@ -49,13 +49,6 @@ class PasswordResetController(
   @GetMapping("/reset_password_validate/{email}/{code}")
   @Operation(summary = "Validate password-resetting key")
   @OpenApiHideFromPublicDocs
-  @RateLimited(
-    limit = 10,
-    refillDurationInMs = 3_600_000,
-    bucketName = "password-reset-code",
-    pathVariablesToDiscriminate = 0,
-    isAuthentication = true,
-  )
   fun resetPasswordValidate(
     @PathVariable("code") code: String,
     @PathVariable("email") email: String,
@@ -69,13 +62,6 @@ class PasswordResetController(
   @PostMapping("/reset_password_set")
   @Operation(summary = "Set a new password", description = "Checks the password reset code from e-mail")
   @OpenApiHideFromPublicDocs
-  @RateLimited(
-    limit = 10,
-    refillDurationInMs = 3_600_000,
-    bucketName = "password-reset-code",
-    pathVariablesToDiscriminate = 0,
-    isAuthentication = true,
-  )
   fun resetPasswordSet(
     @RequestBody @Valid
     request: ResetPassword,

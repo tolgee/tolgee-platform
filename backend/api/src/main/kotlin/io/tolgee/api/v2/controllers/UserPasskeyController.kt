@@ -55,7 +55,7 @@ class UserPasskeyController(
         "The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. " +
         "An existing passkey is not accepted as a proof.",
   )
-  @RateLimited(5, isAuthentication = true)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, isAuthentication = true)
   fun getPasskeyRegistrationOptions(
     @RequestBody @Valid
     dto: PasskeyRegistrationOptionsRequestDto,

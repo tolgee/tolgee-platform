@@ -134,7 +134,7 @@ class V2InvitationController(
   @Operation(summary = "Generate user invitation link for project")
   @RequiresProjectPermissions([Scope.MEMBERS_EDIT])
   @RequiresSuperAuthentication
-  @RateLimited(limit = 100, refillDurationInMs = 3_600_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
+  @RateLimited(limit = 50, refillDurationInMs = 900_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     invitation: ProjectInviteUserDto,
@@ -197,7 +197,7 @@ class V2InvitationController(
   )
   @RequiresOrganizationScopes([Scope.ORGANIZATION_MEMBERS_MANAGE])
   @RequiresSuperAuthentication
-  @RateLimited(limit = 100, refillDurationInMs = 3_600_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
+  @RateLimited(limit = 50, refillDurationInMs = 900_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     dto: OrganizationInviteUserDto,

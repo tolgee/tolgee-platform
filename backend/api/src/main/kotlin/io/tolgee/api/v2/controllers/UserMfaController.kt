@@ -31,7 +31,7 @@ class UserMfaController(
     summary = "Enable TOTP",
     description = "Enables TOTP-based two-factor authentication. Invalidates all previous sessions upon success.",
   )
-  @RateLimited(limit = 10, refillDurationInMs = 3_600_000, bucketName = "mfa", isAuthentication = true)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "mfa", isAuthentication = true)
   fun enableMfa(
     @RequestBody @Valid
     dto: UserTotpEnableRequestDto,
@@ -48,7 +48,7 @@ class UserMfaController(
     description = "Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success.",
   )
   @BypassEmailVerification
-  @RateLimited(limit = 10, refillDurationInMs = 3_600_000, bucketName = "mfa", isAuthentication = true)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "mfa", isAuthentication = true)
   fun disableMfa(
     @RequestBody @Valid
     dto: UserTotpDisableRequestDto,
@@ -61,7 +61,7 @@ class UserMfaController(
 
   @PutMapping("/recovery")
   @Operation(summary = "Regenerate Codes", description = "Regenerates multi-factor authentication recovery codes")
-  @RateLimited(limit = 10, refillDurationInMs = 3_600_000, bucketName = "mfa", isAuthentication = true)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "mfa", isAuthentication = true)
   fun regenerateRecoveryCodes(
     @RequestBody @Valid
     dto: UserMfaRecoveryRequestDto,

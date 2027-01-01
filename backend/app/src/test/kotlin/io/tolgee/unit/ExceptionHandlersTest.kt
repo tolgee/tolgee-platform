@@ -2,6 +2,7 @@ package io.tolgee.unit
 
 import io.tolgee.ExceptionHandlers
 import io.tolgee.constants.Message
+import io.tolgee.security.ratelimit.RateLimitedException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hibernate.query.sqm.PathElementException
@@ -9,11 +10,21 @@ import org.hibernate.query.sqm.UnknownPathException
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.springframework.dao.InvalidDataAccessApiUsageException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.mock.web.MockHttpServletRequest
 
 class ExceptionHandlersTest {
   private val handlers = ExceptionHandlers(mock(), mock())
+
+  @Test
+  fun `a rate limited response tells the client in whole seconds when to retry`() {
+    val response = handlers.handleRateLimited(RateLimitedException(retryAfter = 1_200, global = false))
+
+    assertThat(response.statusCode).isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
+    assertThat(response.headers.getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("2")
+    assertThat(response.body?.retryAfter).isEqualTo(1_200)
+  }
 
   @Test
   fun `answers bad request when a query names a property that does not exist`() {
