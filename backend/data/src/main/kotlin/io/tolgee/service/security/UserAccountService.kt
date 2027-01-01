@@ -872,7 +872,6 @@ class UserAccountService(
 
   fun findMentionable(
     projectId: Long,
-    withContributors: Boolean,
     search: String?,
     searchUsername: Boolean,
     pageable: Pageable,
@@ -886,7 +885,6 @@ class UserAccountService(
         viewLanguageId = null,
         editLanguageId = null,
         stateLanguageId = null,
-        withContributors = withContributors,
         search = search?.takeIf { it.isNotBlank() },
         searchUsername = searchUsername,
         pageable = PageRequest.of(pageable.pageNumber, pageable.pageSize),
@@ -895,15 +893,17 @@ class UserAccountService(
     return PageImpl(ids.content.mapNotNull { users[it] }, pageable, ids.totalElements)
   }
 
-  fun findMentionedUsers(text: String): Map<Long, UserAccount> {
-    val ids = CommentMentions.userIds(text)
-    if (ids.isEmpty()) return emptyMap()
-    return getAllByIdsIncludingDeleted(ids).filter { it.deletedAt == null }.associateBy { it.id }
+  fun findMentionableUsers(
+    projectId: Long,
+    ids: Set<Long>,
+  ): Map<Long, UserAccount> {
+    val mentionableIds = findMentionableIds(projectId, ids)
+    if (mentionableIds.isEmpty()) return emptyMap()
+    return userAccountRepository.findAllById(mentionableIds).associateBy { it.id }
   }
 
   fun findMentionableIds(
     projectId: Long,
-    withContributors: Boolean,
     ids: Set<Long>,
   ): Set<Long> {
     if (ids.isEmpty()) return emptySet()
@@ -916,7 +916,6 @@ class UserAccountService(
         viewLanguageId = null,
         editLanguageId = null,
         stateLanguageId = null,
-        withContributors = withContributors,
         search = null,
         searchUsername = false,
         ids = ids,

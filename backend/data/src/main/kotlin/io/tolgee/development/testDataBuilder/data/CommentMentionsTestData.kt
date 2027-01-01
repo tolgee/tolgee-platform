@@ -70,6 +70,24 @@ class CommentMentionsTestData(
     return otto
   }
 
+  fun addOtherProjectWithTomAndZed(): TranslationBuilder {
+    lateinit var farewellEn: TranslationBuilder
+    root.addProject(projectBuilder.self.organizationOwner) { name = "other" }.build {
+      listOf(tom, zed).forEach { member ->
+        addPermission {
+          user = member.self
+          type = ProjectPermissionType.TRANSLATE
+        }
+      }
+      addLanguage {
+        tag = "en"
+        name = "English"
+      }
+      addKey("farewell") { farewellEn = addTranslation("en", "Bye") }
+    }
+    return farewellEn
+  }
+
   fun addGermanOnlyViewer(): UserAccountBuilder {
     val german =
       projectBuilder

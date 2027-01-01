@@ -28,7 +28,7 @@ class CommentNotifier(
     notifyRecipients(
       comment,
       mentioned = CommentMentions.userIds(comment.text),
-      participants = CommentMentions.threadUserIds(comment.text, earlier),
+      recipientIds = CommentMentions.threadUserIds(comment.text, earlier) { mentionable(comment, it) },
     )
   }
 
@@ -38,23 +38,23 @@ class CommentNotifier(
   ) {
     val added = CommentMentions.userIds(comment.text) - CommentMentions.userIds(previousText)
     if (added.isEmpty()) return
-    notifyRecipients(comment, mentioned = added, participants = emptySet())
+    notifyRecipients(comment, mentioned = added, recipientIds = mentionable(comment, added))
   }
 
   private fun notifyRecipients(
     comment: TranslationComment,
     mentioned: Set<Long>,
-    participants: Set<Long>,
+    recipientIds: Set<Long>,
   ) {
     val translation = comment.translation
     val project = translation.key.project
-    val recipientIds = mentioned + participants - comment.author.id
-    if (recipientIds.isEmpty()) return
+    val otherRecipientIds = recipientIds - comment.author.id
+    if (otherRecipientIds.isEmpty()) return
 
-    val settings = notificationSettingsService.loadSnapshot(project.id, recipientIds)
+    val settings = notificationSettingsService.loadSnapshot(project.id, otherRecipientIds)
     val notifications =
       userAccountService
-        .getAllByIdsIncludingDeleted(recipientIds)
+        .getAllByIdsIncludingDeleted(otherRecipientIds)
         .filter { it.deletedAt == null && it.disabledAt == null }
         .filter { settings.mentionsOn(it.id) && canSee(project.id, it.id, translation.language.id) }
         .map { recipient ->
@@ -68,6 +68,11 @@ class CommentNotifier(
         }
     notificationService.notifyAboutComment(notifications, settings)
   }
+
+  private fun mentionable(
+    comment: TranslationComment,
+    userIds: Set<Long>,
+  ) = userAccountService.findMentionableIds(comment.translation.key.project.id, userIds)
 
   private fun typeFor(
     recipientId: Long,

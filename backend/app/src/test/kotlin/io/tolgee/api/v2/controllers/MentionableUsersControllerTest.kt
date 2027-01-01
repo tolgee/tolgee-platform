@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers
 import com.jayway.jsonpath.JsonPath
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
+import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyDto
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsCreated
@@ -14,10 +15,15 @@ import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.ResultActions
 
 class MentionableUsersControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   private lateinit var testData: CommentMentionsTestData
+
+  @Autowired
+  lateinit var jdbcTemplate: JdbcTemplate
 
   private fun save(isPublic: Boolean = true) {
     testData = CommentMentionsTestData(isPublic)
@@ -172,6 +178,70 @@ class MentionableUsersControllerTest : ProjectAuthControllerTest("/v2/projects/"
     ).andIsCreated.andAssertThatJson {
       node("comment.text").isEqualTo(" hi")
       node("comment.mentionedUsers").isArray.isEmpty()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a token written around another one does not mention someone outside the project`() {
+    save()
+    performProjectAuthPost(
+      "translations/create-comment",
+      TranslationCommentWithLangKeyDto(
+        keyId = testData.greeting.self.id,
+        languageId = testData.englishLanguage.id,
+        text = "hi @[use@[user:0]r:${testData.zed.self.id}]",
+        state = TranslationCommentState.NEEDS_RESOLUTION,
+      ),
+    ).andIsCreated.andAssertThatJson {
+      node("comment.text").isEqualTo("hi ")
+      node("comment.mentionedUsers").isArray.isEmpty()
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `a stored token of someone outside the project is not resolved`() {
+    save()
+    performProjectAuthPost(
+      "translations/create-comment",
+      TranslationCommentWithLangKeyDto(
+        keyId = testData.greeting.self.id,
+        languageId = testData.englishLanguage.id,
+        text = "@[user:${testData.tom.self.id}] hi",
+        state = TranslationCommentState.NEEDS_RESOLUTION,
+      ),
+    ).andIsCreated
+    jdbcTemplate.update(
+      "update translation_comment set text = text || ? where translation_id = ?",
+      " @[user:${testData.zed.self.id}]",
+      testData.greetingEn.self.id,
+    )
+
+    performProjectAuthGet("translations/${testData.greetingEn.self.id}/comments").andIsOk.andAssertThatJson {
+      node("_embedded.translationComments[0].mentionedUsers").isArray.hasSize(1)
+      node("_embedded.translationComments[0].mentionedUsers[0].name").isEqualTo("Tom Novak")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `editing a comment does not keep a token written around another one`() {
+    save()
+    val commentId =
+      executeInNewTransaction {
+        val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+        translationCommentService
+          .create(TranslationCommentDto("hi", TranslationCommentState.NEEDS_RESOLUTION), translation, testData.user)
+          .id
+      }
+
+    performProjectAuthPut(
+      "translations/${testData.greetingEn.self.id}/comments/$commentId",
+      TranslationCommentDto("hi @[use@[user:0]r:${testData.zed.self.id}]", TranslationCommentState.NEEDS_RESOLUTION),
+    ).andIsOk.andAssertThatJson {
+      node("text").isEqualTo("hi ")
+      node("mentionedUsers").isArray.isEmpty()
     }
   }
 

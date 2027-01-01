@@ -115,6 +115,37 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `a comment notification resolves a stored token only for people of the comment's project`() {
+    val testData = CommentMentionsTestData()
+    val otherTranslation = testData.addOtherProjectWithTomAndZed()
+    save(testData.root)
+    val tom = testData.tom.self
+    val zed = testData.zed.self
+    val mentionBoth =
+      TranslationCommentDto("@[user:${tom.id}] @[user:${zed.id}]", TranslationCommentState.NEEDS_RESOLUTION)
+    executeInNewTransaction {
+      listOf(
+        translationService.get(otherTranslation.self.key.project.id, otherTranslation.self.id),
+        translationService.get(testData.project.id, testData.greetingEn.self.id),
+      ).forEach { translationCommentService.create(mentionBoth, it, testData.user) }
+    }
+    jdbcTemplate.update(
+      "update translation_comment set text = ? where translation_id = ?",
+      mentionBoth.text,
+      testData.greetingEn.self.id,
+    )
+    loginAsUser(tom.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0].linkedComment.keyName").isEqualTo("greeting")
+      node("_embedded.notificationModelList[0].linkedComment.mentionedUsers").isArray.hasSize(1)
+      node("_embedded.notificationModelList[0].linkedComment.mentionedUsers[0].name").isEqualTo("Tom Novak")
+      node("_embedded.notificationModelList[1].linkedComment.keyName").isEqualTo("farewell")
+      node("_embedded.notificationModelList[1].linkedComment.mentionedUsers").isArray.hasSize(2)
+    }
+  }
+
+  @Test
   fun `the websocket push, built in the author's request, hides emails from the recipient`() {
     val testData = CommentMentionsTestData()
     save(testData.root)
