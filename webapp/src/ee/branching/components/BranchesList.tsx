@@ -10,12 +10,11 @@ import { components } from 'tg.service/apiSchema.generated';
 import { BranchModal } from 'tg.ee.module/branching/components/BranchModal';
 import { BranchFormValues } from 'tg.ee.module/branching/components/BranchForm';
 import { confirmation } from 'tg.hooks/confirmation';
-import { useHistory } from 'react-router-dom';
-import { LINKS } from 'tg.constants/links';
-import { BranchRenameModal } from './BranchRenameModal';
+import { BranchRenameModal } from 'tg.ee.module/branching/components/BranchRenameModal';
 import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
-import { BranchProgressModal } from './BranchProgressModal';
+import { BranchProgressModal } from 'tg.ee.module/branching/components/BranchProgressModal';
 import { confirmProtected } from 'tg.ee.module/branching/components/utils/branchConfirmations';
+import { useBranchPreviewActions } from 'tg.ee.module/branching/merge/hooks/useBranchPreviewActions';
 
 const TableGrid = styled('div')`
   display: grid;
@@ -23,12 +22,9 @@ const TableGrid = styled('div')`
 `;
 
 type BranchModel = components['schemas']['BranchModel'];
-type DryRunMergeBranchRequest =
-  components['schemas']['DryRunMergeBranchRequest'];
 
 export const BranchesList = () => {
   const project = useProject();
-  const history = useHistory();
   const { satisfiesPermission } = useProjectPermissions();
 
   const [addBranchOpen, setAddBranchOpen] = useState(false);
@@ -36,20 +32,13 @@ export const BranchesList = () => {
   const [renameBranch, setRenameBranch] = useState<BranchModel | null>(null);
 
   const canManageBranches = satisfiesPermission('branch.management');
-
-  function handleCloseMergeIntoModal() {
-    setAddBranchOpen(false);
-  }
+  const { handleMergeInto, handleUpdateFrom, isCreatingPreview } =
+    useBranchPreviewActions(project.id);
 
   const createMutation = useApiMutation({
     url: '/v2/projects/{projectId}/branches',
     method: 'post',
     invalidatePrefix: '/v2/projects/{projectId}/branches',
-  });
-
-  const createMergeMutation = useApiMutation({
-    url: '/v2/projects/{projectId}/branches/merge/preview',
-    method: 'post',
   });
 
   const deleteMutation = useApiMutation({
@@ -82,23 +71,6 @@ export const BranchesList = () => {
     });
   };
 
-  const mergeIntoSubmit = async (values: DryRunMergeBranchRequest) => {
-    const response = await createMergeMutation.mutateAsync({
-      path: { projectId: project.id },
-      content: {
-        'application/json': {
-          sourceBranchId: values.sourceBranchId,
-        },
-      },
-    });
-    history.push(
-      LINKS.PROJECT_BRANCHES_MERGE.build({
-        projectId: project.id,
-        mergeId: response.id,
-      })
-    );
-  };
-
   const deleteBranch = async (branch: BranchModel) => {
     confirmation({
       message: (
@@ -114,16 +86,6 @@ export const BranchesList = () => {
         });
       },
     });
-  };
-
-  const handleMergeInto = (branch: BranchModel) => {
-    if (branch.merge && !branch.merge.mergedAt) {
-      handleMergeDetail(branch);
-    } else {
-      mergeIntoSubmit({
-        sourceBranchId: branch.id,
-      });
-    }
   };
 
   const handleRenameSubmit = async (name: string) => {
@@ -148,15 +110,6 @@ export const BranchesList = () => {
         });
       },
     });
-  };
-
-  const handleMergeDetail = (branch: BranchModel) => {
-    history.push(
-      LINKS.PROJECT_BRANCHES_MERGE.build({
-        projectId: project.id,
-        mergeId: branch.merge!.id,
-      })
-    );
   };
 
   const branchesLoadable = useApiQuery({
@@ -222,7 +175,11 @@ export const BranchesList = () => {
               onMergeInto={
                 canManageBranches ? () => handleMergeInto(l) : undefined
               }
-              onMergeDetail={() => handleMergeDetail(l)}
+              onUpdateFrom={
+                canManageBranches && l.originBranchId
+                  ? () => handleUpdateFrom(l)
+                  : undefined
+              }
             />
           )}
         />
@@ -231,7 +188,7 @@ export const BranchesList = () => {
         <>
           <BranchModal
             open={addBranchOpen}
-            close={handleCloseMergeIntoModal}
+            close={() => setAddBranchOpen(false)}
             submit={createBranchSubmit}
           />
           {renameBranch && (
@@ -248,7 +205,7 @@ export const BranchesList = () => {
             message={<T keyName="branch_creating_message" />}
           />
           <BranchProgressModal
-            open={createMergeMutation.isLoading}
+            open={isCreatingPreview}
             title={<T keyName="branch_merge_creating_title" />}
             message={<T keyName="branch_merge_creating_message" />}
           />

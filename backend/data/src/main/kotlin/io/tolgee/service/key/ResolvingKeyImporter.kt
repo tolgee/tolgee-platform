@@ -276,8 +276,10 @@ class ResolvingKeyImporter(
         info = refData.mergedInfo,
         originalDimension = refData.screenshotResult.originalDimension,
         targetDimension = refData.screenshotResult.targetDimension,
+        raisesBranchRevision = false,
       )
     }
+    screenshotService.raiseBranchRevisions(mergedReferences.values.map { it.key })
 
     screenshotService.removeScreenshotReferences(referencesToDelete)
 

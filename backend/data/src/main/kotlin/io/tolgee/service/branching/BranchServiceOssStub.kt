@@ -6,9 +6,11 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeView
 import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
 import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
 import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
+import io.tolgee.dtos.request.branching.SetBranchMergeChangesExcludedRequest
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.BranchMergeFilters
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.repository.branching.BranchRepositoryOss
 import io.tolgee.repository.branching.KeyMetaSnapshotRepository
@@ -65,6 +67,7 @@ class BranchServiceOssStub(
     name: String,
     originBranchId: Long,
     author: UserAccount,
+    isProtected: Boolean,
   ): Branch {
     throw UnsupportedOperationException()
   }
@@ -93,6 +96,7 @@ class BranchServiceOssStub(
   override fun refreshMerge(
     projectId: Long,
     mergeId: Long,
+    filters: BranchMergeFilters?,
   ): BranchMergeView {
     throw UnsupportedOperationException()
   }
@@ -145,10 +149,19 @@ class BranchServiceOssStub(
     throw UnsupportedOperationException()
   }
 
+  override fun setChangesExcluded(
+    projectId: Long,
+    mergeId: Long,
+    request: SetBranchMergeChangesExcludedRequest,
+  ) {
+    throw UnsupportedOperationException()
+  }
+
   override fun applyMerge(
     projectId: Long,
     mergeId: Long,
     deleteBranch: Boolean?,
+    previewVersion: Long?,
   ) {
     throw UnsupportedOperationException()
   }

@@ -21,7 +21,11 @@ class BranchModelAssembler(
       isProtected = entity.isProtected,
       createdAt = entity.createdAt?.time,
       merge = entity.lastMerge?.let { branchMergeRefModelAssembler.toModel(it) },
+      update = entity.lastUpdate?.let { branchMergeRefModelAssembler.toModel(it) },
       originBranchName = entity.originBranch?.name,
+      originBranchId = entity.originBranch?.id,
+      upToDateWithOrigin = entity.isUpToDateWithOrigin,
+      mergedIntoOrigin = entity.isMergedIntoOrigin,
     )
   }
 }

@@ -8,28 +8,22 @@ import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
 import io.tolgee.model.key.Namespace
 import io.tolgee.repository.NamespaceRepository
+import io.tolgee.repository.branching.KeySnapshotRepositoryOss
 import io.tolgee.util.getSafeNamespace
 import io.tolgee.util.tryUntilItDoesntBreakConstraint
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 class NamespaceService(
   private val entityManager: EntityManager,
   private val namespaceRepository: NamespaceRepository,
   private val applicationEventPublisher: ApplicationEventPublisher,
+  private val keySnapshotRepository: KeySnapshotRepositoryOss,
 ) {
-  private fun getKeysInNamespaceCount(namespace: Namespace?): Long? {
-    namespace ?: return null
-    return getKeysInNamespaceCount(listOf(namespace.id)).values.firstOrNull()
-  }
-
-  private fun getKeysInNamespaceCount(namespaceIds: List<Long>): Map<Long, Long> {
-    return namespaceRepository.getKeysInNamespaceCount(namespaceIds).associate { it[0] to it[1] }
-  }
-
   fun deleteUnusedNamespaces(namespaces: List<Namespace?>) {
     val namespaceIds = namespaces.mapNotNull { it?.id }.toSet()
     if (namespaceIds.isEmpty()) return
@@ -39,7 +33,9 @@ class NamespaceService(
         .getKeysInNamespaceCountIncludingSoftDeleted(namespaceIds)
         .associate { it[0] to it[1] }
 
-    namespaceIds.forEach {
+    val defaultIds = namespaceRepository.getIdsUsedAsProjectDefault(namespaceIds)
+
+    (namespaceIds - defaultIds).forEach {
       if (counts[it] == 0L || counts[it] == null) {
         delete(it)
       }
@@ -55,17 +51,7 @@ class NamespaceService(
   }
 
   fun deleteIfUnused(namespace: Namespace?) {
-    namespace ?: return
-    deleteIfUnused(listOf(namespace))
-  }
-
-  fun deleteIfUnused(namespaces: List<Namespace>) {
-    val counts = getKeysInNamespaceCount(namespaces.map { it.id })
-    namespaces.forEach {
-      if (counts[it.id] == 0L || counts[it.id] == null) {
-        delete(it)
-      }
-    }
+    deleteUnusedNamespaces(listOf(namespace))
   }
 
   fun save(namespace: Namespace) {
@@ -150,6 +136,7 @@ class NamespaceService(
     return namespaceRepository.findOneByProjectIdAndId(projectId, namespaceId)
   }
 
+  @Transactional
   fun update(
     namespace: Namespace,
     dto: UpdateNamespaceDto,
@@ -160,6 +147,7 @@ class NamespaceService(
     val oldName = namespace.name
     namespace.name = dto.name!!
     save(namespace)
+    keySnapshotRepository.renameNamespace(namespace.project.id, oldName, namespace.name)
     applicationEventPublisher.publishEvent(OnNamespaceRenamed(namespace.project.id, oldName, namespace.name))
   }
 

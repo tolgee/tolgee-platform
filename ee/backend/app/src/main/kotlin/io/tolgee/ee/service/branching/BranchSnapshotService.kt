@@ -1,15 +1,22 @@
 package io.tolgee.ee.service.branching
 
+import io.tolgee.ee.data.branching.AppliedChange
+import io.tolgee.ee.data.branching.signature
 import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.model.branching.Branch
+import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.branching.snapshot.KeyMetaSnapshot
 import io.tolgee.model.branching.snapshot.KeySnapshot
+import io.tolgee.model.branching.snapshot.TranslationSnapshot
 import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
 import org.springframework.stereotype.Service
+import java.util.LinkedHashMap
 
 @Service
 class BranchSnapshotService(
   private val keySnapshotRepository: KeySnapshotRepository,
+  private val liveKeySignatures: LiveKeySignatures,
   private val entityManager: EntityManager,
 ) {
   @Transactional
@@ -74,7 +81,7 @@ class BranchSnapshotService(
                  AND ${getBranchFilter("sk", sourceBranch.isDefault, "sourceBranchId")}
                  AND sk.name = tk.name
                  AND coalesce(sk.namespace_id, -1) = coalesce(tk.namespace_id, -1)
-                 AND tk.deleted_at IS NULL
+                 AND sk.deleted_at IS NULL
       WHERE tk.project_id = :projectId
         AND tk.branch_id = :targetBranchId
         AND tk.deleted_at IS NULL
@@ -110,7 +117,7 @@ class BranchSnapshotService(
         ks.id,
         now(), now()
       FROM translation t
-      JOIN language lang ON lang.id = t.language_id
+      JOIN language lang ON lang.id = t.language_id AND lang.deleted_at IS NULL
       JOIN branch_key_snapshot ks ON ks.branch_key_id = t.key_id AND ks.branch_id = :branchId
       """.trimIndent()
 
@@ -146,78 +153,69 @@ class BranchSnapshotService(
   }
 
   @Transactional
-  fun rebuildSnapshotFromSource(
-    projectId: Long,
-    sourceBranch: Branch,
-    targetBranch: Branch,
+  fun advanceSnapshot(
+    merge: BranchMerge,
+    applied: List<AppliedChange>,
   ) {
-    deleteSnapshots(sourceBranch.id)
-    insertKeySnapshotsForRebuild(projectId, sourceBranch, targetBranch)
-    insertTranslationSnapshots(sourceBranch.id)
-    insertKeyMetaSnapshots(sourceBranch.id)
+    deleteAbandonedSnapshots(merge)
+    keySnapshotRepository.deleteAll(applied.mapNotNull { it.replacedSnapshot })
+    keySnapshotRepository.flush()
+    keySnapshotRepository.saveAll(applied.mapNotNull { snapshotOf(it, merge) })
   }
 
-  private fun insertKeySnapshotsForRebuild(
-    projectId: Long,
-    sourceBranch: Branch,
-    targetBranch: Branch,
-  ) {
-    val sql =
-      """
-      INSERT INTO branch_key_snapshot (
-        id, name, namespace, is_plural, plural_arg_name, max_char_limit,
-        original_key_id, branch_key_id, branch_id, project_id,
-        screenshot_references, created_at, updated_at
+  /** Must spare names that still live on either branch: the next merge pairs such a key with its old snapshot. */
+  private fun deleteAbandonedSnapshots(merge: BranchMerge) {
+    val gone = keySnapshotRepository.findAllWithBothKeysGone(merge.childBranch.id)
+    val names = gone.map { it.name }
+    val live =
+      liveKeySignatures.find(merge.sourceBranch, names) + liveKeySignatures.find(merge.targetBranch, names)
+    keySnapshotRepository.deleteAll(gone.filter { it.signature !in live })
+  }
+
+  private fun snapshotOf(
+    applied: AppliedChange,
+    merge: BranchMerge,
+  ): KeySnapshot? {
+    val source = applied.sourceKey ?: return null
+    val child = merge.childBranch
+    val snapshot =
+      KeySnapshot(
+        name = source.name,
+        namespace = source.namespace?.name,
+        isPlural = source.isPlural,
+        pluralArgName = source.pluralArgName,
+        maxCharLimit = source.maxCharLimit,
+        originalKeyId = merge.originKeyIdOf(source, applied.targetKey),
+        branchKeyId = merge.childKeyIdOf(source, applied.targetKey),
       )
-      SELECT
-        nextval('hibernate_sequence'),
-        sk.name,
-        ns.name,
-        sk.is_plural,
-        sk.plural_arg_name,
-        sk.max_char_limit,
-        tk.id,
-        sk.id,
-        :sourceBranchId,
-        :projectId,
-        (SELECT coalesce(jsonb_agg(jsonb_build_object(
-            'screenshotId', ksr.screenshot_id,
-            'positions', ksr.positions,
-            'originalText', ksr.original_text
-        )), '[]'::jsonb)
-        FROM key_screenshot_reference ksr WHERE ksr.key_id = sk.id),
-        now(), now()
-      FROM key sk
-      LEFT JOIN namespace ns ON ns.id = sk.namespace_id
-      JOIN key tk ON tk.project_id = :projectId
-                 AND ${getBranchFilter("tk", targetBranch.isDefault, "targetBranchId")}
-                 AND tk.name = sk.name
-                 AND coalesce(tk.namespace_id, -1) = coalesce(sk.namespace_id, -1)
-                 AND tk.deleted_at IS NULL
-      WHERE sk.project_id = :projectId
-        AND ${getBranchFilter("sk", sourceBranch.isDefault, "sourceBranchId")}
-        AND sk.deleted_at IS NULL
-      """.trimIndent()
-
-    entityManager
-      .createNativeQuery(sql)
-      .setParameter("projectId", projectId)
-      .setParameter("sourceBranchId", sourceBranch.id)
-      .setParameter("targetBranchId", targetBranch.id)
-      .executeUpdate()
+    snapshot.project = child.project
+    snapshot.branch = child
+    snapshot.translations =
+      source.activeTranslations
+        .map { translation ->
+          TranslationSnapshot(translation.language.tag, translation.text ?: "", translation.state).also {
+            it.labels = translation.labels.map { label -> label.name }.toMutableSet()
+            it.keySnapshot = snapshot
+          }
+        }.toMutableList()
+    snapshot.keyMetaSnapshot =
+      source.keyMeta?.let { meta ->
+        KeyMetaSnapshot(
+          meta.description,
+          meta.custom?.let { LinkedHashMap(it) },
+          meta.tags.map { it.name }.toMutableSet(),
+          meta.usageContext,
+        ).also { it.keySnapshot = snapshot }
+      }
+    snapshot.screenshotReferences = source.toScreenshotViews().toMutableSet()
+    return snapshot
   }
 
-  fun getSnapshotKeys(branchId: Long): List<KeySnapshot> = keySnapshotRepository.findAllByBranchId(branchId)
-
-  fun getSnapshotKeysByOriginalKeyIdIn(
-    branchId: Long,
-    originalKeyIds: Collection<Long>,
-  ): List<KeySnapshot> {
-    if (originalKeyIds.isEmpty()) {
-      return emptyList()
-    }
-    return keySnapshotRepository.findAllByBranchIdAndOriginalKeyIdIn(branchId, originalKeyIds)
-  }
+  fun getSnapshots(ids: Collection<Long>): Map<Long, KeySnapshot> =
+    ids
+      .chunked(IDS_CHUNK_SIZE)
+      .flatMap { keySnapshotRepository.findAllByIdIn(it) }
+      .associateBy { it.id }
 
   fun deleteSnapshots(branchId: Long) {
     entityManager
@@ -244,5 +242,9 @@ class BranchSnapshotService(
       .createNativeQuery("delete from branch_key_snapshot where branch_id = :branchId")
       .setParameter("branchId", branchId)
       .executeUpdate()
+  }
+
+  companion object {
+    private const val IDS_CHUNK_SIZE = 10_000
   }
 }

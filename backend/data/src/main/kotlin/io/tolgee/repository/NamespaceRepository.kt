@@ -19,17 +19,13 @@ interface NamespaceRepository : JpaRepository<Namespace, Long> {
 
   @Query(
     """
-    select ns.id, count(k.id) from Key k join k.namespace ns on ns.id in :namespaceIds where k.deletedAt is null group by ns.id
-  """,
-  )
-  fun getKeysInNamespaceCount(namespaceIds: Collection<Long>): List<Array<Long>>
-
-  @Query(
-    """
     select ns.id, count(k.id) from Key k join k.namespace ns on ns.id in :namespaceIds group by ns.id
   """,
   )
   fun getKeysInNamespaceCountIncludingSoftDeleted(namespaceIds: Collection<Long>): List<Array<Long>>
+
+  @Query("select p.defaultNamespace.id from Project p where p.defaultNamespace.id in :namespaceIds")
+  fun getIdsUsedAsProjectDefault(namespaceIds: Collection<Long>): Set<Long>
 
   fun getAllByProjectId(id: Long): List<Namespace>
 

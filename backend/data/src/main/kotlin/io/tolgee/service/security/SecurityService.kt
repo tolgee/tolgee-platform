@@ -654,7 +654,7 @@ class SecurityService(
     checkBranchModify(keyBranch ?: branchService.getDefaultBranch(project.id), project.id)
   }
 
-  private fun checkBranchModify(
+  fun checkBranchModify(
     branch: Branch?,
     projectId: Long,
   ) {

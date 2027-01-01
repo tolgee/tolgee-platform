@@ -15,8 +15,10 @@ import io.tolgee.model.StandardAuditModel
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMergeableEntity
+import io.tolgee.model.branching.snapshot.KeyMetaSnapshot
 import io.tolgee.model.branching.snapshot.KeyScreenshotReferenceView
 import io.tolgee.model.branching.snapshot.KeySnapshot
+import io.tolgee.model.branching.snapshot.TranslationSnapshot
 import io.tolgee.model.dataImport.WithKeyMeta
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
 import io.tolgee.model.key.screenshotReference.KeyScreenshotReference
@@ -124,6 +126,9 @@ class Key(
     this.translations = translations
   }
 
+  /** Translations of a deleted language stay until its asynchronous hard delete. */
+  val activeTranslations get() = translations.filter { it.language.deletedAt == null }
+
   val path: PathDTO
     get() = PathDTO.fromFullPath(name)
 
@@ -172,12 +177,8 @@ class Key(
     if (changed) {
       return true
     }
-    this.keyMeta?.let { meta ->
-      snapshot.keyMetaSnapshot?.let { keyMetaSnapshot ->
-        if (meta.hasChanged(keyMetaSnapshot)) {
-          return true
-        }
-      }
+    if (metaOrEmpty.hasChanged(snapshot.keyMetaSnapshot ?: KeyMetaSnapshot())) {
+      return true
     }
     val distinctTranslations = this.translations.distinctBy { it.language.tag }
     val distinctSnapshotTranslations = snapshot.translations.distinctBy { it.language }
@@ -199,6 +200,9 @@ class Key(
     source: Key,
     snapshot: KeySnapshot,
   ): Boolean {
+    if (isConflictingThreeWay(source.name, this.name, snapshot.name)) {
+      return true
+    }
     if (isConflictingThreeWay(source.namespace?.name, this.namespace?.name, snapshot.namespace)) {
       return true
     }
@@ -212,12 +216,8 @@ class Key(
       return true
     }
 
-    source.keyMeta?.let { sourceKeyMeta ->
-      snapshot.keyMetaSnapshot?.let { snapshotKeyMeta ->
-        if (this.keyMeta?.isConflicting(sourceKeyMeta, snapshotKeyMeta) == true) {
-          return true
-        }
-      }
+    if (metaOrEmpty.isConflicting(source.metaOrEmpty, snapshot.keyMetaSnapshot ?: KeyMetaSnapshot())) {
+      return true
     }
 
     val snapshotTranslations = snapshot.translations.associateBy { it.language }
@@ -250,21 +250,59 @@ class Key(
     snapshot: KeySnapshot?,
     resolution: BranchKeyMergeResolutionType,
   ) {
-    this.isPlural = chooseThreeWay(source.isPlural, this.isPlural, snapshot?.isPlural, resolution) ?: false
-    this.pluralArgName = chooseThreeWay(source.pluralArgName, this.pluralArgName, snapshot?.pluralArgName, resolution)
-    this.maxCharLimit = chooseThreeWay(source.maxCharLimit, this.maxCharLimit, snapshot?.maxCharLimit, resolution)
+    val base = snapshot ?: baselineWhenBothBranchesCreatedIt(resolution)
+    this.isPlural = chooseThreeWay(source.isPlural, this.isPlural, base?.isPlural, resolution) ?: false
+    this.pluralArgName = chooseThreeWay(source.pluralArgName, this.pluralArgName, base?.pluralArgName, resolution)
+    this.maxCharLimit = chooseThreeWay(source.maxCharLimit, this.maxCharLimit, base?.maxCharLimit, resolution)
 
+    mergeTranslations(source, base, resolution)
+    if (source.keyMeta != null || this.keyMeta != null) {
+      val meta = this.keyMeta ?: KeyMeta(this).also { this.keyMeta = it }
+      meta.merge(source.metaOrEmpty, base?.keyMetaSnapshot, resolution)
+    }
+    mergeScreenshots(source, base, resolution)
+  }
+
+  private fun baselineWhenBothBranchesCreatedIt(resolution: BranchKeyMergeResolutionType): KeySnapshot? {
+    if (resolution != BranchKeyMergeResolutionType.SOURCE) return null
+    val baseline = KeySnapshot(isPlural = isPlural, pluralArgName = pluralArgName, maxCharLimit = maxCharLimit)
+    baseline.translations =
+      activeTranslations
+        .map { TranslationSnapshot(it.language.tag, it.text.orEmpty(), it.state) }
+        .toMutableList()
+    baseline.keyMetaSnapshot =
+      KeyMetaSnapshot(
+        description = keyMeta?.description,
+        custom = keyMeta?.custom,
+        usageContext = keyMeta?.usageContext,
+      )
+    return baseline
+  }
+
+  private val metaOrEmpty get() = keyMeta ?: KeyMeta()
+
+  private fun mergeTranslations(
+    source: Key,
+    snapshot: KeySnapshot?,
+    resolution: BranchKeyMergeResolutionType,
+  ) {
     val snapshotTranslations = snapshot?.translations?.associateBy { it.language } ?: emptyMap()
-    val targetTranslations = this.translations.associateBy { it.language.tag }
+    val targetTranslations = this.activeTranslations.associateBy { it.language.tag }
+    val textMovedLanguageTags = mutableSetOf<String>()
+    val outdatedBefore = this.activeTranslations.filter { it.outdated }.map { it.language.tag }
 
-    source.translations.forEach { sourceTranslation ->
+    source.activeTranslations.forEach { sourceTranslation ->
       val languageTag = sourceTranslation.language.tag
       val targetTranslation = targetTranslations[languageTag]
       val translationSnapshot = snapshotTranslations[languageTag]
 
       if (targetTranslation != null) {
         // Both have it - merge
+        val textBefore = targetTranslation.text
         targetTranslation.merge(sourceTranslation, translationSnapshot, resolution)
+        if (targetTranslation.text != textBefore) {
+          textMovedLanguageTags.add(languageTag)
+        }
       } else {
         // Source has it, target doesn't - add if new in source or source wins
         val shouldAdd = translationSnapshot == null || resolution == BranchKeyMergeResolutionType.SOURCE
@@ -277,20 +315,47 @@ class Key(
               auto = sourceTranslation.auto
               outdated = sourceTranslation.outdated
               mtProvider = sourceTranslation.mtProvider
+              promptId = sourceTranslation.promptId
             }
+          newTranslation.labels.addAll(sourceTranslation.labels)
           this.translations.add(newTranslation)
+          if (!newTranslation.text.isNullOrEmpty()) {
+            textMovedLanguageTags.add(languageTag)
+          }
         }
       }
     }
-
-    this.keyMeta?.let { meta ->
-      source.keyMeta?.let { sourceMeta ->
-        meta.merge(sourceMeta, snapshot?.keyMetaSnapshot, resolution)
-      }
-    }
-
-    mergeScreenshots(source, snapshot, resolution)
+    mergeOutdated(source, textMovedLanguageTags, outdatedBefore)
   }
+
+  /** A translation is up to date only together with the base text it was written or checked for. */
+  private fun mergeOutdated(
+    source: Key,
+    textMovedLanguageTags: Set<String>,
+    outdatedBefore: Collection<String>,
+  ) {
+    val baseTag = project.baseLanguage?.tag ?: return
+    val hasBaseTextOfSource = this.textOf(baseTag) == source.textOf(baseTag)
+    val checkedOnSource =
+      source.activeTranslations
+        .filter { !it.outdated }
+        .associate { it.language.tag to it.text }
+    activeTranslations
+      .filter { it.language.tag != baseTag && !it.text.isNullOrEmpty() }
+      .forEach {
+        val tag = it.language.tag
+        val textMoved = tag in textMovedLanguageTags
+        if (!hasBaseTextOfSource) {
+          it.outdated = textMoved || tag in outdatedBefore
+          return@forEach
+        }
+        if (!textMoved && baseTag in textMovedLanguageTags) {
+          it.outdated = checkedOnSource[tag] != it.text
+        }
+      }
+  }
+
+  private fun textOf(languageTag: String) = activeTranslations.find { it.language.tag == languageTag }?.text.orEmpty()
 
   private fun mergeScreenshots(
     source: Key,
@@ -328,7 +393,7 @@ class Key(
     }
   }
 
-  internal fun toScreenshotViews(): List<KeyScreenshotReferenceView> =
+  fun toScreenshotViews(): List<KeyScreenshotReferenceView> =
     this.keyScreenshotReferences.map {
       KeyScreenshotReferenceView(
         screenshotId = it.screenshot.id,
