@@ -115,6 +115,28 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `a comment notification does not resolve a stored token of someone outside the project`() {
+    val testData = CommentMentionsTestData()
+    save(testData.root)
+    val tom = testData.tom.self
+    executeInNewTransaction {
+      val translation = translationService.get(testData.project.id, testData.greetingEn.self.id)
+      translationCommentService.create(
+        TranslationCommentDto("@[user:${tom.id}] is this formal enough?", TranslationCommentState.NEEDS_RESOLUTION),
+        translation,
+        testData.user,
+      )
+    }
+    jdbcTemplate.update("update translation_comment set text = text || ?", " @[user:${testData.zed.self.id}]")
+    loginAsUser(tom.username)
+
+    performAuthGet("/v2/notification").andIsOk.andAssertThatJson {
+      node("_embedded.notificationModelList[0].linkedComment.mentionedUsers").isArray.hasSize(1)
+      node("_embedded.notificationModelList[0].linkedComment.mentionedUsers[0].name").isEqualTo("Tom Novak")
+    }
+  }
+
+  @Test
   fun `the websocket push, built in the author's request, hides emails from the recipient`() {
     val testData = CommentMentionsTestData()
     save(testData.root)

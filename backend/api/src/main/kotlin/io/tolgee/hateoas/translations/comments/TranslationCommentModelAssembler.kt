@@ -20,13 +20,24 @@ class TranslationCommentModelAssembler(
     TranslationCommentModel::class.java,
   ) {
   override fun toModel(entity: TranslationComment): TranslationCommentModel =
-    toModel(entity, userAccountService.findMentionedUsers(entity.text))
+    toModel(entity, findMentionedUsers(listOf(entity)))
 
   fun forPage(
     comments: Collection<TranslationComment>,
   ): RepresentationModelAssembler<TranslationComment, TranslationCommentModel> {
-    val users = userAccountService.findMentionedUsers(comments.joinToString(" ") { it.text })
+    val users = findMentionedUsers(comments)
     return RepresentationModelAssembler { toModel(it, users) }
+  }
+
+  /** The comments are of one translation, so of one project. */
+  private fun findMentionedUsers(comments: Collection<TranslationComment>): Map<Long, UserAccount> {
+    val project =
+      comments
+        .firstOrNull()
+        ?.translation
+        ?.key
+        ?.project ?: return emptyMap()
+    return userAccountService.findMentionedUsers(project.id, project.public, comments.joinToString(" ") { it.text })
   }
 
   private fun toModel(

@@ -28,7 +28,8 @@ class CommentNotifier(
     notifyRecipients(
       comment,
       mentioned = CommentMentions.userIds(comment.text),
-      participants = CommentMentions.threadUserIds(comment.text, earlier),
+      mentionedEarlier = earlier.flatMap { (_, text) -> CommentMentions.userIds(text) }.toSet(),
+      earlierAuthors = earlier.mapNotNull { (authorId, _) -> authorId }.toSet(),
     )
   }
 
@@ -38,17 +39,19 @@ class CommentNotifier(
   ) {
     val added = CommentMentions.userIds(comment.text) - CommentMentions.userIds(previousText)
     if (added.isEmpty()) return
-    notifyRecipients(comment, mentioned = added, participants = emptySet())
+    notifyRecipients(comment, mentioned = added, mentionedEarlier = emptySet(), earlierAuthors = emptySet())
   }
 
   private fun notifyRecipients(
     comment: TranslationComment,
     mentioned: Set<Long>,
-    participants: Set<Long>,
+    mentionedEarlier: Set<Long>,
+    earlierAuthors: Set<Long>,
   ) {
     val translation = comment.translation
     val project = translation.key.project
-    val recipientIds = mentioned + participants - comment.author.id
+    val mentionable = userAccountService.findMentionableIds(project.id, project.public, mentioned + mentionedEarlier)
+    val recipientIds = mentionable + earlierAuthors - comment.author.id
     if (recipientIds.isEmpty()) return
 
     val settings = notificationSettingsService.loadSnapshot(project.id, recipientIds)

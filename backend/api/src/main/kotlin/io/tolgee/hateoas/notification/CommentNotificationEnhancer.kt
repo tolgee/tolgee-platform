@@ -22,7 +22,18 @@ class CommentNotificationEnhancer(
     val commentIds = notifications.keys.mapNotNull { it.linkedComment?.id }.distinct()
     if (commentIds.isEmpty()) return
     val comments = translationCommentService.findAllForNotifications(commentIds).associateBy { it.id }
-    val users = userAccountService.findMentionedUsers(comments.values.joinToString(" ") { it.text })
+    val users =
+      comments.values
+        .groupBy { it.translation.key.project }
+        .flatMap { (project, projectComments) ->
+          val mentioned =
+            userAccountService.findMentionedUsers(
+              project.id,
+              project.public,
+              projectComments.joinToString(" ") { it.text },
+            )
+          projectComments.map { it.id to mentioned }
+        }.toMap()
     val permissions = mutableMapOf<Pair<Long, Long>, ComputedPermissionDto>()
 
     notifications.forEach { (source, target) ->
@@ -42,7 +53,7 @@ class CommentNotificationEnhancer(
           mentionedUsers =
             CommentMentions
               .userIds(comment.text)
-              .mapNotNull { users[it] }
+              .mapNotNull { users[comment.id]?.get(it) }
               .map { notificationUserModelAssembler.toModel(it, seesMembers) },
         )
       target.link = CommentNotificationLink.of(comment)

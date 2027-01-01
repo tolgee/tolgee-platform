@@ -19,4 +19,13 @@ object CommentMentions {
     text: String,
     name: (Long) -> String,
   ): String = TOKEN.replace(text) { match -> match.groupValues[1].toLongOrNull()?.let(name) ?: match.value }
+
+  /** Repeats the removal, because the text around a removed token can join into a new token. */
+  fun keepOnly(
+    text: String,
+    allowedUserIds: Set<Long>,
+  ): String =
+    generateSequence(text) { current ->
+      replace(current) { id -> token(id).takeIf { id in allowedUserIds }.orEmpty() }.takeIf { it != current }
+    }.last()
 }

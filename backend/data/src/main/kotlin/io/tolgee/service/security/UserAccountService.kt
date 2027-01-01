@@ -895,10 +895,15 @@ class UserAccountService(
     return PageImpl(ids.content.mapNotNull { users[it] }, pageable, ids.totalElements)
   }
 
-  fun findMentionedUsers(text: String): Map<Long, UserAccount> {
-    val ids = CommentMentions.userIds(text)
+  /** Stored comment text is not trusted: only people who can be mentioned in the project are returned. */
+  fun findMentionedUsers(
+    projectId: Long,
+    withContributors: Boolean,
+    text: String,
+  ): Map<Long, UserAccount> {
+    val ids = findMentionableIds(projectId, withContributors, CommentMentions.userIds(text))
     if (ids.isEmpty()) return emptyMap()
-    return getAllByIdsIncludingDeleted(ids).filter { it.deletedAt == null }.associateBy { it.id }
+    return userAccountRepository.findAllById(ids).associateBy { it.id }
   }
 
   fun findMentionableIds(

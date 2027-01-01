@@ -105,7 +105,7 @@ class TranslationCommentService(
     val project = translation.key.project
     val mentionable =
       userAccountService.findMentionableIds(project.id, project.public, CommentMentions.userIds(text))
-    return CommentMentions.replace(text) { id -> CommentMentions.token(id).takeIf { id in mentionable }.orEmpty() }
+    return CommentMentions.keepOnly(text, mentionable)
   }
 
   @Transactional
