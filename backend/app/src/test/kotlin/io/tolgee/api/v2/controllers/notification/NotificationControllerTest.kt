@@ -2,7 +2,6 @@ package io.tolgee.api.v2.controllers.notification
 
 import io.tolgee.constants.Message
 import io.tolgee.development.testDataBuilder.builders.TestDataBuilder
-import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.data.CommentMentionsTestData
 import io.tolgee.development.testDataBuilder.data.NotificationsTestData
 import io.tolgee.development.testDataBuilder.data.WorkNotificationsTestData
@@ -119,23 +118,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
   @Test
   fun `a comment notification resolves a stored token only for people of the comment's project`() {
     val testData = CommentMentionsTestData()
-    lateinit var otherTranslation: TranslationBuilder
-    val otherProject =
-      testData.root
-        .addProject(testData.projectBuilder.self.organizationOwner) { name = "other" }
-        .build {
-          listOf(testData.tom, testData.zed).forEach { member ->
-            addPermission {
-              user = member.self
-              type = ProjectPermissionType.TRANSLATE
-            }
-          }
-          addLanguage {
-            tag = "en"
-            name = "English"
-          }
-          addKey("farewell") { otherTranslation = addTranslation("en", "Bye") }
-        }
+    val otherTranslation = testData.addOtherProjectWithTomAndZed()
     save(testData.root)
     val tom = testData.tom.self
     val zed = testData.zed.self
@@ -143,7 +126,7 @@ class NotificationControllerTest : AuthorizedControllerTest() {
       TranslationCommentDto("@[user:${tom.id}] @[user:${zed.id}]", TranslationCommentState.NEEDS_RESOLUTION)
     executeInNewTransaction {
       listOf(
-        translationService.get(otherProject.self.id, otherTranslation.self.id),
+        translationService.get(otherTranslation.self.key.project.id, otherTranslation.self.id),
         translationService.get(testData.project.id, testData.greetingEn.self.id),
       ).forEach { translationCommentService.create(mentionBoth, it, testData.user) }
     }
