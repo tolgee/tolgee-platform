@@ -1,5 +1,6 @@
 import { createUser, deleteUserSql, login } from '../../common/apiCalls/common';
 import { HOST } from '../../common/constants';
+import { waitForGlobalLoading } from '../../common/loading';
 import { gcyAdvanced } from '../../common/shared';
 
 describe('Time zone', () => {
@@ -41,5 +42,24 @@ describe('Time zone', () => {
     cy.gcy('user-profile-time-zone')
       .find('input')
       .should('contain.value', otherTimeZone);
+  });
+
+  it('keeps profile edits made before the browser time zone is saved', () => {
+    let saveBrowserTimeZone: () => void;
+    const nameIsEdited = new Promise<void>((resolve) => {
+      saveBrowserTimeZone = resolve;
+    });
+    cy.intercept('PUT', '**/v2/user-preferences/set-time-zone', (req) =>
+      nameIsEdited.then(() => req.continue())
+    );
+    cy.visit(HOST + '/account/profile');
+    cy.get('form').findInputByName('name').clear().type('Edited name');
+
+    cy.intercept('GET', '**/v2/user-preferences').as('reloadPreferences');
+    cy.then(() => saveBrowserTimeZone());
+    cy.wait('@reloadPreferences');
+    waitForGlobalLoading();
+
+    cy.get('form').findInputByName('name').should('have.value', 'Edited name');
   });
 });
