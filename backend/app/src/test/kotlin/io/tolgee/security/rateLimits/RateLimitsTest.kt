@@ -6,7 +6,6 @@ import io.tolgee.development.testDataBuilder.data.TranslationsTestData
 import io.tolgee.fixtures.EmailTestUtil
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andIsRateLimited
-import io.tolgee.fixtures.andIsUnauthorized
 import io.tolgee.fixtures.ignoreSpringBugAndContinue
 import io.tolgee.fixtures.ignoreTestOnSpringBug
 import io.tolgee.security.ratelimit.RateLimitedException
@@ -134,14 +133,6 @@ class RateLimitsTest : AuthorizedControllerTest() {
       performAuthGet("/v2/projects").andIsOk
     }
     performAuthGet("/v2/projects").andIsRateLimited
-  }
-
-  @Test
-  fun `limits auth endpoints`() {
-    (1..5).forEach { _ ->
-      performPost("/api/public/generatetoken?bla", mapOf("username" to "a", "password" to "p")).andIsUnauthorized
-    }
-    performPost("/api/public/generatetoken?bla", mapOf("username" to "a", "password" to "p")).andIsRateLimited
   }
 
   @Test

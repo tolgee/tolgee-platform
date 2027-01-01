@@ -23,6 +23,7 @@ import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.authentication.WriteOperation
 import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.TranslationAgencyService
 import io.tolgee.service.invitation.EeInvitationService
 import io.tolgee.service.invitation.InvitationService
@@ -133,6 +134,7 @@ class V2InvitationController(
   @Operation(summary = "Generate user invitation link for project")
   @RequiresProjectPermissions([Scope.MEMBERS_EDIT])
   @RequiresSuperAuthentication
+  @RateLimited(limit = 100, refillDurationInMs = 3_600_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     invitation: ProjectInviteUserDto,
@@ -195,6 +197,7 @@ class V2InvitationController(
   )
   @RequiresOrganizationScopes([Scope.ORGANIZATION_MEMBERS_MANAGE])
   @RequiresSuperAuthentication
+  @RateLimited(limit = 100, refillDurationInMs = 3_600_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     dto: OrganizationInviteUserDto,

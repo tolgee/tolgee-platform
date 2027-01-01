@@ -275,10 +275,10 @@ class ExceptionHandlers(
   @ExceptionHandler(RateLimitedException::class)
   fun handleRateLimited(ex: RateLimitedException): ResponseEntity<RateLimitResponseBody> {
     logger.debug("Rate limited", ex)
-    return ResponseEntity(
-      RateLimitResponseBody(Message.RATE_LIMITED, ex.retryAfter, ex.global),
-      HttpStatus.TOO_MANY_REQUESTS,
-    )
+    return ResponseEntity
+      .status(HttpStatus.TOO_MANY_REQUESTS)
+      .header(HttpHeaders.RETRY_AFTER, ((ex.retryAfter + 999) / 1000).toString())
+      .body(RateLimitResponseBody(Message.RATE_LIMITED, ex.retryAfter, ex.global))
   }
 
   @ExceptionHandler(RateLimitBlockedException::class)
