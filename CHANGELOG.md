@@ -1,3 +1,10 @@
+## [3.270.10](https://github.com/tolgee/tolgee-platform/compare/v3.270.9...v3.270.10) (2027-01-01)
+
+
+### Bug Fixes
+
+* rate limit credential, token, sign-up and invitation endpoints ([#4287](https://github.com/tolgee/tolgee-platform/issues/4287)) ([e540175](https://github.com/tolgee/tolgee-platform/commit/e540175c9ebd7a6602e5503d3e4d89e72f1a0483))
+
 ## [3.270.9](https://github.com/tolgee/tolgee-platform/compare/v3.270.8...v3.270.9) (2027-01-01)
 
 
