@@ -14,6 +14,7 @@ jobs:
   backend-build:
     name: Build backend 🏗️
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +37,7 @@ jobs:
   backend-build-without-ee:
     name: Build backend without ee 🏗️
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -58,6 +60,7 @@ jobs:
     name: BT ‍🔎 (${{ matrix.command }}${{ matrix.shard_total != '' && format(' shard {0}/{1}', matrix.shard_index, matrix.shard_total) || '' }})
     needs: [backend-build]
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -131,7 +134,7 @@ jobs:
       - name: Run backend tests
         uses: nick-fields/retry@14672906e672a08bd6eeb15720e9ed3ce869cdd4 # v2
         with:
-          timeout_minutes: 30
+          timeout_minutes: 20
           max_attempts: ${{ github.event_name == 'push' && 5 || 1 }}
           # Print free memory for debugging purposes
           command: ./gradlew ${{ matrix.command }}
@@ -194,6 +197,7 @@ jobs:
   e2e:
     needs: [frontend-build, backend-build, e2e-install-deps]
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     name: E2E testing ‍🔎
     strategy:
       fail-fast: false
@@ -237,7 +241,7 @@ jobs:
       - name: Run e2e test
         uses: nick-fields/retry@14672906e672a08bd6eeb15720e9ed3ce869cdd4 # v2
         with:
-          timeout_minutes: 30
+          timeout_minutes: 20
           max_attempts: ${{ github.event_name == 'push' && 5 || 1 }}
           command: |
             ./gradlew runE2e -x bootJar -x buildWebapp
@@ -271,6 +275,7 @@ jobs:
   frontend-build:
     name: Build frontend 🏗️
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -320,6 +325,7 @@ jobs:
   frontend-code-check:
     name: Frontend static check 🪲
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -386,6 +392,7 @@ jobs:
   frontend-test:
     name: Frontend unit tests 🧪
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -409,6 +416,7 @@ jobs:
   frontend-test-without-ee:
     name: Frontend unit tests without ee 🧪
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -443,6 +451,7 @@ jobs:
     name: Schema Check 📋
     needs: [backend-build]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -490,6 +499,7 @@ jobs:
     name: Migration Check 🗃️
     needs: [backend-build]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -523,6 +533,7 @@ jobs:
   data-cy-check:
     name: DataCy Check 🏷️
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -553,6 +564,7 @@ jobs:
   e2e-code-checks:
     name: E2E Static Check 🪲
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -576,6 +588,7 @@ jobs:
   e2e-install-deps:
     name: Install E2E dependencies ⬇️
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -607,6 +620,7 @@ jobs:
   backend-code-checks:
     name: Ktlint 🪲
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -621,6 +635,7 @@ jobs:
   email-code-checks:
     name: Email templates static check 🪲
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -645,6 +660,7 @@ jobs:
     name: Slim Docker smoke 🐳
     needs: [backend-build]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     services:
@@ -723,6 +739,7 @@ jobs:
       - e2e-code-checks
       - e2e-install-deps
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     if: always()
     steps:
       - run: |

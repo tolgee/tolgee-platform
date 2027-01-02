@@ -11,6 +11,12 @@ jobs:
   main:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Every run releases the head of main, so runs that overlap push the same release and all but
+    # one fail. Do not add cancel-in-progress: a cancelled run can leave a Docker image published
+    # without its git tag.
+    concurrency:
+      group: release
     steps:
       - uses: actions/checkout@v3
         with:

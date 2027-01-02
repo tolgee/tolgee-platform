@@ -231,7 +231,7 @@ ext.setParallelForks = { test ->
     if (!System.getenv().containsKey("CI")) {
         return
     }
-    test.maxParallelForks = 2
+    test.maxParallelForks = (System.getenv("TEST_FORKS") ?: "2") as int
     test.systemProperty 'tolgee.test.forks', test.maxParallelForks
 }
 
