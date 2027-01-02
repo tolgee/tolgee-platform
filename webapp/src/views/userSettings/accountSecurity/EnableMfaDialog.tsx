@@ -143,6 +143,7 @@ export const EnableMfaDialog: FunctionComponent<
                 });
               }}
               saveActionLoadable={enableMfa}
+              disabled={setup.isLoading}
               onCancel={() => onDialogClose()}
               initialValues={{
                 password: '',
