@@ -241,6 +241,37 @@ class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects
 
   @ProjectJWTAuthTestMethod
   @Test
+  fun `does not create comment with only mentions that are removed`() {
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      mapOf(
+        "text" to "@[use@[user:0]r:0]",
+        "state" to "RESOLVED",
+      ),
+    ).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("request_validation_error")
+      node("params[0]").isEqualTo("text")
+    }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not update comment to only mentions that are removed`() {
+    performProjectAuthPut(
+      "translations/${testData.translation.id}/comments/${testData.firstComment.id}",
+      mapOf(
+        "text" to "@[user:0] ",
+        "state" to "RESOLVED",
+      ),
+    ).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("request_validation_error")
+      node("params[0]").isEqualTo("text")
+    }
+    assertThat(translationCommentService.find(testData.firstComment.id)!!.text).isEqualTo("First comment")
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
   fun `updates comment`() {
     performProjectAuthPut(
       "translations/${testData.translation.id}/comments/${testData.firstComment.id}",

@@ -1,7 +1,9 @@
 package io.tolgee.service.translation
 
+import io.tolgee.constants.Message
 import io.tolgee.dtos.request.translation.comment.ITranslationCommentDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.TranslationCommentState
@@ -103,7 +105,9 @@ class TranslationCommentService(
   ): String {
     val mentionable =
       userAccountService.findMentionableIds(translation.key.project.id, CommentMentions.userIds(text))
-    return CommentMentions.keepOnly(text, mentionable)
+    val filtered = CommentMentions.keepOnly(text, mentionable)
+    if (filtered.isBlank()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("text"))
+    return filtered
   }
 
   fun findMentionedUsersByCommentId(comments: Collection<TranslationComment>): Map<Long, List<UserAccount>> =
