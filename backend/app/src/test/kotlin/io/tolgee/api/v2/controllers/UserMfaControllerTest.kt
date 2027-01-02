@@ -42,19 +42,6 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   private lateinit var setupKey: ByteArray
 
-  private fun setUpTotp(): TotpSetupResponse =
-    performAuthPost("/v2/user/mfa/totp/setup", null).andIsOk.andReturn().mapResponseTo<TotpSetupResponse>().also {
-      setupKey = Base32().decode(it.totpKey)
-    }
-
-  private fun totpEnableRequest(
-    password: String,
-    otp: (ByteArray) -> String = { mfaService.generateStringCode(it) },
-  ): UserTotpEnableRequestDto {
-    val setup = setUpTotp()
-    return UserTotpEnableRequestDto(setupToken = setup.setupToken, otp = otp(setupKey), password = password)
-  }
-
   private fun enableMfa() {
     userAccount!!.let {
       userAccountService.enableMfaTotp(
@@ -531,4 +518,17 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     performAuthPost("/v2/user/generate-super-token", body)
       .andExpect(MockMvcResultMatchers.status().isUnauthorized)
   }
+
+  private fun totpEnableRequest(
+    password: String,
+    otp: (ByteArray) -> String = { mfaService.generateStringCode(it) },
+  ): UserTotpEnableRequestDto {
+    val setup = setUpTotp()
+    return UserTotpEnableRequestDto(setupToken = setup.setupToken, otp = otp(setupKey), password = password)
+  }
+
+  private fun setUpTotp(): TotpSetupResponse =
+    performAuthPost("/v2/user/mfa/totp/setup", null).andIsOk.andReturn().mapResponseTo<TotpSetupResponse>().also {
+      setupKey = Base32().decode(it.totpKey)
+    }
 }

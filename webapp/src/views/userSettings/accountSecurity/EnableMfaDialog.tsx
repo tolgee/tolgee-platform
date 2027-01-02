@@ -68,7 +68,7 @@ export const EnableMfaDialog: FunctionComponent<
   });
 
   useEffect(() => {
-    setup.mutate({});
+    setup.mutate({}, { onError: onDialogClose });
   }, []);
 
   if (!user) return null;

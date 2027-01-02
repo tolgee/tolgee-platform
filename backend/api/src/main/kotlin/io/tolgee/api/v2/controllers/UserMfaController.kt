@@ -36,24 +36,6 @@ class UserMfaController(
 ) {
   private val base32 = Base32()
 
-  private fun totpKeyFrom(
-    setupToken: String,
-    userId: Long,
-  ): ByteArray {
-    val ticket =
-      try {
-        jwtService.validateTicket(setupToken, JwtService.TicketType.TOTP_SETUP)
-      } catch (e: AuthenticationException) {
-        // a 401 would log the user out
-        throw BadRequestException(e.tolgeeMessage ?: Message.INVALID_JWT_TOKEN)
-      }
-    val totpKey = ticket.data?.get(TOTP_KEY_TICKET_FIELD)
-    if (ticket.userAccount.id != userId || totpKey == null) {
-      throw BadRequestException(Message.INVALID_JWT_TOKEN)
-    }
-    return base32.decode(totpKey)
-  }
-
   @PostMapping("/totp/setup")
   @Operation(
     summary = "Start TOTP setup",
@@ -117,6 +99,24 @@ class UserMfaController(
     dto: UserMfaRecoveryRequestDto,
   ): List<String> {
     return mfaService.regenerateRecoveryCodes(authenticationFacade.authenticatedUserEntity, dto)
+  }
+
+  private fun totpKeyFrom(
+    setupToken: String,
+    userId: Long,
+  ): ByteArray {
+    val ticket =
+      try {
+        jwtService.validateTicket(setupToken, JwtService.TicketType.TOTP_SETUP)
+      } catch (e: AuthenticationException) {
+        // a 401 would log the user out
+        throw BadRequestException(e.tolgeeMessage ?: Message.INVALID_JWT_TOKEN)
+      }
+    val totpKey = ticket.data?.get(TOTP_KEY_TICKET_FIELD)
+    if (ticket.userAccount.id != userId || totpKey == null) {
+      throw BadRequestException(Message.INVALID_JWT_TOKEN)
+    }
+    return base32.decode(totpKey)
   }
 
   companion object {
