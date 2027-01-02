@@ -4,6 +4,7 @@ import io.tolgee.api.v2.controllers.V2InvitationController
 import io.tolgee.hateoas.permission.PermissionWithAgencyModelAssembler
 import io.tolgee.hateoas.userAccount.SimpleUserAccountModelAssembler
 import io.tolgee.model.Invitation
+import io.tolgee.model.Permission
 import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.security.SecurityService
@@ -23,7 +24,7 @@ class ProjectInvitationModelAssembler(
   ) {
   override fun toModel(entity: Invitation): ProjectInvitationModel {
     val permission = entity.permission!!
-    val code = entity.code.takeIf { permission.agency == null && canEditMembers(permission.project!!.id) }
+    val code = entity.code.takeIf { permission.agency == null && canInviteWith(permission) }
     val model =
       ProjectInvitationModel(
         id = entity.id!!,
@@ -40,8 +41,10 @@ class ProjectInvitationModelAssembler(
     return model
   }
 
-  private fun canEditMembers(projectId: Long): Boolean {
+  private fun canInviteWith(permission: Permission): Boolean {
+    val projectId = permission.project!!.id
     if (authenticationFacade.isReadOnly) return false
-    return securityService.getCurrentPermittedScopes(projectId).contains(Scope.MEMBERS_EDIT)
+    return securityService.getCurrentPermittedScopes(projectId).contains(Scope.MEMBERS_EDIT) &&
+      securityService.canGrant(projectId, permission)
   }
 }

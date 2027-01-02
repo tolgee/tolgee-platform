@@ -3,6 +3,7 @@ package io.tolgee.service.security
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.ComputedPermissionDto
+import io.tolgee.dtos.cacheable.IPermission
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.dtos.cacheable.isAdmin
 import io.tolgee.dtos.cacheable.isSupporterOrAdmin
@@ -445,6 +446,29 @@ class SecurityService(
       return languageIds.toSet() - e.languageIds.toSet()
     }
     return languageIds.toSet()
+  }
+
+  fun canGrant(
+    projectId: Long,
+    granted: IPermission,
+  ): Boolean =
+    try {
+      checkCanGrant(projectId, granted)
+      true
+    } catch (e: PermissionException) {
+      false
+    }
+
+  fun checkCanGrant(
+    projectId: Long,
+    granted: IPermission,
+  ) {
+    val permittedScopes = getCurrentPermittedScopes(projectId)
+    val missingScopes = granted.scopes.filter { it !in permittedScopes }
+    if (missingScopes.isNotEmpty()) {
+      throw PermissionException(missingScopes = missingScopes)
+    }
+    checkLanguagePermission(projectId) { data -> data.checkCoversLanguagesOf(granted) }
   }
 
   private fun checkLanguagePermission(
