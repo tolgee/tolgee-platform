@@ -1439,6 +1439,10 @@ export interface paths {
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
   };
+  "/v2/user/mfa/totp/setup": {
+    /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
+    post: operations["setUpTotp"];
+  };
   "/v2/user/passkeys": {
     /** Returns passkeys of the current user */
     get: operations["listPasskeys"];
@@ -8521,6 +8525,10 @@ export interface components {
       /** Format: int32 */
       updated: number;
     };
+    TotpSetupResponse: {
+      setupToken: string;
+      totpKey: string;
+    };
     TranslationAgencySimpleModel: {
       avatar?: components["schemas"]["Avatar"];
       /** Format: int64 */
@@ -9228,7 +9236,7 @@ export interface components {
     UserTotpEnableRequestDto: {
       otp: string;
       password: string;
-      totpKey: string;
+      setupToken: string;
     };
     UserUpdatePasswordRequestDto: {
       currentPassword: string;
@@ -33937,6 +33945,49 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["UserTotpDisableRequestDto"];
+      };
+    };
+  };
+  /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
+  setUpTotp: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TotpSetupResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };

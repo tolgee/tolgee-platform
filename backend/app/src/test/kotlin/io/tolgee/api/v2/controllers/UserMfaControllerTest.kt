@@ -3,16 +3,19 @@ package io.tolgee.api.v2.controllers
 import io.tolgee.dtos.request.UserMfaRecoveryRequestDto
 import io.tolgee.dtos.request.UserTotpDisableRequestDto
 import io.tolgee.dtos.request.UserTotpEnableRequestDto
+import io.tolgee.dtos.response.TotpSetupResponse
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.retry
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.UserAccount
 import io.tolgee.model.notifications.NotificationType.MFA_DISABLED
 import io.tolgee.model.notifications.NotificationType.MFA_ENABLED
+import io.tolgee.security.authentication.JwtService
 import io.tolgee.testing.AuthorizedControllerTest
 import io.tolgee.testing.NotificationTestUtil
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -36,6 +39,8 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Autowired
   private lateinit var notificationUtil: NotificationTestUtil
+
+  private lateinit var setupKey: ByteArray
 
   private fun enableMfa() {
     userAccount!!.let {
@@ -90,16 +95,12 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   fun `it enables MFA`() {
     retry {
       val requestDto =
-        UserTotpEnableRequestDto(
-          totpKey = TOTP_KEY,
-          otp = mfaService.generateStringCode(encodedKey),
-          password = initialPassword,
-        )
+        totpEnableRequest(initialPassword)
 
       performAuthPut("/v2/user/mfa/totp", requestDto).andIsOk
     }
 
-    assertThat(persistedUser().totpKey).isEqualTo(encodedKey)
+    assertThat(persistedUser().totpKey).isEqualTo(setupKey)
 
     notificationUtil.newestInAppNotification().also {
       assertThat(it.type).isEqualTo(MFA_ENABLED)
@@ -150,13 +151,51 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `it generates a different secret for every setup`() {
+    assertThat(setUpTotp().totpKey).matches("[a-z2-7]{16}").isNotEqualTo(setUpTotp().totpKey)
+  }
+
+  @Test
+  fun `it refuses a secret chosen by the client`() {
+    val request =
+      mapOf(
+        "totpKey" to TOTP_KEY,
+        "otp" to mfaService.generateStringCode(encodedKey),
+        "password" to initialPassword,
+      )
+    performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest
+    assertThat(persistedUser().totpKey).isNull()
+  }
+
+  @Test
+  fun `it refuses a setup token of another user`() {
+    val request = totpEnableRequest(LONG_PASSWORD)
+    loginAsUserWithLongPassword()
+    performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("invalid_jwt_token")
+    }
+  }
+
+  @Test
+  fun `it refuses a ticket of another type as a setup token`() {
+    val otherTicket = jwtService.emitTicket(userAccount!!.id, JwtService.TicketType.IMG_ACCESS)
+    val request = totpEnableRequest(initialPassword).copy(setupToken = otherTicket)
+    performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest
+    assertThat(persistedUser().totpKey).isNull()
+  }
+
+  @Test
+  fun `it refuses to set up TOTP when MFA is enabled`() {
+    enableMfa()
+    performAuthPost("/v2/user/mfa/totp/setup", null).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("mfa_enabled")
+    }
+  }
+
+  @Test
   fun `it refuses to enable MFA for an unverified email`() {
     val requestDto =
-      UserTotpEnableRequestDto(
-        totpKey = TOTP_KEY,
-        otp = mfaService.generateStringCode(encodedKey),
-        password = initialPassword,
-      )
+      totpEnableRequest(initialPassword)
 
     withUnverifiedEmail {
       performAuthPut("/v2/user/mfa/totp", requestDto).andIsForbidden.andAssertThatJson {
@@ -195,14 +234,10 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     val user = loginAsUserWithLongPassword()
     retry {
       val requestDto =
-        UserTotpEnableRequestDto(
-          totpKey = TOTP_KEY,
-          otp = mfaService.generateStringCode(encodedKey),
-          password = LONG_PASSWORD,
-        )
+        totpEnableRequest(LONG_PASSWORD)
       performAuthPut("/v2/user/mfa/totp", requestDto).andIsOk
     }
-    assertThat(userAccountService.get(user.id).totpKey).isEqualTo(encodedKey)
+    assertThat(userAccountService.get(user.id).totpKey).isEqualTo(setupKey)
   }
 
   @Test
@@ -225,11 +260,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   fun `it requires valid TOTP code for activation`() {
     retry {
       val requestDto =
-        UserTotpEnableRequestDto(
-          totpKey = TOTP_KEY,
-          otp = (mfaService.generateCode(encodedKey) + 1).toString().padStart(6, '0'),
-          password = initialPassword,
-        )
+        totpEnableRequest(initialPassword) { (mfaService.generateCode(it) + 1).toString().padStart(6, '0') }
 
       val res =
         performAuthPut("/v2/user/mfa/totp", requestDto)
@@ -244,11 +275,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it requires valid password`() {
     val enableRequestDto =
-      UserTotpEnableRequestDto(
-        totpKey = TOTP_KEY,
-        otp = mfaService.generateStringCode(encodedKey),
-        password = "pwease let me innn!!!! >:(",
-      )
+      totpEnableRequest("pwease let me innn!!!! >:(")
 
     val disableRequestDto =
       UserTotpDisableRequestDto(
@@ -281,11 +308,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
       Thread.sleep(1000)
 
       val enableRequestDto =
-        UserTotpEnableRequestDto(
-          totpKey = TOTP_KEY,
-          otp = mfaService.generateStringCode(encodedKey),
-          password = initialPassword,
-        )
+        totpEnableRequest(initialPassword)
 
       performAuthPut("/v2/user/mfa/totp", enableRequestDto).andIsOk
       refreshUser()
@@ -495,4 +518,17 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     performAuthPost("/v2/user/generate-super-token", body)
       .andExpect(MockMvcResultMatchers.status().isUnauthorized)
   }
+
+  private fun totpEnableRequest(
+    password: String,
+    otp: (ByteArray) -> String = { mfaService.generateStringCode(it) },
+  ): UserTotpEnableRequestDto {
+    val setup = setUpTotp()
+    return UserTotpEnableRequestDto(setupToken = setup.setupToken, otp = otp(setupKey), password = password)
+  }
+
+  private fun setUpTotp(): TotpSetupResponse =
+    performAuthPost("/v2/user/mfa/totp/setup", null).andIsOk.andReturn().mapResponseTo<TotpSetupResponse>().also {
+      setupKey = Base32().decode(it.totpKey)
+    }
 }
