@@ -427,6 +427,7 @@ export type TaskPerUserReportModel = components['schemas']['TaskPerUserReportMod
 export type TaskWithProjectModel = components['schemas']['TaskWithProjectModel'];
 export type TmAssignedProjectModel = components['schemas']['TmAssignedProjectModel'];
 export type TmxImportResult = components['schemas']['TmxImportResult'];
+export type TotpSetupResponse = components['schemas']['TotpSetupResponse'];
 export type TranslationAgencySimpleModel = components['schemas']['TranslationAgencySimpleModel'];
 export type TranslationAiReviewModel = components['schemas']['TranslationAiReviewModel'];
 export type TranslationAiReviewSummaryModel = components['schemas']['TranslationAiReviewSummaryModel'];

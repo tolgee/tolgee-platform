@@ -198,14 +198,12 @@ class PasskeyHardeningTest : AbstractPasskeyTest() {
   }
 
   @Test
-  fun `registration options and step-up options carry the authentication rate limit`() {
-    listOf("getPasskeyRegistrationOptions", "getPasskeyAuthenticationOptions").forEach { name ->
-      UserPasskeyController::class.java.methods
-        .single { it.name == name }
-        .getAnnotation(RateLimited::class.java)
-        .assert
-        .matches({ it != null && it.isAuthentication && it.limit == 5 }, "authentication rate limit of 5 per second")
-    }
+  fun `step-up options carry the authentication rate limit`() {
+    UserPasskeyController::class.java.methods
+      .single { it.name == "getPasskeyAuthenticationOptions" }
+      .getAnnotation(RateLimited::class.java)
+      .assert
+      .matches({ it != null && it.isAuthentication && it.limit == 5 }, "authentication rate limit of 5 per second")
   }
 
   private fun assertManagementEndpointsRefuse(

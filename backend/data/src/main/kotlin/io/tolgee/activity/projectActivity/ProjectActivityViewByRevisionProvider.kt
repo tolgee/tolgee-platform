@@ -8,9 +8,10 @@ import org.springframework.context.ApplicationContext
 class ProjectActivityViewByRevisionProvider(
   private val applicationContext: ApplicationContext,
   private val revisionId: Long,
-  private val branchId: Long? = null,
+  private val branchScope: BranchScope,
   private val onlyCountInListAbove: Int = 0,
   private val projectId: Long? = null,
+  private val viewLanguageIds: Set<Long>?,
 ) {
   fun get(): ProjectActivityView? {
     val revisions = getProjectActivityRevisions()
@@ -18,8 +19,9 @@ class ProjectActivityViewByRevisionProvider(
       ActivityViewByRevisionsProvider(
         applicationContext,
         revisions,
-        branchId,
+        branchScope,
         onlyCountInListAbove,
+        viewLanguageIds,
       ).get()
     return views.firstOrNull()
   }

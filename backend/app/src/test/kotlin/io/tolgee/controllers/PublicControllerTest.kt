@@ -294,6 +294,16 @@ class PublicControllerTest : AbstractControllerTest() {
   }
 
   @Test
+  fun `rejects sign up with a non-ASCII email`() {
+    val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "łukasz@example.com")
+    performPost("/api/public/sign_up", dto)
+      .andIsBadRequest
+      .andAssertError
+      .isStandardValidation
+      .onField("email")
+  }
+
+  @Test
   fun `rejects sign up from a disposable email domain`() {
     val dto = SignUpDto(name = "Pavel Novak", password = "aaaaaaaaa", email = "spammer@mailinator.com")
     performPost("/api/public/sign_up", dto)

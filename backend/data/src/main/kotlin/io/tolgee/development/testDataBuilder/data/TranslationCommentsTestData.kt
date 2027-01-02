@@ -114,6 +114,29 @@ class TranslationCommentsTestData {
         }.self
     }
 
+  fun addEnglishOnlyCommenter(): UserAccount = addCommenterWithViewLanguages("english-only-commenter", englishLanguage)
+
+  fun addCommenterWithViewLanguages(
+    username: String,
+    vararg languages: Language,
+  ): UserAccount {
+    val member = root.addUserAccount { this.username = username }.self
+    projectBuilder.addPermission {
+      user = member
+      type = null
+      scopes =
+        arrayOf(
+          Scope.TRANSLATIONS_VIEW,
+          Scope.TRANSLATIONS_COMMENTS_ADD,
+          Scope.TRANSLATIONS_COMMENTS_EDIT,
+          Scope.TRANSLATIONS_COMMENTS_SET_STATE,
+          Scope.ACTIVITY_VIEW,
+        )
+      viewLanguages = mutableSetOf(*languages)
+    }
+    return member
+  }
+
   fun addE2eTestData() {
     this.root.apply {
       val jindra =

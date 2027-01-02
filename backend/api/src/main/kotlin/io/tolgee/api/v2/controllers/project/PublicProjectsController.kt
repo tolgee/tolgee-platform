@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.project
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.facade.ProjectWithStatsFacade
 import io.tolgee.hateoas.project.ProjectWithStatsModel
 import io.tolgee.openApiDocs.OpenApiHideFromPublicDocs
@@ -36,6 +37,7 @@ class PublicProjectsController(
   @GetMapping("/with-stats")
   @Transactional(readOnly = true)
   fun getAllPublicWithStatistics(
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
     @RequestParam("filterContributed", defaultValue = "false") filterContributed: Boolean,

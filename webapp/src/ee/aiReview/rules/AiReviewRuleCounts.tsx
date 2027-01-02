@@ -1,17 +1,13 @@
 import React from 'react';
-import { Box, ButtonBase, Link, Tooltip, styled } from '@mui/material';
+import { Box, Link, Tooltip, styled } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import {
   AlertTriangle,
   CheckCircleBroken,
-  Hourglass03,
+  Circle,
 } from '@untitled-ui/icons-react';
 
 import { components } from 'tg.service/apiSchema.generated';
-import {
-  AiReviewRunVariant,
-  runVariantForMode,
-} from 'tg.ee.module/aiReview/runs/AiReviewRunDialog';
 
 type AiReviewRuleModel = components['schemas']['AiReviewRuleModel'];
 
@@ -53,29 +49,13 @@ const StyledStat = styled('span')`
   }
 `;
 
-// The waiting count is also the button that reviews them, grey like the other stats, pink on hover.
-const StyledStatButton = styled(ButtonBase)`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(0.5)};
-  font: inherit;
-  color: inherit;
-  font-variant-numeric: tabular-nums;
-  border-radius: 4px;
-
-  &:hover,
-  &.Mui-focusVisible {
-    color: ${({ theme }) => theme.palette.primary.main};
-  }
-`;
-
 type Props = {
   rule: AiReviewRuleModel;
-  canRun: boolean;
-  onRun: (variant: AiReviewRunVariant) => void;
+  canRetry: boolean;
+  onRetry: () => void;
 };
 
-export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
+export const AiReviewRuleCounts = ({ rule, canRetry, onRetry }: Props) => {
   const { t } = useTranslate();
   const isScoreOnly = rule.mode === 'SCORE_ONLY';
   const counts = rule.counts;
@@ -84,24 +64,15 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
     return null;
   }
 
-  const waitingTip = isScoreOnly
-    ? t('ai_review_rule_waiting_score_tooltip', { count: counts.backlog })
-    : t('ai_review_rule_waiting_review_tooltip', { count: counts.backlog });
-  const waitingAction = isScoreOnly
-    ? t('ai_review_rule_score_waiting', { count: counts.backlog })
-    : t('ai_review_rule_review_waiting', { count: counts.backlog });
+  const notReviewedText = isScoreOnly
+    ? t('ai_review_rule_not_scored_tooltip', { count: counts.backlog })
+    : t('ai_review_rule_not_reviewed_tooltip', { count: counts.backlog });
   const markedText = t('ai_review_rule_counts_marked', {
     count: counts.autoReviewed,
   });
   const failedText = t('ai_review_rule_counts_failed_tooltip', {
     count: counts.failed,
   });
-  const waitingContent = (
-    <>
-      <Hourglass03 />
-      {counts.backlog}
-    </>
-  );
 
   return (
     <StyledCounts
@@ -129,32 +100,28 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
             </StyledStat>
           </Tooltip>
         )}
-        {counts.backlog > 0 &&
-          (canRun ? (
-            <Tooltip
-              title={`${waitingTip} · ${waitingAction}`}
-              disableInteractive
+        {counts.backlog > 0 && (
+          <Tooltip
+            title={
+              <>
+                <div data-cy="ai-review-rule-not-reviewed-tooltip">
+                  {notReviewedText}
+                </div>
+                <div>{t('ai_review_rule_form_batch_operation_hint')}</div>
+              </>
+            }
+            disableInteractive
+          >
+            <StyledStat
+              role="img"
+              aria-label={notReviewedText}
+              data-cy="ai-review-rule-not-reviewed"
             >
-              <StyledStatButton
-                onClick={() => onRun(runVariantForMode(rule.mode))}
-                aria-label={`${waitingTip} · ${waitingAction}`}
-                data-cy="ai-review-rule-review-now"
-              >
-                {waitingContent}
-              </StyledStatButton>
-            </Tooltip>
-          ) : (
-            <Tooltip title={waitingTip} disableInteractive>
-              <StyledStat
-                role="img"
-                aria-label={waitingTip}
-                data-cy="ai-review-rule-waiting"
-              >
-                {waitingContent}
-              </StyledStat>
-            </Tooltip>
-          ))}
-        {/* Score only rules never showed failures; that stays. */}
+              <Circle />
+              {counts.backlog}
+            </StyledStat>
+          </Tooltip>
+        )}
         {!isScoreOnly && counts.failed > 0 && (
           <Tooltip title={failedText} disableInteractive>
             <StyledStat
@@ -169,12 +136,12 @@ export const AiReviewRuleCounts = ({ rule, canRun, onRun }: Props) => {
           </Tooltip>
         )}
       </StyledStats>
-      {canRun && !isScoreOnly && counts.failed > 0 && (
+      {canRetry && !isScoreOnly && counts.failed > 0 && (
         <Link
           component="button"
           color="inherit"
           underline="hover"
-          onClick={() => onRun('retry')}
+          onClick={onRetry}
           sx={(theme) => ({
             '&:hover': { color: theme.palette.primary.main },
           })}

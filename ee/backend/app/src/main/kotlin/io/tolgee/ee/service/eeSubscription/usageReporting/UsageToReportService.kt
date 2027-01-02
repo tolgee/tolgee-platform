@@ -48,15 +48,15 @@ class UsageToReportService(
    * @return A DTO containing the current usage data and reporting status
    */
   @Cacheable(Caches.EE_LAST_REPORTED_USAGE, key = "1")
-  fun findOrCreateUsageToReport(): UsageToReportDto {
+  fun findOrCreateUsageToReport(): UsageToReportDto = findOrCreateUsageToReportNoCache()
+
+  /** The cached figure can be stale: a concurrent reader may re-cache it after the evict. */
+  fun findOrCreateUsageToReportNoCache(): UsageToReportDto {
     return tryUntilItDoesntBreakConstraint {
-      val dto = findDto()
-
-      if (dto == null) {
+      findDto() ?: run {
         self.create()
+        findDto() ?: throw IllegalStateException("Usage to report should be present in database")
       }
-
-      findDto() ?: throw IllegalStateException("Usage to report should be present in database")
     }
   }
 

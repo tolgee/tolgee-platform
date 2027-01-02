@@ -27,10 +27,10 @@ class AiPromptCustomizationTestData : BaseTestData() {
   private val outsiderBuilder = root.addUserAccount { username = "outsider" }
   val outsiderPat: Pat = outsiderBuilder.addPat { description = "outsider" }.self
 
-  val editApiKey = addApiKey("edit_api_key", user, Scope.PROJECT_EDIT, Scope.LANGUAGES_EDIT)
+  val editApiKey = addApiKey("edit_api_key", user, Scope.PROMPTS_EDIT)
   val projectEditApiKey = addApiKey("project_edit_api_key", user, Scope.PROJECT_EDIT)
   val translationsViewApiKey = addApiKey("translations_view_api_key", user, Scope.TRANSLATIONS_VIEW)
-  val memberApiKey = addApiKey("member_api_key", member, Scope.PROJECT_EDIT, Scope.TRANSLATIONS_VIEW)
+  val memberApiKey = addApiKey("member_api_key", member, Scope.PROMPTS_EDIT, Scope.TRANSLATIONS_VIEW)
 
   val otherProjectBuilder: ProjectBuilder =
     root.addProject(organizationOwner = userAccountBuilder.defaultOrganizationBuilder.self) {
@@ -49,7 +49,7 @@ class AiPromptCustomizationTestData : BaseTestData() {
     this.projectBuilder.addPermission {
       user = member
       type = null
-      scopes = arrayOf(Scope.PROJECT_EDIT, Scope.LANGUAGES_EDIT)
+      scopes = arrayOf(Scope.PROMPTS_EDIT)
     }
 
     otherProjectBuilder.build {

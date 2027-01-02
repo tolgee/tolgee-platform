@@ -32,7 +32,7 @@ class ProjectTransferringE2eDataController(
         organizationService.delete(found)
       }
     }
-    listOf(data.user, data.user2, data.user).forEach { user ->
+    listOf(data.user, data.user2, data.editor).forEach { user ->
       userAccountService.findActive(user.username)?.let {
         projectService.findAllPermitted(it).forEach { repo ->
           projectService.deleteProject(repo.id!!)

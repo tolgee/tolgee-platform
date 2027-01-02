@@ -1,0 +1,9 @@
+# See issue #123
+## Heading
+##Heading
+### Heading
+#. Use #1 for C# examples
+#.# Heading
+#: file#part.ts:2
+msgid "example"
+msgstr "Example #1"

@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.ActivityService
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.activity.ModifiedEntityModel
@@ -61,12 +62,13 @@ class ProjectActivityController(
       "With `activity-contributions.view` alone, which is what a public project gives everyone, only translation " +
         "work is listed: translating, changing translation states, commenting, suggesting and edits made in the " +
         "key dialog. " +
-        "`activity.view` lists everything.",
+        "`activity.view` lists activity of all types.",
   )
   @GetMapping("")
   @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
   @AllowApiAccess
   fun getActivity(
+    @AllowedSort("timestamp", "type")
     @ParameterObject pageable: Pageable,
     @RequestParam(required = false) branch: String? = null,
   ): PagedModel<ProjectActivityModel> {
@@ -78,6 +80,7 @@ class ProjectActivityController(
         pageable = pageable,
         branchName = branch,
         types = typesVisibleToViewer(),
+        viewLanguageIds = viewLanguageIds(),
       )
     return activityPagedResourcesAssembler.toModel(views, projectActivityModelAssembler)
   }
@@ -97,6 +100,7 @@ class ProjectActivityController(
         projectId = projectHolder.project.id,
         revisionId = revisionId,
         branchName = branch,
+        viewLanguageIds = viewLanguageIds(),
       )
         ?: throw NotFoundException()
     return projectActivityModelAssembler.toModel(views)
@@ -107,6 +111,7 @@ class ProjectActivityController(
   @RequiresProjectPermissions([Scope.ACTIVITY_CONTRIBUTIONS_VIEW])
   @AllowApiAccess
   fun getModifiedEntitiesByRevision(
+    @AllowedSort("entityClass", "entityId")
     @ParameterObject pageable: Pageable,
     @PathVariable revisionId: Long,
     @Parameter(
@@ -127,11 +132,13 @@ class ProjectActivityController(
         pageable,
         filterEntityClass,
         branch,
+        viewLanguageIds(),
       )
     return modificationResourcesAssembler.toModel(page, modifiedEntityModelAssembler)
   }
 
   private fun checkRevisionVisibleToViewer(revisionId: Long) {
+    if (!activityService.isRevisionVisibleInLanguages(revisionId, viewLanguageIds())) throw NotFoundException()
     if (viewerSeesAllActivity()) return
     val type = activityService.findRevisionType(projectHolder.project.id, revisionId)
     if (type !in CommunityStatsService.CONTRIBUTION_TYPES) throw NotFoundException()
@@ -141,6 +148,8 @@ class ProjectActivityController(
     if (viewerSeesAllActivity()) return ActivityType.entries
     return CommunityStatsService.CONTRIBUTION_TYPES
   }
+
+  private fun viewLanguageIds(): Set<Long>? = securityService.getViewLanguageRestriction(projectHolder.project.id)
 
   private fun viewerSeesAllActivity(): Boolean = securityService.currentPermittedScopesContain(Scope.ACTIVITY_VIEW)
 }

@@ -6,6 +6,7 @@ import {
   executeBatchOperation,
   executeBatchOperationWithConfirmation,
   selectAll,
+  selectBatchLanguage,
   selectOperation,
 } from '../../common/batchOperations';
 import { TestDataStandardResponse } from '../../common/apiCalls/testData/generator';
@@ -94,7 +95,7 @@ describe('Batch jobs', { scrollBehavior: false }, () => {
   it('will clear translations', () => {
     selectAll();
     selectOperation('Clear translations');
-    selectLanguage('English');
+    selectBatchLanguage('en');
     cy.gcy('translation-text').contains('en').should('exist');
     executeBatchOperation();
     cy.gcy('translation-text').contains('en').should('not.exist');
@@ -103,13 +104,13 @@ describe('Batch jobs', { scrollBehavior: false }, () => {
   it('will change state to reviewed and back to translated', () => {
     selectAll();
     selectOperation('Mark as reviewed');
-    selectLanguage('English');
+    selectBatchLanguage('en');
     executeBatchOperation();
     assertHasState('en', 'Reviewed');
 
     selectAll();
     selectOperation('Mark as translated');
-    selectLanguage('English');
+    selectBatchLanguage('en');
     executeBatchOperation();
     assertHasState('en', 'Translated');
   });
@@ -137,7 +138,7 @@ describe('Batch jobs', { scrollBehavior: false }, () => {
     cy.gcy('batch-operation-copy-source-select-item')
       .contains('English')
       .click();
-    selectLanguage();
+    selectBatchLanguage('de');
     executeBatchOperation();
     cy.gcy('translations-row')
       .eq(1)
@@ -172,7 +173,7 @@ describe('Batch jobs', { scrollBehavior: false }, () => {
   };
 
   const chooseLabelInSelector = (label: string) => {
-    selectLanguage('English');
+    selectBatchLanguage('en');
     gcy('batch-operations-section').within(() => {
       gcy('translation-label-control').click();
     });
@@ -185,15 +186,6 @@ describe('Batch jobs', { scrollBehavior: false }, () => {
     gcy('translation-label').contains(label).should('be.visible');
   };
 });
-
-function selectLanguage(language = 'German') {
-  cy.gcy('batch-operations-section')
-    .findDcy('translations-language-select-form-control')
-    .click();
-  cy.gcy('translations-language-select-item').contains(language).click();
-  dismissMenu();
-  cy.gcy('translations-language-select-item').should('not.exist');
-}
 
 function assertLanguagesSelected(languages: string[]) {
   cy.gcy('batch-operations-section')

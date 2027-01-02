@@ -10,13 +10,10 @@ import io.swagger.v3.oas.annotations.media.Encoding
 import io.swagger.v3.oas.annotations.parameters.RequestBody
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.dtos.request.ImageUploadInfoDto
-import io.tolgee.exceptions.PermissionException
 import io.tolgee.hateoas.uploadedImage.UploadedImageModel
 import io.tolgee.hateoas.uploadedImage.UploadedImageModelAssembler
 import io.tolgee.model.UploadedImage
 import io.tolgee.security.authentication.AllowApiAccess
-import io.tolgee.security.authentication.AuthenticationFacade
-import io.tolgee.service.ImageUploadService
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -39,8 +36,6 @@ import org.springframework.web.multipart.MultipartFile
 @Tag(name = "Image upload")
 class V2ImageUploadController(
   private val uploadedImageModelAssembler: UploadedImageModelAssembler,
-  private val imageUploadService: ImageUploadService,
-  private val authenticationFacade: AuthenticationFacade,
   private val imageUploadFacade: ImageUploadFacade,
 ) {
   @PostMapping("", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -62,13 +57,7 @@ class V2ImageUploadController(
   fun delete(
     @PathVariable ids: Set<Long>,
   ) {
-    val images = imageUploadService.find(ids)
-    images.forEach {
-      if (it.userAccount.id != authenticationFacade.authenticatedUser.id) {
-        throw PermissionException()
-      }
-      imageUploadService.delete(it)
-    }
+    imageUploadFacade.delete(ids)
   }
 
   private val UploadedImage.model: UploadedImageModel

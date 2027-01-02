@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.component.mtBucketSizeProvider.PayAsYouGoCreditsProvider
 import io.tolgee.component.translationsLimitProvider.LimitsProvider
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isAdmin
@@ -161,6 +162,7 @@ class OrganizationController(
   fun getAll(
     @ParameterObject
     @SortDefault(sort = ["id"])
+    @AllowedSort("name", "slug")
     pageable: Pageable,
     @ParameterObject
     params: OrganizationRequestParamsDto,

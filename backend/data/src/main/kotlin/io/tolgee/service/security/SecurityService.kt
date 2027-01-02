@@ -3,6 +3,7 @@ package io.tolgee.service.security
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.ComputedPermissionDto
+import io.tolgee.dtos.cacheable.IPermission
 import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.dtos.cacheable.isAdmin
 import io.tolgee.dtos.cacheable.isSupporterOrAdmin
@@ -17,6 +18,7 @@ import io.tolgee.model.branching.BranchMergeableEntity
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TaskType
 import io.tolgee.model.enums.TranslationProtection
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.translation.Translation
 import io.tolgee.repository.KeyRepository
 import io.tolgee.security.ProjectHolder
@@ -157,9 +159,7 @@ class SecurityService(
 
     val credential = authenticationFacade.scopedCredential ?: return
     requireCoversProject(credential, projectId)
-    if (!Scope.expand(credential.scopes).contains(requiredPermission)) {
-      throw PermissionException(missingScopes = listOf(requiredPermission))
-    }
+    requireHasScope(credential, requiredPermission)
   }
 
   fun checkTaskEditScopeOrAssigned(
@@ -337,6 +337,23 @@ class SecurityService(
     )
   }
 
+  fun checkCanEditReviewedTranslations(translations: Collection<Translation>) {
+    val projectId = projectHolder.project.id
+    val denied =
+      translations.any {
+        it.state == TranslationState.REVIEWED && !canEditReviewedTranslation(projectId, it.language.id, it.key.id)
+      }
+    if (denied) throw PermissionException(missingScopes = listOf(Scope.TRANSLATIONS_STATE_EDIT))
+  }
+
+  /**
+   * Returns nothing when no project is set, which is the case in batch workers. Call it when the job is started.
+   */
+  fun getLanguageIdsWhereUserCannotEditReviewed(languageIds: Collection<Long>): List<Long> {
+    val project = projectHolder.projectOrNull ?: return emptyList()
+    return languageIds.filterNot { canEditReviewedTranslation(project.id, it, keyId = null) }
+  }
+
   fun canEditReviewedTranslation(
     projectId: Long,
     languageId: Long,
@@ -390,17 +407,18 @@ class SecurityService(
     keyId: Long,
     taskType: TaskType? = null,
   ) {
+    val projectId = projectHolder.project.id
+    checkLanguageViewPermission(projectId, listOf(languageId))
     try {
-      checkProjectPermission(projectHolder.project.id, scope)
+      checkProjectPermission(projectId, scope)
     } catch (e: PermissionException) {
-      checkProjectPermission(projectHolder.project.id, Scope.TRANSLATIONS_VIEW)
-      if (!hasTaskAssignedAccess(projectHolder.project.id)) {
-        throw e
-      }
-      if (!translationInTask(keyId, languageId, taskType)) {
-        throw e
-      }
+      if (!hasTaskAssignedAccess(projectId) || !translationInTask(keyId, languageId, taskType)) throw e
     }
+  }
+
+  fun getViewLanguageRestriction(projectId: Long): Set<Long>? {
+    if (isElevatedAsSupporterOrAdmin()) return null
+    return getComputedPermissions(projectId).viewLanguageRestriction
   }
 
   fun filterViewPermissionByTag(
@@ -430,17 +448,40 @@ class SecurityService(
     return languageIds.toSet()
   }
 
+  fun canGrant(
+    projectId: Long,
+    granted: IPermission,
+  ): Boolean =
+    try {
+      checkCanGrant(projectId, granted)
+      true
+    } catch (e: PermissionException) {
+      false
+    }
+
+  fun checkCanGrant(
+    projectId: Long,
+    granted: IPermission,
+  ) {
+    val permittedScopes = getCurrentPermittedScopes(projectId)
+    val missingScopes = granted.scopes.filter { it !in permittedScopes }
+    if (missingScopes.isNotEmpty()) {
+      throw PermissionException(missingScopes = missingScopes)
+    }
+    checkLanguagePermission(projectId) { data -> data.checkCoversLanguagesOf(granted) }
+  }
+
   private fun checkLanguagePermission(
     projectId: Long,
     permissionCheckFn: (data: ComputedPermissionDto) -> Unit,
   ) {
-    val usersPermission =
-      permissionService.getProjectPermissionData(
-        projectId,
-        authenticationFacade.authenticatedUserOrGuest.id,
-      )
-    permissionCheckFn(usersPermission.computedPermissions)
+    permissionCheckFn(getComputedPermissions(projectId))
   }
+
+  private fun getComputedPermissions(projectId: Long): ComputedPermissionDto =
+    permissionService
+      .getProjectPermissionData(projectId, authenticationFacade.authenticatedUserOrGuest.id)
+      .computedPermissions
 
   private fun checkLanguagePermissionByTag(
     projectId: Long,
@@ -529,6 +570,19 @@ class SecurityService(
 
   fun checkScreenshotsUploadPermission(projectId: Long) {
     checkProjectPermission(projectId, Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  fun checkCredentialCanManageUploadedImages() {
+    val credential = authenticationFacade.scopedCredential ?: return
+    requireHasScope(credential, Scope.SCREENSHOTS_UPLOAD)
+  }
+
+  private fun requireHasScope(
+    credential: ScopedCredential,
+    scope: Scope,
+  ) {
+    if (Scope.expand(credential.scopes).contains(scope)) return
+    throw PermissionException(missingScopes = listOf(scope))
   }
 
   fun getProjectPermissionScopesNoApiKey(
@@ -691,10 +745,13 @@ class SecurityService(
   }
 
   private fun runUnlessElevatedAsSupporterOrAdmin(runnable: () -> Unit) {
-    if (authenticationFacade.isScopedCredential || !activeUser.isSupporterOrAdmin()) {
+    if (!isElevatedAsSupporterOrAdmin()) {
       runnable()
     }
   }
+
+  private fun isElevatedAsSupporterOrAdmin(): Boolean =
+    !authenticationFacade.isScopedCredential && activeUser.isSupporterOrAdmin()
 
   private val activeUser: UserAccountDto
     get() = authenticationFacade.authenticatedUserOrGuest

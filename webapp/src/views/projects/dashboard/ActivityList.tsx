@@ -87,10 +87,10 @@ export const ActivityList: React.FC<React.PropsWithChildren<Props>> = ({
   const counter = useDateCounter();
 
   useEffect(() => {
-    if (inView) {
+    if (inView && activityLoadable.hasNextPage) {
       activityLoadable.fetchNextPage();
     }
-  }, [inView]);
+  }, [inView, activityLoadable.data]);
 
   return (
     <StyledContainer>

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.suggestion.SuggestionsFacade
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.suggestion.SuggestionFilters
 import io.tolgee.ee.data.translationSuggestion.CreateTranslationSuggestionRequest
@@ -64,6 +65,7 @@ class SuggestionController(
   @OpenApiOrderExtension(2)
   fun getSuggestions(
     @ParameterObject
+    @AllowedSort("createdAt", "updatedAt", "state")
     pageable: Pageable,
     @ParameterObject
     filters: SuggestionFilters,

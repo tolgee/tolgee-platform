@@ -1,6 +1,5 @@
 package io.tolgee.ee.service.prompt
 
-import com.github.jknack.handlebars.Handlebars
 import com.github.jknack.handlebars.HandlebarsException
 import io.tolgee.component.machineTranslation.MtValueProvider
 import io.tolgee.constants.Message
@@ -137,9 +136,6 @@ class PromptServiceEeImpl(
     prompt.basicPromptOptions = dto.basicPromptOptions?.toTypedArray()
     if (outputChanges) prompt.revision += 1
     promptRepository.save(prompt)
-    if (outputChanges && prompt.type == PromptType.REVIEW) {
-      aiReviewRuleService.switchRulesUsingPromptToScoreOnly(projectId, prompt.id)
-    }
     return withResolvedProviderName(prompt)
   }
 
@@ -158,7 +154,7 @@ class PromptServiceEeImpl(
     val prompt = this.findPrompt(projectId, promptId)
     val project = projectService.get(projectId)
     mtServiceConfigService.removePrompt(project, prompt.id)
-    if (prompt.type == PromptType.REVIEW) aiReviewRuleService.detachPromptAndSwitchToScoreOnly(projectId, prompt.id)
+    if (prompt.type == PromptType.REVIEW) aiReviewRuleService.detachPrompt(projectId, prompt.id)
     promptRepository.delete(prompt)
   }
 
@@ -173,8 +169,6 @@ class PromptServiceEeImpl(
     try {
       val params = promptVariablesHelper.getVariables(projectId, keyId, targetLanguageId)
 
-      val handlebars = PromptHandlebarsHelper.register(Handlebars())
-
       val paramsForFragments = createVariablesLazyMap(params)
 
       val fragments = params.find { it.name == "fragment" }?.props
@@ -182,8 +176,7 @@ class PromptServiceEeImpl(
       fragments?.forEach {
         val included = it.option == null || (options?.contains(it.option) ?: true)
         if (included && it.value is String) {
-          val renderedTemplate = handlebars.compileInline(it.value as String)
-          it.value = renderedTemplate.apply(paramsForFragments)
+          it.value = PromptHandlebarsHelper.render(it.value as String, paramsForFragments)
         } else {
           it.value = ""
         }
@@ -191,8 +184,7 @@ class PromptServiceEeImpl(
 
       val finalParams = createVariablesLazyMap(params)
 
-      val renderedTemplate = handlebars.compileInline(template)
-      val prompt = renderedTemplate.apply(finalParams)
+      val prompt = PromptHandlebarsHelper.render(template, finalParams)
       // remove excessive newlines and trim
       return prompt.replace(Regex("\n(\\s*\n)+"), "\n\n").trim()
     } catch (e: HandlebarsException) {

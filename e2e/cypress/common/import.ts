@@ -32,6 +32,32 @@ export const findResolutionRow = (key: string) => {
     .closestDcy('import-resolution-dialog-data-row');
 };
 
+export const importJson = (
+  projectId: number,
+  content: Record<string, string>,
+  { override, branch }: { override?: boolean; branch?: string } = {}
+) => {
+  visitImport(projectId, branch);
+  gcy('import-file-input').selectFile(
+    {
+      contents: content,
+      fileName: 'en.json',
+    },
+    { force: true }
+  );
+  gcy('import-result-total-count-cell').should(
+    'contain',
+    Object.keys(content).length
+  );
+  if (override) {
+    gcy('import-result-resolve-button').click();
+    gcy('import-resolution-dialog-accept-imported-button').click();
+    gcy('import-resolution-dialog-close-button').click();
+  }
+  gcy('import_apply_import_button').click();
+  gcy('import-result-row').should('not.exist');
+};
+
 export const visitImport = (projectId: number, branchName?: string) => {
   cy.visit(
     `${HOST}/projects/${projectId}/import${

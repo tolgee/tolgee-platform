@@ -7,6 +7,7 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.glossary.GlossaryFacade
 import io.tolgee.component.reporting.BusinessEventPublisher
 import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.GlossaryModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.glossary.SimpleGlossaryModelAssembler
@@ -140,6 +141,7 @@ class GlossaryController(
   fun getAll(
     @PathVariable
     organizationId: Long,
+    @AllowedSort("name", "baseLanguageTag")
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
   ): PagedModel<SimpleGlossaryModel> {
@@ -155,6 +157,7 @@ class GlossaryController(
   fun getAllWithStats(
     @PathVariable
     organizationId: Long,
+    @AllowedSort("name", "baseLanguageTag")
     @ParameterObject pageable: Pageable,
     @RequestParam("search") search: String?,
   ): PagedModel<SimpleGlossaryWithStatsModel> {

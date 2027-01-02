@@ -8,8 +8,10 @@ import io.tolgee.constants.Feature
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.development.QaTestData
 import io.tolgee.ee.utils.QaTestUtil
+import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.model.UserAccount
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -39,11 +41,13 @@ class QaBatchOperationTest : ProjectAuthControllerTest("/v2/projects/") {
   private lateinit var batchJobService: BatchJobService
 
   lateinit var testData: QaTestData
+  private lateinit var frenchTranslator: UserAccount
 
   @BeforeEach
   fun setup() {
     enabledFeaturesProvider.forceEnabled = setOf(Feature.QA_CHECKS)
     testData = QaTestData()
+    frenchTranslator = testData.addMemberTranslatingOnly(testData.frenchLanguage)
     testDataService.saveTestData(testData.root)
     qa.testData = testData
     userAccount = testData.user
@@ -97,6 +101,19 @@ class QaBatchOperationTest : ProjectAuthControllerTest("/v2/projects/") {
             .count { it.type == BatchJobType.QA_CHECK }
         assertThat(qaJobCount).isGreaterThan(initialQaJobCount)
       }
+    }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `recheck without languages leaves out languages the user cannot translate`() {
+    userAccount = frenchTranslator
+
+    performProjectAuthPost(
+      "start-batch-job/qa-check",
+      mapOf("keyIds" to listOf(testData.freshFrKey.id)),
+    ).andIsOk.andAssertThatJson {
+      node("totalItems").isEqualTo(1)
     }
   }
 }

@@ -3,6 +3,7 @@ package io.tolgee.mcp.tools
 import io.modelcontextprotocol.client.McpSyncClient
 import io.tolgee.AbstractMcpTest
 import io.tolgee.development.testDataBuilder.data.BaseTestData
+import io.tolgee.fixtures.generateImage
 import io.tolgee.model.enums.Scope
 import io.tolgee.testing.assertions.Assertions.assertThat
 import io.tolgee.util.executeInNewTransaction
@@ -383,11 +384,7 @@ class McpScreenshotToolsTest : AbstractMcpTest() {
       )
     val restrictedClient = createMcpClientWithPak(restricted.apiKey.encodedKey!!)
     val imageId =
-      callToolAndGetJson(
-        restrictedClient,
-        "upload_image",
-        mapOf("image" to MINIMAL_PNG_BASE64),
-      )["uploadedImageId"].asLong()
+      imageUploadService.store(generateImage(), userAccountService.get(restricted.userAccountId), null).id
 
     expectToolFailure {
       callTool(

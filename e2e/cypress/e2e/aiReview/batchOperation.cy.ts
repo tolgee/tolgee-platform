@@ -57,14 +57,28 @@ describe('AI review batch operation', () => {
     }).should('be.visible');
   });
 
-  it('warns above 1000 translations', () => {
+  it('warns that AI review can use a lot of MT credits', () => {
+    visit();
+    view.openAiReviewRunDialog().assertVariant('review');
+    gcy('ai-review-run-warning').should('be.visible');
+  });
+
+  it('shows how many translations reuse a stored score', () => {
     visit();
     cy.intercept('POST', '**/ai-review/run/preview', {
       statusCode: 200,
-      body: { toReview: 1500, scoreOnlyRunCount: 0, skipped: {} },
+      body: {
+        toReview: 5,
+        scoreOnlyRunCount: 0,
+        reusedScoreCount: 3,
+        skipped: {},
+        overriddenToReReview: 0,
+      },
     });
     view.openAiReviewRunDialog().assertVariant('review');
-    gcy('ai-review-run-warning').should('be.visible');
+    gcyAdvanced({ value: 'ai-review-run-reused-count', count: '3' }).should(
+      'be.visible'
+    );
   });
 
   it('start runs a visible job to completion', () => {

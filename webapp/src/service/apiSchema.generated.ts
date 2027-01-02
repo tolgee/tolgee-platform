@@ -490,7 +490,7 @@ export interface paths {
     delete: operations["deleteProject"];
   };
   "/v2/projects/{projectId}/activity": {
-    /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+    /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists activity of all types. */
     get: operations["getActivity_1"];
   };
   "/v2/projects/{projectId}/activity/revisions/{revisionId}": {
@@ -653,7 +653,7 @@ export interface paths {
     delete: operations["delete_4"];
   };
   "/v2/projects/{projectId}/content-storages/{id}/test": {
-    /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided) */
+    /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same) */
     post: operations["testExisting"];
   };
   "/v2/projects/{projectId}/contributors": {
@@ -869,6 +869,7 @@ export interface paths {
      * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
      *
      * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+     * The request is rejected when one of them is reviewed, the project protects reviewed translations and you cannot change translation states.
      * Without languages, only untranslated languages the caller may translate are filled.
      */
     put: operations["autoTranslate"];
@@ -1035,11 +1036,11 @@ export interface paths {
     post: operations["assignTranslationLabel"];
   };
   "/v2/projects/{projectId}/start-batch-job/clear-translations": {
-    /** Clear translation values for provided keys in selected languages. */
+    /** Clear translation values for provided keys in selected languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["clearTranslations"];
   };
   "/v2/projects/{projectId}/start-batch-job/copy-translations": {
-    /** Copy translation values from one language to other languages. */
+    /** Copy translation values from one language to other languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["copyTranslations"];
   };
   "/v2/projects/{projectId}/start-batch-job/delete-keys": {
@@ -1049,11 +1050,11 @@ export interface paths {
     post: operations["hardDeleteKeys"];
   };
   "/v2/projects/{projectId}/start-batch-job/machine-translate": {
-    /** Translate provided keys to provided languages through primary MT provider. */
+    /** Translate provided keys to provided languages through primary MT provider. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["machineTranslation"];
   };
   "/v2/projects/{projectId}/start-batch-job/pre-translate-by-tm": {
-    /** Pre-translate provided keys to provided languages by TM. */
+    /** Pre-translate provided keys to provided languages by TM. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["translate"];
   };
   "/v2/projects/{projectId}/start-batch-job/qa-check": {
@@ -1438,6 +1439,10 @@ export interface paths {
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
   };
+  "/v2/user/mfa/totp/setup": {
+    /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
+    post: operations["setUpTotp"];
+  };
   "/v2/user/passkeys": {
     /** Returns passkeys of the current user */
     get: operations["listPasskeys"];
@@ -1596,6 +1601,8 @@ export interface components {
     AiReviewRunPreviewModel: {
       /** Format: int64 */
       overriddenToReReview: number;
+      /** Format: int64 */
+      reusedScoreCount: number;
       /** Format: int64 */
       scoreOnlyRunCount: number;
       skipped: { [key: string]: number };
@@ -3488,6 +3495,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       isPayAsYouGo: boolean;
       /** Format: int64 */
@@ -3865,6 +3873,7 @@ export interface components {
         | "ai_review_not_an_approval"
         | "ai_review_nothing_to_review"
         | "ai_review_disabled"
+        | "ai_review_score_only_rule_already_exists"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
         | "community_profile_private"
@@ -3880,7 +3889,8 @@ export interface components {
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
         | "summary_email_is_off"
-        | "reset_password_code_expired";
+        | "reset_password_code_expired"
+        | "email_sending_temporarily_failed";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -6301,6 +6311,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       /** Format: int64 */
       id: number;
@@ -6863,6 +6874,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       /** Format: int64 */
@@ -7485,6 +7497,7 @@ export interface components {
         | "QA_CHECKS"
         | "TRANSLATION_MEMORY"
         | "AI_REVIEW"
+        | "EMPTY_HIDDEN_FEATURE"
       )[];
       free: boolean;
       hasYearlyPrice: boolean;
@@ -8289,6 +8302,7 @@ export interface components {
         | "ai_review_not_an_approval"
         | "ai_review_nothing_to_review"
         | "ai_review_disabled"
+        | "ai_review_score_only_rule_already_exists"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
         | "community_profile_private"
@@ -8304,7 +8318,8 @@ export interface components {
         | "admin_access_not_allowed_from_ip"
         | "invalid_time_zone"
         | "summary_email_is_off"
-        | "reset_password_code_expired";
+        | "reset_password_code_expired"
+        | "email_sending_temporarily_failed";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -8510,6 +8525,10 @@ export interface components {
       /** Format: int32 */
       updated: number;
     };
+    TotpSetupResponse: {
+      setupToken: string;
+      totpKey: string;
+    };
     TranslationAgencySimpleModel: {
       avatar?: components["schemas"]["Avatar"];
       /** Format: int64 */
@@ -8597,7 +8616,7 @@ export interface components {
        * @description Id of translation comment record
        */
       id: number;
-      /** @description People mentioned in the text as `@[user:id]`. A mention of a deleted user is not listed. */
+      /** @description People mentioned in the text as `@[user:id]` who can be mentioned in the project now. */
       mentionedUsers: components["schemas"]["SimpleUserAccountModel"][];
       /**
        * @description State of translation
@@ -9217,7 +9236,7 @@ export interface components {
     UserTotpEnableRequestDto: {
       otp: string;
       password: string;
-      totpKey: string;
+      setupToken: string;
     };
     UserUpdatePasswordRequestDto: {
       currentPassword: string;
@@ -17215,7 +17234,7 @@ export interface operations {
       };
     };
   };
-  /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists everything. */
+  /** With `activity-contributions.view` alone, which is what a public project gives everyone, only translation work is listed: translating, changing translation states, commenting, suggesting and edits made in the key dialog. `activity.view` lists activity of all types. */
   getActivity_1: {
     parameters: {
       query: {
@@ -20234,7 +20253,7 @@ export interface operations {
       };
     };
   };
-  /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided) */
+  /** Tests existing Content Storage with new configuration. (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same) */
   testExisting: {
     parameters: {
       path: {
@@ -23721,6 +23740,7 @@ export interface operations {
    * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
    *
    * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+   * The request is rejected when one of them is reviewed, the project protects reviewed translations and you cannot change translation states.
    * Without languages, only untranslated languages the caller may translate are filled.
    */
   autoTranslate: {
@@ -26858,7 +26878,7 @@ export interface operations {
       };
     };
   };
-  /** Clear translation values for provided keys in selected languages. */
+  /** Clear translation values for provided keys in selected languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   clearTranslations: {
     parameters: {
       path: {
@@ -26911,7 +26931,7 @@ export interface operations {
       };
     };
   };
-  /** Copy translation values from one language to other languages. */
+  /** Copy translation values from one language to other languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   copyTranslations: {
     parameters: {
       path: {
@@ -27068,7 +27088,7 @@ export interface operations {
       };
     };
   };
-  /** Translate provided keys to provided languages through primary MT provider. */
+  /** Translate provided keys to provided languages through primary MT provider. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   machineTranslation: {
     parameters: {
       path: {
@@ -27121,7 +27141,7 @@ export interface operations {
       };
     };
   };
-  /** Pre-translate provided keys to provided languages by TM. */
+  /** Pre-translate provided keys to provided languages by TM. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   translate: {
     parameters: {
       path: {
@@ -33925,6 +33945,49 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["UserTotpDisableRequestDto"];
+      };
+    };
+  };
+  /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
+  setUpTotp: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TotpSetupResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };

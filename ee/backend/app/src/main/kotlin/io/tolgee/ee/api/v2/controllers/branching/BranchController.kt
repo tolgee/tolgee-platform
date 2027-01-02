@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.branching.BranchesFacade
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.queryResults.branching.BranchMergeChangeView
@@ -100,6 +101,7 @@ class BranchController(
   @OpenApiOrderExtension(1)
   fun all(
     @ParameterObject
+    @AllowedSort("name", "createdAt")
     pageable: Pageable,
     @RequestParam("search", required = false)
     search: String?,
@@ -172,6 +174,7 @@ class BranchController(
   @OpenApiOrderExtension(4)
   fun getBranchMerges(
     @ParameterObject
+    @AllowedSort("mergedAt")
     pageable: Pageable,
   ): PagedModel<BranchMergeModel> {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)

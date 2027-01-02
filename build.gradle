@@ -159,6 +159,7 @@ subprojects {
     ext['commons-lang3.version'] = commonsLang3Version
     ext['netty.version'] = nettyVersion
     ext['postgresql.version'] = postgresqlVersion
+    ext['httpclient5.version'] = httpclient5Version
     ext['jackson-bom.version'] = jacksonVersion
     ext['jackson-2-bom.version'] = jackson2Version
 
@@ -223,6 +224,15 @@ ext.setTestSharding = { test ->
     }
     test.systemProperty 'tolgee.test.shard.index', shardIndex
     test.systemProperty 'tolgee.test.shard.total', shardTotal
+}
+
+// ParallelForkEnvironmentPostProcessor keeps the databases of the JVMs apart.
+ext.setParallelForks = { test ->
+    if (!System.getenv().containsKey("CI")) {
+        return
+    }
+    test.maxParallelForks = (System.getenv("TEST_FORKS") ?: "2") as int
+    test.systemProperty 'tolgee.test.forks', test.maxParallelForks
 }
 
 // Define the setTestRetry method at the root level so it can be used by all subprojects

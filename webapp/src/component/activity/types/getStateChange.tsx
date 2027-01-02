@@ -26,7 +26,7 @@ const getTranslation = (state: StateType) => {
   const translationState = TRANSLATION_STATES[state];
 
   return translationState ? (
-    <StyleWrapper>
+    <StyleWrapper data-cy="activity-state" data-cy-state={state}>
       <StyledDot style={{ background: translationState.color }} />
       <div>{translationState.translation}</div>
     </StyleWrapper>

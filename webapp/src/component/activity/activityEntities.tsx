@@ -215,6 +215,7 @@ export const activityEntities: Record<EntityEnum, EntityOptions> = {
     label(params) {
       return <T keyName="activity_entity_screenshot" params={params} />;
     },
+    description: ['key'],
     fields: {},
     references: ({ relations }) => {
       const result: Reference[] = [];

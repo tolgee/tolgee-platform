@@ -26,7 +26,6 @@ import java.time.Duration
 @ContextRecreatingTest
 @SpringBootTest(
   properties = [
-    "tolgee.authentication.secured-image-retrieval=true",
     "tolgee.authentication.secured-image-timestamp-max-age=10000",
   ],
 )
@@ -37,13 +36,26 @@ class SecuredV2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest()
   }
 
   @Test
-  fun getScreenshotFileNoTimestamp() {
+  fun `does not serve an uploaded image without a token by default`() {
     val image = imageUploadService.store(screenshotFile, userAccount!!, null)
-    performGet("/uploaded-images/${image.filename}.jpg").andIsNotFound
+    performGet("/uploaded-images/${image.filenameWithExtension}").andIsNotFound
   }
 
   @Test
-  fun getScreenshotFileInvalidTimestamp() {
+  fun `serves an uploaded image without a token when authentication is disabled`() {
+    userAccount!!.isInitialUser = true
+    userAccountService.save(userAccount!!)
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    tolgeeProperties.authentication.enabled = false
+    try {
+      performGet("/uploaded-images/${image.filenameWithExtension}").andIsOk
+    } finally {
+      tolgeeProperties.authentication.enabled = true
+    }
+  }
+
+  @Test
+  fun `does not serve an uploaded image with an expired token`() {
     val image = imageUploadService.store(screenshotFile, userAccount!!, null)
 
     val token =
@@ -55,7 +67,23 @@ class SecuredV2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest()
       )
 
     moveCurrentDate(Duration.ofSeconds(10))
-    performGet("/uploaded-images/${image.filename}.jpg?token=$token").andIsUnauthorized
+    performGet("/uploaded-images/${image.filenameWithExtension}?token=$token").andIsUnauthorized
+  }
+
+  @Test
+  fun `does not serve an uploaded image with a token issued for another image`() {
+    val image = imageUploadService.store(screenshotFile, userAccount!!, null)
+    val otherImage = imageUploadService.store(screenshotFile, userAccount!!, null)
+
+    val token =
+      jwtService.emitTicket(
+        userAccount!!.id,
+        JwtService.TicketType.IMG_ACCESS,
+        5000,
+        mapOf("fileName" to image.filenameWithExtension),
+      )
+
+    performGet("/uploaded-images/${otherImage.filenameWithExtension}?token=$token").andIsNotFound
   }
 
   @Test

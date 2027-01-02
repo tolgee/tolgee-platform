@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
 import io.tolgee.dtos.cacheable.isAdmin
@@ -33,6 +34,7 @@ import io.tolgee.security.authentication.AuthTokenType
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.authorization.RequiresProjectPermissions
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.project.ProjectFeatureGuard
 import io.tolgee.service.project.ProjectService
 import io.tolgee.service.security.ApiKeyService
@@ -76,6 +78,12 @@ class ApiKeyController(
   @Operation(summary = "Create API key", description = "Creates new API key with provided scopes")
   @RequiresSuperAuthentication
   @OpenApiOrderExtension(1)
+  @RateLimited(
+    limit = 15,
+    refillDurationInMs = 900_000,
+    bucketName = "api-key-secret",
+    pathVariablesToDiscriminate = 0,
+  )
   fun create(
     @RequestBody @Valid
     dto: CreateApiKeyDto,
@@ -145,6 +153,7 @@ class ApiKeyController(
   @GetMapping(path = ["/api-keys"])
   @OpenApiOrderExtension(4)
   fun allByUser(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt")
     pageable: Pageable,
     @RequestParam filterProjectId: Long?,
   ): PagedModel<ApiKeyModel> {
@@ -157,7 +166,9 @@ class ApiKeyController(
   @Operation(summary = "Get all project API keys", description = "Returns all API keys for specified project")
   @RequiresProjectPermissions([Scope.ADMIN])
   @OpenApiOrderExtension(5)
-  fun allByProject(pageable: Pageable): PagedModel<ApiKeyModel> {
+  fun allByProject(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt") pageable: Pageable,
+  ): PagedModel<ApiKeyModel> {
     return apiKeyService
       .getAllByProject(projectHolder.project.id, pageable)
       .let { pagedResourcesAssembler.toModel(it, apiKeyModelAssembler) }
@@ -258,6 +269,12 @@ class ApiKeyController(
     summary = "Regenerates API key. It generates new API key value and updates its time of expiration.",
   )
   @RequiresSuperAuthentication
+  @RateLimited(
+    limit = 15,
+    refillDurationInMs = 900_000,
+    bucketName = "api-key-secret",
+    pathVariablesToDiscriminate = 0,
+  )
   fun regenerate(
     @RequestBody @Valid
     dto: RegenerateApiKeyDto,

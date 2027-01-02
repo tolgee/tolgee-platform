@@ -6,6 +6,7 @@ import io.tolgee.development.testDataBuilder.builders.ProjectBuilder
 import io.tolgee.model.Language
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
+import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.SuggestionsMode
 import io.tolgee.model.enums.TranslationSuggestionState
@@ -19,6 +20,7 @@ open class CommunityStatsTestData : BaseTestData(OWNER_USERNAME, "Community Stat
   lateinit var czech: Language
   lateinit var german: Language
   lateinit var publicKeys: List<KeyBuilder>
+  lateinit var featureBranch: Branch
   val privateProject: Project get() = project
 
   val alice: UserAccount =
@@ -76,6 +78,7 @@ open class CommunityStatsTestData : BaseTestData(OWNER_USERNAME, "Community Stat
               originalName = "Deutsch"
               flagEmoji = "🇩🇪"
             }.self
+          featureBranch = addBranch { name = "feature" }.self
           publicKeys = (1..3).map { i -> addKey { name = "key-$i" } }
           publicKeys[0]
             .addTranslation {

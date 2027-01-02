@@ -8,6 +8,7 @@ import io.tolgee.AbstractSpringTest
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.exceptions.FileStoreException
 import io.tolgee.fixtures.generateImage
+import io.tolgee.fixtures.withFixedThreadLocalRandomState
 import io.tolgee.service.ImageUploadService.Companion.UPLOADED_IMAGES_STORAGE_FOLDER_NAME
 import io.tolgee.testing.assertions.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -59,6 +60,20 @@ class ImageUploadServiceTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `deletes all size variants of the image`() {
+    val user = dbPopulator.createUserIfNotExists("user")
+    val stored = imageUploadService.store(screenshotFile, user, null)
+    val paths =
+      listOf(stored.filenameWithExtension, stored.middleSizedWithExtension, stored.thumbnailFilenameWithExtension)
+        .map { "$UPLOADED_IMAGES_STORAGE_FOLDER_NAME/$it" }
+    assertThat(paths).allMatch { fileStorage.fileExists(it) }
+
+    imageUploadService.delete(imageUploadService.find(listOf(stored.id)).single())
+
+    assertThat(paths).noneMatch { fileStorage.fileExists(it) }
+  }
+
+  @Test
   fun `keeps the file when the deleting transaction rolls back`() {
     val user = dbPopulator.createUserIfNotExists("user")
     val stored = imageUploadService.store(screenshotFile, user, null)
@@ -73,5 +88,17 @@ class ImageUploadServiceTest : AbstractSpringTest() {
 
     assertThat(fileStorage.readFile(path)).isNotEmpty
     assertThat(imageUploadService.find(listOf(stored.id))).hasSize(1)
+  }
+
+  @Test
+  fun `generates unpredictable filename`() {
+    val user = dbPopulator.createUserIfNotExists("user")
+
+    fun storeAndGetFilename() =
+      withFixedThreadLocalRandomState { imageUploadService.store(screenshotFile, user, null).filename }
+
+    val filename = storeAndGetFilename()
+    assertThat(filename).matches("[a-zA-Z0-9]{100}")
+    assertThat(storeAndGetFilename()).isNotEqualTo(filename)
   }
 }

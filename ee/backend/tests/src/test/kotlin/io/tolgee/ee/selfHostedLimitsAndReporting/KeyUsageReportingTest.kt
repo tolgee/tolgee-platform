@@ -11,6 +11,7 @@ import io.tolgee.ee.service.eeSubscription.usageReporting.UsageReportingService
 import io.tolgee.ee.service.eeSubscription.usageReporting.UsageToReportService
 import io.tolgee.ee.stubs.TolgeeCloudLicencingClientStub
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.KArgumentCaptor
@@ -48,6 +49,11 @@ class KeyUsageReportingTest : AbstractSpringTest() {
     tolgeeCloudLicencingClientStub.enableReporting = false
     eeLicenseMockRequestUtil = EeLicensingMockRequestUtil(restTemplate)
     usageToReportService.delete()
+  }
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
   }
 
   @Test

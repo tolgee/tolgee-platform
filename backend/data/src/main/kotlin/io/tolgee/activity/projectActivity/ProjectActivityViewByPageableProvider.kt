@@ -16,6 +16,7 @@ class ProjectActivityViewByPageableProvider(
   private val branchId: Long?,
   private val defaultBranchId: Long? = null,
   private val types: Collection<ActivityType> = ActivityType.entries,
+  private val viewLanguageIds: Set<Long>?,
 ) {
   fun get(): Page<ProjectActivityView> {
     val revisions = getProjectActivityRevisions(pageable)
@@ -23,14 +24,25 @@ class ProjectActivityViewByPageableProvider(
       ActivityViewByRevisionsProvider(
         applicationContext,
         revisions.content,
-        branchId,
+        BranchScope.singleOrDefault(branchId),
+        viewLanguageIds = viewLanguageIds,
       ).get()
     return PageImpl(newContent, revisions.pageable, revisions.totalElements)
   }
 
   private fun getProjectActivityRevisions(pageable: Pageable): Page<ActivityRevision> {
     val listedTypes = types.filter { !it.hideInList }
-    return activityRevisionRepository.getForProject(projectId, pageable, listedTypes, branchId, defaultBranchId)
+    if (viewLanguageIds == null) {
+      return activityRevisionRepository.getForProject(projectId, pageable, listedTypes, branchId, defaultBranchId)
+    }
+    return activityRevisionRepository.getForProjectInLanguages(
+      projectId,
+      pageable,
+      listedTypes,
+      viewLanguageIds,
+      branchId,
+      defaultBranchId,
+    )
   }
 
   private val activityRevisionRepository: ActivityRevisionRepository =

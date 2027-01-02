@@ -47,7 +47,7 @@ class SummaryEmailSender(
 ) : Logging {
   fun send(userId: Long) {
     val user = userAccountService.findActive(userId) ?: return
-    if (!NotificationEmails.hasEmailAddress(user.username)) return skipped()
+    if (!NotificationEmails.canReceiveEmail(user.username)) return skipped()
     val frontendUrl =
       frontendUrlProvider.stableUrl ?: return skipped().also { logger.warn(NotificationEmails.MISSING_FRONTEND_URL) }
     val (readAt, counters) = readAfterRunningWork(userId)
@@ -111,7 +111,7 @@ class SummaryEmailSender(
           ),
       )
     } catch (e: Exception) {
-      metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.FAILED).increment()
+      metrics.notificationEmailCounter(EMAIL_KIND, NotificationEmails.failureOutcome(e)).increment()
       throw e
     }
   }

@@ -44,7 +44,7 @@ class ResetPasswordRequestHandler(
 
     val params =
       EmailParams(
-        to = request.email,
+        to = userAccount!!.username,
         subject = if (isInitial) "Initial password configuration" else "Password reset",
         header = "Password reset",
         text =
@@ -61,7 +61,7 @@ class ResetPasswordRequestHandler(
   private fun sendErrorEmailForNonNativeAuthUser() {
     val params =
       EmailParams(
-        to = request.email,
+        to = userAccount!!.username,
         subject = "Password reset - SSO managed account",
         header = "Password reset",
         text =
@@ -110,7 +110,7 @@ class ResetPasswordRequestHandler(
   private fun generateCode(): String = RandomStringUtils.secure().nextAlphabetic(50)
 
   private fun getEncodedCodeString(code: String): String {
-    val callbackString = code + "," + request.email
+    val callbackString = code + "," + userAccount!!.username
     return Base64.getEncoder().encodeToString(callbackString.toByteArray())
   }
 

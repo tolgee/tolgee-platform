@@ -29,7 +29,6 @@ import java.time.Duration
 @ContextRecreatingTest
 @SpringBootTest(
   properties = [
-    "tolgee.authentication.secured-image-retrieval=true",
     "tolgee.authentication.secured-image-timestamp-max-age=10000",
   ],
 )
@@ -45,7 +44,7 @@ class SecuredKeyScreenshotControllerTest : AbstractV2ScreenshotControllerTest() 
   }
 
   @Test
-  fun getScreenshotFileNoTimestamp() {
+  fun `does not serve a screenshot without a token by default`() {
     executeInNewTransaction {
       val base = dbPopulator.createBase()
       val project = base.project
@@ -185,16 +184,39 @@ class SecuredKeyScreenshotControllerTest : AbstractV2ScreenshotControllerTest() 
     val testData = GuestScreenshotTestData().also { guestTestData = it }
     testDataService.saveTestData(testData.root)
 
-    val fileUrl =
-      performGet("/v2/projects/${testData.project.id}/keys/${testData.key.id}/screenshots")
-        .andIsOk
-        .andReturn()
-        .response.contentAsString
-        .let { jacksonObjectMapper().readTree(it) }
-        .at("/_embedded/screenshots/0/fileUrl")
-        .asText()
+    val fileUrl = getFirstScreenshotUrl(testData.project.id, testData.key.id)
 
     assertThat(fileUrl).contains("token=")
     performGet(fileUrl.removePrefix(tolgeeProperties.fileStorageUrl)).andIsOk
   }
+
+  @Test
+  fun `opens a private project's screenshot without a token when authentication is disabled`() {
+    val testData = GuestScreenshotTestData().also { guestTestData = it }
+    testData.makeProjectPrivate()
+    testData.makeUserInitial()
+    testDataService.saveTestData(testData.root)
+
+    tolgeeProperties.authentication.enabled = false
+    try {
+      val fileUrl = getFirstScreenshotUrl(testData.project.id, testData.key.id)
+
+      assertThat(fileUrl).doesNotContain("token=")
+      performGet(fileUrl.removePrefix(tolgeeProperties.fileStorageUrl)).andIsOk
+    } finally {
+      tolgeeProperties.authentication.enabled = true
+    }
+  }
+
+  private fun getFirstScreenshotUrl(
+    projectId: Long,
+    keyId: Long,
+  ): String =
+    performGet("/v2/projects/$projectId/keys/$keyId/screenshots")
+      .andIsOk
+      .andReturn()
+      .response.contentAsString
+      .let { jacksonObjectMapper().readTree(it) }
+      .at("/_embedded/screenshots/0/fileUrl")
+      .asText()
 }

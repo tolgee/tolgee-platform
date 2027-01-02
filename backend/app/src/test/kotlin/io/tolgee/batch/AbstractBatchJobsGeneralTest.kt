@@ -16,6 +16,14 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.atMost
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import java.time.Duration
@@ -310,9 +318,28 @@ abstract class AbstractBatchJobsGeneralTest :
   }
 
   @Test
+  fun `repopulating the queue does not extend the management exceptions retry limit`() {
+    doAnswer { batchJobChunkExecutionQueue.populateQueue() }
+      .whenever(preTranslationByTmChunkProcessor)
+      .process(any(), any(), any())
+    util.makeProgressManagerFail()
+
+    val keyCount = 100
+    val job = util.runChunkedJob(keyCount)
+    util.fastForwardToFailedJob(job)
+
+    val totalChunks = keyCount / 10
+    val totalRetries = 10
+
+    // A repopulated chunk can start right before the last failure is counted, so the count is not exact.
+    verify(preTranslationByTmChunkProcessor, atMost(2 * totalChunks * (totalRetries + 1))).process(any(), any(), any())
+    verify(progressManager, times(totalChunks))
+      .handleProgress(argThat { status == BatchJobChunkExecutionStatus.FAILED }, anyOrNull())
+  }
+
+  @Test
   fun `debounces job`() {
     currentDateProvider.forcedDate = currentDateProvider.date
-    currentDateProvider.date
 
     util.makeAutomationChunkProcessorPass()
     val firstJobId = util.runDebouncedJob().id
@@ -393,15 +420,10 @@ abstract class AbstractBatchJobsGeneralTest :
     // Verify it's retried
     val executions = batchJobService.getExecutions(job.id)
     executions.assert.size().isEqualTo(2) // 1 initial + 1 retry
-    executions
-      .last()
-      .status.assert
-      .isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
+    val finalExecution = executions.single { !it.retry }
+    finalExecution.status.assert.isEqualTo(BatchJobChunkExecutionStatus.SUCCESS)
 
-    executions
-      .last()
-      .successTargets
-      .assert
+    finalExecution.successTargets.assert
       .size()
       .isEqualTo(2) // 2 failed items in a chunk are retried successfully
   }

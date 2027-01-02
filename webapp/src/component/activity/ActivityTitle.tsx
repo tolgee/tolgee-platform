@@ -48,7 +48,13 @@ export const ActivityTitle: React.FC<React.PropsWithChildren<Props>> = ({
 
   return (
     <StyledContainer>
-      <StyledText>{title?.(titleParameters) || activity.type}</StyledText>
+      <StyledText
+        data-cy="activity-title"
+        data-cy-key-count={titleParameters.KeyCount}
+        data-cy-translation-count={titleParameters.TranslationCount}
+      >
+        {title?.(titleParameters) || activity.type}
+      </StyledText>
       <AnyReference data={filteredReferences} />
     </StyledContainer>
   );

@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.hateoas.userAccount.SimpleUserAccountModel
 import io.tolgee.hateoas.userAccount.SimpleUserAccountModelAssembler
 import io.tolgee.model.UserAccount
@@ -43,13 +44,13 @@ class MentionableUsersController(
   @RequiresProjectPermissions([Scope.TRANSLATIONS_COMMENTS_ADD])
   @AllowApiAccess
   fun getMentionableUsers(
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
   ): PagedModel<SimpleUserAccountModel> {
     val users =
       userAccountService.findMentionable(
         projectId = projectHolder.project.id,
-        withContributors = projectHolder.project.public,
         search = search,
         searchUsername = securityService.shouldExposeMemberInfo(),
         pageable = pageable,

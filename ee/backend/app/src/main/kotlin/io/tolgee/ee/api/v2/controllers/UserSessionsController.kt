@@ -3,6 +3,7 @@ package io.tolgee.ee.api.v2.controllers
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.ee.api.v2.hateoas.assemblers.UserSessionModelAssembler
 import io.tolgee.ee.api.v2.hateoas.model.UserSessionModel
 import io.tolgee.ee.service.accountSecurity.AccountRevocationService
@@ -41,6 +42,7 @@ class UserSessionsController(
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
   fun getAll(
+    @AllowedSort("type", "createdAt", "lastUsedAt", "expiresAt")
     @ParameterObject pageable: Pageable,
   ): PagedModel<UserSessionModel> {
     val sessions =

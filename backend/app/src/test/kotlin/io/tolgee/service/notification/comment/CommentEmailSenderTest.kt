@@ -85,6 +85,21 @@ class CommentEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a stored token of someone outside the project is not shown as a name`() {
+    val tom = testData.tom.self
+    val commentId = comment("hi")
+    jdbcTemplate.update(
+      "update translation_comment set text = ? where id = ?",
+      "@[user:${testData.zed.self.id}] hi",
+      commentId,
+    )
+
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
+
+    emailTestUtil.singleEmailContent.assert.doesNotContain("Zed Stranger")
+  }
+
+  @Test
   fun `a reply email says it is a reply`() {
     val commentId = comment("Thanks")
 
@@ -138,6 +153,22 @@ class CommentEmailSenderTest : AbstractSpringTest() {
     commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
 
     emailTestUtil.verifyTimesEmailSent(0)
+  }
+
+  @Test
+  fun `an email to a non-ASCII address is counted as skipped, not as sent`() {
+    val tom = testData.tom.self
+    tom.username = "łukasz@example.com"
+    jdbcTemplate.update("update user_account set username = ? where id = ?", tom.username, tom.id)
+    val before = counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "skipped")
+    val commentId = comment("@[user:${tom.id}] hi")
+
+    commentEmailSender.send(NotificationEmailTarget.comment(tom.id, commentId, NotificationType.COMMENT_MENTION))
+
+    emailTestUtil.verifyTimesEmailSent(0)
+    counterCount("tolgee.notifications.email", "kind", "COMMENT_MENTION", "outcome", "skipped")
+      .assert
+      .isEqualTo(before + 1)
   }
 
   @Test

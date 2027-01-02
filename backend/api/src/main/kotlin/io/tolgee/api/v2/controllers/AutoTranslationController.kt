@@ -33,6 +33,7 @@ class AutoTranslationController(
 You need to set at least one of useMachineTranslation or useTranslationMemory to true.
 
 When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+The request is rejected when one of them is reviewed, the project protects reviewed translations and you cannot change translation states.
 Without languages, only untranslated languages the caller may translate are filled.
     """,
   )

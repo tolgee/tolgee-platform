@@ -22,7 +22,7 @@ jobs:
         uses: ./.github/actions/upload-backend-build
 
   backend-test:
-    name: BT ‍🔎
+    name: BT ‍🔎 (${{ matrix.command }}${{ matrix.shard_total != '' && format(' shard {0}/{1}', matrix.shard_index, matrix.shard_total) || '' }})
     needs: [backend-build]
     runs-on: ubuntu-24.04
     strategy:
@@ -39,6 +39,46 @@ jobs:
             "security:test",
             "ktlint:test",
           ]
+        shard_index: [""]
+        shard_total: [""]
+        include:
+          - command: "server-app:runStandardTests"
+            shard_index: "0"
+            shard_total: "4"
+          - command: "server-app:runStandardTests"
+            shard_index: "1"
+            shard_total: "4"
+          - command: "server-app:runStandardTests"
+            shard_index: "2"
+            shard_total: "4"
+          - command: "server-app:runStandardTests"
+            shard_index: "3"
+            shard_total: "4"
+          - command: "server-app:runContextRecreatingTests"
+            shard_index: "0"
+            shard_total: "2"
+          - command: "server-app:runContextRecreatingTests"
+            shard_index: "1"
+            shard_total: "2"
+          - command: "ee-test:test"
+            shard_index: "0"
+            shard_total: "3"
+          - command: "ee-test:test"
+            shard_index: "1"
+            shard_total: "3"
+          - command: "ee-test:test"
+            shard_index: "2"
+            shard_total: "3"
+        exclude:
+          - command: "server-app:runStandardTests"
+            shard_index: ""
+            shard_total: ""
+          - command: "server-app:runContextRecreatingTests"
+            shard_index: ""
+            shard_total: ""
+          - command: "ee-test:test"
+            shard_index: ""
+            shard_total: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -62,13 +102,16 @@ jobs:
           SKIP_SERVER_BUILD: true
           SKIP_EMAIL_BUILD: true
           DETECT_FLAKY_TESTS: true
+          SHARD_INDEX: ${{ matrix.shard_index }}
+          SHARD_TOTAL: ${{ matrix.shard_total }}
 
       - name: Get report name
         id: reportName
         if: always()
         run: |
           reportName=${{ matrix.command }}
-          echo "reportName=${reportName//\:/_}" >> $GITHUB_OUTPUT
+          suffix=${{ matrix.shard_total != '' && format('_shard{0}', matrix.shard_index) || '' }}
+          echo "reportName=${reportName//\:/_}${suffix}" >> $GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -81,7 +124,7 @@ jobs:
         uses: dorny/test-reporter@3eeb9fc888e82e8be2fb356bbeec2750231672bc # v1
         if: always()
         with:
-          name: Test report for ${{ matrix.command }}
+          name: Test report for ${{ matrix.command }}${{ matrix.shard_total != '' && format(' shard {0}/{1}', matrix.shard_index, matrix.shard_total) || '' }}
           path: "**/build/test-results/**/TEST-*.xml"
           fail-on-error: false
           reporter: java-junit

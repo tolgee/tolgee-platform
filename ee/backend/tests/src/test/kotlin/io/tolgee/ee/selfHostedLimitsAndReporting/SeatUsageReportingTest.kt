@@ -10,6 +10,7 @@ import io.tolgee.ee.stubs.TolgeeCloudLicencingClientStub
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.testing.assert
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.KArgumentCaptor
@@ -40,6 +41,12 @@ class SeatUsageReportingTest : AbstractSpringTest() {
   fun setup() {
     eeLicenseMockRequestUtil = EeLicensingMockRequestUtil(restTemplate)
     tolgeeCloudLicencingClientStub.enableReporting = false
+  }
+
+  @AfterEach
+  fun cleanup() {
+    tolgeeCloudLicencingClientStub.enableReporting = false
+    clearForcedDate()
   }
 
   @Test

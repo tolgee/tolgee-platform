@@ -6,6 +6,7 @@ package io.tolgee.api.v2.controllers.dataImport
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.hateoas.dataImport.ImportLanguageModel
@@ -92,6 +93,7 @@ class V2ImportLanguagesController(
     search: String? = null,
     @ParameterObject
     @SortDefault("keyName")
+    @AllowedSort("text")
     pageable: Pageable,
   ): PagedModel<ImportTranslationModel> {
     val importLanguage = getOwnImportLanguage(languageId)

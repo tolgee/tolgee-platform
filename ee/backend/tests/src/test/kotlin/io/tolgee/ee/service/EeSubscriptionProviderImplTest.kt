@@ -58,6 +58,7 @@ class EeSubscriptionProviderImplTest : AbstractSpringTest() {
     schedulingManager.cancelAll()
     eeSubscriptionServiceImpl.delete()
     eeProperties.checkPeriodInMs = oldCheckPeriodProperty
+    clearForcedDate()
   }
 
   @Test

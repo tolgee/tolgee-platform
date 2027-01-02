@@ -31,6 +31,8 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
   lateinit var testData: QaTestData
   lateinit var jwtToken: String
   private lateinit var serverAdmin: UserAccount
+  private lateinit var englishViewer: UserAccount
+  private lateinit var frenchViewer: UserAccount
 
   private val wsHelpers = mutableListOf<QaPreviewWebSocketTestHelper>()
 
@@ -45,6 +47,8 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
     enabledFeaturesProvider.forceEnabled = setOf(Feature.QA_CHECKS)
     testData = QaTestData()
     serverAdmin = testData.addServerAdmin()
+    englishViewer = testData.addMemberViewingOnly(testData.englishLanguage)
+    frenchViewer = testData.addMemberViewingOnly(testData.frenchLanguage)
     testDataService.saveTestData(testData.root)
     qa.testData = testData
     userAccount = testData.user
@@ -284,4 +288,44 @@ class QaCheckPreviewWebSocketTest : AuthorizedControllerTest() {
     val secondIssues = ws.collectAllIssues()
     assertThat(secondIssues).isEmpty()
   }
+
+  @Test
+  fun `refuses a language the user cannot view`() {
+    assertThat(previewIssueTypes(tokenOf(englishViewer), "en", text = "")).contains("EMPTY_TRANSLATION")
+
+    val ws = createWs()
+    ws.connect()
+    ws.sendInit(tokenOf(englishViewer), testData.project.id, testData.testKey.id, "fr")
+    ws.waitForClose()
+
+    assertThat(ws.getError()).isNotNull
+    assertThat(ws.closeStatus?.code).isEqualTo(1008)
+  }
+
+  @Test
+  fun `does not compare with a base text the user cannot view`() {
+    assertThat(previewIssueTypes(jwtToken, "fr", text = "Bonjour monde")).contains("PUNCTUATION_MISMATCH")
+    assertThat(previewIssueTypes(tokenOf(frenchViewer), "fr", text = "Bonjour monde")).isEmpty()
+  }
+
+  @Test
+  fun `does not compare with a hidden base text when the language does not exist`() {
+    assertThat(previewIssueTypes(jwtToken, "xx", text = "Bonjour monde")).contains("PUNCTUATION_MISMATCH")
+    assertThat(previewIssueTypes(tokenOf(frenchViewer), "xx", text = "Bonjour monde")).isEmpty()
+  }
+
+  private fun previewIssueTypes(
+    token: String,
+    languageTag: String,
+    text: String,
+  ): List<Any?> {
+    val ws = createWs()
+    ws.connect()
+    ws.sendInit(token, testData.project.id, testData.testKey.id, languageTag)
+    ws.sendText(text)
+    ws.waitForDone()
+    return ws.collectAllIssues().map { it["type"] }
+  }
+
+  private fun tokenOf(user: UserAccount) = jwtService.emitToken(user.id, type = UserSessionType.TEST)
 }

@@ -13,6 +13,7 @@ import { UserProfileFields } from './UserProfileFields';
 import { BaseUserSettingsView } from '../BaseUserSettingsView';
 import { LINKS } from 'tg.constants/links';
 import { messageService } from 'tg.service/MessageService';
+import { tokenService } from 'tg.service/TokenService';
 
 import { DeleteUserButton } from './DeleteUserButton';
 
@@ -72,6 +73,10 @@ export const UserProfileView: FunctionComponent<
   const history = useHistory();
   const config = useConfig();
   const isManaged = user?.accountType === 'MANAGED';
+  // useSaveBrowserTimeZoneIfMissing is just saving this zone; a different initial value would reset the edited form
+  const missingTimeZone = tokenService.isDebuggingCustomerAccount()
+    ? null
+    : Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   if (!config.authentication) {
     return <Redirect to={LINKS.AFTER_LOGIN.build()} />;
@@ -105,7 +110,7 @@ export const UserProfileView: FunctionComponent<
               email: user.username,
               currentPassword: '',
               profileVisibility: user.profileVisibility,
-              timeZone: preferences.data.timeZone ?? null,
+              timeZone: preferences.data.timeZone ?? missingTimeZone,
             } as ProfileValues
           }
           validationSchema={Validation.USER_SETTINGS(

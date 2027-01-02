@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.contentDelivery.ContentStorageRequest
 import io.tolgee.ee.api.v2.hateoas.assemblers.ContentStorageModelAssemblerEeImpl
@@ -82,6 +83,7 @@ class ContentStorageController(
   @Operation(summary = "List Content Storages")
   @AllowApiAccess
   fun list(
+    @AllowedSort("name")
     @ParameterObject pageable: Pageable,
   ): PagedModel<ContentStorageModel> {
     val page = contentStorageService.getAllInProject(projectHolder.project.id, pageable)
@@ -128,7 +130,7 @@ class ContentStorageController(
     summary = "Test existing Content Storage",
     description =
       "Tests existing Content Storage with new configuration." +
-        " (Uses existing secrets, if nulls provided)",
+        " (Uses existing secrets, if nulls provided. For S3, only when endpoint, bucket and signing region stay the same)",
   )
   @AllowApiAccess
   @RequiresFeatures(Feature.PROJECT_LEVEL_CONTENT_STORAGES)

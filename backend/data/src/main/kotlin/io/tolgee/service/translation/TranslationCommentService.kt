@@ -1,7 +1,9 @@
 package io.tolgee.service.translation
 
+import io.tolgee.constants.Message
 import io.tolgee.dtos.request.translation.comment.ITranslationCommentDto
 import io.tolgee.dtos.request.translation.comment.TranslationCommentDto
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.TranslationCommentState
@@ -97,15 +99,31 @@ class TranslationCommentService(
     return this.update(entity).also { commentNotifier.notifyNewMentions(it, previousText) }
   }
 
-  /** A token of someone who cannot be mentioned here would show their name and avatar to the commenter. */
   private fun withMentionableTokensOnly(
     text: String,
     translation: Translation,
   ): String {
-    val project = translation.key.project
     val mentionable =
-      userAccountService.findMentionableIds(project.id, project.public, CommentMentions.userIds(text))
-    return CommentMentions.replace(text) { id -> CommentMentions.token(id).takeIf { id in mentionable }.orEmpty() }
+      userAccountService.findMentionableIds(translation.key.project.id, CommentMentions.userIds(text))
+    val filtered = CommentMentions.keepOnly(text, mentionable)
+    if (filtered.isBlank()) throw BadRequestException(Message.REQUEST_VALIDATION_ERROR, listOf("text"))
+    return filtered
+  }
+
+  fun findMentionedUsersByCommentId(comments: Collection<TranslationComment>): Map<Long, List<UserAccount>> =
+    comments
+      .filter { CommentMentions.userIds(it.text).isNotEmpty() }
+      .groupBy { it.translation.key.project.id }
+      .flatMap { (projectId, projectComments) -> findMentionedUsersByCommentId(projectId, projectComments) }
+      .toMap()
+
+  private fun findMentionedUsersByCommentId(
+    projectId: Long,
+    comments: List<TranslationComment>,
+  ): List<Pair<Long, List<UserAccount>>> {
+    val ids = comments.flatMap { CommentMentions.userIds(it.text) }.toSet()
+    val users = userAccountService.findMentionableUsers(projectId, ids)
+    return comments.map { comment -> comment.id to CommentMentions.userIds(comment.text).mapNotNull { users[it] } }
   }
 
   @Transactional

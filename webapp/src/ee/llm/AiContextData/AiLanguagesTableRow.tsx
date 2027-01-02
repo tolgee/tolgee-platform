@@ -4,6 +4,7 @@ import { TABLE_FIRST_CELL } from 'tg.component/languages/tableStyles';
 import { LanguageItem } from 'tg.component/languages/LanguageItem';
 import { IconButton, styled } from '@mui/material';
 import { Plus, Edit02 } from '@untitled-ui/icons-react';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { AiLanguageDescriptionDialog } from './AiLanguageDescriptionDialog';
 
 type LanguageModel = components['schemas']['LanguageModel'];
@@ -26,6 +27,8 @@ type Props = {
 
 export const AiLanguagesTableRow = ({ language, description }: Props) => {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const { satisfiesPermission } = useProjectPermissions();
+  const canEdit = satisfiesPermission('prompts.edit');
 
   return (
     <>
@@ -40,18 +43,20 @@ export const AiLanguagesTableRow = ({ language, description }: Props) => {
         {description}
       </StyledNote>
       <StyledAction>
-        <IconButton
-          size="small"
-          onClick={() => setDialogOpen(true)}
-          data-cy="ai-languages-description-edit"
-          data-cy-language={language.tag}
-        >
-          {description ? (
-            <Edit02 width={19} height={19} />
-          ) : (
-            <Plus width={19} height={19} />
-          )}
-        </IconButton>
+        {canEdit && (
+          <IconButton
+            size="small"
+            onClick={() => setDialogOpen(true)}
+            data-cy="ai-languages-description-edit"
+            data-cy-language={language.tag}
+          >
+            {description ? (
+              <Edit02 width={19} height={19} />
+            ) : (
+              <Plus width={19} height={19} />
+            )}
+          </IconButton>
+        )}
       </StyledAction>
       {dialogOpen && (
         <AiLanguageDescriptionDialog

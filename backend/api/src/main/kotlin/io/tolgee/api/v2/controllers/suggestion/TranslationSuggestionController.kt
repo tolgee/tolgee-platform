@@ -3,6 +3,7 @@ package io.tolgee.api.v2.controllers.suggestion
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.api.v2.hateoas.invitation.TranslationMemoryItemModelAssembler
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.SuggestRequestDto
 import io.tolgee.exceptions.BadRequestException
@@ -104,6 +105,7 @@ class TranslationSuggestionController(
   fun suggestTranslationMemory(
     @RequestBody @Valid
     dto: SuggestRequestDto,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<TranslationMemoryItemModel> {
     securityService.checkScopeOrAssignedToTask(

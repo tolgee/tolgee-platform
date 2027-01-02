@@ -6,6 +6,7 @@ import io.tolgee.model.enums.Scope
 import io.tolgee.security.authentication.ScopedCredential
 import io.tolgee.security.authentication.TolgeeAuthentication
 import io.tolgee.security.authentication.withSecurityContext
+import io.tolgee.service.language.LanguageService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.util.Logging
 import io.tolgee.util.logger
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component
 class WebsocketSubscribeAuthorizer(
   @Lazy
   private val securityService: SecurityService,
+  @Lazy
+  private val languageService: LanguageService,
 ) : Logging {
   fun decide(
     authentication: TolgeeAuthentication?,
@@ -26,61 +29,80 @@ class WebsocketSubscribeAuthorizer(
       return decideForDestination(authentication, destination)
     } catch (e: NotFoundException) {
       logger.debug("Denying websocket subscription to {}: project not found", destination, e)
-      return SubscribeDecision.DENY
+      return SubscribeDecision.Deny
     }
   }
 
-  enum class SubscribeDecision {
-    ALLOW,
-    DENY,
-    UNAUTHENTICATED,
+  sealed interface SubscribeDecision {
+    data class Allow(
+      val viewableLanguages: ViewableLanguages? = null,
+    ) : SubscribeDecision
+
+    data object Deny : SubscribeDecision
+
+    data object Unauthenticated : SubscribeDecision
   }
 
   private fun decideForDestination(
     authentication: TolgeeAuthentication?,
     destination: String?,
   ): SubscribeDecision {
+    if (destination == null) return denied(destination)
     val projectId = knownTopicId(PROJECT_TOPIC, destination)
     if (projectId != null) {
-      val auth = authentication ?: return SubscribeDecision.UNAUTHENTICATED
-      if (isProjectSubscribeAllowed(auth, projectId)) return SubscribeDecision.ALLOW
-      return denied(destination)
+      val auth = authentication ?: return SubscribeDecision.Unauthenticated
+      if (!hasProjectScope(auth, projectId, Scope.KEYS_VIEW)) return denied(destination)
+      if (!WebsocketEventType.carriesLanguageData(destination)) return SubscribeDecision.Allow()
+      return SubscribeDecision.Allow(viewableLanguages(auth, projectId))
     }
 
     val userId = knownTopicId(USER_TOPIC, destination)
     if (userId != null) {
-      val auth = authentication ?: return SubscribeDecision.UNAUTHENTICATED
-      if (isUserSubscribeAllowed(auth, userId)) return SubscribeDecision.ALLOW
+      val auth = authentication ?: return SubscribeDecision.Unauthenticated
+      if (isUserSubscribeAllowed(auth, userId)) return SubscribeDecision.Allow()
       return denied(destination)
     }
 
     logger.debug("Denying websocket subscription to unrecognized destination {}", destination)
-    return SubscribeDecision.DENY
+    return SubscribeDecision.Deny
   }
 
   private fun knownTopicId(
     topic: Regex,
-    destination: String?,
+    destination: String,
   ): Long? {
-    val match = topic.find(destination.orEmpty()) ?: return null
+    val match = topic.find(destination) ?: return null
     if (WebsocketEventType.entries.none { it.typeName == match.groups["type"]!!.value }) return null
     return match.groups["id"]!!.value.toLongOrNull()
   }
 
   private fun denied(destination: String?): SubscribeDecision {
     logger.debug("Denying websocket subscription to {}", destination)
-    return SubscribeDecision.DENY
+    return SubscribeDecision.Deny
   }
 
-  private fun isProjectSubscribeAllowed(
+  private fun viewableLanguages(
     authentication: TolgeeAuthentication,
     projectId: Long,
+  ): ViewableLanguages {
+    if (!hasProjectScope(authentication, projectId, Scope.TRANSLATIONS_VIEW)) return ViewableLanguages.Only(emptySet())
+    val languageIds =
+      withSecurityContext(authentication) { securityService.getViewLanguageRestriction(projectId) }
+        ?: return ViewableLanguages.All
+    val languages = languageService.getProjectLanguages(projectId).filter { it.id in languageIds }
+    return ViewableLanguages.Only(languages.map { it.tag }.toSet())
+  }
+
+  private fun hasProjectScope(
+    authentication: TolgeeAuthentication,
+    projectId: Long,
+    scope: Scope,
   ): Boolean {
     try {
       withSecurityContext(authentication) {
         securityService.checkProjectPermission(
           projectId = projectId,
-          requiredPermission = Scope.KEYS_VIEW,
+          requiredPermission = scope,
           user = authentication.principal,
         )
       }

@@ -4,6 +4,7 @@ import { T } from '@tolgee/react';
 import { ActivityTitle } from 'tg.component/activity/ActivityTitle';
 import { buildActivity } from 'tg.component/activity/activityTools';
 import { useProject } from 'tg.hooks/useProject';
+import { useBranchFromUrlPath } from 'tg.component/branching/useBranchFromUrlPath';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { ActorAvatar, ActorName } from 'tg.component/activity/SystemActor';
 
@@ -38,12 +39,13 @@ type Props = {
 
 export const PrefilterActivity = ({ revisionId }: Props) => {
   const project = useProject();
+  const branch = useBranchFromUrlPath();
 
   const { data } = useApiQuery({
     url: '/v2/projects/{projectId}/activity/revisions/{revisionId}',
     method: 'get',
     path: { projectId: project.id, revisionId: revisionId },
-    query: {},
+    query: { branch },
   });
 
   const activity = data && buildActivity(data);

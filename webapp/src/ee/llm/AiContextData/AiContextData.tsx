@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { T } from '@tolgee/react';
 import { useProject } from 'tg.hooks/useProject';
+import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
 import { useApiQuery } from 'tg.service/http/useQueryApi';
 import { BoxLoading } from 'tg.component/common/BoxLoading';
 
@@ -9,6 +10,7 @@ import { AiProjectDescription } from './AiProjectDescription';
 
 export const AiContextData = () => {
   const project = useProject();
+  const { satisfiesPermission } = useProjectPermissions();
 
   const languagesLoadable = useApiQuery({
     url: '/v2/projects/{projectId}/languages',
@@ -43,6 +45,9 @@ export const AiContextData = () => {
     languagesLoadable.data?._embedded?.languages?.filter(({ base }) => !base) ||
     [];
 
+  const description = descriptionLoadable.data?.description;
+  const canEdit = satisfiesPermission('prompts.edit');
+
   return (
     <Box>
       <Box mt={4} mb={3} gap={3} display="grid">
@@ -52,13 +57,15 @@ export const AiContextData = () => {
         <Typography>
           <T keyName="ai_customization_description" />
         </Typography>
-        <Typography variant="h6">
-          <T keyName="project_ai_prompt_title" />
-        </Typography>
+        {(description || canEdit) && (
+          <>
+            <Typography variant="h6">
+              <T keyName="project_ai_prompt_title" />
+            </Typography>
 
-        <AiProjectDescription
-          description={descriptionLoadable.data?.description}
-        />
+            <AiProjectDescription description={description} canEdit={canEdit} />
+          </>
+        )}
 
         {languages.length > 0 && (
           <>

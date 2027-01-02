@@ -7,6 +7,7 @@ import io.tolgee.model.EntityWithId
 import io.tolgee.model.Language
 import io.tolgee.model.glossary.Glossary
 import io.tolgee.model.translationMemory.TranslationMemory
+import io.tolgee.service.dataImport.ImportActivityParamsProvider
 import io.tolgee.service.translation.CommentActivityParamsProvider
 import kotlin.reflect.KClass
 
@@ -20,6 +21,7 @@ enum class ActivityType(
    * not contain any changes in fields market for activity logging
    */
   val saveWithoutModification: Boolean = false,
+  val hideWithoutChanges: Boolean = onlyCountsInList,
 ) {
   UNKNOWN,
   SET_TRANSLATION_STATE,
@@ -43,7 +45,7 @@ enum class ActivityType(
   BATCH_KEY_HARD_DELETE(true),
   CREATE_KEY,
   COMPLEX_EDIT,
-  IMPORT(true),
+  IMPORT(true, paramsProvider = ImportActivityParamsProvider::class),
   CREATE_LANGUAGE,
   EDIT_LANGUAGE,
   DELETE_LANGUAGE(restrictEntitiesInList = arrayOf(Language::class)),
@@ -124,13 +126,22 @@ enum class ActivityType(
   AI_REVIEW_RULE_CREATE,
   AI_REVIEW_RULE_UPDATE,
   AI_REVIEW_RULE_DELETE,
-  AI_REVIEW(onlyCountsInList = true),
+  AI_REVIEW(onlyCountsInList = true, hideWithoutChanges = false),
   AI_REVIEW_DEMOTION(onlyCountsInList = true),
   BRANCH_CREATE,
   BRANCH_RENAME,
   BRANCH_DELETE,
   BRANCH_PROTECTION_CHANGE,
-  BRANCH_MERGE(onlyCountsInList = true, paramsProvider = BranchMergeActivityParamsProvider::class),
+  BRANCH_MERGE(
+    onlyCountsInList = true,
+    paramsProvider = BranchMergeActivityParamsProvider::class,
+    hideWithoutChanges = false,
+  ),
   QA_ISSUE_IGNORE,
   QA_ISSUE_UNIGNORE,
+  ;
+
+  companion object {
+    val hiddenWithoutChanges = entries.filter { it.hideWithoutChanges }
+  }
 }

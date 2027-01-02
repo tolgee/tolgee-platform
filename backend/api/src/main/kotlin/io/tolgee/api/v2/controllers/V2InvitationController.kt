@@ -6,6 +6,7 @@ import io.tolgee.constants.Message
 import io.tolgee.dtos.misc.CreateOrganizationInvitationParams
 import io.tolgee.dtos.misc.CreateProjectInvitationParams
 import io.tolgee.dtos.request.organization.OrganizationInviteUserDto
+import io.tolgee.dtos.request.project.LanguagePermissions
 import io.tolgee.dtos.request.project.ProjectInviteUserDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
@@ -23,6 +24,7 @@ import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.authentication.WriteOperation
 import io.tolgee.security.authorization.RequiresOrganizationScopes
 import io.tolgee.security.authorization.RequiresProjectPermissions
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.TranslationAgencyService
 import io.tolgee.service.invitation.EeInvitationService
 import io.tolgee.service.invitation.InvitationService
@@ -133,6 +135,7 @@ class V2InvitationController(
   @Operation(summary = "Generate user invitation link for project")
   @RequiresProjectPermissions([Scope.MEMBERS_EDIT])
   @RequiresSuperAuthentication
+  @RateLimited(limit = 50, refillDurationInMs = 900_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     invitation: ProjectInviteUserDto,
@@ -145,6 +148,7 @@ class V2InvitationController(
       )
 
     val languagesPermissions = projectPermissionFacade.getLanguages(invitation, projectHolder.project.id)
+    checkCanGrant(invitation, languagesPermissions)
 
     val params =
       if (invitation.agencyId != null) {
@@ -180,6 +184,15 @@ class V2InvitationController(
     return projectInvitationModelAssembler.toModel(created)
   }
 
+  private fun checkCanGrant(
+    invitation: ProjectInviteUserDto,
+    languages: LanguagePermissions,
+  ) {
+    val projectId = projectHolder.project.id
+    invitation.type?.let { return projectPermissionFacade.checkCanGrant(projectId, it, languages) }
+    projectPermissionFacade.checkCanGrant(projectId, Scope.parse(invitation.scopes), languages)
+  }
+
   private fun validatePermissions(invitation: ProjectInviteUserDto) {
     if (!(invitation.scopes.isNullOrEmpty() xor (invitation.type == null))) {
       throw BadRequestException(Message.SET_EXACTLY_ONE_OF_SCOPES_OR_TYPE)
@@ -195,6 +208,7 @@ class V2InvitationController(
   )
   @RequiresOrganizationScopes([Scope.ORGANIZATION_MEMBERS_MANAGE])
   @RequiresSuperAuthentication
+  @RateLimited(limit = 50, refillDurationInMs = 900_000, bucketName = "invite", pathVariablesToDiscriminate = 0)
   fun inviteUser(
     @RequestBody @Valid
     dto: OrganizationInviteUserDto,

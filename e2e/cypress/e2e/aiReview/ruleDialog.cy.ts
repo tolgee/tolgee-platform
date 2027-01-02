@@ -101,13 +101,88 @@ describe('AI review rule dialog', () => {
     dialog.getScopeOption('main').should('not.exist');
   });
 
-  it('the threshold shows only for Active rules', () => {
-    const dialog = openCreateDialog(projectId);
+  it('the score-only rule keeps both modes and shows no threshold', () => {
+    rulesView.visit(projectId);
+    const dialog = rulesView.openEditDialog('Legal score only');
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.checked')
+      .and('not.be.disabled');
     gcy('ai-review-rule-form-threshold-slider').should('not.exist');
     dialog.selectActiveMode();
     gcy('ai-review-rule-form-threshold-slider').should('be.visible');
     dialog.selectScoreOnlyMode();
     gcy('ai-review-rule-form-threshold-slider').should('not.exist');
+    dialog.save();
+    waitForGlobalLoading();
+    rulesView.getRule('Legal score only').within(() => {
+      rulesView.getRuleMode('SCORE_ONLY').should('exist');
+    });
+  });
+
+  it('a new rule cannot be score only while another rule is', () => {
+    openCreateDialog(projectId);
+    gcy('ai-review-rule-form-mode-active').find('input').should('be.checked');
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.disabled');
+    gcy('ai-review-rule-form-threshold-slider').should('be.visible');
+    gcy('ai-review-rule-form-score-only-priority-warning').should('be.visible');
+    gcy('ai-review-rule-form-mode-score-only-wrapper').trigger('mouseover');
+    gcy('ai-review-rule-form-score-only-taken-hint').should('be.visible');
+  });
+
+  it('a disabled score-only rule blocks the option but shows no warning', () => {
+    rulesView.visit(projectId);
+    rulesView.toggleRule('Legal score only');
+    waitForGlobalLoading();
+    rulesView.openCreateDialog();
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.disabled');
+    gcy('ai-review-rule-form-score-only-priority-warning').should('not.exist');
+  });
+
+  it('editing one of two old score-only rules keeps it score only', () => {
+    cy.intercept('GET', '**/ai-review-rules*', (req) =>
+      req.continue((res) => {
+        res.body._embedded.aiReviewRules
+          .filter((rule) => rule.name === 'UI rule')
+          .forEach((rule) => {
+            rule.never = false;
+            rule.mode = 'SCORE_ONLY';
+          });
+      })
+    );
+    rulesView.visit(projectId);
+    rulesView.openEditDialog('UI rule');
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.checked')
+      .and('not.be.disabled');
+  });
+
+  it('a Never rule does not take the score-only slot', () => {
+    const dialog = openCreateDialog(branchingProjectId);
+    dialog.getNameInput().type('Never rule');
+    gcy('ai-review-rule-form-never').click();
+    dialog.save();
+    waitForGlobalLoading();
+    rulesView.getRule('Never rule').should('exist');
+    rulesView.openCreateDialog();
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.checked')
+      .and('not.be.disabled');
+  });
+
+  it('a project without a score-only rule starts a new rule as score only', () => {
+    openCreateDialog(branchingProjectId);
+    gcy('ai-review-rule-form-mode-score-only')
+      .find('input')
+      .should('be.checked')
+      .and('not.be.disabled');
+    gcy('ai-review-rule-form-score-only-priority-warning').should('not.exist');
   });
 
   it('Never hides prompt, mode, threshold and QA and shows the info', () => {

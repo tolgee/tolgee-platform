@@ -14,27 +14,23 @@ import io.tolgee.repository.aiReview.AiReviewRuleRepository
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
 
-/**
- * Writes an LLM outcome to the review row: status by mode and threshold, issues, score,
- * attribution, and the translation state change an approval or a demotion brings.
- */
 @Component
 class AiReviewOutcomeWriter(
   private val ruleRepository: AiReviewRuleRepository,
   private val currentDateProvider: CurrentDateProvider,
   private val entityManager: EntityManager,
 ) {
-  sealed interface LlmOutcome {
+  sealed interface ReviewOutcome {
     data class Success(
       val issues: List<AiReviewIssue>,
       val score: Int,
       val providerName: String?,
       val model: String?,
-    ) : LlmOutcome
+    ) : ReviewOutcome
 
     data class Failure(
       val reason: AiReviewFailureReason,
-    ) : LlmOutcome
+    ) : ReviewOutcome
   }
 
   data class PromptAttribution(
@@ -46,14 +42,14 @@ class AiReviewOutcomeWriter(
   fun record(
     translation: Translation,
     row: TranslationAiReview,
-    outcome: LlmOutcome,
+    outcome: ReviewOutcome,
     decision: RuleDecision.Review,
     prompt: PromptAttribution,
   ) {
-    val keepsPreviousResult = outcome is LlmOutcome.Failure && row.score != null
+    val keepsPreviousResult = outcome is ReviewOutcome.Failure && row.score != null
     when (outcome) {
-      is LlmOutcome.Success -> applySuccess(translation, row, outcome, decision)
-      is LlmOutcome.Failure -> applyFailure(row, outcome)
+      is ReviewOutcome.Success -> applySuccess(translation, row, outcome, decision)
+      is ReviewOutcome.Failure -> applyFailure(row, outcome)
     }
     if (!keepsPreviousResult) {
       attributeResult(row, decision, prompt)
@@ -74,7 +70,7 @@ class AiReviewOutcomeWriter(
   private fun applySuccess(
     translation: Translation,
     row: TranslationAiReview,
-    outcome: LlmOutcome.Success,
+    outcome: ReviewOutcome.Success,
     decision: RuleDecision.Review,
   ) {
     val status = AiReviewScoring.outcome(decision.rule.mode, outcome.score, decision.threshold)
@@ -120,7 +116,7 @@ class AiReviewOutcomeWriter(
 
   private fun applyFailure(
     row: TranslationAiReview,
-    outcome: LlmOutcome.Failure,
+    outcome: ReviewOutcome.Failure,
   ) {
     if (row.score != null) {
       row.lastFailureReason = outcome.reason

@@ -7,14 +7,19 @@ import io.tolgee.dtos.request.translation.comment.TranslationCommentWithLangKeyD
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsCreated
+import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.andPrettyPrint
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.node
+import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.enums.TranslationState
+import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assertions.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
@@ -25,13 +30,20 @@ import java.math.BigDecimal
 @AutoConfigureMockMvc
 class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects/") {
   lateinit var testData: TranslationCommentsTestData
+  lateinit var englishOnlyCommenter: UserAccount
 
   @BeforeEach
   fun setup() {
     testData = TranslationCommentsTestData()
+    englishOnlyCommenter = testData.addEnglishOnlyCommenter()
     testDataService.saveTestData(testData.root)
     this.projectSupplier = { testData.project }
     userAccount = testData.user
+  }
+
+  @AfterEach
+  fun cleanup() {
+    testDataService.cleanTestData(testData.root)
   }
 
   @ProjectJWTAuthTestMethod
@@ -62,6 +74,79 @@ class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects
         node("createdAt").isNumber.isGreaterThan(BigDecimal(1624985181827))
         node("updatedAt").isNumber.isGreaterThan(BigDecimal(1624985181827))
       }
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.SCREENSHOTS_VIEW, Scope.KEYS_VIEW, Scope.BATCH_JOBS_VIEW])
+  @Test
+  fun `does not return comments to API key without translations view scope`() {
+    performProjectAuthGet("translations/${testData.translation.id}/comments").andIsForbidden
+    performProjectAuthGet("translations/${testData.translation.id}/comments/${testData.firstComment.id}").andIsForbidden
+  }
+
+  @ProjectApiKeyAuthTestMethod(scopes = [Scope.TRANSLATIONS_VIEW])
+  @Test
+  fun `returns comments to API key with translations view scope`() {
+    performProjectAuthGet("translations/${testData.translation.id}/comments").andIsOk
+    performProjectAuthGet("translations/${testData.translation.id}/comments/${testData.firstComment.id}").andIsOk
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not return comments in language the user cannot view`() {
+    userAccount = englishOnlyCommenter
+    val czechTranslation = testData.translation
+    val czechComment = testData.firstComment
+    performProjectAuthGet("translations/${czechTranslation.id}/comments").andIsForbidden
+    performProjectAuthGet("translations/${czechTranslation.id}/comments/${czechComment.id}").andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `returns comments in language the user can view`() {
+    userAccount = englishOnlyCommenter
+    val englishTranslationId =
+      executeInNewTransaction {
+        translationService.find(testData.aKey, testData.englishLanguage).get().id
+      }
+    performProjectAuthGet("translations/$englishTranslationId/comments").andIsOk.andAssertThatJson {
+      node("page.totalElements").isEqualTo(2)
+    }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not create comment in language the user cannot view`() {
+    userAccount = englishOnlyCommenter
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      TranslationCommentDto(text = "Test"),
+    ).andIsForbidden
+    performProjectAuthPost(
+      "translations/create-comment",
+      TranslationCommentWithLangKeyDto(testData.aKey.id, testData.czechLanguage.id, text = "Test"),
+    ).andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not change comments in language the user cannot view`() {
+    userAccount = englishOnlyCommenter
+    val commentUrl = "translations/${testData.translation.id}/comments/${testData.firstComment.id}"
+    performProjectAuthPut(commentUrl, TranslationCommentDto(text = "Updated")).andIsForbidden
+    performProjectAuthPut("$commentUrl/set-state/RESOLVED", null).andIsForbidden
+    performProjectAuthDelete(commentUrl, null).andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `creates comment in language the user can view`() {
+    userAccount = englishOnlyCommenter
+    performProjectAuthPost(
+      "translations/create-comment",
+      TranslationCommentWithLangKeyDto(testData.aKey.id, testData.englishLanguage.id, text = "Test"),
+    ).andIsCreated.andAssertThatJson {
+      node("translation.text").isEqualTo("Z translation")
+    }
   }
 
   @ProjectJWTAuthTestMethod
@@ -152,6 +237,37 @@ class TranslationCommentControllerTest : ProjectAuthControllerTest("/v2/projects
     ).andIsBadRequest.andPrettyPrint.andAssertThatJson {
       node("STANDARD_VALIDATION").isObject
     }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not create comment with only mentions that are removed`() {
+    performProjectAuthPost(
+      "translations/${testData.translation.id}/comments",
+      mapOf(
+        "text" to "@[use@[user:0]r:0]",
+        "state" to "RESOLVED",
+      ),
+    ).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("request_validation_error")
+      node("params[0]").isEqualTo("text")
+    }
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not update comment to only mentions that are removed`() {
+    performProjectAuthPut(
+      "translations/${testData.translation.id}/comments/${testData.firstComment.id}",
+      mapOf(
+        "text" to "@[user:0] ",
+        "state" to "RESOLVED",
+      ),
+    ).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("request_validation_error")
+      node("params[0]").isEqualTo("text")
+    }
+    assertThat(translationCommentService.find(testData.firstComment.id)!!.text).isEqualTo("First comment")
   }
 
   @ProjectJWTAuthTestMethod

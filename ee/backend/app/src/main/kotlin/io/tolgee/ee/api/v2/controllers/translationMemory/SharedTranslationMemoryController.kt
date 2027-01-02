@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.ee.api.v2.hateoas.assemblers.translationMemory.SimpleTranslationMemoryModelAssembler
 import io.tolgee.ee.api.v2.hateoas.assemblers.translationMemory.TmAssignedProjectModelAssembler
@@ -153,6 +154,7 @@ class SharedTranslationMemoryController(
   @RequiresFeatures(Feature.TRANSLATION_MEMORY)
   fun getAll(
     @PathVariable organizationId: Long,
+    @AllowedSort("name", "type", "sourceLanguageTag")
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
   ): PagedModel<SimpleTranslationMemoryModel> {
@@ -167,6 +169,7 @@ class SharedTranslationMemoryController(
   @RequiresFeatures(Feature.TRANSLATION_MEMORY)
   fun getAllWithStats(
     @PathVariable organizationId: Long,
+    @AllowedSort("name", "type", "sourceLanguageTag")
     @ParameterObject pageable: Pageable,
     @RequestParam("search", required = false) search: String?,
     @RequestParam("type", required = false) type: String?,

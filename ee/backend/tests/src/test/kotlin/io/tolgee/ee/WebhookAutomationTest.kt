@@ -12,6 +12,7 @@ import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
 import io.tolgee.util.addSeconds
 import net.javacrumbs.jsonunit.assertj.assertThatJson
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -47,6 +48,11 @@ class WebhookAutomationTest : ProjectAuthControllerTest("/v2/projects/") {
   @BeforeEach
   fun before() {
     Mockito.reset(restTemplate, webhookRestTemplate)
+  }
+
+  @AfterEach
+  fun cleanup() {
+    clearForcedDate()
   }
 
   @Test

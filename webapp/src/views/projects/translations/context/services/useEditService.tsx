@@ -301,6 +301,16 @@ export const useEditService = ({
     return permissions.canSave || permissions.canSuggest;
   };
 
+  const canIgnoreQaIssues = (translationId: number) => {
+    const found = findTranslationInList(
+      translationService.fixedTranslations,
+      translationId
+    );
+    if (!found) return false;
+
+    return getPermissionsForTranslation(found)?.canIgnoreQaIssues ?? false;
+  };
+
   /**
    * Applies a QA correction and saves (or suggests) the translation directly,
    * without opening the editor.
@@ -407,6 +417,7 @@ export const useEditService = ({
   return {
     changeField,
     canEditTranslation,
+    canIgnoreQaIssues,
     correctTranslation,
     setEditValue,
     setEditValueString,

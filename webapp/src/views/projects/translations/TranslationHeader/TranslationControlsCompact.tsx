@@ -256,9 +256,7 @@ export const TranslationControlsCompact: React.FC<
                           }
                         );
                         history.push(
-                          selectedBranch?.name
-                            ? applyBranchToUrl(trashUrl, selectedBranch.name)
-                            : trashUrl
+                          applyBranchToUrl(trashUrl, selectedBranch?.name)
                         );
                       }}
                       data-cy="translations-trash-button"

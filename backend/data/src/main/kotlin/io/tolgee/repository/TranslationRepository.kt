@@ -34,6 +34,7 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
          and k.deletedAt is null
          and ((b.name = :branch and b.deletedAt is null) or (:branch is null and (b is null or b.isDefault)))
          and l.tag in :languages
+         and l.deletedAt is null
          and ((n.name is null and :namespace is null) or n.name = :namespace)
          and (:filterTags is null or kmt.name in :filterTags)
         group by t.id, l.tag, k.name
@@ -208,7 +209,7 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
   @Query(
     """
     select t from Translation t
-    join t.language l on l.tag in :languageTags
+    join t.language l on l.tag in :languageTags and l.deletedAt is null
     where t.key.id in :keys
   """,
   )
@@ -277,18 +278,6 @@ interface TranslationRepository : JpaRepository<Translation, Long> {
     projectId: Long,
     languageIds: Collection<Long>,
   ): List<Long>
-
-  @Query(
-    """
-    select t.id from Translation t
-    join t.key k
-    left join k.branch b
-    where k.project.id = :projectId
-      and k.deletedAt is null
-      and (b is null or b.deletedAt is null)
-    """,
-  )
-  fun getIdsByProject(projectId: Long): List<Long>
 
   @Query(
     """

@@ -7,6 +7,7 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.component.enabledFeaturesProvider.EnabledFeaturesProvider
 import io.tolgee.component.reporting.BusinessEventPublisher
 import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.prompt.PromptDto
 import io.tolgee.dtos.request.prompt.PromptRunDto
@@ -75,6 +76,7 @@ class PromptController(
   @RequiresProjectPermissions([Scope.PROMPTS_VIEW])
   @Operation(summary = "Get all prompts")
   fun getAllPaged(
+    @AllowedSort("name", "type")
     @ParameterObject pageable: Pageable,
     @RequestParam search: String?,
     @RequestParam type: PromptType?,

@@ -10,6 +10,7 @@ import io.tolgee.fixtures.andHasErrorMessage
 import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.waitForNotThrowing
+import io.tolgee.model.UserAccount
 import io.tolgee.testing.AbstractControllerTest
 import io.tolgee.testing.assert
 import org.junit.jupiter.api.AfterEach
@@ -126,13 +127,42 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
     performPasswordSet(code).andIsBadRequest.andHasErrorMessage(Message.BAD_CREDENTIALS)
   }
 
+  @Test
+  fun `reset email goes to the stored address when a look-alike address is requested`() {
+    executePasswordChangeRequest(email = LOOK_ALIKE_EMAIL)
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      emailTestUtil.assertEmailTo.isEqualTo("victim@example.com")
+    }
+    getDecodedLinkPayload().substringAfter(",").assert.isEqualTo("victim@example.com")
+  }
+
+  @Test
+  fun `SSO managed account email goes to the stored address when a look-alike address is requested`() {
+    makeAccountManaged()
+    executePasswordChangeRequest(email = LOOK_ALIKE_EMAIL)
+    waitForNotThrowing(timeout = 2000, pollTime = 25) {
+      emailTestUtil.firstMessageContent.assert.contains("single sign-on")
+      emailTestUtil.assertEmailTo.isEqualTo("victim@example.com")
+    }
+  }
+
+  private fun makeAccountManaged() {
+    val user = userAccountService.get(testData.user.id)
+    user.accountType = UserAccount.AccountType.MANAGED
+    userAccountService.save(user)
+  }
+
   private fun requestResetCode(): String {
     executePasswordChangeRequest()
+    return getDecodedLinkPayload().substringBefore(",")
+  }
+
+  private fun getDecodedLinkPayload(): String {
     lateinit var encoded: String
     waitForNotThrowing(timeout = 2000, pollTime = 25) {
       encoded = Regex("reset_password/([A-Za-z0-9+/=]+)").find(emailTestUtil.firstMessageContent)!!.groupValues[1]
     }
-    return String(Base64.getDecoder().decode(encoded)).substringBefore(",")
+    return String(Base64.getDecoder().decode(encoded))
   }
 
   private fun performPasswordSet(code: String) =
@@ -141,17 +171,22 @@ class ResetPasswordControllerTest : AbstractControllerTest() {
       ResetPassword(email = testData.user.username, code = code, password = "newPassword"),
     )
 
-  private fun executePasswordChangeRequest() {
+  private fun executePasswordChangeRequest(email: String = testData.user.username) {
     val dto =
       ResetPasswordRequest(
-        email = testData.user.username,
+        email = email,
         callbackUrl = "https://hello.com/aa/",
       )
     performPost("/api/public/reset_password_request", dto).andIsOk
   }
 
   private fun saveTestData() {
-    testData.user.username = "example@example.com"
+    testData.user.username = "victim@example.com"
     testDataService.saveTestData(testData.root)
+  }
+
+  companion object {
+    // PostgreSQL lower() turns U+0130 into a plain "i", so this matches victim@example.com
+    private const val LOOK_ALIKE_EMAIL = "v\u0130ctim@example.com"
   }
 }

@@ -3,6 +3,7 @@ package io.tolgee.development.testDataBuilder.data
 import io.tolgee.model.Language
 import io.tolgee.model.UserAccount
 import io.tolgee.model.enums.ProjectPermissionType
+import io.tolgee.model.enums.TranslationProtection
 import io.tolgee.model.enums.TranslationState
 import io.tolgee.model.key.Key
 
@@ -108,6 +109,30 @@ class AutoTranslateTestData : BaseTestData() {
         }
       }.self
   }
+
+  fun protectReviewedGerman() {
+    project.translationProtection = TranslationProtection.PROTECT_REVIEWED
+    projectBuilder.data.translations
+      .single { it.self.key === thisIsBeautifulKey && it.self.language === germanLanguage }
+      .self.state = TranslationState.REVIEWED
+  }
+
+  fun addGermanMemoryMatch(germanText: String): Key =
+    projectBuilder
+      .addKey {
+        name = "german-memory-match"
+      }.build {
+        addTranslation {
+          language = englishLanguage
+          text = "This is beautiful"
+        }
+        addTranslation {
+          language = germanLanguage
+          text = germanText
+        }
+      }.self
+
+  fun addGermanTranslator(): UserAccount = addTranslator("german-translator", germanLanguage)
 
   fun addSpanishOnlyTranslator(): UserAccount = addTranslator("spanish-only-translator", spanishLanguage)
 

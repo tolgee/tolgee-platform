@@ -50,6 +50,7 @@ import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
 import jakarta.servlet.http.HttpServletRequest
+import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.time.DateUtils
 import org.hibernate.validator.internal.constraintvalidators.bv.EmailValidator
 import org.springframework.beans.factory.annotation.Autowired
@@ -659,7 +660,7 @@ class UserAccountService(
       return
     }
 
-    if (!emailValidator.isValid(newEmail, null)) {
+    if (!emailValidator.isValid(newEmail, null) || !StringUtils.isAsciiPrintable(newEmail)) {
       // todo: Allow to specify STANDARD_VALIDATION typed errors to show errors on specific fields
       throw ValidationException(Message.VALIDATION_EMAIL_IS_NOT_VALID)
     }
@@ -871,7 +872,6 @@ class UserAccountService(
 
   fun findMentionable(
     projectId: Long,
-    withContributors: Boolean,
     search: String?,
     searchUsername: Boolean,
     pageable: Pageable,
@@ -885,7 +885,6 @@ class UserAccountService(
         viewLanguageId = null,
         editLanguageId = null,
         stateLanguageId = null,
-        withContributors = withContributors,
         search = search?.takeIf { it.isNotBlank() },
         searchUsername = searchUsername,
         pageable = PageRequest.of(pageable.pageNumber, pageable.pageSize),
@@ -894,15 +893,17 @@ class UserAccountService(
     return PageImpl(ids.content.mapNotNull { users[it] }, pageable, ids.totalElements)
   }
 
-  fun findMentionedUsers(text: String): Map<Long, UserAccount> {
-    val ids = CommentMentions.userIds(text)
-    if (ids.isEmpty()) return emptyMap()
-    return getAllByIdsIncludingDeleted(ids).filter { it.deletedAt == null }.associateBy { it.id }
+  fun findMentionableUsers(
+    projectId: Long,
+    ids: Set<Long>,
+  ): Map<Long, UserAccount> {
+    val mentionableIds = findMentionableIds(projectId, ids)
+    if (mentionableIds.isEmpty()) return emptyMap()
+    return userAccountRepository.findAllById(mentionableIds).associateBy { it.id }
   }
 
   fun findMentionableIds(
     projectId: Long,
-    withContributors: Boolean,
     ids: Set<Long>,
   ): Set<Long> {
     if (ids.isEmpty()) return emptySet()
@@ -915,7 +916,6 @@ class UserAccountService(
         viewLanguageId = null,
         editLanguageId = null,
         stateLanguageId = null,
-        withContributors = withContributors,
         search = null,
         searchUsername = false,
         ids = ids,

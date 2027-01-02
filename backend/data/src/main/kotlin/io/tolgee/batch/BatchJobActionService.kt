@@ -1,5 +1,6 @@
 package io.tolgee.batch
 
+import com.github.benmanes.caffeine.cache.Caffeine
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.instrumentation.annotations.WithSpan
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.UnexpectedRollbackException
 import tools.jackson.databind.ObjectMapper
+import java.time.Duration
 import java.util.concurrent.CancellationException
 import kotlin.coroutines.coroutineContext
 
@@ -57,6 +59,14 @@ class BatchJobActionService(
   private val projectService: ProjectService,
   private val objectMapper: ObjectMapper,
 ) : Logging {
+  /** Not kept on the queue item only: populateQueue can queue a fresh item for a chunk being processed. */
+  private val managementErrorCountByChunkExecutionId =
+    Caffeine
+      .newBuilder()
+      .expireAfterAccess(Duration.ofHours(1))
+      .build<Long, Int>()
+      .asMap()
+
   @WithSpan
   suspend fun handleItem(
     executionItem: ExecutionQueueItem,
@@ -83,7 +93,7 @@ class BatchJobActionService(
     var retryExecution: BatchJobChunkExecution? = null
     try {
       val execution =
-        catchingExceptions(executionItem) {
+        retryingOnManagementError(executionItem) {
           executeInNewTransaction(transactionManager) { transactionStatus ->
 
             val lockedExecution =
@@ -220,20 +230,22 @@ class BatchJobActionService(
     }
   }
 
-  private inline fun <reified T> catchingExceptions(
+  private inline fun <reified T> retryingOnManagementError(
     executionItem: ExecutionQueueItem,
     fn: () -> T,
   ): T? {
+    val chunkExecutionId = executionItem.chunkExecutionId
     return try {
-      fn()
+      fn()?.also { managementErrorCountByChunkExecutionId.remove(chunkExecutionId) }
     } catch (e: Throwable) {
-      logger.error("Error processing chunk ${executionItem.chunkExecutionId}", e)
+      executionItem.managementErrorRetrials = countManagementError(executionItem)
+      logger.error("Error processing chunk $chunkExecutionId", e)
       Sentry.captureException(e)
-      val maxRetries = 10
-      if (++executionItem.managementErrorRetrials > maxRetries) {
-        logger.error("Chunk ${executionItem.chunkExecutionId} failed $maxRetries times, failing...")
-        failExecution(executionItem.chunkExecutionId, e)
-        metrics.batchJobManagementTotalFailureFailedCounter.increment()
+      if (executionItem.managementErrorRetrials > MAX_MANAGEMENT_ERROR_RETRIALS) {
+        logger.error("Chunk $chunkExecutionId failed after $MAX_MANAGEMENT_ERROR_RETRIALS retries, failing...")
+        if (failExecutionIfNotCompleted(chunkExecutionId, e)) {
+          metrics.batchJobManagementTotalFailureFailedCounter.increment()
+        }
         return null
       }
       metrics.batchJobManagementFailureWithRetryCounter.increment()
@@ -243,24 +255,32 @@ class BatchJobActionService(
     }
   }
 
-  private fun failExecution(
+  private fun countManagementError(executionItem: ExecutionQueueItem): Int =
+    managementErrorCountByChunkExecutionId.compute(executionItem.chunkExecutionId) { _, counted ->
+      maxOf(counted ?: 0, executionItem.managementErrorRetrials) + 1
+    }!!
+
+  private fun failExecutionIfNotCompleted(
     chunkExecutionId: Long,
     e: Throwable,
-  ) {
+  ): Boolean {
     val execution =
       executeInNewTransaction(transactionManager) {
-        val execution = entityManager.find(BatchJobChunkExecution::class.java, chunkExecutionId)
+        val execution =
+          entityManager.find(BatchJobChunkExecution::class.java, chunkExecutionId, LockModeType.PESSIMISTIC_WRITE)
+        if (execution.status.completed) return@executeInNewTransaction null
         execution.status = BatchJobChunkExecutionStatus.FAILED
         execution.errorMessage = Message.EXECUTION_FAILED_ON_MANAGEMENT_ERROR
         execution.stackTrace = e.stackTraceToString()
         execution.errorKey = "management_error"
         entityManager.persist(execution)
         execution
-      }
+      } ?: return false
     executeInNewTransaction(transactionManager) {
       progressManager.handleProgress(execution)
     }
     progressManager.handleChunkCompletedCommitted(execution)
+    return true
   }
 
   fun publishRemoveConsuming(item: ExecutionQueueItem) {
@@ -289,5 +309,9 @@ class BatchJobActionService(
         Timeouts.SKIP_LOCKED_MILLI,
       ).resultList
       .singleOrNull()
+  }
+
+  companion object {
+    private const val MAX_MANAGEMENT_ERROR_RETRIALS = 10
   }
 }

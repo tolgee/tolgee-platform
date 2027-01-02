@@ -42,7 +42,7 @@ import org.springframework.data.domain.PageRequest
  * PostgreSQL's shared buffers.
  *
  * The fixture is populated **once** in `@BeforeAll` (the class is `@CleanDbBeforeClass`, so the
- * `CleanDbTestListener` does NOT truncate before each test method) and reused across all tests.
+ * `CleanDbTestListener` does NOT clean the database before each test method) and reused across all tests.
  *
  * ## Representative numbers
  *
@@ -358,12 +358,6 @@ class TranslationViewQueryPerfTest :
   private fun languageDtos(langs: List<Language>): Set<LanguageDto> =
     languageService.dtosFromEntities(langs, projectId).toSet()
 
-  /**
-   * `CleanDbTestListener` sets `statement_timeout = 5000` (5s) on the connection it uses for
-   * table cleanup, and that setting can leak into the pool. We lift it per-test transaction
-   * to 10 minutes so that a query regression manifests as a slow run rather than a timeout
-   * with no measurement.
-   */
   private fun liftStatementTimeout() {
     entityManager.createNativeQuery("SET LOCAL statement_timeout TO 600000").executeUpdate()
   }

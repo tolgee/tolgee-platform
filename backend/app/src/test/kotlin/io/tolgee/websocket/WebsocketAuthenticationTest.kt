@@ -152,7 +152,6 @@ class WebsocketAuthenticationTest : ProjectAuthControllerTest() {
     )
   }
 
-  /** for api key we need at least translations.view scope */
   @Test
   @ProjectApiKeyAuthTestMethod(scopes = []) // No scopes
   fun `forbidden with insufficient scopes on PAK`() {

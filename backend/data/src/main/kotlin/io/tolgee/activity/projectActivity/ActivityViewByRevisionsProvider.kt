@@ -2,6 +2,7 @@ package io.tolgee.activity.projectActivity
 
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.model.Project_
+import io.tolgee.model.Screenshot
 import io.tolgee.model.UserAccount
 import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
@@ -12,6 +13,7 @@ import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.Branch_
 import io.tolgee.model.views.activity.ModifiedEntityView
 import io.tolgee.model.views.activity.ProjectActivityView
+import io.tolgee.repository.activity.ActivityModifiedEntityRepository
 import io.tolgee.repository.activity.ActivityRevisionRepository
 import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
@@ -24,18 +26,22 @@ import org.springframework.context.ApplicationContext
 class ActivityViewByRevisionsProvider(
   private val applicationContext: ApplicationContext,
   private val revisions: Collection<ActivityRevision>,
-  private val branchId: Long? = null,
+  private val branchScope: BranchScope,
   /**
    * For Activities, which have onlyCountInList = true in io.tolgee.activity.data.ActivityType,
    * this parameter specifies what's the maximum per-entity modification to be included in the list.
    */
   private val onlyCountInListAbove: Int = 0,
+  private val viewLanguageIds: Set<Long>?,
 ) {
   val userAccountService: UserAccountService =
     applicationContext.getBean(UserAccountService::class.java)
 
   private val activityRevisionRepository: ActivityRevisionRepository =
     applicationContext.getBean(ActivityRevisionRepository::class.java)
+
+  private val activityModifiedEntityRepository: ActivityModifiedEntityRepository =
+    applicationContext.getBean(ActivityModifiedEntityRepository::class.java)
 
   private val entityManager: EntityManager =
     applicationContext.getBean(EntityManager::class.java)
@@ -87,7 +93,7 @@ class ActivityViewByRevisionsProvider(
 
     counts = getCounts()
 
-    rawModifiedEntities = getModifiedEntitiesRaw()
+    rawModifiedEntities = withoutHiddenLanguages(getModifiedEntitiesRaw())
 
     allRelationData = RelationDataProvider(entityManager, rawModifiedEntities).provide()
 
@@ -111,7 +117,7 @@ class ActivityViewByRevisionsProvider(
         val revisionIds = revisions.map { it.id }
         applicationContext
           .getBean(providerClass.java)
-          .provide(revisionIds)
+          .provide(revisionIds, branchScope, viewLanguageIds)
           .forEach(result::put)
       }
 
@@ -125,7 +131,9 @@ class ActivityViewByRevisionsProvider(
       .getModifiedEntityTypeCounts(
         revisionIds = revisionIds,
         allowedTypes = allowedTypes,
-        branchId = branchId,
+        branchId = branchScope.singleBranchId,
+        allActiveBranches = branchScope == BranchScope.AllActive,
+        viewLanguageIds = viewLanguageIds,
       ).forEach { (revisionId, entityClass, count) ->
         counts
           .computeIfAbsent(revisionId as Long) { mutableMapOf() }
@@ -184,6 +192,16 @@ class ActivityViewByRevisionsProvider(
     return entityManager.createQuery(query).resultList
   }
 
+  private fun withoutHiddenLanguages(entities: List<ActivityModifiedEntity>): List<ActivityModifiedEntity> {
+    if (viewLanguageIds == null || entities.isEmpty()) return entities
+    val visibleIds =
+      activityModifiedEntityRepository
+        .getIdsOutsideHiddenLanguages(entities.map { it.activityRevision.id }.distinct(), viewLanguageIds)
+        .map { (revisionId, entityClass, entityId) -> Triple(revisionId, entityClass, entityId) }
+        .toSet()
+    return entities.filter { Triple(it.activityRevision.id, it.entityClass, it.entityId) in visibleIds }
+  }
+
   private fun getBranchPredicate(
     cb: CriteriaBuilder,
     query: jakarta.persistence.criteria.CriteriaQuery<*>,
@@ -191,17 +209,19 @@ class ActivityViewByRevisionsProvider(
     revision: Join<ActivityModifiedEntity, ActivityRevision>,
   ): Predicate {
     val branchPath = root.get(ActivityModifiedEntity_.branchId)
-    if (branchId != null) {
-      return cb.equal(branchPath, branchId)
+    if (branchScope is BranchScope.Single) {
+      return cb.equal(branchPath, branchScope.branchId)
     }
 
     val subquery = query.subquery(Long::class.java)
     val branch = subquery.from(Branch::class.java)
     subquery.select(branch.get(Branch_.id))
     subquery.where(
-      cb.equal(branch.get(Branch_.project).get(Project_.id), revision.get(ActivityRevision_.projectId)),
-      cb.isTrue(branch.get(Branch_.isDefault)),
-      cb.isNull(branch.get(Branch_.deletedAt)),
+      *listOfNotNull(
+        cb.equal(branch.get(Branch_.project).get(Project_.id), revision.get(ActivityRevision_.projectId)),
+        cb.isNull(branch.get(Branch_.deletedAt)),
+        cb.isTrue(branch.get(Branch_.isDefault)).takeIf { branchScope == BranchScope.Default },
+      ).toTypedArray(),
     )
 
     return cb.or(
@@ -233,11 +253,23 @@ class ActivityViewByRevisionsProvider(
 
     val filter =
       cb.or(
-        cb.and(*expandFilters.toTypedArray()),
+        cb.and(*expandFilters.toTypedArray(), getVisibleChangePredicate(cb, root)),
         allActivityTypeFilter,
       )
 
     return filter
+  }
+
+  private fun getVisibleChangePredicate(
+    cb: CriteriaBuilder,
+    root: Root<ActivityModifiedEntity>,
+  ): Predicate {
+    val hasNoModification =
+      cb.function("empty_json", Boolean::class.javaObjectType, root.get(ActivityModifiedEntity_.modifications))
+    return cb.or(
+      cb.isFalse(hasNoModification),
+      cb.equal(root.get(ActivityModifiedEntity_.entityClass), Screenshot::class.simpleName),
+    )
   }
 
   private val classesToExpand: Map<Long, Set<String>>

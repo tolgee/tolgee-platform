@@ -828,12 +828,13 @@ These are known gaps, deferred to the client rounds that first exercise them:
   (`PermissionService.getProjectPermissionData`, authorship self-access) explicit — a change to how every request
   is authenticated, and so its own PR rather than part of this one.
 
-- **Account-level endpoints apply no scope narrowing to any API credential.** An OAuth token is gated by
+- **Account-level endpoints narrow an API credential by hand or not at all.** An OAuth token is gated by
   `@AllowApiAccess.tokenType` exactly as a project API key is, so both reach `/v2/user`, `/v2/user/sso` and
   `/v2/image-upload`. None of these resolves a project, so `SecurityService.getCurrentPermittedScopes` never runs
-  and neither the token's scopes nor its project set is consulted. `/v2/user` returns the account's email and
-  server role to any API credential; the API key dialogs show this as an always-included row. The notification,
-  notification settings and user task endpoints are `ONLY_PAT`.
+  and the credential's project set is not consulted. Only `/v2/image-upload` checks the credential's scopes: it
+  requires `screenshots.upload` through `SecurityService.checkCredentialCanManageUploadedImages`. `/v2/user`
+  returns the account's email and server role to any API credential; the API key dialogs show this as an
+  always-included row. The notification, notification settings and user task endpoints are `ONLY_PAT`.
 
 - **The "may an OAuth token reach this endpoint" rule still has two implementations.**
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.request.WebhookConfigRequest
 import io.tolgee.ee.api.v2.hateoas.assemblers.WebhookConfigModelAssembler
@@ -84,6 +85,7 @@ class WebhookConfigController(
   @Operation(summary = "List webhook configurations")
   @AllowApiAccess
   fun list(
+    @AllowedSort("url", "enabled", "lastExecuted", "firstFailed")
     @ParameterObject pageable: Pageable,
   ): PagedModel<WebhookConfigModel> {
     val page = webhookConfigService.findAllInProject(projectHolder.project.id, pageable)

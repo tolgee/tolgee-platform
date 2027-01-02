@@ -16,6 +16,7 @@ import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresFeatures
 import io.tolgee.security.authorization.RequiresProjectPermissions
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import jakarta.validation.Valid
 import org.springframework.hateoas.CollectionModel
@@ -38,6 +39,7 @@ class QaIssueController(
   private val qaIssueModelAssembler: QaIssueModelAssembler,
   private val translationService: TranslationService,
   private val projectQaConfigService: ProjectQaConfigService,
+  private val securityService: SecurityService,
 ) {
   @GetMapping
   @Operation(summary = "Get persisted QA issues for a translation")
@@ -50,6 +52,7 @@ class QaIssueController(
     @PathVariable translationId: Long,
   ): CollectionModel<QaIssueModel> {
     val translation = translationService.get(projectId, translationId)
+    securityService.checkLanguageViewPermission(projectId, listOf(translation.language.id))
     if (!projectQaConfigService.isLanguageQaEnabled(projectId, translation.language.id)) {
       return CollectionModel.empty()
     }
@@ -69,6 +72,7 @@ class QaIssueController(
     @PathVariable translationId: Long,
     @PathVariable issueId: Long,
   ) {
+    checkTranslatePermission(projectId, translationId)
     qaIssueService.ignoreIssue(projectId, translationId, issueId)
   }
 
@@ -83,6 +87,7 @@ class QaIssueController(
     @PathVariable translationId: Long,
     @PathVariable issueId: Long,
   ) {
+    checkTranslatePermission(projectId, translationId)
     qaIssueService.unignoreIssue(projectId, translationId, issueId)
   }
 
@@ -97,6 +102,7 @@ class QaIssueController(
     @PathVariable translationId: Long,
     @RequestBody @Valid request: QaCheckIssueIgnoreRequest,
   ) {
+    checkTranslatePermission(projectId, translationId)
     qaIssueService.ignoreIssueByParams(projectId, translationId, request)
   }
 
@@ -111,11 +117,19 @@ class QaIssueController(
     @PathVariable translationId: Long,
     @RequestBody @Valid request: QaCheckIssueIgnoreRequest,
   ): ResponseEntity<Void> {
+    checkTranslatePermission(projectId, translationId)
     val changed = qaIssueService.unignoreIssueByParams(projectId, translationId, request)
     return if (changed) {
       ResponseEntity.ok().build()
     } else {
       ResponseEntity.noContent().build()
     }
+  }
+
+  private fun checkTranslatePermission(
+    projectId: Long,
+    translationId: Long,
+  ) {
+    securityService.checkLanguageTranslatePermission(translationService.get(projectId, translationId))
   }
 }

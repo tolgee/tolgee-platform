@@ -1,6 +1,7 @@
 import { DialogContent, FormControlLabel } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 import { Form, Formik, setNestedObjectValues } from 'formik';
+import * as Yup from 'yup';
 
 import { TextField } from 'tg.component/common/form/fields/TextField';
 import { Checkbox } from 'tg.component/common/form/fields/Checkbox';
@@ -29,6 +30,8 @@ type Props = {
   data?: ContentStorageModel;
 };
 
+const TARGET_FIELDS = ['endpoint', 'bucketName', 'signingRegion'] as const;
+
 export const StorageFormS3 = ({
   data,
   onSubmit,
@@ -42,10 +45,12 @@ export const StorageFormS3 = ({
   const { t } = useTranslate();
 
   const isEdit = data?.id !== undefined;
-  const keepAsIsPlaceholder = isEdit
-    ? `<${t('storage_form_keep_as_is')}>`
-    : undefined;
-  const keepAsIsInputLabelProps = isEdit ? { shrink: true } : undefined;
+  const savedConfig = data?.s3ContentStorageConfig;
+  const canKeepSavedKeys = (values: FormResult) =>
+    !!savedConfig &&
+    TARGET_FIELDS.every(
+      (field) => values.s3ContentStorageConfig?.[field] === savedConfig[field]
+    );
 
   return (
     <Formik
@@ -53,25 +58,32 @@ export const StorageFormS3 = ({
         name: data?.name ?? '',
         publicUrlPrefix: data?.publicUrlPrefix ?? '',
         s3ContentStorageConfig: {
-          bucketName: data?.s3ContentStorageConfig?.bucketName ?? '',
+          bucketName: savedConfig?.bucketName ?? '',
           accessKey: '',
           secretKey: '',
-          path: data?.s3ContentStorageConfig?.path ?? '',
-          endpoint: data?.s3ContentStorageConfig?.endpoint ?? '',
-          signingRegion: data?.s3ContentStorageConfig?.signingRegion ?? '',
-          publicRead: data?.s3ContentStorageConfig?.publicRead ?? false,
+          path: savedConfig?.path ?? '',
+          endpoint: savedConfig?.endpoint ?? '',
+          signingRegion: savedConfig?.signingRegion ?? '',
+          publicRead: savedConfig?.publicRead ?? false,
         },
       }}
       onSubmit={(values) => {
         onSubmit(values);
       }}
-      validationSchema={
-        data
+      validationSchema={Yup.lazy((values: FormResult) =>
+        canKeepSavedKeys(values)
           ? Validation.STORAGE_FORM_S3_UPDATE
           : Validation.STORAGE_FORM_S3_CREATE
-      }
+      )}
     >
       {({ submitForm, validateForm, values, setTouched }) => {
+        const savedKeyProps = canKeepSavedKeys(values)
+          ? {
+              placeholder: `<${t('storage_form_keep_as_is')}>`,
+              InputLabelProps: { shrink: true },
+            }
+          : undefined;
+
         return (
           <Form>
             <DialogContent>
@@ -105,16 +117,16 @@ export const StorageFormS3 = ({
                     Access key
                   </LabelHint>
                 }
-                placeholder={keepAsIsPlaceholder}
-                InputLabelProps={keepAsIsInputLabelProps}
+                {...savedKeyProps}
+                inputProps={{ 'aria-label': 'Access key' }}
                 data-cy="storage-form-s3-access-key"
               />
               <TextField
                 size="small"
                 name="s3ContentStorageConfig.secretKey"
                 label="Secret key"
-                placeholder={keepAsIsPlaceholder}
-                InputLabelProps={keepAsIsInputLabelProps}
+                {...savedKeyProps}
+                inputProps={{ 'aria-label': 'Secret key' }}
                 data-cy="storage-form-s3-secret-key"
               />
               <TextField

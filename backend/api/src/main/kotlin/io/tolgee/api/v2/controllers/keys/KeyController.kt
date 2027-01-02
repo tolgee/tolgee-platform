@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
+import io.tolgee.configuration.sort.AllowedSort
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.constants.Feature
 import io.tolgee.dtos.cacheable.LanguageDto
 import io.tolgee.dtos.queryResults.KeyView
@@ -37,7 +39,6 @@ import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AllowApiAccess
 import io.tolgee.security.authentication.ReadOnlyOperation
 import io.tolgee.security.authorization.RequiresProjectPermissions
-import io.tolgee.security.authorization.UseDefaultPermissions
 import io.tolgee.service.key.KeySearchResultView
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.project.ProjectFeatureGuard
@@ -145,6 +146,7 @@ class KeyController(
   fun getAll(
     @ParameterObject
     @SortDefault("id")
+    @AllowedSort("name", "createdAt")
     pageable: Pageable,
     @RequestParam
     branch: String? = null,
@@ -197,7 +199,7 @@ class KeyController(
     summary = "Edit key and related data",
     description = "Edits key name, translations, tags, screenshots, and other data",
   )
-  @UseDefaultPermissions // Security: key permissions are checked separately in method body
+  @RequiresProjectPermissions([Scope.KEYS_VIEW]) // Security: edits are checked in KeyComplexEditHelper
   @AllowApiAccess
   fun complexEdit(
     @PathVariable
@@ -255,7 +257,7 @@ class KeyController(
     deprecated = true,
   )
   @RequestActivity(ActivityType.IMPORT)
-  @UseDefaultPermissions // Security: permissions are handled in service
+  @RequiresProjectPermissions([Scope.KEYS_VIEW]) // Security: import permissions are handled in service
   @AllowApiAccess
   fun importKeys(
     @RequestBody @Valid
@@ -310,6 +312,7 @@ class KeyController(
     languageTag: String? = null,
     @RequestParam
     branch: String? = null,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): PagedModel<KeySearchSearchResultModel> {
     val result = keyFacade.searchKeys(search, languageTag, branch, pageable)
@@ -334,7 +337,9 @@ class KeyController(
     branch: String? = null,
   ): CollectionModel<KeyWithDataModel> {
     projectFeatureGuard.checkIfUsed(Feature.BRANCHING, branch)
-    val result = keyService.getKeysInfo(dto, projectHolder.project.id, branch)
+    val projectId = projectHolder.project.id
+    val viewableTags = securityService.filterViewPermissionByTag(projectId, dto.languageTags).toList()
+    val result = keyService.getKeysInfo(dto.copy(languageTags = viewableTags), projectId, branch)
     return keyWithScreenshotsModelAssembler.toCollectionModel(result)
   }
 

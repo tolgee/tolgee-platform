@@ -23,6 +23,7 @@ import io.tolgee.service.notification.work.NotificationWorkRunner
 import io.tolgee.testing.assert
 import io.tolgee.util.executeInNewTransaction
 import jakarta.mail.internet.MimeMessage
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -36,6 +37,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mail.MailSendException
 import java.sql.Timestamp
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 import java.util.concurrent.CountDownLatch
@@ -229,6 +231,56 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
   }
 
   @Test
+  fun `a summary the smtp server refuses for now counts as throttled, not failed`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    refuseEmailsWithThrottling()
+    val failedBefore = summaryEmailCount("failed")
+    val throttledBefore = summaryEmailCount("throttled")
+
+    assertThrows<MailSendException> { send(testData.anna.id) }
+
+    summaryEmailCount("failed").assert.isEqualTo(failedBefore)
+    summaryEmailCount("throttled").assert.isEqualTo(throttledBefore + 1)
+  }
+
+  @Test
+  fun `a summary the smtp server refuses for good counts as failed`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    doThrow(MailSendException("down")).whenever(emailTestUtil.javaMailSender).send(any<MimeMessage>())
+    val failedBefore = summaryEmailCount("failed")
+    val throttledBefore = summaryEmailCount("throttled")
+
+    assertThrows<MailSendException> { send(testData.anna.id) }
+
+    summaryEmailCount("failed").assert.isEqualTo(failedBefore + 1)
+    summaryEmailCount("throttled").assert.isEqualTo(throttledBefore)
+  }
+
+  @Test
+  fun `a summary the smtp server refuses for now is sent by a later retry of the job`() {
+    counter(testData.anna.id, "NEW_KEYS", 3)
+    refuseEmailsWithThrottling()
+    val throttledBefore = summaryEmailCount("throttled")
+
+    executeInNewTransaction {
+      batchJobService.startJob(
+        request = NotificationEmailRequest(listOf(NotificationEmailTarget.summary(testData.anna.id))),
+        type = BatchJobType.NOTIFICATION_EMAIL,
+        isHidden = true,
+      )
+    }
+    waitForNotThrowing(pollTime = 100, timeout = 10_000) {
+      summaryEmailCount("throttled").assert.isEqualTo(throttledBefore + 1)
+    }
+    acceptEmailsAgain()
+
+    waitForNotThrowing(pollTime = 100, timeout = 10_000) {
+      moveCurrentDate(Duration.ofMinutes(10))
+      emailTo(testData.anna.username).assert.contains("NEW_KEYS")
+    }
+  }
+
+  @Test
   fun `a count that commits while the email is built stays for the next summary`() {
     counter(testData.anna.id, "NEW_KEYS", 5)
     doAnswer {
@@ -387,6 +439,18 @@ class SummaryEmailSenderTest : AbstractSpringTest() {
     jdbcTemplate
       .queryForList("select since from notification_summary_counter where user_id = ?", Timestamp::class.java, userId)
       .map { it!!.toInstant() }
+
+  private fun refuseEmailsWithThrottling() {
+    val throttled = SMTPSendFailedException("DATA", 454, "454 Throttling failure", null, null, null, null)
+    doThrow(MailSendException(mapOf<Any, Exception>("message" to throttled)))
+      .whenever(emailTestUtil.javaMailSender)
+      .send(any<MimeMessage>())
+  }
+
+  private fun acceptEmailsAgain() = emailTestUtil.initMocks()
+
+  private fun summaryEmailCount(outcome: String) =
+    counterCount("tolgee.notifications.email", "kind", "SUMMARY", "outcome", outcome)
 
   private fun counterCount(
     name: String,

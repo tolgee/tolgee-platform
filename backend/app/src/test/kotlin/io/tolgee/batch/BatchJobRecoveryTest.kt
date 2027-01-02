@@ -41,6 +41,8 @@ class BatchJobRecoveryTest : AbstractBatchJobConcurrentTest() {
     pauseAndWaitForRunningJobsToStop()
     val progressAtPause = logProgressAtPause(job, chunkCount)
 
+    // Pausing drops the chunks which were already polled but whose coroutine had not started yet.
+    repopulateQueueFromDatabase()
     resumeProcessing()
 
     waitForJobComplete(job, timeoutMs = 15_000)
@@ -153,7 +155,7 @@ class BatchJobRecoveryTest : AbstractBatchJobConcurrentTest() {
   }
 
   private fun repopulateQueueFromDatabase() {
-    logger.info("Phase 5: Repopulating queue from database...")
+    logger.info("Repopulating queue from database...")
     batchJobChunkExecutionQueue.clear()
     batchJobChunkExecutionQueue.populateQueue()
     logger.info("Queue repopulated with ${batchJobChunkExecutionQueue.size} items from database")

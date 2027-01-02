@@ -2,6 +2,7 @@ package io.tolgee.ee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.ee.api.v2.hateoas.assemblers.TaskWithProjectModelAssembler
 import io.tolgee.ee.data.task.TaskFilters
 import io.tolgee.ee.service.TaskService
@@ -40,6 +41,7 @@ class UserTasksController(
     @ParameterObject
     filters: TaskFilters,
     @ParameterObject
+    @AllowedSort("number", "name", "type", "state", "createdAt", "dueDate", "closedAt")
     pageable: Pageable,
     @RequestParam("search", required = false)
     search: String?,

@@ -33,7 +33,7 @@ class CommentEmailSender(
     val comment = target.commentId?.let { translationCommentService.find(it) } ?: return
     val type = target.type ?: return
     val recipient = userAccountService.findActive(target.userId) ?: return
-    if (!NotificationEmails.hasEmailAddress(recipient.username)) return count(type, EmailOutcome.SKIPPED)
+    if (!NotificationEmails.canReceiveEmail(recipient.username)) return count(type, EmailOutcome.SKIPPED)
     val translation = comment.translation
     val frontendUrl =
       frontendUrlProvider.stableUrl
@@ -41,7 +41,7 @@ class CommentEmailSender(
     try {
       sendEmail(recipient.username, type, comment, frontendUrl)
     } catch (e: Exception) {
-      count(type, EmailOutcome.FAILED)
+      count(type, NotificationEmails.failureOutcome(e))
       throw e
     }
     count(type, EmailOutcome.SENT)
@@ -77,16 +77,20 @@ class CommentEmailSender(
           "authorName" to comment.author.name,
           "keyName" to translation.key.name,
           "languageName" to translation.language.name,
-          "commentText" to textWithNames(comment.text),
+          "commentText" to textWithNames(comment),
           "link" to frontendUrl + CommentNotificationLink.of(comment) + "&" + emailSourceParams(type),
           "settingsLink" to frontendUrlProvider.getNotificationSettingsUrl(),
         ),
     )
   }
 
-  private fun textWithNames(text: String): String {
-    val users = userAccountService.findMentionedUsers(text)
-    return CommentMentions.replace(text) { id -> users[id]?.let { "@${it.name}" }.orEmpty() }
+  private fun textWithNames(comment: TranslationComment): String {
+    val users =
+      userAccountService.findMentionableUsers(
+        comment.translation.key.project.id,
+        CommentMentions.userIds(comment.text),
+      )
+    return CommentMentions.replace(comment.text) { id -> users[id]?.let { "@${it.name}" }.orEmpty() }
   }
 
   /** The webapp reports a page opened from an email by these parameters. */

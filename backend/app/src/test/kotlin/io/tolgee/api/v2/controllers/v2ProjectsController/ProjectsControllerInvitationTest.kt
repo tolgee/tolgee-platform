@@ -7,6 +7,7 @@ import io.tolgee.dtos.misc.CreateProjectInvitationParams
 import io.tolgee.dtos.request.project.LanguagePermissions
 import io.tolgee.dtos.request.project.ProjectInviteUserDto
 import io.tolgee.fixtures.EmailTestUtil
+import io.tolgee.fixtures.andAssertError
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andGetContentAsString
 import io.tolgee.fixtures.andHasErrorMessage
@@ -234,6 +235,17 @@ class ProjectsControllerInvitationTest : ProjectAuthControllerTest("/v2/projects
         name = "Franta",
       ),
     ).andIsBadRequest
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `does not invite a non-ASCII email`() {
+    performProjectAuthPut(
+      "/invite",
+      ProjectInviteUserDto(type = ProjectPermissionType.MANAGE, email = "łukasz@example.com"),
+    ).andIsBadRequest
+      .andAssertError.isStandardValidation
+      .onField("email")
   }
 
   private fun inviteWithManagePermissions(): String {

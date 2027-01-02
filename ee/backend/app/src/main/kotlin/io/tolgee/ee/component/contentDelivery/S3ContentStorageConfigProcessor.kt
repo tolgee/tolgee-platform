@@ -62,6 +62,7 @@ class S3ContentStorageConfigProcessor : ContentStorageConfigProcessor<S3ContentS
   ) {
     val s3dto = dto.s3ContentStorageConfig ?: return
     val entity = storageEntity.s3ContentStorageConfig ?: return
+    if (!hasSameTarget(s3dto, entity)) return
     if (s3dto.accessKey.isNullOrBlank()) {
       s3dto.accessKey = entity.accessKey
     }
@@ -69,4 +70,12 @@ class S3ContentStorageConfigProcessor : ContentStorageConfigProcessor<S3ContentS
       s3dto.secretKey = entity.secretKey
     }
   }
+
+  private fun hasSameTarget(
+    dto: S3ContentStorageConfigDto,
+    entity: S3ContentStorageConfig,
+  ): Boolean =
+    dto.endpoint == entity.endpoint &&
+      dto.bucketName == entity.bucketName &&
+      dto.signingRegion == entity.signingRegion
 }

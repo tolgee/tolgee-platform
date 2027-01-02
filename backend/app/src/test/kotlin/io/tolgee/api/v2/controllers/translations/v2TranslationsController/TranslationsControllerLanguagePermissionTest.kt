@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers.translations.v2TranslationsController
 
 import io.tolgee.ProjectAuthControllerTest
 import io.tolgee.development.testDataBuilder.data.LanguagePermissionsTestData
+import io.tolgee.dtos.request.SuggestRequestDto
 import io.tolgee.dtos.request.translation.SetTranslationsWithKeyDto
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsForbidden
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import java.util.Date
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -22,6 +24,7 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
   @BeforeEach
   fun setup() {
     testData = LanguagePermissionsTestData()
+    testData.project.baseLanguage = testData.germanLanguage
     this.projectSupplier = { testData.project }
     testDataService.saveTestData(testData.root)
   }
@@ -36,6 +39,15 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
   fun `denies access for user without the language permission - update`() {
     userAccount = testData.translateEnOnlyUser
     performUpdate("de").andIsForbidden
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `denies viewing other languages after the only permitted language is deleted`() {
+    userAccount = testData.commentAndTasksScopeViewEnOnlyUser
+    performProjectAuthGet("/translations/de").andIsOk.andAssertThatJson { node("de").isAbsent() }
+    languageService.deleteLanguage(testData.englishLanguage.id)
+    performProjectAuthGet("/translations/de").andIsForbidden
   }
 
   @ProjectJWTAuthTestMethod
@@ -157,6 +169,19 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
 
   @Test
   @ProjectJWTAuthTestMethod
+  fun `omits a language that is being deleted (all translation endpoint)`() {
+    executeInNewTransaction {
+      languageService.getEntity(testData.germanLanguage.id).deletedAt = Date()
+    }
+    userAccount = testData.translateAllUser
+    performProjectAuthGet("/translations/en,de").andIsOk.andAssertThatJson {
+      node("de").isAbsent()
+      node("en").isPresent
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
   fun `returns only permitted languages (translation view endpoint)`() {
     userAccount = testData.viewEnOnlyUser
     performProjectAuthGet("/translations?languages=en&languages=de")
@@ -165,6 +190,36 @@ class TranslationsControllerLanguagePermissionTest : ProjectAuthControllerTest("
         node("_embedded.keys[0].translations.en").isPresent
       }.andIsOk
   }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `returns only permitted languages from languagesToReturn`() {
+    userAccount = testData.translateUser
+    performProjectAuthPut(
+      "/translations",
+      SetTranslationsWithKeyDto(
+        key = "key",
+        translations = mapOf("en" to "changed"),
+        languagesToReturn = setOf("en", "de"),
+      ),
+    ).andIsOk.andAssertThatJson {
+      node("translations").isObject.containsOnlyKeys("en")
+    }
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `translation memory does not suggest in language the user cannot view`() {
+    userAccount = testData.translateUser
+    performSuggestTranslationMemory(testData.germanLanguage.id).andIsForbidden
+    performSuggestTranslationMemory(testData.englishLanguage.id).andIsOk
+  }
+
+  private fun performSuggestTranslationMemory(targetLanguageId: Long) =
+    performProjectAuthPost(
+      "/suggest/translation-memory",
+      SuggestRequestDto(targetLanguageId = targetLanguageId, baseText = "text"),
+    )
 
   private fun performUpdate(lang: String) =
     performProjectAuthPut(

@@ -43,7 +43,7 @@ class AiPromptCustomizationController(
 
   @PutMapping("projects/{projectId:[0-9]+}/ai-prompt-customization")
   @Operation(summary = "Sets project level prompt customization")
-  @RequiresProjectPermissions(scopes = [Scope.PROJECT_EDIT])
+  @RequiresProjectPermissions(scopes = [Scope.PROMPTS_EDIT])
   @AllowApiAccess
   fun setPromptProjectCustomization(
     @Valid @RequestBody dto: SetProjectPromptCustomizationRequest,
@@ -53,7 +53,7 @@ class AiPromptCustomizationController(
 
   @PutMapping("projects/{projectId:[0-9]+}/languages/{languageId:[0-9]+}/ai-prompt-customization")
   @Operation(summary = "Sets language level prompt customization")
-  @RequiresProjectPermissions(scopes = [Scope.PROJECT_EDIT, Scope.LANGUAGES_EDIT])
+  @RequiresProjectPermissions(scopes = [Scope.PROMPTS_EDIT])
   @AllowApiAccess
   fun setLanguagePromptCustomization(
     @Valid @RequestBody dto: SetLanguagePromptCustomizationRequest,
@@ -66,7 +66,7 @@ class AiPromptCustomizationController(
 
   @GetMapping("projects/{projectId:[0-9]+}/language-ai-prompt-customizations")
   @Operation(summary = "Returns language level prompt customization")
-  @RequiresProjectPermissions(scopes = [Scope.PROJECT_EDIT, Scope.LANGUAGES_EDIT])
+  @RequiresProjectPermissions(scopes = [Scope.PROMPTS_VIEW])
   @AllowApiAccess
   fun getLanguagePromptCustomizations(): CollectionModel<LanguageAiPromptCustomizationModel> {
     return languageAiPromptCustomizationModelAssembler.toCollectionModel(

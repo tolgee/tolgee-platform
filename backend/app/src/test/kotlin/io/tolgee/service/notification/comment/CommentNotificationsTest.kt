@@ -367,6 +367,24 @@ class CommentNotificationsTest : AbstractSpringTest() {
     mentionNotifications().assert.isEmpty()
   }
 
+  @Test
+  fun `a stored token of someone outside the project gets no reply`() {
+    save()
+    comment(testData.tom.self, "Looks fine")
+    jdbcTemplate.update(
+      "update translation_comment set text = text || ? where translation_id = ?",
+      " ${mention(testData.zed.self)}",
+      testData.greetingEn.self.id,
+    )
+    clearNotifications()
+
+    val reply = comment(testData.user, "Thanks!")
+
+    mentionNotifications().assert.containsExactly(
+      Row(testData.tom.self.id, "COMMENT_REPLY", testData.user.id, reply),
+    )
+  }
+
   private fun mention(user: UserAccount) = "@[user:${user.id}]"
 
   private fun summaryCounters(): List<Pair<Long, Int>> =

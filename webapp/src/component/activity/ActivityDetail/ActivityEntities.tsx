@@ -53,7 +53,11 @@ export const ActivityEntities: React.FC<React.PropsWithChildren<Props>> = ({
         return (
           <React.Fragment key={i}>
             <StyledSeparator gridColumn="1 / span 2" />
-            <StyledEntityTitle sx={{ gridColumn: '1 / span 2' }}>
+            <StyledEntityTitle
+              sx={{ gridColumn: '1 / span 2' }}
+              data-cy="activity-detail-entity"
+              data-cy-type={entity.type}
+            >
               {entity.options.label?.()}
               <EntityDescription
                 entity={entity}
@@ -73,6 +77,9 @@ export const ActivityEntities: React.FC<React.PropsWithChildren<Props>> = ({
                   {label && <StyledFieldLabel>{label?.()}:</StyledFieldLabel>}
                   <StyledFieldContent
                     gridColumn={!label ? '1 / span 2' : undefined}
+                    data-cy="activity-detail-field"
+                    data-cy-type={entity.type}
+                    data-cy-field={field.name}
                   >
                     {value}
                   </StyledFieldContent>

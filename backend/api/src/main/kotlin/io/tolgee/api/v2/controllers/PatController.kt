@@ -2,6 +2,7 @@ package io.tolgee.api.v2.controllers
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import io.tolgee.configuration.sort.AllowedSort
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.pat.CreatePatDto
 import io.tolgee.dtos.request.pat.RegeneratePatDto
@@ -21,6 +22,7 @@ import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.authentication.BypassEmailVerification
 import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.RequiresSuperAuthentication
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.security.PatService
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
@@ -55,6 +57,7 @@ class PatController(
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
   fun getAll(
+    @AllowedSort("description", "createdAt", "updatedAt", "expiresAt", "lastUsedAt")
     @ParameterObject pageable: Pageable,
   ): PagedModel<PatModel> {
     return pagedResourcesAssembler.toModel(
@@ -78,6 +81,7 @@ class PatController(
   @Operation(summary = "Create PAK")
   @ResponseStatus(HttpStatus.CREATED)
   @RequiresSuperAuthentication
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun create(
     @RequestBody @Valid
     dto: CreatePatDto,
@@ -93,6 +97,7 @@ class PatController(
         "It generates new token value and updates its time of expiration.",
   )
   @RequiresSuperAuthentication
+  @RateLimited(limit = 15, refillDurationInMs = 900_000, bucketName = "pat-secret", pathVariablesToDiscriminate = 0)
   fun regenerate(
     @RequestBody @Valid
     dto: RegeneratePatDto,

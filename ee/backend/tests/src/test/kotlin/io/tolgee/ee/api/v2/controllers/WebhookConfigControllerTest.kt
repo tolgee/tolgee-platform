@@ -6,6 +6,7 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.activity.data.PropertyModification
 import io.tolgee.constants.Feature
 import io.tolgee.development.testDataBuilder.data.WebhooksTestData
+import io.tolgee.dtos.request.WebhookConfigRequest
 import io.tolgee.ee.component.PublicEnabledFeaturesProvider
 import io.tolgee.ee.service.WebhookConfigService
 import io.tolgee.fixtures.andAssertThatJson
@@ -13,6 +14,7 @@ import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.node
+import io.tolgee.fixtures.withFixedThreadLocalRandomState
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assert
@@ -79,6 +81,21 @@ class WebhookConfigControllerTest : ProjectAuthControllerTest("/v2/projects/") {
     createWebhook().andIsBadRequest
     enabledFeaturesProvider.forceEnabled = setOf(Feature.WEBHOOKS)
     createWebhook().andIsOk
+  }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `generates unpredictable webhook secret`() {
+    fun createAndGetSecret(): String =
+      withFixedThreadLocalRandomState {
+        webhookConfigService
+          .create(testData.projectBuilder.self, WebhookConfigRequest(url = "https://hello.com"))
+          .webhookSecret
+      }
+
+    val secret = createAndGetSecret()
+    secret.assert.matches("whsec_[0-9a-f]{32}")
+    createAndGetSecret().assert.isNotEqualTo(secret)
   }
 
   private fun createWebhook(): ResultActions {

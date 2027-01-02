@@ -74,7 +74,8 @@ class WordUsageReportingTest : AbstractSpringTest() {
   }
 
   @AfterEach
-  fun clearSubscription() {
+  fun cleanup() {
+    clearForcedDate()
     // The ee_subscription row is a singleton, so a subscription left behind here limits every test
     // class that runs after this one.
     eeSubscriptionRepository.deleteAll()
@@ -501,7 +502,7 @@ class WordUsageReportingTest : AbstractSpringTest() {
 
       // A word-count-preserving edit: the recount will equal what was just reported, so nothing is
       // sent — but the count was paid for, and must not be paid for again inside the window.
-      translationService.setTranslationText(translation, WordCountLimitTestData.wordsText(6))
+      translationService.setTranslationText(translation, WordCountLimitTestData.wordsText(6).uppercase())
       usageToReportService
         .findOrCreateUsageToReport()
         .wordsDirty.assert

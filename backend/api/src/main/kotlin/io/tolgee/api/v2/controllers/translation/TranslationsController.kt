@@ -16,6 +16,7 @@ import io.tolgee.activity.RequestActivity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.api.v2.controllers.IController
 import io.tolgee.component.ProjectLastModifiedManager
+import io.tolgee.configuration.sort.EndpointHandlesSort
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Feature
 import io.tolgee.constants.Message
@@ -245,6 +246,7 @@ When null, resulting file will be a flat key-value object.
     @ModelAttribute("translationFilters")
     @Valid
     params: GetTranslationsParams,
+    @EndpointHandlesSort
     @ParameterObject pageable: Pageable,
   ): KeysWithTranslationsPageModel {
     rateLimitService.checkPerUserRateLimit(

@@ -119,7 +119,7 @@ class FeatureAuthorizationInterceptorTest {
 
   @Test
   fun `it allows access to a hidden-feature endpoint when the feature is enabled`() {
-    enabledFeaturesProvider.enabled = setOf(Feature.AI_REVIEW)
+    enabledFeaturesProvider.enabled = setOf(Feature.EMPTY_HIDDEN_FEATURE)
 
     mockMvc.perform(get("/v2/organizations/1337/requires-hidden-feature")).andIsOk
   }
@@ -157,16 +157,16 @@ class FeatureAuthorizationInterceptorTest {
     ) = "Requires either GLOSSARY or TASKS feature for org #$id!"
 
     @GetMapping("/v2/organizations/{id}/requires-hidden-feature")
-    @RequiresFeatures(features = [Feature.AI_REVIEW])
+    @RequiresFeatures(features = [Feature.EMPTY_HIDDEN_FEATURE])
     fun requiresHiddenFeature(
       @PathVariable id: Long,
-    ) = "Requires the hidden AI_REVIEW feature for org #$id!"
+    ) = "Requires the hidden EMPTY_HIDDEN_FEATURE feature for org #$id!"
 
     @GetMapping("/v2/organizations/{id}/requires-one-of-hidden-and-visible")
-    @RequiresOneOfFeatures(features = [Feature.AI_REVIEW, Feature.GLOSSARY])
+    @RequiresOneOfFeatures(features = [Feature.EMPTY_HIDDEN_FEATURE, Feature.GLOSSARY])
     fun requiresOneOfHiddenAndVisible(
       @PathVariable id: Long,
-    ) = "Requires AI_REVIEW or GLOSSARY for org #$id!"
+    ) = "Requires EMPTY_HIDDEN_FEATURE or GLOSSARY for org #$id!"
 
     @GetMapping("/v2/organizations/{id}/both-annotations")
     @RequiresFeatures(features = [Feature.GLOSSARY])

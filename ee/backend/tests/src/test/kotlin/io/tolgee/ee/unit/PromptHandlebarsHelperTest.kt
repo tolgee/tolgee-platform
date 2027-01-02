@@ -6,12 +6,10 @@ import io.tolgee.testing.assert
 import org.junit.jupiter.api.Test
 
 class PromptHandlebarsHelperTest {
-  private val handlebars = PromptHandlebarsHelper.register(Handlebars())
-
   private fun render(
     template: String,
     model: Map<String, Any?>,
-  ): String = handlebars.compileInline(template).apply(model)
+  ): String = PromptHandlebarsHelper.render(template, model)
 
   @Test
   fun `escapes quotes, backslashes, newlines and tabs`() {

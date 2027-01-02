@@ -1,4 +1,4 @@
-import React, { FunctionComponent, useEffect, useMemo, useState } from 'react';
+import React, { FunctionComponent, useEffect, useState } from 'react';
 import ReactQR from 'react-qr-code';
 import {
   Box,
@@ -25,8 +25,6 @@ import { useHistory } from 'react-router-dom';
 
 type TotpEnableDto = components['schemas']['UserTotpEnableRequestDto'];
 
-const BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
-
 const WhiteBox = styled(Box)`
   background-color: white;
   border-radius: 8px;
@@ -42,31 +40,6 @@ export const EnableMfaDialog: FunctionComponent<
     if (recoveryCodesPw) return;
     history.push(LINKS.USER_ACCOUNT_SECURITY.build());
   };
-
-  const secret = useMemo(() => {
-    // Generate 96 bits of secure random data in 32-bits chunks
-    const secureRng = new Int32Array(3);
-    window.crypto.getRandomValues(secureRng);
-
-    let str = '';
-    // Turn the random bits into a random Base32 string
-    // We iterate over our random chunks
-    for (let i = 0; i < 3; i++) {
-      const v = secureRng[i];
-
-      // log2(32) == 5 ==> we need to peek 5 bits of data to get 1 letter
-      // shift & mask here we go
-      str += BASE32_ALPHABET[(v >>> 27) & 0x1f];
-      str += BASE32_ALPHABET[(v >>> 22) & 0x1f];
-      str += BASE32_ALPHABET[(v >>> 17) & 0x1f];
-      str += BASE32_ALPHABET[(v >>> 12) & 0x1f];
-      str += BASE32_ALPHABET[(v >>> 7) & 0x1f];
-      str += BASE32_ALPHABET[(v >>> 2) & 0x1f];
-    }
-
-    // We generated more than 16 chars, so we truncate the string
-    return str.slice(0, 16);
-  }, []);
 
   const user = useUser();
   const message = useMessage();
@@ -89,10 +62,22 @@ export const EnableMfaDialog: FunctionComponent<
     },
   });
 
+  const setup = useApiMutation({
+    url: '/v2/user/mfa/totp/setup',
+    method: 'post',
+  });
+
+  useEffect(() => {
+    setup.mutate({}, { onError: onDialogClose });
+  }, []);
+
   if (!user) return null;
   if (recoveryCodesPw) {
     return <MfaRecoveryCodesDialog password={recoveryCodesPw} />;
   }
+
+  if (!setup.data) return null;
+  const { totpKey: secret, setupToken } = setup.data;
 
   const encodedOtpName = encodeURIComponent(`Tolgee (${user.username})`);
   const otpUri = `otpauth://totp/${encodedOtpName}?secret=${secret}`;
@@ -144,7 +129,7 @@ export const EnableMfaDialog: FunctionComponent<
               onCancel={() => onDialogClose()}
               initialValues={
                 {
-                  totpKey: secret,
+                  setupToken,
                   password: '',
                   otp: '',
                 } as TotpEnableDto

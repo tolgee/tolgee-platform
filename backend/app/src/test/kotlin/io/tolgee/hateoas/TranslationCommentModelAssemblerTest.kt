@@ -62,8 +62,10 @@ class TranslationCommentModelAssemblerTest : AbstractSpringTest() {
     executeInNewTransaction {
       val comments =
         entityManager
-          .createQuery("from TranslationComment c join fetch c.author", TranslationComment::class.java)
-          .resultList
+          .createQuery(
+            "from TranslationComment c join fetch c.author join fetch c.translation t join fetch t.key k join fetch k.project",
+            TranslationComment::class.java,
+          ).resultList
       sessionFactory.statistics.clear()
 
       val models = assembler.forPage(comments).let { pageAssembler -> comments.map { pageAssembler.toModel(it) } }

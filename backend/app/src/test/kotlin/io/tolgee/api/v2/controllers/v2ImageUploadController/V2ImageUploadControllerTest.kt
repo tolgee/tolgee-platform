@@ -32,12 +32,14 @@ class V2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest() {
   @BeforeAll
   fun before() {
     initialFileStorageUrl = tolgeeProperties.fileStorageUrl
+    tolgeeProperties.authentication.securedImageRetrieval = false
     whenever(maxUploadedFilesByUserProvider.invoke()).thenAnswer { 100L }
   }
 
   @AfterAll
   fun after() {
     tolgeeProperties.fileStorageUrl = initialFileStorageUrl
+    tolgeeProperties.authentication.securedImageRetrieval = null
   }
 
   @MockitoBean
@@ -120,6 +122,17 @@ class V2ImageUploadControllerTest : AbstractV2ImageUploadControllerTest() {
   fun `doesn't delete when not owning`() {
     val image = imageUploadService.store(screenshotFile, dbPopulator.createUserIfNotExists("user"), null)
     performAuthDelete("/v2/image-upload/${image.id}", null).andIsForbidden
+  }
+
+  @Test
+  fun `deletes nothing when one of the images is not owned`() {
+    whenever(maxUploadedFilesByUserProvider.invoke()).thenAnswer { 30L }
+    val own = imageUploadService.store(screenshotFile, userAccount!!, null)
+    val foreign = imageUploadService.store(screenshotFile, dbPopulator.createUserIfNotExists("user"), null)
+
+    performAuthDelete("/v2/image-upload/${own.id},${foreign.id}", null).andIsForbidden
+
+    assertThat(imageUploadService.find(listOf(own.id, foreign.id))).hasSize(2)
   }
 
   @Test

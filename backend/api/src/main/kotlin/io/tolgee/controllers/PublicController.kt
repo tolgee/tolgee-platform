@@ -64,7 +64,7 @@ class PublicController(
 
   @Operation(summary = "Generate JWT token")
   @PostMapping("/generatetoken")
-  @RateLimited(5, isAuthentication = true)
+  @RateLimited(limit = 30, refillDurationInMs = 60_000, isAuthentication = true)
   fun authenticateUser(
     @RequestBody @Valid
     loginRequest: LoginRequest,
@@ -116,6 +116,7 @@ class PublicController(
     summary = "Create new user account (Sign Up)",
     description = "When E-mail verification is enabled, null is returned. Otherwise JWT token is provided.",
   )
+  @RateLimited(limit = 10, refillDurationInMs = 60_000, isAuthentication = true)
   fun signUp(
     @RequestBody @Valid
     dto: SignUpDto,
@@ -146,6 +147,7 @@ class PublicController(
   @PostMapping(value = ["/validate_email"], consumes = [MediaType.APPLICATION_JSON_VALUE])
   @Operation(summary = "Validate if email is not in use")
   @OpenApiHideFromPublicDocs
+  @RateLimited(limit = 20, refillDurationInMs = 60_000, isAuthentication = true)
   fun validateEmail(
     @RequestBody email: StringNode,
   ): Boolean {
