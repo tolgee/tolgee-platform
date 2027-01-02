@@ -1,3 +1,11 @@
+## [3.270.15](https://github.com/tolgee/tolgee-platform/compare/v3.270.14...v3.270.15) (2027-01-02)
+
+
+### Bug Fixes
+
+* answer 400 instead of 500 for a comment that is empty after removing mentions ([#4292](https://github.com/tolgee/tolgee-platform/issues/4292)) ([ff94e56](https://github.com/tolgee/tolgee-platform/commit/ff94e56d93517fa6c5a9ae33035bad6011325e16))
+* generate the TOTP secret on the server ([#4293](https://github.com/tolgee/tolgee-platform/issues/4293)) ([0baaec3](https://github.com/tolgee/tolgee-platform/commit/0baaec3709784a83a577f2a2508fe79ace042d54))
+
 ## [3.270.14](https://github.com/tolgee/tolgee-platform/compare/v3.270.13...v3.270.14) (2027-01-02)
 
 
