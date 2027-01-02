@@ -371,6 +371,7 @@ enum class Message : MessageInterface {
   SUMMARY_EMAIL_IS_OFF,
   RESET_PASSWORD_CODE_EXPIRED,
   EMAIL_SENDING_TEMPORARILY_FAILED,
+  TOTP_SETUP_EXPIRED,
   ;
 
   override val code: String

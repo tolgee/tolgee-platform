@@ -3,7 +3,7 @@ package io.tolgee.api.v2.controllers
 import io.tolgee.dtos.request.UserMfaRecoveryRequestDto
 import io.tolgee.dtos.request.UserTotpDisableRequestDto
 import io.tolgee.dtos.request.UserTotpEnableRequestDto
-import io.tolgee.dtos.response.TotpSetupResponse
+import io.tolgee.dtos.response.TotpSetupDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.fixtures.andAssertThatJson
 import io.tolgee.fixtures.andIsBadRequest
@@ -35,19 +35,17 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     private val LONG_PASSWORD = "a".repeat(60)
   }
 
-  private val encodedKey: ByteArray = Base32().decode(TOTP_KEY)
+  private val totpKeyBytes: ByteArray = Base32().decode(TOTP_KEY)
 
   @Autowired
   private lateinit var notificationUtil: NotificationTestUtil
-
-  private lateinit var setupKey: ByteArray
 
   private fun enableMfa() {
     userAccount!!.let {
       userAccountService.enableMfaTotp(
         userAccountService.get(it.id),
-        encodedKey,
-        mfaService.generateStringCode(encodedKey),
+        totpKeyBytes,
+        mfaService.generateStringCode(totpKeyBytes),
       )
     }
     // `enableMfaTotp` ends every session of the user, the test's own included
@@ -93,14 +91,12 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it enables MFA`() {
+    val setup = startTotpSetup()
     retry {
-      val requestDto =
-        totpEnableRequest(initialPassword)
-
-      performAuthPut("/v2/user/mfa/totp", requestDto).andIsOk
+      performAuthPut("/v2/user/mfa/totp", totpEnableRequest(initialPassword, setup)).andIsOk
     }
 
-    assertThat(persistedUser().totpKey).isEqualTo(setupKey)
+    assertThat(persistedUser().totpKey).isEqualTo(setup.keyBytes)
 
     notificationUtil.newestInAppNotification().also {
       assertThat(it.type).isEqualTo(MFA_ENABLED)
@@ -152,7 +148,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it generates a different secret for every setup`() {
-    assertThat(setUpTotp().totpKey).matches("[a-z2-7]{16}").isNotEqualTo(setUpTotp().totpKey)
+    assertThat(startTotpSetup().totpKey).matches("[a-z2-7]{32}").isNotEqualTo(startTotpSetup().totpKey)
   }
 
   @Test
@@ -160,7 +156,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     val request =
       mapOf(
         "totpKey" to TOTP_KEY,
-        "otp" to mfaService.generateStringCode(encodedKey),
+        "otp" to mfaService.generateStringCode(totpKeyBytes),
         "password" to initialPassword,
       )
     performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest
@@ -169,8 +165,9 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it refuses a setup token of another user`() {
-    val request = totpEnableRequest(LONG_PASSWORD)
+    val setupOfAnotherUser = startTotpSetup()
     loginAsUserWithLongPassword()
+    val request = totpEnableRequest(LONG_PASSWORD, setupOfAnotherUser)
     performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest.andAssertThatJson {
       node("code").isEqualTo("invalid_jwt_token")
     }
@@ -178,9 +175,31 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it refuses a ticket of another type as a setup token`() {
-    val otherTicket = jwtService.emitTicket(userAccount!!.id, JwtService.TicketType.IMG_ACCESS)
-    val request = totpEnableRequest(initialPassword).copy(setupToken = otherTicket)
-    performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest
+    val otherTicket =
+      jwtService.emitTicket(
+        userAccount!!.id,
+        JwtService.TicketType.IMG_ACCESS,
+        data = mapOf("totpKey" to TOTP_KEY),
+      )
+    val request =
+      UserTotpEnableRequestDto(
+        setupToken = otherTicket,
+        otp = mfaService.generateStringCode(totpKeyBytes),
+        password = initialPassword,
+      )
+    performAuthPut("/v2/user/mfa/totp", request).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("invalid_jwt_token")
+    }
+    assertThat(persistedUser().totpKey).isNull()
+  }
+
+  @Test
+  fun `it refuses an expired setup token`() {
+    val setup = startTotpSetup()
+    setForcedDate(Date(Date().time + Duration.ofHours(2).toMillis()))
+    performAuthPut("/v2/user/mfa/totp", totpEnableRequest(initialPassword, setup)).andIsBadRequest.andAssertThatJson {
+      node("code").isEqualTo("totp_setup_expired")
+    }
     assertThat(persistedUser().totpKey).isNull()
   }
 
@@ -194,8 +213,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it refuses to enable MFA for an unverified email`() {
-    val requestDto =
-      totpEnableRequest(initialPassword)
+    val requestDto = totpEnableRequest(initialPassword)
 
     withUnverifiedEmail {
       performAuthPut("/v2/user/mfa/totp", requestDto).andIsForbidden.andAssertThatJson {
@@ -232,12 +250,11 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it enables MFA with a password longer than 50 characters`() {
     val user = loginAsUserWithLongPassword()
+    val setup = startTotpSetup()
     retry {
-      val requestDto =
-        totpEnableRequest(LONG_PASSWORD)
-      performAuthPut("/v2/user/mfa/totp", requestDto).andIsOk
+      performAuthPut("/v2/user/mfa/totp", totpEnableRequest(LONG_PASSWORD, setup)).andIsOk
     }
-    assertThat(userAccountService.get(user.id).totpKey).isEqualTo(setupKey)
+    assertThat(userAccountService.get(user.id).totpKey).isEqualTo(setup.keyBytes)
   }
 
   @Test
@@ -274,8 +291,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   @Test
   fun `it requires valid password`() {
-    val enableRequestDto =
-      totpEnableRequest("pwease let me innn!!!! >:(")
+    val enableRequestDto = totpEnableRequest("pwease let me innn!!!! >:(")
 
     val disableRequestDto =
       UserTotpDisableRequestDto(
@@ -292,8 +308,6 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
     enableMfa()
 
-    loginAsUser(userAccount!!) // get new token
-
     performAuthDelete("/v2/user/mfa/totp", disableRequestDto).andIsForbidden
     assertThat(persistedUser().totpKey).isNotNull
 
@@ -307,8 +321,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
       loginAsAdminIfNotLogged()
       Thread.sleep(1000)
 
-      val enableRequestDto =
-        totpEnableRequest(initialPassword)
+      val enableRequestDto = totpEnableRequest(initialPassword)
 
       performAuthPut("/v2/user/mfa/totp", enableRequestDto).andIsOk
       refreshUser()
@@ -331,20 +344,20 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
   @Test
   fun `it accepts TOTP codes from adjacent time steps`() {
     // Code from previous time step should be accepted
-    val previousCode = mfaService.generateStringCode(encodedKey, -1)
-    assertThat(mfaService.validateTotpCode(encodedKey, previousCode)).isTrue()
+    val previousCode = mfaService.generateStringCode(totpKeyBytes, -1)
+    assertThat(mfaService.validateTotpCode(totpKeyBytes, previousCode)).isTrue()
 
     // Code from next time step should be accepted
-    val nextCode = mfaService.generateStringCode(encodedKey, 1)
-    assertThat(mfaService.validateTotpCode(encodedKey, nextCode)).isTrue()
+    val nextCode = mfaService.generateStringCode(totpKeyBytes, 1)
+    assertThat(mfaService.validateTotpCode(totpKeyBytes, nextCode)).isTrue()
 
     // Code from 2 steps away (past) should be rejected
-    val tooOldCode = mfaService.generateStringCode(encodedKey, -2)
-    assertThat(mfaService.validateTotpCode(encodedKey, tooOldCode)).isFalse()
+    val tooOldCode = mfaService.generateStringCode(totpKeyBytes, -2)
+    assertThat(mfaService.validateTotpCode(totpKeyBytes, tooOldCode)).isFalse()
 
     // Code from 2 steps away (future) should be rejected
-    val tooNewCode = mfaService.generateStringCode(encodedKey, 2)
-    assertThat(mfaService.validateTotpCode(encodedKey, tooNewCode)).isFalse()
+    val tooNewCode = mfaService.generateStringCode(totpKeyBytes, 2)
+    assertThat(mfaService.validateTotpCode(totpKeyBytes, tooNewCode)).isFalse()
   }
 
   @Test
@@ -355,7 +368,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     // wrong step (e.g. always the past-drift candidate) would otherwise slip through.
     assertThat(user.totpLastUsedTimeStep).isEqualTo(mfaService.currentTimeStep())
 
-    val enableTimeCode = mfaService.generateStringCode(encodedKey)
+    val enableTimeCode = mfaService.generateStringCode(totpKeyBytes)
     assertThatThrownBy { userAccountService.consumeTotpCode(user, enableTimeCode) }
       .isInstanceOf(AuthenticationException::class.java)
   }
@@ -367,7 +380,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     // counter seeded during enable.
     moveCurrentDate(Duration.ofSeconds(30))
 
-    val code = mfaService.generateStringCode(encodedKey)
+    val code = mfaService.generateStringCode(totpKeyBytes)
     userAccountService.consumeTotpCode(persistedUser(), code) // first use — succeeds
 
     assertThatThrownBy { userAccountService.consumeTotpCode(persistedUser(), code) }
@@ -381,7 +394,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     // becomes a valid future-relative-to-stored step.
     moveCurrentDate(Duration.ofSeconds(60))
 
-    val pastDriftCode = mfaService.generateStringCode(encodedKey, -1)
+    val pastDriftCode = mfaService.generateStringCode(totpKeyBytes, -1)
     userAccountService.consumeTotpCode(persistedUser(), pastDriftCode) // accepted
 
     assertThatThrownBy { userAccountService.consumeTotpCode(persistedUser(), pastDriftCode) }
@@ -393,14 +406,14 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     enableMfaAtFixedTime()
     moveCurrentDate(Duration.ofSeconds(60))
 
-    val futureDriftCode = mfaService.generateStringCode(encodedKey, 1)
+    val futureDriftCode = mfaService.generateStringCode(totpKeyBytes, 1)
     userAccountService.consumeTotpCode(persistedUser(), futureDriftCode) // accepted
 
-    val currentCode = mfaService.generateStringCode(encodedKey, 0)
+    val currentCode = mfaService.generateStringCode(totpKeyBytes, 0)
     assertThatThrownBy { userAccountService.consumeTotpCode(persistedUser(), currentCode) }
       .isInstanceOf(AuthenticationException::class.java)
 
-    val pastCode = mfaService.generateStringCode(encodedKey, -1)
+    val pastCode = mfaService.generateStringCode(totpKeyBytes, -1)
     assertThatThrownBy { userAccountService.consumeTotpCode(persistedUser(), pastCode) }
       .isInstanceOf(AuthenticationException::class.java)
   }
@@ -410,12 +423,12 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     enableMfaAtFixedTime()
     moveCurrentDate(Duration.ofSeconds(30))
 
-    val firstCode = mfaService.generateStringCode(encodedKey)
+    val firstCode = mfaService.generateStringCode(totpKeyBytes)
     userAccountService.consumeTotpCode(persistedUser(), firstCode)
     val firstStep = persistedUser().totpLastUsedTimeStep!!
 
     moveCurrentDate(Duration.ofSeconds(30))
-    val nextCode = mfaService.generateStringCode(encodedKey)
+    val nextCode = mfaService.generateStringCode(totpKeyBytes)
     userAccountService.consumeTotpCode(persistedUser(), nextCode)
 
     // The stored counter must have strictly advanced to the new window's step.
@@ -429,7 +442,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     enableMfaAtFixedTime()
     // Advance the counter far into the future via a normal authentication.
     moveCurrentDate(Duration.ofSeconds(300))
-    userAccountService.consumeTotpCode(persistedUser(), mfaService.generateStringCode(encodedKey))
+    userAccountService.consumeTotpCode(persistedUser(), mfaService.generateStringCode(totpKeyBytes))
     val advancedStep = persistedUser().totpLastUsedTimeStep!!
 
     userAccountService.disableMfaTotp(persistedUser())
@@ -442,7 +455,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     assertThat(seededStep).isEqualTo(mfaService.currentTimeStep())
 
     moveCurrentDate(Duration.ofSeconds(30))
-    userAccountService.consumeTotpCode(persistedUser(), mfaService.generateStringCode(encodedKey))
+    userAccountService.consumeTotpCode(persistedUser(), mfaService.generateStringCode(totpKeyBytes))
     val postReEnableStep = persistedUser().totpLastUsedTimeStep!!
     assertThat(postReEnableStep).isGreaterThan(seededStep)
     // The post-re-enable flow works regardless of how high the previous counter was.
@@ -466,7 +479,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     assertThat(persistedUser().totpLastUsedTimeStep).isEqualTo(burnTimeStep + 1L)
 
     // A TOTP code generated at the recovery-consumption time must now be rejected.
-    val totpAtRecoveryTime = mfaService.generateStringCode(encodedKey)
+    val totpAtRecoveryTime = mfaService.generateStringCode(totpKeyBytes)
     assertThatThrownBy { userAccountService.consumeTotpCode(persistedUser(), totpAtRecoveryTime) }
       .isInstanceOf(AuthenticationException::class.java)
   }
@@ -496,7 +509,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     enableMfaAtFixedTime()
     moveCurrentDate(Duration.ofSeconds(30))
 
-    val code = mfaService.generateStringCode(encodedKey)
+    val code = mfaService.generateStringCode(totpKeyBytes)
     val body = mapOf("username" to initialUsername, "password" to initialPassword, "otp" to code)
 
     performPost("/api/public/generatetoken", body).andIsOk
@@ -511,7 +524,7 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
     // `enableMfa` cleared the JWT-valid-from marker, so refresh the test's auth token.
     loginAsUser(persistedUser())
 
-    val code = mfaService.generateStringCode(encodedKey)
+    val code = mfaService.generateStringCode(totpKeyBytes)
     val body = mapOf("otp" to code)
 
     performAuthPost("/v2/user/generate-super-token", body).andIsOk
@@ -521,14 +534,13 @@ class UserMfaControllerTest : AuthorizedControllerTest() {
 
   private fun totpEnableRequest(
     password: String,
+    setup: TotpSetupDto = startTotpSetup(),
     otp: (ByteArray) -> String = { mfaService.generateStringCode(it) },
-  ): UserTotpEnableRequestDto {
-    val setup = setUpTotp()
-    return UserTotpEnableRequestDto(setupToken = setup.setupToken, otp = otp(setupKey), password = password)
-  }
+  ) = UserTotpEnableRequestDto(setupToken = setup.setupToken, otp = otp(setup.keyBytes), password = password)
 
-  private fun setUpTotp(): TotpSetupResponse =
-    performAuthPost("/v2/user/mfa/totp/setup", null).andIsOk.andReturn().mapResponseTo<TotpSetupResponse>().also {
-      setupKey = Base32().decode(it.totpKey)
-    }
+  private fun startTotpSetup(): TotpSetupDto =
+    performAuthPost("/v2/user/mfa/totp/setup", null).andIsOk.andReturn().mapResponseTo()
+
+  private val TotpSetupDto.keyBytes: ByteArray
+    get() = Base32().decode(totpKey)
 }

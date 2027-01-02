@@ -23,7 +23,7 @@ import { Validation } from 'tg.constants/GlobalValidationSchema';
 import { MfaRecoveryCodesDialog } from './MfaRecoveryCodesDialog';
 import { useHistory } from 'react-router-dom';
 
-type TotpEnableDto = components['schemas']['UserTotpEnableRequestDto'];
+type TotpSetup = components['schemas']['TotpSetupDto'];
 
 const WhiteBox = styled(Box)`
   background-color: white;
@@ -34,6 +34,7 @@ export const EnableMfaDialog: FunctionComponent<
   React.PropsWithChildren<unknown>
 > = () => {
   const [recoveryCodesPw, setRecoveryCodesPw] = useState<string | null>(null);
+  const [totpSetup, setTotpSetup] = useState<TotpSetup>();
   const history = useHistory();
 
   const onDialogClose = () => {
@@ -59,6 +60,10 @@ export const EnableMfaDialog: FunctionComponent<
         message.success(<T keyName="account-security-mfa-enabled-success" />);
         setRecoveryCodesPw(v.content['application/json'].password);
       },
+      onError: (e) => {
+        e.handleError?.();
+        if (e.code === 'totp_setup_expired') startSetup();
+      },
     },
   });
 
@@ -67,8 +72,20 @@ export const EnableMfaDialog: FunctionComponent<
     method: 'post',
   });
 
+  const startSetup = () =>
+    setup.mutate(
+      {},
+      {
+        onSuccess: setTotpSetup,
+        onError: (e) => {
+          e.handleError?.();
+          onDialogClose();
+        },
+      }
+    );
+
   useEffect(() => {
-    setup.mutate({}, { onError: onDialogClose });
+    if (!user?.mfaEnabled) startSetup();
   }, []);
 
   if (!user) return null;
@@ -76,8 +93,8 @@ export const EnableMfaDialog: FunctionComponent<
     return <MfaRecoveryCodesDialog password={recoveryCodesPw} />;
   }
 
-  if (!setup.data) return null;
-  const { totpKey: secret, setupToken } = setup.data;
+  if (!totpSetup) return null;
+  const { totpKey: secret, setupToken } = totpSetup;
 
   const encodedOtpName = encodeURIComponent(`Tolgee (${user.username})`);
   const otpUri = `otpauth://totp/${encodedOtpName}?secret=${secret}`;
@@ -122,18 +139,16 @@ export const EnableMfaDialog: FunctionComponent<
             <StandardForm
               onSubmit={(values) => {
                 enableMfa.mutate({
-                  content: { 'application/json': values },
+                  content: { 'application/json': { ...values, setupToken } },
                 });
               }}
               saveActionLoadable={enableMfa}
+              disabled={setup.isLoading}
               onCancel={() => onDialogClose()}
-              initialValues={
-                {
-                  setupToken,
-                  password: '',
-                  otp: '',
-                } as TotpEnableDto
-              }
+              initialValues={{
+                password: '',
+                otp: '',
+              }}
               submitButtonInner={t('account-security-mfa-enable-mfa-button')}
               validationSchema={Validation.USER_MFA_ENABLE}
             >

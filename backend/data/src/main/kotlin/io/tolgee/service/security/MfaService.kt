@@ -8,7 +8,6 @@ import io.tolgee.configuration.SecurityConfiguration
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.UserMfaRecoveryRequestDto
 import io.tolgee.dtos.request.UserTotpDisableRequestDto
-import io.tolgee.dtos.request.UserTotpEnableRequestDto
 import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.PermissionException
@@ -36,16 +35,17 @@ class MfaService(
 
   fun enableTotpFor(
     user: UserAccount,
-    dto: UserTotpEnableRequestDto,
+    password: String,
+    otp: String,
     key: ByteArray,
   ) {
-    requireCredentials(user, dto.password)
+    requireCredentials(user, password)
 
     if (user.isMfaEnabled) {
       throw BadRequestException(Message.MFA_ENABLED)
     }
 
-    userAccountService.enableMfaTotp(user, key, dto.otp)
+    userAccountService.enableMfaTotp(user, key, otp)
   }
 
   fun disableTotpFor(
@@ -54,7 +54,7 @@ class MfaService(
   ) {
     requireCredentials(user, dto.password)
 
-    if (!hasMfaEnabled(user)) {
+    if (!user.isMfaEnabled) {
       throw BadRequestException(Message.MFA_NOT_ENABLED)
     }
 
@@ -67,7 +67,7 @@ class MfaService(
   ): List<String> {
     requireCredentials(user, dto.password)
 
-    if (!hasMfaEnabled(user)) {
+    if (!user.isMfaEnabled) {
       throw BadRequestException(Message.MFA_NOT_ENABLED)
     }
 
@@ -91,10 +91,6 @@ class MfaService(
       // Re-throw as a permission exception to set status to 403 instead of 401
       throw PermissionException(Message.BAD_CREDENTIALS)
     }
-  }
-
-  fun hasMfaEnabled(user: UserAccount): Boolean {
-    return mfaEnabled(user.totpKey)
   }
 
   fun checkMfa(
@@ -188,7 +184,7 @@ class MfaService(
   }
 
   companion object {
-    private const val TOTP_KEY_BYTES = 10
+    private const val TOTP_KEY_BYTES = 20
 
     fun mfaEnabled(totpKeyOrNull: ByteArray?): Boolean {
       return totpKeyOrNull?.isNotEmpty() == true

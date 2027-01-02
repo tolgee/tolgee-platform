@@ -11,10 +11,10 @@ import { HOST } from '../../common/constants';
 import { assertMessage } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 
-describe('Account security', () => {
-  const INITIAL_EMAIL = 'honza@honza.com';
-  const INITIAL_PASSWORD = 'honzaaaaaaaa';
+const INITIAL_EMAIL = 'honza@honza.com';
+const INITIAL_PASSWORD = 'honzaaaaaaaa';
 
+describe('Account security', () => {
   beforeEach(() => {
     createUser(INITIAL_EMAIL, INITIAL_PASSWORD);
     login(INITIAL_EMAIL, INITIAL_PASSWORD);
@@ -51,16 +51,7 @@ describe('Account security', () => {
     cy.gcy('mfa-enable-dialog-totp-key')
       .invoke('text')
       .then((key) => {
-        cy.gcy('mfa-enable-dialog')
-          .find('[name="otp"]')
-          .clear()
-          .type(totp(key.replace(/ /g, '')));
-        cy.gcy('mfa-enable-dialog')
-          .find('[name="password"]')
-          .clear()
-          .type(INITIAL_PASSWORD);
-
-        cy.gcy('mfa-enable-dialog').findDcy('global-form-save-button').click();
+        submitEnableMfa(key);
 
         assertMessage('enabled');
         cy.gcy('mfa-recovery-codes-dialog').should('be.visible');
@@ -70,6 +61,26 @@ describe('Account security', () => {
         cy.reload();
         waitForGlobalLoading();
         cy.location().its('pathname').should('not.eq', '/login');
+      });
+  });
+
+  it('replaces the secret when the setup expired', { retries: 5 }, () => {
+    cy.intercept(
+      { method: 'PUT', url: '**/v2/user/mfa/totp', times: 1 },
+      { statusCode: 400, body: { code: 'totp_setup_expired' } }
+    );
+    cy.gcy('mfa-enable-button').click();
+    cy.gcy('mfa-enable-dialog-totp-key')
+      .invoke('text')
+      .then((expiredKey) => {
+        submitEnableMfa(expiredKey);
+        cy.gcy('mfa-enable-dialog-totp-key')
+          .should('not.have.text', expiredKey)
+          .invoke('text')
+          .then((freshKey) => {
+            submitEnableMfa(freshKey);
+            cy.gcy('mfa-recovery-codes-dialog').should('be.visible');
+          });
       });
   });
 
@@ -114,3 +125,15 @@ describe('Account security', () => {
     });
   });
 });
+
+function submitEnableMfa(key: string) {
+  cy.gcy('mfa-enable-dialog')
+    .find('[name="otp"]')
+    .clear()
+    .type(totp(key.replace(/ /g, '')));
+  cy.gcy('mfa-enable-dialog')
+    .find('[name="password"]')
+    .clear()
+    .type(INITIAL_PASSWORD);
+  cy.gcy('mfa-enable-dialog').findDcy('global-form-save-button').click();
+}

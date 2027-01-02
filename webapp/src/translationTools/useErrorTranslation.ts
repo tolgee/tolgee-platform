@@ -23,6 +23,8 @@ export function useErrorTranslation() {
         return t('user_account_disabled');
       case 'invalid_otp_code':
         return t('invalid_otp_code');
+      case 'totp_setup_expired':
+        return t('totp_setup_expired');
       case 'otp_code_already_used':
         return t('otp_code_already_used');
       case 'invitation_code_does_not_exist_or_expired':
