@@ -1,5 +1,6 @@
 import React from 'react';
 import { styled } from '@mui/material';
+import { useTranslate } from '@tolgee/react';
 
 import { components } from 'tg.service/apiSchema.generated';
 import { useUserName } from 'tg.component/common/UserName';
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export const CommentText = ({ text, mentionedUsers }: Props) => {
+  const { t } = useTranslate();
   const getUserName = useUserName();
   const parts = text.split(MENTION_TOKEN);
 
@@ -33,7 +35,10 @@ export const CommentText = ({ text, mentionedUsers }: Props) => {
             data-cy="comment-mention"
             data-cy-user-id={part}
           >
-            @{getUserName(user ?? { deleted: true })}
+            @
+            {user
+              ? getUserName(user)
+              : t('translation_comment_mention_unknown_user')}
           </StyledMention>
         );
       })}
