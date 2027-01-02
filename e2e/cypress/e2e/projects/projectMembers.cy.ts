@@ -202,7 +202,9 @@ describe('Project members', () => {
         .findDcy('permissions-language-menu-button')
         .click();
       cy.gcy('search-select-item').contains('Czech').click();
-      cy.gcy('permissions-base-language-note').should('be.visible');
+      cy.gcy('permissions-base-language-note')
+        .should('have.length', 1)
+        .and('be.visible');
 
       cy.gcy('search-select-item').contains('English').click();
       cy.gcy('permissions-base-language-note').should('not.exist');

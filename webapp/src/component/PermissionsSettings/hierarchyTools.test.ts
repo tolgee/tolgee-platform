@@ -1,5 +1,5 @@
 import {
-  isBaseLanguageHidden,
+  isBaseLanguageExcludedFromView,
   isNodeDisabled,
 } from 'tg.component/PermissionsSettings/hierarchyTools';
 import {
@@ -72,31 +72,31 @@ describe('isNodeDisabled', () => {
   });
 });
 
-describe('isBaseLanguageHidden', () => {
+describe('isBaseLanguageExcludedFromView', () => {
   const allLangs = [
     { id: 1, base: true },
     { id: 2, base: false },
   ] as LanguageModel[];
 
-  const hidden = (scope: string, viewLanguages: number[]) =>
-    isBaseLanguageHidden(
+  it('is excluded when view is limited to other languages', () => {
+    expect(excluded('translations.view', [2])).toBe(true);
+  });
+
+  it('is not excluded when the base language is selected', () => {
+    expect(excluded('translations.view', [1, 2])).toBe(false);
+  });
+
+  it('is not excluded when no languages are selected, which means all', () => {
+    expect(excluded('translations.view', [])).toBe(false);
+  });
+
+  it('is not excluded when the view scope is off', () => {
+    expect(excluded('keys.view', [2])).toBe(false);
+  });
+
+  const excluded = (scope: string, viewLanguages: number[]) =>
+    isBaseLanguageExcludedFromView(
       { scopes: scopes(scope), viewLanguages } as PermissionAdvancedState,
       allLangs
     );
-
-  it('is hidden when view is limited to other languages', () => {
-    expect(hidden('translations.view', [2])).toBe(true);
-  });
-
-  it('is not hidden when the base language is selected', () => {
-    expect(hidden('translations.view', [1, 2])).toBe(false);
-  });
-
-  it('is not hidden when no languages are selected, which means all', () => {
-    expect(hidden('translations.view', [])).toBe(false);
-  });
-
-  it('is not hidden when the view scope is off', () => {
-    expect(hidden('keys.view', [2])).toBe(false);
-  });
 });

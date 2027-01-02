@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Checkbox,
   FormControlLabel,
@@ -23,7 +24,7 @@ import {
   getLanguagesUnion,
   getScopeLanguagePermission,
   isAllLanguages,
-  isBaseLanguageHidden,
+  isBaseLanguageExcludedFromView,
   updateByDependencies,
   updateByDependenciesSoftly,
 } from './hierarchyTools';
@@ -47,10 +48,10 @@ const StyledRow = styled('div')`
 `;
 
 const StyledNote = styled(FormHelperText)`
-  margin: 0px 0px 4px 28px;
+  margin: ${({ theme }) => theme.spacing(0, 0, 0.5, 3.5)};
   /* Wraps to the row width: a wider note moves the language menu while it is open. */
   width: 0;
-  min-width: calc(100% - 28px);
+  min-width: calc(100% - ${({ theme }) => theme.spacing(3.5)});
 `;
 
 type Props = {
@@ -119,6 +120,11 @@ export const Hierarchy: React.FC<React.PropsWithChildren<Props>> = ({
   );
 
   const displayLanguages = Boolean(structure.value && myLanguageProps.length);
+
+  const noteId = useId();
+  const showBaseLanguageNote =
+    structure.value === 'translations.view' &&
+    isBaseLanguageExcludedFromView(state, allLangs);
 
   const updateScopes = (scopes: PermissionModelScope[], value: boolean) => {
     let newScopes = [...state.scopes];
@@ -195,6 +201,9 @@ export const Hierarchy: React.FC<React.PropsWithChildren<Props>> = ({
                 indeterminate={halfChecked}
                 onClick={handleToggle}
                 disabled={disabled}
+                inputProps={{
+                  'aria-describedby': showBaseLanguageNote ? noteId : undefined,
+                }}
               />
             }
             label={label}
@@ -217,12 +226,11 @@ export const Hierarchy: React.FC<React.PropsWithChildren<Props>> = ({
           />
         )}
       </StyledRow>
-      {structure.value === 'translations.view' &&
-        isBaseLanguageHidden(state, allLangs) && (
-          <StyledNote data-cy="permissions-base-language-note">
-            <T keyName="permissions_view_base_language_note" />
-          </StyledNote>
-        )}
+      {showBaseLanguageNote && (
+        <StyledNote id={noteId} data-cy="permissions-base-language-note">
+          <T keyName="permissions_view_base_language_note" />
+        </StyledNote>
+      )}
       <StyledChildren>
         {structure.children?.map((child, i) => {
           return (
