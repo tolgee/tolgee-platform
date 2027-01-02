@@ -12,9 +12,13 @@ class ScreenshotDeletionTestData : BaseTestData("screenshot_deletion", "Project 
   val mainKey: Key
   val featureKey: Key
   val keyWithoutBranch: Key
+  val mainKeyToDelete: Key
+  val featureKeyToDelete: Key
   val featureScreenshot: Screenshot
   val screenshotSharedWithMain: Screenshot
   val screenshotSharedWithKeyWithoutBranch: Screenshot
+  val screenshotSharedWithBoth: Screenshot
+  val screenshotOfKeyToDelete: Screenshot
 
   init {
     projectBuilder.self.useBranching = true
@@ -40,6 +44,15 @@ class ScreenshotDeletionTestData : BaseTestData("screenshot_deletion", "Project 
     addReference(mainKey, screenshotSharedWithMain)
     screenshotSharedWithKeyWithoutBranch = featureKeyBuilder.addScreenshotWithFiles()
     addReference(keyWithoutBranch, screenshotSharedWithKeyWithoutBranch)
+    screenshotSharedWithBoth = featureKeyBuilder.addScreenshotWithFiles()
+    addReference(mainKey, screenshotSharedWithBoth)
+    addReference(keyWithoutBranch, screenshotSharedWithBoth)
+
+    mainKeyToDelete = addKey("key to delete", mainBranch).self
+    val featureKeyToDeleteBuilder = addKey("key to delete", featureBranch)
+    featureKeyToDelete = featureKeyToDeleteBuilder.self
+    screenshotOfKeyToDelete = featureKeyToDeleteBuilder.addScreenshotWithFiles()
+    addReference(mainKeyToDelete, screenshotOfKeyToDelete)
   }
 
   private fun addKey(

@@ -368,6 +368,7 @@ class ScreenshotService(
   fun removeScreenshotReferences(references: List<KeyScreenshotReference>) {
     val removed = references.distinctBy { it.screenshot.id }
     removed.forEach { it.screenshot.activityKey = it.key }
+    detachFromLoadedKeys(references)
     keyScreenshotReferenceRepository.deleteAll(references)
     val screenshots = removed.map { it.screenshot }
     val unused = findUnused(screenshots)
@@ -375,6 +376,13 @@ class ScreenshotService(
     (screenshots - unused).forEach {
       interceptedEventsManager.logEntity(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
     }
+  }
+
+  /** Hibernate cancels the deletion of a reference that a loaded key still lists, because the key cascades PERSIST. */
+  private fun detachFromLoadedKeys(references: List<KeyScreenshotReference>) {
+    references
+      .filter { Hibernate.isInitialized(it.key.keyScreenshotReferences) }
+      .forEach { it.key.keyScreenshotReferences.remove(it) }
   }
 
   @Transactional

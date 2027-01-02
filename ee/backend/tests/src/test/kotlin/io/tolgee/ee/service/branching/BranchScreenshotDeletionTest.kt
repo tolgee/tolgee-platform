@@ -52,24 +52,61 @@ class BranchScreenshotDeletionTest : AbstractSpringTest() {
   }
 
   @Test
-  fun `merging a removed screenshot deletes it with its files`() {
-    val projectId = testData.projectBuilder.self.id
-    branchSnapshotService.createInitialSnapshot(projectId, testData.mainBranch, testData.featureBranch)
+  fun `merging removed screenshots deletes only those used nowhere else`() {
+    createSnapshot()
     screenshotService.removeScreenshotReferencesById(
       testData.featureKey,
-      listOf(testData.screenshotSharedWithMain.id),
+      listOf(testData.screenshotSharedWithMain.id, testData.screenshotSharedWithBoth.id),
     )
     testData.screenshotSharedWithMain.assertKeptWithFiles()
 
+    mergeFeatureBranch()
+
+    testData.screenshotSharedWithMain.assertDeletedWithFiles()
+    testData.featureScreenshot.assertKeptWithFiles()
+    testData.screenshotSharedWithBoth.assertKeptWithFiles()
+    screenshotService
+      .findAll(testData.keyWithoutBranch)
+      .map { it.id }
+      .assert
+      .contains(testData.screenshotSharedWithBoth.id)
+    screenshotService
+      .findAll(testData.mainKey)
+      .map { it.id }
+      .assert
+      .doesNotContain(testData.screenshotSharedWithBoth.id)
+  }
+
+  @Test
+  fun `merging a deleted key deletes its screenshots with their files`() {
+    createSnapshot()
+    keyService.hardDeleteMultiple(listOf(testData.featureKeyToDelete.id))
+    testData.screenshotOfKeyToDelete.assertKeptWithFiles()
+
+    mergeFeatureBranch()
+
+    keyService
+      .find(testData.mainKeyToDelete.id)
+      .assert
+      .isNull()
+    testData.screenshotOfKeyToDelete.assertDeletedWithFiles()
+  }
+
+  private fun createSnapshot() {
+    branchSnapshotService.createInitialSnapshot(
+      testData.projectBuilder.self.id,
+      testData.mainBranch,
+      testData.featureBranch,
+    )
+  }
+
+  private fun mergeFeatureBranch() {
     val merge =
       branchService.dryRunMerge(
         branchRepository.findById(testData.featureBranch.id).get(),
         branchRepository.findById(testData.mainBranch.id).get(),
       )
-    branchService.applyMerge(projectId, merge.id)
-
-    testData.screenshotSharedWithMain.assertDeletedWithFiles()
-    testData.featureScreenshot.assertKeptWithFiles()
+    branchService.applyMerge(testData.projectBuilder.self.id, merge.id)
   }
 
   private fun Screenshot.assertDeletedWithFiles() {
