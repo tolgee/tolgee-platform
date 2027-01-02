@@ -1,3 +1,10 @@
+## [3.270.14](https://github.com/tolgee/tolgee-platform/compare/v3.270.13...v3.270.14) (2027-01-02)
+
+
+### Bug Fixes
+
+* tighten permission checks when changing project member permissions ([#4295](https://github.com/tolgee/tolgee-platform/issues/4295)) ([d1a5fa3](https://github.com/tolgee/tolgee-platform/commit/d1a5fa3147f40626f3d2cfcbdd2268757d5966d8))
+
 ## [3.270.13](https://github.com/tolgee/tolgee-platform/compare/v3.270.12...v3.270.13) (2027-01-02)
 
 
