@@ -120,14 +120,6 @@ interface ScreenshotRepository : JpaRepository<Screenshot, Long> {
     branch: String?,
   ): List<KeyScreenshotReference>
 
-  /**
-   * Returns screenshots that will become orphans after all key_screenshot_reference
-   * rows for [branchId]'s keys are deleted — i.e., screenshots referenced ONLY by branch keys
-   * and by no key on any other branch.
-   *
-   * Uses JPQL (not nativeQuery) because Screenshot.filename is a Kotlin computed property,
-   * not a DB column — so it cannot be selected in native SQL.
-   */
   @Query(
     """
     SELECT s FROM Screenshot s
@@ -141,7 +133,7 @@ interface ScreenshotRepository : JpaRepository<Screenshot, Long> {
     )
     """,
   )
-  fun findOrphansByBranchId(
+  fun findUsedOnlyInBranch(
     @Param("branchId") branchId: Long,
   ): List<Screenshot>
 }

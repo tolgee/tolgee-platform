@@ -15,6 +15,7 @@ import io.tolgee.model.translation.Translation
 import io.tolgee.repository.KeyRepository
 import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.key.KeyService
+import io.tolgee.service.key.ScreenshotService
 import io.tolgee.service.translation.TranslationService
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
@@ -26,6 +27,7 @@ class BranchMergeExecutor(
   private val keyRepository: KeyRepository,
   private val keyMetaService: KeyMetaService,
   private val keyService: KeyService,
+  private val screenshotService: ScreenshotService,
   private val translationService: TranslationService,
   private val currentDateProvider: CurrentDateProvider,
   private val branchSnapshotService: BranchSnapshotService,
@@ -51,9 +53,13 @@ class BranchMergeExecutor(
     merge: BranchMerge,
     snapshotKeys: Map<Long, KeySnapshot>,
   ) {
-    merge.changes
-      .sortedBy { it.change == BranchKeyMergeChangeType.DELETE }
-      .forEach { applyChange(it, merge, snapshotKeys) }
+    val (deletions, otherChanges) = merge.changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
+    val referencesBeforeMerge = otherChanges.mapNotNull { it.targetKey }.flatMap { it.keyScreenshotReferences }
+    otherChanges.forEach { applyChange(it, merge, snapshotKeys) }
+    val droppedReferences = referencesBeforeMerge.filter { it !in it.key.keyScreenshotReferences }
+    droppedReferences.forEach { it.screenshot.activityKey = it.key }
+    screenshotService.deleteUnused(droppedReferences.map { it.screenshot }.distinct())
+    deletions.forEach { applyChange(it, merge, snapshotKeys) }
   }
 
   private fun applyChange(

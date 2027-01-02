@@ -7,6 +7,7 @@ package io.tolgee.service.key
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.component.fileStorage.FileStorage
+import io.tolgee.component.fileStorage.deleteFilesAfterCommit
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.CreateScreenshotResult
@@ -51,6 +52,7 @@ class ScreenshotService(
     const val SCREENSHOTS_STORAGE_FOLDER_NAME = "screenshots"
     const val MIDDLE_SIZED_MAX_DIMENSION = 600
     const val THUMBNAIL_MAX_DIMENSION = 200
+    private const val DELETE_BATCH_SIZE = 10_000
   }
 
   @Transactional
@@ -263,9 +265,11 @@ class ScreenshotService(
     middleSized: ByteArray?,
     thumbnail: ByteArray?,
   ) {
-    thumbnail?.let { fileStorage.storeFile(screenshot.getThumbnailPath(), it) }
-    middleSized?.let { fileStorage.storeFile(screenshot.getMiddleSizedPath(), it) }
-    image?.let { fileStorage.storeFile(screenshot.getFilePath(), it) }
+    thumbnail?.let { fileStorage.storeFile(getScreenshotPath(screenshot.thumbnailFilename), it) }
+    middleSized?.let { bytes ->
+      screenshot.middleSizedFilename?.let { fileStorage.storeFile(getScreenshotPath(it), bytes) }
+    }
+    image?.let { fileStorage.storeFile(getScreenshotPath(screenshot.filename), it) }
   }
 
   @Transactional
@@ -335,16 +339,6 @@ class ScreenshotService(
   }
 
   @Transactional
-  fun delete(screenshots: Collection<Screenshot>) {
-    screenshots.forEach(::delete)
-  }
-
-  @Transactional
-  fun delete(screenshot: Screenshot) {
-    screenshotRepository.delete(screenshot)
-    deleteFile(screenshot)
-  }
-
   fun removeScreenshotReference(
     key: Key,
     screenshot: Screenshot,
@@ -374,21 +368,37 @@ class ScreenshotService(
   fun removeScreenshotReferences(references: List<KeyScreenshotReference>) {
     val removed = references.distinctBy { it.screenshot.id }
     removed.forEach { it.screenshot.activityKey = it.key }
+    detachFromLoadedKeys(references)
     keyScreenshotReferenceRepository.deleteAll(references)
-    val stillUsedIds =
-      keyScreenshotReferenceRepository
-        .findAll(removed.map { it.screenshot.id })
-        .map { it.screenshot.id }
-        .toSet()
-    val (stillUsed, unused) = removed.map { it.screenshot }.partition { it.id in stillUsedIds }
-    unused.forEach { delete(it.id) }
-    stillUsed.forEach {
+    val screenshots = removed.map { it.screenshot }
+    val unused = findUnused(screenshots)
+    delete(unused)
+    (screenshots - unused).forEach {
       interceptedEventsManager.logEntity(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
     }
   }
 
-  private fun delete(it: Long) {
-    screenshotRepository.deleteById(it)
+  /** Hibernate cancels the deletion of a reference that a loaded key still lists, because the key cascades PERSIST. */
+  private fun detachFromLoadedKeys(references: List<KeyScreenshotReference>) {
+    references
+      .filter { Hibernate.isInitialized(it.key.keyScreenshotReferences) }
+      .forEach { it.key.keyScreenshotReferences.remove(it) }
+  }
+
+  @Transactional
+  fun deleteUnused(screenshots: List<Screenshot>) {
+    delete(findUnused(screenshots))
+  }
+
+  private fun findUnused(screenshots: List<Screenshot>): List<Screenshot> {
+    if (screenshots.isEmpty()) return emptyList()
+    val usedIds = keyScreenshotReferenceRepository.findUsedScreenshotIds(screenshots.map { it.id })
+    return screenshots.filter { it.id !in usedIds }
+  }
+
+  private fun delete(screenshots: List<Screenshot>) {
+    screenshots.forEach { screenshotRepository.deleteById(it.id) }
+    deleteFiles(screenshots)
   }
 
   fun findByIdIn(ids: Collection<Long>): List<Screenshot> {
@@ -416,9 +426,9 @@ class ScreenshotService(
     return screenshotRepository.findById(id).orElse(null)
   }
 
+  @Transactional
   fun deleteAllByProject(projectId: Long) {
-    val all = screenshotRepository.getAllByKeyProjectId(projectId)
-    all.forEach { this.deleteFile(it) }
+    val screenshots = screenshotRepository.getAllByKeyProjectId(projectId)
 
     entityManager
       .createNativeQuery(
@@ -430,53 +440,51 @@ class ScreenshotService(
       ).setParameter("projectId", projectId)
       .executeUpdate()
 
-    entityManager
-      .createNativeQuery(
-        """
-      DELETE FROM screenshot WHERE id IN (
-        SELECT screenshot_id FROM key_screenshot_reference WHERE key_id IN (
-          SELECT id FROM key WHERE project_id = :projectId
-        )
-      )
-    """,
-      ).setParameter("projectId", projectId)
-      .executeUpdate()
+    deleteInBulk(screenshots)
   }
 
+  @Transactional
   fun deleteAllByKeyId(keyId: Long) {
     deleteAllByKeyId(listOf(keyId))
   }
 
+  @Transactional
   fun deleteAllByKeyId(keyIds: Collection<Long>) {
     val all = keyScreenshotReferenceRepository.getAllByKeyIdIn(keyIds)
     removeScreenshotReferences(all)
   }
 
-  /**
-   * Deletes storage files for screenshots that will become orphans after all
-   * key_screenshot_reference rows for [branchId]'s keys are removed.
-   * The actual DB rows are deleted by the caller via bulk SQL.
-   */
-  fun deleteFilesByBranch(branchId: Long) {
-    screenshotRepository.findOrphansByBranchId(branchId).forEach { screenshot ->
-      deleteFile(screenshot)
+  @Transactional
+  fun deleteAllByBranch(branchId: Long) {
+    val screenshots = screenshotRepository.findUsedOnlyInBranch(branchId)
+
+    entityManager
+      .createNativeQuery(
+        """
+      DELETE FROM key_screenshot_reference WHERE key_id IN (
+        SELECT id FROM key WHERE branch_id = :branchId
+      )
+    """,
+      ).setParameter("branchId", branchId)
+      .executeUpdate()
+
+    deleteInBulk(screenshots)
+  }
+
+  private fun deleteInBulk(screenshots: List<Screenshot>) {
+    screenshots.chunked(DELETE_BATCH_SIZE).forEach { batch ->
+      screenshotRepository.deleteAllByIdInBatch(batch.map { it.id })
     }
+    deleteFiles(screenshots)
   }
 
-  private fun deleteFile(screenshot: Screenshot) {
-    fileStorage.deleteFile(screenshot.getFilePath())
-  }
-
-  private fun Screenshot.getFilePath(): String {
-    return "$SCREENSHOTS_STORAGE_FOLDER_NAME/${this.filename}"
-  }
-
-  private fun Screenshot.getMiddleSizedPath(): String {
-    return "$SCREENSHOTS_STORAGE_FOLDER_NAME/${this.middleSizedFilename}"
-  }
-
-  private fun Screenshot.getThumbnailPath(): String {
-    return "$SCREENSHOTS_STORAGE_FOLDER_NAME/${this.thumbnailFilename}"
+  private fun deleteFiles(screenshots: List<Screenshot>) {
+    val filePaths =
+      screenshots
+        .flatMap { listOfNotNull(it.filename, it.middleSizedFilename, it.thumbnailFilename) }
+        .distinct()
+        .map { getScreenshotPath(it) }
+    fileStorage.deleteFilesAfterCommit(filePaths)
   }
 
   fun getScreenshotPath(filename: String): String {

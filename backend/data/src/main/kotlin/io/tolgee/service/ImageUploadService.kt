@@ -3,6 +3,7 @@ package io.tolgee.service
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.component.MaxUploadedFilesByUserProvider
 import io.tolgee.component.fileStorage.FileStorage
+import io.tolgee.component.fileStorage.deleteFilesAfterCommit
 import io.tolgee.constants.Message
 import io.tolgee.dtos.request.ImageUploadInfoDto
 import io.tolgee.dtos.request.validators.exceptions.ValidationException
@@ -19,8 +20,6 @@ import org.springframework.core.io.InputStreamSource
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile
 import java.time.temporal.ChronoUnit
 import java.util.Date
@@ -81,16 +80,7 @@ class ImageUploadService(
   fun delete(uploadedImage: UploadedImage) {
     uploadedImageRepository.delete(uploadedImage)
     val filePaths = with(uploadedImage) { listOf(filePath, middleSizedFilePath, thumbnailFilePath) }
-    TransactionSynchronizationManager.registerSynchronization(
-      object : TransactionSynchronization {
-        override fun afterCommit() {
-          filePaths.forEach { filePath ->
-            runCatching { fileStorage.deleteFile(filePath) }
-              .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
-          }
-        }
-      },
-    )
+    fileStorage.deleteFilesAfterCommit(filePaths)
   }
 
   fun find(ids: Collection<Long>): List<UploadedImage> {
