@@ -7,6 +7,8 @@ import io.modelcontextprotocol.server.McpStatelessSyncServer
 import io.modelcontextprotocol.spec.McpSchema
 import io.modelcontextprotocol.spec.McpStatelessServerTransport
 import io.swagger.v3.oas.annotations.media.Schema
+import io.tolgee.constants.Message
+import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.OutOfCreditsException
 import io.tolgee.exceptions.OutOfCreditsException.Reason
 import io.tolgee.mcp.tools.McpToolEffect
@@ -59,6 +61,23 @@ class McpToolRegistrarTest {
     val result = registrar(oauthOnly = false).toErrorResult(OutOfCreditsException(Reason.OUT_OF_CREDITS))
 
     assertThat(result.text()).isEqualTo("""{"code":"out_of_credits"}""")
+  }
+
+  @Test
+  fun `a Tolgee error wrapped by a transaction commit keeps its code`() {
+    val wrapped =
+      RuntimeException(
+        "Could not commit JPA transaction",
+        RuntimeException(
+          "Error while committing the transaction",
+          BadRequestException(Message.CANNOT_MODIFY_DISABLED_TRANSLATION),
+        ),
+      )
+
+    val result = registrar(oauthOnly = false).toErrorResult(wrapped)
+
+    assertThat(result.isError).isTrue()
+    assertThat(result.text()).isEqualTo("""{"code":"cannot_modify_disabled_translation"}""")
   }
 
   @Test
