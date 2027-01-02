@@ -8,6 +8,7 @@ import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsOk
 import io.tolgee.model.enums.Scope
+import io.tolgee.model.enums.TranslationState
 import io.tolgee.testing.annotations.ProjectApiKeyAuthTestMethod
 import io.tolgee.testing.annotations.ProjectJWTAuthTestMethod
 import io.tolgee.testing.assertions.Assertions.assertThat
@@ -196,6 +197,71 @@ class AutoTranslationControllerTest : MachineTranslationTest() {
       .isEqualTo("Es ist schön.")
     assertThat(testData.thisIsBeautifulKey.getLangTranslation(testData.spanishLanguage).text)
       .isEqualTo("Translated with Google")
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `translator cannot replace a protected reviewed translation`() {
+    testData.protectReviewedGerman()
+    val translator = testData.addGermanTranslator()
+    testData.addGermanMemoryMatch("Text of the translator")
+    saveTestData()
+    userAccount = translator
+    performProjectAuthPut(
+      "keys/${testData.thisIsBeautifulKey.id}/auto-translate?useTranslationMemory=true&languages=de",
+      null,
+    ).andIsForbidden
+    assertGermanReviewKept()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `translator keeps protected reviewed translation when no languages are specified`() {
+    testData.protectReviewedGerman()
+    val translator = testData.addGermanTranslator()
+    testData.addGermanMemoryMatch("Text of the translator")
+    saveTestData()
+    userAccount = translator
+    performProjectAuthPut(
+      "keys/${testData.thisIsBeautifulKey.id}/auto-translate?useTranslationMemory=true",
+      null,
+    ).andIsOk
+    assertGermanReviewKept()
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `user with state permission can replace a protected reviewed translation`() {
+    testData.protectReviewedGerman()
+    testData.addGermanMemoryMatch("Text of the translator")
+    saveTestData()
+    performProjectAuthPut(
+      "keys/${testData.thisIsBeautifulKey.id}/auto-translate?useTranslationMemory=true&languages=de",
+      null,
+    ).andIsOk
+    assertThat(testData.thisIsBeautifulKey.getLangTranslation(testData.germanLanguage).text)
+      .isEqualTo("Text of the translator")
+  }
+
+  @ProjectJWTAuthTestMethod
+  @Test
+  fun `translator can replace an unreviewed translation in a project with protection`() {
+    testData.protectReviewedGerman()
+    val translator = testData.addGermanTranslator()
+    val unreviewed = testData.addGermanMemoryMatch("Text of the translator")
+    saveTestData()
+    userAccount = translator
+    performProjectAuthPut(
+      "keys/${unreviewed.id}/auto-translate?useTranslationMemory=true&languages=de",
+      null,
+    ).andIsOk
+    assertThat(unreviewed.getLangTranslation(testData.germanLanguage).text).isEqualTo("Es ist schön.")
+  }
+
+  private fun assertGermanReviewKept() {
+    val translation = testData.thisIsBeautifulKey.getLangTranslation(testData.germanLanguage)
+    assertThat(translation.text).isEqualTo("Es ist schön.")
+    assertThat(translation.state).isEqualTo(TranslationState.REVIEWED)
   }
 
   private fun saveTestData() {

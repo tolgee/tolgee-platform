@@ -5,6 +5,7 @@ import io.tolgee.batch.ProgressManager
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.batch.request.CopyTranslationRequest
 import io.tolgee.model.batch.params.CopyTranslationJobParams
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import jakarta.persistence.EntityManager
 import kotlinx.coroutines.ensureActive
@@ -17,6 +18,7 @@ class CopyTranslationsChunkProcessor(
   private val translationService: TranslationService,
   private val entityManager: EntityManager,
   private val progressManager: ProgressManager,
+  private val securityService: SecurityService,
   objectMapper: ObjectMapper,
 ) : AbstractChunkProcessor<CopyTranslationRequest, CopyTranslationJobParams, Long>(objectMapper) {
   override fun process(
@@ -28,7 +30,12 @@ class CopyTranslationsChunkProcessor(
     val params = getParams(job)
     subChunked.forEach { subChunk ->
       coroutineContext.ensureActive()
-      translationService.copyBatch(subChunk, params.sourceLanguageId, params.targetLanguageIds)
+      translationService.copyBatch(
+        subChunk,
+        params.sourceLanguageId,
+        params.targetLanguageIds,
+        params.protectedReviewedLanguageIds,
+      )
       entityManager.flush()
       progressManager.reportSingleChunkProgress(job.id, subChunk.size)
     }
@@ -50,6 +57,7 @@ class CopyTranslationsChunkProcessor(
     return CopyTranslationJobParams().apply {
       sourceLanguageId = data.sourceLanguageId
       targetLanguageIds = data.targetLanguageIds
+      protectedReviewedLanguageIds = securityService.getLanguageIdsWhereUserCannotEditReviewed(data.targetLanguageIds)
     }
   }
 

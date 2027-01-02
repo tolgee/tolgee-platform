@@ -58,6 +58,7 @@ class BatchJobMcpTools(
       McpToolEffect.WRITE,
       "Start machine translation for specified keys into target languages; it overwrites the current " +
         "translations in those languages, the previous texts stay in the translation history. " +
+        "Reviewed translations are skipped when the project protects them and you cannot change translation states. " +
         "Returns a jobId: use get_batch_job_status to poll for completion.",
       toolSchema {
         projectId()

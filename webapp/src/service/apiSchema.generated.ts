@@ -869,6 +869,7 @@ export interface paths {
      * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
      *
      * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+     * The request is rejected when one of them is reviewed, the project protects reviewed translations and you cannot change translation states.
      * Without languages, only untranslated languages the caller may translate are filled.
      */
     put: operations["autoTranslate"];
@@ -1035,11 +1036,11 @@ export interface paths {
     post: operations["assignTranslationLabel"];
   };
   "/v2/projects/{projectId}/start-batch-job/clear-translations": {
-    /** Clear translation values for provided keys in selected languages. */
+    /** Clear translation values for provided keys in selected languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["clearTranslations"];
   };
   "/v2/projects/{projectId}/start-batch-job/copy-translations": {
-    /** Copy translation values from one language to other languages. */
+    /** Copy translation values from one language to other languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["copyTranslations"];
   };
   "/v2/projects/{projectId}/start-batch-job/delete-keys": {
@@ -1049,11 +1050,11 @@ export interface paths {
     post: operations["hardDeleteKeys"];
   };
   "/v2/projects/{projectId}/start-batch-job/machine-translate": {
-    /** Translate provided keys to provided languages through primary MT provider. */
+    /** Translate provided keys to provided languages through primary MT provider. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["machineTranslation"];
   };
   "/v2/projects/{projectId}/start-batch-job/pre-translate-by-tm": {
-    /** Pre-translate provided keys to provided languages by TM. */
+    /** Pre-translate provided keys to provided languages by TM. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
     post: operations["translate"];
   };
   "/v2/projects/{projectId}/start-batch-job/qa-check": {
@@ -23731,6 +23732,7 @@ export interface operations {
    * You need to set at least one of useMachineTranslation or useTranslationMemory to true.
    *
    * When languages are specified, their existing translations are replaced with the result obtained from the specified source.
+   * The request is rejected when one of them is reviewed, the project protects reviewed translations and you cannot change translation states.
    * Without languages, only untranslated languages the caller may translate are filled.
    */
   autoTranslate: {
@@ -26868,7 +26870,7 @@ export interface operations {
       };
     };
   };
-  /** Clear translation values for provided keys in selected languages. */
+  /** Clear translation values for provided keys in selected languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   clearTranslations: {
     parameters: {
       path: {
@@ -26921,7 +26923,7 @@ export interface operations {
       };
     };
   };
-  /** Copy translation values from one language to other languages. */
+  /** Copy translation values from one language to other languages. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   copyTranslations: {
     parameters: {
       path: {
@@ -27078,7 +27080,7 @@ export interface operations {
       };
     };
   };
-  /** Translate provided keys to provided languages through primary MT provider. */
+  /** Translate provided keys to provided languages through primary MT provider. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   machineTranslation: {
     parameters: {
       path: {
@@ -27131,7 +27133,7 @@ export interface operations {
       };
     };
   };
-  /** Pre-translate provided keys to provided languages by TM. */
+  /** Pre-translate provided keys to provided languages by TM. Reviewed translations are skipped when the project protects them and you cannot change translation states. */
   translate: {
     parameters: {
       path: {

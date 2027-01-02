@@ -5,6 +5,7 @@ import io.tolgee.batch.ProgressManager
 import io.tolgee.batch.data.BatchJobDto
 import io.tolgee.batch.request.ClearTranslationsRequest
 import io.tolgee.model.batch.params.ClearTranslationsJobParams
+import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.TranslationService
 import jakarta.persistence.EntityManager
 import kotlinx.coroutines.ensureActive
@@ -17,6 +18,7 @@ class ClearTranslationsChunkProcessor(
   private val translationService: TranslationService,
   private val entityManager: EntityManager,
   private val progressManager: ProgressManager,
+  private val securityService: SecurityService,
   objectMapper: ObjectMapper,
 ) : AbstractChunkProcessor<ClearTranslationsRequest, ClearTranslationsJobParams, Long>(objectMapper) {
   override fun process(
@@ -28,8 +30,7 @@ class ClearTranslationsChunkProcessor(
     val params = getParams(job)
     subChunked.forEach { subChunk ->
       coroutineContext.ensureActive()
-      @Suppress("UNCHECKED_CAST")
-      translationService.clearBatch(subChunk, params.languageIds)
+      translationService.clearBatch(subChunk, params.languageIds, params.protectedReviewedLanguageIds)
       entityManager.flush()
       progressManager.reportSingleChunkProgress(job.id, subChunk.size)
     }
@@ -50,6 +51,7 @@ class ClearTranslationsChunkProcessor(
   override fun getParams(data: ClearTranslationsRequest): ClearTranslationsJobParams {
     return ClearTranslationsJobParams().apply {
       languageIds = data.languageIds
+      protectedReviewedLanguageIds = securityService.getLanguageIdsWhereUserCannotEditReviewed(data.languageIds)
     }
   }
 

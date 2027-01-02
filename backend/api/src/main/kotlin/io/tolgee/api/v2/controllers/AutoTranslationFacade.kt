@@ -8,6 +8,7 @@ import io.tolgee.security.ProjectHolder
 import io.tolgee.service.key.KeyService
 import io.tolgee.service.security.SecurityService
 import io.tolgee.service.translation.AutoTranslationService
+import io.tolgee.service.translation.TranslationService
 import org.springframework.stereotype.Service
 
 @Service
@@ -16,6 +17,7 @@ class AutoTranslationFacade(
   private val keyService: KeyService,
   private val projectHolder: ProjectHolder,
   private val securityService: SecurityService,
+  private val translationService: TranslationService,
 ) {
   fun autoTranslate(
     keyId: Long,
@@ -31,6 +33,11 @@ class AutoTranslationFacade(
 
     if (languages?.contains(getBaseLanguageTag()) == true) {
       throw BadRequestException(Message.CANNOT_TRANSLATE_BASE_LANGUAGE)
+    }
+
+    if (languages != null) {
+      val existing = translationService.findForKeyByLanguages(key, languages)
+      securityService.checkCanEditReviewedTranslations(existing)
     }
 
     autoTranslationService.autoTranslateSyncWithRetry(
