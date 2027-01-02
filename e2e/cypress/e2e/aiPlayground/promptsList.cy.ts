@@ -65,4 +65,24 @@ describe('ai prompts list', () => {
     gcy('ai-prompt-name').should('contain', 'Default prompt');
     gcy('ai-prompt-provider-select').should('contain', 'server-provider');
   });
+
+  it('shows who runs a server model and where', () => {
+    gcy('ai-prompts-add-prompt').click();
+    gcy('ai-prompt-provider-selected-hosting').should(
+      'have.text',
+      'Mock AI · EU'
+    );
+    gcy('ai-prompt-provider-select').click();
+    gcy('ai-prompt-provider-item')
+      .filter(':contains("server-provider")')
+      .each(($item) => {
+        cy.wrap($item)
+          .findDcy('ai-prompt-provider-hosting')
+          .should('have.text', 'Mock AI · EU');
+      });
+    gcy('ai-prompt-provider-item')
+      .filter(':contains("organization-provider")')
+      .findDcy('ai-prompt-provider-hosting')
+      .should('not.exist');
+  });
 });

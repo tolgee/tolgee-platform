@@ -89,6 +89,65 @@ class LlmProviderControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `all-available says who runs a server model and where, also for the default entry`() {
+    llmProperties.providers = mutableListOf(hostedProvider("mistral", "Mistral", "EU"))
+    performAuthGet(
+      "/v2/organizations/${testData.organization.self.id}/llm-providers/all-available",
+    ).andIsOk.andAssertThatJson {
+      node("_embedded.providers").isArray.hasSize(3)
+      node("_embedded.providers[0].name").isEqualTo("default")
+      node("_embedded.providers[0].operatedBy").isEqualTo("Mistral")
+      node("_embedded.providers[0].hostedIn").isEqualTo("EU")
+      node("_embedded.providers[1].name").isEqualTo("organization-provider")
+      node("_embedded.providers[1].operatedBy").isEqualTo(null)
+      node("_embedded.providers[1].hostedIn").isEqualTo(null)
+      node("_embedded.providers[2].name").isEqualTo("mistral")
+      node("_embedded.providers[2].operatedBy").isEqualTo("Mistral")
+      node("_embedded.providers[2].hostedIn").isEqualTo("EU")
+    }
+  }
+
+  @Test
+  fun `all-available does not say who runs the default when an organization provider replaces it`() {
+    llmProperties.providers = mutableListOf(hostedProvider("organization-provider", "Mistral", "EU"))
+    performAuthGet(
+      "/v2/organizations/${testData.organization.self.id}/llm-providers/all-available",
+    ).andIsOk.andAssertThatJson {
+      node("_embedded.providers").isArray.hasSize(2)
+      node("_embedded.providers[0].resolvesToName").isEqualTo("organization-provider")
+      node("_embedded.providers[0].operatedBy").isEqualTo(null)
+      node("_embedded.providers[0].hostedIn").isEqualTo(null)
+    }
+  }
+
+  @Test
+  fun `all-available says only what is true for all load-balanced server providers of a name`() {
+    llmProperties.providers =
+      mutableListOf(hostedProvider("gpt", "Microsoft", "EU"), hostedProvider("gpt", "Microsoft", "USA"))
+    performAuthGet(
+      "/v2/organizations/${testData.organization.self.id}/llm-providers/all-available",
+    ).andIsOk.andAssertThatJson {
+      node("_embedded.providers").isArray.hasSize(3)
+      listOf(0, 2).forEach {
+        node("_embedded.providers[$it].operatedBy").isEqualTo("Microsoft")
+        node("_embedded.providers[$it].hostedIn").isEqualTo(null)
+      }
+    }
+  }
+
+  private fun hostedProvider(
+    name: String,
+    operatedBy: String,
+    hostedIn: String,
+  ) = LlmProperties.LlmProvider(
+    name = name,
+    type = LlmProviderType.OPENAI,
+    apiUrl = "http://test.com",
+    operatedBy = operatedBy,
+    hostedIn = hostedIn,
+  )
+
+  @Test
   fun `synthetic default entry resolves to first provider when not configured`() {
     llmProperties.providers =
       mutableListOf(

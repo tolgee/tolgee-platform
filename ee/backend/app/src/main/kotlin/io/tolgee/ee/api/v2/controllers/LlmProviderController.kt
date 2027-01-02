@@ -46,7 +46,7 @@ class LlmProviderController(
   fun getAvailableProviders(
     @PathVariable organizationId: Long,
   ): CollectionModel<LlmProviderSimpleModel> {
-    val serverProviders = providerService.getAllServerProviders()
+    val serverProviders = mergeByName(providerService.getAllServerProviders())
     val customProviders = providerService.getAll(organizationId)
     val existing = mutableSetOf<String>()
     val result = mutableListOf<LlmProviderDto>()
@@ -63,20 +63,33 @@ class LlmProviderController(
       }
     }
     val models = providerSimpleModelAssembler.toCollectionModel(result)
-    val defaultModel = getServerDefaultModel(existing) ?: return models
+    val defaultModel = getServerDefaultModel(result) ?: return models
     return CollectionModel.of(listOf(defaultModel) + models)
   }
 
-  private fun getServerDefaultModel(existingNames: Set<String>): LlmProviderSimpleModel? {
-    if (LlmPropertiesService.DEFAULT_PROVIDER_ALIAS in existingNames) return null
+  /** Calls are balanced between providers of the same name, so only what they have in common is true for a call. */
+  private fun mergeByName(providers: List<LlmProviderDto>): List<LlmProviderDto> {
+    return providers.groupBy { it.name }.values.map { sameName ->
+      sameName.first().copy(
+        operatedBy = sameName.map { it.operatedBy }.distinct().singleOrNull(),
+        hostedIn = sameName.map { it.hostedIn }.distinct().singleOrNull(),
+      )
+    }
+  }
+
+  private fun getServerDefaultModel(availableProviders: List<LlmProviderDto>): LlmProviderSimpleModel? {
+    if (availableProviders.any { it.name == LlmPropertiesService.DEFAULT_PROVIDER_ALIAS }) return null
     val defaultName = llmPropertiesService.getDefaultProviderName() ?: return null
     val provider = providerService.getAllServerProviders().find { it.name == defaultName } ?: return null
+    val calledProvider = availableProviders.find { it.name == defaultName }
     return LlmProviderSimpleModel(
       name = LlmPropertiesService.DEFAULT_PROVIDER_ALIAS,
       source = "server",
       type = provider.type,
       tokenPriceInCreditsInput = provider.tokenPriceInCreditsInput,
       tokenPriceInCreditsOutput = provider.tokenPriceInCreditsOutput,
+      operatedBy = calledProvider?.operatedBy,
+      hostedIn = calledProvider?.hostedIn,
       resolvesToName = defaultName,
     )
   }

@@ -165,6 +165,10 @@ class LlmProperties : MachineTranslationServiceProperties {
     override var tokenPriceInCreditsInput: Double? = null,
     @DocProperty(hidden = true)
     override var tokenPriceInCreditsOutput: Double? = null,
+    @DocProperty(description = "Company that runs the model (e.g. `Mistral`). Shown to users who choose a model.")
+    override var operatedBy: String? = null,
+    @DocProperty(description = "Where the model runs (e.g. `EU`). Shown to users who choose a model.")
+    override var hostedIn: String? = null,
   ) : LlmProviderInterface {
     fun toDto(id: Long): LlmProviderDto {
       return LlmProviderDto(
@@ -184,6 +188,8 @@ class LlmProperties : MachineTranslationServiceProperties {
         attempts = attempts,
         maxTokens = maxTokens,
         serverConfigured = true,
+        operatedBy = operatedBy,
+        hostedIn = hostedIn,
       )
     }
 
@@ -239,6 +245,10 @@ class LlmProperties : MachineTranslationServiceProperties {
     var tokenPriceInCreditsInput: Double? = null,
     @DocProperty(hidden = true)
     var tokenPriceInCreditsOutput: Double? = null,
+    @DocProperty(description = "Company that runs the model (e.g. `Mistral`). Shown to users who choose a model.")
+    var operatedBy: String? = null,
+    @DocProperty(description = "Where the model runs (e.g. `EU`). Shown to users who choose a model.")
+    var hostedIn: String? = null,
   ) {
     fun toLlmProvider(name: String): LlmProvider {
       return LlmProvider(
@@ -257,6 +267,8 @@ class LlmProperties : MachineTranslationServiceProperties {
         attempts = attempts,
         tokenPriceInCreditsInput = tokenPriceInCreditsInput,
         tokenPriceInCreditsOutput = tokenPriceInCreditsOutput,
+        operatedBy = operatedBy,
+        hostedIn = hostedIn,
       )
     }
   }

@@ -152,6 +152,10 @@ describe('basic prompt', () => {
       value: 'llm-provider-item-type',
       name: 'server-provider',
     }).should('have.text', 'OpenAI');
+    gcyAdvanced({
+      value: 'llm-provider-item-hosting',
+      name: 'server-provider',
+    }).should('have.text', 'Mock AI · EU');
   });
 
   it('does not show pricing info when billing is disabled', () => {
