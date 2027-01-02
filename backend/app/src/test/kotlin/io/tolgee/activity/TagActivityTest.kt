@@ -242,6 +242,10 @@ class TagActivityTest : ProjectAuthControllerTest("/v2/projects/") {
     val moreThanOneBatch = TagService.COMPLEX_TAG_BATCH_SIZE + 1
     testData.addKeysTaggedMany(moreThanOneBatch)
     saveAndPrepare()
+    // autovacuum may have analyzed the tables before the keys were committed; planned as empty, the query can take minutes
+    executeInNewTransaction {
+      entityManager.createNativeQuery("analyze key, key_meta, key_meta_tags, tag").executeUpdate()
+    }
     performComplexTagOperation(
       "filterTag" to listOf("many"),
       "tagFiltered" to listOf("new"),
