@@ -1,3 +1,10 @@
+## [3.270.13](https://github.com/tolgee/tolgee-platform/compare/v3.270.12...v3.270.13) (2027-01-02)
+
+
+### Bug Fixes
+
+* respect reviewed translation protection in batch jobs and auto-translation ([#4285](https://github.com/tolgee/tolgee-platform/issues/4285)) ([d750224](https://github.com/tolgee/tolgee-platform/commit/d750224f504c1f1ce80ebc248ceb5aa10c5e57a5))
+
 ## [3.270.12](https://github.com/tolgee/tolgee-platform/compare/v3.270.11...v3.270.12) (2027-01-01)
 
 
