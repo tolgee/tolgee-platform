@@ -1,5 +1,12 @@
-import { isNodeDisabled } from 'tg.component/PermissionsSettings/hierarchyTools';
-import { PermissionModelScope } from 'tg.component/PermissionsSettings/types';
+import {
+  isBaseLanguageExcludedFromView,
+  isNodeDisabled,
+} from 'tg.component/PermissionsSettings/hierarchyTools';
+import {
+  LanguageModel,
+  PermissionAdvancedState,
+  PermissionModelScope,
+} from 'tg.component/PermissionsSettings/types';
 
 const scopes = (...values: string[]) => values as PermissionModelScope[];
 
@@ -63,4 +70,33 @@ describe('isNodeDisabled', () => {
       })
     ).toBe(false);
   });
+});
+
+describe('isBaseLanguageExcludedFromView', () => {
+  const allLangs = [
+    { id: 1, base: true },
+    { id: 2, base: false },
+  ] as LanguageModel[];
+
+  it('is excluded when view is limited to other languages', () => {
+    expect(excluded('translations.view', [2])).toBe(true);
+  });
+
+  it('is not excluded when the base language is selected', () => {
+    expect(excluded('translations.view', [1, 2])).toBe(false);
+  });
+
+  it('is not excluded when no languages are selected, which means all', () => {
+    expect(excluded('translations.view', [])).toBe(false);
+  });
+
+  it('is not excluded when the view scope is off', () => {
+    expect(excluded('keys.view', [2])).toBe(false);
+  });
+
+  const excluded = (scope: string, viewLanguages: number[]) =>
+    isBaseLanguageExcludedFromView(
+      { scopes: scopes(scope), viewLanguages } as PermissionAdvancedState,
+      allLangs
+    );
 });

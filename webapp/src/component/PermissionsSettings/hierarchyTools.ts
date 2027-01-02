@@ -1,6 +1,7 @@
 import {
   HierarchyItem,
   HierarchyType,
+  LanguageModel,
   LanguagePermissions,
   PermissionAdvancedState,
   PermissionModelScope,
@@ -161,6 +162,17 @@ export const getLanguagesIntersection = (
     }
   });
   return Array.from(result);
+};
+
+export const isBaseLanguageExcludedFromView = (
+  { scopes, viewLanguages }: PermissionAdvancedState,
+  allLangs: LanguageModel[] | undefined
+) => {
+  const baseLanguage = allLangs?.find((l) => l.base);
+  if (!baseLanguage || !scopes.includes('translations.view')) {
+    return false;
+  }
+  return !isSubset([baseLanguage.id], viewLanguages ?? []);
 };
 
 export const isSubset = (subset: number[], wholeSet: number[]) => {

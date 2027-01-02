@@ -883,6 +883,7 @@ declare namespace DataCy {
         "pending-invitation-dismiss": true;
         "permissions-advanced-checkbox": true;
         "permissions-advanced-item": true;
+        "permissions-base-language-note": true;
         "permissions-language-menu-button": true;
         "permissions-menu": true;
         "permissions-menu-basic": true;

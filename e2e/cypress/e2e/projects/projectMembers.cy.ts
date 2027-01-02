@@ -15,6 +15,7 @@ import { login } from '../../common/apiCalls/common';
 import {
   permissionsMenuSelectAdvanced,
   permissionsMenuSelectRole,
+  scopeCheckbox,
 } from '../../common/permissionsMenu';
 import {
   checkPermissions,
@@ -187,6 +188,26 @@ describe('Project members', () => {
           'project-menu-item-integrate': RUN,
         });
       });
+    });
+
+    it('explains base language visibility when view excludes it', () => {
+      visitProjectMembers(info.project.id);
+      openMemberSettings('me@me.me');
+      cy.gcy('permissions-menu-granular').click();
+      scopeCheckbox('translations.view').find('input').check();
+      cy.gcy('permissions-base-language-note').should('not.exist');
+
+      scopeCheckbox('translations.view')
+        .parent()
+        .findDcy('permissions-language-menu-button')
+        .click();
+      cy.gcy('search-select-item').contains('Czech').click();
+      cy.gcy('permissions-base-language-note')
+        .should('have.length', 1)
+        .and('be.visible');
+
+      cy.gcy('search-select-item').contains('English').click();
+      cy.gcy('permissions-base-language-note').should('not.exist');
     });
 
     it('resets user permissions to organization', () => {
