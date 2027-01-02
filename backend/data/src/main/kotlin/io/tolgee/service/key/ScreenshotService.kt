@@ -383,11 +383,8 @@ class ScreenshotService(
   }
 
   private fun findUnused(screenshots: List<Screenshot>): List<Screenshot> {
-    val usedIds =
-      keyScreenshotReferenceRepository
-        .findAll(screenshots.map { it.id })
-        .map { it.screenshot.id }
-        .toSet()
+    if (screenshots.isEmpty()) return emptyList()
+    val usedIds = keyScreenshotReferenceRepository.findUsedScreenshotIds(screenshots.map { it.id })
     return screenshots.filter { it.id !in usedIds }
   }
 
@@ -451,7 +448,7 @@ class ScreenshotService(
 
   @Transactional
   fun deleteAllByBranch(branchId: Long) {
-    val orphanedScreenshots = screenshotRepository.findOrphansByBranchId(branchId)
+    val screenshots = screenshotRepository.findUsedOnlyInBranch(branchId)
 
     entityManager
       .createNativeQuery(
@@ -463,7 +460,7 @@ class ScreenshotService(
       ).setParameter("branchId", branchId)
       .executeUpdate()
 
-    deleteInBulk(orphanedScreenshots)
+    deleteInBulk(screenshots)
   }
 
   private fun deleteInBulk(screenshots: List<Screenshot>) {

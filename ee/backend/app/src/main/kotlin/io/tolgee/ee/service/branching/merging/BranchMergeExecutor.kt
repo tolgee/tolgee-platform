@@ -3,7 +3,6 @@ package io.tolgee.ee.service.branching.merging
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.ee.exceptions.BranchMergeConflictNotResolvedException
 import io.tolgee.ee.service.branching.BranchSnapshotService
-import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
@@ -55,15 +54,12 @@ class BranchMergeExecutor(
     snapshotKeys: Map<Long, KeySnapshot>,
   ) {
     val (deletions, otherChanges) = merge.changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
-    val screenshotsBeforeMerge = otherChanges.flatMap { it.getTargetScreenshots() }.distinct()
+    val referencesBeforeMerge = otherChanges.mapNotNull { it.targetKey }.flatMap { it.keyScreenshotReferences }
     otherChanges.forEach { applyChange(it, merge, snapshotKeys) }
-    screenshotService.deleteUnused(screenshotsBeforeMerge)
+    val droppedReferences = referencesBeforeMerge.filter { it !in it.key.keyScreenshotReferences }
+    droppedReferences.forEach { it.screenshot.activityKey = it.key }
+    screenshotService.deleteUnused(droppedReferences.map { it.screenshot }.distinct())
     deletions.forEach { applyChange(it, merge, snapshotKeys) }
-  }
-
-  private fun BranchMergeChange.getTargetScreenshots(): List<Screenshot> {
-    val key = targetKey ?: return emptyList()
-    return key.keyScreenshotReferences.map { reference -> reference.screenshot.also { it.activityKey = key } }
   }
 
   private fun applyChange(

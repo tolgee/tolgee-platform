@@ -16,11 +16,11 @@ interface KeyScreenshotReferenceRepository : JpaRepository<KeyScreenshotReferenc
 
   @Query(
     """
-    FROM KeyScreenshotReference ksr
+    SELECT DISTINCT ksr.screenshot.id FROM KeyScreenshotReference ksr
     WHERE ksr.screenshot.id IN :screenshotIds
   """,
   )
-  fun findAll(screenshotIds: Collection<Long>): List<KeyScreenshotReference>
+  fun findUsedScreenshotIds(screenshotIds: Collection<Long>): Set<Long>
 
   @Query(
     """
