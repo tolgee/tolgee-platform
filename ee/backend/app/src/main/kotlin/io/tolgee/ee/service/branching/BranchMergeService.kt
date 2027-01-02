@@ -10,6 +10,7 @@ import io.tolgee.ee.repository.branching.BranchMergeChangeRepository
 import io.tolgee.ee.repository.branching.BranchMergeRepository
 import io.tolgee.ee.service.branching.merging.BranchMergeAnalyzer
 import io.tolgee.ee.service.branching.merging.BranchMergeExecutor
+import io.tolgee.ee.service.branching.merging.KeySnapshotLookup
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.Project
@@ -27,6 +28,7 @@ import io.tolgee.service.language.LanguageService
 import io.tolgee.util.Logging
 import org.springframework.context.annotation.Lazy
 import org.springframework.context.annotation.Primary
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -185,6 +187,11 @@ class BranchMergeService(
       ?: throw NotFoundException(Message.BRANCH_MERGE_CHANGE_NOT_FOUND)
   }
 
+  fun getSourceKeysOfUnresolvedConflicts(
+    mergeId: Long,
+    limit: Int,
+  ): List<Key> = branchMergeChangeRepository.findSourceKeysOfUnresolvedConflicts(mergeId, Limit.of(limit))
+
   fun getChange(
     project: Project,
     mergeId: Long,
@@ -227,17 +234,13 @@ class BranchMergeService(
         keyRepository.findAllDetailedByIdIn(keyIds).associateBy { it.id }
       }
 
-    val snapshotOriginalKeyIds = changes.mapNotNull { it.targetBranchKeyId }.toSet()
-    val snapshotByTargetKeyId =
-      branchSnapshotService
-        .getSnapshotKeysByOriginalKeyIdIn(merge.sourceBranch.id, snapshotOriginalKeyIds)
-        .associateBy { it.originalKeyId }
+    val snapshots = KeySnapshotLookup(branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id, keysById.values))
 
     changes.forEach { change ->
       change.sourceBranchKeyId?.let { id -> change.sourceBranchKey = keysById[id] }
       change.targetBranchKeyId?.let { id -> change.targetBranchKey = keysById[id] }
       change.allowedLanguageTags = allowedLanguageTags
-      enrichChangeWithSnapshot(change, snapshotByTargetKeyId, allowedLanguageTags)
+      enrichChangeWithSnapshot(change, snapshots, allowedLanguageTags)
     }
   }
 
@@ -292,17 +295,19 @@ class BranchMergeService(
     merge: BranchMerge,
     allowedLanguageTags: Set<String>,
   ) {
-    val snapshotOriginalKeyIds = conflicts.map { it.targetBranchKeyId }.toSet()
-    val snapshotByTargetKeyId =
-      branchSnapshotService
-        .getSnapshotKeysByOriginalKeyIdIn(merge.sourceBranch.id, snapshotOriginalKeyIds)
-        .associateBy { it.originalKeyId }
+    val snapshots =
+      KeySnapshotLookup(
+        branchSnapshotService.getSnapshotKeys(
+          merge.sourceBranch.id,
+          conflicts.content.flatMap { listOf(it.sourceBranchKey, it.targetBranchKey) },
+        ),
+      )
     conflicts.forEach { conflict ->
       conflict.effectiveResolutionType = conflict.resolutionType
       conflict.changedTranslations =
         computeChangedTranslations(conflict.sourceBranchKey, conflict.targetBranchKey, allowedLanguageTags)
       val resolution = conflict.resolutionType ?: return@forEach
-      val snapshot = snapshotByTargetKeyId[conflict.targetBranchKeyId]
+      val snapshot = snapshots.find(conflict.sourceBranchKey, conflict.targetBranchKey)
       conflict.mergedBranchKey =
         mergeKeyView(conflict.sourceBranchKey, conflict.targetBranchKey, snapshot, resolution)
     }
@@ -310,7 +315,7 @@ class BranchMergeService(
 
   private fun enrichChangeWithSnapshot(
     change: BranchMergeChangeView,
-    snapshotByTargetKeyId: Map<Long, KeySnapshot>,
+    snapshots: KeySnapshotLookup,
     allowedLanguageTags: Set<String>,
   ) {
     change.effectiveResolutionType = change.resolutionType
@@ -326,7 +331,7 @@ class BranchMergeService(
           else -> change.resolutionType ?: BranchKeyMergeResolutionType.SOURCE
         }
       if (sourceKey != null && targetKey != null && resolution != null) {
-        val snapshot = change.targetBranchKeyId?.let { snapshotByTargetKeyId[it] }
+        val snapshot = snapshots.find(sourceKey, targetKey)
         change.mergedBranchKey = mergeKeyView(sourceKey, targetKey, snapshot, resolution)
       }
     }

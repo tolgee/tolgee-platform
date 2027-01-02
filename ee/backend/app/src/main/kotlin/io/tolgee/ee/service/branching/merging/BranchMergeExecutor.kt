@@ -19,7 +19,6 @@ import io.tolgee.service.translation.TranslationService
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.LinkedHashMap
 
 @Service
 class BranchMergeExecutor(
@@ -34,10 +33,7 @@ class BranchMergeExecutor(
   @Transactional
   fun execute(merge: BranchMerge): BranchMerge {
     attachKeysForMerge(merge)
-    val snapshotKeys by lazy {
-      branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id).associateBy { it.originalKeyId }
-    }
-    applyChanges(merge, snapshotKeys)
+    applyChanges(merge, KeySnapshotLookup(branchSnapshotService.getSnapshotKeys(merge.sourceBranch.id)))
     return finalizeMerge(merge)
   }
 
@@ -49,23 +45,23 @@ class BranchMergeExecutor(
    */
   private fun applyChanges(
     merge: BranchMerge,
-    snapshotKeys: Map<Long, KeySnapshot>,
+    snapshots: KeySnapshotLookup,
   ) {
     merge.changes
       .sortedBy { it.change == BranchKeyMergeChangeType.DELETE }
-      .forEach { applyChange(it, merge, snapshotKeys) }
+      .forEach { applyChange(it, merge, snapshots) }
   }
 
   private fun applyChange(
     change: BranchMergeChange,
     merge: BranchMerge,
-    snapshotKeys: Map<Long, KeySnapshot>,
+    snapshots: KeySnapshotLookup,
   ) {
     when (change.change) {
       BranchKeyMergeChangeType.ADD -> applyAddition(change, merge.targetBranch)
-      BranchKeyMergeChangeType.UPDATE -> change.withSnapshotKey(snapshotKeys) { applyUpdate(change, it) }
+      BranchKeyMergeChangeType.UPDATE -> applyUpdate(change, snapshots.find(change.sourceKey, change.targetKey))
       BranchKeyMergeChangeType.DELETE -> applyDeletion(change)
-      BranchKeyMergeChangeType.CONFLICT -> change.withSnapshotKey(snapshotKeys) { applyConflict(change, it) }
+      BranchKeyMergeChangeType.CONFLICT -> applyConflict(change, snapshots.find(change.sourceKey, change.targetKey))
     }
   }
 
@@ -104,7 +100,7 @@ class BranchMergeExecutor(
 
   private fun applyConflict(
     change: BranchMergeChange,
-    keySnapshot: KeySnapshot,
+    keySnapshot: KeySnapshot?,
   ) {
     change.resolution ?: throw BranchMergeConflictNotResolvedException()
     applyUpdate(change, keySnapshot)
@@ -112,7 +108,7 @@ class BranchMergeExecutor(
 
   private fun applyUpdate(
     change: BranchMergeChange,
-    snapshotKey: KeySnapshot,
+    snapshotKey: KeySnapshot?,
   ) {
     val resolution = change.resolution ?: BranchKeyMergeResolutionType.SOURCE
     val sourceKey = change.sourceKey ?: return
@@ -140,6 +136,7 @@ class BranchMergeExecutor(
         namespace = sourceKey.namespace
         isPlural = sourceKey.isPlural
         pluralArgName = sourceKey.pluralArgName
+        maxCharLimit = sourceKey.maxCharLimit
         project = targetBranch.project
         branch = targetBranch
       }
@@ -192,19 +189,11 @@ class BranchMergeExecutor(
   }
 
   private fun persistAfterMerge(key: Key) {
+    key.keyMeta?.takeIf { it.id == 0L }?.let(keyMetaService::save)
     key.translations.forEach {
       if (it.id == 0L) {
         translationService.save(it)
       }
     }
-  }
-
-  private inline fun BranchMergeChange.withSnapshotKey(
-    snapshotKeys: Map<Long, KeySnapshot>,
-    block: (KeySnapshot) -> Unit,
-  ) {
-    val id = targetKey?.id ?: return
-    val snapshotKey = snapshotKeys[id] ?: return
-    block(snapshotKey)
   }
 }

@@ -302,6 +302,7 @@ class McpToolContractTest : AbstractMcpTest() {
         "remove_key_screenshots",
         "delete_screenshots",
         "delete_branch",
+        "merge_branch",
         "delete_glossary",
         "delete_glossary_terms",
       )

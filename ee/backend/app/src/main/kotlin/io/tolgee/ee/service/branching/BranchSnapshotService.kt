@@ -3,6 +3,7 @@ package io.tolgee.ee.service.branching
 import io.tolgee.ee.repository.branching.KeySnapshotRepository
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.snapshot.KeySnapshot
+import io.tolgee.model.key.Key
 import jakarta.persistence.EntityManager
 import jakarta.transaction.Transactional
 import org.springframework.stereotype.Service
@@ -209,15 +210,10 @@ class BranchSnapshotService(
 
   fun getSnapshotKeys(branchId: Long): List<KeySnapshot> = keySnapshotRepository.findAllByBranchId(branchId)
 
-  fun getSnapshotKeysByOriginalKeyIdIn(
+  fun getSnapshotKeys(
     branchId: Long,
-    originalKeyIds: Collection<Long>,
-  ): List<KeySnapshot> {
-    if (originalKeyIds.isEmpty()) {
-      return emptyList()
-    }
-    return keySnapshotRepository.findAllByBranchIdAndOriginalKeyIdIn(branchId, originalKeyIds)
-  }
+    keys: Collection<Key>,
+  ): List<KeySnapshot> = keySnapshotRepository.findAllOfKeys(branchId, keys.map { it.id }, keys.map { it.name })
 
   fun deleteSnapshots(branchId: Long) {
     entityManager

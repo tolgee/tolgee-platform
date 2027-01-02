@@ -3,8 +3,15 @@ package io.tolgee.ee.api.v2.controllers.branching
 import io.tolgee.api.mcp.checkValid
 import io.tolgee.api.v2.controllers.branching.BranchesFacade
 import io.tolgee.constants.Feature
+import io.tolgee.dtos.queryResults.branching.BranchMergeChangeView
+import io.tolgee.dtos.queryResults.branching.BranchMergeView
+import io.tolgee.dtos.request.branching.DryRunMergeBranchRequest
+import io.tolgee.dtos.request.branching.ResolveAllBranchMergeConflictsRequest
+import io.tolgee.dtos.request.branching.ResolveBranchMergeConflictRequest
 import io.tolgee.ee.api.v2.hateoas.model.branching.CreateBranchModel
 import io.tolgee.model.branching.Branch
+import io.tolgee.model.branching.BranchMerge
+import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.security.ProjectHolder
 import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.service.branching.BranchService
@@ -53,5 +60,53 @@ class BranchesFacadeImpl(
   override fun deleteBranch(branchId: Long) {
     projectFeatureGuard.checkEnabled(Feature.BRANCHING)
     branchService.deleteBranch(projectHolder.project.id, branchId)
+  }
+
+  override fun createMerge(request: DryRunMergeBranchRequest): BranchMerge {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    return branchService.dryRunMerge(projectHolder.project.id, request)
+  }
+
+  override fun getMerge(mergeId: Long): BranchMergeView {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    return branchService.getBranchMergeView(projectHolder.project.id, mergeId)
+  }
+
+  override fun refreshMerge(mergeId: Long): BranchMergeView {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    return branchService.refreshMerge(projectHolder.project.id, mergeId)
+  }
+
+  override fun getMergeChanges(
+    mergeId: Long,
+    type: BranchKeyMergeChangeType?,
+    pageable: Pageable,
+  ): Page<BranchMergeChangeView> {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    return branchService.getBranchMergeChanges(projectHolder.project.id, mergeId, type, pageable)
+  }
+
+  override fun resolveMergeConflict(
+    mergeId: Long,
+    request: ResolveBranchMergeConflictRequest,
+  ) {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    branchService.resolveConflict(projectHolder.project.id, mergeId, request)
+  }
+
+  override fun resolveAllMergeConflicts(
+    mergeId: Long,
+    request: ResolveAllBranchMergeConflictsRequest,
+  ) {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    branchService.resolveAllConflicts(projectHolder.project.id, mergeId, request)
+  }
+
+  override fun applyMerge(
+    mergeId: Long,
+    deleteBranch: Boolean,
+  ) {
+    projectFeatureGuard.checkEnabled(Feature.BRANCHING)
+    branchService.applyMerge(projectHolder.project.id, mergeId, deleteBranch)
   }
 }

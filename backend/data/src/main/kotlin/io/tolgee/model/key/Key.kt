@@ -15,6 +15,7 @@ import io.tolgee.model.StandardAuditModel
 import io.tolgee.model.UserAccount
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMergeableEntity
+import io.tolgee.model.branching.snapshot.KeyMetaSnapshot
 import io.tolgee.model.branching.snapshot.KeyScreenshotReferenceView
 import io.tolgee.model.branching.snapshot.KeySnapshot
 import io.tolgee.model.dataImport.WithKeyMeta
@@ -172,12 +173,8 @@ class Key(
     if (changed) {
       return true
     }
-    this.keyMeta?.let { meta ->
-      snapshot.keyMetaSnapshot?.let { keyMetaSnapshot ->
-        if (meta.hasChanged(keyMetaSnapshot)) {
-          return true
-        }
-      }
+    if (metaOrEmpty.hasChanged(snapshot.keyMetaSnapshot ?: KeyMetaSnapshot())) {
+      return true
     }
     val distinctTranslations = this.translations.distinctBy { it.language.tag }
     val distinctSnapshotTranslations = snapshot.translations.distinctBy { it.language }
@@ -212,12 +209,8 @@ class Key(
       return true
     }
 
-    source.keyMeta?.let { sourceKeyMeta ->
-      snapshot.keyMetaSnapshot?.let { snapshotKeyMeta ->
-        if (this.keyMeta?.isConflicting(sourceKeyMeta, snapshotKeyMeta) == true) {
-          return true
-        }
-      }
+    if (metaOrEmpty.isConflicting(source.metaOrEmpty, snapshot.keyMetaSnapshot ?: KeyMetaSnapshot())) {
+      return true
     }
 
     val snapshotTranslations = snapshot.translations.associateBy { it.language }
@@ -283,14 +276,15 @@ class Key(
       }
     }
 
-    this.keyMeta?.let { meta ->
-      source.keyMeta?.let { sourceMeta ->
-        meta.merge(sourceMeta, snapshot?.keyMetaSnapshot, resolution)
-      }
+    if (this.keyMeta != null || source.keyMeta != null) {
+      val meta = this.keyMeta ?: KeyMeta(this).also { this.keyMeta = it }
+      meta.merge(source.metaOrEmpty, snapshot?.keyMetaSnapshot, resolution)
     }
 
     mergeScreenshots(source, snapshot, resolution)
   }
+
+  private val metaOrEmpty get() = keyMeta ?: KeyMeta()
 
   private fun mergeScreenshots(
     source: Key,

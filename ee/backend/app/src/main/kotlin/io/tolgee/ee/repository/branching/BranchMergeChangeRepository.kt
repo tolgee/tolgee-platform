@@ -5,7 +5,9 @@ import io.tolgee.dtos.queryResults.branching.BranchMergeConflictView
 import io.tolgee.model.branching.BranchMergeChange
 import io.tolgee.model.enums.BranchKeyMergeChangeType
 import io.tolgee.model.enums.BranchKeyMergeResolutionType
+import io.tolgee.model.key.Key
 import io.tolgee.repository.branching.BranchMergeChangeRepositoryOss
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Modifying
@@ -67,6 +69,7 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
       where sb.project.id = :projectId 
         and bm.id = :mergeId 
         and bmc.id = :changeId
+        and bmc.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT
         and bm.mergedAt IS NULL
     """,
   )
@@ -111,4 +114,21 @@ interface BranchMergeChangeRepository : BranchMergeChangeRepositoryOss {
     mergeId: Long,
     changeId: Long,
   ): BranchMergeChangeView?
+
+  @Query(
+    """
+      select k from BranchMergeChange bmc
+      join bmc.sourceKey k
+      left join fetch k.namespace
+      left join fetch k.keyMeta
+      where bmc.branchMerge.id = :mergeId
+        and bmc.change = io.tolgee.model.enums.BranchKeyMergeChangeType.CONFLICT
+        and bmc.resolution is null
+      order by bmc.id
+    """,
+  )
+  fun findSourceKeysOfUnresolvedConflicts(
+    mergeId: Long,
+    limit: Limit,
+  ): List<Key>
 }
