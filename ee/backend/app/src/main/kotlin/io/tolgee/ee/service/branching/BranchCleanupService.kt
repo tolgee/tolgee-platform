@@ -137,33 +137,7 @@ class BranchCleanupService(
       branchId,
     )
 
-    // --- Screenshots: service deletes files from storage before we remove DB rows ---
-    screenshotService.deleteFilesByBranch(branchId)
-    // Collect orphan screenshot IDs (only referenced by this branch's keys) before deleting refs.
-    @Suppress("UNCHECKED_CAST")
-    val orphanScreenshotIds =
-      entityManager
-        .createNativeQuery(
-          """
-          SELECT DISTINCT ksr.screenshot_id FROM key_screenshot_reference ksr
-          JOIN key k ON k.id = ksr.key_id
-          WHERE k.branch_id = :branchId
-            AND NOT EXISTS (
-              SELECT 1 FROM key_screenshot_reference other
-              JOIN key ok ON ok.id = other.key_id
-              WHERE other.screenshot_id = ksr.screenshot_id AND ok.branch_id != :branchId
-            )
-          """.trimIndent(),
-        ).setParameter("branchId", branchId)
-        .resultList as List<Number>
-
-    execByBranch("DELETE FROM key_screenshot_reference WHERE key_id IN ($keySub)", branchId)
-    if (orphanScreenshotIds.isNotEmpty()) {
-      entityManager
-        .createNativeQuery("DELETE FROM screenshot WHERE id IN (:ids)")
-        .setParameter("ids", orphanScreenshotIds.map { it.toLong() })
-        .executeUpdate()
-    }
+    screenshotService.deleteAllByBranch(branchId)
 
     // --- Other key children (bulk SQL) ---
     execByBranch("DELETE FROM task_key WHERE key_id IN ($keySub)", branchId)

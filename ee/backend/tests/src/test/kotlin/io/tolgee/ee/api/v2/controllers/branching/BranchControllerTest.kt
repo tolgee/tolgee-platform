@@ -15,11 +15,13 @@ import io.tolgee.fixtures.andIsBadRequest
 import io.tolgee.fixtures.andIsForbidden
 import io.tolgee.fixtures.andIsNotFound
 import io.tolgee.fixtures.andIsOk
+import io.tolgee.fixtures.generateImage
 import io.tolgee.fixtures.isValidId
 import io.tolgee.fixtures.mapResponseTo
 import io.tolgee.fixtures.node
 import io.tolgee.fixtures.waitForNotThrowing
 import io.tolgee.model.Project
+import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.enums.Scope
 import io.tolgee.model.key.Key
@@ -228,6 +230,45 @@ class BranchControllerTest : ProjectAuthControllerTest("/v2/projects/") {
         .isNull()
     }
   }
+
+  @Test
+  @ProjectJWTAuthTestMethod
+  fun `deleting a branch deletes files of screenshots used only there`() {
+    val (ownScreenshot, sharedScreenshot) =
+      executeInNewTransaction {
+        val branchKey = persistKey("branch-key", testData.mergeBranch)
+        val keyWithoutBranch = persistKey("key-without-branch", null)
+        val own = screenshotService.store(generateImage(100, 100), branchKey, null)
+        val shared = screenshotService.store(generateImage(100, 100), branchKey, null)
+        screenshotService.addReference(keyWithoutBranch, shared, null, null, null)
+        own to shared
+      }
+
+    performProjectAuthDelete("branches/${testData.mergeBranch.id}").andIsOk
+
+    waitForNotThrowing(timeout = 10000, pollTime = 100) {
+      screenshotService.find(ownScreenshot.id).assert.isNull()
+      ownScreenshot.filePaths.assert.noneMatch { fileStorage.fileExists(it) }
+    }
+    testData.mergeBranch
+      .refresh()
+      .assert
+      .isNull()
+    screenshotService.find(sharedScreenshot.id).assert.isNotNull
+    sharedScreenshot.filePaths.assert.allMatch { fileStorage.fileExists(it) }
+  }
+
+  private fun persistKey(
+    name: String,
+    branch: Branch?,
+  ) = Key(name).also {
+    it.project = entityManager.getReference(Project::class.java, testData.project.id)
+    it.branch = branch?.let { entityManager.getReference(Branch::class.java, branch.id) }
+    entityManager.persist(it)
+  }
+
+  private val Screenshot.filePaths
+    get() = listOf(filename, middleSizedFilename!!, thumbnailFilename).map { screenshotService.getScreenshotPath(it) }
 
   @Test
   @ProjectApiKeyAuthTestMethod

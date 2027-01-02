@@ -7,6 +7,7 @@ package io.tolgee.service.key
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.iterceptor.InterceptedEventsManager
 import io.tolgee.component.fileStorage.FileStorage
+import io.tolgee.component.fileStorage.deleteFilesAfterCommit
 import io.tolgee.configuration.tolgee.TolgeeProperties
 import io.tolgee.constants.Message
 import io.tolgee.dtos.CreateScreenshotResult
@@ -51,6 +52,7 @@ class ScreenshotService(
     const val SCREENSHOTS_STORAGE_FOLDER_NAME = "screenshots"
     const val MIDDLE_SIZED_MAX_DIMENSION = 600
     const val THUMBNAIL_MAX_DIMENSION = 200
+    private const val DELETE_BATCH_SIZE = 10_000
   }
 
   @Transactional
@@ -334,17 +336,6 @@ class ScreenshotService(
     return screenshotRepository.findAllByKey(key)
   }
 
-  @Transactional
-  fun delete(screenshots: Collection<Screenshot>) {
-    screenshots.forEach(::delete)
-  }
-
-  @Transactional
-  fun delete(screenshot: Screenshot) {
-    screenshotRepository.delete(screenshot)
-    deleteFile(screenshot)
-  }
-
   fun removeScreenshotReference(
     key: Key,
     screenshot: Screenshot,
@@ -381,14 +372,11 @@ class ScreenshotService(
         .map { it.screenshot.id }
         .toSet()
     val (stillUsed, unused) = removed.map { it.screenshot }.partition { it.id in stillUsedIds }
-    unused.forEach { delete(it.id) }
+    unused.forEach { screenshotRepository.deleteById(it.id) }
+    deleteFiles(unused)
     stillUsed.forEach {
       interceptedEventsManager.logEntity(Hibernate.unproxy(it, Screenshot::class.java), RevisionType.DEL)
     }
-  }
-
-  private fun delete(it: Long) {
-    screenshotRepository.deleteById(it)
   }
 
   fun findByIdIn(ids: Collection<Long>): List<Screenshot> {
@@ -417,8 +405,7 @@ class ScreenshotService(
   }
 
   fun deleteAllByProject(projectId: Long) {
-    val all = screenshotRepository.getAllByKeyProjectId(projectId)
-    all.forEach { this.deleteFile(it) }
+    val screenshots = screenshotRepository.getAllByKeyProjectId(projectId)
 
     entityManager
       .createNativeQuery(
@@ -430,17 +417,7 @@ class ScreenshotService(
       ).setParameter("projectId", projectId)
       .executeUpdate()
 
-    entityManager
-      .createNativeQuery(
-        """
-      DELETE FROM screenshot WHERE id IN (
-        SELECT screenshot_id FROM key_screenshot_reference WHERE key_id IN (
-          SELECT id FROM key WHERE project_id = :projectId
-        )
-      )
-    """,
-      ).setParameter("projectId", projectId)
-      .executeUpdate()
+    deleteUnreferenced(screenshots)
   }
 
   fun deleteAllByKeyId(keyId: Long) {
@@ -453,18 +430,38 @@ class ScreenshotService(
   }
 
   /**
-   * Deletes storage files for screenshots that will become orphans after all
-   * key_screenshot_reference rows for [branchId]'s keys are removed.
-   * The actual DB rows are deleted by the caller via bulk SQL.
+   * Screenshots also used by keys of other branches are kept.
    */
-  fun deleteFilesByBranch(branchId: Long) {
-    screenshotRepository.findOrphansByBranchId(branchId).forEach { screenshot ->
-      deleteFile(screenshot)
-    }
+  fun deleteAllByBranch(branchId: Long) {
+    val screenshots = screenshotRepository.findOrphansByBranchId(branchId)
+
+    entityManager
+      .createNativeQuery(
+        """
+      DELETE FROM key_screenshot_reference WHERE key_id IN (
+        SELECT id FROM key WHERE branch_id = :branchId
+      )
+    """,
+      ).setParameter("branchId", branchId)
+      .executeUpdate()
+
+    deleteUnreferenced(screenshots)
   }
 
-  private fun deleteFile(screenshot: Screenshot) {
-    fileStorage.deleteFile(screenshot.getFilePath())
+  private fun deleteUnreferenced(screenshots: List<Screenshot>) {
+    screenshots.chunked(DELETE_BATCH_SIZE).forEach { batch ->
+      screenshotRepository.deleteAllByIdInBatch(batch.map { it.id })
+    }
+    deleteFiles(screenshots)
+  }
+
+  private fun deleteFiles(screenshots: List<Screenshot>) {
+    val filePaths =
+      screenshots
+        .flatMap { listOfNotNull(it.filename, it.middleSizedFilename, it.thumbnailFilename) }
+        .distinct()
+        .map { getScreenshotPath(it) }
+    fileStorage.deleteFilesAfterCommit(filePaths)
   }
 
   private fun Screenshot.getFilePath(): String {
