@@ -4281,6 +4281,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {您的试用期还有一天。} other {您的试用期还有 {daysLeft} 天。}}",
   "topbar-trial-popover-compare-plans-button": "比较计划",
   "topbar-trial-popover-trial-plan-title-trial-chip": "试用",
+  "totp_setup_expired": "此设置已过期。请扫描新的二维码并输入新的验证码。",
   "tranfer_project_dialog_warning": "此操作将把项目转移给另一个所有者。",
   "transfer_option_organization": "组织",
   "transfer_project_apply_button": "转移",

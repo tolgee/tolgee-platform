@@ -4285,6 +4285,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {Du har én dag før din prøveperiode slutter.} other {Du har {daysLeft} dage før din prøveperiode slutter.}}",
   "topbar-trial-popover-compare-plans-button": "Sammenlign planer",
   "topbar-trial-popover-trial-plan-title-trial-chip": "Prøveversion",
+  "totp_setup_expired": "Denne opsætning er udløbet. Scan den nye QR-kode, og indtast en ny kode.",
   "tranfer_project_dialog_warning": "Dette vil overføre projektet til en anden ejer.",
   "transfer_option_organization": "organisation",
   "transfer_project_apply_button": "Overfør",

@@ -4272,6 +4272,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {Tiene un día antes de que termine su prueba.} other {Tiene {daysLeft} días antes de que termine su prueba.}}",
   "topbar-trial-popover-compare-plans-button": "Comparar planes",
   "topbar-trial-popover-trial-plan-title-trial-chip": "Prueba",
+  "totp_setup_expired": "Esta configuración ha caducado. Escanea el nuevo código QR e introduce un código nuevo.",
   "tranfer_project_dialog_warning": "Esto transferirá el proyecto a otro dueño.",
   "transfer_option_organization": "organización",
   "transfer_project_apply_button": "Transferir",

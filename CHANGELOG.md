@@ -1,3 +1,10 @@
+# [3.271.0](https://github.com/tolgee/tolgee-platform/compare/v3.270.15...v3.271.0) (2027-01-02)
+
+
+### Features
+
+* merge branches with MCP tools ([#4243](https://github.com/tolgee/tolgee-platform/issues/4243)) ([160a616](https://github.com/tolgee/tolgee-platform/commit/160a616c4709ed9503e1c83bba17db453cb43cea))
+
 ## [3.270.15](https://github.com/tolgee/tolgee-platform/compare/v3.270.14...v3.270.15) (2027-01-02)
 
 

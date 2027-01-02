@@ -1410,6 +1410,7 @@
   "summary_unsubscribe_title": "Zrušiť súhrnný e-mail?",
   "time_difference_in_seconds_plural": "{value, plural, one {o # sekundu} few {o # sekundy} many {o # sekundy} other {o # sekúnd}}",
   "too_many_passkeys": "Dosiahli ste maximálny počet prístupových kľúčov. Ak chcete pridať ďalší, odstráňte niektorý existujúci.",
+  "totp_setup_expired": "Platnosť tohto nastavenia vypršala. Naskenujte nový QR kód a zadajte nový kód.",
   "translation_cell_ai_review": "AI kontrola",
   "translation_cell_ai_review_queued": "Prebieha kontrola AI",
   "translation_filters_auto_translated_by": "{state}: {source}",

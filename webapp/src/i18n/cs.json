@@ -4293,6 +4293,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {Máte jeden den před vypršením vaší zkušební verze.} few {Máte {daysLeft} dny před vypršením vaší zkušební verze.} other {Máte {daysLeft} dní před vypršením vaší zkušební verze.} }",
   "topbar-trial-popover-compare-plans-button": "Porovnat plány",
   "topbar-trial-popover-trial-plan-title-trial-chip": "Zkušební verze",
+  "totp_setup_expired": "Platnost tohoto nastavení vypršela. Naskenujte nový QR kód a zadejte nový kód.",
   "tranfer_project_dialog_warning": "Tímto převedete projekt na jiného vlastníka.",
   "transfer_option_organization": "organizace",
   "transfer_project_apply_button": "Převést",

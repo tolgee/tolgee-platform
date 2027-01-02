@@ -4016,6 +4016,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {Masz jeden dzień do końca okresu próbnego.} other {Masz {daysLeft} dni do końca okresu próbnego.} }",
   "topbar-trial-popover-compare-plans-button": "Porównaj plany",
   "topbar-trial-popover-trial-plan-title-trial-chip": "Okres próbny",
+  "totp_setup_expired": "Ta konfiguracja wygasła. Zeskanuj nowy kod QR i wprowadź nowy kod.",
   "tranfer_project_dialog_warning": "Spowoduje to przeniesienie projektu do innego właściciela.",
   "transfer_option_organization": "organizacja",
   "transfer_project_apply_button": "Przenieś",

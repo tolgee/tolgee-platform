@@ -4293,6 +4293,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {トライアルが終了するまであと 1 日です。} other {トライアルが終了するまであと {daysLeft} 日です。}}",
   "topbar-trial-popover-compare-plans-button": "プランの比較",
   "topbar-trial-popover-trial-plan-title-trial-chip": "トライアル",
+  "totp_setup_expired": "このセットアップは期限切れです。新しい QR コードをスキャンして、新しいコードを入力してください。",
   "tranfer_project_dialog_warning": "プロジェクトの所有権を他のユーザーに移譲します。",
   "transfer_option_organization": "組織",
   "transfer_project_apply_button": "移管",

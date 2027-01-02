@@ -4274,6 +4274,7 @@
   "topbar-trial-chip-tooltip": "{daysLeft, plural, one {Egy nap van hátra a próbaidőszakból.} other {Már csak {daysLeft} nap van hátra a próbaidőszakból.}}",
   "topbar-trial-popover-compare-plans-button": "Tervek összehasonlítása",
   "topbar-trial-popover-trial-plan-title-trial-chip": "Próba",
+  "totp_setup_expired": "Ez a beállítás lejárt. Olvasd be az új QR-kódot, és add meg az új kódot.",
   "tranfer_project_dialog_warning": "Ez át fogja adni a projektet egy másik tulajdonosnak.",
   "transfer_option_organization": "szervezet",
   "transfer_project_apply_button": "Átvitel",
