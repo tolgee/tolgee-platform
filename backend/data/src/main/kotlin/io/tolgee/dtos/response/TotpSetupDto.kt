@@ -1,6 +1,6 @@
 package io.tolgee.dtos.response
 
-data class TotpSetupResponse(
+data class TotpSetupDto(
   val totpKey: String,
   val setupToken: String,
 )

@@ -1441,7 +1441,7 @@ export interface paths {
   };
   "/v2/user/mfa/totp/setup": {
     /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
-    post: operations["setUpTotp"];
+    post: operations["startTotpSetup"];
   };
   "/v2/user/passkeys": {
     /** Returns passkeys of the current user */
@@ -3890,7 +3890,8 @@ export interface components {
         | "invalid_time_zone"
         | "summary_email_is_off"
         | "reset_password_code_expired"
-        | "email_sending_temporarily_failed";
+        | "email_sending_temporarily_failed"
+        | "totp_setup_expired";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -8319,7 +8320,8 @@ export interface components {
         | "invalid_time_zone"
         | "summary_email_is_off"
         | "reset_password_code_expired"
-        | "email_sending_temporarily_failed";
+        | "email_sending_temporarily_failed"
+        | "totp_setup_expired";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -8525,7 +8527,7 @@ export interface components {
       /** Format: int32 */
       updated: number;
     };
-    TotpSetupResponse: {
+    TotpSetupDto: {
       setupToken: string;
       totpKey: string;
     };
@@ -33949,12 +33951,12 @@ export interface operations {
     };
   };
   /** Generates a TOTP secret. Pass the returned setup token to the Enable TOTP endpoint. */
-  setUpTotp: {
+  startTotpSetup: {
     responses: {
       /** OK */
       200: {
         content: {
-          "application/json": components["schemas"]["TotpSetupResponse"];
+          "application/json": components["schemas"]["TotpSetupDto"];
         };
       };
       /** Bad Request */
