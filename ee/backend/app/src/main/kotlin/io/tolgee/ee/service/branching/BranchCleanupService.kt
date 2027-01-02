@@ -5,6 +5,7 @@ import io.tolgee.ee.repository.branching.BranchMergeRepository
 import io.tolgee.ee.repository.branching.BranchRepository
 import io.tolgee.ee.service.TaskService
 import io.tolgee.events.OnBranchSoftDeleted
+import io.tolgee.model.key.Namespace
 import io.tolgee.repository.LanguageStatsRepository
 import io.tolgee.service.contentDelivery.ContentDeliveryConfigService
 import io.tolgee.service.key.NamespaceService
@@ -160,7 +161,7 @@ class BranchCleanupService(
     if (namespaceIds.isNotEmpty()) {
       val namespaces =
         namespaceIds.mapNotNull { id ->
-          entityManager.find(io.tolgee.model.key.Namespace::class.java, id.toLong())
+          entityManager.find(Namespace::class.java, id.toLong())
         }
       namespaceService.deleteUnusedNamespaces(namespaces)
     }

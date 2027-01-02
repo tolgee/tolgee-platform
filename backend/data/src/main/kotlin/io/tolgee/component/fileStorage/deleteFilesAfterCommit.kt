@@ -6,9 +6,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 private val logger = LoggerFactory.getLogger("io.tolgee.component.fileStorage.deleteFilesAfterCommit")
 
-/**
- * Requires an active transaction. A file that cannot be deleted is logged and stays in the storage.
- */
 fun FileStorage.deleteFilesAfterCommit(filePaths: Collection<String>) {
   TransactionSynchronizationManager.registerSynchronization(
     object : TransactionSynchronization {

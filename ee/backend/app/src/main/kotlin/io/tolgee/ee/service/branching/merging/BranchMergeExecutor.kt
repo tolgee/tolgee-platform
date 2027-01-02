@@ -3,6 +3,7 @@ package io.tolgee.ee.service.branching.merging
 import io.tolgee.component.CurrentDateProvider
 import io.tolgee.ee.exceptions.BranchMergeConflictNotResolvedException
 import io.tolgee.ee.service.branching.BranchSnapshotService
+import io.tolgee.model.Screenshot
 import io.tolgee.model.branching.Branch
 import io.tolgee.model.branching.BranchMerge
 import io.tolgee.model.branching.BranchMergeChange
@@ -15,6 +16,7 @@ import io.tolgee.model.translation.Translation
 import io.tolgee.repository.KeyRepository
 import io.tolgee.service.key.KeyMetaService
 import io.tolgee.service.key.KeyService
+import io.tolgee.service.key.ScreenshotService
 import io.tolgee.service.translation.TranslationService
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Service
@@ -26,6 +28,7 @@ class BranchMergeExecutor(
   private val keyRepository: KeyRepository,
   private val keyMetaService: KeyMetaService,
   private val keyService: KeyService,
+  private val screenshotService: ScreenshotService,
   private val translationService: TranslationService,
   private val currentDateProvider: CurrentDateProvider,
   private val branchSnapshotService: BranchSnapshotService,
@@ -51,9 +54,16 @@ class BranchMergeExecutor(
     merge: BranchMerge,
     snapshotKeys: Map<Long, KeySnapshot>,
   ) {
-    merge.changes
-      .sortedBy { it.change == BranchKeyMergeChangeType.DELETE }
-      .forEach { applyChange(it, merge, snapshotKeys) }
+    val (deletions, otherChanges) = merge.changes.partition { it.change == BranchKeyMergeChangeType.DELETE }
+    val screenshotsBeforeMerge = otherChanges.flatMap { it.getTargetScreenshots() }.distinct()
+    otherChanges.forEach { applyChange(it, merge, snapshotKeys) }
+    screenshotService.deleteUnused(screenshotsBeforeMerge)
+    deletions.forEach { applyChange(it, merge, snapshotKeys) }
+  }
+
+  private fun BranchMergeChange.getTargetScreenshots(): List<Screenshot> {
+    val key = targetKey ?: return emptyList()
+    return key.keyScreenshotReferences.map { reference -> reference.screenshot.also { it.activityKey = key } }
   }
 
   private fun applyChange(
