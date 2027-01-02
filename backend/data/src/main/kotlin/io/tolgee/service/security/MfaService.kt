@@ -13,8 +13,8 @@ import io.tolgee.exceptions.AuthenticationException
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
-import org.apache.commons.codec.binary.Base32
 import org.springframework.stereotype.Service
+import java.security.SecureRandom
 import java.time.Instant
 import javax.crypto.spec.SecretKeySpec
 
@@ -25,12 +25,19 @@ class MfaService(
   private val userCredentialsService: UserCredentialsService,
   private val keyGenerator: KeyGenerator,
   private val currentDateProvider: CurrentDateProvider,
+  private val secureRandom: SecureRandom,
 ) {
-  private val base32 = Base32()
+  fun generateTotpKey(user: UserAccount): ByteArray {
+    if (user.isMfaEnabled) {
+      throw BadRequestException(Message.MFA_ENABLED)
+    }
+    return ByteArray(TOTP_KEY_BYTES).also { secureRandom.nextBytes(it) }
+  }
 
   fun enableTotpFor(
     user: UserAccount,
     dto: UserTotpEnableRequestDto,
+    key: ByteArray,
   ) {
     requireCredentials(user, dto.password)
 
@@ -38,7 +45,6 @@ class MfaService(
       throw BadRequestException(Message.MFA_ENABLED)
     }
 
-    val key = base32.decode(dto.totpKey)
     userAccountService.enableMfaTotp(user, key, dto.otp)
   }
 
@@ -182,6 +188,8 @@ class MfaService(
   }
 
   companion object {
+    private const val TOTP_KEY_BYTES = 10
+
     fun mfaEnabled(totpKeyOrNull: ByteArray?): Boolean {
       return totpKeyOrNull?.isNotEmpty() == true
     }
