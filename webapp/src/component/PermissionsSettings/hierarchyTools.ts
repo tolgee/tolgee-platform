@@ -1,6 +1,7 @@
 import {
   HierarchyItem,
   HierarchyType,
+  LanguageModel,
   LanguagePermissions,
   PermissionAdvancedState,
   PermissionModelScope,
@@ -174,6 +175,17 @@ export const isSubset = (subset: number[], wholeSet: number[]) => {
 
 export const isAllLanguages = (langs: number[] | undefined) => {
   return !langs?.length;
+};
+
+export const isBaseLanguageHidden = (
+  { scopes, viewLanguages }: PermissionAdvancedState,
+  allLangs: LanguageModel[] | undefined
+) => {
+  const baseLanguage = allLangs?.find((l) => l.base);
+  if (!baseLanguage || !scopes.includes('translations.view')) {
+    return false;
+  }
+  return !isSubset([baseLanguage.id], viewLanguages ?? []);
 };
 
 export const updateByDependencies = (

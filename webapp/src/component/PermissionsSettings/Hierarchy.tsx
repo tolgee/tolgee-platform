@@ -1,5 +1,11 @@
-import { Checkbox, FormControlLabel, styled, Tooltip } from '@mui/material';
-import { useTranslate } from '@tolgee/react';
+import {
+  Checkbox,
+  FormControlLabel,
+  FormHelperText,
+  styled,
+  Tooltip,
+} from '@mui/material';
+import { T, useTranslate } from '@tolgee/react';
 import {
   HierarchyItem,
   HierarchyType,
@@ -17,6 +23,7 @@ import {
   getLanguagesUnion,
   getScopeLanguagePermission,
   isAllLanguages,
+  isBaseLanguageHidden,
   updateByDependencies,
   updateByDependenciesSoftly,
 } from './hierarchyTools';
@@ -37,6 +44,13 @@ const StyledRow = styled('div')`
   grid-template-columns: minmax(150px, auto) auto;
   gap: 16px;
   align-items: center;
+`;
+
+const StyledNote = styled(FormHelperText)`
+  margin: 0px 0px 4px 28px;
+  /* Wraps to the row width: a wider note moves the language menu while it is open. */
+  width: 0;
+  min-width: calc(100% - 28px);
 `;
 
 type Props = {
@@ -203,6 +217,12 @@ export const Hierarchy: React.FC<React.PropsWithChildren<Props>> = ({
           />
         )}
       </StyledRow>
+      {structure.value === 'translations.view' &&
+        isBaseLanguageHidden(state, allLangs) && (
+          <StyledNote data-cy="permissions-base-language-note">
+            <T keyName="permissions_view_base_language_note" />
+          </StyledNote>
+        )}
       <StyledChildren>
         {structure.children?.map((child, i) => {
           return (
