@@ -44,6 +44,7 @@ class SummaryEmailSender(
   private val metrics: Metrics,
   private val businessEventPublisher: BusinessEventPublisher,
   private val transactionManager: PlatformTransactionManager,
+  private val summaryUnsubscribeService: SummaryUnsubscribeService,
 ) : Logging {
   fun send(userId: Long) {
     val user = userAccountService.findActive(userId) ?: return
@@ -53,7 +54,7 @@ class SummaryEmailSender(
     val (readAt, counters) = readAfterRunningWork(userId)
     val projects = buildProjectBlocksAndDropOtherCounters(userId, counters, readAt, frontendUrl)
     if (projects.isEmpty()) return
-    sendEmail(user, projects)
+    sendEmail(user, projects, frontendUrl)
     val sent = projects.flatMap { it.sent }
     subtract(userId, sent, readAt)
     metrics.notificationEmailCounter(EMAIL_KIND, EmailOutcome.SENT).increment()
@@ -97,7 +98,9 @@ class SummaryEmailSender(
   private fun sendEmail(
     user: UserAccount,
     projects: List<ProjectBlock>,
+    frontendUrl: String,
   ) {
+    val unsubscribeToken = summaryUnsubscribeService.createToken(user.id)
     try {
       emailService.sendEmailTemplate(
         recipient = user.username,
@@ -108,7 +111,9 @@ class SummaryEmailSender(
             "recipientName" to user.name,
             "projects" to projects.map { it.model },
             "settingsLink" to frontendUrlProvider.getNotificationSettingsUrl(),
+            "unsubscribeLink" to frontendUrlProvider.getSummaryUnsubscribeUrl(unsubscribeToken),
           ),
+        headers = summaryUnsubscribeService.createEmailHeaders(unsubscribeToken, frontendUrl),
       )
     } catch (e: Exception) {
       metrics.notificationEmailCounter(EMAIL_KIND, NotificationEmails.failureOutcome(e)).increment()

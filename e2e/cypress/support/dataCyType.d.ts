@@ -1149,6 +1149,11 @@ declare namespace DataCy {
         "suggestion-author-tooltip": true;
         "suggestions-list": true;
         "suggestions-show-all": true;
+        "summary-unsubscribe-button": true;
+        "summary-unsubscribe-done": true;
+        "summary-unsubscribe-invalid-link": true;
+        "summary-unsubscribe-other-text": true;
+        "summary-unsubscribe-reason": true;
         "switch-popover-footer-action": true;
         "switch-popover-item": true;
         "switch-popover-load-more": true;

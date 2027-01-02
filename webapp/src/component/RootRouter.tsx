@@ -41,6 +41,9 @@ const PasswordResetSetView = React.lazy(
 const PasswordResetView = React.lazy(
   () => import('./security/ResetPasswordView')
 );
+const SummaryUnsubscribeView = React.lazy(
+  () => import('tg.component/security/SummaryUnsubscribeView')
+);
 const AcceptInvitationView = React.lazy(
   () => import('./security/AcceptInvitationView')
 );
@@ -62,6 +65,9 @@ export const RootRouter = () => {
       </Route>
       <Route exact path={LINKS.RESET_PASSWORD_WITH_PARAMS.template}>
         <PasswordResetSetView />
+      </Route>
+      <Route exact path={LINKS.SUMMARY_UNSUBSCRIBE.template}>
+        <SummaryUnsubscribeView />
       </Route>
       <PublicOnlyRoute exact path={LINKS.SIGN_UP.template}>
         <RecaptchaProvider>

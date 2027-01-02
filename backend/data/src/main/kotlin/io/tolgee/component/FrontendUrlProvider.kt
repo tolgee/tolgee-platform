@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder
+import org.springframework.web.util.UriComponentsBuilder
 
 @Component
 class FrontendUrlProvider(
@@ -49,6 +50,13 @@ class FrontendUrlProvider(
   fun getAccountSecurityUrl(): String = "${this.requestDerivedUrl}/account/security"
 
   fun getNotificationSettingsUrl(): String = "${this.requestDerivedUrl}/account/notifications"
+
+  fun getSummaryUnsubscribeUrl(token: String): String =
+    UriComponentsBuilder
+      .fromUriString("${this.requestDerivedUrl}/unsubscribe/summary")
+      .queryParam("token", token)
+      .encode()
+      .toUriString()
 
   fun getProjectUrl(projectId: Long): String = "${this.requestDerivedUrl}/projects/$projectId"
 

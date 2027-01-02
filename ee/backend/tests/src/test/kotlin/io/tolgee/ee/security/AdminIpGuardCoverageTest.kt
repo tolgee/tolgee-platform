@@ -53,6 +53,7 @@ class AdminIpGuardCoverageTest {
         "StartupImportService.kt",
       )
 
-    val CONSUMING_SINGLE_PURPOSE_LINKS = setOf("ImageStorageController.kt", "McpImageUploadUrlService.kt")
+    val CONSUMING_SINGLE_PURPOSE_LINKS =
+      setOf("ImageStorageController.kt", "McpImageUploadUrlService.kt", "SummaryUnsubscribeService.kt")
   }
 }

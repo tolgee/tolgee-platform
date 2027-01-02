@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Heading, Section, Text } from '@react-email/components';
+import { Heading, Link, Section, Text } from '@react-email/components';
 import t from '../components/translate';
 import ClassicLayout from '../components/layouts/ClassicLayout';
 import LocalizedText from '../components/LocalizedText';
@@ -17,6 +17,23 @@ export default function WorkSummaryEmail() {
         "You're receiving this email because the summary email is on in your notification settings on {instanceQualifier}.",
         { instanceQualifier: 'Tolgee' }
       )}
+      extra={
+        <LocalizedText
+          keyName="work-summary-unsubscribe"
+          defaultValue="<link>Unsubscribe</link> from the summary email."
+          demoParams={{
+            link: (c) => (
+              <Link
+                className="text-inherit underline"
+                data-th-href="${unsubscribeLink}"
+                href="#"
+              >
+                {c}
+              </Link>
+            ),
+          }}
+        />
+      }
     >
       <Text style={{ margin: '0' }}>
         <LocalizedText

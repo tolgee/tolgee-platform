@@ -25,6 +25,10 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
+  "/api/public/notifications/summary-unsubscribe": {
+    /** Uses the link from the List-Unsubscribe header of the summary email, so no sign-in is needed */
+    post: operations["unsubscribeFromSummaryEmail"];
+  };
   "/api/public/passkey/authentication-options": {
     /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
     post: operations["getPasskeyLoginOptions"];
@@ -8409,6 +8413,20 @@ export interface components {
       /** Format: int64 */
       usedQuantityOverPlan: number;
     };
+    SummaryUnsubscribeRequest: {
+      /** @description The person's own words about why. Optional. The page sends it only with the reason OTHER. */
+      otherText?: string;
+      /**
+       * @description Why the person stops the summary email. Optional.
+       * @enum {string}
+       */
+      reason?:
+        | "TOO_MANY_EMAILS"
+        | "NOT_USEFUL"
+        | "NOT_USING_TOLGEE"
+        | "DID_NOT_ASK"
+        | "OTHER";
+    };
     SuperTokenRequest: {
       /** @description Has to be provided when TOTP enabled */
       otp?: string;
@@ -9572,6 +9590,55 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Uses the link from the List-Unsubscribe header of the summary email, so no sign-in is needed */
+  unsubscribeFromSummaryEmail: {
+    parameters: {
+      query: {
+        token: string;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SummaryUnsubscribeRequest"];
       };
     };
   };

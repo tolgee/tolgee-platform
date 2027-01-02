@@ -1,6 +1,9 @@
 package io.tolgee.service.notification
 
+import io.tolgee.component.reporting.BusinessEventPublisher
+import io.tolgee.component.reporting.OnBusinessEventToCaptureEvent
 import io.tolgee.constants.Message
+import io.tolgee.dtos.cacheable.UserAccountDto
 import io.tolgee.exceptions.BadRequestException
 import io.tolgee.model.Project
 import io.tolgee.model.UserAccount
@@ -13,6 +16,7 @@ import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.repository.notification.NotificationProjectSettingRepository
 import io.tolgee.repository.notification.NotificationSettingRepository
 import io.tolgee.service.notification.summary.SummaryScheduleService
+import org.springframework.context.annotation.Lazy
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -21,6 +25,8 @@ class NotificationSettingsService(
   private val notificationSettingRepository: NotificationSettingRepository,
   private val notificationProjectSettingRepository: NotificationProjectSettingRepository,
   private val summaryScheduleService: SummaryScheduleService,
+  @Lazy
+  private val businessEventPublisher: BusinessEventPublisher,
 ) {
   @Transactional
   fun resetAll(user: UserAccount) {
@@ -47,7 +53,26 @@ class NotificationSettingsService(
     (channel == NotificationChannel.EMAIL && group in NEW_ACCOUNT_SUMMARY_EMAILS)
 
   @Transactional
-  fun setSummaryFrequency(
+  fun changeSummaryFrequency(
+    user: UserAccount,
+    frequency: SummaryFrequency,
+    setBy: String,
+    eventData: Map<String, Any?> = mapOf(),
+  ) {
+    val from = user.summaryFrequency
+    setSummaryFrequency(user, frequency)
+    if (from == frequency) return
+    businessEventPublisher.publish(
+      OnBusinessEventToCaptureEvent(
+        eventName = "NOTIFICATION_SUMMARY_FREQUENCY_CHANGE",
+        userAccountId = user.id,
+        userAccountDto = UserAccountDto.fromEntity(user),
+        data = mapOf("from" to from.name, "to" to frequency.name, "setBy" to setBy) + eventData,
+      ),
+    )
+  }
+
+  private fun setSummaryFrequency(
     user: UserAccount,
     frequency: SummaryFrequency,
   ) {
